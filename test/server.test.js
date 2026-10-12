@@ -1905,3 +1905,15 @@ test('Cenas do OBS tem lista com cena principal e aba de pênaltis com as cores'
   assert.ok(!pageSection(html, 'settings').includes('penalties.homeBarColor'), 'cores dos pênaltis deveriam sair de Ajustes');
   assert.match(html, /js\/scenes\.js/);
 });
+
+test('Ajustes: Cloudflare no topo e opções raras em Avançado', async () => {
+  const html = await (await fetch(`${origin}/control.html`)).text();
+  const settings = pageSection(html, 'settings');
+  const order = ['id="startRemotePanel"', 'windows-feeder-card', 'id="exportState"', 'id="settingsAdvanced"'].map(fragment => settings.indexOf(fragment));
+  assert.ok(order.every(index => index >= 0), `faltam elementos: ${order}`);
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'ordem errada em Ajustes');
+  const advanced = settings.slice(settings.indexOf('id="settingsAdvanced"'));
+  for (const fragment of ['data-bind="remote.enabled"', 'id="remotePendingList"', 'id="remoteApprovedList"', 'id="resetState"', 'flashscore-extension']) {
+    assert.ok(advanced.includes(fragment), `${fragment} deveria estar em Avançado`);
+  }
+});

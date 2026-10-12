@@ -352,7 +352,7 @@
       </section>
 
       <section id="settingsWorkspace" class="page" data-page="settings">
-        <div class="settings-intro"><span class="eyebrow">CONFIGURAÇÃO OCASIONAL</span><h2>Conexões, aparência especial e segurança</h2><p>Estas opções não precisam ficar na área de operação durante uma transmissão.</p></div>
+        <div class="settings-intro"><span class="eyebrow">AJUSTES</span><h2>Controle remoto, alimentadores e backup</h2><p>A aparência das cenas fica em Cenas do OBS. Aqui ficam só as conexões e a segurança.</p></div>
 
         <article class="card remote-panel-card">
           <div class="card-head"><div><span class="eyebrow">INTERNET · LINK TEMPORÁRIO</span><h2>Controle remoto do painel</h2></div><span class="secure-access-badge">ACESSO PROTEGIDO</span></div>
@@ -370,9 +370,14 @@
           <div class="card-head"><div><span class="eyebrow">AUTOMAÇÃO LOCAL</span><h2>Alimentadores do Windows</h2></div><button id="restartWindowsFeeder" class="button ghost">Reiniciar</button></div>
           <div class="windows-feeder-settings"><label class="switch summary-switch"><input data-bind="windowsFeeder.enabled" type="checkbox"><span></span>Executar jogos em segundo plano neste computador</label><label>Máximo simultâneo<input data-bind="windowsFeeder.maxConcurrent" type="number" min="1" max="24"></label></div>
           <div id="windowsFeederConnection" class="connection-panel"><i></i><div><strong>Alimentador Windows desativado</strong><small>Ative para usar o Microsoft Edge em segundo plano.</small></div></div><div id="windowsFeederList" class="feeder-game-list"><p class="remote-empty">Nenhum jogo atribuído ao Windows.</p></div>
-          <details class="advanced-settings"><summary>Como instalar a extensão do Flashscore</summary><ol><li>Abra <code>edge://extensions</code> ou <code>chrome://extensions</code>.</li><li>Ative o <strong>Modo do desenvolvedor</strong>.</li><li>Clique em <strong>Carregar sem compactação</strong>.</li><li>Escolha a pasta <code>flashscore-extension</code> deste programa.</li></ol></details>
+          
         </article>
 
+        <article class="card backup-card"><span class="eyebrow">SEGURANÇA</span><h2>Backup completo</h2><p class="hint">Inclui jogos, cenas, configurações e todo o banco esportivo.</p><div class="button-row"><button id="exportState" class="button">Exportar backup</button><label class="button file-button">Importar backup<input id="importState" type="file" accept="application/json"></label></div></article>
+
+        <details id="settingsAdvanced" class="workflow-panel settings-advanced">
+          <summary><span><b>Avançado</b><small>Alimentadores em outros aparelhos, extensão do navegador e restauração do padrão.</small></span><strong>Abrir</strong></summary>
+          <div class="workflow-panel-body">
         <div class="dashboard-grid">
           <article class="card">
             <span class="eyebrow">ACESSO PROTEGIDO</span><h2>Alimentadores em outros aparelhos</h2>
@@ -400,9 +405,11 @@
           <div id="remoteApprovedList" class="remote-device-list"><p class="remote-empty">Nenhum aparelho autorizado.</p></div>
         </article>
 
-        
+            <article class="card"><span class="eyebrow">NAVEGADOR</span><h2>Extensão do Flashscore</h2><details class="advanced-settings"><summary>Como instalar a extensão do Flashscore</summary><ol><li>Abra <code>edge://extensions</code> ou <code>chrome://extensions</code>.</li><li>Ative o <strong>Modo do desenvolvedor</strong>.</li><li>Clique em <strong>Carregar sem compactação</strong>.</li><li>Escolha a pasta <code>flashscore-extension</code> deste programa.</li></ol></details></article>
 
-        <article class="card backup-card"><span class="eyebrow">SEGURANÇA</span><h2>Backup completo</h2><p class="hint">Inclui jogos, cenas, configurações e todo o banco esportivo.</p><div class="button-row"><button id="exportState" class="button">Exportar backup</button><label class="button file-button">Importar backup<input id="importState" type="file" accept="application/json"></label><button id="resetState" class="button danger ghost">Restaurar padrão</button></div></article>
+            <article class="card"><span class="eyebrow">CUIDADO</span><h2>Restaurar padrão</h2><p class="hint">Apaga jogos, cenas e configurações e volta ao estado inicial. Exporte um backup antes.</p><div class="button-row"><button id="resetState" class="button danger ghost">Restaurar padrão</button></div></article>
+          </div>
+        </details>
       </section>
     </main>
   </div>
