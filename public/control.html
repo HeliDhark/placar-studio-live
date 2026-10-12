@@ -181,7 +181,7 @@
             </div>
             <div class="source-catalog" data-source-pane="catalog"><input id="competitionSearch" class="source-search" type="search" placeholder="Buscar competição no Banco" autocomplete="off"><div id="competitionResults" class="source-results"></div></div>
             <div class="identity-row"><img id="prepareCompetitionLogo" class="identity-image" alt=""><label class="identity-name">Nome da competição<input data-bind="match.competition" data-manual-group="competition" maxlength="100"></label></div>
-            <div class="button-row image-actions"><label class="button file-button">Carregar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="match.competitionLogo" data-manual-group="competition"></label><button class="button ghost" data-clear-path="match.competitionLogo">Remover logo</button></div>
+            <div class="button-row image-actions"><label class="button file-button">Carregar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="match.competitionLogo" data-manual-group="competition"></label><button class="button ghost" data-clear-path="match.competitionLogo" data-manual-group="competition">Remover logo</button></div>
             <div class="form-grid two"><label class="switch"><input data-bind="match.aggregateEnabled" type="checkbox"><span></span>Mostrar placar agregado</label></div>
             <div class="form-grid two aggregate-fields"><label>Agregado anterior da casa<input data-bind="match.aggregateHomeBase" type="number" min="0"></label><label>Agregado anterior do visitante<input data-bind="match.aggregateAwayBase" type="number" min="0"></label></div>
           </article>

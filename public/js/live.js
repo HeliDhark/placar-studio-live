@@ -165,6 +165,8 @@
 
   function renderRedCards(element, count) {
     const total = Math.max(0, Math.min(9, Number(count) || 0));
+    if (element.dataset.count === String(total)) return;
+    element.dataset.count = String(total);
     element.textContent = '';
     for (let index = 0; index < total; index += 1) element.appendChild(document.createElement('i'));
     const label = document.createElement('b');
@@ -175,6 +177,9 @@
   function renderBadges(current) {
     $$('[data-sync-badge]').forEach(badge => {
       const mode = rules.syncBadge(current, badge.dataset.syncBadge);
+      const key = `${mode}:${phone.matches}`;
+      if (badge.dataset.key === key) return;
+      badge.dataset.key = key;
       badge.hidden = mode === 'none';
       badge.dataset.mode = mode;
       badge.textContent = mode === 'none' ? '' : phone.matches ? `${badge.dataset.label} ${mode === 'manual' ? 'MANUAL ↺' : 'AUTO'}` : `${badge.dataset.label} · ${badgeLabels[mode]}`;
@@ -206,7 +211,7 @@
   function renderSceneOptions() {
     const visuals = visualItems(state());
     const main = rules.mainVisual(state());
-    if (!visuals.some(visual => visual.id === lineupTargetId)) lineupTargetId = '';
+    if (!visuals.some(visual => visual.id === lineupTargetId) || lineupTargetId === main.id) lineupTargetId = '';
     const token = JSON.stringify([visuals.map(visual => [visual.id, visual.name]), main.id, lineupTargetId]);
     if (token !== lastSceneOptions) {
       lastSceneOptions = token;
@@ -352,7 +357,8 @@
     $('#hideScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: false } }));
 
     $('#lineupTargetScene').addEventListener('change', event => { lineupTargetId = event.target.value; });
-    phone.addEventListener('change', () => renderSceneOptions());
+    if (phone.addEventListener) phone.addEventListener('change', () => renderSceneOptions());
+    else phone.addListener(() => renderSceneOptions());
     document.body.dataset.liveTab = 'score';
     $('#liveMobileTabs').addEventListener('click', event => {
       const tab = event.target.closest('[data-live-tab]');

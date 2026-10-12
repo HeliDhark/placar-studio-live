@@ -302,7 +302,7 @@ function normalizeCatalog(source) {
 
 function defaultFlashscore() {
   return {
-    enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link da partida',
+    enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
     urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
     penaltyShootoutDetected: false, penaltyScoreHome: 0, penaltyScoreAway: 0,
     sync: {
@@ -862,7 +862,7 @@ function assignmentFor(gameId, source, claim = true) {
 function updateGameUrl(game, nextUrl, updatedBy) {
   if (!game) return false;
   const cleanUrl = cleanText(nextUrl, 2000);
-  if (cleanUrl && !flashscoreIdentity(cleanUrl)) throw new Error('Use um link válido de partida do Flashscore.');
+  if (cleanUrl && !flashscoreIdentity(cleanUrl)) throw new Error('Use um link válido de jogo do Flashscore.');
   const previousUrl = cleanText(game.flashscore && game.flashscore.url, 2000);
   if (previousUrl === cleanUrl) return false;
   game.flashscore.url = cleanUrl;
@@ -870,7 +870,7 @@ function updateGameUrl(game, nextUrl, updatedBy) {
   game.flashscore.urlUpdatedAt = Date.now();
   game.flashscore.urlUpdatedBy = cleanText(updatedBy, 120);
   feederLeases.delete(game.id);
-  resetFlashscoreMatch(game, flashscoreIdentity(cleanUrl) ? 'Aguardando a página selecionada' : 'Selecione o link da partida');
+  resetFlashscoreMatch(game, flashscoreIdentity(cleanUrl) ? 'Aguardando a página selecionada' : 'Selecione o link do jogo');
   return true;
 }
 
@@ -1491,7 +1491,7 @@ const server = http.createServer(async (req, res) => {
           game.flashscore.urlUpdatedAt = Date.now();
           game.flashscore.urlUpdatedBy = 'panel';
           feederLeases.delete(game.id);
-          resetFlashscoreMatch(game, flashscoreIdentity(nextUrl) ? 'Aguardando a página selecionada' : 'Selecione o link da partida');
+          resetFlashscoreMatch(game, flashscoreIdentity(nextUrl) ? 'Aguardando a página selecionada' : 'Selecione o link do jogo');
         }
       }
       const primary = primaryGame();

@@ -517,7 +517,7 @@
       detail.textContent = lineups.lastStatus || 'Titulares, reservas e treinador recebidos.';
     } else {
       title.textContent = 'Aguardando escalações';
-      detail.textContent = lineups.lastStatus || 'O alimentador tentará abrir e ler a aba de escalações da partida.';
+      detail.textContent = lineups.lastStatus || 'O alimentador tentará abrir e ler a aba de escalações do jogo.';
     }
   }
 
@@ -570,7 +570,7 @@
       title.textContent = 'Automação pausada';
       detail.textContent = 'Os controles manuais continuam funcionando.';
     } else if (!String(config.url || '').trim()) {
-      title.textContent = 'Selecione uma partida';
+      title.textContent = 'Selecione um jogo';
       detail.textContent = 'Cole o link exato do jogo que alimentará o placar.';
     } else if (config.lastUpdate && age < 20000) {
       panel.classList.add('connected');
@@ -597,11 +597,11 @@
       detail.textContent = 'O alimentador invisível é iniciado automaticamente no Windows.';
     } else if (!windowsFeederSnapshot.enabled) {
       title.textContent = 'Alimentador Windows desativado';
-      detail.textContent = 'Ative para manter várias partidas rodando em segundo plano.';
+      detail.textContent = 'Ative para manter vários jogos rodando em segundo plano.';
     } else if (windowsFeederSnapshot.running) {
       panel.classList.add('connected');
       title.textContent = 'Alimentador Windows em execução';
-      detail.textContent = `Até ${windowsFeederSnapshot.maxConcurrent} partida(s) simultâneas no mesmo programa.`;
+      detail.textContent = `Até ${windowsFeederSnapshot.maxConcurrent} jogo(s) simultâneos no mesmo programa.`;
     } else {
       panel.classList.add('stale');
       title.textContent = 'Inicializando o alimentador Windows';
@@ -616,7 +616,7 @@
       const name = document.createElement('strong');
       name.textContent = game.name;
       const detailLine = document.createElement('small');
-      const labels = { feeding: 'Alimentando agora', loading: 'Carregando a partida', standby: 'Em espera', waiting: 'Aguardando', error: 'Erro', offline: 'Ainda não iniciado' };
+      const labels = { feeding: 'Alimentando agora', loading: 'Carregando o jogo', standby: 'Em espera', waiting: 'Aguardando', error: 'Erro', offline: 'Ainda não iniciado' };
       detailLine.textContent = `${labels[game.status] || game.status}${game.message ? ` · ${game.message}` : ''}`;
       info.append(name, detailLine);
       const badge = document.createElement('span');
@@ -628,7 +628,7 @@
     if (!list.children.length) {
       const empty = document.createElement('p');
       empty.className = 'remote-empty';
-      empty.textContent = 'Nenhuma partida atribuída ao Windows.';
+      empty.textContent = 'Nenhum jogo atribuído ao Windows.';
       list.appendChild(empty);
     }
   }
@@ -863,7 +863,7 @@
         }
       },
       flashscore: {
-        enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link da partida',
+        enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
         urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
         sync: { teams: true, abbreviations: false, crests: true, competition: false, score: true, redCards: true, clock: true, period: true }
       }
@@ -1138,7 +1138,7 @@
         visual.modules.background = { ...clone(source), gameId: currentGameId || source.gameId || activeGame().id };
       });
       queuePatch({ visuals: { activeId: activeVisual().id, items } });
-      toast('Design do background e do chat aplicado a todos os visuais.');
+      toast('Design do background e do chat aplicado a todas as cenas.');
     });
 
     $('#addVisual').addEventListener('click', () => {
@@ -1161,7 +1161,7 @@
       const source = activeVisual();
       const duplicate = JSON.parse(JSON.stringify(source));
       duplicate.id = `visual_${Date.now().toString(36)}`;
-      duplicate.name = `${String(source.name || 'Visual').slice(0, 52)} — cópia`;
+      duplicate.name = `${String(source.name || 'Cena').slice(0, 52)} — cópia`;
       items.push(duplicate);
       lastVisualOptionsToken = '';
       queuePatch({ visuals: { activeId: duplicate.id, items } });
@@ -1178,7 +1178,7 @@
 
     async function copyActiveOverlayUrl() {
       const url = activeOverlayUrl();
-      try { await navigator.clipboard.writeText(url); toast('URL exclusiva do visual copiada.'); }
+      try { await navigator.clipboard.writeText(url); toast('Link da cena copiado.'); }
       catch { toast(`Use ${url}`, true); }
     }
     $('#copyVisualUrl').addEventListener('click', copyActiveOverlayUrl);
@@ -1371,7 +1371,7 @@
     });
 
     $('#resetState').addEventListener('click', async () => {
-      if (!confirm('Restaurar jogos, visuais, configurações e todo o banco esportivo? Exporte um backup antes se quiser recuperar esses dados.')) return;
+      if (!confirm('Restaurar jogos, cenas, configurações e todo o banco esportivo? Exporte um backup antes se quiser recuperar esses dados.')) return;
       try {
         state = await api.reset();
         lastRevision = Number(state.revision) || 0;

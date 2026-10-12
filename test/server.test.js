@@ -1934,3 +1934,15 @@ test('link novo volta a receber placar e relógio do Flashscore mesmo após edi�
   assert.equal(state.teams.away.redCards, 1);
   assert.equal(state.teams.home.name, 'FLAMENGO BANCO', 'a escolha de fonte por lado continua valendo');
 });
+
+test('mensagens do painel usam "jogo" e "cena", nunca "partida" ou "visual"', async () => {
+  const sources = await Promise.all(['/js/control-core.js', '/js/live.js', '/js/prepare.js', '/js/scenes.js'].map(file => fetch(`${origin}${file}`).then(response => response.text())));
+  const literals = sources.join('\n').match(/'[^'\n]*'|`[^`\n]*`/g) || [];
+  const offending = literals.filter(text => /\bpartidas?\b|\bvisua(l|is)\b/i.test(text) && !/^'(visual|visuals)'$/.test(text) && !/data-|visual[_=.-]|\.visual/.test(text));
+  assert.deepEqual(offending, []);
+});
+
+test('remover o logo da competição também passa a competição para manual', async () => {
+  const html = await (await fetch(`${origin}/control.html`)).text();
+  assert.match(html, /data-clear-path="match\.competitionLogo" data-manual-group="competition"/);
+});

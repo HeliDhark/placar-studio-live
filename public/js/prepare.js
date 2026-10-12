@@ -153,7 +153,10 @@
     const current = game();
     if (step === 'game') return Boolean(String(current.name || '').trim());
     if (step === 'teams') return current.teams.home.name !== defaultNames.home && current.teams.away.name !== defaultNames.away;
-    if (step === 'competition') return String(current.match.competition || '').trim().toUpperCase() !== 'CAMPEONATO';
+    if (step === 'competition') {
+      const name = String(current.match.competition || '').trim().toUpperCase();
+      return Boolean(name) && name !== 'CAMPEONATO';
+    }
     const named = side => (current.lineups[side].starters || []).filter(player => String(player.name || '').trim()).length >= 7;
     return named('home') && named('away');
   }
@@ -181,7 +184,7 @@
     });
     renderSourceSwitch($('[data-source-competition]'), competitionSource());
     control.displayImage($('#prepareCompetitionLogo'), current.match.competitionLogo);
-    const token = JSON.stringify([force, teamSource('home'), teamSource('away'), competitionSource(), (catalog().teams || []).length, (catalog().competitions || []).length]);
+    const token = JSON.stringify([teamSource('home'), teamSource('away'), competitionSource(), (catalog().teams || []).length, (catalog().competitions || []).length]);
     if (force || token !== lastResultsToken) {
       lastResultsToken = token;
       if (teamSource('home') === 'catalog') renderTeamResults('home');
@@ -190,11 +193,15 @@
     }
   }
 
-  // Editar à mão nome ou escudo de um lado que vem do Flashscore ou do Banco passa aquele lado para Manual.
+  // Editar à mão nome ou escudo de um lado que vem do Flashscore passa aquele lado para Manual (Banco continua Banco).
   function onManualEdit(group) {
     const current = game();
     const source = group === 'competition' ? current.match.competitionSource : current.teams[group.replace('Team', '')].source;
-    if (source !== 'manual') control.queuePatch(rules.manualOverride(group));
+    if (source === 'flashscore') control.queuePatch(rules.manualOverride(group));
+  }
+
+  function onSyncCheckbox(group, checked) {
+    control.queuePatch(checked ? rules.restoreAuto(group) : rules.manualOverride(group));
   }
 
   function bind() {
@@ -223,11 +230,15 @@
       const side = button.dataset.suggestApply;
       chooseTeam(side, $(`#teamSuggest${capital(side)}`).dataset.teamId);
     }));
+    [['flashscore.sync.homeTeam', 'homeTeam'], ['flashscore.sync.awayTeam', 'awayTeam'], ['flashscore.sync.competition', 'competition']].forEach(([path, group]) => {
+      const box = $(`[data-bind="${path}"]`);
+      if (box) box.addEventListener('change', () => onSyncCheckbox(group, box.checked));
+    });
     $$('[data-manual-group]').forEach(input => {
       const event = input.type === 'file' ? 'change' : input.tagName === 'BUTTON' ? 'click' : 'input';
       input.addEventListener(event, () => onManualEdit(input.dataset.manualGroup));
     });
   }
 
-  control.registerArea('prepare', { render, bind, onOpen: () => render(true) });
+  control.registerArea('prepare', { render: () => render(false), bind, onOpen: () => render(true) });
 })();
