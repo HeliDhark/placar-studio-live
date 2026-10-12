@@ -1,0 +1,415 @@
+(function () {
+  'use strict';
+
+  const control = window.PlacarControl;
+  const rules = window.PlacarRules;
+  const { clockSeconds, formatClock, displayClockSeconds, showPeriodLabel, parseClock, periods, gameItems, visualItems } = window.Placar;
+  const { $, $$ } = control;
+  const FEED_FRESH_MS = 15000;
+  const badgeLabels = { auto: 'AUTO', manual: 'MANUAL · voltar ao automático' };
+  let lastPenaltyRender = '';
+  let lastSceneOptions = '';
+  let lastOtherGames = '';
+  let lineupTargetId = '';
+
+  const state = () => control.getState();
+  const game = () => control.activeGame();
+
+  // Mexer à mão num campo que o Flashscore atualiza desliga só aquele grupo (regra AUTO → MANUAL).
+  function manualPatch(group, patch, target = game()) {
+    if (rules.syncBadge(target, group) === 'auto') control.deepMerge(patch, rules.manualOverride(group));
+    return patch;
+  }
+
+  function patchMatch(group, match) {
+    control.queuePatch(manualPatch(group, { match }));
+  }
+
+  function setClock(clock) {
+    patchMatch('clock', { clock });
+  }
+
+  function startClock() {
+    const clock = game().match.clock;
+    if (!clock.running) setClock(rules.clockStartPatch(clock, Date.now()));
+  }
+
+  function pauseClock() {
+    const clock = game().match.clock;
+    if (clock.running) setClock({ ...clock, seconds: clockSeconds(clock), running: false, startedAt: null });
+  }
+
+  function setAdditionalTime(value) {
+    patchMatch('additionalTime', { additionalTime: Math.max(0, Math.min(30, Math.floor(Number(value) || 0))) });
+  }
+
+  function lineupTarget() {
+    const visuals = visualItems(state());
+    return visuals.find(visual => visual.id === lineupTargetId) || rules.mainVisual(state());
+  }
+
+  function updateLineup(update, message) {
+    control.patchVisual(lineupTarget().id, visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.lineup) visual.modules.lineup = {};
+      update(visual.modules.lineup);
+    });
+    if (message) control.toast(message);
+  }
+
+  function showLineup(presentation, mode = $('#lineupQuickSide').value) {
+    updateLineup(lineup => Object.assign(lineup, {
+      enabled: true,
+      gameId: game().id,
+      mode,
+      presentation,
+      playId: Date.now(),
+      x: Number.isFinite(Number(lineup.x)) ? Number(lineup.x) : 960,
+      y: Number.isFinite(Number(lineup.y)) ? Number(lineup.y) : 58,
+      scale: Number(lineup.scale) || .9,
+      showBench: lineup.showBench !== false,
+      showCoach: lineup.showCoach !== false
+    }));
+    const labels = { sequence: 'Apresentação completa', board: 'Quadro tático', starters: 'Lista de titulares', bench: 'Lista de reservas' };
+    control.toast(`${labels[presentation] || 'Escalação'} ${mode === 'both' ? 'dos dois times' : mode === 'home' ? 'da casa' : 'do visitante'} exibida em ${lineupTarget().name}.`);
+  }
+
+  function penaltyRounds() {
+    const penalties = game().penalties;
+    return Array.isArray(penalties.rounds) && penalties.rounds.length ? penalties.rounds : [];
+  }
+
+  function activeRound() {
+    const rounds = penaltyRounds();
+    return rounds.find(round => round.id === game().penalties.activeRoundId) || rounds[0];
+  }
+
+  function totalGoals(side) {
+    return penaltyRounds().reduce((sum, round) => sum + (round[side] || []).filter(Boolean).length, 0);
+  }
+
+  function copyRounds() {
+    return penaltyRounds().map(round => ({ ...round, home: [...round.home], away: [...round.away] }));
+  }
+
+  function setKick(side, index, value) {
+    const rounds = copyRounds();
+    const round = rounds.find(item => item.id === game().penalties.activeRoundId) || rounds[0];
+    round[side][index] = value;
+    control.queuePatch({ penalties: { rounds } });
+  }
+
+  function kickButton(className, label, side, index, value) {
+    const button = document.createElement('button');
+    button.className = className;
+    button.textContent = label;
+    button.dataset.kickSide = side;
+    button.dataset.kickIndex = index;
+    button.dataset.kickValue = String(value);
+    return button;
+  }
+
+  function renderKickList(side, kicks) {
+    const list = $(`#${side}KickList`);
+    list.textContent = '';
+    (kicks || []).forEach((value, index) => {
+      const row = document.createElement('div');
+      row.className = 'kick-row';
+      const number = document.createElement('span');
+      number.textContent = String(index + 1);
+      row.append(
+        number,
+        kickButton(`clear${value == null ? ' active' : ''}`, '—', side, index, null),
+        kickButton(`success${value === true ? ' active' : ''}`, '✓ Gol', side, index, true),
+        kickButton(`miss${value === false ? ' active' : ''}`, '× Erro', side, index, false)
+      );
+      list.appendChild(row);
+    });
+  }
+
+  function renderPenalties() {
+    const current = game();
+    const token = JSON.stringify([current.id, current.penalties, current.teams.home.name, current.teams.away.name, current.match.period]);
+    if (token === lastPenaltyRender) return;
+    lastPenaltyRender = token;
+    const rounds = penaltyRounds();
+    const round = activeRound();
+    const tabs = $('#penaltyRoundTabs');
+    tabs.textContent = '';
+    rounds.forEach((item, index) => {
+      const wrap = document.createElement('div');
+      wrap.className = `penalty-round-tab${item.id === round.id ? ' active' : ''}`;
+      const select = document.createElement('button');
+      select.textContent = item.name || `Rodada ${index + 1}`;
+      select.dataset.selectRound = item.id;
+      const remove = document.createElement('button');
+      remove.className = 'remove-round';
+      remove.textContent = '×';
+      remove.dataset.removeRound = item.id;
+      remove.disabled = rounds.length === 1;
+      wrap.append(select, remove);
+      tabs.appendChild(wrap);
+    });
+    $('#penaltyHomeName').textContent = current.teams.home.name;
+    $('#penaltyAwayName').textContent = current.teams.away.name;
+    renderKickList('home', round && round.home);
+    renderKickList('away', round && round.away);
+    $('#homePenaltyTotal').textContent = `${totalGoals('home')} gol(s)`;
+    $('#awayPenaltyTotal').textContent = `${totalGoals('away')} gol(s)`;
+    $('#penaltyHistory').textContent = rounds.map((item, index) => `${index + 1}ª: ${(item.home || []).filter(Boolean).length} × ${(item.away || []).filter(Boolean).length}`).join('  ·  ');
+    const period = current.match.period;
+    const periodLabel = period === 'FINISHED' ? 'Encerrado' : period === 'PENALTIES' ? 'Em andamento' : period === 'PENALTY_WAIT' ? 'Aguardando cobranças' : 'Fora do modo de pênaltis';
+    $('#penaltyLiveSummary').textContent = `${periodLabel} · ${totalGoals('home')} × ${totalGoals('away')}`;
+  }
+
+  function renderRedCards(element, count) {
+    const total = Math.max(0, Math.min(9, Number(count) || 0));
+    element.textContent = '';
+    for (let index = 0; index < total; index += 1) element.appendChild(document.createElement('i'));
+    const label = document.createElement('b');
+    label.textContent = String(total);
+    element.appendChild(label);
+  }
+
+  function renderBadges(current) {
+    $$('[data-sync-badge]').forEach(badge => {
+      const mode = rules.syncBadge(current, badge.dataset.syncBadge);
+      badge.hidden = mode === 'none';
+      badge.dataset.mode = mode;
+      badge.textContent = mode === 'none' ? '' : `${badge.dataset.label} · ${badgeLabels[mode]}`;
+      badge.title = mode === 'manual' ? 'Clique para voltar a receber este valor do Flashscore' : 'Atualizado pelo Flashscore';
+    });
+  }
+
+  function renderStatus(current) {
+    const scenes = rules.onAirScenes(state(), current.id);
+    const air = $('#liveAirBadge');
+    air.textContent = scenes.length ? `NO AR · ${scenes.map(visual => visual.name).join(', ')}` : 'FORA DO AR';
+    air.classList.toggle('on', scenes.length > 0);
+    const config = current.flashscore || {};
+    const hasLink = /flashscore\.com\.br\/jogo\//i.test(String(config.url || ''));
+    const fresh = Date.now() - Number(config.lastUpdate || 0) < FEED_FRESH_MS;
+    const feed = $('#liveFeedStatus');
+    const label = !hasLink || config.feederMode === 'off' ? 'Sem Flashscore'
+      : config.enabled === false ? 'Automático pausado' : fresh ? 'Flashscore conectado' : 'Aguardando Flashscore';
+    feed.querySelector('b').textContent = label;
+    feed.dataset.state = !hasLink || config.feederMode === 'off' ? 'off' : config.enabled === false ? 'paused' : fresh ? 'ok' : 'wait';
+    const pause = $('#livePauseAuto');
+    pause.hidden = !hasLink || config.feederMode === 'off';
+    pause.textContent = config.enabled === false ? 'Retomar automático' : 'Pausar automático';
+    const visible = state().visual && state().visual.scoreboardVisible !== false;
+    $('#showScoreboard').classList.toggle('is-current', visible);
+    $('#hideScoreboard').classList.toggle('is-current', !visible);
+  }
+
+  function renderSceneOptions() {
+    const visuals = visualItems(state());
+    const main = rules.mainVisual(state());
+    if (!visuals.some(visual => visual.id === lineupTargetId)) lineupTargetId = '';
+    const token = JSON.stringify([visuals.map(visual => [visual.id, visual.name]), main.id, lineupTargetId]);
+    if (token !== lastSceneOptions) {
+      lastSceneOptions = token;
+      const select = $('#lineupTargetScene');
+      select.textContent = '';
+      visuals.forEach(visual => {
+        const option = document.createElement('option');
+        option.value = visual.id === main.id ? '' : visual.id;
+        option.textContent = `na ${visual.name}${visual.id === main.id ? ' (principal)' : ''}`;
+        select.appendChild(option);
+      });
+      select.value = lineupTargetId;
+    }
+    $('#livePreviewName').textContent = main.name;
+    const frame = $('#livePreviewFrame');
+    const source = `overlay.html?preview=1&visual=${encodeURIComponent(main.id)}`;
+    if (frame.dataset.source !== source && !frame.closest('[data-preview-off]')) {
+      frame.dataset.source = source;
+      frame.src = source;
+    }
+  }
+
+  function renderOtherGames() {
+    const current = game();
+    const others = gameItems(state()).filter(item => item.id !== current.id && rules.onAirScenes(state(), item.id).length);
+    const token = JSON.stringify(others.map(item => [item.id, item.name, item.teams.home.abbr || item.teams.home.name, item.teams.away.abbr || item.teams.away.name, item.match.scoreHome, item.match.scoreAway]));
+    if (token === lastOtherGames) return;
+    lastOtherGames = token;
+    const strip = $('#otherGamesStrip');
+    strip.hidden = !others.length;
+    strip.textContent = '';
+    others.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'other-game';
+      const name = document.createElement('strong');
+      name.textContent = item.name;
+      row.appendChild(name);
+      ['home', 'away'].forEach(side => {
+        const key = side === 'home' ? 'scoreHome' : 'scoreAway';
+        const team = document.createElement('span');
+        team.className = 'other-team';
+        const label = document.createElement('b');
+        label.textContent = item.teams[side].abbr || item.teams[side].name;
+        const minus = document.createElement('button');
+        minus.className = 'step small';
+        minus.textContent = '−';
+        minus.dataset.otherScore = `${item.id}:${key}:-1`;
+        const score = document.createElement('em');
+        score.textContent = String(Number(item.match[key]) || 0);
+        const plus = document.createElement('button');
+        plus.className = 'step small';
+        plus.textContent = '+';
+        plus.dataset.otherScore = `${item.id}:${key}:1`;
+        team.append(label, minus, score, plus);
+        row.appendChild(team);
+      });
+      strip.appendChild(row);
+    });
+  }
+
+  function tick() {
+    if (!state()) return;
+    const current = game();
+    const { match, teams } = current;
+    control.displayImage($('#liveHomeCrest'), teams.home.crest);
+    control.displayImage($('#liveAwayCrest'), teams.away.crest);
+    $('#liveHomeName').textContent = teams.home.name || 'TIME DA CASA';
+    $('#liveAwayName').textContent = teams.away.name || 'TIME VISITANTE';
+    $('#liveHomeScore').textContent = Number(match.scoreHome) || 0;
+    $('#liveAwayScore').textContent = Number(match.scoreAway) || 0;
+    renderRedCards($('#liveHomeRedCards'), teams.home.redCards);
+    renderRedCards($('#liveAwayRedCards'), teams.away.redCards);
+    const period = $('#livePeriod');
+    period.textContent = periods[match.period] || match.period;
+    period.classList.toggle('muted', !showPeriodLabel(match.period, match.clock));
+    $('#liveClock').textContent = formatClock(displayClockSeconds(match.period, match.clock), match.clock);
+    $('#liveAddedValue').textContent = Number(match.additionalTime) > 0 ? `+${Number(match.additionalTime)}` : '0';
+    renderBadges(current);
+    renderStatus(current);
+  }
+
+  function render() {
+    if (!state()) return;
+    tick();
+    renderPenalties();
+    renderSceneOptions();
+    renderOtherGames();
+  }
+
+  function changeOtherScore(spec) {
+    const [gameId, key, delta] = spec.split(':');
+    const items = control.clone(gameItems(state()));
+    const target = items.find(item => item.id === gameId);
+    if (!target) return;
+    target.match[key] = Math.max(0, (Number(target.match[key]) || 0) + Number(delta));
+    if (rules.syncBadge(target, 'score') === 'auto') target.flashscore.sync.score = false;
+    control.queuePatch({ games: { items } });
+  }
+
+  function bind() {
+    $$('[data-score]').forEach(button => button.addEventListener('click', () => {
+      const key = button.dataset.score === 'home' ? 'scoreHome' : 'scoreAway';
+      patchMatch('score', { [key]: Math.max(0, (Number(game().match[key]) || 0) + Number(button.dataset.delta)) });
+    }));
+    $$('[data-red-card]').forEach(button => button.addEventListener('click', () => {
+      const side = button.dataset.redCard;
+      const redCards = Math.max(0, Math.min(9, (Number(game().teams[side].redCards) || 0) + Number(button.dataset.delta)));
+      control.queuePatch(manualPatch('redCards', { teams: { [side]: { redCards } } }));
+    }));
+    $$('[data-period-step]').forEach(button => button.addEventListener('click', () => {
+      patchMatch('period', { period: rules.stepPeriod(game().match.period, Number(button.dataset.periodStep)) });
+    }));
+    $('#clockStart').addEventListener('click', startClock);
+    $('#clockPause').addEventListener('click', pauseClock);
+    $$('[data-clock-delta]').forEach(button => button.addEventListener('click', () => {
+      setClock(rules.clockAdjustPatch(game().match.clock, Number(button.dataset.clockDelta), Date.now()));
+    }));
+    $('#clockSet').addEventListener('click', () => {
+      const seconds = parseClock($('#clockSetValue').value);
+      if (seconds == null) return control.toast('Informe o tempo no formato MM:SS.', true);
+      setClock({ ...game().match.clock, seconds, running: false, startedAt: null, precision: 'seconds' });
+    });
+    $$('[data-added-delta]').forEach(button => button.addEventListener('click', () => {
+      setAdditionalTime((Number(game().match.additionalTime) || 0) + Number(button.dataset.addedDelta));
+    }));
+    $$('[data-added-set]').forEach(button => button.addEventListener('click', () => setAdditionalTime(button.dataset.addedSet)));
+    $('#addedClear').addEventListener('click', () => setAdditionalTime(0));
+    $$('[data-sync-badge]').forEach(badge => badge.addEventListener('click', () => {
+      if (badge.dataset.mode === 'manual') control.queuePatch(rules.restoreAuto(badge.dataset.syncBadge));
+    }));
+    $('#livePauseAuto').addEventListener('click', () => {
+      control.queuePatch({ flashscore: { enabled: game().flashscore.enabled === false } });
+    });
+    $('#showScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: true } }));
+    $('#hideScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: false } }));
+
+    $('#lineupTargetScene').addEventListener('change', event => { lineupTargetId = event.target.value; });
+    $('#playLineupSequence').addEventListener('click', () => showLineup('sequence'));
+    $('#showLineupBoard').addEventListener('click', () => showLineup('board'));
+    $('#showLineupBoth').addEventListener('click', () => showLineup('board', 'both'));
+    $('#showLineupStarters').addEventListener('click', () => showLineup('starters'));
+    $('#showLineupBench').addEventListener('click', () => showLineup('bench'));
+    $('#replayLineup').addEventListener('click', () => updateLineup(lineup => { lineup.enabled = true; lineup.playId = Date.now(); }, 'Apresentação reiniciada.'));
+    $('#hideLineup').addEventListener('click', () => updateLineup(lineup => { lineup.enabled = false; }));
+
+    $('#otherGamesStrip').addEventListener('click', event => {
+      const button = event.target.closest('[data-other-score]');
+      if (button) changeOtherScore(button.dataset.otherScore);
+    });
+
+    const stopClock = () => ({ ...game().match.clock, running: false, startedAt: null });
+    $('#waitPenalties').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: true }, match: { period: 'PENALTY_WAIT', clock: stopClock() } }));
+    $('#enterPenalties').addEventListener('click', () => {
+      control.queuePatch({ visual: { scoreboardVisible: true }, match: { period: 'PENALTIES', clock: stopClock() } });
+      $('#livePenaltyPanel').open = true;
+    });
+    $('#exitPenalties').addEventListener('click', () => control.queuePatch({ match: { period: 'FINISHED' } }));
+    $('#addPenaltyRound').addEventListener('click', () => {
+      const rounds = copyRounds();
+      const id = `round_${Date.now()}`;
+      rounds.push({ id, name: `Rodada ${rounds.length + 1}`, home: [null, null, null, null, null], away: [null, null, null, null, null] });
+      control.queuePatch({ penalties: { rounds, activeRoundId: id } });
+    });
+    $('#penaltyRoundTabs').addEventListener('click', event => {
+      const select = event.target.closest('[data-select-round]');
+      if (select) return control.queuePatch({ penalties: { activeRoundId: select.dataset.selectRound } });
+      const remove = event.target.closest('[data-remove-round]');
+      if (!remove || penaltyRounds().length === 1) return;
+      const rounds = copyRounds().filter(round => round.id !== remove.dataset.removeRound);
+      const current = game().penalties.activeRoundId;
+      control.queuePatch({ penalties: { rounds, activeRoundId: current === remove.dataset.removeRound ? rounds[0].id : current } });
+    });
+    $('#penaltyWorkspace').addEventListener('click', event => {
+      const kick = event.target.closest('[data-kick-side]');
+      if (kick) {
+        const value = kick.dataset.kickValue === 'null' ? null : kick.dataset.kickValue === 'true';
+        return setKick(kick.dataset.kickSide, Number(kick.dataset.kickIndex), value);
+      }
+      const add = event.target.closest('[data-add-kick]');
+      if (add) {
+        const rounds = copyRounds();
+        const round = rounds.find(item => item.id === game().penalties.activeRoundId) || rounds[0];
+        round[add.dataset.addKick].push(null);
+        control.queuePatch({ penalties: { rounds } });
+      }
+    });
+    $('#resetPenalties').addEventListener('click', () => {
+      if (!confirm('Zerar todas as rodadas de pênaltis?')) return;
+      const rounds = [{ id: 'round_1', name: 'Rodada 1', home: [null, null, null, null, null], away: [null, null, null, null, null] }];
+      control.queuePatch({ penalties: { rounds, activeRoundId: 'round_1' } });
+    });
+
+    document.addEventListener('keydown', event => {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName)) return;
+      if (event.key === 'F12') {
+        event.preventDefault();
+        control.queuePatch({ visual: { scoreboardVisible: false } });
+      }
+      if (event.code === 'Space') {
+        event.preventDefault();
+        if (game().match.clock.running) pauseClock(); else startClock();
+      }
+    });
+  }
+
+  control.registerArea('live', { render, tick, bind, onOpen: () => requestAnimationFrame(control.resizePreview) });
+})();

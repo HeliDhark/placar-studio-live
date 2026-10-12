@@ -553,7 +553,7 @@ function migrateState(value) {
     if (name === 'Visual 1 — Padrão') name = 'Cena 1';
     if (name === 'Visual 2 — Simplificado') name = 'Cena 2';
     // Nomes padrão antigos ("Visual N") seguem a nomenclatura única; nomes personalizados não mudam.
-    name = name.replace(/^Visual (d+)$/, 'Cena $1');
+    name = name.replace(/^Visual (\d+)$/, 'Cena $1');
     const modules = safeObject(visual.modules) ? visual.modules : {};
     const scoreboard = safeObject(modules.scoreboard) ? modules.scoreboard : {};
     const template = scoreboard.template === 'simplified' ? 'simplified' : 'standard';

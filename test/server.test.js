@@ -321,8 +321,8 @@ test('overlay suaviza somente as fontes e mantém competição, prorrogação e 
   assert.match(control, /data-bind="match\.clock\.displayMode"/);
   assert.match(control, /Corrido — 90 minutos/);
   assert.match(control, /Por tempo — 45 minutos/);
-  assert.match(control, /value="PENALTY_WAIT"/);
-  assert.match(control, /Penalidades — aguardando cobranças/);
+  assert.match(control, /id="waitPenalties"/);
+  assert.match(control, /data-period-step="1"/);
   assert.match(control, /data-bind="penalties\.autoEnter"/);
   assert.match(control, /data-bind="penalties\.autoExit"/);
   assert.match(control, /id="waitPenalties"/);
@@ -1831,4 +1831,41 @@ test('menu do painel tem as cinco áreas na ordem e nomes únicos', async () => 
   assert.doesNotMatch(html, />Partidas</);
   assert.doesNotMatch(html, /Visual 1/);
   assert.match(html, /data-page="prepare"/);
+});
+
+function pageSection(html, name) {
+  const start = html.indexOf(`data-page="${name}"`);
+  assert.ok(start > 0, `seção ${name} não encontrada`);
+  const end = html.indexOf('<section class="page', start + 10);
+  return html.slice(start, end > 0 ? end : undefined);
+}
+
+test('tela Ao vivo tem todos os controles básicos da transmissão', async () => {
+  const html = await (await fetch(`${origin}/control.html`)).text();
+  const live = pageSection(html, 'live');
+  const required = [
+    'id="liveGameStatus"', 'id="livePauseAuto"', 'id="showScoreboard"', 'id="hideScoreboard"',
+    'data-score="home" data-delta="1"', 'data-score="away" data-delta="-1"',
+    'data-red-card="home" data-delta="1"', 'data-red-card="away" data-delta="-1"', 'id="liveHomeRedCards"', 'id="liveAwayRedCards"',
+    'id="clockStart"', 'id="clockPause"', 'data-clock-delta="-60"', 'data-clock-delta="-1"', 'data-clock-delta="1"', 'data-clock-delta="60"',
+    'id="clockSetValue"', 'id="clockSet"', 'data-period-step="-1"', 'data-period-step="1"',
+    'data-added-delta="-1"', 'data-added-delta="1"', 'data-added-set="1"', 'data-added-set="7"', 'id="addedClear"',
+    'data-sync-badge="score"', 'data-sync-badge="redCards"', 'data-sync-badge="clock"', 'data-sync-badge="period"', 'data-sync-badge="additionalTime"',
+    'id="livePreviewFrame"', 'id="lineupQuickSide"', 'id="lineupTargetScene"',
+    'id="playLineupSequence"', 'id="showLineupBoard"', 'id="showLineupBoth"', 'id="showLineupStarters"', 'id="showLineupBench"', 'id="replayLineup"', 'id="hideLineup"',
+    'id="livePenaltyPanel"', 'id="otherGamesStrip"'
+  ];
+  for (const fragment of required) assert.ok(live.includes(fragment), `falta ${fragment} no Ao vivo`);
+  assert.doesNotMatch(live, /data-bind="match\.clock\.displayMode"/);
+  assert.doesNotMatch(live, /data-bind="match\.clock\.mode"/);
+  assert.match(html, /js\/live\.js/);
+});
+
+test('nomes padrão antigos de cena viram "Cena N" e nomes personalizados ficam', async () => {
+  const backup = await json('/api/state');
+  backup.visuals.items[0].name = 'Visual 1';
+  backup.visuals.items[1].name = 'Telão do estádio';
+  backup.visuals.items.push({ ...backup.visuals.items[0], id: 'visual_3', name: 'Visual 12' });
+  const restored = await jsonPost('/api/state', backup);
+  assert.deepEqual(restored.visuals.items.map(visual => visual.name), ['Cena 1', 'Telão do estádio', 'Cena 12']);
 });

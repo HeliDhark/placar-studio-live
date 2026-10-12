@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Placar Studio Live</title>
   <link rel="stylesheet" href="css/control-base.css?v=1.0.27">
+  <link rel="stylesheet" href="css/live.css?v=1.0.27">
   <link rel="stylesheet" href="css/catalog.css?v=1.0.27">
   <link rel="stylesheet" href="css/control-simple.css?v=1.0.27">
 </head>
@@ -31,98 +32,90 @@
       </header>
 
       <section class="page active" data-page="live">
-        <article class="card live-console">
-          <div class="live-score-grid">
-            <section class="live-team home">
-              <img id="liveHomeCrest" alt="">
-              <strong id="liveHomeName">TIME DA CASA</strong>
-              <div><button data-score="home" data-delta="-1">−</button><b id="liveHomeScore">0</b><button data-score="home" data-delta="1">+</button></div>
-            </section>
-            <section class="live-clock">
-              <span id="livePeriod">PRÉ-JOGO</span>
-              <b id="liveClock">00:00</b>
-              <small id="liveAdded"></small>
-            </section>
-            <section class="live-team away">
-              <img id="liveAwayCrest" alt="">
-              <strong id="liveAwayName">TIME VISITANTE</strong>
-              <div><button data-score="away" data-delta="-1">−</button><b id="liveAwayScore">0</b><button data-score="away" data-delta="1">+</button></div>
-            </section>
+        <div class="live-topbar card">
+          <div id="liveGameStatus" class="live-status">
+            <span id="liveAirBadge" class="air-badge">FORA DO AR</span>
+            <span id="liveFeedStatus" class="feed-status"><i></i><b>Sem Flashscore</b></span>
+            <button id="livePauseAuto" class="button ghost small">Pausar automático</button>
           </div>
-          <div class="air-actions">
-            <button id="showScoreboard" class="button success">Exibir placar</button>
-            <button id="hideScoreboard" class="button danger">Retirar placar</button>
-            <button id="enterPenaltiesQuick" class="button">Abrir pênaltis</button>
+          <div id="otherGamesStrip" class="other-games" hidden></div>
+          <div class="live-air-buttons">
+            <button id="showScoreboard" class="button success big">Exibir placar</button>
+            <button id="hideScoreboard" class="button danger big">Retirar</button>
           </div>
-        </article>
+        </div>
 
-        <article class="card live-lineup-card">
-          <div class="card-head">
-            <div><span class="eyebrow">CONTEÚDO NO AR</span><h2>Escalação</h2></div>
-            <label>Equipe<select id="lineupQuickSide"><option value="home">Casa</option><option value="away">Visitante</option><option value="both">Casa e visitante</option></select></label>
-          </div>
-          <div class="live-action-grid">
-            <button id="playLineupSequence" class="button primary">Apresentação completa</button>
-            <button id="showLineupBoard" class="button">Quadro tático</button>
-            <button id="showLineupBoth" class="button">Dois times</button>
-            <button id="showLineupStarters" class="button">Titulares</button>
-            <button id="showLineupBench" class="button">Reservas</button>
-            <button id="replayLineup" class="button">Repetir</button>
-            <button id="hideLineup" class="button ghost">Ocultar</button>
-          </div>
-          <p class="hint">Os comandos operam a cena <strong id="lineupActiveVisualName">principal</strong>. O elenco é preparado em Preparar jogo e a posição é definida em Cenas do OBS.</p>
-        </article>
-
-        <div class="dashboard-grid live-operations-grid">
-          <article class="card">
-            <span class="eyebrow">PARTIDA</span><h2>Período e cronômetro</h2>
-            <div class="form-grid two">
-              <label>Período<select data-bind="match.period">
-                <option value="PRE_GAME">Pré-jogo</option><option value="WARMUP">Aquecimento</option>
-                <option value="FIRST_HALF">1º tempo</option><option value="HALF_TIME">Intervalo</option>
-                <option value="SECOND_HALF">2º tempo</option><option value="EXTRA_FIRST">1º tempo da prorrogação</option>
-                <option value="EXTRA_INTERVAL">Intervalo da prorrogação</option><option value="EXTRA_SECOND">2º tempo da prorrogação</option>
-                <option value="PENALTY_WAIT">Penalidades — aguardando cobranças</option><option value="PENALTIES">Pênaltis — cobranças em andamento</option><option value="FINISHED">Encerrado</option>
-              </select></label>
-              <label>Acréscimos<input data-bind="match.additionalTime" type="number" min="0" max="30"></label>
-              <label>Formato exibido<select data-bind="match.clock.displayMode"><option value="continuous">Corrido — 90 minutos</option><option value="period">Por tempo — 45 minutos</option></select></label>
-              <label>Modo<select data-bind="match.clock.mode"><option value="countup">Crescente</option><option value="countdown">Regressivo</option><option value="manual">Manual/Flashscore</option></select></label>
-              <label>Definir tempo<input id="clockSetValue" value="00:00" inputmode="numeric" placeholder="MM:SS"></label>
+        <div class="live-main">
+          <article class="card live-board">
+            <div class="live-board-head"><span class="eyebrow">PLACAR</span><span class="sync-badges"><button class="sync-badge" data-sync-badge="score" data-label="Placar" hidden></button><button class="sync-badge" data-sync-badge="redCards" data-label="Expulsões" hidden></button><button class="sync-badge" data-sync-badge="period" data-label="Período" hidden></button><button class="sync-badge" data-sync-badge="clock" data-label="Relógio" hidden></button></span></div>
+            <div class="live-score-grid">
+              <section class="live-team home">
+                <img id="liveHomeCrest" alt="">
+                <strong id="liveHomeName" class="team-name">TIME DA CASA</strong>
+                <div class="score-row"><button class="step" data-score="home" data-delta="-1" aria-label="Tirar gol da casa">−</button><b id="liveHomeScore">0</b><button class="step" data-score="home" data-delta="1" aria-label="Gol da casa">+</button></div>
+                <div class="red-card-row"><button class="step small" data-red-card="home" data-delta="-1" aria-label="Tirar expulsão da casa">−</button><span id="liveHomeRedCards" class="red-cards" aria-label="Expulsões da casa"></span><button class="step small" data-red-card="home" data-delta="1" aria-label="Expulsão na casa">+</button></div>
+              </section>
+              <section class="live-clock">
+                <div class="period-row"><button class="step small" data-period-step="-1" aria-label="Período anterior">◀</button><span id="livePeriod">PRÉ-JOGO</span><button class="step small" data-period-step="1" aria-label="Próximo período">▶</button></div>
+                <b id="liveClock">00:00</b>
+                <div class="clock-row"><button id="clockStart" class="button primary">▶ Iniciar</button><button id="clockPause" class="button">❚❚ Pausar</button></div>
+                <div class="clock-row chips"><button class="chip" data-clock-delta="-60">−1 min</button><button class="chip" data-clock-delta="-1">−1 s</button><button class="chip" data-clock-delta="1">+1 s</button><button class="chip" data-clock-delta="60">+1 min</button></div>
+                <div class="clock-row set"><input id="clockSetValue" value="00:00" inputmode="numeric" placeholder="MM:SS" aria-label="Tempo exato"><button id="clockSet" class="chip">Definir</button></div>
+              </section>
+              <section class="live-team away">
+                <img id="liveAwayCrest" alt="">
+                <strong id="liveAwayName" class="team-name">TIME VISITANTE</strong>
+                <div class="score-row"><button class="step" data-score="away" data-delta="-1" aria-label="Tirar gol do visitante">−</button><b id="liveAwayScore">0</b><button class="step" data-score="away" data-delta="1" aria-label="Gol do visitante">+</button></div>
+                <div class="red-card-row"><button class="step small" data-red-card="away" data-delta="-1" aria-label="Tirar expulsão do visitante">−</button><span id="liveAwayRedCards" class="red-cards" aria-label="Expulsões do visitante"></span><button class="step small" data-red-card="away" data-delta="1" aria-label="Expulsão no visitante">+</button></div>
+              </section>
             </div>
-            <p class="hint">Corrido mostra o tempo total sem 1º T/2º T. Por tempo reinicia a exibição em cada etapa e mantém o indicador do período.</p>
-            <div class="button-row">
-              <button id="clockStart" class="button primary">Iniciar</button><button id="clockPause" class="button">Pausar</button><button id="clockReset" class="button ghost">Zerar</button>
-              <button data-clock-delta="-60" class="button ghost">−1 min</button><button data-clock-delta="60" class="button ghost">+1 min</button><button id="clockSet" class="button">Aplicar tempo</button>
+            <div class="added-row">
+              <b>Acréscimo</b>
+              <button class="step small" data-added-delta="-1" aria-label="Diminuir acréscimo">−</button><b id="liveAddedValue" class="added-value">0</b><button class="step small" data-added-delta="1" aria-label="Aumentar acréscimo">+</button>
+              <span class="added-shortcuts"><button class="chip" data-added-set="1">+1</button><button class="chip" data-added-set="2">+2</button><button class="chip" data-added-set="3">+3</button><button class="chip" data-added-set="4">+4</button><button class="chip" data-added-set="5">+5</button><button class="chip" data-added-set="6">+6</button><button class="chip" data-added-set="7">+7</button><button id="addedClear" class="chip">limpar</button></span>
+              <button class="sync-badge" data-sync-badge="additionalTime" data-label="Acréscimo" hidden></button>
             </div>
           </article>
 
+          <article class="card live-preview-card">
+            <div class="live-board-head"><span class="eyebrow">PRÉVIA DO OBS</span><span id="livePreviewName" class="context-badge">Cena principal</span></div>
+            <div class="overlay-preview live-overlay-preview"><iframe id="livePreviewFrame" title="Prévia da cena principal"></iframe></div>
+          </article>
         </div>
 
-        <article class="card compact-settings">
-          <div><span class="eyebrow">INDICADORES</span><h2>Expulsões no placar</h2></div>
-          <label>Casa<input data-bind="teams.home.redCards" type="number" min="0" max="9"></label>
-          <label>Visitante<input data-bind="teams.away.redCards" type="number" min="0" max="9"></label>
-        </article>
-
-        <details id="livePenaltyPanel" class="workflow-panel live-penalty-panel">
-          <summary><span><b>Disputa de pênaltis</b><small>Comande a exibição e marque cada cobrança sem sair da operação ao vivo.</small></span><strong>Abrir</strong></summary>
-          <div id="penaltyWorkspace" class="workflow-panel-body">
-            <article class="card penalty-command-card">
-              <div class="card-head"><div><span class="eyebrow">EXIBIÇÃO</span><h2>Estado da disputa</h2></div><span id="penaltyLiveSummary" class="context-badge">Aguardando</span></div>
-              <div class="button-row"><button id="waitPenalties" class="button">Mostrar Penalidades</button><button id="enterPenalties" class="button primary">Exibir placar de pênaltis</button><button id="exitPenalties" class="button ghost">Marcar como encerrado</button></div>
-              <details class="advanced-settings"><summary>Automação</summary><div class="sync-grid"><label class="switch"><input data-bind="penalties.autoEnter" type="checkbox"><span></span>Entrar automaticamente em Penalidades/Pênaltis</label><label class="switch"><input data-bind="penalties.autoExit" type="checkbox"><span></span>Mostrar Encerrado automaticamente após a disputa</label></div><p class="hint">Com uma opção desligada, o Flashscore continua alimentando os dados, mas a troca visual correspondente depende do operador.</p></details>
-            </article>
-            <article class="card penalty-rounds-card">
-              <div class="card-head"><div><span class="eyebrow">SÉRIES</span><h2>Rodadas de cobranças</h2></div><div class="button-row no-margin"><button id="addPenaltyRound" class="button primary">Nova rodada</button><button id="resetPenalties" class="button danger ghost">Zerar tudo</button></div></div>
-              <div id="penaltyRoundTabs" class="penalty-round-tabs"></div>
-              <p id="penaltyHistory" class="penalty-round-history"></p>
-            </article>
-            <div class="penalty-grid">
-              <article class="card"><div class="team-card-title"><span>CASA</span><h2 id="penaltyHomeName">Time da casa</h2></div><div id="homeKickList" class="kick-list"></div><div class="inline-settings"><b id="homePenaltyTotal" class="penalty-total">0 gol(s)</b><button class="button" data-add-kick="home">Adicionar cobrança</button></div></article>
-              <article class="card"><div class="team-card-title"><span>FORA</span><h2 id="penaltyAwayName">Time visitante</h2></div><div id="awayKickList" class="kick-list"></div><div class="inline-settings"><b id="awayPenaltyTotal" class="penalty-total">0 gol(s)</b><button class="button" data-add-kick="away">Adicionar cobrança</button></div></article>
+        <div class="live-bottom">
+          <article class="card live-lineup-card">
+            <div class="live-board-head"><span class="eyebrow">ESCALAÇÃO</span>
+              <span class="inline-selects"><select id="lineupQuickSide" aria-label="Equipe"><option value="home">Casa</option><option value="away">Visitante</option><option value="both">Casa e visitante</option></select><select id="lineupTargetScene" aria-label="Cena da escalação"></select></span>
             </div>
-          </div>
-        </details>
+            <div class="live-action-grid">
+              <button id="playLineupSequence" class="button primary">Completa</button>
+              <button id="showLineupBoard" class="button">Quadro</button>
+              <button id="showLineupBoth" class="button">Dois times</button>
+              <button id="showLineupStarters" class="button">Titulares</button>
+              <button id="showLineupBench" class="button">Reservas</button>
+              <button id="replayLineup" class="button">Repetir</button>
+              <button id="hideLineup" class="button ghost">Ocultar</button>
+            </div>
+          </article>
+
+          <article class="card live-penalty-card">
+            <details id="livePenaltyPanel" class="live-penalty-panel">
+              <summary><span class="eyebrow">PÊNALTIS</span><span id="penaltyLiveSummary" class="context-badge">Aguardando</span><strong class="button">Abrir disputa</strong></summary>
+              <div id="penaltyWorkspace" class="penalty-workspace">
+                <div class="button-row"><button id="waitPenalties" class="button">Mostrar Penalidades</button><button id="enterPenalties" class="button primary">Exibir placar de pênaltis</button><button id="exitPenalties" class="button ghost">Marcar como encerrado</button></div>
+                <details class="advanced-settings"><summary>Automação</summary><div class="sync-grid"><label class="switch"><input data-bind="penalties.autoEnter" type="checkbox"><span></span>Entrar automaticamente em Penalidades/Pênaltis</label><label class="switch"><input data-bind="penalties.autoExit" type="checkbox"><span></span>Mostrar Encerrado automaticamente após a disputa</label></div><p class="hint">Com uma opção desligada, o Flashscore continua alimentando os dados, mas a troca visual correspondente depende do operador.</p></details>
+                <div class="card-head"><div><span class="eyebrow">SÉRIES</span><h2>Rodadas de cobranças</h2></div><div class="button-row no-margin"><button id="addPenaltyRound" class="button primary">Nova rodada</button><button id="resetPenalties" class="button danger ghost">Zerar tudo</button></div></div>
+                <div id="penaltyRoundTabs" class="penalty-round-tabs"></div>
+                <p id="penaltyHistory" class="penalty-round-history"></p>
+                <div class="penalty-grid">
+                  <div><div class="team-card-title"><span>CASA</span><h2 id="penaltyHomeName">Time da casa</h2></div><div id="homeKickList" class="kick-list"></div><div class="inline-settings"><b id="homePenaltyTotal" class="penalty-total">0 gol(s)</b><button class="button" data-add-kick="home">Adicionar cobrança</button></div></div>
+                  <div><div class="team-card-title"><span>FORA</span><h2 id="penaltyAwayName">Time visitante</h2></div><div id="awayKickList" class="kick-list"></div><div class="inline-settings"><b id="awayPenaltyTotal" class="penalty-total">0 gol(s)</b><button class="button" data-add-kick="away">Adicionar cobrança</button></div></div>
+                </div>
+              </div>
+            </details>
+          </article>
+        </div>
       </section>
 
       <section class="page" data-page="prepare">
@@ -133,6 +126,8 @@
           <div class="form-grid two">
             <label>Nome do jogo<input id="activeGameName" maxlength="60" placeholder="Jogo 1"></label>
             <label>Quem alimenta<select id="flashscoreFeeder"><option value="auto">Automático — primeiro disponível</option><option value="windows">Este Windows em segundo plano</option><option value="off">Somente controles manuais</option></select></label>
+            <label>Formato do relógio<select data-bind="match.clock.displayMode"><option value="continuous">Corrido — 90 minutos</option><option value="period">Por tempo — 45 minutos</option></select></label>
+            <label>Modo do relógio<select data-bind="match.clock.mode"><option value="countup">Crescente</option><option value="countdown">Regressivo</option><option value="manual">Manual/Flashscore</option></select></label>
             <label class="span-all">Link do Flashscore<input data-bind="flashscore.url" id="flashscoreUrl" placeholder="https://www.flashscore.com.br/jogo/..."></label>
           </div>
           <div class="match-source-actions"><label class="switch summary-switch"><input data-bind="flashscore.enabled" type="checkbox"><span></span>Atualização automática</label><button id="openFlashscore" class="button">Abrir no Flashscore</button><div id="flashscoreConnection" class="connection-panel compact"><i></i><div><strong>Aguardando conexão</strong><small>Cole o link do jogo no Flashscore para começar.</small></div></div></div>
@@ -393,5 +388,6 @@
   <script src="js/catalog-apply.js?v=1.0.27"></script>
   <script src="js/catalog.js?v=1.0.27"></script>
   <script src="js/control-core.js?v=1.0.27"></script>
+  <script src="js/live.js?v=1.0.27"></script>
 </body>
 </html>

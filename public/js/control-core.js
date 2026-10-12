@@ -20,7 +20,6 @@
   let pendingPatch = {};
   let pendingTimer = 0;
   let toastTimer = 0;
-  let lastPenaltyRender = '';
   let lastLineupRender = '';
   let lineupEditorSide = 'home';
   let lastVisualOptionsToken = '';
@@ -194,13 +193,16 @@
     return `${origin}/overlay.html?visual=${encodeURIComponent(visual ? visual.id : 'visual_1')}`;
   }
 
-  function patchActiveVisual(update, delay = 0) {
+  function patchVisual(visualId, update, delay = 0) {
     const items = cloneVisualItems();
-    const activeId = activeVisual().id;
-    const index = items.findIndex(item => item.id === activeId);
+    const index = items.findIndex(item => item.id === visualId);
     if (index < 0) return;
     update(items[index]);
-    queuePatch({ visuals: { activeId, items } }, delay);
+    queuePatch({ visuals: { items } }, delay);
+  }
+
+  function patchActiveVisual(update, delay = 0) {
+    patchVisual(activeVisual().id, update, delay);
   }
 
   function formatVisualOutput(field, value) {
@@ -410,103 +412,6 @@
     });
   }
 
-  function renderLive() {
-    if (!state) return;
-    const game = activeGame();
-    displayImage($('#liveHomeCrest'), game.teams.home.crest);
-    displayImage($('#liveAwayCrest'), game.teams.away.crest);
-    $('#liveHomeName').textContent = game.teams.home.name || 'TIME DA CASA';
-    $('#liveAwayName').textContent = game.teams.away.name || 'TIME VISITANTE';
-    $('#liveHomeScore').textContent = Number(game.match.scoreHome) || 0;
-    $('#liveAwayScore').textContent = Number(game.match.scoreAway) || 0;
-    const livePeriod = $('#livePeriod');
-    livePeriod.textContent = periods[game.match.period] || game.match.period;
-    livePeriod.hidden = !showPeriodLabel(game.match.period, game.match.clock);
-    $('#liveClock').textContent = formatClock(displayClockSeconds(game.match.period, game.match.clock), game.match.clock);
-    const timed = isTimedPeriod(game.match.period);
-    $('#liveAdded').textContent = timed && Number(game.match.additionalTime) > 0 ? `+${Number(game.match.additionalTime)}` : '';
-  }
-
-  function penaltyRounds() {
-    const penalties = activeGame().penalties;
-    return Array.isArray(penalties.rounds) && penalties.rounds.length ? penalties.rounds : [];
-  }
-
-  function activeRound() {
-    const rounds = penaltyRounds();
-    return rounds.find(round => round.id === activeGame().penalties.activeRoundId) || rounds[0];
-  }
-
-  function totalGoals(side) {
-    return penaltyRounds().reduce((sum, round) => sum + (round[side] || []).filter(Boolean).length, 0);
-  }
-
-  function renderKickList(side, kicks) {
-    const list = $(`#${side}KickList`);
-    list.textContent = '';
-    (kicks || []).forEach((value, index) => {
-      const row = document.createElement('div');
-      row.className = 'kick-row';
-      const number = document.createElement('span');
-      number.textContent = String(index + 1);
-      const clear = document.createElement('button');
-      clear.className = `clear${value == null ? ' active' : ''}`;
-      clear.textContent = '—';
-      clear.dataset.kickSide = side;
-      clear.dataset.kickIndex = index;
-      clear.dataset.kickValue = 'null';
-      const success = document.createElement('button');
-      success.className = `success${value === true ? ' active' : ''}`;
-      success.textContent = '✓ Gol';
-      success.dataset.kickSide = side;
-      success.dataset.kickIndex = index;
-      success.dataset.kickValue = 'true';
-      const miss = document.createElement('button');
-      miss.className = `miss${value === false ? ' active' : ''}`;
-      miss.textContent = '× Erro';
-      miss.dataset.kickSide = side;
-      miss.dataset.kickIndex = index;
-      miss.dataset.kickValue = 'false';
-      row.append(number, clear, success, miss);
-      list.appendChild(row);
-    });
-  }
-
-  function renderPenalties(force = false) {
-    if (!state) return;
-    const game = activeGame();
-    const token = JSON.stringify([game.penalties, game.teams.home.name, game.teams.away.name]);
-    if (!force && token === lastPenaltyRender) return;
-    lastPenaltyRender = token;
-    const rounds = penaltyRounds();
-    const round = activeRound();
-    const tabs = $('#penaltyRoundTabs');
-    tabs.textContent = '';
-    rounds.forEach((item, index) => {
-      const wrap = document.createElement('div');
-      wrap.className = `penalty-round-tab${item.id === round.id ? ' active' : ''}`;
-      const select = document.createElement('button');
-      select.textContent = item.name || `Rodada ${index + 1}`;
-      select.dataset.selectRound = item.id;
-      const remove = document.createElement('button');
-      remove.className = 'remove-round';
-      remove.textContent = '×';
-      remove.dataset.removeRound = item.id;
-      remove.disabled = rounds.length === 1;
-      wrap.append(select, remove);
-      tabs.appendChild(wrap);
-    });
-    $('#penaltyHomeName').textContent = game.teams.home.name;
-    $('#penaltyAwayName').textContent = game.teams.away.name;
-    renderKickList('home', round && round.home);
-    renderKickList('away', round && round.away);
-    $('#homePenaltyTotal').textContent = `${totalGoals('home')} gol(s)`;
-    $('#awayPenaltyTotal').textContent = `${totalGoals('away')} gol(s)`;
-    $('#penaltyHistory').textContent = rounds.map((item, index) => `${index + 1}ª: ${(item.home || []).filter(Boolean).length} × ${(item.away || []).filter(Boolean).length}`).join('  ·  ');
-    const periodLabel = game.match.period === 'FINISHED' ? 'Encerrado' : game.match.period === 'PENALTIES' ? 'Em andamento' : game.match.period === 'PENALTY_WAIT' ? 'Aguardando cobranças' : 'Fora do modo de pênaltis';
-    $('#penaltyLiveSummary').textContent = `${periodLabel} · ${totalGoals('home')} × ${totalGoals('away')}`;
-  }
-
   function blankLineupTeam() {
     return {
       formation: '4-3-3', coach: '', coachId: '', coachPhoto: '', catalogTeamId: '',
@@ -615,7 +520,6 @@
   function renderLineups(force = false) {
     if (!state) return;
     renderLineupStatus();
-    $('#lineupActiveVisualName').textContent = activeVisual().name || 'Cena 1';
     const editor = $('#lineupEditor');
     if (!force && editor.contains(document.activeElement)) return;
     const game = activeGame();
@@ -879,8 +783,6 @@
     if (!state) return;
     renderGames();
     if (syncControls) syncBoundControls();
-    renderLive();
-    renderPenalties();
     renderLineups();
     renderFlashscore();
     renderWindowsFeeder();
@@ -915,21 +817,7 @@
   }
 
   function resizePreview() {
-    const preview = $('.overlay-preview');
-    if (!preview) return;
-    preview.style.setProperty('--preview-scale', preview.clientWidth / 1920);
-  }
-
-  function copyRounds() {
-    return penaltyRounds().map(round => ({ ...round, home: [...round.home], away: [...round.away] }));
-  }
-
-  function setKick(side, index, value) {
-    const rounds = copyRounds();
-    const round = rounds.find(item => item.id === activeGame().penalties.activeRoundId) || rounds[0];
-    round[side][index] = value;
-    lastPenaltyRender = '';
-    queuePatch({ penalties: { rounds } });
+    $$('.overlay-preview').forEach(preview => preview.style.setProperty('--preview-scale', preview.clientWidth / 1920));
   }
 
   function createEmptyGame(index) {
@@ -997,7 +885,6 @@
         state = next;
         if (firstLoad) openMainSceneGame();
         lastRevision = Number(next.revision) || 0;
-        lastPenaltyRender = '';
         renderAll();
       }
     } catch {
@@ -1012,7 +899,6 @@
     $$('[data-scene-panel]').forEach(button => button.addEventListener('click', () => setScenePanel(button.dataset.scenePanel)));
 
     $('#activeGameSelect').addEventListener('change', event => {
-      lastPenaltyRender = '';
       lastLineupRender = '';
       queuePatch({ games: { activeId: event.target.value } });
     });
@@ -1308,81 +1194,7 @@
 
     $$('[data-clear-path]').forEach(button => button.addEventListener('click', () => patchPath(button.dataset.clearPath, '')));
 
-    $$('[data-score]').forEach(button => button.addEventListener('click', () => {
-      const key = button.dataset.score === 'home' ? 'scoreHome' : 'scoreAway';
-      const value = Math.max(0, (Number(activeGame().match[key]) || 0) + Number(button.dataset.delta));
-      queuePatch({ match: { [key]: value } });
-    }));
-
-    $('#showScoreboard').addEventListener('click', () => queuePatch({ visual: { scoreboardVisible: true } }));
-    $('#hideScoreboard').addEventListener('click', () => queuePatch({ visual: { scoreboardVisible: false } }));
-
-    $('#clockStart').addEventListener('click', () => {
-      const clock = activeGame().match.clock;
-      if (clock.mode === 'manual') return toast('Troque o modo do relógio para crescente ou regressivo.', true);
-      if (!clock.running) queuePatch({ match: { clock: { ...clock, running: true, startedAt: Date.now(), precision: 'seconds' } } });
-    });
-    $('#clockPause').addEventListener('click', () => {
-      const clock = activeGame().match.clock;
-      if (!clock.running) return;
-      queuePatch({ match: { clock: { ...clock, seconds: clockSeconds(clock), running: false, startedAt: null } } });
-    });
-    $('#clockReset').addEventListener('click', () => queuePatch({ match: { clock: { ...activeGame().match.clock, seconds: 0, running: false, startedAt: null, precision: 'seconds' } } }));
-    $$('[data-clock-delta]').forEach(button => button.addEventListener('click', () => {
-      const clock = activeGame().match.clock;
-      const seconds = Math.max(0, clockSeconds(clock) + Number(button.dataset.clockDelta));
-      queuePatch({ match: { clock: { ...clock, seconds, running: false, startedAt: null, precision: 'seconds' } } });
-    }));
-    $('#clockSet').addEventListener('click', () => {
-      const seconds = parseClock($('#clockSetValue').value);
-      if (seconds == null) return toast('Informe o tempo no formato MM:SS.', true);
-      queuePatch({ match: { clock: { ...activeGame().match.clock, seconds, running: false, startedAt: null, precision: 'seconds' } } });
-    });
-
-    function openPenaltiesPanel() {
-      openPage('live');
-      const panel = $('#livePenaltyPanel');
-      panel.open = true;
-      requestAnimationFrame(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    }
-    function enterPenalties() {
-      queuePatch({ visual: { scoreboardVisible: true }, match: { period: 'PENALTIES', clock: { ...activeGame().match.clock, running: false, startedAt: null } } });
-      openPenaltiesPanel();
-    }
-    $('#waitPenalties').addEventListener('click', () => queuePatch({
-      visual: { scoreboardVisible: true },
-      match: { period: 'PENALTY_WAIT', clock: { ...activeGame().match.clock, running: false, startedAt: null } }
-    }));
-    $('#enterPenalties').addEventListener('click', enterPenalties);
-    $('#enterPenaltiesQuick').addEventListener('click', openPenaltiesPanel);
-    $('#exitPenalties').addEventListener('click', () => queuePatch({ match: { period: 'FINISHED' } }));
-
-    function showLineup(presentation, mode = $('#lineupQuickSide').value) {
-      patchActiveVisual(visual => {
-        if (!visual.modules) visual.modules = {};
-        if (!visual.modules.lineup) visual.modules.lineup = {};
-        Object.assign(visual.modules.lineup, {
-          enabled: true,
-          gameId: activeGame().id,
-          mode,
-          presentation,
-          playId: Date.now(),
-          x: Number.isFinite(Number(visual.modules.lineup.x)) ? Number(visual.modules.lineup.x) : 960,
-          y: Number.isFinite(Number(visual.modules.lineup.y)) ? Number(visual.modules.lineup.y) : 58,
-          scale: Number(visual.modules.lineup.scale) || .9,
-          showBench: visual.modules.lineup.showBench !== false,
-          showCoach: visual.modules.lineup.showCoach !== false
-        });
-      });
-      const labels = { sequence: 'Apresentação completa', board: 'Quadro tático', starters: 'Lista de titulares', bench: 'Lista de reservas' };
-      toast(`${labels[presentation] || 'Escalação'} ${mode === 'both' ? 'dos dois times' : mode === 'home' ? 'da casa' : 'do visitante'} exibida.`);
-    }
-    $('#playLineupSequence').addEventListener('click', () => showLineup('sequence'));
-    $('#showLineupBoard').addEventListener('click', () => showLineup('board'));
-    $('#showLineupBoth').addEventListener('click', () => showLineup('board', 'both'));
-    $('#showLineupStarters').addEventListener('click', () => showLineup('starters'));
-    $('#showLineupBench').addEventListener('click', () => showLineup('bench'));
-    function replayLineup() {
+    $('#visualLineupReplay').addEventListener('click', () => {
       patchActiveVisual(visual => {
         if (!visual.modules) visual.modules = {};
         if (!visual.modules.lineup) visual.modules.lineup = {};
@@ -1390,14 +1202,7 @@
         visual.modules.lineup.playId = Date.now();
       });
       toast('Apresentação reiniciada.');
-    }
-    $('#replayLineup').addEventListener('click', replayLineup);
-    $('#visualLineupReplay').addEventListener('click', replayLineup);
-    $('#hideLineup').addEventListener('click', () => patchActiveVisual(visual => {
-      if (!visual.modules) visual.modules = {};
-      if (!visual.modules.lineup) visual.modules.lineup = {};
-      visual.modules.lineup.enabled = false;
-    }));
+    });
 
     $('#lineupTeamSelect').addEventListener('change', event => {
       lineupEditorSide = event.target.value === 'away' ? 'away' : 'home';
@@ -1482,49 +1287,6 @@
       });
     });
 
-    $('#addPenaltyRound').addEventListener('click', () => {
-      const rounds = copyRounds();
-      const index = rounds.length + 1;
-      const id = `round_${Date.now()}`;
-      rounds.push({ id, name: `Rodada ${index}`, home: [null, null, null, null, null], away: [null, null, null, null, null] });
-      lastPenaltyRender = '';
-      queuePatch({ penalties: { rounds, activeRoundId: id } });
-    });
-
-    $('#penaltyRoundTabs').addEventListener('click', event => {
-      const select = event.target.closest('[data-select-round]');
-      if (select) return queuePatch({ penalties: { activeRoundId: select.dataset.selectRound } });
-      const remove = event.target.closest('[data-remove-round]');
-      if (!remove || penaltyRounds().length === 1) return;
-      const rounds = copyRounds().filter(round => round.id !== remove.dataset.removeRound);
-      const activeRoundId = activeGame().penalties.activeRoundId === remove.dataset.removeRound ? rounds[0].id : activeGame().penalties.activeRoundId;
-      lastPenaltyRender = '';
-      queuePatch({ penalties: { rounds, activeRoundId } });
-    });
-
-    $('#penaltyWorkspace').addEventListener('click', event => {
-      const kick = event.target.closest('[data-kick-side]');
-      if (kick) {
-        const value = kick.dataset.kickValue === 'null' ? null : kick.dataset.kickValue === 'true';
-        return setKick(kick.dataset.kickSide, Number(kick.dataset.kickIndex), value);
-      }
-      const add = event.target.closest('[data-add-kick]');
-      if (add) {
-        const rounds = copyRounds();
-        const round = rounds.find(item => item.id === activeGame().penalties.activeRoundId) || rounds[0];
-        round[add.dataset.addKick].push(null);
-        lastPenaltyRender = '';
-        queuePatch({ penalties: { rounds } });
-      }
-    });
-
-    $('#resetPenalties').addEventListener('click', () => {
-      if (!confirm('Zerar todas as rodadas de pênaltis?')) return;
-      const rounds = [{ id: 'round_1', name: 'Rodada 1', home: [null, null, null, null, null], away: [null, null, null, null, null] }];
-      lastPenaltyRender = '';
-      queuePatch({ penalties: { rounds, activeRoundId: 'round_1' } });
-    });
-
     $('#copyOverlay').addEventListener('click', copyActiveOverlayUrl);
 
     $('#startRemotePanel').addEventListener('click', async () => {
@@ -1603,7 +1365,6 @@
         if (!parsed.match || !parsed.teams || !parsed.visual || !parsed.penalties) throw new Error('Backup incompatível.');
         state = await api.saveState(parsed);
         lastRevision = Number(state.revision) || 0;
-        lastPenaltyRender = '';
         renderAll();
         toast('Backup importado.');
       } catch (error) { toast(error.message, true); }
@@ -1615,26 +1376,16 @@
       try {
         state = await api.reset();
         lastRevision = Number(state.revision) || 0;
-        lastPenaltyRender = '';
         renderAll();
         toast('Configurações restauradas.');
       } catch (error) { toast(error.message, true); }
     });
 
-    document.addEventListener('keydown', event => {
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName)) return;
-      if (event.key === 'F12') {
-        event.preventDefault();
-        queuePatch({ visual: { scoreboardVisible: false } });
-      }
-      if (event.code === 'Space') {
-        event.preventDefault();
-        if (activeGame().match.clock.running) $('#clockPause').click(); else $('#clockStart').click();
-      }
-    });
-
     window.addEventListener('resize', resizePreview);
-    if (window.ResizeObserver) new ResizeObserver(resizePreview).observe($('.overlay-preview'));
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(resizePreview);
+      $$('.overlay-preview').forEach(preview => observer.observe(preview));
+    }
   }
 
   window.PlacarControl = {
@@ -1647,12 +1398,14 @@
     renderAll,
     openPage,
     registerArea,
+    patchVisual,
+    resizePreview,
     selectGame,
     displayImage,
     clone,
     deepMerge,
     $,
-    $
+    $$
   };
 
   async function start() {
@@ -1670,7 +1423,10 @@
     setInterval(pollRemote, 1000);
     setInterval(pollRemotePanel, 1500);
     setInterval(pollWindowsFeeder, 2000);
-    setInterval(() => { renderLive(); renderFlashscore(); }, 250);
+    setInterval(() => {
+      renderFlashscore();
+      areas.forEach(area => { if (area.tick) area.tick(); });
+    }, 250);
   }
 
   document.addEventListener('DOMContentLoaded', () => start().catch(error => toast(error.message, true)));
