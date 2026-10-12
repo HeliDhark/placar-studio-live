@@ -537,21 +537,23 @@ function migrateState(value) {
     value.visuals = {
       activeId: 'visual_1',
       items: [
-        { id: 'visual_1', name: 'Visual 1', modules: { scoreboard: defaultVisualModule('standard', legacyVisual), background: defaultBackgroundModule() } },
-        { id: 'visual_2', name: 'Visual 2', modules: { scoreboard: defaultVisualModule('simplified'), background: defaultBackgroundModule() } }
+        { id: 'visual_1', name: 'Cena 1', modules: { scoreboard: defaultVisualModule('standard', legacyVisual), background: defaultBackgroundModule() } },
+        { id: 'visual_2', name: 'Cena 2', modules: { scoreboard: defaultVisualModule('simplified'), background: defaultBackgroundModule() } }
       ]
     };
     changed = true;
   }
   if (!Array.isArray(value.visuals.items) || !value.visuals.items.length) {
-    value.visuals.items = [{ id: 'visual_1', name: 'Visual 1', modules: { scoreboard: defaultVisualModule('standard', value.visual || {}), background: defaultBackgroundModule() } }];
+    value.visuals.items = [{ id: 'visual_1', name: 'Cena 1', modules: { scoreboard: defaultVisualModule('standard', value.visual || {}), background: defaultBackgroundModule() } }];
     changed = true;
   }
   value.visuals.items = value.visuals.items.filter(safeObject).map((visual, index) => {
     const id = cleanText(visual.id, 50) || `visual_${index + 1}`;
-    let name = cleanText(visual.name, 60) || `Visual ${index + 1}`;
-    if (name === 'Visual 1 — Padrão') name = 'Visual 1';
-    if (name === 'Visual 2 — Simplificado') name = 'Visual 2';
+    let name = cleanText(visual.name, 60) || `Cena ${index + 1}`;
+    if (name === 'Visual 1 — Padrão') name = 'Cena 1';
+    if (name === 'Visual 2 — Simplificado') name = 'Cena 2';
+    // Nomes padrão antigos ("Visual N") seguem a nomenclatura única; nomes personalizados não mudam.
+    name = name.replace(/^Visual (d+)$/, 'Cena $1');
     const modules = safeObject(visual.modules) ? visual.modules : {};
     const scoreboard = safeObject(modules.scoreboard) ? modules.scoreboard : {};
     const template = scoreboard.template === 'simplified' ? 'simplified' : 'standard';

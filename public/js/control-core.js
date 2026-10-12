@@ -6,11 +6,11 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const defaultChatUrl = 'https://botrix.live/widgets/chat/?bid=SVP4I0OtKcIpXTtXgkw1Tw&bots=true&emojis=true&hideCommands=false&hideMessages=true&hideMessagesSeconds=200&widgetSize=20&trovo=false&twitch=false&youtube=false&kick=true&platformIcon=false&theme=carbon&ignoredUsers=&streamTogether=true&cheer=true&pointsReward=false&animation=slideIn&showTimestamp=false&shadowThickness=1';
   const pageMeta = {
-    live: ['Operação ao vivo', 'Tudo que você precisa durante a transmissão, sem trocar de área.'],
-    matches: ['Partidas', 'Prepare fonte, times, competição e escalação em um só lugar.'],
-    scenes: ['Cenas', 'Escolha os módulos e ajuste somente o elemento que está editando.'],
-    library: ['Biblioteca', 'Cadastros reutilizáveis de competições, equipes e profissionais.'],
-    settings: ['Configurações', 'Conexões, automações, aparência especial e backup.']
+    live: ['Ao vivo', 'Tudo que você mexe durante a transmissão, numa tela só.'],
+    prepare: ['Preparar jogo', 'Fonte, times, competição e escalação, passo a passo.'],
+    scenes: ['Cenas do OBS', 'Saídas do OBS e toda a aparência de cada cena.'],
+    library: ['Banco esportivo', 'Cadastros reutilizáveis de competições, equipes e profissionais.'],
+    settings: ['Ajustes', 'Controle remoto, alimentadores e backup.']
   };
 
   let state;
@@ -321,7 +321,7 @@
     });
     const url = activeOverlayUrl();
     $('#visualUrl').textContent = url;
-    $('#previewVisualName').textContent = visual.name || 'Visual do OBS';
+    $('#previewVisualName').textContent = visual.name || 'Cena do OBS';
     const frame = $('#visualPreviewFrame');
     if (frame.dataset.visualId !== visual.id) {
       frame.dataset.visualId = visual.id;
@@ -332,13 +332,17 @@
   function renderGames() {
     const games = gameItems(state);
     const select = $('#activeGameSelect');
-    const token = games.map(game => `${game.id}:${game.name}`).join('|');
+    const labels = games.map(game => {
+      const scenes = window.PlacarRules.onAirScenes(state, game.id).map(visual => visual.name).join(', ');
+      return scenes ? `${game.name} · NO AR · ${scenes}` : `${game.name} · fora do ar`;
+    });
+    const token = games.map((game, index) => `${game.id}:${labels[index]}`).join('|');
     if (token !== lastGameOptionsToken) {
       select.textContent = '';
-      games.forEach(game => {
+      games.forEach((game, index) => {
         const option = document.createElement('option');
         option.value = game.id;
-        option.textContent = game.name;
+        option.textContent = labels[index];
         select.appendChild(option);
       });
       lastGameOptionsToken = token;
@@ -611,7 +615,7 @@
   function renderLineups(force = false) {
     if (!state) return;
     renderLineupStatus();
-    $('#lineupActiveVisualName').textContent = activeVisual().name || 'Visual 1';
+    $('#lineupActiveVisualName').textContent = activeVisual().name || 'Cena 1';
     const editor = $('#lineupEditor');
     if (!force && editor.contains(document.activeElement)) return;
     const game = activeGame();
@@ -903,7 +907,7 @@
     $('#pageSubtitle').textContent = meta[1];
     document.body.dataset.activePage = name;
     $('#sidebar').classList.remove('open');
-    if (name === 'matches') renderLineups(true);
+    if (name === 'prepare') renderLineups(true);
     if (name === 'library' && window.PlacarCatalog) window.PlacarCatalog.render(true);
     if (name === 'scenes') { renderVisuals(); setScenePanel(activeScenePanel); resizePreview(); }
     if (name === 'settings') { pollWindowsFeeder(); pollRemote(); pollRemotePanel(); }
@@ -969,6 +973,18 @@
     };
   }
 
+  // Ao abrir o painel, o jogo em operação é o da cena principal.
+  function openMainSceneGame() {
+    const scoreboard = window.PlacarRules.mainVisual(state).modules.scoreboard || {};
+    if (scoreboard.gameId && scoreboard.gameId !== activeGame().id && gameItems(state).some(game => game.id === scoreboard.gameId)) {
+      selectGame(scoreboard.gameId);
+    }
+  }
+
+  function selectGame(gameId) {
+    if (gameId !== activeGame().id) queuePatch({ games: { activeId: gameId } });
+  }
+
   async function poll() {
     if (pollBusy || saveBusy) return;
     pollBusy = true;
@@ -977,7 +993,9 @@
       $('#serverDot').classList.add('ok');
       $('#serverText').textContent = 'Servidor conectado';
       if (!state || Number(next.revision) !== lastRevision) {
+        const firstLoad = !state;
         state = next;
+        if (firstLoad) openMainSceneGame();
         lastRevision = Number(next.revision) || 0;
         lastPenaltyRender = '';
         renderAll();
@@ -1243,7 +1261,7 @@
       const id = `visual_${Date.now().toString(36)}`;
       items.push({
         id,
-        name: `Visual ${items.length + 1}`,
+        name: `Cena ${items.length + 1}`,
         modules: {
           scoreboard: { enabled: true, template: 'standard', gameId: activeGame().id, x: 960, y: 36, scale: .55, width: 1460, penaltyX: 960, penaltyY: 262, penaltyScale: 1 },
           lineup: { enabled: false, gameId: activeGame().id, mode: 'home', presentation: 'board', playId: 0, x: 960, y: 58, scale: .9, showBench: true, showCoach: true },
@@ -1629,6 +1647,7 @@
     renderAll,
     openPage,
     registerArea,
+    selectGame,
     displayImage,
     clone,
     deepMerge,

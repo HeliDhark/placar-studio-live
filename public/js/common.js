@@ -117,7 +117,7 @@
     const legacy = state && state.visual ? state.visual : {};
     return [{
       id: 'visual_1',
-      name: 'Visual 1',
+      name: 'Cena 1',
       modules: {
         scoreboard: {
           enabled: true,

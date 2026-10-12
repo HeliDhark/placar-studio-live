@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Placar Studio Live</title>
   <link rel="stylesheet" href="css/control-base.css?v=1.0.27">
-  <link rel="stylesheet" href="css/control-slim.css?v=1.0.27">
   <link rel="stylesheet" href="css/catalog.css?v=1.0.27">
   <link rel="stylesheet" href="css/control-simple.css?v=1.0.27">
 </head>
@@ -15,10 +14,10 @@
       <div class="brand"><div class="brand-mark">PS</div><div><strong>PLACAR STUDIO</strong><small>LIVE · PLACAR E GRÁFICOS</small></div></div>
       <nav aria-label="Áreas do painel">
         <button class="nav-item active" data-page-target="live"><span aria-hidden="true">●</span>Ao vivo</button>
-        <button class="nav-item" data-page-target="matches"><span aria-hidden="true">▤</span>Partidas</button>
-        <button class="nav-item" data-page-target="scenes"><span aria-hidden="true">◫</span>Cenas</button>
-        <button class="nav-item" data-page-target="library"><span aria-hidden="true">◆</span>Biblioteca</button>
-        <button class="nav-item" data-page-target="settings"><span aria-hidden="true">⚙</span>Configurações</button>
+        <button class="nav-item" data-page-target="prepare"><span aria-hidden="true">✎</span>Preparar jogo</button>
+        <button class="nav-item" data-page-target="scenes"><span aria-hidden="true">◫</span>Cenas do OBS</button>
+        <button class="nav-item" data-page-target="library"><span aria-hidden="true">◆</span>Banco esportivo</button>
+        <button class="nav-item" data-page-target="settings"><span aria-hidden="true">⚙</span>Ajustes</button>
       </nav>
       <div class="sidebar-foot"><i id="serverDot"></i><span id="serverText">Conectando…</span></div>
     </aside>
@@ -26,8 +25,8 @@
     <main class="main">
       <header class="topbar">
         <button id="menuToggle" class="icon-button" aria-label="Abrir menu">☰</button>
-        <div class="page-heading"><h1 id="pageTitle">Operação ao vivo</h1><p id="pageSubtitle">Placar, cronômetro e informação essencial da partida.</p></div>
-        <label class="game-picker">Partida atual<select id="activeGameSelect" aria-label="Partida atual"></select></label>
+        <div class="page-heading"><h1 id="pageTitle">Operação ao vivo</h1><p id="pageSubtitle">Placar, cronômetro e informação essencial do jogo.</p></div>
+        <label class="game-picker">Jogo<select id="activeGameSelect" aria-label="Jogo em operação"></select></label>
         <div class="top-actions"><span id="saveState" class="save-state">Pronto</span><button id="copyOverlay" class="button ghost">Copiar URL atual</button></div>
       </header>
 
@@ -71,7 +70,7 @@
             <button id="replayLineup" class="button">Repetir</button>
             <button id="hideLineup" class="button ghost">Ocultar</button>
           </div>
-          <p class="hint">Os comandos operam a cena <strong id="lineupActiveVisualName">Visual 1</strong>. O elenco é preparado em Partidas e a posição é definida em Cenas.</p>
+          <p class="hint">Os comandos operam a cena <strong id="lineupActiveVisualName">principal</strong>. O elenco é preparado em Preparar jogo e a posição é definida em Cenas do OBS.</p>
         </article>
 
         <div class="dashboard-grid live-operations-grid">
@@ -126,18 +125,18 @@
         </details>
       </section>
 
-      <section class="page" data-page="matches">
-        <div class="setup-strip" aria-label="Preparação da partida"><span class="active"><b>1</b>Fonte</span><i></i><span><b>2</b>Times e competição</span><i></i><span><b>3</b>Escalação</span></div>
+      <section class="page" data-page="prepare">
+        <div class="setup-strip" aria-label="Preparação do jogo"><span class="active"><b>1</b>Fonte</span><i></i><span><b>2</b>Times e competição</span><i></i><span><b>3</b>Escalação</span></div>
 
         <article class="card match-source-card">
-          <div class="card-head"><div><span class="eyebrow">PARTIDA ATUAL</span><h2>Dados e alimentação</h2></div><div class="button-row no-margin"><button id="addGame" class="button primary">Nova partida</button><button id="duplicateGame" class="button">Duplicar</button><button id="deleteGame" class="button danger ghost">Excluir</button></div></div>
+          <div class="card-head"><div><span class="eyebrow">JOGO EM EDIÇÃO</span><h2>Dados e alimentação</h2></div><div class="button-row no-margin"><button id="addGame" class="button primary">Novo jogo</button><button id="duplicateGame" class="button">Duplicar</button><button id="deleteGame" class="button danger ghost">Excluir</button></div></div>
           <div class="form-grid two">
-            <label>Nome da partida<input id="activeGameName" maxlength="60" placeholder="Jogo 1"></label>
+            <label>Nome do jogo<input id="activeGameName" maxlength="60" placeholder="Jogo 1"></label>
             <label>Quem alimenta<select id="flashscoreFeeder"><option value="auto">Automático — primeiro disponível</option><option value="windows">Este Windows em segundo plano</option><option value="off">Somente controles manuais</option></select></label>
             <label class="span-all">Link do Flashscore<input data-bind="flashscore.url" id="flashscoreUrl" placeholder="https://www.flashscore.com.br/jogo/..."></label>
           </div>
-          <div class="match-source-actions"><label class="switch summary-switch"><input data-bind="flashscore.enabled" type="checkbox"><span></span>Atualização automática</label><button id="openFlashscore" class="button">Abrir partida</button><div id="flashscoreConnection" class="connection-panel compact"><i></i><div><strong>Aguardando conexão</strong><small>Cole o link da partida para começar.</small></div></div></div>
-          <details class="advanced-settings"><summary>Escolher campos sincronizados</summary><div class="sync-grid"><label class="switch"><input data-bind="flashscore.sync.teams" type="checkbox"><span></span>Nomes dos times</label><label class="switch"><input data-bind="flashscore.sync.abbreviations" type="checkbox"><span></span>Gerar abreviações</label><label class="switch"><input data-bind="flashscore.sync.crests" type="checkbox"><span></span>Escudos</label><label class="switch"><input data-bind="flashscore.sync.competition" type="checkbox"><span></span>Competição</label><label class="switch"><input data-bind="flashscore.sync.score" type="checkbox"><span></span>Placar</label><label class="switch"><input data-bind="flashscore.sync.redCards" type="checkbox"><span></span>Cartões vermelhos</label><label class="switch"><input data-bind="flashscore.sync.clock" type="checkbox"><span></span>Cronômetro e acréscimos</label><label class="switch"><input data-bind="flashscore.sync.period" type="checkbox"><span></span>Período da partida</label></div></details>
+          <div class="match-source-actions"><label class="switch summary-switch"><input data-bind="flashscore.enabled" type="checkbox"><span></span>Atualização automática</label><button id="openFlashscore" class="button">Abrir no Flashscore</button><div id="flashscoreConnection" class="connection-panel compact"><i></i><div><strong>Aguardando conexão</strong><small>Cole o link do jogo no Flashscore para começar.</small></div></div></div>
+          <details class="advanced-settings"><summary>Escolher campos sincronizados</summary><div class="sync-grid"><label class="switch"><input data-bind="flashscore.sync.teams" type="checkbox"><span></span>Nomes dos times</label><label class="switch"><input data-bind="flashscore.sync.abbreviations" type="checkbox"><span></span>Gerar abreviações</label><label class="switch"><input data-bind="flashscore.sync.crests" type="checkbox"><span></span>Escudos</label><label class="switch"><input data-bind="flashscore.sync.competition" type="checkbox"><span></span>Competição</label><label class="switch"><input data-bind="flashscore.sync.score" type="checkbox"><span></span>Placar</label><label class="switch"><input data-bind="flashscore.sync.redCards" type="checkbox"><span></span>Cartões vermelhos</label><label class="switch"><input data-bind="flashscore.sync.clock" type="checkbox"><span></span>Cronômetro e acréscimos</label><label class="switch"><input data-bind="flashscore.sync.period" type="checkbox"><span></span>Período do jogo</label></div></details>
         </article>
 
         <article class="card catalog-game-loader">
@@ -146,7 +145,7 @@
             <label>Time da casa<select id="catalogHomeTeam"></select></label><button id="applyCatalogHome" class="button legacy-apply" tabindex="-1" aria-hidden="true">Carregar casa</button>
             <label>Time visitante<select id="catalogAwayTeam"></select></label><button id="applyCatalogAway" class="button legacy-apply" tabindex="-1" aria-hidden="true">Carregar visitante</button>
             <label>Competição<select id="catalogGameCompetition"></select></label><button id="applyCatalogCompetition" class="button legacy-apply" tabindex="-1" aria-hidden="true">Carregar competição</button>
-            <button id="applyCatalogGame" class="button primary span-all">Aplicar seleções à partida</button>
+            <button id="applyCatalogGame" class="button primary span-all">Aplicar seleções ao jogo</button>
           </div>
           <p class="hint">Nome, sigla, escudo, cores, elenco e competição são aplicados juntos. Os campos não selecionados permanecem como estão.</p>
         </article>
@@ -179,12 +178,12 @@
         </details>
 
         <details class="workflow-panel lineup-setup-panel">
-          <summary><span><b>Escalação da partida</b><small>Escolha a fonte e revise titulares, formação, reservas e treinador.</small></span><strong>Abrir</strong></summary>
+          <summary><span><b>Escalação do jogo</b><small>Escolha a fonte e revise titulares, formação, reservas e treinador.</small></span><strong>Abrir</strong></summary>
           <div class="workflow-panel-body">
             <article class="card lineup-sync-card">
               <div class="card-head"><div><span class="eyebrow">FONTE DA ESCALAÇÃO</span><h2>Como preencher</h2></div><label>Fonte<select id="lineupSourceMode"><option value="flashscore">Flashscore automático</option><option value="catalog">Banco esportivo</option><option value="manual">Manual, jogador por jogador</option></select></label></div>
               <div id="lineupCatalogLoader" class="lineup-catalog-loader"><label>Equipe do banco<select id="lineupCatalogTeam"></select></label><button id="loadCatalogLineup" class="button primary">Carregar elenco nesta equipe</button></div>
-              <div id="lineupSyncStatus" class="connection-panel"><i></i><div><strong>Aguardando escalações</strong><small>O alimentador tentará ler a escalação da partida.</small></div></div>
+              <div id="lineupSyncStatus" class="connection-panel"><i></i><div><strong>Aguardando escalações</strong><small>O alimentador tentará ler a escalação do jogo.</small></div></div>
             </article>
             <article id="lineupEditor" class="card lineup-editor-card">
               <div class="lineup-editor-toolbar"><label>Equipe em edição<select id="lineupTeamSelect"><option value="home">Casa</option><option value="away">Visitante</option></select></label><label>Formação<input id="lineupFormation" maxlength="20" placeholder="4-3-3"></label><label>Treinador<input id="lineupCoach" maxlength="100" placeholder="Nome do treinador"></label></div>
@@ -304,7 +303,7 @@
             </article>
 
             <div class="scene-panel active" data-scene-panel-content="scoreboard">
-              <article class="card"><span class="eyebrow">PLACAR</span><h2>Modelo e partida</h2><div class="form-grid two"><label>Modelo<select id="visualScoreboardTemplate"><option value="standard">Padrão</option><option value="simplified">Simplificado</option></select></label><label>Partida exibida<select id="visualGameSelect"></select></label></div><p id="visualTemplateHint" class="hint"></p></article>
+              <article class="card"><span class="eyebrow">PLACAR</span><h2>Modelo e jogo</h2><div class="form-grid two"><label>Modelo<select id="visualScoreboardTemplate"><option value="standard">Padrão</option><option value="simplified">Simplificado</option></select></label><label>Jogo exibido<select id="visualGameSelect"></select></label></div><p id="visualTemplateHint" class="hint"></p></article>
               <article class="card"><span class="eyebrow">POSIÇÃO RÁPIDA</span><h2>Onde exibir</h2><div class="preset-grid"><button class="button" data-scoreboard-preset="top">Topo</button><button class="button" data-scoreboard-preset="center">Centro</button><button class="button" data-scoreboard-preset="bottom">Inferior</button></div><details class="advanced-settings"><summary>Ajuste preciso</summary><div class="form-grid two"><label>Posição X<input data-visual-field="x" type="number" min="-2000" max="4000"></label><label>Posição Y<input data-visual-field="y" type="number" min="-1000" max="2000"></label><label>Escala<input data-visual-field="scale" type="range" min="0.15" max="1.5" step="0.01"><output></output></label><label id="visualWidthField">Largura<input data-visual-field="width" type="range" min="1200" max="1660" step="10"><output></output></label></div></details></article>
               <details id="standardPenaltyLayout" class="advanced-card"><summary>Posição do placar de pênaltis</summary><div class="form-grid two"><label>Posição X<input data-visual-field="penaltyX" type="number" min="-2000" max="4000"></label><label>Posição Y<input data-visual-field="penaltyY" type="number" min="-1000" max="2000"></label><label>Escala<input data-visual-field="penaltyScale" type="range" min="0.25" max="1.4" step="0.01"><output></output></label></div></details>
               <details class="advanced-card"><summary>Tipografia, imagem e animação</summary><div class="form-grid two"><label>Competição<input data-bind="visual.competitionFontSize" type="number" min="14" max="80"></label><label>Times<input data-bind="visual.teamFontSize" type="number" min="30" max="220"></label><label>Placar<input data-bind="visual.scoreFontSize" type="number" min="40" max="220"></label><label>Cronômetro<input data-bind="visual.clockFontSize" type="number" min="24" max="140"></label><label>Nitidez<select data-bind="visual.fontSharpness"><option value="normal">Normal</option><option value="smooth">Suavizada</option><option value="strong">Reforçada</option></select></label><label>Brilho<input data-bind="visual.brightness" type="range" min="0.5" max="2" step="0.05"><output></output></label><label>Contraste<input data-bind="visual.contrast" type="range" min="0.5" max="2" step="0.05"><output></output></label><label>Saturação<input data-bind="visual.saturation" type="range" min="0" max="2.5" step="0.05"><output></output></label><label>Velocidade<input data-bind="visual.animationSpeed" type="range" min="0.25" max="2.5" step="0.05"><output></output></label></div></details>
@@ -313,7 +312,7 @@
             <div class="scene-panel" data-scene-panel-content="background">
               <article class="card background-visual-card">
                 <div class="card-head"><div><span class="eyebrow">BACKGROUND</span><h2>Fundo e faixas</h2></div><button id="syncBackgroundVisuals" class="button">Aplicar em todas as cenas</button></div>
-                <div class="form-grid two"><label class="switch"><input id="backgroundFollowScoreboardGame" type="checkbox"><span></span>Usar a mesma partida do placar</label><label id="backgroundGameField">Partida das faixas<select id="visualBackgroundGameSelect"></select></label><label class="switch"><input id="backgroundShowBars" type="checkbox"><span></span>Mostrar faixas</label><label class="switch"><input id="backgroundUseTeamColors" type="checkbox"><span></span>Usar cores dos times</label></div>
+                <div class="form-grid two"><label class="switch"><input id="backgroundFollowScoreboardGame" type="checkbox"><span></span>Usar o mesmo jogo do placar</label><label id="backgroundGameField">Jogo das faixas<select id="visualBackgroundGameSelect"></select></label><label class="switch"><input id="backgroundShowBars" type="checkbox"><span></span>Mostrar faixas</label><label class="switch"><input id="backgroundUseTeamColors" type="checkbox"><span></span>Usar cores dos times</label></div>
                 <div class="button-row image-actions"><label class="button file-button">Escolher imagem<input id="backgroundImageUpload" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="backgroundImageDefault" class="button">Imagem padrão</button></div>
                 <details class="advanced-settings"><summary>Aparência das faixas</summary><div class="form-grid two"><label>Encaixe<select data-background-field="imageFit"><option value="cover">Preencher e cortar</option><option value="contain">Mostrar inteira</option><option value="stretch">Esticar para 1920 × 1080</option></select></label><label>Brilho<input data-background-field="brightness" type="range" min="0.25" max="2" step="0.05"><output></output></label><label>Altura das faixas<input data-background-field="barHeight" type="range" min="32" max="180" step="1"><output></output></label><label>Tamanho dos nomes<input data-background-field="barTextSize" type="range" min="18" max="96" step="1"><output></output></label><label>Espaço entre nomes<input data-background-field="barGap" type="range" min="10" max="180" step="1"><output></output></label><label>Cor dos nomes<input data-background-field="barTextColor" type="color"></label><div id="backgroundCustomColors" class="form-grid two span-all"><label>Superior — mandante<input data-background-field="homeColor" type="color"></label><label>Inferior — visitante<input data-background-field="awayColor" type="color"></label></div></div></details>
               </article>
@@ -325,7 +324,7 @@
             </div>
 
             <div class="scene-panel" data-scene-panel-content="lineup">
-              <article class="card lineup-visual-card"><span class="eyebrow">ESCALAÇÃO</span><h2>Conteúdo desta cena</h2><div class="form-grid two"><label>Equipe<select id="visualLineupMode"><option value="home">Somente casa</option><option value="away">Somente visitante</option><option value="both">Os dois times</option></select></label><label>Apresentação<select id="visualLineupPresentation"><option value="sequence">Sequência completa</option><option value="board">Quadro tático</option><option value="starters">Lista de titulares</option><option value="bench">Lista de reservas</option></select></label><label>Partida exibida<select id="visualLineupGameSelect"></select></label></div><div class="preset-grid"><button class="button" data-lineup-preset="center">Centralizar</button><button class="button" data-lineup-preset="upper">Mais acima</button><button id="visualLineupReplay" class="button primary">Reproduzir</button></div><div class="button-row"><label class="switch"><input id="visualLineupShowBench" type="checkbox"><span></span>Mostrar banco</label><label class="switch"><input id="visualLineupShowCoach" type="checkbox"><span></span>Mostrar treinador</label></div><details class="advanced-settings"><summary>Ajuste preciso</summary><div class="form-grid two"><label>Posição X<input data-lineup-visual-field="x" type="number" min="-2000" max="4000"></label><label>Posição Y<input data-lineup-visual-field="y" type="number" min="-1000" max="2000"></label><label>Escala<input data-lineup-visual-field="scale" type="range" min="0.25" max="1.35" step="0.01"><output></output></label></div></details></article>
+              <article class="card lineup-visual-card"><span class="eyebrow">ESCALAÇÃO</span><h2>Conteúdo desta cena</h2><div class="form-grid two"><label>Equipe<select id="visualLineupMode"><option value="home">Somente casa</option><option value="away">Somente visitante</option><option value="both">Os dois times</option></select></label><label>Apresentação<select id="visualLineupPresentation"><option value="sequence">Sequência completa</option><option value="board">Quadro tático</option><option value="starters">Lista de titulares</option><option value="bench">Lista de reservas</option></select></label><label>Jogo exibido<select id="visualLineupGameSelect"></select></label></div><div class="preset-grid"><button class="button" data-lineup-preset="center">Centralizar</button><button class="button" data-lineup-preset="upper">Mais acima</button><button id="visualLineupReplay" class="button primary">Reproduzir</button></div><div class="button-row"><label class="switch"><input id="visualLineupShowBench" type="checkbox"><span></span>Mostrar banco</label><label class="switch"><input id="visualLineupShowCoach" type="checkbox"><span></span>Mostrar treinador</label></div><details class="advanced-settings"><summary>Ajuste preciso</summary><div class="form-grid two"><label>Posição X<input data-lineup-visual-field="x" type="number" min="-2000" max="4000"></label><label>Posição Y<input data-lineup-visual-field="y" type="number" min="-1000" max="2000"></label><label>Escala<input data-lineup-visual-field="scale" type="range" min="0.25" max="1.35" step="0.01"><output></output></label></div></details></article>
             </div>
           </div>
 
@@ -350,8 +349,8 @@
 
         <article class="card windows-feeder-card">
           <div class="card-head"><div><span class="eyebrow">AUTOMAÇÃO LOCAL</span><h2>Alimentadores do Windows</h2></div><button id="restartWindowsFeeder" class="button ghost">Reiniciar</button></div>
-          <div class="windows-feeder-settings"><label class="switch summary-switch"><input data-bind="windowsFeeder.enabled" type="checkbox"><span></span>Executar partidas em segundo plano neste computador</label><label>Máximo simultâneo<input data-bind="windowsFeeder.maxConcurrent" type="number" min="1" max="24"></label></div>
-          <div id="windowsFeederConnection" class="connection-panel"><i></i><div><strong>Alimentador Windows desativado</strong><small>Ative para usar o Microsoft Edge em segundo plano.</small></div></div><div id="windowsFeederList" class="feeder-game-list"><p class="remote-empty">Nenhuma partida atribuída ao Windows.</p></div>
+          <div class="windows-feeder-settings"><label class="switch summary-switch"><input data-bind="windowsFeeder.enabled" type="checkbox"><span></span>Executar jogos em segundo plano neste computador</label><label>Máximo simultâneo<input data-bind="windowsFeeder.maxConcurrent" type="number" min="1" max="24"></label></div>
+          <div id="windowsFeederConnection" class="connection-panel"><i></i><div><strong>Alimentador Windows desativado</strong><small>Ative para usar o Microsoft Edge em segundo plano.</small></div></div><div id="windowsFeederList" class="feeder-game-list"><p class="remote-empty">Nenhum jogo atribuído ao Windows.</p></div>
           <details class="advanced-settings"><summary>Como instalar a extensão do Flashscore</summary><ol><li>Abra <code>edge://extensions</code> ou <code>chrome://extensions</code>.</li><li>Ative o <strong>Modo do desenvolvedor</strong>.</li><li>Clique em <strong>Carregar sem compactação</strong>.</li><li>Escolha a pasta <code>flashscore-extension</code> deste programa.</li></ol></details>
         </article>
 
@@ -362,7 +361,7 @@
             <label>Nome deste placar<input data-bind="remote.name" maxlength="80" placeholder="Placar Studio Live"></label>
             <div id="remoteServerStatus" class="connection-panel"><i></i><div><strong>Acesso remoto desativado</strong><small>Ative somente quando for conectar um aparelho.</small></div></div>
             <p class="hint">Não existe senha para digitar. O aparelho solicita acesso e você autoriza uma vez neste painel. A chave segura fica guardada automaticamente no aparelho.</p>
-            <p class="hint">O link também é sincronizado: altere no painel e o aparelho abre a nova partida; altere no aparelho e o painel recebe o novo link.</p>
+            <p class="hint">O link também é sincronizado: altere no painel e o aparelho abre o novo jogo; altere no aparelho e o painel recebe o novo link.</p>
           </article>
           <article class="card">
             <span class="eyebrow">ENDEREÇOS DO COMPUTADOR</span><h2>Conexão na mesma rede</h2>
@@ -384,7 +383,7 @@
 
         <details class="advanced-card penalty-colors-card"><summary>Cores do placar de pênaltis</summary><label class="switch summary-switch"><input data-bind="penalties.syncBarColors" type="checkbox"><span></span>Usar as cores dos times nas barras</label><div class="form-grid three"><label>Barra casa<input data-bind="penalties.homeBarColor" type="color"></label><label>Barra visitante<input data-bind="penalties.awayBarColor" type="color"></label><label>Acerto casa<input data-bind="penalties.homeSuccess" type="color"></label><label>Erro casa<input data-bind="penalties.homeMiss" type="color"></label><label>Acerto visitante<input data-bind="penalties.awaySuccess" type="color"></label><label>Erro visitante<input data-bind="penalties.awayMiss" type="color"></label></div></details>
 
-        <article class="card backup-card"><span class="eyebrow">SEGURANÇA</span><h2>Backup completo</h2><p class="hint">Inclui partidas, cenas, configurações e todo o banco esportivo.</p><div class="button-row"><button id="exportState" class="button">Exportar backup</button><label class="button file-button">Importar backup<input id="importState" type="file" accept="application/json"></label><button id="resetState" class="button danger ghost">Restaurar padrão</button></div></article>
+        <article class="card backup-card"><span class="eyebrow">SEGURANÇA</span><h2>Backup completo</h2><p class="hint">Inclui jogos, cenas, configurações e todo o banco esportivo.</p><div class="button-row"><button id="exportState" class="button">Exportar backup</button><label class="button file-button">Importar backup<input id="importState" type="file" accept="application/json"></label><button id="resetState" class="button danger ghost">Restaurar padrão</button></div></article>
       </section>
     </main>
   </div>

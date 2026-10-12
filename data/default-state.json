@@ -177,7 +177,7 @@
     "items": [
       {
         "id": "visual_1",
-        "name": "Visual 1",
+        "name": "Cena 1",
         "modules": {
           "scoreboard": {
             "enabled": true,
@@ -238,7 +238,7 @@
       },
       {
         "id": "visual_2",
-        "name": "Visual 2",
+        "name": "Cena 2",
         "modules": {
           "scoreboard": {
             "enabled": true,

@@ -238,8 +238,8 @@ test('serve painel, overlay e estado inicial', async () => {
   assert.equal(state.visuals.items.length, 2);
   assert.equal(state.visuals.items[0].modules.scoreboard.template, 'standard');
   assert.equal(state.visuals.items[1].modules.scoreboard.template, 'simplified');
-  assert.equal(state.visuals.items[0].name, 'Visual 1');
-  assert.equal(state.visuals.items[1].name, 'Visual 2');
+  assert.equal(state.visuals.items[0].name, 'Cena 1');
+  assert.equal(state.visuals.items[1].name, 'Cena 2');
   assert.equal(state.visuals.items[0].modules.scoreboard.gameId, 'game_1');
   assert.equal(state.visuals.items[1].modules.scoreboard.gameId, 'game_1');
   assert.equal(state.visuals.items[0].modules.lineup.enabled, false);
@@ -326,7 +326,7 @@ test('overlay suaviza somente as fontes e mantém competição, prorrogação e 
   assert.match(control, /data-bind="penalties\.autoEnter"/);
   assert.match(control, /data-bind="penalties\.autoExit"/);
   assert.match(control, /id="waitPenalties"/);
-  assert.match(control, /data-page="matches"/);
+  assert.match(control, /data-page="prepare"/);
   assert.match(control, /id="lineupSourceMode"/);
   assert.match(control, /data-page="library"/);
   assert.match(control, /data-page="scenes"/);
@@ -1821,4 +1821,14 @@ test('reset por falta de relógio respeita grupos manuais', async () => {
   const state = await json('/api/state');
   assert.equal(state.match.clock.seconds, 600);
   assert.equal(state.match.period, 'PRE_GAME');
+});
+
+test('menu do painel tem as cinco áreas na ordem e nomes únicos', async () => {
+  const html = await (await fetch(`${origin}/control.html`)).text();
+  const targets = [...html.matchAll(/data-page-target="([a-z]+)"/g)].map(match => match[1]);
+  assert.deepEqual(targets, ['live', 'prepare', 'scenes', 'library', 'settings']);
+  for (const label of ['Ao vivo', 'Preparar jogo', 'Cenas do OBS', 'Banco esportivo', 'Ajustes']) assert.match(html, new RegExp(`>${label}<`));
+  assert.doesNotMatch(html, />Partidas</);
+  assert.doesNotMatch(html, /Visual 1/);
+  assert.match(html, /data-page="prepare"/);
 });
