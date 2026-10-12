@@ -225,7 +225,7 @@
     const source = `overlay.html?preview=1&visual=${encodeURIComponent(main.id)}`;
     // No celular a prévia só carrega quando pedida: cada prévia consulta o servidor 4 vezes por segundo pelo túnel.
     const card = $('.live-preview-card');
-    const off = phone.matches && document.body.dataset.liveTab !== 'preview';
+    const off = document.body.dataset.activePage !== 'live' || (phone.matches && document.body.dataset.liveTab !== 'preview');
     card.toggleAttribute('data-preview-off', off);
     if (off && frame.dataset.source) {
       frame.removeAttribute('src');
@@ -437,5 +437,5 @@
     });
   }
 
-  control.registerArea('live', { render, tick, bind, onOpen: () => requestAnimationFrame(control.resizePreview) });
+  control.registerArea('live', { render, tick, bind, onOpen: () => { render(); requestAnimationFrame(control.resizePreview); } });
 })();

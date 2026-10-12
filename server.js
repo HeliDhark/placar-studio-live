@@ -1126,6 +1126,10 @@ function applyAutomaticLineups(game, source) {
 function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada') {
   if (!game || !safeObject(game.flashscore)) return;
   missingClockReadings.delete(game.id);
+  // Um jogo novo volta a receber os dados da partida; só a escolha de fonte dos times e da competição é mantida.
+  if (safeObject(game.flashscore.sync)) {
+    for (const group of ['score', 'redCards', 'clock', 'period', 'additionalTime']) game.flashscore.sync[group] = true;
+  }
   const displayMode = normalizeClockDisplayMode(game.match && game.match.clock);
   game.match.scoreHome = 0;
   game.match.scoreAway = 0;

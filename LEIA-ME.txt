@@ -53,7 +53,7 @@ programa só volta para PRÉ-JOGO depois de três leituras seguidas sem relógio
 
 Cena principal: em Cenas do OBS, “Tornar principal” escolhe a cena que aparece
 na prévia do Ao vivo e que recebe os comandos de escalação por padrão. Ao abrir
-o painel, o jogo selecionado é o da cena principal. O seletor “Jogo”, no topo,
+o painel, o jogo selecionado continua o último escolhido. O seletor “Jogo”, no topo,
 mostra NO AR (e em qual cena) ou fora do ar em cada jogo.
 
 

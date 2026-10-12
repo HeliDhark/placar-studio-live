@@ -17,13 +17,13 @@
     return `${location.origin}/overlay.html?visual=${encodeURIComponent(visualId)}`;
   }
 
-  function sceneCard(visual, index, main, active) {
+  function sceneCard(visual, index, main, active, onPage) {
     const card = document.createElement('article');
     card.className = `scene-card${visual.id === main.id ? ' is-main' : ''}${visual.id === active.id ? ' is-editing' : ''}`;
     card.dataset.sceneId = visual.id;
     const thumb = document.createElement('div');
     thumb.className = 'overlay-preview scene-thumb';
-    if (thumbnailsOn.has(visual.id)) {
+    if (onPage && thumbnailsOn.has(visual.id)) {
       const frame = document.createElement('iframe');
       frame.title = `Prévia de ${visual.name}`;
       frame.loading = 'lazy';
@@ -68,12 +68,14 @@
     if (!thumbnailsOn.size) visuals.slice(0, MAX_LIVE_THUMBNAILS).forEach(visual => thumbnailsOn.add(visual.id));
     [...thumbnailsOn].forEach(id => { if (!visuals.some(visual => visual.id === id)) thumbnailsOn.delete(id); });
     const games = gameItems(state()).map(game => [game.id, game.name]);
-    const token = JSON.stringify([visuals.map(visual => [visual.id, visual.name, visual.modules]), main.id, active.id, [...thumbnailsOn], games]);
+    const onPage = document.body.dataset.activePage === 'scenes';
+    const summary = visual => Object.entries(visual.modules || {}).map(([key, module]) => [key, module && module.enabled, module && module.gameId]);
+    const token = JSON.stringify([visuals.map(visual => [visual.id, visual.name, summary(visual)]), main.id, active.id, [...thumbnailsOn], games, onPage]);
     if (token !== lastListToken) {
       lastListToken = token;
       const list = $('#sceneList');
       list.textContent = '';
-      visuals.forEach((visual, index) => list.appendChild(sceneCard(visual, index, main, active)));
+      visuals.forEach((visual, index) => list.appendChild(sceneCard(visual, index, main, active, onPage)));
       requestAnimationFrame(control.resizePreview);
     }
     const isMain = active.id === main.id;

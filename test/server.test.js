@@ -1917,3 +1917,20 @@ test('Ajustes: Cloudflare no topo e opções raras em Avançado', async () => {
     assert.ok(advanced.includes(fragment), `${fragment} deveria estar em Avançado`);
   }
 });
+
+test('link novo volta a receber placar e relógio do Flashscore mesmo após edição manual', async () => {
+  const read = await prepareFlashscoreGame('semana1', { flashscore: { sync: { homeTeam: false } }, teams: { home: { name: 'FLAMENGO BANCO' } } });
+  await read({ scoreHome: 1, scoreAway: 0, period: '2º tempo', clock: '60:00' });
+  await jsonPost('/api/patch', { match: { scoreHome: 3, additionalTime: 4 }, teams: { away: { redCards: 2 } },
+    flashscore: { sync: { score: false, clock: false, period: false, redCards: false, additionalTime: false } } });
+  const nextUrl = 'https://www.flashscore.com.br/jogo/futebol/casa/fora/?mid=semana2';
+  await jsonPost('/api/patch', { flashscore: { url: nextUrl } });
+  await jsonPost('/api/flashscore', { url: nextUrl, homeName: 'Outro', awayName: 'Rival', scoreHome: 2, scoreAway: 1, period: '1º tempo', clock: '30:00', additionalTime: 1, redCardsHome: 0, redCardsAway: 1 });
+  const state = await json('/api/state');
+  assert.equal(state.match.scoreHome, 2);
+  assert.equal(state.match.clock.seconds, 1800);
+  assert.equal(state.match.period, 'FIRST_HALF');
+  assert.equal(state.match.additionalTime, 1);
+  assert.equal(state.teams.away.redCards, 1);
+  assert.equal(state.teams.home.name, 'FLAMENGO BANCO', 'a escolha de fonte por lado continua valendo');
+});

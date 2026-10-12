@@ -113,7 +113,7 @@ A gaveta "Ajustes manuais dos times" e o card "Times e competição" deixam de e
   - **Escalação:** equipe, apresentação, jogo, posição, banco e treinador.
   - **Pênaltis:** posição e escala do placar de pênaltis e as **cores das barras, acertos e erros**. Essas cores saem de Ajustes. Elas ficam em `penalties.*` do jogo, então o editor da cena mostra as do jogo exibido pela cena.
   - **Background e chat:** sem mudanças de conteúdo.
-- **Cena principal:** campo novo `visuals.mainId` (ver §7). É ela que o Ao vivo usa como prévia e como destino padrão da escalação. Quando o painel carrega, o jogo selecionado é o da cena principal. Depois disso, trocar o seletor muda `games.activeId`, como hoje.
+- **Cena principal:** campo novo `visuals.mainId` (ver §7). É ela que o Ao vivo usa como prévia e como destino padrão da escalação. O painel **não** troca o jogo selecionado sozinho ao carregar. O `games.activeId` é compartilhado entre todos os aparelhos conectados, então recarregar o painel no celular mudaria o jogo que outra pessoa edita no PC. Os selos NO AR no seletor já mostram qual jogo está no ar. (Decisão da revisão final.)
 
 ## 6. Ajustes
 

@@ -325,7 +325,11 @@
     $('#visualUrl').textContent = url;
     $('#previewVisualName').textContent = visual.name || 'Cena do OBS';
     const frame = $('#visualPreviewFrame');
-    if (frame.dataset.visualId !== visual.id) {
+    // Cada prévia consulta o servidor 4 vezes por segundo: só fica carregada com Cenas do OBS aberta.
+    if (document.body.dataset.activePage !== 'scenes') {
+      if (frame.getAttribute('src')) frame.removeAttribute('src');
+      frame.dataset.visualId = '';
+    } else if (frame.dataset.visualId !== visual.id) {
       frame.dataset.visualId = visual.id;
       frame.src = `overlay.html?preview=1&visual=${encodeURIComponent(visual.id)}`;
     }
@@ -808,6 +812,11 @@
     $('#pageTitle').textContent = meta[0];
     $('#pageSubtitle').textContent = meta[1];
     document.body.dataset.activePage = name;
+    // Trocar de página carrega ou descarrega as prévias de cada área.
+    if (state) {
+      renderVisuals();
+      areas.forEach(area => { if (area.render) area.render(false); });
+    }
     $('#sidebar').classList.remove('open');
     if (name === 'prepare') renderLineups(true);
     if (name === 'library' && window.PlacarCatalog) window.PlacarCatalog.render(true);
@@ -861,14 +870,6 @@
     };
   }
 
-  // Ao abrir o painel, o jogo em operação é o da cena principal.
-  function openMainSceneGame() {
-    const scoreboard = window.PlacarRules.mainVisual(state).modules.scoreboard || {};
-    if (scoreboard.gameId && scoreboard.gameId !== activeGame().id && gameItems(state).some(game => game.id === scoreboard.gameId)) {
-      selectGame(scoreboard.gameId);
-    }
-  }
-
   function selectGame(gameId) {
     if (gameId !== activeGame().id) queuePatch({ games: { activeId: gameId } });
   }
@@ -881,9 +882,7 @@
       $('#serverDot').classList.add('ok');
       $('#serverText').textContent = 'Servidor conectado';
       if (!state || Number(next.revision) !== lastRevision) {
-        const firstLoad = !state;
         state = next;
-        if (firstLoad) openMainSceneGame();
         lastRevision = Number(next.revision) || 0;
         renderAll();
       }
