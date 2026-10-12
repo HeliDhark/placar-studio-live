@@ -22,6 +22,8 @@ const pendingPairings = new Map();
 const deviceActivity = new Map();
 const feederLeases = new Map();
 const windowsFeederReports = new Map();
+const missingClockReadings = new Map();
+const MISSING_CLOCK_READINGS_TO_RESET = 3;
 const defaultChatUrl = 'https://botrix.live/widgets/chat/?bid=SVP4I0OtKcIpXTtXgkw1Tw&bots=true&emojis=true&hideCommands=false&hideMessages=true&hideMessagesSeconds=200&widgetSize=20&trovo=false&twitch=false&youtube=false&kick=true&platformIcon=false&theme=carbon&ignoredUsers=&streamTogether=true&cheer=true&pointsReward=false&animation=slideIn&showTimestamp=false&shadowThickness=1';
 let discoverySocket = null;
 let windowsFeederProcess = null;
@@ -1121,6 +1123,7 @@ function applyAutomaticLineups(game, source) {
 
 function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada') {
   if (!game || !safeObject(game.flashscore)) return;
+  missingClockReadings.delete(game.id);
   const displayMode = normalizeClockDisplayMode(game.match && game.match.clock);
   game.match.scoreHome = 0;
   game.match.scoreAway = 0;
@@ -1195,28 +1198,25 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
           ? 'Penalidades · aguardando a primeira cobrança'
           : 'Penalidades detectadas · aguardando exibição manual';
   }
+  // Uma leitura falha não pode jogar o placar no ar para zero: só reseta após leituras vazias seguidas.
   if (!observedPeriod && observedClock === null && !shootout) {
-    const displayMode = normalizeClockDisplayMode(match.clock);
-    match.period = 'PRE_GAME';
-    match.additionalTime = 0;
-    match.clock = { seconds: 0, running: false, startedAt: null, mode: 'manual', precision: 'seconds', displayMode };
-  }
-
-  if (sync.teams !== false) {
-    const homeName = cleanText(payload.homeName, 100);
-    const awayName = cleanText(payload.awayName, 100);
-    if (homeName) teams.home.name = homeName;
-    if (awayName) teams.away.name = awayName;
-    if (sync.abbreviations) {
-      if (homeName) teams.home.abbr = abbreviation(homeName, teams.home.abbr || 'CAS');
-      if (awayName) teams.away.abbr = abbreviation(awayName, teams.away.abbr || 'FOR');
+    const missing = (missingClockReadings.get(game.id) || 0) + 1;
+    missingClockReadings.set(game.id, missing);
+    if (missing >= MISSING_CLOCK_READINGS_TO_RESET) {
+      const displayMode = normalizeClockDisplayMode(match.clock);
+      if (sync.period !== false) match.period = 'PRE_GAME';
+      if (sync.additionalTime !== false) match.additionalTime = 0;
+      if (sync.clock !== false) match.clock = { seconds: 0, running: false, startedAt: null, mode: 'manual', precision: 'seconds', displayMode };
     }
-  }
-  if (sync.crests !== false) {
-    const homeCrest = cleanText(payload.homeCrest, 2000);
-    const awayCrest = cleanText(payload.awayCrest, 2000);
-    if (homeCrest) teams.home.crest = homeCrest;
-    if (awayCrest) teams.away.crest = awayCrest;
+  } else missingClockReadings.delete(game.id);
+
+  for (const side of ['home', 'away']) {
+    if (sync[`${side}Team`] === false) continue;
+    const name = cleanText(payload[`${side}Name`], 100);
+    const crest = cleanText(payload[`${side}Crest`], 2000);
+    if (name) teams[side].name = name;
+    if (name && sync.abbreviations) teams[side].abbr = abbreviation(name, teams[side].abbr || (side === 'home' ? 'CAS' : 'FOR'));
+    if (crest && sync.crests !== false) teams[side].crest = crest;
   }
   if (sync.competition !== false) {
     const competition = cleanText(payload.competition, 120);
@@ -1254,6 +1254,8 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
         displayMode
       };
     }
+  }
+  if (sync.additionalTime !== false) {
     const additional = finiteNumber(payload.additionalTime);
     if (additional !== null) match.additionalTime = Math.max(0, Math.floor(additional));
   }
@@ -1505,6 +1507,7 @@ const server = http.createServer(async (req, res) => {
       deviceActivity.clear();
       feederLeases.clear();
       windowsFeederReports.clear();
+      missingClockReadings.clear();
       commit();
       syncWindowsFeederProcess();
       return sendJson(res, 200, state);
@@ -1517,6 +1520,7 @@ const server = http.createServer(async (req, res) => {
       deviceActivity.clear();
       feederLeases.clear();
       windowsFeederReports.clear();
+      missingClockReadings.clear();
       commit();
       syncWindowsFeederProcess();
       return sendJson(res, 200, state);

@@ -1760,3 +1760,65 @@ test('mainId inválido ou de cena excluída cai para a primeira cena', async () 
   const state = await jsonPost('/api/patch', { visuals: { mainId: 'nao_existe' } });
   assert.equal(state.visuals.mainId, state.visuals.items[0].id);
 });
+
+async function prepareFlashscoreGame(mid, extra = {}) {
+  const url = `https://www.flashscore.com.br/jogo/futebol/casa/fora/?mid=${mid}`;
+  await jsonPost('/api/patch', { flashscore: { url } });
+  if (Object.keys(extra).length) await jsonPost('/api/patch', extra);
+  return reading => jsonPost('/api/flashscore', { url, ...reading });
+}
+
+test('casa do Banco e visitante do Flashscore: só o visitante muda de nome', async () => {
+  const read = await prepareFlashscoreGame('lados', {
+    flashscore: { sync: { homeTeam: false } },
+    teams: { home: { name: 'FLAMENGO BANCO', crest: '/banco/fla.png' } }
+  });
+  await read({ homeName: 'Flamengo', awayName: 'Palmeiras', homeCrest: 'https://x/fla.png', awayCrest: 'https://x/pal.png' });
+  const state = await json('/api/state');
+  assert.equal(state.teams.home.name, 'FLAMENGO BANCO');
+  assert.equal(state.teams.home.crest, '/banco/fla.png');
+  assert.equal(state.teams.away.name, 'Palmeiras');
+  assert.equal(state.teams.away.crest, 'https://x/pal.png');
+});
+
+test('acréscimo manual não é sobrescrito, relógio continua automático', async () => {
+  const read = await prepareFlashscoreGame('acrescimo', { flashscore: { sync: { additionalTime: false } }, match: { additionalTime: 5 } });
+  await read({ period: '2º tempo', clock: '47:10', additionalTime: 2 });
+  const state = await json('/api/state');
+  assert.equal(state.match.additionalTime, 5);
+  assert.equal(state.match.clock.seconds, 2830);
+});
+
+test('valor manual permanece mesmo com leitura logo depois do clique', async () => {
+  const read = await prepareFlashscoreGame('manual');
+  await jsonPost('/api/patch', { match: { scoreHome: 3 }, flashscore: { sync: { score: false } } });
+  await read({ scoreHome: 1, scoreAway: 0 });
+  assert.equal((await json('/api/state')).match.scoreHome, 3);
+  await jsonPost('/api/patch', { flashscore: { sync: { score: true } } });
+  await read({ scoreHome: 1, scoreAway: 0 });
+  assert.equal((await json('/api/state')).match.scoreHome, 1);
+});
+
+test('uma ou duas leituras sem relógio não zeram o placar; a terceira zera', async () => {
+  const read = await prepareFlashscoreGame('pisca');
+  await read({ period: '2º tempo', clock: '67:30' });
+  await read({});
+  await read({});
+  let state = await json('/api/state');
+  assert.equal(state.match.period, 'SECOND_HALF');
+  assert.equal(state.match.clock.seconds, 4050);
+  await read({});
+  state = await json('/api/state');
+  assert.equal(state.match.period, 'PRE_GAME');
+  assert.equal(state.match.clock.seconds, 0);
+});
+
+test('reset por falta de relógio respeita grupos manuais', async () => {
+  const read = await prepareFlashscoreGame('respeita');
+  await read({ period: '2º tempo', clock: '67:30' });
+  await jsonPost('/api/patch', { flashscore: { sync: { clock: false } }, match: { clock: { seconds: 600, running: false, startedAt: null, mode: 'countup' } } });
+  await read({}); await read({}); await read({});
+  const state = await json('/api/state');
+  assert.equal(state.match.clock.seconds, 600);
+  assert.equal(state.match.period, 'PRE_GAME');
+});
