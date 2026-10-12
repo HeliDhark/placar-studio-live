@@ -292,17 +292,9 @@
     renderCompetitionCandidates(competition.participantIds || [], competition.guestIds || []);
   }
 
-  function rosterForTeam(team) {
-    if (!team) return [];
-    const explicit = new Set(team.playerIds || []);
-    return catalog().players.filter(player => explicit.has(player.id) || (player.memberships || []).some(item => item.teamId === team.id));
-  }
+  function rosterForTeam(team) { return window.PlacarCatalogApply.rosterForTeam(catalog(), team); }
 
-  function coachesForTeam(team) {
-    if (!team) return [];
-    const explicit = new Set(team.coachIds || []);
-    return catalog().coaches.filter(coach => explicit.has(coach.id) || (coach.teamIds || []).includes(team.id));
-  }
+  function coachesForTeam(team) { return window.PlacarCatalogApply.coachesForTeam(catalog(), team); }
 
   function renderTeamRoster(team) {
     const root = $('#catalogTeamRoster');
@@ -413,45 +405,9 @@
 
   function lineupSide() { return $('#lineupTeamSelect') && $('#lineupTeamSelect').value === 'away' ? 'away' : 'home'; }
 
-  function playerSnapshot(player, team) {
-    const membership = (player.memberships || []).find(item => item.teamId === team.id) || {};
-    return {
-      catalogPlayerId: player.id,
-      number: membership.number || player.number || '',
-      name: player.name,
-      position: membership.position || player.position || 'MF',
-      photo: membership.photo || player.photo || ''
-    };
-  }
+  function playerSnapshot(player, team) { return window.PlacarCatalogApply.playerSnapshot(player, team); }
 
-  function applyTeamToGame(team, side, game) {
-    const roster = rosterForTeam(team);
-    const defaultIds = (team.defaultStarterIds || []).filter(id => roster.some(player => player.id === id));
-    const orderedIds = [...defaultIds, ...roster.map(player => player.id).filter(id => !defaultIds.includes(id))];
-    const chosen = orderedIds.slice(0, 11).map(id => roster.find(player => player.id === id)).filter(Boolean);
-    const positionOrder = { GK: 0, DF: 1, MF: 2, FW: 3 };
-    chosen.sort((a, b) => (positionOrder[playerSnapshot(a, team).position] ?? 9) - (positionOrder[playerSnapshot(b, team).position] ?? 9));
-    const fallbackPositions = ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'];
-    const starters = fallbackPositions.map((position, index) => chosen[index] ? playerSnapshot(chosen[index], team) : { catalogPlayerId: '', number: '', name: '', position, photo: '' });
-    const chosenIds = new Set(chosen.map(player => player.id));
-    const bench = roster.filter(player => !chosenIds.has(player.id)).map(player => playerSnapshot(player, team));
-    const coach = coachesForTeam(team)[0] || null;
-    game.teams[side] = {
-      ...game.teams[side], name: team.name, abbr: team.abbr, primary: team.primary, secondary: team.secondary,
-      textColor: team.textColor, crest: team.crest, catalogTeamId: team.id
-    };
-    game.lineups.sourceMode = 'catalog';
-    game.lineups.sync = false;
-    game.lineups.lastUpdate = Date.now();
-    game.lineups.lastStatus = `Elenco carregado do banco esportivo · ${team.name}`;
-    game.lineups[side] = {
-      formation: team.formation || '4-3-3', coach: coach ? coach.name : '', coachId: coach ? coach.id : '', coachPhoto: coach ? coach.photo || '' : '',
-      catalogTeamId: team.id, starters, bench
-    };
-    game.flashscore.sync.teams = false;
-    game.flashscore.sync.abbreviations = false;
-    game.flashscore.sync.crests = false;
-  }
+  function applyTeamToGame(team, side, game) { window.PlacarCatalogApply.applyTeamToGame(catalog(), team, side, game); }
 
   function applyTeam(teamId, side) {
     const team = byId('teams', teamId);
@@ -464,10 +420,7 @@
     control.toast(`${team.name} carregado no ${side === 'home' ? 'time da casa' : 'visitante'}.`);
   }
 
-  function applyCompetitionToGame(competition, game) {
-    Object.assign(game.match, { competition: competition.name, competitionLogo: competition.logo, catalogCompetitionId: competition.id });
-    game.flashscore.sync.competition = false;
-  }
+  function applyCompetitionToGame(competition, game) { window.PlacarCatalogApply.applyCompetitionToGame(competition, game); }
 
   function applyCompetition(id) {
     const competition = byId('competitions', id);
@@ -764,5 +717,5 @@
     render(true);
   }
 
-  window.PlacarCatalog = { init, render, applyTeam, rosterForTeam };
+  window.PlacarCatalog = { init, render, applyTeam, applyCompetition, rosterForTeam, catalogData: () => catalog() };
 })();
