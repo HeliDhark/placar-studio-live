@@ -1,11 +1,13 @@
-PLACAR STUDIO LIVE 1.0.27
+PLACAR STUDIO LIVE 1.0.28
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
 
-- Painel simplificado em cinco áreas: Ao vivo, Partidas, Cenas, Biblioteca e Configurações.
-- Operação de escalações e pênaltis reunida na tela Ao vivo.
-- Preparação de fonte, times, competição e escalação reunida na tela Partidas.
+- Painel em cinco áreas: Ao vivo, Preparar jogo, Cenas do OBS, Banco esportivo e Ajustes.
+- Ao vivo numa tela só (também no celular): placar, cartões, relógio, período,
+  acréscimo, escalação e pênaltis, sem rolar.
+- Preparar jogo em quatro passos: Jogo, Times, Competição e Escalação, com a
+  fonte de cada time escolhida separadamente (Flashscore, Banco ou Manual).
 - Editor de cenas com prévia fixa, módulos separados e ajustes avançados recolhíveis.
 - Placar padrão com os mesmos elementos visuais do projeto.
 - Placar simplificado opcional baseado na arte enviada.
@@ -31,6 +33,28 @@ O QUE ESTÁ INCLUÍDO
 
 Não há arbitragem, estatísticas, eventos, patrocinadores ou
 qualquer outro módulo do programa completo.
+
+
+AO VIVO, AUTOMÁTICO E MANUAL
+
+A tela Ao vivo reúne tudo o que se mexe durante a transmissão: Exibir/Retirar,
+placar, cartões vermelhos, relógio (iniciar, pausar, ±1 min, ±1 s e definir),
+período (setas ◀ ▶), acréscimo (− / + e atalhos de +1 a +7), escalação e
+pênaltis. No celular, a mesma tela vira uma coluna com abas embaixo.
+
+Os campos que o Flashscore está atualizando mostram a etiqueta AUTO. Se você
+mexer à mão num deles, só aquele grupo passa para MANUAL e o Flashscore deixa
+de sobrescrevê-lo. Clique em “MANUAL · voltar ao automático” para que a próxima
+leitura do Flashscore volte a valer. Os grupos são: placar, expulsões, relógio,
+período e acréscimo. “Pausar automático” suspende todas as leituras do jogo.
+
+Uma leitura isolada do Flashscore sem relógio não zera mais o placar no ar: o
+programa só volta para PRÉ-JOGO depois de três leituras seguidas sem relógio.
+
+Cena principal: em Cenas do OBS, “Tornar principal” escolhe a cena que aparece
+na prévia do Ao vivo e que recebe os comandos de escalação por padrão. Ao abrir
+o painel, o jogo selecionado é o da cena principal. O seletor “Jogo”, no topo,
+mostra NO AR (e em qual cena) ou fora do ar em cada jogo.
 
 
 BANCO ESPORTIVO
@@ -62,7 +86,7 @@ identificador; nomes iguais só são unidos quando houver uma única correspond�
 no banco. A leitura usa um processo temporário e não ocupa uma das vagas de
 partidas configuradas nos alimentadores do Windows.
 
-Na página Partidas, carregue casa, visitante e competição para o jogo em edição.
+Em Preparar jogo > Times, escolha a fonte Banco em cada lado e busque o time.
 O programa copia esses dados para a partida e desliga somente a sincronização
 dos campos de identidade correspondentes. Placar, cronômetro, cartões e período
 podem continuar automáticos. Cada jogo mantém sua própria cópia, portanto uma
@@ -71,7 +95,7 @@ alteração posterior no banco não muda silenciosamente uma transmissão no ar.
 
 BACKGROUND E CHAT
 
-Na página Cenas, ative “Exibir o módulo Background nesta saída”. A faixa
+Em Cenas do OBS, abra a aba Background e chat e ligue o módulo nesta cena. A faixa
 superior representa sempre o mandante e a faixa inferior representa sempre o
 visitante. Nomes e cores acompanham o jogo escolhido; a opção de vínculo usa
 automaticamente o mesmo jogo do módulo Placar.
@@ -79,9 +103,9 @@ automaticamente o mesmo jogo do módulo Placar.
 O fundo padrão reproduz a arte de referência enviada. Também é possível escolher
 outra imagem, mudar o encaixe, o brilho, as dimensões das faixas, o tamanho e a
 distância entre os nomes. As cores podem vir dos times cadastrados ou ser
-definidas manualmente para este visual.
+definidas manualmente para esta cena.
 
-O chat usa um link de widget do BotRix armazenado em cada visual. Ele pode ser
+O chat usa um link de widget do BotRix armazenado em cada cena. Ele pode ser
 ligado ou desligado sem remover o background e possui controles de posição,
 largura, altura, escala, opacidade, arredondamento, margem, título e cores. O
 botão “Aplicar design a todos os visuais” copia a aparência e o link do chat,
@@ -101,7 +125,7 @@ Para encerrar o servidor, use ENCERRAR-PLACAR.bat.
 CONFIGURAÇÃO NO OBS STUDIO
 
 1. Adicione uma nova fonte do tipo Navegador.
-2. No painel, abra Cenas, escolha a cena e clique em “Copiar link desta cena”.
+2. No painel, abra Cenas do OBS e clique em “Copiar link do OBS” no cartão da cena.
    O endereço terá este formato:
    http://127.0.0.1:4567/overlay.html?visual=visual_1
 3. Defina a largura como 1920 e a altura como 1080.
@@ -109,16 +133,17 @@ CONFIGURAÇÃO NO OBS STUDIO
 5. Não marque a opção para desligar a fonte quando ela não estiver visível,
    pois isso interrompe as animações e o cronômetro.
 
-O fundo do overlay é transparente. Cada visual tem modelo, jogo, posição e
-escala próprios. O zoom correto deve ser ajustado na página Cenas do painel,
+O fundo do overlay é transparente. Cada cena tem modelo, jogo, posição e
+escala próprios. O zoom correto deve ser ajustado em Cenas do OBS,
 usando Escala, Posição X e Posição Y. Em Nitidez da fonte, use Normal,
 Suavizada ou Reforçada. Os modos atuam somente nas bordas das letras e não
 alteram as dimensões, cores, escudos ou alinhamento do placar. Evite ampliar
 uma captura de tela de baixa resolução.
 
-Você pode manter Visual 1 e Visual 2 abertos ao mesmo tempo em duas fontes do
-OBS. Trocar o visual em edição no painel não altera os links que já estão no OBS.
-O nome padrão é neutro (“Visual 1”, “Visual 2”), mesmo quando o modelo é trocado.
+Você pode manter Cena 1 e Cena 2 abertas ao mesmo tempo em duas fontes do
+OBS. Trocar a cena em edição no painel não altera os links que já estão no OBS.
+O nome padrão é neutro (“Cena 1”, “Cena 2”), mesmo quando o modelo é trocado.
+Os links antigos (overlay.html?visual=visual_1) continuam funcionando.
 
 No placar padrão, expulsões são mostradas como +1, +2 etc. No simplificado,
 elas aparecem como até cinco pontos sob cada abreviação: casa preenche da
@@ -135,11 +160,11 @@ visíveis na página da partida.
 3. Clique em Carregar sem compactação.
 4. Selecione a pasta flashscore-extension que está junto deste arquivo.
 5. Inicie o Placar Studio Live.
-6. No topo do painel, escolha um jogo existente ou use Partidas > Novo jogo.
+6. No topo do painel, escolha um jogo existente ou use Preparar jogo > Novo jogo.
 7. Dê um nome, cole o link exato da partida e escolha quem alimentará o jogo.
 8. Mantenha cada página da partida aberta. O painel mostrará a conexão do jogo
-   que estiver selecionado em “Jogo em edição”.
-9. Em Cenas, escolha qual jogo alimentará cada visual.
+   que estiver selecionado no seletor “Jogo”, no topo do painel.
+9. Em Cenas do OBS, escolha qual jogo cada cena exibe.
 
 Ao instalar uma atualização deste programa, volte à página de extensões e
 clique em Recarregar no cartão “Placar Studio Live — Flashscore”. Depois,
@@ -153,7 +178,7 @@ Ao trocar um link, apenas aquele jogo é limpo antes da nova leitura.
 
 ALIMENTADORES DO WINDOWS EM SEGUNDO PLANO
 
-Na página Configurações, ative “Executar partidas em segundo plano neste
+Em Ajustes, ative “Executar jogos em segundo plano neste
 computador”. O Placar Studio inicia um único gerenciador invisível do Microsoft
 Edge e abre uma aba interna para cada partida atribuída ao Windows. Não é
 necessário deixar o navegador comum aberto.
@@ -177,7 +202,7 @@ dentro do mesmo Placar Studio; não é preciso iniciar uma cópia para cada jogo
 
 Por padrão, a ponte sincroniza nomes, escudos, placar, cartões vermelhos,
 cronômetro, acréscimos e período. Competição e abreviações ficam desativadas
-por padrão e podem ser ativadas nos ajustes avançados da página Partidas.
+por padrão e podem ser ativadas nos campos sincronizados do passo Jogo, em Preparar jogo.
 
 “Cartões vermelhos” conta automaticamente expulsões diretas e expulsões por
 segundo cartão amarelo mostradas no Sumário do Flashscore. Quando a mesma
@@ -208,7 +233,7 @@ estado da partida nos dois formatos. A precisão original do Flashscore também 
 preservada: uma leitura em minutos continua sem segundos depois da conversão.
 Configurações anteriores migram para Corrido — 90 minutos por padrão.
 
-Em Ao vivo > Disputa de pênaltis, cada jogo tem duas opções independentes: entrar automaticamente
+Em Ao vivo > Pênaltis > Abrir disputa > Automação, cada jogo tem duas opções independentes: entrar automaticamente
 em Penalidades/Pênaltis e mostrar Encerrado automaticamente depois da disputa.
 As duas vêm ligadas para preservar o comportamento original, mas podem ser
 desligadas separadamente. Nesse caso, o Flashscore continua alimentando os dados
@@ -246,7 +271,7 @@ leitura quando essa guia já está disponível. O leitor reconhece as colunas da
 casa e do visitante separadamente e não mistura a seção de jogadores
 substituídos com titulares ou reservas.
 
-Na página Partidas, no editor de escalações, escolha uma das três fontes independentes:
+Em Preparar jogo > Escalação, escolha uma das três fontes independentes:
 
 - Flashscore automático: aceita as escalações recebidas pelo alimentador.
 - Banco esportivo: carrega um elenco salvo e permite escolher cada jogador.
@@ -256,7 +281,8 @@ Ao editar manualmente qualquer campo, somente a escalação daquele jogo passa
 ao modo manual; placar, cronômetro e os demais dados continuam automáticos.
 Selecione Flashscore automático quando quiser voltar a receber a escalação.
 
-Na página Ao vivo, escolha Casa, Visitante ou Casa e visitante e use um dos modos:
+Em Ao vivo, no quadro Escalação, escolha Casa, Visitante ou Casa e visitante, a
+cena (por padrão, a cena principal) e use um dos modos:
 
 - Apresentação completa: mostra goleiro, defesa, meio, ataque e termina no
   quadro branco com campo tático, titulares, reservas e treinador. Os jogadores
@@ -273,7 +299,7 @@ Na página Ao vivo, escolha Casa, Visitante ou Casa e visitante e use um dos mod
 - Lista de reservas: mostra apenas o banco, somente com animação de entrada.
 
 “Reproduzir novamente” reinicia a animação sem precisar ocultar o módulo ou
-recarregar a fonte do OBS. Na página Cenas, também é possível:
+recarregar a fonte do OBS. Em Cenas do OBS, também é possível:
 
 - ligar ou desligar o módulo de escalação;
 - escolher Casa, Visitante ou Ambos;
@@ -282,14 +308,14 @@ recarregar a fonte do OBS. Na página Cenas, também é possível:
 - ajustar posição X, posição Y e escala;
 - mostrar ou ocultar reservas e treinador.
 
-O módulo é independente do placar principal. Assim, um visual pode mostrar
-somente a escalação, somente o placar ou os dois ao mesmo tempo. Cada visual tem
+O módulo é independente do placar principal. Assim, uma cena pode mostrar
+somente a escalação, somente o placar ou os dois ao mesmo tempo. Cada cena tem
 suas próprias opções e continua usando o mesmo link já configurado no OBS.
 
 
 CONTROLE DO PAINEL PELA INTERNET
 
-Em Configurações > Controle remoto do painel, clique em “Criar link temporário”.
+Em Ajustes > Controle remoto do painel, clique em “Criar link temporário”.
 O programa inicia o Cloudflared incluído no pacote e mostra um endereço protegido
 do domínio trycloudflare.com. Copie esse endereço e abra no celular ou computador
 que será usado pelo operador.
@@ -316,9 +342,9 @@ enviar leituras do Flashscore e manter seu sinal de conexão.
 1. No computador principal, execute LIBERAR-ACESSO-REMOTO.bat como administrador
    uma vez. Esse arquivo libera somente o runtime deste programa nas portas TCP
    4567 e UDP 4568 do Firewall do Windows.
-2. Inicie o placar, abra Configurações e ative “Permitir alimentadores pela rede”.
+2. Inicie o placar, abra Ajustes > Avançado e ative “Permitir alimentadores pela rede”.
 3. Em outro computador, instale a pasta flashscore-extension no Chrome ou Edge.
-4. Clique no ícone da extensão. Informe um dos endereços exibidos em Configurações,
+4. Clique no ícone da extensão. Informe um dos endereços exibidos em Ajustes > Avançado,
    dê um nome ao aparelho e escolha qualquer jogo criado no painel.
 5. Clique em Solicitar autorização.
 6. No computador principal, clique em Autorizar no pedido que aparecer.
@@ -329,7 +355,7 @@ dessa chave. Use Revogar para cortar o acesso imediatamente.
 
 Na mesma rede Wi-Fi ou por cabo, use o endereço 192.168.x.x exibido no painel.
 Para conectar aparelhos por redes diferentes, a opção recomendada é instalar o
-Tailscale nos dois aparelhos e usar o endereço 100.x.x.x mostrado em Configurações.
+Tailscale nos dois aparelhos e usar o endereço 100.x.x.x mostrado em Ajustes > Avançado.
 Não encaminhe a porta 4567 diretamente no roteador.
 
 
@@ -350,7 +376,7 @@ sincronização e use Build > Build APK(s). O APK de teste será criado em
 android-app\app\build\outputs\apk\debug\app-debug.apk. No Android, permita a
 instalação desse arquivo e mantenha a notificação “Placar Studio Remote” ativa.
 
-No primeiro uso: ative o acesso remoto em Configurações, toque em Descobrir no aplicativo,
+No primeiro uso: ative o acesso remoto em Ajustes > Avançado, toque em Descobrir no aplicativo,
 toque em Conectar e autorize o pedido no painel. A lista de jogos será recebida
 automaticamente. Se você trocar o link no painel, o aplicativo abre a nova
 partida; se colar o link no aplicativo e tocar em Abrir, o painel é atualizado.
@@ -362,7 +388,7 @@ ATALHOS E OPERAÇÃO
 - F12: retirar o placar do ar.
 - Exibir placar / Retirar placar: controla a entrada e a saída animadas.
 - Entrar nos pênaltis: troca para o design de cobranças.
-- Copiar URL do OBS: copia o endereço do visual atualmente selecionado.
+- Copiar URL do OBS: copia o endereço da cena atualmente selecionada.
 
 
 OBSERVAÇÕES
