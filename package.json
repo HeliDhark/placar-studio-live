@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check remote-panel-tunnel.js && node --check public/js/common.js && node --check public/js/control-rules.js && node --check public/js/catalog-apply.js && node --check public/js/catalog.js && node --check public/js/control-core.js && node --check public/js/live.js && node --check public/js/prepare.js && node --check public/js/overlay.js && node --check flashscore-extension/background.js && node --check flashscore-extension/content.js && node --check flashscore-extension/options.js && node --check windows-feeder/manager.js && node --check windows-feeder/reader.js && node --check windows-feeder/team-reader.js && node --check windows-feeder/team-importer.js && node --check android-app/app/src/main/assets/flashscore-reader.js",
+    "check": "node --check server.js && node --check remote-panel-tunnel.js && node --check public/js/common.js && node --check public/js/control-rules.js && node --check public/js/catalog-apply.js && node --check public/js/catalog.js && node --check public/js/control-core.js && node --check public/js/live.js && node --check public/js/prepare.js && node --check public/js/scenes.js && node --check public/js/overlay.js && node --check flashscore-extension/background.js && node --check flashscore-extension/content.js && node --check flashscore-extension/options.js && node --check windows-feeder/manager.js && node --check windows-feeder/reader.js && node --check windows-feeder/team-reader.js && node --check windows-feeder/team-importer.js && node --check android-app/app/src/main/assets/flashscore-reader.js",
     "test": "node --test"
   },
   "engines": {

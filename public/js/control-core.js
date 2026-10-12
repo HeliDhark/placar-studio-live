@@ -794,7 +794,7 @@
   }
 
   function setScenePanel(name) {
-    if (!['scoreboard', 'background', 'lineup'].includes(name)) name = 'scoreboard';
+    if (!['scoreboard', 'lineup', 'penalties', 'background'].includes(name)) name = 'scoreboard';
     activeScenePanel = name;
     $$('[data-scene-panel]').forEach(button => button.classList.toggle('active', button.dataset.scenePanel === name));
     $$('[data-scene-panel-content]').forEach(panel => panel.classList.toggle('active', panel.dataset.scenePanelContent === name));

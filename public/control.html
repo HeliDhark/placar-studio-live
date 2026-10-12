@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="css/control-base.css?v=1.0.27">
   <link rel="stylesheet" href="css/live.css?v=1.0.27">
   <link rel="stylesheet" href="css/prepare.css?v=1.0.27">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.27">
   <link rel="stylesheet" href="css/catalog.css?v=1.0.27">
   <link rel="stylesheet" href="css/control-simple.css?v=1.0.27">
 </head>
@@ -296,9 +297,15 @@
       </section>
 
       <section class="page" data-page="scenes">
-        <article class="card visual-manager-card">
-          <div class="card-head"><div><span class="eyebrow">SAÍDA DO OBS</span><h2>Cena em edição</h2></div><div class="button-row no-margin"><button id="addVisual" class="button primary">Nova cena</button><button id="duplicateVisual" class="button">Duplicar</button><button id="deleteVisual" class="button danger ghost">Excluir</button></div></div>
-          <div class="visual-manager-grid"><label>Cena<select id="visualSelect"></select></label><label>Nome<input id="visualName" maxlength="60"></label><div class="visual-url-box"><span>URL exclusiva</span><code id="visualUrl"></code><button id="copyVisualUrl" class="button">Copiar URL</button></div></div>
+        <article class="card scene-list-card">
+          <div class="card-head"><div><span class="eyebrow">SAÍDAS DO OBS</span><h2>Cenas</h2></div><div class="button-row no-margin"><button id="addVisual" class="button primary">Nova cena</button><button id="duplicateVisual" class="button">Duplicar</button><button id="deleteVisual" class="button danger ghost">Excluir</button></div></div>
+          <div id="sceneList" class="scene-list"></div>
+          <select id="visualSelect" hidden aria-hidden="true" tabindex="-1"></select>
+        </article>
+        <article class="card scene-editor-head">
+          <label>Nome da cena em edição<input id="visualName" maxlength="60"></label>
+          <div class="visual-url-box"><span>Link do OBS</span><code id="visualUrl"></code><button id="copyVisualUrl" class="button">Copiar link</button></div>
+          <button id="makeMainScene" class="button">Tornar principal</button>
         </article>
 
         <div class="scene-workspace">
@@ -306,14 +313,19 @@
             <article class="card scene-modules-card">
               <span class="eyebrow">CONTEÚDO DA CENA</span><h2>Módulos</h2>
               <div class="scene-module-switches"><label class="switch"><input id="visualScoreboardEnabled" type="checkbox"><span></span>Placar</label><label class="switch"><input id="visualBackgroundEnabled" type="checkbox"><span></span>Background e chat</label><label class="switch"><input id="visualLineupEnabled" type="checkbox"><span></span>Escalação</label></div>
-              <nav class="scene-module-tabs" aria-label="Módulo em edição"><button class="active" data-scene-panel="scoreboard">Editar placar</button><button data-scene-panel="background">Editar background</button><button data-scene-panel="lineup">Editar escalação</button></nav>
+              <nav class="scene-module-tabs" aria-label="Módulo em edição"><button class="active" data-scene-panel="scoreboard">Placar</button><button data-scene-panel="lineup">Escalação</button><button data-scene-panel="penalties">Pênaltis</button><button data-scene-panel="background">Background e chat</button></nav>
             </article>
 
             <div class="scene-panel active" data-scene-panel-content="scoreboard">
               <article class="card"><span class="eyebrow">PLACAR</span><h2>Modelo e jogo</h2><div class="form-grid two"><label>Modelo<select id="visualScoreboardTemplate"><option value="standard">Padrão</option><option value="simplified">Simplificado</option></select></label><label>Jogo exibido<select id="visualGameSelect"></select></label></div><p id="visualTemplateHint" class="hint"></p></article>
               <article class="card"><span class="eyebrow">POSIÇÃO RÁPIDA</span><h2>Onde exibir</h2><div class="preset-grid"><button class="button" data-scoreboard-preset="top">Topo</button><button class="button" data-scoreboard-preset="center">Centro</button><button class="button" data-scoreboard-preset="bottom">Inferior</button></div><details class="advanced-settings"><summary>Ajuste preciso</summary><div class="form-grid two"><label>Posição X<input data-visual-field="x" type="number" min="-2000" max="4000"></label><label>Posição Y<input data-visual-field="y" type="number" min="-1000" max="2000"></label><label>Escala<input data-visual-field="scale" type="range" min="0.15" max="1.5" step="0.01"><output></output></label><label id="visualWidthField">Largura<input data-visual-field="width" type="range" min="1200" max="1660" step="10"><output></output></label></div></details></article>
-              <details id="standardPenaltyLayout" class="advanced-card"><summary>Posição do placar de pênaltis</summary><div class="form-grid two"><label>Posição X<input data-visual-field="penaltyX" type="number" min="-2000" max="4000"></label><label>Posição Y<input data-visual-field="penaltyY" type="number" min="-1000" max="2000"></label><label>Escala<input data-visual-field="penaltyScale" type="range" min="0.25" max="1.4" step="0.01"><output></output></label></div></details>
+              
               <details class="advanced-card"><summary>Tipografia, imagem e animação</summary><div class="form-grid two"><label>Competição<input data-bind="visual.competitionFontSize" type="number" min="14" max="80"></label><label>Times<input data-bind="visual.teamFontSize" type="number" min="30" max="220"></label><label>Placar<input data-bind="visual.scoreFontSize" type="number" min="40" max="220"></label><label>Cronômetro<input data-bind="visual.clockFontSize" type="number" min="24" max="140"></label><label>Nitidez<select data-bind="visual.fontSharpness"><option value="normal">Normal</option><option value="smooth">Suavizada</option><option value="strong">Reforçada</option></select></label><label>Brilho<input data-bind="visual.brightness" type="range" min="0.5" max="2" step="0.05"><output></output></label><label>Contraste<input data-bind="visual.contrast" type="range" min="0.5" max="2" step="0.05"><output></output></label><label>Saturação<input data-bind="visual.saturation" type="range" min="0" max="2.5" step="0.05"><output></output></label><label>Velocidade<input data-bind="visual.animationSpeed" type="range" min="0.25" max="2.5" step="0.05"><output></output></label></div></details>
+            </div>
+
+            <div class="scene-panel" data-scene-panel-content="penalties">
+              <article id="standardPenaltyLayout" class="card"><span class="eyebrow">PLACAR DE PÊNALTIS</span><h2>Posição nesta cena</h2><div class="form-grid two"><label>Posição X<input data-visual-field="penaltyX" type="number" min="-2000" max="4000"></label><label>Posição Y<input data-visual-field="penaltyY" type="number" min="-1000" max="2000"></label><label>Escala<input data-visual-field="penaltyScale" type="range" min="0.25" max="1.4" step="0.01"><output></output></label></div></article>
+              <article class="card"><span class="eyebrow">CORES</span><h2>Barras, acertos e erros</h2><p id="scenePenaltyGame" class="hint"></p><label class="switch summary-switch"><input data-bind="penalties.syncBarColors" type="checkbox"><span></span>Usar as cores dos times nas barras</label><div class="form-grid three"><label>Barra casa<input data-bind="penalties.homeBarColor" type="color"></label><label>Barra visitante<input data-bind="penalties.awayBarColor" type="color"></label><label>Acerto casa<input data-bind="penalties.homeSuccess" type="color"></label><label>Erro casa<input data-bind="penalties.homeMiss" type="color"></label><label>Acerto visitante<input data-bind="penalties.awaySuccess" type="color"></label><label>Erro visitante<input data-bind="penalties.awayMiss" type="color"></label></div></article>
             </div>
 
             <div class="scene-panel" data-scene-panel-content="background">
@@ -388,7 +400,7 @@
           <div id="remoteApprovedList" class="remote-device-list"><p class="remote-empty">Nenhum aparelho autorizado.</p></div>
         </article>
 
-        <details class="advanced-card penalty-colors-card"><summary>Cores do placar de pênaltis</summary><label class="switch summary-switch"><input data-bind="penalties.syncBarColors" type="checkbox"><span></span>Usar as cores dos times nas barras</label><div class="form-grid three"><label>Barra casa<input data-bind="penalties.homeBarColor" type="color"></label><label>Barra visitante<input data-bind="penalties.awayBarColor" type="color"></label><label>Acerto casa<input data-bind="penalties.homeSuccess" type="color"></label><label>Erro casa<input data-bind="penalties.homeMiss" type="color"></label><label>Acerto visitante<input data-bind="penalties.awaySuccess" type="color"></label><label>Erro visitante<input data-bind="penalties.awayMiss" type="color"></label></div></details>
+        
 
         <article class="card backup-card"><span class="eyebrow">SEGURANÇA</span><h2>Backup completo</h2><p class="hint">Inclui jogos, cenas, configurações e todo o banco esportivo.</p><div class="button-row"><button id="exportState" class="button">Exportar backup</button><label class="button file-button">Importar backup<input id="importState" type="file" accept="application/json"></label><button id="resetState" class="button danger ghost">Restaurar padrão</button></div></article>
       </section>
@@ -402,5 +414,6 @@
   <script src="js/control-core.js?v=1.0.27"></script>
   <script src="js/live.js?v=1.0.27"></script>
   <script src="js/prepare.js?v=1.0.27"></script>
+  <script src="js/scenes.js?v=1.0.27"></script>
 </body>
 </html>

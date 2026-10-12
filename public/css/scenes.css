@@ -1,0 +1,17 @@
+/* Cenas do OBS: lista em cartões e cena principal. */
+.scene-list-card{margin-bottom:14px}
+.scene-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.scene-card{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);cursor:pointer;transition:border-color .15s}
+.scene-card:hover{border-color:color-mix(in srgb,var(--primary) 60%,var(--line))}
+.scene-card.is-editing{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.scene-thumb{display:grid;place-items:center;border-radius:8px;background:repeating-conic-gradient(var(--surface-3) 0 25%,var(--surface) 0 50%) 0 0/16px 16px}
+.scene-card-title{display:flex;align-items:center;gap:8px;min-width:0}
+.scene-card-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.main-badge{padding:2px 8px;border-radius:999px;background:var(--success);color:#04170d;font:700 10px var(--panel-font);letter-spacing:.6px}
+.scene-card small{color:var(--muted)}
+.scene-card .button.small{justify-self:start}
+.scene-editor-head{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2fr) auto;align-items:end;gap:12px;margin-bottom:14px}
+.scene-editor-head #makeMainScene:disabled{opacity:.7;cursor:default}
+@media (max-width: 900px){
+  .scene-editor-head{grid-template-columns:1fr}
+}

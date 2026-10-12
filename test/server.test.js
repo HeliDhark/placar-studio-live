@@ -1894,3 +1894,14 @@ test('Preparar jogo tem quatro passos com fonte por lado e busca no Banco', asyn
   for (const removed of ['id="catalogHomeTeam"', 'id="applyCatalogGame"', 'manual-identity-panel']) assert.ok(!html.includes(removed), `${removed} deveria ter saído`);
   assert.match(html, /js\/prepare\.js/);
 });
+
+test('Cenas do OBS tem lista com cena principal e aba de pênaltis com as cores', async () => {
+  const html = await (await fetch(`${origin}/control.html`)).text();
+  const scenes = pageSection(html, 'scenes');
+  for (const fragment of ['id="sceneList"', 'id="makeMainScene"', 'data-scene-panel="scoreboard"', 'data-scene-panel="lineup"', 'data-scene-panel="penalties"', 'data-scene-panel="background"',
+    'data-visual-field="penaltyX"', 'data-bind="penalties.homeBarColor"', 'data-bind="penalties.awayMiss"', 'id="copyVisualUrl"']) {
+    assert.ok(scenes.includes(fragment), `falta ${fragment} em Cenas do OBS`);
+  }
+  assert.ok(!pageSection(html, 'settings').includes('penalties.homeBarColor'), 'cores dos pênaltis deveriam sair de Ajustes');
+  assert.match(html, /js\/scenes\.js/);
+});
