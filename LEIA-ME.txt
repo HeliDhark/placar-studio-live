@@ -51,6 +51,15 @@ período e acréscimo. “Pausar automático” suspende todas as leituras do jo
 Uma leitura isolada do Flashscore sem relógio não zera mais o placar no ar: o
 programa só volta para PRÉ-JOGO depois de três leituras seguidas sem relógio.
 
+Animações do placar padrão: o placar entra em etapas (o centro abre do meio, os
+times deslizam para os lados, a competição desce e o relógio sobe) e sai no
+caminho inverso. A cada gol, uma faixa na cor do time com GOL, nome e escudo
+varre o placar por cerca de 3 segundos e o número novo entra em seguida. Gols
+seguidos entram em fila; correções para baixo, pênaltis e placar retirado não
+disparam a faixa. Em Cenas do OBS > Placar, “Testar gol” toca a animação no OBS
+sem mudar o placar. O controle Velocidade acelera ou desacelera tudo. O modelo
+simplificado mantém as animações anteriores.
+
 Cena principal: em Cenas do OBS, “Tornar principal” escolhe a cena que aparece
 na prévia do Ao vivo e que recebe os comandos de escalação por padrão. Ao abrir
 o painel, o jogo selecionado continua o último escolhido. O seletor “Jogo”, no topo,

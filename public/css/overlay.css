@@ -210,3 +210,40 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-roster-column{padding:10px}.lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-roster-column h3{font-size:16px}.lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-compact-player{grid-template-columns:21px minmax(0,1fr);min-height:18px;font-size:10px}.lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-compact-player b{font-size:14px}.lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-compact-list.bench .lineup-compact-player{min-height:15px;font-size:9px}
 .lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-coach-name{display:block;min-height:58px;padding:8px 10px}.lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-coach-name span{display:block;margin-bottom:3px}.lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-coach-name b{display:block;font-size:21px}
 .lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-list-shell{display:block;height:480px}.lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-static-list{height:419px;padding:16px}.lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-static-player{min-height:50px}.lineup-stage[data-mode="both"]:not([data-presentation="sequence"]) .lineup-static-player span{font-size:14px}
+
+/* Placar padrão: entrada e saída em etapas e animação de gol. O simplificado e os pênaltis mantêm a transição antiga. */
+.score-stage.staged{transition:left calc(.45s * var(--motion-factor)) cubic-bezier(.2,.8,.2,1),top calc(.45s * var(--motion-factor)),filter .2s ease}
+.score-stage.is-entering .score-board{animation:board-open calc(.38s * var(--motion-factor)) cubic-bezier(.2,.8,.2,1) both}
+.score-stage.is-entering .team-code.home,.score-stage.is-entering .score-crest.home,.score-stage.is-entering .team-color-bar.home{animation:team-slide-home calc(.45s * var(--motion-factor)) cubic-bezier(.16,.84,.18,1) calc(.12s * var(--motion-factor)) both}
+.score-stage.is-entering .team-code.away,.score-stage.is-entering .score-crest.away,.score-stage.is-entering .team-color-bar.away{animation:team-slide-away calc(.45s * var(--motion-factor)) cubic-bezier(.16,.84,.18,1) calc(.12s * var(--motion-factor)) both}
+.score-stage.is-entering .top-strips{animation:strip-drop calc(.35s * var(--motion-factor)) cubic-bezier(.2,.8,.2,1) calc(.45s * var(--motion-factor)) both}
+.score-stage.is-entering .clock-capsule{animation:clock-rise calc(.35s * var(--motion-factor)) cubic-bezier(.2,.8,.2,1) calc(.55s * var(--motion-factor)) both}
+.score-stage.is-entering .red-card-counter.visible{animation:card-pop calc(.25s * var(--motion-factor)) cubic-bezier(.2,.8,.2,1.4) calc(.8s * var(--motion-factor)) both}
+.score-stage.is-leaving .red-card-counter.visible{animation:card-pop calc(.15s * var(--motion-factor)) ease-in reverse both}
+.score-stage.is-leaving .clock-capsule{animation:clock-rise calc(.25s * var(--motion-factor)) ease-in reverse both}
+.score-stage.is-leaving .top-strips{animation:strip-drop calc(.25s * var(--motion-factor)) ease-in calc(.05s * var(--motion-factor)) reverse both}
+.score-stage.is-leaving .team-code.home,.score-stage.is-leaving .score-crest.home,.score-stage.is-leaving .team-color-bar.home{animation:team-slide-home calc(.3s * var(--motion-factor)) ease-in calc(.15s * var(--motion-factor)) reverse both}
+.score-stage.is-leaving .team-code.away,.score-stage.is-leaving .score-crest.away,.score-stage.is-leaving .team-color-bar.away{animation:team-slide-away calc(.3s * var(--motion-factor)) ease-in calc(.15s * var(--motion-factor)) reverse both}
+.score-stage.is-leaving .score-board{animation:board-open calc(.3s * var(--motion-factor)) ease-in calc(.38s * var(--motion-factor)) reverse both}
+@keyframes board-open{from{clip-path:inset(-40px 50% -40px 50%)}to{clip-path:inset(-40px -320px -40px -320px)}}
+@keyframes team-slide-home{from{opacity:0;transform:translateX(220px)}to{opacity:1;transform:none}}
+@keyframes team-slide-away{from{opacity:0;transform:translateX(-220px)}to{opacity:1;transform:none}}
+@keyframes strip-drop{from{opacity:0;transform:translateY(-70px)}to{opacity:1;transform:none}}
+@keyframes clock-rise{from{opacity:0;transform:translateY(60px)}to{opacity:1;transform:none}}
+@keyframes card-pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+
+.goal-banner{position:absolute;z-index:7;top:0;bottom:0;left:var(--score-black-inset);right:var(--score-black-inset);display:flex;align-items:center;justify-content:center;gap:44px;padding:0 60px;background:linear-gradient(100deg,var(--goal-color,#e33b2f) 20%,color-mix(in srgb,var(--goal-color,#e33b2f) 62%,white) 50%,var(--goal-color,#e33b2f) 80%);background-size:260% 100%;color:var(--goal-text,#fff);clip-path:inset(0 100% 0 0);visibility:hidden;pointer-events:none}
+.goal-crest{flex:0 0 auto;width:196px;height:196px}
+.goal-crest img:not([src]),.goal-crest img[src=""]{display:none}
+.goal-word{font:var(--score-font)/1 var(--overlay-font);letter-spacing:14px}
+.goal-team{min-width:0;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:96px/1 var(--overlay-font);letter-spacing:3px}
+.score-stage.goal-active .goal-banner{visibility:visible;animation:goal-sweep-home calc(3.2s * var(--motion-factor)) cubic-bezier(.7,0,.3,1) both,goal-shine calc(3.2s * var(--motion-factor)) linear both}
+.score-stage.goal-active .goal-banner[data-side="away"]{animation-name:goal-sweep-away,goal-shine}
+.score-stage.goal-active .goal-word{animation:goal-word calc(3.2s * var(--motion-factor)) ease both}
+.score-stage.goal-active .score-board{animation:goal-grow calc(3.2s * var(--motion-factor)) cubic-bezier(.2,.8,.2,1) both}
+.template-simplified .goal-banner{display:none}
+@keyframes goal-sweep-home{0%{clip-path:inset(0 100% 0 0)}12%,88%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 100%)}}
+@keyframes goal-sweep-away{0%{clip-path:inset(0 0 0 100%)}12%,88%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 100% 0 0)}}
+@keyframes goal-shine{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes goal-word{0%,10%{opacity:0;transform:scale(.6)}22%{opacity:1;transform:scale(1.12)}30%{transform:scale(1)}45%{transform:scale(1.06)}60%,100%{opacity:1;transform:scale(1)}}
+@keyframes goal-grow{0%,100%{transform:scale(1)}12%,88%{transform:scale(1.05)}}

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots } = window.Placar;
+  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents } = window.Placar;
   const $ = selector => document.querySelector(selector);
   const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
   const measureContext = document.createElement('canvas').getContext('2d');
@@ -16,6 +16,17 @@
   let lastLineupToken = '';
   let lastBackgroundToken = '';
   let lineupTimers = [];
+  // Durações-base (em ms) das animações do placar padrão; multiplicadas pela velocidade configurada.
+  const ENTER_MS = 1100;
+  const LEAVE_MS = 700;
+  const GOAL_MS = 3200;
+  let lastScoreSnapshot = null;
+  let stageShown = null;
+  let stageTimer = 0;
+  const goalQueue = [];
+  let goalPlaying = false;
+  let goalTimer = 0;
+  let lastGoalTestId = null;
 
   function selectedOutput() {
     const availableVisuals = visualItems(state);
@@ -379,12 +390,79 @@
     });
   }
 
+  // Entrada e saída em etapas do placar padrão; o simplificado e os pênaltis mantêm a transição antiga.
+  function setStageVisible(stage, show, animated) {
+    if (show === stageShown) return;
+    stageShown = show;
+    clearTimeout(stageTimer);
+    stage.classList.remove('is-entering', 'is-leaving');
+    if (!animated) {
+      stage.classList.toggle('is-hidden', !show);
+      return;
+    }
+    if (show) {
+      stage.classList.remove('is-hidden');
+      void stage.offsetWidth;
+      stage.classList.add('is-entering');
+      stageTimer = setTimeout(() => stage.classList.remove('is-entering'), ENTER_MS * motionFactor());
+    } else {
+      cancelGoals(stage);
+      stage.classList.add('is-leaving');
+      stageTimer = setTimeout(() => {
+        stage.classList.remove('is-leaving');
+        stage.classList.add('is-hidden');
+      }, LEAVE_MS * motionFactor());
+    }
+  }
+
+  // Gols entram em fila: cada faixa toca inteira antes da próxima.
+  function queueGoal(stage, side, team) {
+    goalQueue.push({
+      side,
+      name: team.name || team.abbr || '',
+      crest: team.crest || '',
+      color: team.primary || (side === 'home' ? '#e33b2f' : '#1769d2'),
+      textColor: team.textColor || '#ffffff'
+    });
+    if (!goalPlaying) playNextGoal(stage);
+  }
+
+  function playNextGoal(stage) {
+    const goal = goalQueue.shift();
+    if (!goal) {
+      goalPlaying = false;
+      return;
+    }
+    goalPlaying = true;
+    const banner = $('#goalBanner');
+    banner.dataset.side = goal.side;
+    banner.style.setProperty('--goal-color', goal.color);
+    banner.style.setProperty('--goal-text', goal.textColor);
+    text('#goalTeam', String(goal.name).toLocaleUpperCase('pt-BR'));
+    setImage('#goalCrest', goal.crest);
+    stage.classList.remove('goal-active');
+    void stage.offsetWidth;
+    stage.classList.add('goal-active');
+    goalTimer = setTimeout(() => {
+      stage.classList.remove('goal-active');
+      pulse(`#${goal.side}Score`, 'score-change');
+      playNextGoal(stage);
+    }, GOAL_MS * motionFactor());
+  }
+
+  function cancelGoals(stage) {
+    goalQueue.length = 0;
+    clearTimeout(goalTimer);
+    goalPlaying = false;
+    stage.classList.remove('goal-active');
+  }
+
   function renderScoreboard() {
     if (!state) return;
     const { visual: selectedVisual, module: scoreboardModule, game } = selectedOutput();
     const stage = $('#scoreStage');
     if (!selectedVisual || !game) {
-      stage.classList.add('is-hidden');
+      setStageVisible(stage, false, false);
       return;
     }
     const { match, teams, penalties } = game;
@@ -424,7 +502,9 @@
     stage.style.setProperty('--stage-hidden-scale', stageScale * .84);
     stage.classList.toggle('penalties', isPenalties);
     stage.classList.toggle('template-simplified', simplified);
-    stage.classList.toggle('is-hidden', !selectedVisual || !visual.scoreboardVisible || scoreboardModule.enabled === false);
+    const staged = !simplified && !isPenalties;
+    stage.classList.toggle('staged', staged);
+    setStageVisible(stage, Boolean(visual.scoreboardVisible) && scoreboardModule.enabled !== false, staged);
     stage.dataset.visualId = selectedVisual && selectedVisual.id || '';
 
     const competitionName = String(match.competition || 'CAMPEONATO').toLocaleUpperCase('pt-BR');
@@ -462,15 +542,31 @@
       lastRedCardToken = redCardToken;
     }
 
+    // Gol: só no placar padrão exibido; o número novo "pula" quando a faixa sai.
+    const scoreSnapshot = { gameId: game.id, home: Number(match.scoreHome) || 0, away: Number(match.scoreAway) || 0, period: match.period };
+    const canCelebrate = !simplified && stageShown && !stage.classList.contains('is-leaving');
+    const goals = canCelebrate ? goalEvents(lastScoreSnapshot, scoreSnapshot) : [];
+    const corrected = lastScoreSnapshot && lastScoreSnapshot.gameId === scoreSnapshot.gameId
+      && (scoreSnapshot.home < lastScoreSnapshot.home || scoreSnapshot.away < lastScoreSnapshot.away);
+    if (corrected) cancelGoals(stage);
+    lastScoreSnapshot = scoreSnapshot;
     const scoreToken = `${match.scoreHome}:${match.scoreAway}`;
     if (lastScoreToken && scoreToken !== lastScoreToken) {
       const [oldHome, oldAway] = lastScoreToken.split(':').map(Number);
-      if (oldHome !== Number(match.scoreHome)) pulse('#homeScore', 'score-change');
-      if (oldAway !== Number(match.scoreAway)) pulse('#awayScore', 'score-change');
+      if (oldHome !== Number(match.scoreHome) && !goals.includes('home')) pulse('#homeScore', 'score-change');
+      if (oldAway !== Number(match.scoreAway) && !goals.includes('away')) pulse('#awayScore', 'score-change');
       if (oldHome !== Number(match.scoreHome)) pulse('#simpleHomeScore', 'score-change');
       if (oldAway !== Number(match.scoreAway)) pulse('#simpleAwayScore', 'score-change');
     }
     lastScoreToken = scoreToken;
+    goals.forEach(side => queueGoal(stage, side, teams[side]));
+    // "Testar gol" no painel toca a faixa sem mudar o placar.
+    const goalTest = scoreboardModule.goalTest || {};
+    if (lastGoalTestId === null) lastGoalTestId = goalTest.id || 0;
+    else if (goalTest.id && goalTest.id !== lastGoalTestId) {
+      lastGoalTestId = goalTest.id;
+      if (canCelebrate && ['home', 'away'].includes(goalTest.side)) queueGoal(stage, goalTest.side, teams[goalTest.side]);
+    }
 
     const identityToken = `${teams.home.abbr}:${teams.away.abbr}`;
     if (lastIdentityToken && identityToken !== lastIdentityToken) {

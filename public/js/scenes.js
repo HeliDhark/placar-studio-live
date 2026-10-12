@@ -496,6 +496,14 @@
       const card = event.target.closest('[data-scene-id]');
       if (card && card.dataset.sceneId !== control.activeVisual().id) control.queuePatch({ visuals: { activeId: card.dataset.sceneId } });
     });
+    $$('[data-goal-test]').forEach(button => button.addEventListener('click', () => {
+      const visual = control.activeVisual();
+      if (state().visual.scoreboardVisible === false || (visual.modules.scoreboard || {}).template === 'simplified') {
+        return control.toast('A animação de gol aparece no placar padrão exibido. Exiba o placar e use o modelo Padrão.', true);
+      }
+      control.patchActiveVisual(item => { item.modules.scoreboard.goalTest = { side: button.dataset.goalTest, id: Date.now() }; });
+      control.toast('Animação de gol enviada para o OBS.');
+    }));
     $('#makeMainScene').addEventListener('click', () => {
       control.queuePatch({ visuals: { mainId: control.activeVisual().id } });
       control.toast(`${control.activeVisual().name} agora é a cena principal do Ao vivo.`);

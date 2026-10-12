@@ -155,9 +155,16 @@
     return Array.from({ length: size }, (_, index) => side === 'away' ? index >= size - active : index < active);
   }
 
+  // Lados cujo placar aumentou entre duas leituras do mesmo jogo: base da animação de gol.
+  function goalEvents(previous, next) {
+    if (!previous || !next || previous.gameId !== next.gameId) return [];
+    if (['PENALTY_WAIT', 'PENALTIES'].includes(next.period)) return [];
+    return ['home', 'away'].filter(side => Number(next[side]) > Number(previous[side]));
+  }
+
   window.Placar = {
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
-    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots
+    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents
   };
 })();
