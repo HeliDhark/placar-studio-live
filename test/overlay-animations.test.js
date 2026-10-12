@@ -42,7 +42,9 @@ test('overlay padrão tem faixa de gol e animações de entrada, saída e gol', 
   assert.match(html, /id="goalBanner"/);
   assert.doesNotMatch(html, /id="goalTeam"/, 'a faixa mostra só GOOOOL, sem o nome do time');
   assert.match(html, />GOOOOL</);
-  assert.match(html, /id="goalCrest"/);
+  assert.doesNotMatch(html, /id="goalCrest"/, 'o escudo que anda é o do próprio placar, sem cópia na faixa');
+  assert.match(css, /data-goal-side="home"] .score-crest.home/);
+  assert.match(css, /data-goal-side="away"] .score-crest.away/);
   for (const name of ['board-open', 'team-slide-home', 'team-slide-away', 'strip-drop', 'clock-rise', 'goal-sweep-home', 'goal-sweep-away', 'goal-grow', 'goal-crest-home', 'goal-crest-away']) {
     assert.match(css, new RegExp(`@keyframes ${name}\\b`), `falta @keyframes ${name}`);
   }

@@ -54,8 +54,9 @@ programa só volta para PRÉ-JOGO depois de três leituras seguidas sem relógio
 Animações do placar padrão: o placar entra em etapas (o centro abre do meio, os
 times deslizam para os lados, a competição desce e o relógio sobe) e sai no
 caminho inverso. A cada gol, uma faixa na cor do time
-varre o placar por cerca de 3 segundos, mostrando GOOOOL enquanto o escudo do time
-atravessa a faixa de uma ponta à outra, e o número novo entra em seguida. Gols
+é puxada pelo próprio escudo do time de uma ponta à outra do placar, mostra
+GOOOOL e recua devolvendo o escudo ao lugar (cerca de 3 segundos); o número
+novo entra em seguida. Gols
 seguidos entram em fila; correções para baixo, pênaltis e placar retirado não
 disparam a faixa. Em Cenas do OBS > Placar, “Testar gol” toca a animação no OBS
 sem mudar o placar. O controle Velocidade acelera ou desacelera tudo. O modelo
