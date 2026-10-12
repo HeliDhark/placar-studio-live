@@ -1,0 +1,375 @@
+PLACAR STUDIO LIVE 1.0.27
+Edição enxuta baseada no design do Placar Studio 5.4.0
+
+O QUE ESTÁ INCLUÍDO
+
+- Painel simplificado em cinco áreas: Ao vivo, Partidas, Cenas, Biblioteca e Configurações.
+- Operação de escalações e pênaltis reunida na tela Ao vivo.
+- Preparação de fonte, times, competição e escalação reunida na tela Partidas.
+- Editor de cenas com prévia fixa, módulos separados e ajustes avançados recolhíveis.
+- Placar padrão com os mesmos elementos visuais do projeto.
+- Placar simplificado opcional baseado na arte enviada.
+- Vários visuais independentes, cada um com seu próprio link para o OBS.
+- Animações de entrada, saída, mudança de gol e troca para pênaltis.
+- Nomes, abreviações, escudos, cores e placar dos times.
+- Competição, agregado, período, cronômetro e acréscimos.
+- Indicadores de expulsão no próprio placar.
+- Disputa de pênaltis com várias rodadas e cobranças alternadas.
+- Módulo de escalações com campo tático, titulares, reservas e treinador.
+- Apresentação animada por linhas, quadro tático e listas independentes.
+- Exibição da escalação de um time ou das duas equipes em sequência/lado a lado.
+- Módulo de background 1920 × 1080 com faixas dinâmicas dos times e chat BotRix.
+- Banco esportivo com continentes, entidades, países, federações, competições,
+  clubes, seleções, jogadores e técnicos.
+- Carregamento de identidade, cores e elenco do banco para qualquer jogo.
+- Controle manual completo.
+- Quantos jogos independentes você precisar, criados e removidos no painel.
+- Vários alimentadores invisíveis no mesmo Windows, usando o Edge em segundo plano.
+- Link da partida sincronizado nos dois sentidos entre painel e Android.
+- Alimentadores em outros computadores ou celulares, com autorização sem senha.
+- Controle temporário do painel pela internet usando um link protegido do Cloudflare.
+
+Não há arbitragem, estatísticas, eventos, patrocinadores ou
+qualquer outro módulo do programa completo.
+
+
+BANCO ESPORTIVO
+
+A página Banco esportivo organiza cadastros reutilizáveis em quatro etapas:
+
+1. Estrutura: continentes, organizações mundiais ou confederações, países e
+   federações nacionais opcionais.
+2. Competições: entidade organizadora, tipo de participante e logo. Os times
+   elegíveis são filtrados pela área da entidade; Convidados permite exceções.
+3. Times e seleções: identidade, país, categoria, cores, formação padrão,
+   escudo, elenco, titulares padrão e comissão técnica.
+4. Jogadores e técnicos: nacionalidade, posição, número, foto e vínculos. Um
+   jogador pode ter número, posição e foto diferentes no clube e na seleção.
+
+Escudo do time e logo da competição são obrigatórios. Fotos de jogadores e
+técnicos são opcionais. O cadastro é incluído no backup normal do painel.
+
+Em Clubes e seleções, o bloco “Puxar do Flashscore” aceita o link principal ou
+o link da aba Elenco de um time. O programa abre um Microsoft Edge invisível,
+seleciona obrigatoriamente o filtro “Total” e só então lê nome, escudo,
+jogadores, números, posições e técnico. A prévia permite marcar o que será
+importado. Nada é salvo antes do botão Salvar time. O país, as cores e a
+formação permanecem sob controle do operador.
+
+Ao importar novamente o mesmo time, o identificador do Flashscore localiza o
+cadastro já existente. Jogadores e técnico também são reaproveitados pelo
+identificador; nomes iguais só são unidos quando houver uma única correspondência
+no banco. A leitura usa um processo temporário e não ocupa uma das vagas de
+partidas configuradas nos alimentadores do Windows.
+
+Na página Partidas, carregue casa, visitante e competição para o jogo em edição.
+O programa copia esses dados para a partida e desliga somente a sincronização
+dos campos de identidade correspondentes. Placar, cronômetro, cartões e período
+podem continuar automáticos. Cada jogo mantém sua própria cópia, portanto uma
+alteração posterior no banco não muda silenciosamente uma transmissão no ar.
+
+
+BACKGROUND E CHAT
+
+Na página Cenas, ative “Exibir o módulo Background nesta saída”. A faixa
+superior representa sempre o mandante e a faixa inferior representa sempre o
+visitante. Nomes e cores acompanham o jogo escolhido; a opção de vínculo usa
+automaticamente o mesmo jogo do módulo Placar.
+
+O fundo padrão reproduz a arte de referência enviada. Também é possível escolher
+outra imagem, mudar o encaixe, o brilho, as dimensões das faixas, o tamanho e a
+distância entre os nomes. As cores podem vir dos times cadastrados ou ser
+definidas manualmente para este visual.
+
+O chat usa um link de widget do BotRix armazenado em cada visual. Ele pode ser
+ligado ou desligado sem remover o background e possui controles de posição,
+largura, altura, escala, opacidade, arredondamento, margem, título e cores. O
+botão “Aplicar design a todos os visuais” copia a aparência e o link do chat,
+preservando o jogo selecionado em cada saída.
+
+
+COMO INICIAR
+
+1. Extraia o ZIP inteiro para uma pasta normal do Windows.
+2. Dê dois cliques em INICIAR-PLACAR.bat.
+3. O painel abrirá em:
+   http://127.0.0.1:4567/control.html
+
+Para encerrar o servidor, use ENCERRAR-PLACAR.bat.
+
+
+CONFIGURAÇÃO NO OBS STUDIO
+
+1. Adicione uma nova fonte do tipo Navegador.
+2. No painel, abra Cenas, escolha a cena e clique em “Copiar link desta cena”.
+   O endereço terá este formato:
+   http://127.0.0.1:4567/overlay.html?visual=visual_1
+3. Defina a largura como 1920 e a altura como 1080.
+4. Ative 60 FPS se essa opção estiver disponível.
+5. Não marque a opção para desligar a fonte quando ela não estiver visível,
+   pois isso interrompe as animações e o cronômetro.
+
+O fundo do overlay é transparente. Cada visual tem modelo, jogo, posição e
+escala próprios. O zoom correto deve ser ajustado na página Cenas do painel,
+usando Escala, Posição X e Posição Y. Em Nitidez da fonte, use Normal,
+Suavizada ou Reforçada. Os modos atuam somente nas bordas das letras e não
+alteram as dimensões, cores, escudos ou alinhamento do placar. Evite ampliar
+uma captura de tela de baixa resolução.
+
+Você pode manter Visual 1 e Visual 2 abertos ao mesmo tempo em duas fontes do
+OBS. Trocar o visual em edição no painel não altera os links que já estão no OBS.
+O nome padrão é neutro (“Visual 1”, “Visual 2”), mesmo quando o modelo é trocado.
+
+No placar padrão, expulsões são mostradas como +1, +2 etc. No simplificado,
+elas aparecem como até cinco pontos sob cada abreviação: casa preenche da
+esquerda para a direita; visitante preenche da direita para a esquerda.
+
+
+ALIMENTAÇÃO PELO FLASHSCORE (OPCIONAL)
+
+A ponte funciona no Google Chrome ou Microsoft Edge e lê apenas informações
+visíveis na página da partida.
+
+1. Com o programa extraído, abra chrome://extensions ou edge://extensions.
+2. Ative o Modo do desenvolvedor.
+3. Clique em Carregar sem compactação.
+4. Selecione a pasta flashscore-extension que está junto deste arquivo.
+5. Inicie o Placar Studio Live.
+6. No topo do painel, escolha um jogo existente ou use Partidas > Novo jogo.
+7. Dê um nome, cole o link exato da partida e escolha quem alimentará o jogo.
+8. Mantenha cada página da partida aberta. O painel mostrará a conexão do jogo
+   que estiver selecionado em “Jogo em edição”.
+9. Em Cenas, escolha qual jogo alimentará cada visual.
+
+Ao instalar uma atualização deste programa, volte à página de extensões e
+clique em Recarregar no cartão “Placar Studio Live — Flashscore”. Depois,
+recarregue também a aba da partida.
+
+Somente os links configurados nos jogos podem atualizar o programa. Outras
+partidas abertas no Flashscore são ignoradas. Cada alimentador atualiza apenas
+seu jogo; placar, times, cronômetro, agregado, pênaltis e cartões não se misturam.
+Ao trocar um link, apenas aquele jogo é limpo antes da nova leitura.
+
+
+ALIMENTADORES DO WINDOWS EM SEGUNDO PLANO
+
+Na página Configurações, ative “Executar partidas em segundo plano neste
+computador”. O Placar Studio inicia um único gerenciador invisível do Microsoft
+Edge e abre uma aba interna para cada partida atribuída ao Windows. Não é
+necessário deixar o navegador comum aberto.
+
+O cronômetro das abas invisíveis é lido várias vezes por segundo, enquanto a
+lista de partidas e o estado geral continuam sincronizados em intervalos mais
+longos. Assim, o relógio avança de um em um segundo como no telefone ou numa aba
+visível, sem multiplicar o consumo de rede do gerenciador.
+
+Em “Quem alimenta este jogo”, escolha:
+
+- Automático: o primeiro alimentador disponível assume; os demais ficam como
+  reserva e um deles assume se o atual parar de responder.
+- Este Windows em segundo plano: somente o gerenciador deste PC alimenta o jogo.
+- Aparelho: somente o celular ou navegador remoto escolhido alimenta o jogo.
+- Somente controles manuais: nenhuma leitura automática é aplicada.
+
+“Máximo simultâneo” limita quantas partidas o mesmo Windows mantém abertas.
+O padrão é seis e o limite permitido é 24. Todos os alimentadores continuam
+dentro do mesmo Placar Studio; não é preciso iniciar uma cópia para cada jogo.
+
+Por padrão, a ponte sincroniza nomes, escudos, placar, cartões vermelhos,
+cronômetro, acréscimos e período. Competição e abreviações ficam desativadas
+por padrão e podem ser ativadas nos ajustes avançados da página Partidas.
+
+“Cartões vermelhos” conta automaticamente expulsões diretas e expulsões por
+segundo cartão amarelo mostradas no Sumário do Flashscore. Quando a mesma
+expulsão aparece novamente no Relato, a ponte reconhece jogador e minuto e a
+conta apenas uma vez, sempre para o time correto. Desative essa opção para usar
+somente os campos manuais de Casa e Visitante.
+
+Quando o Flashscore exibe “Resultado do primeiro jogo”, a ponte copia os dois
+números na ordem mostrada e o placar faz a soma do agregado automaticamente.
+Não há inversão automática de mandos. Os campos de agregado anterior continuam
+editáveis no painel para qualquer correção manual.
+
+O rótulo genérico “Prorrogação” é convertido automaticamente em 1º ou 2º tempo
+da prorrogação conforme o cronômetro. As cápsulas se ajustam aos rótulos
+“1º T PRO” e “2º T PRO”. Se o Flashscore mostrar somente o minuto, o placar
+também mostrará somente o minuto, sem inventar segundos.
+
+O formato exibido do cronômetro é configurado separadamente em cada Jogo:
+
+- Corrido — 90 minutos: mostra o tempo total da partida sem o indicador 1º T,
+  2º T ou prorrogação. Na prorrogação, continua de 90 até 120 minutos.
+- Por tempo — 45 minutos: mostra o indicador do período e reinicia apenas a
+  exibição. Por exemplo, 67:30 aparece como 2º T 22:30; 108:04 aparece como
+  2º T PRO 03:04. O tempo recebido e salvo não é alterado.
+
+Intervalo, intervalo da prorrogação, pênaltis e encerrado continuam exibindo o
+estado da partida nos dois formatos. A precisão original do Flashscore também é
+preservada: uma leitura em minutos continua sem segundos depois da conversão.
+Configurações anteriores migram para Corrido — 90 minutos por padrão.
+
+Em Ao vivo > Disputa de pênaltis, cada jogo tem duas opções independentes: entrar automaticamente
+em Penalidades/Pênaltis e mostrar Encerrado automaticamente depois da disputa.
+As duas vêm ligadas para preservar o comportamento original, mas podem ser
+desligadas separadamente. Nesse caso, o Flashscore continua alimentando os dados
+e o resultado da disputa sem trocar a arte antes do comando do operador.
+
+Os botões Mostrar Penalidades, Exibir placar de pênaltis e Marcar como encerrado
+permitem controlar manualmente as três etapas. Com a entrada automática ligada,
+PÊN: 0-0 mostra PENALIDADES e a primeira cobrança abre a arte de pênaltis. Com a
+saída automática ligada, o marcador de vencedor ou a conclusão matemática das
+tentativas retorna ao placar normal com ENCERRADO, mesmo quando o site ainda
+conserva “Após prorrogação”. Os acertos e erros de cada cobrança continuam sendo
+marcados no painel, pois o marcador numérico do site não informa com segurança a
+ordem das tentativas perdidas.
+
+O nome da competição é sempre exibido em caixa alta. No modelo padrão, a barra
+se amplia quando houver espaço; com agregado, as duas barras dividem a largura
+disponível e o texto da competição reduz de tamanho somente quando necessário.
+
+Abas colocadas em suspensão pelo navegador podem atrasar a atualização; se isso
+acontecer, mantenha a aba do jogo ativa ou adicione o Flashscore à lista de sites
+que nunca devem ser suspensos.
+
+A marcação de cada cobrança de pênalti é manual no painel, porque a estrutura
+dessa informação varia entre partidas. O placar de pênaltis e suas animações
+funcionam independentemente da ponte.
+
+
+MÓDULO DE ESCALAÇÕES
+
+Cada jogo possui uma escalação independente. Quando o Flashscore disponibiliza
+a guia Formações (ou Escalações, no formato anterior), os alimentadores do
+Windows e do Android tentam abri-la em segundo plano e copiar titulares,
+posições, formação, reservas e treinador. A extensão do navegador também faz a
+leitura quando essa guia já está disponível. O leitor reconhece as colunas da
+casa e do visitante separadamente e não mistura a seção de jogadores
+substituídos com titulares ou reservas.
+
+Na página Partidas, no editor de escalações, escolha uma das três fontes independentes:
+
+- Flashscore automático: aceita as escalações recebidas pelo alimentador.
+- Banco esportivo: carrega um elenco salvo e permite escolher cada jogador.
+- Manual: preenche a escalação jogador por jogador, sem depender do site.
+
+Ao editar manualmente qualquer campo, somente a escalação daquele jogo passa
+ao modo manual; placar, cronômetro e os demais dados continuam automáticos.
+Selecione Flashscore automático quando quiser voltar a receber a escalação.
+
+Na página Ao vivo, escolha Casa, Visitante ou Casa e visitante e use um dos modos:
+
+- Apresentação completa: mostra goleiro, defesa, meio, ataque e termina no
+  quadro branco com campo tático, titulares, reservas e treinador. Os jogadores
+  entram por linha em listas, sem depender de fotografias individuais. Com as
+  duas equipes, apresenta primeiro a casa e depois o visitante.
+- Quadro tático: abre diretamente o quadro branco, com o campo, o banco e o
+  treinador. A largura das etiquetas é calculada para cada linha: formações com
+  quatro ou cinco jogadores não sobrepõem os nomes; nomes longos são abreviados
+  somente no campo e continuam completos na lista lateral.
+- Dois times lado a lado: abre os quadros completos de casa e visitante na mesma
+  saída, já adaptados para caber juntos no OBS.
+- Lista de titulares: mostra os onze jogadores em lista, somente com animação
+  de entrada.
+- Lista de reservas: mostra apenas o banco, somente com animação de entrada.
+
+“Reproduzir novamente” reinicia a animação sem precisar ocultar o módulo ou
+recarregar a fonte do OBS. Na página Cenas, também é possível:
+
+- ligar ou desligar o módulo de escalação;
+- escolher Casa, Visitante ou Ambos;
+- escolher a apresentação completa, quadro, titulares ou reservas;
+- escolher de qual jogo vêm os dados;
+- ajustar posição X, posição Y e escala;
+- mostrar ou ocultar reservas e treinador.
+
+O módulo é independente do placar principal. Assim, um visual pode mostrar
+somente a escalação, somente o placar ou os dois ao mesmo tempo. Cada visual tem
+suas próprias opções e continua usando o mesmo link já configurado no OBS.
+
+
+CONTROLE DO PAINEL PELA INTERNET
+
+Em Configurações > Controle remoto do painel, clique em “Criar link temporário”.
+O programa inicia o Cloudflared incluído no pacote e mostra um endereço protegido
+do domínio trycloudflare.com. Copie esse endereço e abra no celular ou computador
+que será usado pelo operador.
+
+O endereço contém uma chave aleatória de uso temporário. No primeiro acesso, a
+chave é guardada em um cookie protegido e removida da barra de endereços. Trate o
+link original como uma senha: quem o receber poderá alterar o placar, as partidas,
+as cenas e as configurações enquanto o túnel estiver ativo.
+
+Clique em “Encerrar link” assim que terminar. O acesso também é encerrado quando
+o Placar Studio é fechado e um novo link recebe outra chave. Não é preciso abrir
+portas no roteador nem ativar “Permitir alimentadores pela rede” para usar esse
+controle. Quick Tunnels são temporários, mudam de endereço a cada inicialização e
+não possuem garantia de disponibilidade; para uma operação permanente, use um
+túnel nomeado com domínio e política de acesso próprios.
+
+
+ALIMENTAÇÃO EM OUTRO COMPUTADOR
+
+O acesso remoto vem DESATIVADO. O painel e os links do OBS continuam protegidos
+no computador principal; pela rede, um aparelho autorizado consegue apenas
+enviar leituras do Flashscore e manter seu sinal de conexão.
+
+1. No computador principal, execute LIBERAR-ACESSO-REMOTO.bat como administrador
+   uma vez. Esse arquivo libera somente o runtime deste programa nas portas TCP
+   4567 e UDP 4568 do Firewall do Windows.
+2. Inicie o placar, abra Configurações e ative “Permitir alimentadores pela rede”.
+3. Em outro computador, instale a pasta flashscore-extension no Chrome ou Edge.
+4. Clique no ícone da extensão. Informe um dos endereços exibidos em Configurações,
+   dê um nome ao aparelho e escolha qualquer jogo criado no painel.
+5. Clique em Solicitar autorização.
+6. No computador principal, clique em Autorizar no pedido que aparecer.
+
+Não existe senha ou código para digitar. Uma chave aleatória é criada e guardada
+automaticamente no aparelho; o painel guarda apenas uma impressão criptográfica
+dessa chave. Use Revogar para cortar o acesso imediatamente.
+
+Na mesma rede Wi-Fi ou por cabo, use o endereço 192.168.x.x exibido no painel.
+Para conectar aparelhos por redes diferentes, a opção recomendada é instalar o
+Tailscale nos dois aparelhos e usar o endereço 100.x.x.x mostrado em Configurações.
+Não encaminhe a porta 4567 diretamente no roteador.
+
+
+APLICATIVO ANDROID
+
+O projeto completo do aplicativo está na pasta android-app. Ele contém:
+
+- navegador Flashscore integrado;
+- descoberta automática do computador principal na mesma rede;
+- autorização por um clique, sem senha;
+- lista dinâmica de todos os jogos criados no painel;
+- sincronização do link nos dois sentidos: painel para telefone e telefone para painel;
+- serviço em primeiro plano e bloqueio de suspensão durante a alimentação;
+- campo manual para endereço local ou Tailscale.
+
+Para gerar o APK, abra a pasta android-app no Android Studio, aguarde a
+sincronização e use Build > Build APK(s). O APK de teste será criado em
+android-app\app\build\outputs\apk\debug\app-debug.apk. No Android, permita a
+instalação desse arquivo e mantenha a notificação “Placar Studio Remote” ativa.
+
+No primeiro uso: ative o acesso remoto em Configurações, toque em Descobrir no aplicativo,
+toque em Conectar e autorize o pedido no painel. A lista de jogos será recebida
+automaticamente. Se você trocar o link no painel, o aplicativo abre a nova
+partida; se colar o link no aplicativo e tocar em Abrir, o painel é atualizado.
+
+
+ATALHOS E OPERAÇÃO
+
+- Barra de espaço: iniciar ou pausar o cronômetro manual.
+- F12: retirar o placar do ar.
+- Exibir placar / Retirar placar: controla a entrada e a saída animadas.
+- Entrar nos pênaltis: troca para o design de cobranças.
+- Copiar URL do OBS: copia o endereço do visual atualmente selecionado.
+
+
+OBSERVAÇÕES
+
+- O painel e os overlays aceitam somente conexões do próprio computador. Os
+  endpoints de alimentadores pela rede ficam desativados até você ativá-los e
+  exigem autorização individual de cada aparelho.
+- As configurações ficam salvas em data\state.json após o primeiro uso.
+- Se a página do Flashscore mudar sua estrutura, a alimentação automática pode
+  precisar de atualização. O controle manual continuará disponível.

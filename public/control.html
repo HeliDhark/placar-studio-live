@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Placar Studio Live</title>
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.27">
+  <link rel="stylesheet" href="css/control-slim.css?v=1.0.27">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.27">
+  <link rel="stylesheet" href="css/control-simple.css?v=1.0.27">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand"><div class="brand-mark">PS</div><div><strong>PLACAR STUDIO</strong><small>LIVE · PLACAR E GRÁFICOS</small></div></div>
+      <nav aria-label="Áreas do painel">
+        <button class="nav-item active" data-page-target="live"><span aria-hidden="true">●</span>Ao vivo</button>
+        <button class="nav-item" data-page-target="matches"><span aria-hidden="true">▤</span>Partidas</button>
+        <button class="nav-item" data-page-target="scenes"><span aria-hidden="true">◫</span>Cenas</button>
+        <button class="nav-item" data-page-target="library"><span aria-hidden="true">◆</span>Biblioteca</button>
+        <button class="nav-item" data-page-target="settings"><span aria-hidden="true">⚙</span>Configurações</button>
+      </nav>
+      <div class="sidebar-foot"><i id="serverDot"></i><span id="serverText">Conectando…</span></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="menuToggle" class="icon-button" aria-label="Abrir menu">☰</button>
+        <div class="page-heading"><h1 id="pageTitle">Operação ao vivo</h1><p id="pageSubtitle">Placar, cronômetro e informação essencial da partida.</p></div>
+        <label class="game-picker">Partida atual<select id="activeGameSelect" aria-label="Partida atual"></select></label>
+        <div class="top-actions"><span id="saveState" class="save-state">Pronto</span><button id="copyOverlay" class="button ghost">Copiar URL atual</button></div>
+      </header>
+
+      <section class="page active" data-page="live">
+        <article class="card live-console">
+          <div class="live-score-grid">
+            <section class="live-team home">
+              <img id="liveHomeCrest" alt="">
+              <strong id="liveHomeName">TIME DA CASA</strong>
+              <div><button data-score="home" data-delta="-1">−</button><b id="liveHomeScore">0</b><button data-score="home" data-delta="1">+</button></div>
+            </section>
+            <section class="live-clock">
+              <span id="livePeriod">PRÉ-JOGO</span>
+              <b id="liveClock">00:00</b>
+              <small id="liveAdded"></small>
+            </section>
+            <section class="live-team away">
+              <img id="liveAwayCrest" alt="">
+              <strong id="liveAwayName">TIME VISITANTE</strong>
+              <div><button data-score="away" data-delta="-1">−</button><b id="liveAwayScore">0</b><button data-score="away" data-delta="1">+</button></div>
+            </section>
+          </div>
+          <div class="air-actions">
+            <button id="showScoreboard" class="button success">Exibir placar</button>
+            <button id="hideScoreboard" class="button danger">Retirar placar</button>
+            <button id="enterPenaltiesQuick" class="button">Abrir pênaltis</button>
+          </div>
+        </article>
+
+        <article class="card live-lineup-card">
+          <div class="card-head">
+            <div><span class="eyebrow">CONTEÚDO NO AR</span><h2>Escalação</h2></div>
+            <label>Equipe<select id="lineupQuickSide"><option value="home">Casa</option><option value="away">Visitante</option><option value="both">Casa e visitante</option></select></label>
+          </div>
+          <div class="live-action-grid">
+            <button id="playLineupSequence" class="button primary">Apresentação completa</button>
+            <button id="showLineupBoard" class="button">Quadro tático</button>
+            <button id="showLineupBoth" class="button">Dois times</button>
+            <button id="showLineupStarters" class="button">Titulares</button>
+            <button id="showLineupBench" class="button">Reservas</button>
+            <button id="replayLineup" class="button">Repetir</button>
+            <button id="hideLineup" class="button ghost">Ocultar</button>
+          </div>
+          <p class="hint">Os comandos operam a cena <strong id="lineupActiveVisualName">Visual 1</strong>. O elenco é preparado em Partidas e a posição é definida em Cenas.</p>
+        </article>
+
+        <div class="dashboard-grid live-operations-grid">
+          <article class="card">
+            <span class="eyebrow">PARTIDA</span><h2>Período e cronômetro</h2>
+            <div class="form-grid two">
+              <label>Período<select data-bind="match.period">
+                <option value="PRE_GAME">Pré-jogo</option><option value="WARMUP">Aquecimento</option>
+                <option value="FIRST_HALF">1º tempo</option><option value="HALF_TIME">Intervalo</option>
+                <option value="SECOND_HALF">2º tempo</option><option value="EXTRA_FIRST">1º tempo da prorrogação</option>
+                <option value="EXTRA_INTERVAL">Intervalo da prorrogação</option><option value="EXTRA_SECOND">2º tempo da prorrogação</option>
+                <option value="PENALTY_WAIT">Penalidades — aguardando cobranças</option><option value="PENALTIES">Pênaltis — cobranças em andamento</option><option value="FINISHED">Encerrado</option>
+              </select></label>
+              <label>Acréscimos<input data-bind="match.additionalTime" type="number" min="0" max="30"></label>
+              <label>Formato exibido<select data-bind="match.clock.displayMode"><option value="continuous">Corrido — 90 minutos</option><option value="period">Por tempo — 45 minutos</option></select></label>
+              <label>Modo<select data-bind="match.clock.mode"><option value="countup">Crescente</option><option value="countdown">Regressivo</option><option value="manual">Manual/Flashscore</option></select></label>
+              <label>Definir tempo<input id="clockSetValue" value="00:00" inputmode="numeric" placeholder="MM:SS"></label>
+            </div>
+            <p class="hint">Corrido mostra o tempo total sem 1º T/2º T. Por tempo reinicia a exibição em cada etapa e mantém o indicador do período.</p>
+            <div class="button-row">
+              <button id="clockStart" class="button primary">Iniciar</button><button id="clockPause" class="button">Pausar</button><button id="clockReset" class="button ghost">Zerar</button>
+              <button data-clock-delta="-60" class="button ghost">−1 min</button><button data-clock-delta="60" class="button ghost">+1 min</button><button id="clockSet" class="button">Aplicar tempo</button>
+            </div>
+          </article>
+
+        </div>
+
+        <article class="card compact-settings">
+          <div><span class="eyebrow">INDICADORES</span><h2>Expulsões no placar</h2></div>
+          <label>Casa<input data-bind="teams.home.redCards" type="number" min="0" max="9"></label>
+          <label>Visitante<input data-bind="teams.away.redCards" type="number" min="0" max="9"></label>
+        </article>
+
+        <details id="livePenaltyPanel" class="workflow-panel live-penalty-panel">
+          <summary><span><b>Disputa de pênaltis</b><small>Comande a exibição e marque cada cobrança sem sair da operação ao vivo.</small></span><strong>Abrir</strong></summary>
+          <div id="penaltyWorkspace" class="workflow-panel-body">
+            <article class="card penalty-command-card">
+              <div class="card-head"><div><span class="eyebrow">EXIBIÇÃO</span><h2>Estado da disputa</h2></div><span id="penaltyLiveSummary" class="context-badge">Aguardando</span></div>
+              <div class="button-row"><button id="waitPenalties" class="button">Mostrar Penalidades</button><button id="enterPenalties" class="button primary">Exibir placar de pênaltis</button><button id="exitPenalties" class="button ghost">Marcar como encerrado</button></div>
+              <details class="advanced-settings"><summary>Automação</summary><div class="sync-grid"><label class="switch"><input data-bind="penalties.autoEnter" type="checkbox"><span></span>Entrar automaticamente em Penalidades/Pênaltis</label><label class="switch"><input data-bind="penalties.autoExit" type="checkbox"><span></span>Mostrar Encerrado automaticamente após a disputa</label></div><p class="hint">Com uma opção desligada, o Flashscore continua alimentando os dados, mas a troca visual correspondente depende do operador.</p></details>
+            </article>
+            <article class="card penalty-rounds-card">
+              <div class="card-head"><div><span class="eyebrow">SÉRIES</span><h2>Rodadas de cobranças</h2></div><div class="button-row no-margin"><button id="addPenaltyRound" class="button primary">Nova rodada</button><button id="resetPenalties" class="button danger ghost">Zerar tudo</button></div></div>
+              <div id="penaltyRoundTabs" class="penalty-round-tabs"></div>
+              <p id="penaltyHistory" class="penalty-round-history"></p>
+            </article>
+            <div class="penalty-grid">
+              <article class="card"><div class="team-card-title"><span>CASA</span><h2 id="penaltyHomeName">Time da casa</h2></div><div id="homeKickList" class="kick-list"></div><div class="inline-settings"><b id="homePenaltyTotal" class="penalty-total">0 gol(s)</b><button class="button" data-add-kick="home">Adicionar cobrança</button></div></article>
+              <article class="card"><div class="team-card-title"><span>FORA</span><h2 id="penaltyAwayName">Time visitante</h2></div><div id="awayKickList" class="kick-list"></div><div class="inline-settings"><b id="awayPenaltyTotal" class="penalty-total">0 gol(s)</b><button class="button" data-add-kick="away">Adicionar cobrança</button></div></article>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="page" data-page="matches">
+        <div class="setup-strip" aria-label="Preparação da partida"><span class="active"><b>1</b>Fonte</span><i></i><span><b>2</b>Times e competição</span><i></i><span><b>3</b>Escalação</span></div>
+
+        <article class="card match-source-card">
+          <div class="card-head"><div><span class="eyebrow">PARTIDA ATUAL</span><h2>Dados e alimentação</h2></div><div class="button-row no-margin"><button id="addGame" class="button primary">Nova partida</button><button id="duplicateGame" class="button">Duplicar</button><button id="deleteGame" class="button danger ghost">Excluir</button></div></div>
+          <div class="form-grid two">
+            <label>Nome da partida<input id="activeGameName" maxlength="60" placeholder="Jogo 1"></label>
+            <label>Quem alimenta<select id="flashscoreFeeder"><option value="auto">Automático — primeiro disponível</option><option value="windows">Este Windows em segundo plano</option><option value="off">Somente controles manuais</option></select></label>
+            <label class="span-all">Link do Flashscore<input data-bind="flashscore.url" id="flashscoreUrl" placeholder="https://www.flashscore.com.br/jogo/..."></label>
+          </div>
+          <div class="match-source-actions"><label class="switch summary-switch"><input data-bind="flashscore.enabled" type="checkbox"><span></span>Atualização automática</label><button id="openFlashscore" class="button">Abrir partida</button><div id="flashscoreConnection" class="connection-panel compact"><i></i><div><strong>Aguardando conexão</strong><small>Cole o link da partida para começar.</small></div></div></div>
+          <details class="advanced-settings"><summary>Escolher campos sincronizados</summary><div class="sync-grid"><label class="switch"><input data-bind="flashscore.sync.teams" type="checkbox"><span></span>Nomes dos times</label><label class="switch"><input data-bind="flashscore.sync.abbreviations" type="checkbox"><span></span>Gerar abreviações</label><label class="switch"><input data-bind="flashscore.sync.crests" type="checkbox"><span></span>Escudos</label><label class="switch"><input data-bind="flashscore.sync.competition" type="checkbox"><span></span>Competição</label><label class="switch"><input data-bind="flashscore.sync.score" type="checkbox"><span></span>Placar</label><label class="switch"><input data-bind="flashscore.sync.redCards" type="checkbox"><span></span>Cartões vermelhos</label><label class="switch"><input data-bind="flashscore.sync.clock" type="checkbox"><span></span>Cronômetro e acréscimos</label><label class="switch"><input data-bind="flashscore.sync.period" type="checkbox"><span></span>Período da partida</label></div></details>
+        </article>
+
+        <article class="card catalog-game-loader">
+          <div class="card-head"><div><span class="eyebrow">IDENTIDADE</span><h2>Times e competição</h2></div><span id="catalogGameName" class="catalog-game-badge">Jogo 1</span></div>
+          <div class="catalog-loader-grid simplified">
+            <label>Time da casa<select id="catalogHomeTeam"></select></label><button id="applyCatalogHome" class="button legacy-apply" tabindex="-1" aria-hidden="true">Carregar casa</button>
+            <label>Time visitante<select id="catalogAwayTeam"></select></label><button id="applyCatalogAway" class="button legacy-apply" tabindex="-1" aria-hidden="true">Carregar visitante</button>
+            <label>Competição<select id="catalogGameCompetition"></select></label><button id="applyCatalogCompetition" class="button legacy-apply" tabindex="-1" aria-hidden="true">Carregar competição</button>
+            <button id="applyCatalogGame" class="button primary span-all">Aplicar seleções à partida</button>
+          </div>
+          <p class="hint">Nome, sigla, escudo, cores, elenco e competição são aplicados juntos. Os campos não selecionados permanecem como estão.</p>
+        </article>
+
+        <article class="card match-competition-card">
+          <span class="eyebrow">COMPETIÇÃO</span><h2>Nome, logo e agregado</h2>
+          <div class="form-grid two"><label>Nome da competição<input data-bind="match.competition" maxlength="100"></label><label class="switch"><input data-bind="match.aggregateEnabled" type="checkbox"><span></span>Mostrar placar agregado</label></div>
+          <div class="button-row image-actions"><label class="button file-button">Carregar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="match.competitionLogo"></label><button class="button ghost" data-clear-path="match.competitionLogo">Remover logo</button></div>
+          <div class="form-grid two aggregate-fields"><label>Agregado anterior da casa<input data-bind="match.aggregateHomeBase" type="number" min="0"></label><label>Agregado anterior do visitante<input data-bind="match.aggregateAwayBase" type="number" min="0"></label></div>
+        </article>
+
+        <details class="workflow-panel manual-identity-panel">
+          <summary><span><b>Ajustes manuais dos times</b><small>Edite nomes, siglas, cores e escudos somente quando precisar.</small></span><strong>Abrir</strong></summary>
+          <div class="workflow-panel-body team-editor-grid">
+          <article class="card team-editor">
+            <div class="team-card-title"><span>CASA</span><h2>Time da casa</h2></div>
+            <label>Nome completo<input data-bind="teams.home.name" maxlength="100"></label>
+            <label>Abreviação<input data-bind="teams.home.abbr" maxlength="5"></label>
+            <div class="form-grid three"><label>Cor principal<input data-bind="teams.home.primary" type="color"></label><label>Cor secundária<input data-bind="teams.home.secondary" type="color"></label><label>Cor do texto<input data-bind="teams.home.textColor" type="color"></label></div>
+            <div class="button-row"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.home.crest"></label><button class="button ghost" data-clear-path="teams.home.crest">Remover escudo</button></div>
+          </article>
+          <article class="card team-editor">
+            <div class="team-card-title"><span>FORA</span><h2>Time visitante</h2></div>
+            <label>Nome completo<input data-bind="teams.away.name" maxlength="100"></label>
+            <label>Abreviação<input data-bind="teams.away.abbr" maxlength="5"></label>
+            <div class="form-grid three"><label>Cor principal<input data-bind="teams.away.primary" type="color"></label><label>Cor secundária<input data-bind="teams.away.secondary" type="color"></label><label>Cor do texto<input data-bind="teams.away.textColor" type="color"></label></div>
+            <div class="button-row"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.away.crest"></label><button class="button ghost" data-clear-path="teams.away.crest">Remover escudo</button></div>
+          </article>
+          </div>
+        </details>
+
+        <details class="workflow-panel lineup-setup-panel">
+          <summary><span><b>Escalação da partida</b><small>Escolha a fonte e revise titulares, formação, reservas e treinador.</small></span><strong>Abrir</strong></summary>
+          <div class="workflow-panel-body">
+            <article class="card lineup-sync-card">
+              <div class="card-head"><div><span class="eyebrow">FONTE DA ESCALAÇÃO</span><h2>Como preencher</h2></div><label>Fonte<select id="lineupSourceMode"><option value="flashscore">Flashscore automático</option><option value="catalog">Banco esportivo</option><option value="manual">Manual, jogador por jogador</option></select></label></div>
+              <div id="lineupCatalogLoader" class="lineup-catalog-loader"><label>Equipe do banco<select id="lineupCatalogTeam"></select></label><button id="loadCatalogLineup" class="button primary">Carregar elenco nesta equipe</button></div>
+              <div id="lineupSyncStatus" class="connection-panel"><i></i><div><strong>Aguardando escalações</strong><small>O alimentador tentará ler a escalação da partida.</small></div></div>
+            </article>
+            <article id="lineupEditor" class="card lineup-editor-card">
+              <div class="lineup-editor-toolbar"><label>Equipe em edição<select id="lineupTeamSelect"><option value="home">Casa</option><option value="away">Visitante</option></select></label><label>Formação<input id="lineupFormation" maxlength="20" placeholder="4-3-3"></label><label>Treinador<input id="lineupCoach" maxlength="100" placeholder="Nome do treinador"></label></div>
+              <div class="card-head lineup-list-head"><div><span class="eyebrow">TITULARES</span><h2 id="lineupEditorTeamName">Time da casa</h2></div><button id="resetLineupTeam" class="button danger ghost">Limpar equipe</button></div>
+              <div class="lineup-player-header"><span>#</span><span>Jogador titular</span><span>Setor</span></div><div id="lineupStarterList" class="lineup-player-list"></div>
+            </article>
+            <article class="card lineup-bench-card"><div class="card-head"><div><span class="eyebrow">BANCO</span><h2>Reservas</h2></div><button id="addLineupBench" class="button primary">Adicionar reserva</button></div><div class="lineup-player-header bench"><span>#</span><span>Jogador reserva</span><span></span></div><div id="lineupBenchList" class="lineup-player-list"></div><p id="lineupBenchEmpty" class="hint">Nenhum reserva cadastrado.</p></article>
+          </div>
+        </details>
+      </section>
+
+      <section class="page" data-page="library">
+        <article class="card catalog-intro">
+          <div><span class="eyebrow">CADASTRO REUTILIZÁVEL</span><h2>Banco esportivo</h2><p>Organize o futebol do nível mundial até o atleta. Tudo que for salvo aqui poderá ser carregado em qualquer jogo sem redigitação.</p></div>
+          <div id="catalogSummary" class="catalog-summary"></div>
+        </article>
+        <nav class="catalog-tabs" aria-label="Áreas do banco esportivo">
+          <button class="active" data-catalog-tab="structure">1. Estrutura</button>
+          <button data-catalog-tab="competitions">2. Competições</button>
+          <button data-catalog-tab="teams">3. Times e seleções</button>
+          <button data-catalog-tab="people">4. Jogadores e técnicos</button>
+        </nav>
+
+        <div class="catalog-panel active" data-catalog-panel="structure">
+          <article class="card catalog-guide"><strong>Ordem recomendada:</strong> continente → organização/confederação → país → federação. A federação é opcional para países que não precisarem desse nível.</article>
+          <div class="catalog-editor-grid">
+            <article class="card catalog-editor" data-catalog-editor="continents">
+              <div class="card-head"><div><span class="eyebrow">NÍVEL GEOGRÁFICO</span><h2>Continentes</h2></div><button class="button ghost" data-catalog-new="continents">Novo</button></div>
+              <label>Cadastro<select data-catalog-select="continents"></select></label><label>Nome<input id="catalogContinentName" maxlength="80" placeholder="Ex.: América do Sul"></label>
+              <div class="button-row"><button class="button primary" data-catalog-save="continents">Salvar</button><button class="button danger ghost" data-catalog-delete="continents">Excluir</button></div>
+            </article>
+            <article class="card catalog-editor" data-catalog-editor="organizations">
+              <div class="card-head"><div><span class="eyebrow">ENTIDADES</span><h2>Organizações</h2></div><button class="button ghost" data-catalog-new="organizations">Nova</button></div>
+              <label>Cadastro<select data-catalog-select="organizations"></select></label><label>Nome<input id="catalogOrganizationName" maxlength="100" placeholder="Ex.: CONMEBOL ou FIFA"></label>
+              <div class="form-grid two"><label>Tipo<select id="catalogOrganizationKind"><option value="global">Mundial/global</option><option value="confederation">Confederação continental</option></select></label><label>Continente<select id="catalogOrganizationContinent"></select></label></div>
+              <div class="catalog-image-field"><img id="catalogOrganizationLogoPreview" alt=""><label class="button file-button">Logo opcional<input id="catalogOrganizationLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogOrganizationLogoClear" class="button ghost">Remover</button></div>
+              <div class="button-row"><button class="button primary" data-catalog-save="organizations">Salvar</button><button class="button danger ghost" data-catalog-delete="organizations">Excluir</button></div>
+            </article>
+            <article class="card catalog-editor" data-catalog-editor="countries">
+              <div class="card-head"><div><span class="eyebrow">TERRITÓRIO</span><h2>Países</h2></div><button class="button ghost" data-catalog-new="countries">Novo</button></div>
+              <label>Cadastro<select data-catalog-select="countries"></select></label><label>Nome<input id="catalogCountryName" maxlength="100" placeholder="Ex.: Brasil"></label><label>Continente<select id="catalogCountryContinent"></select></label>
+              <fieldset><legend>Confederações</legend><div id="catalogCountryConfederations" class="catalog-check-list"></div></fieldset>
+              <div class="button-row"><button class="button primary" data-catalog-save="countries">Salvar</button><button class="button danger ghost" data-catalog-delete="countries">Excluir</button></div>
+            </article>
+            <article class="card catalog-editor" data-catalog-editor="federations">
+              <div class="card-head"><div><span class="eyebrow">NÍVEL NACIONAL</span><h2>Federações</h2></div><button class="button ghost" data-catalog-new="federations">Nova</button></div>
+              <label>Cadastro<select data-catalog-select="federations"></select></label><label>Nome<input id="catalogFederationName" maxlength="120" placeholder="Ex.: CBF"></label><label>País<select id="catalogFederationCountry"></select></label>
+              <div class="catalog-image-field"><img id="catalogFederationLogoPreview" alt=""><label class="button file-button">Logo opcional<input id="catalogFederationLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogFederationLogoClear" class="button ghost">Remover</button></div>
+              <div class="button-row"><button class="button primary" data-catalog-save="federations">Salvar</button><button class="button danger ghost" data-catalog-delete="federations">Excluir</button></div>
+            </article>
+          </div>
+        </div>
+
+        <div class="catalog-panel" data-catalog-panel="competitions">
+          <article class="card catalog-editor wide">
+            <div class="card-head"><div><span class="eyebrow">TORNEIOS</span><h2>Competições</h2></div><button class="button ghost" data-catalog-new="competitions">Nova competição</button></div>
+            <label>Cadastro<select data-catalog-select="competitions"></select></label>
+            <div class="form-grid two"><label>Nome<input id="catalogCompetitionName" maxlength="120" placeholder="Ex.: Copa Libertadores"></label><label>Participantes<select id="catalogCompetitionParticipantType"><option value="club">Clubes</option><option value="national">Seleções</option><option value="both">Clubes e seleções</option></select></label><label>Organizada por<select id="catalogCompetitionOrganizerType"><option value="organization">Organização/confederação</option><option value="federation">Federação nacional</option></select></label><label>Entidade organizadora<select id="catalogCompetitionOrganizer"></select></label></div>
+            <div class="catalog-image-field required"><img id="catalogCompetitionLogoPreview" alt=""><label class="button file-button">Logo obrigatório<input id="catalogCompetitionLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogCompetitionLogoClear" class="button ghost">Remover</button></div>
+            <div class="catalog-participants"><fieldset><legend>Participantes elegíveis</legend><p class="hint">A lista é filtrada automaticamente pela entidade organizadora.</p><div id="catalogCompetitionParticipants" class="catalog-check-list tall"></div></fieldset><fieldset><legend>Convidados de fora</legend><p class="hint">Marque aqui exceções que não pertencem à área da competição.</p><div id="catalogCompetitionGuests" class="catalog-check-list tall"></div></fieldset></div>
+            <div class="button-row"><button class="button primary" data-catalog-save="competitions">Salvar competição</button><button class="button danger ghost" data-catalog-delete="competitions">Excluir</button></div>
+          </article>
+        </div>
+
+        <div class="catalog-panel" data-catalog-panel="teams">
+          <article class="card catalog-editor wide">
+            <div class="card-head"><div><span class="eyebrow">IDENTIDADES E ELENCOS</span><h2>Clubes e seleções</h2></div><button class="button ghost" data-catalog-new="teams">Novo time</button></div>
+            <label>Cadastro<select data-catalog-select="teams"></select></label>
+            <section class="catalog-team-import">
+              <div class="catalog-team-import-head"><div><span class="eyebrow">IMPORTAÇÃO ASSISTIDA</span><h3>Puxar do Flashscore</h3></div><span class="catalog-team-import-badge">Prévia antes de salvar</span></div>
+              <div class="catalog-team-import-controls"><label>Link da página do time<input id="catalogTeamImportUrl" type="url" maxlength="2000" placeholder="https://www.flashscore.com.br/equipe/time/codigo/"></label><button id="catalogTeamImportPull" class="button">Puxar informações</button></div>
+              <p class="hint">O leitor abre o elenco em um Edge invisível, seleciona “Total” e não ocupa uma vaga dos alimentadores de jogos. Nada entra no banco antes de você revisar e salvar.</p>
+              <div id="catalogTeamImportStatus" class="catalog-team-import-status" aria-live="polite"></div>
+              <div id="catalogTeamImportPreview" class="catalog-team-import-preview" hidden></div>
+            </section>
+            <div class="form-grid three"><label>Nome<input id="catalogTeamName" maxlength="120"></label><label>Sigla<input id="catalogTeamAbbr" maxlength="8"></label><label>Tipo<select id="catalogTeamType"><option value="club">Clube</option><option value="national">Seleção</option></select></label><label>País<select id="catalogTeamCountry"></select></label><label>Federação<select id="catalogTeamFederation"></select></label><label>Categoria<input id="catalogTeamCategory" maxlength="40" placeholder="Principal, feminino, sub-20…"></label><label>Formação padrão<input id="catalogTeamFormation" maxlength="20" placeholder="4-3-3"></label><label>Cor principal<input id="catalogTeamPrimary" type="color"></label><label>Cor secundária<input id="catalogTeamSecondary" type="color"></label><label>Cor do texto<input id="catalogTeamTextColor" type="color"></label></div>
+            <div class="catalog-image-field required"><img id="catalogTeamCrestPreview" alt=""><label class="button file-button">Escudo obrigatório<input id="catalogTeamCrest" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogTeamCrestClear" class="button ghost">Remover</button></div>
+            <div class="catalog-participants"><fieldset><legend>Elenco e titulares padrão</legend><p class="hint">O elenco vem dos vínculos cadastrados nos jogadores. Até 11 podem ser marcados como titulares padrão.</p><div id="catalogTeamRoster" class="catalog-roster-list tall"></div></fieldset><fieldset><legend>Comissão técnica</legend><div id="catalogTeamCoaches" class="catalog-check-list tall"></div></fieldset></div>
+            <div class="button-row"><button class="button primary" data-catalog-save="teams">Salvar time</button><button class="button danger ghost" data-catalog-delete="teams">Excluir</button></div>
+          </article>
+        </div>
+
+        <div class="catalog-panel" data-catalog-panel="people">
+          <div class="catalog-editor-grid people">
+            <article class="card catalog-editor">
+              <div class="card-head"><div><span class="eyebrow">ATLETAS</span><h2>Jogadores</h2></div><button class="button ghost" data-catalog-new="players">Novo</button></div>
+              <label>Cadastro<select data-catalog-select="players"></select></label><label>Nome<input id="catalogPlayerName" maxlength="100"></label>
+              <div class="form-grid two"><label>Nacionalidade<select id="catalogPlayerNationality"></select></label><label>Número padrão<input id="catalogPlayerNumber" maxlength="4"></label><label>Posição<select id="catalogPlayerPosition"><option value="GK">Goleiro</option><option value="DF">Defesa</option><option value="MF">Meio</option><option value="FW">Ataque</option></select></label></div>
+              <div class="catalog-image-field"><img id="catalogPlayerPhotoPreview" alt=""><label class="button file-button">Foto opcional<input id="catalogPlayerPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogPlayerPhotoClear" class="button ghost">Remover</button></div>
+              <fieldset><legend>Vínculos com clubes e seleções</legend><div id="catalogPlayerMemberships" class="catalog-membership-list tall"></div></fieldset>
+              <p class="hint">Cada vínculo pode ter número, posição e foto próprios. Assim, a mesma pessoa pode usar imagens diferentes no clube e na seleção.</p>
+              <div class="button-row"><button class="button primary" data-catalog-save="players">Salvar jogador</button><button class="button danger ghost" data-catalog-delete="players">Excluir</button></div>
+            </article>
+            <article class="card catalog-editor">
+              <div class="card-head"><div><span class="eyebrow">COMISSÃO</span><h2>Técnicos</h2></div><button class="button ghost" data-catalog-new="coaches">Novo</button></div>
+              <label>Cadastro<select data-catalog-select="coaches"></select></label><label>Nome<input id="catalogCoachName" maxlength="100"></label><label>Nacionalidade<select id="catalogCoachNationality"></select></label>
+              <div class="catalog-image-field"><img id="catalogCoachPhotoPreview" alt=""><label class="button file-button">Foto opcional<input id="catalogCoachPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogCoachPhotoClear" class="button ghost">Remover</button></div>
+              <fieldset><legend>Times comandados</legend><div id="catalogCoachTeams" class="catalog-check-list tall"></div></fieldset>
+              <div class="button-row"><button class="button primary" data-catalog-save="coaches">Salvar técnico</button><button class="button danger ghost" data-catalog-delete="coaches">Excluir</button></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="scenes">
+        <article class="card visual-manager-card">
+          <div class="card-head"><div><span class="eyebrow">SAÍDA DO OBS</span><h2>Cena em edição</h2></div><div class="button-row no-margin"><button id="addVisual" class="button primary">Nova cena</button><button id="duplicateVisual" class="button">Duplicar</button><button id="deleteVisual" class="button danger ghost">Excluir</button></div></div>
+          <div class="visual-manager-grid"><label>Cena<select id="visualSelect"></select></label><label>Nome<input id="visualName" maxlength="60"></label><div class="visual-url-box"><span>URL exclusiva</span><code id="visualUrl"></code><button id="copyVisualUrl" class="button">Copiar URL</button></div></div>
+        </article>
+
+        <div class="scene-workspace">
+          <div class="scene-inspector">
+            <article class="card scene-modules-card">
+              <span class="eyebrow">CONTEÚDO DA CENA</span><h2>Módulos</h2>
+              <div class="scene-module-switches"><label class="switch"><input id="visualScoreboardEnabled" type="checkbox"><span></span>Placar</label><label class="switch"><input id="visualBackgroundEnabled" type="checkbox"><span></span>Background e chat</label><label class="switch"><input id="visualLineupEnabled" type="checkbox"><span></span>Escalação</label></div>
+              <nav class="scene-module-tabs" aria-label="Módulo em edição"><button class="active" data-scene-panel="scoreboard">Editar placar</button><button data-scene-panel="background">Editar background</button><button data-scene-panel="lineup">Editar escalação</button></nav>
+            </article>
+
+            <div class="scene-panel active" data-scene-panel-content="scoreboard">
+              <article class="card"><span class="eyebrow">PLACAR</span><h2>Modelo e partida</h2><div class="form-grid two"><label>Modelo<select id="visualScoreboardTemplate"><option value="standard">Padrão</option><option value="simplified">Simplificado</option></select></label><label>Partida exibida<select id="visualGameSelect"></select></label></div><p id="visualTemplateHint" class="hint"></p></article>
+              <article class="card"><span class="eyebrow">POSIÇÃO RÁPIDA</span><h2>Onde exibir</h2><div class="preset-grid"><button class="button" data-scoreboard-preset="top">Topo</button><button class="button" data-scoreboard-preset="center">Centro</button><button class="button" data-scoreboard-preset="bottom">Inferior</button></div><details class="advanced-settings"><summary>Ajuste preciso</summary><div class="form-grid two"><label>Posição X<input data-visual-field="x" type="number" min="-2000" max="4000"></label><label>Posição Y<input data-visual-field="y" type="number" min="-1000" max="2000"></label><label>Escala<input data-visual-field="scale" type="range" min="0.15" max="1.5" step="0.01"><output></output></label><label id="visualWidthField">Largura<input data-visual-field="width" type="range" min="1200" max="1660" step="10"><output></output></label></div></details></article>
+              <details id="standardPenaltyLayout" class="advanced-card"><summary>Posição do placar de pênaltis</summary><div class="form-grid two"><label>Posição X<input data-visual-field="penaltyX" type="number" min="-2000" max="4000"></label><label>Posição Y<input data-visual-field="penaltyY" type="number" min="-1000" max="2000"></label><label>Escala<input data-visual-field="penaltyScale" type="range" min="0.25" max="1.4" step="0.01"><output></output></label></div></details>
+              <details class="advanced-card"><summary>Tipografia, imagem e animação</summary><div class="form-grid two"><label>Competição<input data-bind="visual.competitionFontSize" type="number" min="14" max="80"></label><label>Times<input data-bind="visual.teamFontSize" type="number" min="30" max="220"></label><label>Placar<input data-bind="visual.scoreFontSize" type="number" min="40" max="220"></label><label>Cronômetro<input data-bind="visual.clockFontSize" type="number" min="24" max="140"></label><label>Nitidez<select data-bind="visual.fontSharpness"><option value="normal">Normal</option><option value="smooth">Suavizada</option><option value="strong">Reforçada</option></select></label><label>Brilho<input data-bind="visual.brightness" type="range" min="0.5" max="2" step="0.05"><output></output></label><label>Contraste<input data-bind="visual.contrast" type="range" min="0.5" max="2" step="0.05"><output></output></label><label>Saturação<input data-bind="visual.saturation" type="range" min="0" max="2.5" step="0.05"><output></output></label><label>Velocidade<input data-bind="visual.animationSpeed" type="range" min="0.25" max="2.5" step="0.05"><output></output></label></div></details>
+            </div>
+
+            <div class="scene-panel" data-scene-panel-content="background">
+              <article class="card background-visual-card">
+                <div class="card-head"><div><span class="eyebrow">BACKGROUND</span><h2>Fundo e faixas</h2></div><button id="syncBackgroundVisuals" class="button">Aplicar em todas as cenas</button></div>
+                <div class="form-grid two"><label class="switch"><input id="backgroundFollowScoreboardGame" type="checkbox"><span></span>Usar a mesma partida do placar</label><label id="backgroundGameField">Partida das faixas<select id="visualBackgroundGameSelect"></select></label><label class="switch"><input id="backgroundShowBars" type="checkbox"><span></span>Mostrar faixas</label><label class="switch"><input id="backgroundUseTeamColors" type="checkbox"><span></span>Usar cores dos times</label></div>
+                <div class="button-row image-actions"><label class="button file-button">Escolher imagem<input id="backgroundImageUpload" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="backgroundImageDefault" class="button">Imagem padrão</button></div>
+                <details class="advanced-settings"><summary>Aparência das faixas</summary><div class="form-grid two"><label>Encaixe<select data-background-field="imageFit"><option value="cover">Preencher e cortar</option><option value="contain">Mostrar inteira</option><option value="stretch">Esticar para 1920 × 1080</option></select></label><label>Brilho<input data-background-field="brightness" type="range" min="0.25" max="2" step="0.05"><output></output></label><label>Altura das faixas<input data-background-field="barHeight" type="range" min="32" max="180" step="1"><output></output></label><label>Tamanho dos nomes<input data-background-field="barTextSize" type="range" min="18" max="96" step="1"><output></output></label><label>Espaço entre nomes<input data-background-field="barGap" type="range" min="10" max="180" step="1"><output></output></label><label>Cor dos nomes<input data-background-field="barTextColor" type="color"></label><div id="backgroundCustomColors" class="form-grid two span-all"><label>Superior — mandante<input data-background-field="homeColor" type="color"></label><label>Inferior — visitante<input data-background-field="awayColor" type="color"></label></div></div></details>
+              </article>
+              <article class="card background-chat-settings">
+                <div class="card-head"><div><span class="eyebrow">CHAT BOTRIX</span><h2>Chat da transmissão</h2></div><button id="testBackgroundChat" class="button">Testar link</button></div>
+                <div class="form-grid two"><label class="switch"><input id="backgroundShowChat" type="checkbox"><span></span>Mostrar chat</label><label class="switch"><input id="backgroundShowChatTitle" type="checkbox"><span></span>Mostrar título</label><label class="span-all">Link do widget<input id="backgroundChatUrl" maxlength="4000" placeholder="https://botrix.live/widgets/chat/..."></label><label>Título<input data-background-field="chatTitle" maxlength="40"></label></div>
+                <details class="advanced-settings"><summary>Posição e aparência do chat</summary><div class="form-grid two"><label>Posição X<input data-background-field="chatX" type="number" min="-1920" max="3840"></label><label>Posição Y<input data-background-field="chatY" type="number" min="-1080" max="2160"></label><label>Largura<input data-background-field="chatWidth" type="number" min="240" max="1920"></label><label>Altura<input data-background-field="chatHeight" type="number" min="160" max="1080"></label><label>Escala<input data-background-field="chatScale" type="range" min="0.5" max="2" step="0.05"><output></output></label><label>Opacidade<input data-background-field="chatOpacity" type="range" min="0.1" max="1" step="0.05"><output></output></label><label>Arredondamento<input data-background-field="chatRadius" type="range" min="0" max="80" step="1"><output></output></label><label>Margem interna<input data-background-field="chatPadding" type="range" min="0" max="50" step="1"><output></output></label><label>Cor da moldura<input data-background-field="chatFrameColor" type="color"></label><label>Cor interna<input data-background-field="chatSurfaceColor" type="color"></label><label>Cor do título<input data-background-field="chatTextColor" type="color"></label></div></details>
+              </article>
+            </div>
+
+            <div class="scene-panel" data-scene-panel-content="lineup">
+              <article class="card lineup-visual-card"><span class="eyebrow">ESCALAÇÃO</span><h2>Conteúdo desta cena</h2><div class="form-grid two"><label>Equipe<select id="visualLineupMode"><option value="home">Somente casa</option><option value="away">Somente visitante</option><option value="both">Os dois times</option></select></label><label>Apresentação<select id="visualLineupPresentation"><option value="sequence">Sequência completa</option><option value="board">Quadro tático</option><option value="starters">Lista de titulares</option><option value="bench">Lista de reservas</option></select></label><label>Partida exibida<select id="visualLineupGameSelect"></select></label></div><div class="preset-grid"><button class="button" data-lineup-preset="center">Centralizar</button><button class="button" data-lineup-preset="upper">Mais acima</button><button id="visualLineupReplay" class="button primary">Reproduzir</button></div><div class="button-row"><label class="switch"><input id="visualLineupShowBench" type="checkbox"><span></span>Mostrar banco</label><label class="switch"><input id="visualLineupShowCoach" type="checkbox"><span></span>Mostrar treinador</label></div><details class="advanced-settings"><summary>Ajuste preciso</summary><div class="form-grid two"><label>Posição X<input data-lineup-visual-field="x" type="number" min="-2000" max="4000"></label><label>Posição Y<input data-lineup-visual-field="y" type="number" min="-1000" max="2000"></label><label>Escala<input data-lineup-visual-field="scale" type="range" min="0.25" max="1.35" step="0.01"><output></output></label></div></details></article>
+            </div>
+          </div>
+
+          <aside class="scene-preview-column"><article class="card preview-card"><div class="card-head"><div><span class="eyebrow">PRÉVIA 1920 × 1080</span><h2 id="previewVisualName">Cena do OBS</h2></div><span class="live-preview-badge">AO VIVO</span></div><div class="overlay-preview"><iframe id="visualPreviewFrame" src="overlay.html?preview=1&amp;visual=visual_1" title="Prévia da cena"></iframe></div><p class="hint">As alterações aparecem aqui automaticamente.</p></article></aside>
+        </div>
+      </section>
+
+      <section id="settingsWorkspace" class="page" data-page="settings">
+        <div class="settings-intro"><span class="eyebrow">CONFIGURAÇÃO OCASIONAL</span><h2>Conexões, aparência especial e segurança</h2><p>Estas opções não precisam ficar na área de operação durante uma transmissão.</p></div>
+
+        <article class="card remote-panel-card">
+          <div class="card-head"><div><span class="eyebrow">INTERNET · LINK TEMPORÁRIO</span><h2>Controle remoto do painel</h2></div><span class="secure-access-badge">ACESSO PROTEGIDO</span></div>
+          <p class="hint">Cria um endereço <code>trycloudflare.com</code> para controlar este painel de outro computador ou celular. Não exige conta e não abre portas no roteador.</p>
+          <div id="remotePanelStatus" class="connection-panel"><i></i><div><strong>Controle pela internet desligado</strong><small>Crie um link somente quando for usar.</small></div></div>
+          <div id="remotePanelLinkBox" class="remote-panel-link" hidden>
+            <label>Link protegido<input id="remotePanelUrl" type="url" readonly aria-label="Link protegido do painel"></label>
+            <div class="button-row no-margin"><button id="copyRemotePanelUrl" class="button">Copiar link</button><button id="openRemotePanelUrl" class="button ghost">Abrir</button></div>
+          </div>
+          <div class="button-row"><button id="startRemotePanel" class="button primary">Criar link temporário</button><button id="stopRemotePanel" class="button danger ghost" disabled>Encerrar link</button></div>
+          <p class="remote-panel-warning">Trate o link como uma senha: quem o receber poderá operar o placar. A chave é aleatória, desaparece da barra após o primeiro acesso e deixa de funcionar quando o link é encerrado.</p>
+        </article>
+
+        <article class="card windows-feeder-card">
+          <div class="card-head"><div><span class="eyebrow">AUTOMAÇÃO LOCAL</span><h2>Alimentadores do Windows</h2></div><button id="restartWindowsFeeder" class="button ghost">Reiniciar</button></div>
+          <div class="windows-feeder-settings"><label class="switch summary-switch"><input data-bind="windowsFeeder.enabled" type="checkbox"><span></span>Executar partidas em segundo plano neste computador</label><label>Máximo simultâneo<input data-bind="windowsFeeder.maxConcurrent" type="number" min="1" max="24"></label></div>
+          <div id="windowsFeederConnection" class="connection-panel"><i></i><div><strong>Alimentador Windows desativado</strong><small>Ative para usar o Microsoft Edge em segundo plano.</small></div></div><div id="windowsFeederList" class="feeder-game-list"><p class="remote-empty">Nenhuma partida atribuída ao Windows.</p></div>
+          <details class="advanced-settings"><summary>Como instalar a extensão do Flashscore</summary><ol><li>Abra <code>edge://extensions</code> ou <code>chrome://extensions</code>.</li><li>Ative o <strong>Modo do desenvolvedor</strong>.</li><li>Clique em <strong>Carregar sem compactação</strong>.</li><li>Escolha a pasta <code>flashscore-extension</code> deste programa.</li></ol></details>
+        </article>
+
+        <div class="dashboard-grid">
+          <article class="card">
+            <span class="eyebrow">ACESSO PROTEGIDO</span><h2>Alimentadores em outros aparelhos</h2>
+            <label class="switch summary-switch"><input data-bind="remote.enabled" type="checkbox"><span></span>Permitir alimentadores pela rede</label>
+            <label>Nome deste placar<input data-bind="remote.name" maxlength="80" placeholder="Placar Studio Live"></label>
+            <div id="remoteServerStatus" class="connection-panel"><i></i><div><strong>Acesso remoto desativado</strong><small>Ative somente quando for conectar um aparelho.</small></div></div>
+            <p class="hint">Não existe senha para digitar. O aparelho solicita acesso e você autoriza uma vez neste painel. A chave segura fica guardada automaticamente no aparelho.</p>
+            <p class="hint">O link também é sincronizado: altere no painel e o aparelho abre a nova partida; altere no aparelho e o painel recebe o novo link.</p>
+          </article>
+          <article class="card">
+            <span class="eyebrow">ENDEREÇOS DO COMPUTADOR</span><h2>Conexão na mesma rede</h2>
+            <div id="remoteAddresses" class="remote-addresses"><p class="hint">Procurando os endereços de rede…</p></div>
+            <p class="hint">O aplicativo procura este computador automaticamente. Se necessário, informe um destes endereços manualmente. Para conectar pela internet com segurança, use o endereço do Tailscale.</p>
+            <p class="hint"><strong>Windows:</strong> execute uma vez o arquivo <code>LIBERAR-ACESSO-REMOTO.bat</code> como administrador para liberar as portas no firewall.</p>
+          </article>
+        </div>
+
+        <article class="card remote-card">
+          <div class="card-head"><div><span class="eyebrow">AGUARDANDO SUA CONFIRMAÇÃO</span><h2>Pedidos de autorização</h2></div><button id="refreshRemoteDevices" class="button ghost">Atualizar</button></div>
+          <div id="remotePendingList" class="remote-device-list"><p class="remote-empty">Nenhum aparelho aguardando autorização.</p></div>
+        </article>
+
+        <article class="card remote-card">
+          <span class="eyebrow">APARELHOS CONFIÁVEIS</span><h2>Dispositivos autorizados</h2>
+          <div id="remoteApprovedList" class="remote-device-list"><p class="remote-empty">Nenhum aparelho autorizado.</p></div>
+        </article>
+
+        <details class="advanced-card penalty-colors-card"><summary>Cores do placar de pênaltis</summary><label class="switch summary-switch"><input data-bind="penalties.syncBarColors" type="checkbox"><span></span>Usar as cores dos times nas barras</label><div class="form-grid three"><label>Barra casa<input data-bind="penalties.homeBarColor" type="color"></label><label>Barra visitante<input data-bind="penalties.awayBarColor" type="color"></label><label>Acerto casa<input data-bind="penalties.homeSuccess" type="color"></label><label>Erro casa<input data-bind="penalties.homeMiss" type="color"></label><label>Acerto visitante<input data-bind="penalties.awaySuccess" type="color"></label><label>Erro visitante<input data-bind="penalties.awayMiss" type="color"></label></div></details>
+
+        <article class="card backup-card"><span class="eyebrow">SEGURANÇA</span><h2>Backup completo</h2><p class="hint">Inclui partidas, cenas, configurações e todo o banco esportivo.</p><div class="button-row"><button id="exportState" class="button">Exportar backup</button><label class="button file-button">Importar backup<input id="importState" type="file" accept="application/json"></label><button id="resetState" class="button danger ghost">Restaurar padrão</button></div></article>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div>
+  <script src="js/common.js?v=1.0.27"></script>
+  <script src="js/catalog.js?v=1.0.27"></script>
+  <script src="js/control.js?v=1.0.27"></script>
+</body>
+</html>

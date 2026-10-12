@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Placar Studio Live — Conexão</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="panel">
+    <div class="brand"><span>PS</span><div><strong>PLACAR STUDIO LIVE</strong><small>ALIMENTADOR FLASHSCORE</small></div></div>
+    <section>
+      <h1>Conectar ao placar</h1>
+      <p>Use o endereço mostrado na guia <strong>Remoto</strong> do computador principal.</p>
+      <label>Endereço do servidor<input id="serverUrl" placeholder="http://192.168.1.20:4567"></label>
+      <label>Nome deste aparelho<input id="deviceName" maxlength="80" placeholder="Notebook da transmissão"></label>
+      <label>Jogo que receberá esta aba<select id="targetGameId"><option value="game_1">Jogo selecionado</option></select></label>
+      <div class="buttons"><button id="save" class="secondary">Salvar</button><button id="pair">Solicitar autorização</button><button id="test" class="secondary">Testar conexão</button></div>
+      <div id="status" class="status"><i></i><div><strong>Carregando…</strong><small></small></div></div>
+      <p class="hint">Não há senha ou código para digitar. Depois de solicitar, abra a guia <strong>Remoto</strong> no computador principal e clique em <strong>Autorizar</strong>.</p>
+    </section>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

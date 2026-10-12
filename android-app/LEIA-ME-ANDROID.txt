@@ -1,0 +1,45 @@
+PLACAR STUDIO REMOTE — ANDROID 1.0.24
+
+Esta pasta é um projeto Android nativo completo, sem bibliotecas externas de
+interface. Ele pode ser aberto diretamente no Android Studio.
+
+COMO GERAR O APK
+
+1. Instale o Android Studio no Windows.
+2. Na tela inicial, clique em Open.
+3. Escolha esta pasta android-app.
+4. Aguarde a sincronização do Gradle e a instalação do Android SDK 35.
+5. No menu, use Build > Build APK(s).
+6. O arquivo será criado em:
+   app\build\outputs\apk\debug\app-debug.apk
+
+O APK de depuração pode ser instalado manualmente no celular. Se o Android
+perguntar, permita a instalação de aplicativos dessa origem.
+
+PRIMEIRA CONEXÃO
+
+1. No computador principal, execute LIBERAR-ACESSO-REMOTO.bat como administrador.
+2. Inicie o Placar Studio e ative Remoto > Permitir alimentadores pela rede.
+3. No aplicativo, toque em Descobrir. Se necessário, digite o endereço exibido
+   no painel, por exemplo http://192.168.1.20:4567.
+4. Toque em Conectar; a lista completa de jogos será recebida do painel.
+5. Autorize o pedido na guia Remoto do computador principal.
+6. Cole o link exato da partida do Flashscore e toque em Abrir.
+
+O link é bidirecional. Alterar o link no painel faz o aplicativo abrir a nova
+partida automaticamente. Colar outro link no aplicativo e tocar em Abrir atualiza
+o jogo no painel. Se outro alimentador já estiver ativo em modo Automático, o
+aplicativo permanece como reserva e assume se o alimentador principal cair.
+
+Quando o Flashscore disponibiliza a guia Formações (ou Escalações, no formato
+anterior), o aplicativo também tenta abri-la e enviar titulares, posições,
+formação, reservas e treinador. A
+sincronização pode ser pausada e os dados corrigidos manualmente na página
+Escalações do painel, sem interromper o placar e o cronômetro automáticos.
+
+Não existe senha de pareamento. O aplicativo guarda uma chave aleatória criada
+na autorização. O acesso pode ser cortado a qualquer momento com Revogar.
+
+Mantenha a notificação “Placar Studio Remote” ativa. Ela coloca o aplicativo em
+modo de serviço contínuo e reduz a chance de o Android suspender a conexão.
+Alguns fabricantes também exigem desativar a otimização de bateria para o app.

@@ -1,0 +1,1725 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+const { spawn } = require('node:child_process');
+
+const projectRoot = path.resolve(__dirname, '..');
+const port = 46000 + Math.floor(Math.random() * 1000);
+const origin = `http://127.0.0.1:${port}`;
+const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'placar-live-test-'));
+let child;
+
+function flashscoreRedCardRow(side, minute, player, detail, cardClass = 'redCard-ico') {
+  const playerElement = { textContent: player };
+  return {
+    className: `smv__participantRow smv__${side}Participant`,
+    textContent: `${minute}' ${player} ${detail}`,
+    parentElement: null,
+    getAttribute() { return ''; },
+    querySelector(selector) {
+      if (/participantName|\/jogador\/|\/player\//i.test(selector)) return playerElement;
+      return selector.includes(cardClass) ? {} : null;
+    }
+  };
+}
+
+function flashscoreRedCardFixture(rows) {
+  const textElement = textContent => ({ textContent });
+  const teamBlock = name => ({
+    querySelector(selector) {
+      if (selector.includes('participantName')) return textElement(name);
+      return null;
+    }
+  });
+  const scoreWrapper = { children: [textElement('0'), textElement('0')], textContent: '0 - 0' };
+  const duel = {
+    textContent: 'Palmeiras 0 - 0 Cerro Porteño 2º tempo 78:10',
+    querySelector(selector) {
+      if (selector === '.duelParticipant__home') return teamBlock('Palmeiras');
+      if (selector === '.duelParticipant__away') return teamBlock('Cerro Porteño');
+      if (selector === '.duelParticipant__score .detailScore__wrapper') return scoreWrapper;
+      if (selector.includes('fixedHeaderDuel__detailStatus')) return textElement('2º TEMPO');
+      if (selector.includes('.eventTime')) return textElement('78:10');
+      return null;
+    }
+  };
+  return {
+    title: 'PAL 0-0 CER',
+    hidden: false,
+    documentElement: {},
+    body: { innerText: duel.textContent, textContent: duel.textContent },
+    querySelector(selector) {
+      if (selector === '.duelParticipant') return duel;
+      if (selector.includes('.smv__verticalSections')) return {};
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (selector.includes('participantRow')) return rows;
+      return [];
+    },
+    addEventListener() {}
+  };
+}
+
+function runRedCardReader(relativePath, type, rows) {
+  const messages = [];
+  const androidPayloads = [];
+  const window = {
+    addEventListener() {},
+    PlacarStudioAndroid: { send(value) { androidPayloads.push(JSON.parse(value)); } }
+  };
+  const context = {
+    document: flashscoreRedCardFixture(rows),
+    window,
+    location: { href: 'https://www.flashscore.com.br/jogo/futebol/palmeiras/cerro-porteno/?mid=vermelho' },
+    chrome: {
+      runtime: {
+        lastError: null,
+        sendMessage(message, callback) {
+          messages.push(message);
+          if (callback) callback();
+        }
+      }
+    },
+    MutationObserver: class { observe() {} },
+    setInterval() { return 1; },
+    setTimeout() { return 1; },
+    clearTimeout() {},
+    Date
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(projectRoot, relativePath), 'utf8'), context);
+  if (type === 'windows') return window.PlacarStudioWindowsReader();
+  if (type === 'android') return androidPayloads[0];
+  return messages[0] && messages[0].payload;
+}
+
+async function runTeamPageReader() {
+  const image = (alt, src) => ({ alt, src, currentSrc: src, className: 'heading__logo', getAttribute(name) { return name === 'alt' ? alt : ''; } });
+  const text = textContent => ({ textContent, className: '', getAttribute() { return ''; } });
+  const teamImage = image('Flamengo', 'https://static.flashscore.com/res/image/data/flamengo.png');
+  const makeRow = (number, name, playerId, withPhoto = false) => {
+    const numberElement = text(String(number));
+    const playerImage = withPhoto ? image(name, `https://static.flashscore.com/res/image/data/${playerId}.png`) : null;
+    const anchor = {
+      textContent: name, href: `https://www.flashscore.com.br/jogador/${name.toLowerCase().replace(/\s+/g, '-')}/${playerId}/`,
+      className: 'lineupTable__cell--name',
+      getAttribute(attribute) { return attribute === 'href' ? this.href : ''; }
+    };
+    const row = {
+      tagName: 'DIV', textContent: `${number} ${name} 27`, innerText: `${number} ${name} 27`, className: 'lineupTable__row',
+      getAttribute() { return ''; },
+      querySelector(selector) {
+        if (selector.includes('/jogador/') || selector.includes('/player/')) return anchor;
+        if (/jersey|number/i.test(selector)) return numberElement;
+        return null;
+      },
+      querySelectorAll(selector) { return selector === 'img' && playerImage ? [playerImage] : []; }
+    };
+    return { row, anchor };
+  };
+  const section = (label, rows) => ({
+    className: 'lineupTable lineupTable--soccer',
+    querySelector(selector) { return /title|sectionHeader|header/i.test(selector) ? text(label) : null; },
+    querySelectorAll(selector) { return /lineupTable__row|\btr\b/i.test(selector) ? rows : []; }
+  });
+  const goalkeeper = makeRow(1, 'Rossi Agustín', 'lWl981UT', true);
+  const defender = makeRow(3, 'Léo Ortiz', 'Sx6m4B4C');
+  const coach = makeRow('', 'Filipe Luís', 'CoachFla1');
+  const sections = [section('Goleiros', [goalkeeper.row]), section('Defensores', [defender.row]), section('Técnico', [coach.row])];
+  let totalSelected = false;
+  const totalButton = {
+    id: 'overall-all', textContent: 'Total', hidden: false,
+    classList: { contains(value) { return value === 'filter__filter--selected' && totalSelected; } },
+    getAttribute(attribute) { return attribute === 'aria-selected' ? String(totalSelected) : ''; },
+    click() { totalSelected = true; totalTable.hidden = false; },
+    getClientRects() { return [{}]; }
+  };
+  const totalTable = {
+    id: 'overall-all-table', className: 'squad-table profileTable', hidden: true,
+    getClientRects() { return this.hidden ? [] : [{}]; },
+    querySelectorAll(selector) { return /lineupTable/i.test(selector) ? sections : []; }
+  };
+  const countryLink = text('Brasil');
+  const document = {
+    title: 'Futebol: Flamengo - elenco', body: { innerText: '' },
+    querySelector(selector) {
+      if (selector.includes('heading__name')) return text('Flamengo');
+      if (selector.includes('heading__logo')) return teamImage;
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (selector === 'img') return [teamImage];
+      if (selector.includes('button#overall-all') || selector.includes('button[role="tab"]')) return [totalButton];
+      if (selector.includes('#overall-all-table') || selector.includes('.squad-table.profileTable')) return [totalTable];
+      if (selector.includes('breadcrumb a')) return [text('Futebol'), countryLink];
+      return [];
+    }
+  };
+  const window = {};
+  const context = {
+    document, window, location: { href: 'https://www.flashscore.com.br/equipe/flamengo/WjxY29qB/elenco/' },
+    URL, Date, setTimeout, clearTimeout,
+    getComputedStyle(element) { return { display: element.hidden ? 'none' : 'block', visibility: 'visible' }; }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(projectRoot, 'windows-feeder/team-reader.js'), 'utf8'), context);
+  const firstRead = await window.PlacarStudioTeamReader();
+  const secondRead = await window.PlacarStudioTeamReader();
+  return { firstRead, secondRead, totalSelected };
+}
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      const response = await fetch(`${origin}/api/state`);
+      if (response.ok) return;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 75));
+  }
+  throw new Error('Servidor não iniciou para os testes.');
+}
+
+async function json(url, options) {
+  const response = await fetch(`${origin}${url}`, options);
+  assert.equal(response.ok, true, `${url} retornou ${response.status}`);
+  return response.json();
+}
+
+test.before(async () => {
+  child = spawn(process.execPath, ['server.js'], {
+    cwd: projectRoot,
+    env: { ...process.env, PORT: String(port), NO_OPEN: '1', PLACAR_DATA_ROOT: dataRoot },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  await waitForServer();
+});
+
+test.after(() => {
+  if (child && !child.killed) child.kill('SIGTERM');
+  fs.rmSync(dataRoot, { recursive: true, force: true });
+});
+
+test.beforeEach(async () => {
+  await json('/api/reset', { method: 'POST' });
+});
+
+test('serve painel, overlay e estado inicial', async () => {
+  const [control, overlay, state, remotePanel] = await Promise.all([
+    fetch(`${origin}/control.html`),
+    fetch(`${origin}/overlay.html`),
+    json('/api/state'),
+    json('/api/remote-panel/status')
+  ]);
+  assert.equal(control.status, 200);
+  assert.match(control.headers.get('content-type'), /text\/html/);
+  assert.equal(overlay.status, 200);
+  assert.equal(state.match.period, 'PRE_GAME');
+  assert.equal(state.visual.scoreboardVisible, true);
+  assert.equal(state.visual.scale, 0.55);
+  assert.equal(state.visual.fontSharpness, 'smooth');
+  assert.equal(state.version, 15);
+  assert.equal(state.catalog.version, 1);
+  assert.deepEqual(state.catalog.teams, []);
+  assert.equal(state.remote.enabled, false);
+  assert.equal(state.windowsFeeder.enabled, false);
+  assert.equal(state.windowsFeeder.maxConcurrent, 6);
+  assert.deepEqual(state.remote.devices, []);
+  assert.equal(remotePanel.phase, 'off');
+  assert.equal(remotePanel.active, false);
+  assert.equal(state.match.clock.precision, 'seconds');
+  assert.equal(state.match.clock.displayMode, 'continuous');
+  assert.equal(state.games.items.length, 3);
+  assert.equal(state.visuals.activeId, 'visual_1');
+  assert.equal(state.visuals.items.length, 2);
+  assert.equal(state.visuals.items[0].modules.scoreboard.template, 'standard');
+  assert.equal(state.visuals.items[1].modules.scoreboard.template, 'simplified');
+  assert.equal(state.visuals.items[0].name, 'Visual 1');
+  assert.equal(state.visuals.items[1].name, 'Visual 2');
+  assert.equal(state.visuals.items[0].modules.scoreboard.gameId, 'game_1');
+  assert.equal(state.visuals.items[1].modules.scoreboard.gameId, 'game_1');
+  assert.equal(state.visuals.items[0].modules.lineup.enabled, false);
+  assert.equal(state.visuals.items[0].modules.lineup.mode, 'home');
+  assert.equal(state.visuals.items[0].modules.lineup.presentation, 'board');
+  assert.equal(state.visuals.items[0].modules.lineup.playId, 0);
+  assert.equal(state.visuals.items[0].modules.background.enabled, false);
+  assert.equal(state.visuals.items[0].modules.background.followScoreboardGame, true);
+  assert.equal(state.visuals.items[0].modules.background.gameId, 'game_1');
+  assert.equal(state.visuals.items[0].modules.background.showBars, true);
+  assert.equal(state.visuals.items[0].modules.background.showChat, true);
+  assert.match(state.visuals.items[0].modules.background.chatUrl, /^https:\/\/botrix\.live\/widgets\/chat\//);
+  assert.equal(state.penalties.autoEnter, true);
+  assert.equal(state.penalties.autoExit, true);
+  assert.equal(state.lineups.sync, true);
+  assert.equal(state.lineups.home.starters.length, 11);
+  assert.equal(state.lineups.away.starters.length, 11);
+  assert.equal(state.flashscore.sync.abbreviations, false);
+  assert.equal(state.flashscore.sync.competition, false);
+  assert.equal(state.flashscore.sync.redCards, true);
+  assert.equal(state.penalties.rounds.length, 1);
+});
+
+test('overlay contém placares, escalação, background e chat previstos', async () => {
+  const html = await (await fetch(`${origin}/overlay.html`)).text();
+  assert.match(html, /id="normalScore"/);
+  assert.match(html, /id="penaltyScore"/);
+  assert.match(html, /id="simplifiedScore"/);
+  assert.match(html, /id="simpleHomeRedCards"/);
+  assert.match(html, /id="simpleAwayRedCards"/);
+  assert.match(html, /id="homeScore"/);
+  assert.match(html, /id="awayScore"/);
+  assert.match(html, /id="lineupStage"/);
+  assert.match(html, /id="lineupPanels"/);
+  assert.match(html, /id="backgroundStage"/);
+  assert.match(html, /id="backgroundHomeBar"/);
+  assert.match(html, /id="backgroundAwayBar"/);
+  assert.match(html, /id="backgroundChatFrame"/);
+  assert.doesNotMatch(html, /id="renderSurface"/);
+  assert.doesNotMatch(html, /officiating|statistics|sponsor/i);
+});
+
+test('painel oferece importação assistida do time antes de salvar', async () => {
+  const html = await (await fetch(`${origin}/control.html`)).text();
+  assert.match(html, /id="catalogTeamImportUrl"/);
+  assert.match(html, /id="catalogTeamImportPull"/);
+  assert.match(html, /id="catalogTeamImportPreview"/);
+  assert.match(html, /Prévia antes de salvar/);
+  assert.match(html, /id="startRemotePanel"/);
+  assert.match(html, /id="remotePanelUrl"/);
+});
+
+test('overlay suaviza somente as fontes e mantém competição, prorrogação e relógio responsivos', async () => {
+  const [script, baseCss, slimCss, control] = await Promise.all([
+    fetch(`${origin}/js/overlay.js`).then(response => response.text()),
+    fetch(`${origin}/css/overlay.css`).then(response => response.text()),
+    fetch(`${origin}/css/overlay-slim.css`).then(response => response.text()),
+    fetch(`${origin}/control.html`).then(response => response.text())
+  ]);
+  assert.doesNotMatch(script, /renderSurface|style\.zoom/);
+  assert.match(script, /toLocaleUpperCase\('pt-BR'\)/);
+  assert.match(script, /EXTRA_FIRST: '1º T PRO'/);
+  assert.match(script, /EXTRA_SECOND: '2º T PRO'/);
+  assert.match(script, /displayClockSeconds/);
+  assert.match(script, /showPeriodLabel/);
+  assert.match(baseCss, /--competition-strip-width/);
+  assert.match(baseCss, /\.lineup-sequence-panel/);
+  assert.match(baseCss, /\.lineup-static-player/);
+  assert.match(baseCss, /\.lineup-card-shell/);
+  assert.match(baseCss, /\.lineup-identity-backdrop/);
+  assert.match(baseCss, /\.lineup-coach-card/);
+  assert.match(baseCss, /\.lineup-sequence-intro/);
+  assert.match(baseCss, /--lineup-label-width/);
+  assert.match(baseCss, /\.lineup-player\[data-row-size="5"\]/);
+  assert.match(slimCss, /text-transform:uppercase/);
+  assert.match(slimCss, /text-shadow:0 0 \.45px currentColor/);
+  assert.match(slimCss, /-webkit-text-stroke:\.15px currentColor/);
+  assert.doesNotMatch(slimCss, /\.render-surface/);
+  assert.match(control, /data-bind="match\.clock\.displayMode"/);
+  assert.match(control, /Corrido — 90 minutos/);
+  assert.match(control, /Por tempo — 45 minutos/);
+  assert.match(control, /value="PENALTY_WAIT"/);
+  assert.match(control, /Penalidades — aguardando cobranças/);
+  assert.match(control, /data-bind="penalties\.autoEnter"/);
+  assert.match(control, /data-bind="penalties\.autoExit"/);
+  assert.match(control, /id="waitPenalties"/);
+  assert.match(control, /data-page="matches"/);
+  assert.match(control, /id="lineupSourceMode"/);
+  assert.match(control, /data-page="library"/);
+  assert.match(control, /data-page="scenes"/);
+  assert.match(control, /data-page="settings"/);
+  assert.match(control, /id="livePenaltyPanel"/);
+  assert.match(control, /id="lineupStarterList"/);
+  assert.match(control, /id="visualLineupMode"/);
+  assert.match(control, /id="visualLineupPresentation"/);
+  assert.match(control, /id="playLineupSequence"/);
+  assert.match(control, /id="showLineupBoth"/);
+  assert.match(control, /id="showLineupStarters"/);
+  assert.match(control, /id="showLineupBench"/);
+  assert.match(control, /id="visualLineupReplay"/);
+  assert.match(control, /id="visualBackgroundEnabled"/);
+  assert.match(control, /id="backgroundFollowScoreboardGame"/);
+  assert.match(control, /id="backgroundChatUrl"/);
+  assert.match(control, /Superior — mandante/);
+  assert.match(control, /Inferior — visitante/);
+  assert.match(script, /function lineupSequencePanel/);
+  assert.match(script, /function lineupListPanel/);
+  assert.match(script, /function lineupBackdrop/);
+  assert.match(script, /function lineupBoardBody/);
+  assert.match(script, /rowSize: group\.length/);
+  assert.match(script, /80 \/ \(rowSize \+ \.5\)/);
+  assert.match(script, /function startLineupSequence/);
+  assert.match(script, /PENALTY_WAIT: 'PENALIDADES'/);
+  assert.match(script, /function renderBackgroundModule/);
+  assert.match(script, /renderBackgroundTrack\('#backgroundHomeTrack', home\.name/);
+  assert.match(script, /renderBackgroundTrack\('#backgroundAwayTrack', away\.name/);
+  assert.match(baseCss, /\.background-team-bar\.home\{top:0/);
+  assert.match(baseCss, /\.background-team-bar\.away\{bottom:0/);
+});
+
+test('mantém visuais independentes e permite rotear placar e escalação por saída', async () => {
+  const initial = await json('/api/state');
+  const items = initial.visuals.items.map(item => JSON.parse(JSON.stringify(item)));
+  items[0].modules.scoreboard.enabled = false;
+  items[0].modules.lineup.enabled = true;
+  items[0].modules.lineup.mode = 'both';
+  items[0].modules.lineup.presentation = 'sequence';
+  items[0].modules.lineup.playId = 12345;
+  items[1].name = 'Transmissão compacta';
+  const state = await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ visuals: { activeId: 'visual_2', items } })
+  });
+  assert.equal(state.visuals.activeId, 'visual_2');
+  assert.equal(state.visuals.items[0].modules.scoreboard.enabled, false);
+  assert.equal(state.visuals.items[0].modules.lineup.enabled, true);
+  assert.equal(state.visuals.items[0].modules.lineup.mode, 'both');
+  assert.equal(state.visuals.items[0].modules.lineup.presentation, 'sequence');
+  assert.equal(state.visuals.items[0].modules.lineup.playId, 12345);
+  assert.equal(state.visuals.items[1].name, 'Transmissão compacta');
+  assert.equal(state.visuals.items[1].modules.scoreboard.template, 'simplified');
+  const [first, second] = await Promise.all([
+    fetch(`${origin}/overlay.html?visual=visual_1`),
+    fetch(`${origin}/overlay.html?visual=visual_2`)
+  ]);
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+});
+
+test('salva e normaliza background e chat de forma independente por visual', async () => {
+  const initial = await json('/api/state');
+  const items = initial.visuals.items.map(item => JSON.parse(JSON.stringify(item)));
+  Object.assign(items[0].modules.background, {
+    enabled: true,
+    followScoreboardGame: false,
+    gameId: 'game_2',
+    showBars: true,
+    useTeamColors: false,
+    homeColor: '#aa0000',
+    awayColor: '#0000aa',
+    showChat: true,
+    chatX: 1200,
+    chatY: 500,
+    chatWidth: 900,
+    chatHeight: 520,
+    chatScale: 1.25,
+    chatTitle: 'BATE-PAPO'
+  });
+  items[1].modules.background.enabled = false;
+  const state = await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ visuals: { items } })
+  });
+  const first = state.visuals.items[0].modules.background;
+  const second = state.visuals.items[1].modules.background;
+  assert.equal(first.enabled, true);
+  assert.equal(first.followScoreboardGame, false);
+  assert.equal(first.gameId, 'game_2');
+  assert.equal(first.homeColor, '#aa0000');
+  assert.equal(first.awayColor, '#0000aa');
+  assert.equal(first.chatWidth, 900);
+  assert.equal(first.chatScale, 1.25);
+  assert.equal(first.chatTitle, 'BATE-PAPO');
+  assert.equal(second.enabled, false);
+  assert.equal(second.gameId, 'game_1');
+});
+
+test('mantém alimentadores independentes e permite escolher o jogo de cada visual', async () => {
+  const firstUrl = 'https://www.flashscore.com.br/jogo/futebol/leao/sparta/?mid=feed-1';
+  const secondUrl = 'https://www.flashscore.com.br/jogo/futebol/nijmegen/olympiakos/?mid=feed-2';
+  const initial = await json('/api/state');
+  initial.games.items[0].flashscore.url = firstUrl;
+  initial.games.items[1].flashscore.url = secondUrl;
+  initial.visuals.items[0].modules.scoreboard.gameId = 'game_1';
+  initial.visuals.items[1].modules.scoreboard.gameId = 'game_2';
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ games: { items: initial.games.items }, visuals: { items: initial.visuals.items } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: firstUrl, homeName: 'Leão', awayName: 'Sparta Braga', scoreHome: 1, scoreAway: 0 })
+  });
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: secondUrl, homeName: 'Nijmegen', awayName: 'Olympiakos', scoreHome: 2, scoreAway: 3 })
+  });
+  const state = await json('/api/state');
+  assert.equal(state.games.items[0].teams.home.name, 'Leão');
+  assert.equal(state.games.items[0].match.scoreHome, 1);
+  assert.equal(state.games.items[1].teams.home.name, 'Nijmegen');
+  assert.equal(state.games.items[1].match.scoreAway, 3);
+  assert.equal(state.games.items[2].match.scoreHome, 0);
+  assert.equal(state.visuals.items[0].modules.scoreboard.gameId, 'game_1');
+  assert.equal(state.visuals.items[1].modules.scoreboard.gameId, 'game_2');
+  assert.equal(state.match.scoreHome, 1);
+});
+
+test('mantém o formato do cronômetro independente em cada jogo', async () => {
+  const initial = await json('/api/state');
+  const items = initial.games.items.map(item => JSON.parse(JSON.stringify(item)));
+  items[0].match.clock.displayMode = 'period';
+  items[1].match.clock.displayMode = 'continuous';
+  const state = await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ games: { items } })
+  });
+  assert.equal(state.games.items[0].match.clock.displayMode, 'period');
+  assert.equal(state.games.items[1].match.clock.displayMode, 'continuous');
+  assert.equal(state.games.items[2].match.clock.displayMode, 'continuous');
+});
+
+test('cria e remove jogos dinâmicos preservando IDs e rotas visuais', async () => {
+  const initial = await json('/api/state');
+  const source = JSON.parse(JSON.stringify(initial.games.items[0]));
+  source.id = 'game_final_copa';
+  source.name = 'Final da Copa';
+  source.match.scoreHome = 4;
+  const items = [...initial.games.items, source];
+  let state = await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ games: { activeId: source.id, items } })
+  });
+  assert.equal(state.games.items.length, 4);
+  assert.equal(state.games.activeId, 'game_final_copa');
+  assert.equal(state.games.items[3].match.scoreHome, 4);
+
+  state.visuals.items[0].modules.scoreboard.gameId = 'game_final_copa';
+  state = await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ games: { activeId: 'game_1', items: state.games.items.filter(game => game.id !== 'game_final_copa') }, visuals: { items: state.visuals.items } })
+  });
+  assert.equal(state.games.items.length, 3);
+  assert.equal(state.visuals.items[0].modules.scoreboard.gameId, 'game_1');
+});
+
+test('preenche os cinco indicadores de cartão vermelho nas direções corretas', () => {
+  const context = {
+    window: {},
+    Headers: class { set() {} },
+    fetch() {},
+    FileReader: class {}
+  };
+  const script = fs.readFileSync(path.join(projectRoot, 'public', 'js', 'common.js'), 'utf8');
+  vm.runInNewContext(script, context);
+  const { redCardSlots } = context.window.Placar;
+  assert.deepEqual(Array.from(redCardSlots('home', 2)), [true, true, false, false, false]);
+  assert.deepEqual(Array.from(redCardSlots('away', 2)), [false, false, false, true, true]);
+  assert.deepEqual(Array.from(redCardSlots('home', 9)), [true, true, true, true, true]);
+  assert.deepEqual(Array.from(redCardSlots('away', 0)), [false, false, false, false, false]);
+});
+
+test('migra backup anterior para múltiplos visuais sem perder o posicionamento padrão', async () => {
+  const oldState = await json('/api/state');
+  oldState.version = 4;
+  delete oldState.visuals;
+  oldState.visual.x = 812;
+  oldState.visual.y = 64;
+  oldState.visual.scale = .72;
+  const migrated = await json('/api/state', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(oldState)
+  });
+  assert.equal(migrated.version, 15);
+  assert.equal(migrated.catalog.version, 1);
+  assert.equal(migrated.penalties.autoEnter, true);
+  assert.equal(migrated.penalties.autoExit, true);
+  assert.equal(migrated.lineups.sync, true);
+  assert.equal(migrated.visuals.items[0].modules.lineup.enabled, false);
+  assert.equal(migrated.visuals.items[0].modules.lineup.presentation, 'board');
+  assert.equal(migrated.visuals.items[0].modules.background.enabled, false);
+  assert.equal(migrated.visuals.items[0].modules.background.followScoreboardGame, true);
+  assert.equal(migrated.visuals.items[0].modules.background.gameId, 'game_1');
+  assert.equal(migrated.remote.enabled, false);
+  assert.equal(migrated.games.items.length, 3);
+  assert.equal(migrated.visuals.items.length, 2);
+  assert.equal(migrated.visuals.items[0].modules.scoreboard.x, 812);
+  assert.equal(migrated.visuals.items[0].modules.scoreboard.y, 64);
+  assert.equal(migrated.visuals.items[0].modules.scoreboard.scale, .72);
+  assert.equal(migrated.visuals.items[1].modules.scoreboard.template, 'simplified');
+  assert.equal(migrated.match.clock.precision, 'seconds');
+  assert.equal(migrated.match.clock.displayMode, 'continuous');
+});
+
+test('migra a versão 1.0.24 acrescentando background sem alterar os visuais existentes', async () => {
+  const previous = await json('/api/state');
+  previous.version = 14;
+  previous.visuals.activeId = 'visual_2';
+  previous.visuals.items[0].name = 'Principal preservado';
+  previous.visuals.items[0].modules.scoreboard.x = 777;
+  previous.visuals.items.forEach(visual => { delete visual.modules.background; });
+  const migrated = await json('/api/state', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(previous)
+  });
+  assert.equal(migrated.version, 15);
+  assert.equal(migrated.visuals.activeId, 'visual_2');
+  assert.equal(migrated.visuals.items[0].name, 'Principal preservado');
+  assert.equal(migrated.visuals.items[0].modules.scoreboard.x, 777);
+  assert.equal(migrated.visuals.items[0].modules.background.enabled, false);
+  assert.equal(migrated.visuals.items[0].modules.background.followScoreboardGame, true);
+  assert.equal(migrated.visuals.items[1].modules.background.gameId, 'game_1');
+});
+
+test('aplica alterações manuais sem substituir o restante do estado', async () => {
+  const state = await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ match: { scoreHome: 2 }, teams: { home: { abbr: 'KAI' } } })
+  });
+  assert.equal(state.match.scoreHome, 2);
+  assert.equal(state.match.scoreAway, 0);
+  assert.equal(state.teams.home.abbr, 'KAI');
+  assert.equal(state.teams.away.abbr, 'FOR');
+});
+
+test('salva e normaliza a hierarquia completa do banco esportivo', async () => {
+  const logo = 'data:image/png;base64,iVBORw0KGgo=';
+  const catalog = {
+    version: 1,
+    continents: [{ id: 'south-america', name: 'América do Sul' }],
+    organizations: [{ id: 'conmebol', name: 'CONMEBOL', kind: 'confederation', continentId: 'south-america', logo }],
+    countries: [{ id: 'brazil', name: 'Brasil', continentId: 'south-america', confederationIds: ['conmebol'] }],
+    federations: [{ id: 'cbf', name: 'CBF', countryId: 'brazil', logo }],
+    competitions: [{ id: 'libertadores', name: 'Libertadores', logo, organizerType: 'organization', organizerId: 'conmebol', participantType: 'club', participantIds: ['time-a'], guestIds: ['convidado'] }],
+    teams: [{ id: 'time-a', type: 'club', name: 'Time A', abbr: 'taa', countryId: 'brazil', federationId: 'cbf', category: 'principal', crest: logo, formation: '4-2-3-1', playerIds: ['jogador-a'], defaultStarterIds: ['jogador-a'], coachIds: ['tecnico-a'], sourceProvider: 'flashscore', sourceUrl: 'https://www.flashscore.com.br/equipe/time-a/TeamA123/elenco/', externalId: 'TeamA123', importedAt: 123456 }],
+    players: [{ id: 'jogador-a', name: 'Jogador A', nationalityCountryId: 'brazil', number: '10', position: 'meia', photo: logo, memberships: [{ teamId: 'time-a', number: '8', position: 'midfielder', photo: logo }], sourceProvider: 'flashscore', sourceUrl: 'https://www.flashscore.com.br/jogador/jogador-a/PlayerA1/', externalId: 'PlayerA1', importedAt: 123456 }],
+    coaches: [{ id: 'tecnico-a', name: 'Técnico A', nationalityCountryId: 'brazil', photo: logo, teamIds: ['time-a'], sourceProvider: 'flashscore', sourceUrl: 'https://www.flashscore.com.br/jogador/tecnico-a/CoachA1/', externalId: 'CoachA1', importedAt: 123456 }]
+  };
+  const saved = await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog })
+  });
+  assert.equal(saved.catalog.continents[0].id, 'south-america');
+  assert.equal(saved.catalog.organizations[0].kind, 'confederation');
+  assert.deepEqual(saved.catalog.countries[0].confederationIds, ['conmebol']);
+  assert.equal(saved.catalog.teams[0].abbr, 'TAA');
+  assert.equal(saved.catalog.players[0].position, 'MF');
+  assert.equal(saved.catalog.players[0].memberships[0].position, 'MF');
+  assert.equal(saved.catalog.players[0].memberships[0].photo, logo);
+  assert.equal(saved.catalog.teams[0].externalId, 'TeamA123');
+  assert.equal(saved.catalog.players[0].externalId, 'PlayerA1');
+  assert.equal(saved.catalog.coaches[0].sourceProvider, 'flashscore');
+  assert.deepEqual(saved.catalog.competitions[0].guestIds, []);
+});
+
+test('leitor seleciona Total e extrai identidade, posições, escudo e técnico', async () => {
+  const { firstRead, secondRead: team, totalSelected } = await runTeamPageReader();
+  assert.equal(firstRead.ready, false);
+  assert.match(firstRead.message, /aba Total/i);
+  assert.equal(totalSelected, true);
+  assert.equal(team.ready, true);
+  assert.equal(team.importedFilter, 'total');
+  assert.equal(team.name, 'Flamengo');
+  assert.equal(team.externalId, 'WjxY29qB');
+  assert.equal(team.country, 'Brasil');
+  assert.equal(team.players.length, 2);
+  assert.deepEqual(Array.from(team.players, player => player.position), ['GK', 'DF']);
+  assert.equal(team.players[0].number, '1');
+  assert.match(team.crest, /flamengo\.png$/);
+  assert.equal(team.coach.name, 'Filipe Luís');
+  assert.equal(team.coach.externalId, 'CoachFla1');
+});
+
+test('valida o link antes de iniciar o navegador de importação', async () => {
+  const invalid = await fetch(`${origin}/api/catalog/flashscore-team-preview`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: 'https://example.com/equipe/time/codigo/' })
+  });
+  assert.equal(invalid.status, 400);
+  assert.match((await invalid.json()).message, /link válido/i);
+  if (process.platform !== 'win32') {
+    const supportedOnlyOnWindows = await fetch(`${origin}/api/catalog/flashscore-team-preview`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: 'https://www.flashscore.com.br/equipe/palmeiras/hMn9FTbH/' })
+    });
+    assert.equal(supportedOnlyOnWindows.status, 501);
+  }
+});
+
+test('trocar o link do Flashscore preserva escalação carregada do banco', async () => {
+  const state = await json('/api/state');
+  const items = state.games.items;
+  items[0].lineups = {
+    sourceMode: 'catalog', sync: false, lastUpdate: Date.now(), lastStatus: 'Banco esportivo',
+    home: { formation: '4-3-3', coach: 'Técnico salvo', coachId: 'coach_1', catalogTeamId: 'team_1', starters: [{ catalogPlayerId: 'player_1', number: '1', name: 'Atleta salvo', position: 'GK', photo: '' }], bench: [] },
+    away: state.games.items[0].lineups.away
+  };
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ games: { items } })
+  });
+  const changed = await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: 'https://www.flashscore.com.br/jogo/futebol/a/b/?mid=catalogo-preservado' } })
+  });
+  assert.equal(changed.lineups.sourceMode, 'catalog');
+  assert.equal(changed.lineups.sync, false);
+  assert.equal(changed.lineups.home.coach, 'Técnico salvo');
+  assert.equal(changed.lineups.home.starters[0].name, 'Atleta salvo');
+  assert.equal(changed.lineups.home.starters.length, 11);
+});
+
+test('recebe e normaliza dados visíveis do Flashscore', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/kairat/levski/?mid=partida-1';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl,
+      homeName: 'Kairat Almaty (KAZ)',
+      awayName: 'Levski (BUL)',
+      homeCrest: 'https://static.flashscore.com/home.png',
+      awayCrest: 'https://static.flashscore.com/away.png',
+      competition: 'Liga dos Campeões - Qualificação',
+      scoreHome: 0,
+      scoreAway: 1,
+      period: '2º tempo',
+      clock: '63:07',
+      additionalTime: 4
+    })
+  });
+  const state = await json('/api/state');
+  assert.equal(state.teams.home.name, 'Kairat Almaty (KAZ)');
+  assert.equal(state.teams.away.name, 'Levski (BUL)');
+  assert.equal(state.teams.home.abbr, 'CAS');
+  assert.equal(state.match.competition, 'CAMPEONATO');
+  assert.equal(state.match.scoreHome, 0);
+  assert.equal(state.match.scoreAway, 1);
+  assert.equal(state.match.period, 'SECOND_HALF');
+  assert.equal(state.match.clock.seconds, 3787);
+  assert.equal(state.match.clock.mode, 'manual');
+  assert.equal(state.match.clock.precision, 'seconds');
+  assert.equal(state.match.additionalTime, 4);
+  assert.ok(state.flashscore.lastUpdate > 0);
+});
+
+test('sincroniza escalações e preserva a edição manual do operador', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/casa/fora/?mid=escalacoes';
+  const positions = ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'];
+  const players = prefix => positions.map((position, index) => ({ number: String(index + 1), name: `${prefix} ${index + 1}`, position }));
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl,
+      lineups: {
+        home: { formation: '4-2-3-1', coach: 'Treinador Casa', starters: players('Casa'), bench: [{ number: '12', name: 'Reserva Casa' }] },
+        away: { formation: '3-5-2', coach: 'Treinador Fora', starters: players('Fora'), bench: [{ number: '20', name: 'Reserva Fora' }] }
+      }
+    })
+  });
+  let state = await json('/api/state');
+  assert.equal(state.lineups.home.formation, '4-2-3-1');
+  assert.equal(state.lineups.away.formation, '3-5-2');
+  assert.equal(state.lineups.home.coach, 'Treinador Casa');
+  assert.equal(state.lineups.home.starters[0].name, 'Casa 1');
+  assert.equal(state.lineups.away.starters[10].name, 'Fora 11');
+  assert.equal(state.lineups.home.bench[0].name, 'Reserva Casa');
+  assert.ok(state.lineups.lastUpdate > 0);
+
+  const starters = state.lineups.home.starters.map(player => ({ ...player }));
+  starters[0].name = 'Goleiro corrigido';
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lineups: { sync: false, home: { coach: 'Treinador corrigido', starters } } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl,
+      lineups: { home: { formation: '4-4-2', coach: 'Sobrescrito', starters: players('Novo') } }
+    })
+  });
+  state = await json('/api/state');
+  assert.equal(state.lineups.sync, false);
+  assert.equal(state.lineups.home.coach, 'Treinador corrigido');
+  assert.equal(state.lineups.home.starters[0].name, 'Goleiro corrigido');
+  assert.equal(state.lineups.home.formation, '4-2-3-1');
+});
+
+test('preserva a precisão de minutos quando o Flashscore não fornece segundos', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/casa/fora/?mid=minutos';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl,
+      period: '2º tempo',
+      clock: "63'",
+      clockPrecision: 'minutes'
+    })
+  });
+  const state = await json('/api/state');
+  assert.equal(state.match.period, 'SECOND_HALF');
+  assert.equal(state.match.clock.seconds, 3780);
+  assert.equal(state.match.clock.precision, 'minutes');
+  assert.equal(state.match.clock.mode, 'manual');
+});
+
+test('formata relógio em minutos sem fabricar segundos', () => {
+  const context = {
+    window: {},
+    Headers: class { set() {} },
+    fetch() {},
+    FileReader: class {}
+  };
+  const script = fs.readFileSync(path.join(projectRoot, 'public', 'js', 'common.js'), 'utf8');
+  vm.runInNewContext(script, context);
+  const { formatClock, displayClockSeconds, showPeriodLabel } = context.window.Placar;
+  assert.equal(formatClock(3780, { precision: 'minutes' }), "63'");
+  assert.equal(formatClock(3787, { precision: 'seconds' }), '63:07');
+  const continuous = { seconds: 4050, mode: 'manual', precision: 'seconds', displayMode: 'continuous' };
+  const byPeriod = { ...continuous, displayMode: 'period' };
+  assert.equal(formatClock(displayClockSeconds('SECOND_HALF', continuous), continuous), '67:30');
+  assert.equal(showPeriodLabel('SECOND_HALF', continuous), false);
+  assert.equal(formatClock(displayClockSeconds('SECOND_HALF', byPeriod), byPeriod), '22:30');
+  assert.equal(showPeriodLabel('SECOND_HALF', byPeriod), true);
+  assert.equal(formatClock(displayClockSeconds('EXTRA_FIRST', { ...byPeriod, seconds: 6198 }), byPeriod), '13:18');
+  assert.equal(formatClock(displayClockSeconds('EXTRA_SECOND', { ...byPeriod, seconds: 6484 }), byPeriod), '03:04');
+  assert.equal(formatClock(displayClockSeconds('SECOND_HALF', { ...byPeriod, seconds: 3780, precision: 'minutes' }), { precision: 'minutes' }), "18'");
+  assert.equal(showPeriodLabel('HALF_TIME', continuous), true);
+});
+
+test('captura o primeiro jogo e soma o agregado sem inverter os mandos', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/bodo/royale-union/?mid=agregado';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl }, match: { aggregateEnabled: true } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl,
+      scoreHome: 2,
+      scoreAway: 2,
+      aggregateHomeBase: 3,
+      aggregateAwayBase: 0,
+      aggregateSourceText: 'Resultado do primeiro jogo: 3-0'
+    })
+  });
+  const state = await json('/api/state');
+  assert.equal(state.match.aggregateEnabled, true);
+  assert.equal(state.match.aggregateHomeBase, 3);
+  assert.equal(state.match.aggregateAwayBase, 0);
+  assert.equal(state.match.aggregateHomeBase + state.match.scoreHome, 5);
+  assert.equal(state.match.aggregateAwayBase + state.match.scoreAway, 2);
+});
+
+test('extensão encontra o resultado do primeiro jogo fora do bloco central', () => {
+  const messages = [];
+  const textElement = textContent => ({ textContent });
+  const teamBlock = name => ({
+    querySelector(selector) {
+      if (selector.includes('participantName')) return textElement(name);
+      return null;
+    }
+  });
+  const scoreWrapper = {
+    children: [textElement('2'), textElement('2')],
+    textContent: '2 - 2'
+  };
+  const duel = {
+    textContent: 'Kairat Almaty 2 - 2 Levski Prorrogação 103:18',
+    querySelector(selector) {
+      if (selector === '.duelParticipant__home') return teamBlock('Kairat Almaty');
+      if (selector === '.duelParticipant__away') return teamBlock('Levski');
+      if (selector === '.duelParticipant__score .detailScore__wrapper') return scoreWrapper;
+      if (selector.includes('fixedHeaderDuel__detailStatus')) return textElement('PRORROGAÇÃO');
+      if (selector.includes('.eventTime')) return textElement('103:18');
+      if (selector.includes('winner')) return {};
+      return null;
+    }
+  };
+  const incidentRow = (side, cardClass) => ({
+    className: `smv__participantRow smv__${side}Participant`,
+    getAttribute() { return ''; },
+    querySelector(selector) {
+      return selector.includes(cardClass) ? {} : null;
+    }
+  });
+  const incidentRows = [
+    incidentRow('home', 'redCard-ico'),
+    incidentRow('away', 'yellowRedCard-ico'),
+    incidentRow('home', 'yellowCard-ico')
+  ];
+  const lineupPlayer = (side, index) => {
+    const parent = { className: `lineup ${side}`, parentElement: null, getAttribute() { return ''; } };
+    return {
+      className: `lineupPlayer ${index === 0 ? 'goalkeeper' : index < 5 ? 'defender' : index < 8 ? 'midfielder' : 'forward'}`,
+      parentElement: parent,
+      textContent: `${index + 1} ${side} Player ${index + 1}`,
+      getAttribute() { return ''; },
+      querySelector(selector) {
+        if (selector.includes('playerName')) return textElement(`${side} Player ${index + 1}`);
+        if (selector.includes('playerNumber')) return textElement(String(index + 1));
+        return null;
+      }
+    };
+  };
+  const lineupPlayers = [...Array.from({ length: 11 }, (_, index) => lineupPlayer('home', index)), ...Array.from({ length: 11 }, (_, index) => lineupPlayer('away', index))];
+  const formationElement = (side, value) => ({ className: `formation ${side}`, parentElement: null, textContent: value, getAttribute() { return ''; }, querySelector() { return null; } });
+  const coachElement = (side, name) => ({ className: `coach ${side}`, parentElement: null, textContent: `Treinador: ${name}`, getAttribute() { return ''; }, querySelector(selector) { return selector.includes('name') ? textElement(name) : null; } });
+  const document = {
+    title: 'Kairat Almaty 2-2 Levski (PÊN: 1-0)',
+    hidden: false,
+    documentElement: {},
+    body: {
+      innerText: 'Kairat Almaty 2 - 2 Levski Resultado do primeiro jogo: 3-3',
+      textContent: 'Kairat Almaty 2 - 2 Levski Resultado do primeiro jogo: 3-3'
+    },
+    querySelector(selector) {
+      if (selector === '.duelParticipant') return duel;
+      if (selector.includes('.smv__verticalSections')) return {};
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (selector.includes('participantRow')) return incidentRows;
+      if (selector.includes('lineupPlayer')) return lineupPlayers;
+      if (selector.includes('formation')) return [formationElement('home', '4-3-3'), formationElement('away', '4-4-2')];
+      if (selector.includes('coach')) return [coachElement('home', 'José Casa'), coachElement('away', 'José Fora')];
+      return [];
+    },
+    addEventListener() {}
+  };
+  const context = {
+    document,
+    window: { addEventListener() {} },
+    location: { href: 'https://www.flashscore.com.br/jogo/futebol/kairat/levski/?mid=teste' },
+    chrome: {
+      runtime: {
+        lastError: null,
+        sendMessage(message, callback) {
+          messages.push(message);
+          callback();
+        }
+      }
+    },
+    MutationObserver: class {
+      observe() {}
+    },
+    setInterval() {},
+    setTimeout() { return 1; },
+    clearTimeout() {}
+  };
+  const script = fs.readFileSync(path.join(projectRoot, 'flashscore-extension', 'content.js'), 'utf8');
+  vm.runInNewContext(script, context);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].payload.aggregateHomeBase, 3);
+  assert.equal(messages[0].payload.aggregateAwayBase, 3);
+  assert.equal(messages[0].payload.aggregateSourceText, 'Resultado do primeiro jogo: 3-3');
+  assert.equal(messages[0].payload.redCardsHome, 1);
+  assert.equal(messages[0].payload.redCardsAway, 1);
+  assert.equal(messages[0].payload.clockPrecision, 'seconds');
+  assert.equal(messages[0].payload.penaltyShootoutDetected, true);
+  assert.equal(messages[0].payload.penaltyShootoutActive, true);
+  assert.equal(messages[0].payload.penaltyShootoutFinished, true);
+  assert.equal(messages[0].payload.penaltyScoreHome, 1);
+  assert.equal(messages[0].payload.penaltyScoreAway, 0);
+  assert.equal(messages[0].payload.lineups.home.starters.length, 11);
+  assert.equal(messages[0].payload.lineups.away.starters.length, 11);
+  assert.equal(messages[0].payload.lineups.home.formation, '4-3-3');
+  assert.equal(messages[0].payload.lineups.away.coach, 'José Fora');
+});
+
+test('captura a estrutura atual de Formações com mandos, reservas e técnicos corretos', () => {
+  const messages = [];
+  const textElement = textContent => ({ textContent });
+  const teamBlock = name => ({
+    querySelector(selector) {
+      if (selector.includes('participantName')) return textElement(name);
+      return null;
+    }
+  });
+  const scoreWrapper = { children: [textElement('1'), textElement('0')], textContent: '1 - 0' };
+  const duel = {
+    textContent: 'Boca Juniors 1 - 0 Recoleta Encerrado',
+    querySelector(selector) {
+      if (selector === '.duelParticipant__home') return teamBlock('Boca Juniors');
+      if (selector === '.duelParticipant__away') return teamBlock('Recoleta');
+      if (selector === '.duelParticipant__score .detailScore__wrapper') return scoreWrapper;
+      if (selector.includes('detailStatus')) return textElement('ENCERRADO');
+      return null;
+    }
+  };
+  const playerRow = (number, name) => {
+    const nameElement = {
+      textContent: name,
+      querySelector(selector) {
+        if (selector.includes('nameWrapper') || selector.includes('/jogador/') || selector.includes('/player/')) return textElement(name);
+        return null;
+      }
+    };
+    return {
+      className: 'lf__participantNew',
+      parentElement: null,
+      textContent: `${number} ${name}`,
+      getAttribute() { return ''; },
+      querySelector(selector) {
+        if (selector === '[data-testid="wcl-lineupsParticipantName"]') return nameElement;
+        if (selector.includes('participantNumber') || selector.includes('number_') || selector.includes('number')) return textElement(number);
+        return null;
+      }
+    };
+  };
+  const side = rows => ({
+    className: 'lf__side',
+    parentElement: null,
+    getAttribute() { return ''; },
+    querySelector(selector) {
+      if (selector === '[data-testid="wcl-lineupsParticipantName"]') return rows[0] && rows[0].querySelector(selector);
+      return null;
+    },
+    querySelectorAll(selector) {
+      return selector.includes('participantNew') ? rows : [];
+    }
+  });
+  const section = (label, homeRows, awayRows) => {
+    const sides = [side(homeRows), side(awayRows)];
+    return {
+      className: 'section',
+      parentElement: null,
+      getAttribute() { return ''; },
+      querySelector(selector) {
+        if (selector.includes('headerSection')) return textElement(label);
+        return null;
+      },
+      querySelectorAll(selector) {
+        return selector.includes('lf__side') ? sides : [];
+      }
+    };
+  };
+  const homeStarters = Array.from({ length: 11 }, (_, index) => playerRow(String(index + 1), `Casa ${index + 1}`));
+  const awayStarters = Array.from({ length: 11 }, (_, index) => playerRow(String(index + 20), `Fora ${index + 1}`));
+  const homeBench = [playerRow('12', 'Reserva Casa 1'), playerRow('13', 'Reserva Casa 2')];
+  const awayBench = [playerRow('31', 'Reserva Fora 1'), playerRow('32', 'Reserva Fora 2')];
+  const sections = [
+    section('Jogadores substituídos', [], []),
+    section('Titulares', homeStarters, awayStarters),
+    section('Reservas', homeBench, awayBench),
+    section('Técnicos', [playerRow('', 'Técnico Casa')], [playerRow('', 'Técnico Fora')])
+  ];
+  const formationSpans = [
+    { className: 'formation-value', textContent: '4 - 3 - 3', getAttribute() { return ''; } },
+    { className: 'lf__formationHeader--label', textContent: 'Formações', getAttribute() { return ''; } },
+    { className: 'lf__formationHeader--away', textContent: '4 - 4 - 2', getAttribute() { return ''; } }
+  ];
+  const formationHeader = {
+    querySelector(selector) {
+      return selector === '.lf__formationHeader--away' ? formationSpans[2] : null;
+    },
+    querySelectorAll(selector) {
+      return selector === 'span' ? formationSpans : [];
+    }
+  };
+  const lineupRoot = {
+    querySelector(selector) {
+      return selector === '.lf__formationHeader' ? formationHeader : null;
+    },
+    querySelectorAll(selector) {
+      return selector.includes('.section') ? sections : [];
+    }
+  };
+  const document = {
+    title: 'Boca Juniors 1-0 Recoleta',
+    hidden: false,
+    documentElement: {},
+    body: { innerText: '', textContent: '' },
+    querySelector(selector) {
+      if (selector === '.duelParticipant') return duel;
+      if (selector.startsWith('.tabContent__lineups')) return lineupRoot;
+      if (selector === '.lf__formationHeader') return formationHeader;
+      return null;
+    },
+    querySelectorAll() { return []; },
+    addEventListener() {}
+  };
+  const context = {
+    document,
+    window: { addEventListener() {} },
+    location: { href: 'https://www.flashscore.com.br/jogo/futebol/boca/recoleta/resumo/equipes/' },
+    chrome: { runtime: { lastError: null, sendMessage(message, callback) { messages.push(message); callback(); } } },
+    MutationObserver: class { observe() {} },
+    setInterval() {},
+    setTimeout() { return 1; },
+    clearTimeout() {}
+  };
+  const script = fs.readFileSync(path.join(projectRoot, 'flashscore-extension', 'content.js'), 'utf8');
+  vm.runInNewContext(script, context);
+  const lineups = messages[0].payload.lineups;
+  assert.equal(lineups.home.starters.length, 11);
+  assert.equal(lineups.away.starters.length, 11);
+  assert.equal(lineups.home.starters[0].name, 'Casa 1');
+  assert.equal(lineups.away.starters[0].name, 'Fora 1');
+  assert.equal(lineups.home.starters[0].position, 'GK');
+  assert.equal(lineups.home.starters[1].position, 'DF');
+  assert.equal(lineups.home.starters[5].position, 'MF');
+  assert.equal(lineups.home.starters[8].position, 'FW');
+  assert.equal(lineups.home.bench.length, 2);
+  assert.equal(lineups.away.bench[0].name, 'Reserva Fora 1');
+  assert.equal(lineups.home.formation, '4-3-3');
+  assert.equal(lineups.away.formation, '4-4-2');
+  assert.equal(lineups.home.coach, 'Técnico Casa');
+  assert.equal(lineups.away.coach, 'Técnico Fora');
+});
+
+test('reconhece a nova guia Formações e tenta novamente se o carregamento falhar', () => {
+  let clicks = 0;
+  let now = 10_000;
+  const tab = {
+    textContent: 'Formações',
+    getAttribute(name) {
+      if (name === 'href') return '/jogo/futebol/casa/fora/resumo/equipes/';
+      return '';
+    },
+    click() { clicks += 1; }
+  };
+  const document = {
+    title: '',
+    hidden: true,
+    documentElement: {},
+    body: { innerText: '', textContent: '' },
+    querySelector() { return null; },
+    querySelectorAll(selector) { return selector === 'a,button,[role="tab"]' ? [tab] : []; },
+    addEventListener() {}
+  };
+  const callbacks = [];
+  const context = {
+    document,
+    window: { addEventListener() {} },
+    location: { href: 'https://www.flashscore.com.br/jogo/futebol/casa/fora/' },
+    chrome: { runtime: { lastError: null, sendMessage() {} } },
+    MutationObserver: class { observe() {} },
+    Date: { now: () => now },
+    setInterval(callback) { callbacks.push(callback); },
+    setTimeout(callback) { callbacks.push(callback); return callbacks.length; },
+    clearTimeout() {}
+  };
+  const script = fs.readFileSync(path.join(projectRoot, 'flashscore-extension', 'content.js'), 'utf8');
+  vm.runInNewContext(script, context);
+  callbacks.forEach(callback => callback());
+  assert.equal(clicks, 1);
+  now += 5001;
+  callbacks[0]();
+  assert.equal(clicks, 2);
+});
+
+test('todos os alimentadores deduplicam a mesma expulsão no Resumo e no Relato', () => {
+  const rows = [
+    flashscoreRedCardRow('away', 73, 'Andreas Pereira', '(Palmeiras) recebe o cartão vermelho por reclamação'),
+    flashscoreRedCardRow('home', 73, 'Andreas Pereira', '(Conduta antidesportiva)')
+  ];
+  const readers = [
+    ['flashscore-extension/content.js', 'extension'],
+    ['windows-feeder/reader.js', 'windows'],
+    ['android-app/app/src/main/assets/flashscore-reader.js', 'android']
+  ];
+  for (const [file, type] of readers) {
+    const payload = runRedCardReader(file, type, rows);
+    assert.ok(payload, `${type} não gerou dados`);
+    assert.equal(payload.redCardsHome, 1, `${type} perdeu a expulsão da casa`);
+    assert.equal(payload.redCardsAway, 0, `${type} duplicou a expulsão no visitante`);
+  }
+});
+
+test('todos os alimentadores mantêm expulsões distintas e o segundo amarelo', () => {
+  const rows = [
+    flashscoreRedCardRow('home', 18, 'Jogador Casa', '(Falta grave)'),
+    flashscoreRedCardRow('away', 62, 'Jogador Visitante', '(Segundo amarelo)', 'yellowRedCard-ico')
+  ];
+  const readers = [
+    ['flashscore-extension/content.js', 'extension'],
+    ['windows-feeder/reader.js', 'windows'],
+    ['android-app/app/src/main/assets/flashscore-reader.js', 'android']
+  ];
+  for (const [file, type] of readers) {
+    const payload = runRedCardReader(file, type, rows);
+    assert.equal(payload.redCardsHome, 1, `${type} não contou a expulsão da casa`);
+    assert.equal(payload.redCardsAway, 1, `${type} não contou o segundo amarelo do visitante`);
+  }
+});
+
+test('automatiza expulsões e preserva o preenchimento manual quando a opção é desligada', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/zalgiris/dinamo-zagreb/?mid=vermelhos';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: selectedUrl, redCardsHome: 0, redCardsAway: 1 })
+  });
+  let state = await json('/api/state');
+  assert.equal(state.teams.home.redCards, 0);
+  assert.equal(state.teams.away.redCards, 1);
+
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      flashscore: { sync: { redCards: false } },
+      teams: { home: { redCards: 2 }, away: { redCards: 0 } }
+    })
+  });
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: selectedUrl, redCardsHome: 0, redCardsAway: 3 })
+  });
+  state = await json('/api/state');
+  assert.equal(state.teams.home.redCards, 2);
+  assert.equal(state.teams.away.redCards, 0);
+});
+
+test('identifica a etapa da prorrogação pelo cronômetro quando o Flashscore usa rótulo genérico', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/casa/fora/?mid=prorrogacao';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: selectedUrl, period: 'PRORROGAÇÃO', clock: '103:18' })
+  });
+  let state = await json('/api/state');
+  assert.equal(state.match.period, 'EXTRA_FIRST');
+  assert.equal(state.match.clock.seconds, 6198);
+
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: selectedUrl, period: 'PRORROGAÇÃO', clock: '108:04' })
+  });
+  state = await json('/api/state');
+  assert.equal(state.match.period, 'EXTRA_SECOND');
+  assert.equal(state.match.clock.seconds, 6484);
+
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: selectedUrl, period: 'Intervalo', clock: '105:00' })
+  });
+  state = await json('/api/state');
+  assert.equal(state.match.period, 'EXTRA_INTERVAL');
+});
+
+test('mostra Penalidades antes da primeira cobrança e abre o marcador quando o PÊN sai de 0 a 0', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/apia/sydney/?mid=disputa-penaltis';
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl } })
+  });
+
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl, period: 'Após prorrogação', clock: '123:33',
+      penaltyShootoutDetected: true, penaltyShootoutActive: false,
+      penaltyScoreHome: 0, penaltyScoreAway: 0
+    })
+  });
+  let state = await json('/api/state');
+  assert.equal(state.match.period, 'PENALTY_WAIT');
+  assert.equal(state.match.clock.seconds, 7413);
+  assert.equal(state.flashscore.lastStatus, 'Penalidades · aguardando a primeira cobrança');
+
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl, period: 'Após prorrogação', clock: '123:33',
+      penaltyShootoutDetected: true, penaltyShootoutActive: true,
+      penaltyScoreHome: 1, penaltyScoreAway: 0
+    })
+  });
+  state = await json('/api/state');
+  assert.equal(state.match.period, 'PENALTIES');
+  assert.equal(state.flashscore.penaltyScoreHome, 1);
+  assert.equal(state.flashscore.penaltyScoreAway, 0);
+  assert.equal(state.flashscore.lastStatus, 'Pênaltis em andamento · 1 × 0');
+
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl, period: 'Após prorrogação',
+      penaltyShootoutDetected: true, penaltyShootoutActive: true,
+      penaltyShootoutFinished: true,
+      penaltyScoreHome: 5, penaltyScoreAway: 4
+    })
+  });
+  state = await json('/api/state');
+  assert.equal(state.match.period, 'FINISHED');
+  assert.equal(state.flashscore.lastStatus, 'Encerrado após pênaltis · 5 × 4');
+});
+
+test('permite comandar manualmente a entrada e a saída do placar de pênaltis', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/casa/fora/?mid=penaltis-manuais';
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      flashscore: { url: selectedUrl },
+      penalties: { autoEnter: false, autoExit: false }
+    })
+  });
+
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl, period: 'Após prorrogação', clock: '123:33',
+      penaltyShootoutDetected: true, penaltyShootoutActive: true,
+      penaltyScoreHome: 1, penaltyScoreAway: 0
+    })
+  });
+  let state = await json('/api/state');
+  assert.equal(state.match.period, 'PRE_GAME');
+  assert.equal(state.flashscore.penaltyScoreHome, 1);
+  assert.equal(state.flashscore.lastStatus, 'Pênaltis detectados · 1 × 0 · aguardando exibição manual');
+
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ match: { period: 'PENALTIES' } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl, period: 'Após prorrogação',
+      penaltyShootoutDetected: true, penaltyShootoutActive: true,
+      penaltyShootoutFinished: true,
+      penaltyScoreHome: 5, penaltyScoreAway: 4
+    })
+  });
+  state = await json('/api/state');
+  assert.equal(state.match.period, 'PENALTIES');
+  assert.equal(state.flashscore.lastStatus, 'Pênaltis encerrados · 5 × 4 · aguardando comando manual');
+
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ match: { period: 'FINISHED' } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl, period: 'Após prorrogação',
+      penaltyShootoutDetected: true, penaltyShootoutActive: true,
+      penaltyShootoutFinished: true,
+      penaltyScoreHome: 5, penaltyScoreAway: 4
+    })
+  });
+  state = await json('/api/state');
+  assert.equal(state.match.period, 'FINISHED');
+
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ match: { period: 'PENALTIES' }, penalties: { autoExit: true } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl, period: 'Após prorrogação',
+      penaltyShootoutDetected: true, penaltyShootoutActive: true,
+      penaltyShootoutFinished: true,
+      penaltyScoreHome: 5, penaltyScoreAway: 4
+    })
+  });
+  state = await json('/api/state');
+  assert.equal(state.match.period, 'FINISHED');
+  assert.equal(state.penalties.autoEnter, false);
+  assert.equal(state.penalties.autoExit, true);
+});
+
+test('ignora qualquer partida diferente do link selecionado', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/casa/fora/?mid=selecionada';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: selectedUrl, scoreHome: 1, scoreAway: 0, period: '2º tempo', clock: '56:43' })
+  });
+  const before = await json('/api/state');
+  const ignored = await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: 'https://www.flashscore.com.br/jogo/futebol/outro/jogo/?mid=outra-partida',
+      scoreHome: 9,
+      scoreAway: 9,
+      period: 'Encerrado',
+      clock: '90:00'
+    })
+  });
+  const after = await json('/api/state');
+  assert.equal(ignored.accepted, false);
+  assert.equal(ignored.reason, 'different_match');
+  assert.equal(after.match.scoreHome, 1);
+  assert.equal(after.match.scoreAway, 0);
+  assert.equal(after.match.period, 'SECOND_HALF');
+  assert.equal(after.match.clock.seconds, 3403);
+  assert.equal(after.flashscore.lastPage, selectedUrl);
+  assert.equal(after.flashscore.lastUpdate, before.flashscore.lastUpdate);
+});
+
+test('limpa contexto antigo assim que o link selecionado muda', async () => {
+  const firstUrl = 'https://www.flashscore.com.br/jogo/futebol/primeira/partida/?mid=primeira';
+  const nextUrl = 'https://www.flashscore.com.br/jogo/futebol/nova/partida/?mid=nova';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: firstUrl }, match: { clock: { displayMode: 'period' } }, teams: { home: { redCards: 1 }, away: { redCards: 2 } } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: firstUrl, scoreHome: 2, scoreAway: 1, aggregateHomeBase: 3, aggregateAwayBase: 0, period: '2º tempo', clock: '73:19', additionalTime: 5 })
+  });
+  const changed = await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: nextUrl } })
+  });
+  assert.equal(changed.match.scoreHome, 0);
+  assert.equal(changed.match.scoreAway, 0);
+  assert.equal(changed.match.aggregateHomeBase, 0);
+  assert.equal(changed.match.aggregateAwayBase, 0);
+  assert.equal(changed.match.period, 'PRE_GAME');
+  assert.equal(changed.match.additionalTime, 0);
+  assert.equal(changed.match.clock.seconds, 0);
+  assert.equal(changed.match.clock.running, false);
+  assert.equal(changed.match.clock.displayMode, 'period');
+  assert.equal(changed.teams.home.redCards, 0);
+  assert.equal(changed.teams.away.redCards, 0);
+  assert.equal(changed.flashscore.lastUpdate, 0);
+  assert.equal(changed.flashscore.lastPage, '');
+});
+
+test('partida ainda não iniciada não herda relógio ou período anteriores', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/boca/recife/?mid=futura';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl } })
+  });
+  const response = await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl,
+      homeName: 'Boca Juniors',
+      awayName: 'Recife',
+      scoreHome: null,
+      scoreAway: null,
+      period: '14.08. 20:00',
+      clock: '',
+      additionalTime: 0
+    })
+  });
+  const state = await json('/api/state');
+  assert.equal(response.accepted, true);
+  assert.equal(state.teams.home.name, 'Boca Juniors');
+  assert.equal(state.teams.away.name, 'Recife');
+  assert.equal(state.match.scoreHome, 0);
+  assert.equal(state.match.scoreAway, 0);
+  assert.equal(state.match.period, 'PRE_GAME');
+  assert.equal(state.match.clock.seconds, 0);
+  assert.equal(state.match.additionalTime, 0);
+});
+
+test('mantém controles manuais quando a automação é pausada', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/casa/fora/?mid=pausada';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      flashscore: { enabled: false, url: selectedUrl },
+      match: { scoreHome: 0, scoreAway: 1, period: 'SECOND_HALF' }
+    })
+  });
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: selectedUrl, scoreHome: 9, scoreAway: 9, period: 'Encerrado' })
+  });
+  const state = await json('/api/state');
+  assert.equal(state.match.scoreHome, 0);
+  assert.equal(state.match.scoreAway, 1);
+  assert.equal(state.match.period, 'SECOND_HALF');
+});
+
+test('salva cobranças e rodada de pênaltis', async () => {
+  const rounds = [{ id: 'round_1', name: 'Rodada 1', home: [true, false, true, null, null], away: [true, true, false, null, null] }];
+  const state = await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ penalties: { rounds, activeRoundId: 'round_1' }, match: { period: 'PENALTIES' } })
+  });
+  assert.deepEqual(state.penalties.rounds, rounds);
+  assert.equal(state.match.period, 'PENALTIES');
+});
+
+test('coordena vários alimentadores invisíveis no mesmo Windows', async () => {
+  const firstUrl = 'https://www.flashscore.com.br/jogo/futebol/windows/um/?mid=windows-1';
+  const secondUrl = 'https://www.flashscore.com.br/jogo/futebol/windows/dois/?mid=windows-2';
+  const initial = await json('/api/state');
+  initial.games.items[0].flashscore.url = firstUrl;
+  initial.games.items[0].flashscore.feederMode = 'windows';
+  initial.games.items[1].flashscore.url = secondUrl;
+  initial.games.items[1].flashscore.feederMode = 'windows';
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ windowsFeeder: { enabled: true, maxConcurrent: 8 }, games: { items: initial.games.items } })
+  });
+  const assignments = await json('/api/windows-feeder/assignments');
+  assert.equal(assignments.enabled, true);
+  assert.equal(assignments.assignments.length, 2);
+  assert.deepEqual(assignments.assignments.map(item => item.gameId), ['game_1', 'game_2']);
+
+  const browser = await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targetGameId: 'game_1', url: firstUrl, scoreHome: 9 })
+  });
+  assert.equal(browser.accepted, false);
+  assert.equal(browser.reason, 'standby_feeder');
+
+  const windows = await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sourceType: 'windows', targetGameId: 'game_1', url: firstUrl, scoreHome: 2, scoreAway: 1 })
+  });
+  assert.equal(windows.accepted, true);
+  await json('/api/windows-feeder/report', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ games: [{ gameId: 'game_1', status: 'feeding', page: firstUrl, message: 'Partida atualizada' }] })
+  });
+  const status = await json('/api/windows-feeder/status');
+  assert.equal(status.games[0].status, 'feeding');
+  assert.equal((await json('/api/state')).games.items[0].match.scoreHome, 2);
+});
+
+test('localiza o Edge e mantém o gerente Windows independente do número de jogos', () => {
+  const { edgeCandidates, findEdgeExecutable, READ_INTERVAL_MS, SYNC_INTERVAL_MS, REPORT_INTERVAL_MS } = require('../windows-feeder/manager');
+  const env = { PROGRAMFILES: 'C:\\Program Files', 'PROGRAMFILES(X86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\Teste\\AppData\\Local' };
+  const candidates = edgeCandidates(env);
+  assert.equal(candidates.length, 3);
+  assert.match(candidates[0], /Microsoft[\\/]Edge[\\/]Application[\\/]msedge\.exe$/i);
+  assert.equal(findEdgeExecutable(env, candidate => candidate === candidates[1]), candidates[1]);
+  assert.ok(READ_INTERVAL_MS < 1000, 'o cronômetro precisa ser lido mais de uma vez por segundo');
+  assert.ok(SYNC_INTERVAL_MS >= 2000, 'a lista de jogos não deve ser consultada em cada leitura do cronômetro');
+  assert.ok(REPORT_INTERVAL_MS >= 2000, 'o status geral não deve ser enviado em cada leitura do cronômetro');
+});
+
+test('autoriza sem senha, alimenta o jogo escolhido e permite revogar o aparelho', async () => {
+  const disabled = await fetch(`${origin}/api/remote/request`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deviceId: 'android-test-device', name: 'Celular teste', platform: 'Android' })
+  });
+  assert.equal(disabled.status, 403);
+
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/remoto/visitante/?mid=remote-game-2';
+  const initial = await json('/api/state');
+  initial.games.items[1].flashscore.url = selectedUrl;
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ remote: { enabled: true, name: 'Placar da transmissão' }, games: { items: initial.games.items } })
+  });
+
+  const pairing = await json('/api/remote/request', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deviceId: 'android-test-device', name: 'Celular teste', platform: 'Android 15' })
+  });
+  assert.equal(pairing.status, 'pending');
+  let devices = await json('/api/remote/devices');
+  assert.equal(devices.pending.length, 1);
+  assert.equal(devices.pending[0].name, 'Celular teste');
+
+  await json('/api/remote/approve', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pairingId: pairing.pairingId })
+  });
+  const approved = await json('/api/remote/status', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pairingId: pairing.pairingId })
+  });
+  assert.equal(approved.status, 'approved');
+  assert.ok(approved.token.length >= 40);
+
+  const heartbeat = await json('/api/remote/heartbeat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${approved.token}` },
+    body: JSON.stringify({ targetGameId: 'game_2' })
+  });
+  assert.equal(heartbeat.ok, true);
+  assert.equal(heartbeat.games.length, 3);
+  assert.equal(heartbeat.assignment.gameId, 'game_2');
+  assert.equal(heartbeat.assignment.url, selectedUrl);
+  assert.equal(heartbeat.assignment.active, true);
+
+  const phoneUrl = 'https://www.flashscore.com.br/jogo/futebol/remoto/nova-partida/?mid=remote-phone';
+  const linked = await json('/api/remote/link', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${approved.token}` },
+    body: JSON.stringify({ targetGameId: 'game_2', url: phoneUrl })
+  });
+  assert.equal(linked.changed, true);
+  assert.equal(linked.assignment.url, phoneUrl);
+  assert.ok(linked.assignment.urlRevision > heartbeat.assignment.urlRevision);
+  await json('/api/remote/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${approved.token}` },
+    body: JSON.stringify({ targetGameId: 'game_2', url: phoneUrl, homeName: 'Remoto FC', awayName: 'Visitante FC', scoreHome: 3, scoreAway: 2 })
+  });
+  const state = await json('/api/state');
+  assert.equal(state.games.items[1].flashscore.url, phoneUrl);
+  assert.equal(state.games.items[1].flashscore.urlUpdatedBy, 'device:android-test-device');
+  assert.equal(state.games.items[1].teams.home.name, 'Remoto FC');
+  assert.equal(state.games.items[1].match.scoreHome, 3);
+  assert.equal(state.games.items[0].match.scoreHome, 0);
+  devices = await json('/api/remote/devices');
+  assert.equal(devices.approved[0].status, 'connected');
+  assert.equal(Object.prototype.hasOwnProperty.call(devices.approved[0], 'tokenHash'), false);
+
+  await json('/api/remote/revoke', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deviceId: 'android-test-device' })
+  });
+  const revoked = await fetch(`${origin}/api/remote/heartbeat`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${approved.token}` }, body: '{}'
+  });
+  assert.equal(revoked.status, 401);
+});
+
+test('não expõe painel, estado ou overlay pela rede local', async t => {
+  let interfaces;
+  try { interfaces = os.networkInterfaces(); } catch { return t.skip('Ambiente sem permissão para consultar interfaces de rede.'); }
+  const address = Object.values(interfaces).flat().find(entry => entry && entry.family === 'IPv4' && !entry.internal);
+  if (!address) return t.skip('Ambiente sem endereço IPv4 de rede.');
+  const remoteOrigin = `http://${address.address}:${port}`;
+  const [panel, stateResponse, overlay] = await Promise.all([
+    fetch(`${remoteOrigin}/control.html`),
+    fetch(`${remoteOrigin}/api/state`),
+    fetch(`${remoteOrigin}/overlay.html`)
+  ]);
+  assert.equal(panel.status, 403);
+  assert.equal(stateResponse.status, 403);
+  assert.equal(overlay.status, 403);
+});
+
+const extensionOrigin = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
+
+function rawRequest({ method = 'GET', pathname, headers = {}, body = '' }) {
+  return new Promise((resolve, reject) => {
+    const request = http.request({ host: '127.0.0.1', port, path: pathname, method, headers }, response => {
+      let text = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => { text += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: text }));
+    });
+    request.on('error', reject);
+    request.end(body);
+  });
+}
+
+test('responde à preflight usada pela extensão', async () => {
+  const response = await fetch(`${origin}/api/flashscore`, {
+    method: 'OPTIONS',
+    headers: { Origin: extensionOrigin, 'Access-Control-Request-Method': 'POST' }
+  });
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), extensionOrigin);
+  assert.equal(response.headers.get('access-control-allow-private-network'), 'true');
+  assert.match(response.headers.get('access-control-allow-methods'), /POST/);
+});
+
+test('extensão alimenta o placar local, mas não altera o restante do estado', async () => {
+  const flashscore = await fetch(`${origin}/api/flashscore`, {
+    method: 'POST', headers: { Origin: extensionOrigin, 'Content-Type': 'application/json' }, body: '{}'
+  });
+  assert.equal(flashscore.status, 200);
+  assert.equal(flashscore.headers.get('access-control-allow-origin'), extensionOrigin);
+  const games = await fetch(`${origin}/api/games`, { headers: { Origin: extensionOrigin } });
+  assert.equal(games.status, 200);
+  const patch = await fetch(`${origin}/api/patch`, {
+    method: 'POST', headers: { Origin: extensionOrigin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ teams: { home: { name: 'EXTENSAO' } } })
+  });
+  assert.equal(patch.status, 403);
+  assert.notEqual((await json('/api/state')).teams.home.name, 'EXTENSAO');
+});
+
+test('o próprio painel continua podendo salvar alterações', async () => {
+  const response = await fetch(`${origin}/api/patch`, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ teams: { home: { name: 'PAINEL' } } })
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await json('/api/state')).teams.home.name, 'PAINEL');
+});
+
+test('sites abertos no navegador não conseguem alterar nem ler o placar', async () => {
+  const evil = 'https://site-malicioso.example';
+  const patch = await fetch(`${origin}/api/patch`, {
+    method: 'POST', headers: { Origin: evil, 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ teams: { home: { name: 'INVADIDO' } } })
+  });
+  assert.equal(patch.status, 403);
+  assert.equal(patch.headers.get('access-control-allow-origin'), null);
+  assert.notEqual((await json('/api/state')).teams.home.name, 'INVADIDO');
+
+  for (const pathname of ['/api/state', '/api/remote-panel/status']) {
+    const read = await fetch(`${origin}${pathname}`, { headers: { Origin: evil } });
+    assert.equal(read.status, 403, pathname);
+    assert.equal(read.headers.get('access-control-allow-origin'), null, pathname);
+  }
+
+  const reset = await fetch(`${origin}/api/reset`, { method: 'POST', headers: { Origin: 'null' } });
+  assert.equal(reset.status, 403);
+
+  const preflight = await fetch(`${origin}/api/remote-panel/start`, {
+    method: 'OPTIONS',
+    headers: { Origin: evil, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Private-Network': 'true' }
+  });
+  assert.equal(preflight.status, 403);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), null);
+  assert.equal(preflight.headers.get('access-control-allow-private-network'), null);
+});
+
+test('bloqueia DNS rebinding verificando o cabeçalho Host', async () => {
+  const read = await rawRequest({ pathname: '/api/state', headers: { Host: `site-malicioso.example:${port}` } });
+  assert.equal(read.status, 403);
+  const patch = await rawRequest({
+    method: 'POST', pathname: '/api/patch',
+    headers: { Host: `site-malicioso.example:${port}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ teams: { home: { name: 'REBINDING' } } })
+  });
+  assert.equal(patch.status, 403);
+  assert.notEqual((await json('/api/state')).teams.home.name, 'REBINDING');
+  const localhost = await rawRequest({ pathname: '/api/state', headers: { Host: `localhost:${port}` } });
+  assert.equal(localhost.status, 200);
+});
+
+test('rotas dos aparelhos remotos continuam aceitando chamadas de qualquer origem', async () => {
+  const response = await fetch(`${origin}/api/remote/heartbeat`, {
+    method: 'OPTIONS', headers: { Origin: 'http://192.168.0.50:8080', 'Access-Control-Request-Method': 'POST' }
+  });
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), '*');
+});

@@ -1,0 +1,1612 @@
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const dgram = require('dgram');
+const { exec, spawn } = require('child_process');
+const { RemotePanelTunnel } = require('./remote-panel-tunnel');
+
+const root = __dirname;
+const publicRoot = path.join(root, 'public');
+const dataRoot = process.env.PLACAR_DATA_ROOT ? path.resolve(process.env.PLACAR_DATA_ROOT) : path.join(root, 'data');
+const statePath = path.join(dataRoot, 'state.json');
+const defaultStatePath = path.join(root, 'data', 'default-state.json');
+const pidPath = path.join(dataRoot, 'server.pid');
+const port = Math.max(1, Math.min(65535, Number(process.env.PORT) || 4567));
+const discoveryPort = Math.max(1, Math.min(65535, Number(process.env.PLACAR_DISCOVERY_PORT) || 4568));
+const discoveryMessage = 'PLACAR_STUDIO_DISCOVER_V1';
+const pendingPairings = new Map();
+const deviceActivity = new Map();
+const feederLeases = new Map();
+const windowsFeederReports = new Map();
+const defaultChatUrl = 'https://botrix.live/widgets/chat/?bid=SVP4I0OtKcIpXTtXgkw1Tw&bots=true&emojis=true&hideCommands=false&hideMessages=true&hideMessagesSeconds=200&widgetSize=20&trovo=false&twitch=false&youtube=false&kick=true&platformIcon=false&theme=carbon&ignoredUsers=&streamTogether=true&cheer=true&pointsReward=false&animation=slideIn&showTimestamp=false&shadowThickness=1';
+let discoverySocket = null;
+let windowsFeederProcess = null;
+let windowsFeederRestartTimer = null;
+const remotePanelTunnel = new RemotePanelTunnel({ rootDirectory: root, originPort: port });
+
+const mime = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml'
+};
+
+fs.mkdirSync(dataRoot, { recursive: true });
+if (!fs.existsSync(statePath)) fs.copyFileSync(defaultStatePath, statePath);
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+}
+
+let state;
+try { state = readJson(statePath); }
+catch { state = readJson(defaultStatePath); }
+
+function atomicWrite() {
+  const temporary = `${statePath}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify(state, null, 2));
+  fs.renameSync(temporary, statePath);
+}
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function defaultMatch() {
+  return {
+    competition: 'CAMPEONATO', competitionLogo: '', catalogCompetitionId: '', period: 'PRE_GAME', scoreHome: 0, scoreAway: 0,
+    aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0,
+    clock: { seconds: 0, running: false, startedAt: null, mode: 'countup', precision: 'seconds', displayMode: 'continuous' }
+  };
+}
+
+function normalizeClockDisplayMode(clock) {
+  return clock && clock.displayMode === 'period' ? 'period' : 'continuous';
+}
+
+function defaultTeams() {
+  return {
+    home: { name: 'TIME DA CASA', abbr: 'CAS', primary: '#e33b2f', secondary: '#111111', textColor: '#ffffff', crest: '', catalogTeamId: '', redCards: 0 },
+    away: { name: 'TIME VISITANTE', abbr: 'FOR', primary: '#1769d2', secondary: '#ffffff', textColor: '#ffffff', crest: '', catalogTeamId: '', redCards: 0 }
+  };
+}
+
+function defaultPenalties() {
+  return {
+    rounds: [{ id: 'round_1', name: 'Rodada 1', home: [null, null, null, null, null], away: [null, null, null, null, null] }],
+    activeRoundId: 'round_1', syncBarColors: false, homeBarColor: '#ffffff', awayBarColor: '#ffffff',
+    homeSuccess: '#27ff00', homeMiss: '#ff2d2d', awaySuccess: '#27ff00', awayMiss: '#ff2d2d',
+    autoEnter: true, autoExit: true
+  };
+}
+
+function defaultLineupStarters() {
+  return ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW']
+    .map(position => ({ number: '', name: '', position }));
+}
+
+function defaultLineupTeam() {
+  return { formation: '4-3-3', coach: '', coachId: '', coachPhoto: '', catalogTeamId: '', starters: defaultLineupStarters(), bench: [] };
+}
+
+function defaultLineups() {
+  return {
+    sourceMode: 'flashscore', sync: true, lastUpdate: 0, lastStatus: 'Aguardando escalações do Flashscore',
+    home: defaultLineupTeam(), away: defaultLineupTeam()
+  };
+}
+
+function normalizePlayerPosition(value, fallback = '') {
+  const normalized = cleanText(value, 30).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  if (/^(GK|GOL|GOALKEEPER|GOLEIRO)$/.test(normalized)) return 'GK';
+  if (/^(DF|DEF|DEFENDER|DEFENSOR|ZAGUEIRO|LATERAL)$/.test(normalized)) return 'DF';
+  if (/^(MF|MID|MIDFIELDER|MEIO|MEIA|VOLANTE)$/.test(normalized)) return 'MF';
+  if (/^(FW|FWD|FORWARD|ATACANTE|ATAQUE|PONTA)$/.test(normalized)) return 'FW';
+  return ['GK', 'DF', 'MF', 'FW'].includes(fallback) ? fallback : '';
+}
+
+function normalizeLineupPlayer(source, fallback = {}) {
+  const value = safeObject(source) ? source : {};
+  return {
+    catalogPlayerId: cleanId(value.catalogPlayerId),
+    number: cleanText(value.number, 4),
+    name: cleanText(value.name, 80),
+    position: normalizePlayerPosition(value.position, fallback.position),
+    photo: cleanImage(value.photo)
+  };
+}
+
+function normalizeLineupTeam(source) {
+  const value = safeObject(source) ? source : {};
+  const defaults = defaultLineupTeam();
+  const incomingStarters = Array.isArray(value.starters) ? value.starters.slice(0, 11) : [];
+  const starters = defaults.starters.map((fallback, index) => normalizeLineupPlayer(incomingStarters[index], fallback));
+  const bench = (Array.isArray(value.bench) ? value.bench : []).slice(0, 24).map(player => normalizeLineupPlayer(player));
+  return {
+    formation: cleanText(value.formation, 20) || defaults.formation,
+    coach: cleanText(value.coach, 100),
+    coachId: cleanId(value.coachId),
+    coachPhoto: cleanImage(value.coachPhoto),
+    catalogTeamId: cleanId(value.catalogTeamId),
+    starters,
+    bench
+  };
+}
+
+function normalizeLineups(source) {
+  const value = safeObject(source) ? source : {};
+  let sourceMode = ['flashscore', 'catalog', 'manual'].includes(value.sourceMode)
+    ? value.sourceMode : value.sync === false ? 'manual' : 'flashscore';
+  if (sourceMode === 'flashscore' && value.sync === false) sourceMode = 'manual';
+  if (sourceMode === 'manual' && value.sync === true) sourceMode = 'flashscore';
+  return {
+    sourceMode,
+    sync: sourceMode === 'flashscore',
+    lastUpdate: Math.max(0, Math.floor(Number(value.lastUpdate) || 0)),
+    lastStatus: cleanText(value.lastStatus, 140) || 'Aguardando escalações do Flashscore',
+    home: normalizeLineupTeam(value.home),
+    away: normalizeLineupTeam(value.away)
+  };
+}
+
+function defaultCatalog() {
+  return {
+    version: 1,
+    continents: [],
+    organizations: [],
+    countries: [],
+    federations: [],
+    competitions: [],
+    teams: [],
+    players: [],
+    coaches: []
+  };
+}
+
+function cleanId(value) {
+  return cleanText(value, 80).toLowerCase().replace(/[^a-z0-9_-]/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function cleanImage(value) {
+  const image = String(value || '');
+  if (!image) return '';
+  if (image.length <= 12 * 1024 * 1024 && /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(image)) return image;
+  if (/^(https?:\/\/|\/)[^\s]{1,2000}$/i.test(image)) return image.slice(0, 2000);
+  return '';
+}
+
+function uniqueIds(values, maximum = 500) {
+  return [...new Set((Array.isArray(values) ? values : []).slice(0, maximum).map(cleanId).filter(Boolean))];
+}
+
+function normalizeCatalog(source) {
+  const value = safeObject(source) ? source : {};
+  const normalizeList = (name, maximum, mapper) => {
+    const used = new Set();
+    return (Array.isArray(value[name]) ? value[name] : []).slice(0, maximum).filter(safeObject).map((item, index) => {
+      let id = cleanId(item.id);
+      if (!id || used.has(id)) id = `${name.slice(0, -1)}_${index + 1}_${crypto.randomBytes(3).toString('hex')}`;
+      used.add(id);
+      return mapper(item, id);
+    });
+  };
+  const catalog = defaultCatalog();
+  catalog.continents = normalizeList('continents', 32, (item, id) => ({ id, name: cleanText(item.name, 80) }));
+  catalog.organizations = normalizeList('organizations', 128, (item, id) => ({
+    id, name: cleanText(item.name, 100), kind: item.kind === 'confederation' ? 'confederation' : 'global',
+    continentId: cleanId(item.continentId), logo: cleanImage(item.logo)
+  }));
+  catalog.countries = normalizeList('countries', 320, (item, id) => ({
+    id, name: cleanText(item.name, 100), continentId: cleanId(item.continentId),
+    confederationIds: uniqueIds(item.confederationIds, 12)
+  }));
+  catalog.federations = normalizeList('federations', 512, (item, id) => ({
+    id, name: cleanText(item.name, 120), countryId: cleanId(item.countryId), logo: cleanImage(item.logo)
+  }));
+  catalog.competitions = normalizeList('competitions', 1000, (item, id) => ({
+    id, name: cleanText(item.name, 120), logo: cleanImage(item.logo),
+    organizerType: ['organization', 'federation'].includes(item.organizerType) ? item.organizerType : 'organization',
+    organizerId: cleanId(item.organizerId),
+    participantType: ['club', 'national', 'both'].includes(item.participantType) ? item.participantType : 'club',
+    participantIds: uniqueIds(item.participantIds, 500), guestIds: uniqueIds(item.guestIds, 500)
+  }));
+  catalog.teams = normalizeList('teams', 3000, (item, id) => ({
+    id, type: item.type === 'national' ? 'national' : 'club', name: cleanText(item.name, 120),
+    abbr: cleanText(item.abbr, 8).toUpperCase(), countryId: cleanId(item.countryId), federationId: cleanId(item.federationId),
+    category: cleanText(item.category, 40) || 'principal', crest: cleanImage(item.crest),
+    sourceProvider: item.sourceProvider === 'flashscore' ? 'flashscore' : '', sourceUrl: cleanText(item.sourceUrl, 2000),
+    externalId: cleanText(item.externalId, 100), importedAt: Math.max(0, Math.floor(Number(item.importedAt) || 0)),
+    primary: /^#[0-9a-f]{6}$/i.test(item.primary) ? item.primary : '#e33b2f',
+    secondary: /^#[0-9a-f]{6}$/i.test(item.secondary) ? item.secondary : '#111111',
+    textColor: /^#[0-9a-f]{6}$/i.test(item.textColor) ? item.textColor : '#ffffff',
+    formation: cleanText(item.formation, 20) || '4-3-3', playerIds: uniqueIds(item.playerIds, 120),
+    defaultStarterIds: uniqueIds(item.defaultStarterIds, 11), coachIds: uniqueIds(item.coachIds, 12)
+  }));
+  catalog.players = normalizeList('players', 12000, (item, id) => ({
+    id, name: cleanText(item.name, 100), nationalityCountryId: cleanId(item.nationalityCountryId),
+    sourceProvider: item.sourceProvider === 'flashscore' ? 'flashscore' : '', sourceUrl: cleanText(item.sourceUrl, 2000),
+    externalId: cleanText(item.externalId, 100), importedAt: Math.max(0, Math.floor(Number(item.importedAt) || 0)),
+    number: cleanText(item.number, 4), position: normalizePlayerPosition(item.position), photo: cleanImage(item.photo),
+    memberships: (Array.isArray(item.memberships) ? item.memberships : []).slice(0, 32).filter(safeObject).map(membership => ({
+      teamId: cleanId(membership.teamId), number: cleanText(membership.number, 4),
+      position: normalizePlayerPosition(membership.position, normalizePlayerPosition(item.position)), photo: cleanImage(membership.photo)
+    })).filter(membership => membership.teamId)
+  }));
+  catalog.coaches = normalizeList('coaches', 3000, (item, id) => ({
+    id, name: cleanText(item.name, 100), nationalityCountryId: cleanId(item.nationalityCountryId),
+    sourceProvider: item.sourceProvider === 'flashscore' ? 'flashscore' : '', sourceUrl: cleanText(item.sourceUrl, 2000),
+    externalId: cleanText(item.externalId, 100), importedAt: Math.max(0, Math.floor(Number(item.importedAt) || 0)),
+    photo: cleanImage(item.photo), teamIds: uniqueIds(item.teamIds, 32)
+  }));
+  const continentIds = new Set(catalog.continents.map(item => item.id));
+  const organizationIds = new Set(catalog.organizations.map(item => item.id));
+  const confederationIds = new Set(catalog.organizations.filter(item => item.kind === 'confederation').map(item => item.id));
+  const countryIds = new Set(catalog.countries.map(item => item.id));
+  const federationIds = new Set(catalog.federations.map(item => item.id));
+  const teamIds = new Set(catalog.teams.map(item => item.id));
+  const teamById = new Map(catalog.teams.map(item => [item.id, item]));
+  const playerIds = new Set(catalog.players.map(item => item.id));
+  const coachIds = new Set(catalog.coaches.map(item => item.id));
+  catalog.organizations.forEach(item => { if (!continentIds.has(item.continentId)) item.continentId = ''; });
+  catalog.countries.forEach(item => {
+    if (!continentIds.has(item.continentId)) item.continentId = '';
+    item.confederationIds = item.confederationIds.filter(id => confederationIds.has(id));
+  });
+  catalog.federations.forEach(item => { if (!countryIds.has(item.countryId)) item.countryId = ''; });
+  catalog.players.forEach(item => {
+    if (!countryIds.has(item.nationalityCountryId)) item.nationalityCountryId = '';
+    const seenTeams = new Set();
+    item.memberships = item.memberships.filter(membership => teamIds.has(membership.teamId) && !seenTeams.has(membership.teamId) && seenTeams.add(membership.teamId));
+  });
+  catalog.coaches.forEach(item => {
+    if (!countryIds.has(item.nationalityCountryId)) item.nationalityCountryId = '';
+    item.teamIds = item.teamIds.filter(id => teamIds.has(id));
+  });
+  const membershipRoster = new Map();
+  catalog.players.forEach(player => player.memberships.forEach(link => {
+    if (!membershipRoster.has(link.teamId)) membershipRoster.set(link.teamId, []);
+    membershipRoster.get(link.teamId).push(player.id);
+  }));
+  catalog.teams.forEach(item => {
+    if (!countryIds.has(item.countryId)) item.countryId = '';
+    const federation = catalog.federations.find(value => value.id === item.federationId);
+    if (!federation || (item.countryId && federation.countryId !== item.countryId)) item.federationId = '';
+    item.playerIds = item.playerIds.filter(id => playerIds.has(id));
+    const rosterIds = new Set([...item.playerIds, ...(membershipRoster.get(item.id) || [])]);
+    item.defaultStarterIds = item.defaultStarterIds.filter(id => rosterIds.has(id)).slice(0, 11);
+    item.coachIds = item.coachIds.filter(id => coachIds.has(id));
+  });
+  catalog.competitions.forEach(item => {
+    const organizerExists = item.organizerType === 'federation' ? federationIds.has(item.organizerId) : organizationIds.has(item.organizerId);
+    if (!organizerExists) item.organizerId = '';
+    const accepts = team => team && (item.participantType === 'both' || team.type === item.participantType);
+    item.participantIds = item.participantIds.filter(id => accepts(teamById.get(id)));
+    const participantIds = new Set(item.participantIds);
+    item.guestIds = item.guestIds.filter(id => accepts(teamById.get(id)) && !participantIds.has(id));
+  });
+  return catalog;
+}
+
+function defaultFlashscore() {
+  return {
+    enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link da partida',
+    urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
+    penaltyShootoutDetected: false, penaltyScoreHome: 0, penaltyScoreAway: 0,
+    sync: { teams: true, abbreviations: false, crests: true, competition: false, score: true, redCards: true, clock: true, period: true }
+  };
+}
+
+function defaultRemote() {
+  return { enabled: false, name: 'Placar Studio Live', devices: [] };
+}
+
+function defaultWindowsFeeder() {
+  return { enabled: false, autoStart: true, maxConcurrent: 6 };
+}
+
+function newGame(id, name, source = {}) {
+  return {
+    id,
+    name,
+    match: deepMerge(defaultMatch(), clone(source.match || {})),
+    teams: deepMerge(defaultTeams(), clone(source.teams || {})),
+    penalties: deepMerge(defaultPenalties(), clone(source.penalties || {})),
+    lineups: normalizeLineups(source.lineups),
+    flashscore: deepMerge(defaultFlashscore(), clone(source.flashscore || {}))
+  };
+}
+
+function defaultVisualModule(template = 'standard', source = {}) {
+  const appearance = {
+    brightness: 1.15, contrast: 1.05, saturation: 1.05, animationSpeed: 1,
+    fontFamily: 'Anton', fontSharpness: 'smooth', competitionFontSize: 40,
+    teamFontSize: 174, scoreFontSize: 174, clockFontSize: 86
+  };
+  const defaults = template === 'simplified'
+    ? { ...appearance, enabled: true, template, gameId: 'game_1', x: 1072, y: 183, scale: 1, width: 1040, penaltyX: 960, penaltyY: 262, penaltyScale: 1 }
+    : { ...appearance, enabled: true, template, gameId: 'game_1', x: 960, y: 36, scale: .55, width: 1460, penaltyX: 960, penaltyY: 262, penaltyScale: 1 };
+  return deepMerge(defaults, clone(source || {}));
+}
+
+function defaultLineupModule(source = {}) {
+  return deepMerge({
+    enabled: false, gameId: 'game_1', mode: 'home', x: 960, y: 58, scale: .9,
+    presentation: 'board', playId: 0, showBench: true, showCoach: true
+  }, clone(source || {}));
+}
+
+function defaultBackgroundModule(source = {}) {
+  const defaults = {
+    enabled: false,
+    gameId: 'game_1',
+    followScoreboardGame: true,
+    image: 'assets/background-default.png',
+    imageFit: 'cover',
+    brightness: 1,
+    showBars: true,
+    useTeamColors: true,
+    homeColor: '#ef0800',
+    awayColor: '#2000c7',
+    barTextColor: '#ffffff',
+    barHeight: 60,
+    barTextSize: 46,
+    barGap: 58,
+    showChat: true,
+    chatUrl: defaultChatUrl,
+    chatX: 1146,
+    chatY: 504,
+    chatWidth: 746,
+    chatHeight: 480,
+    chatScale: 1,
+    chatOpacity: 1,
+    chatTitle: 'CHAT',
+    showChatTitle: true,
+    chatFrameColor: '#000000',
+    chatSurfaceColor: '#ffffff',
+    chatTextColor: '#ffffff',
+    chatRadius: 17,
+    chatPadding: 18
+  };
+  const value = deepMerge(defaults, clone(source || {}));
+  const bounded = (number, minimum, maximum, fallback) => {
+    const parsed = Number(number);
+    return Number.isFinite(parsed) ? Math.min(maximum, Math.max(minimum, parsed)) : fallback;
+  };
+  const color = (candidate, fallback) => /^#[0-9a-f]{6}$/i.test(candidate) ? candidate : fallback;
+  value.enabled = value.enabled === true;
+  value.followScoreboardGame = value.followScoreboardGame !== false;
+  value.image = cleanImage(value.image) || defaults.image;
+  value.imageFit = ['cover', 'contain', 'stretch'].includes(value.imageFit) ? value.imageFit : defaults.imageFit;
+  value.brightness = bounded(value.brightness, .25, 2, defaults.brightness);
+  value.showBars = value.showBars !== false;
+  value.useTeamColors = value.useTeamColors !== false;
+  value.homeColor = color(value.homeColor, defaults.homeColor);
+  value.awayColor = color(value.awayColor, defaults.awayColor);
+  value.barTextColor = color(value.barTextColor, defaults.barTextColor);
+  value.barHeight = bounded(value.barHeight, 32, 180, defaults.barHeight);
+  value.barTextSize = bounded(value.barTextSize, 18, 96, defaults.barTextSize);
+  value.barGap = bounded(value.barGap, 10, 180, defaults.barGap);
+  value.showChat = value.showChat !== false;
+  value.chatUrl = cleanText(value.chatUrl, 4000) || defaults.chatUrl;
+  value.chatX = bounded(value.chatX, -1920, 3840, defaults.chatX);
+  value.chatY = bounded(value.chatY, -1080, 2160, defaults.chatY);
+  value.chatWidth = bounded(value.chatWidth, 240, 1920, defaults.chatWidth);
+  value.chatHeight = bounded(value.chatHeight, 160, 1080, defaults.chatHeight);
+  value.chatScale = bounded(value.chatScale, .5, 2, defaults.chatScale);
+  value.chatOpacity = bounded(value.chatOpacity, .1, 1, defaults.chatOpacity);
+  value.chatTitle = cleanText(value.chatTitle, 40) || defaults.chatTitle;
+  value.showChatTitle = value.showChatTitle !== false;
+  value.chatFrameColor = color(value.chatFrameColor, defaults.chatFrameColor);
+  value.chatSurfaceColor = color(value.chatSurfaceColor, defaults.chatSurfaceColor);
+  value.chatTextColor = color(value.chatTextColor, defaults.chatTextColor);
+  value.chatRadius = bounded(value.chatRadius, 0, 80, defaults.chatRadius);
+  value.chatPadding = bounded(value.chatPadding, 0, 50, defaults.chatPadding);
+  return value;
+}
+
+function gameItems(value = state) {
+  return value && value.games && Array.isArray(value.games.items) ? value.games.items : [];
+}
+
+function primaryGame(value = state) {
+  return gameItems(value)[0] || null;
+}
+
+function syncLegacyPrimary(value = state) {
+  const game = primaryGame(value);
+  if (!game) return;
+  value.match = game.match;
+  value.teams = game.teams;
+  value.penalties = game.penalties;
+  value.lineups = game.lineups;
+  value.flashscore = game.flashscore;
+}
+
+function migrateState(value) {
+  if (!safeObject(value)) return false;
+  let changed = false;
+  if (Number(value.version) < 2) {
+    if (value.visual && Number(value.visual.scale) === 0.35) value.visual.scale = 0.55;
+    value.version = 2;
+    changed = true;
+  }
+  if (!safeObject(value.visual)) value.visual = {};
+  if (!['normal', 'smooth', 'strong'].includes(value.visual.fontSharpness)) {
+    value.visual.fontSharpness = 'smooth';
+    changed = true;
+  }
+  if (Number(value.version) < 3) {
+    value.version = 3;
+    changed = true;
+  }
+  if (!safeObject(value.flashscore)) {
+    value.flashscore = {};
+    changed = true;
+  }
+  if (!safeObject(value.flashscore.sync)) {
+    value.flashscore.sync = {};
+    changed = true;
+  }
+  if (typeof value.flashscore.sync.redCards !== 'boolean') {
+    value.flashscore.sync.redCards = true;
+    changed = true;
+  }
+  if (Number(value.version) < 4) {
+    value.version = 4;
+    changed = true;
+  }
+  const legacy = { match: value.match, teams: value.teams, penalties: value.penalties, lineups: value.lineups, flashscore: value.flashscore };
+  if (!safeObject(value.games)) {
+    value.games = { activeId: 'game_1', items: [] };
+    changed = true;
+  }
+  if (!Array.isArray(value.games.items)) {
+    value.games.items = [];
+    changed = true;
+  }
+  const sourceGames = value.games.items.filter(safeObject);
+  if (!sourceGames.length) {
+    sourceGames.push(
+      { id: 'game_1', name: 'Jogo 1', ...legacy },
+      { id: 'game_2', name: 'Jogo 2' },
+      { id: 'game_3', name: 'Jogo 3' }
+    );
+    changed = true;
+  }
+  const usedGameIds = new Set();
+  const normalizedGames = sourceGames.slice(0, 64).map((existing, index) => {
+    let id = cleanText(existing.id, 50).toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+    if (!id || usedGameIds.has(id)) id = `game_${index + 1}_${crypto.randomBytes(3).toString('hex')}`;
+    usedGameIds.add(id);
+    const normalized = newGame(id, cleanText(existing.name, 60) || `Jogo ${index + 1}`, existing);
+    normalized.match.clock.displayMode = normalizeClockDisplayMode(normalized.match.clock);
+    normalized.flashscore.urlRevision = Math.max(0, Math.floor(Number(normalized.flashscore.urlRevision) || 0));
+    normalized.flashscore.urlUpdatedAt = Math.max(0, Math.floor(Number(normalized.flashscore.urlUpdatedAt) || 0));
+    normalized.flashscore.urlUpdatedBy = cleanText(normalized.flashscore.urlUpdatedBy, 120);
+    normalized.flashscore.feederMode = ['auto', 'windows', 'device', 'off'].includes(normalized.flashscore.feederMode)
+      ? normalized.flashscore.feederMode : 'auto';
+    normalized.flashscore.feederDeviceId = cleanText(normalized.flashscore.feederDeviceId, 120);
+    return normalized;
+  });
+  if (JSON.stringify(value.games.items) !== JSON.stringify(normalizedGames)) changed = true;
+  value.games.items = normalizedGames;
+  if (!normalizedGames.some(game => game.id === value.games.activeId)) {
+    value.games.activeId = normalizedGames[0].id;
+    changed = true;
+  }
+
+  if (!safeObject(value.visuals)) {
+    const legacyVisual = safeObject(value.visual) ? value.visual : {};
+    value.visuals = {
+      activeId: 'visual_1',
+      items: [
+        { id: 'visual_1', name: 'Visual 1', modules: { scoreboard: defaultVisualModule('standard', legacyVisual), background: defaultBackgroundModule() } },
+        { id: 'visual_2', name: 'Visual 2', modules: { scoreboard: defaultVisualModule('simplified'), background: defaultBackgroundModule() } }
+      ]
+    };
+    changed = true;
+  }
+  if (!Array.isArray(value.visuals.items) || !value.visuals.items.length) {
+    value.visuals.items = [{ id: 'visual_1', name: 'Visual 1', modules: { scoreboard: defaultVisualModule('standard', value.visual || {}), background: defaultBackgroundModule() } }];
+    changed = true;
+  }
+  value.visuals.items = value.visuals.items.filter(safeObject).map((visual, index) => {
+    const id = cleanText(visual.id, 50) || `visual_${index + 1}`;
+    let name = cleanText(visual.name, 60) || `Visual ${index + 1}`;
+    if (name === 'Visual 1 — Padrão') name = 'Visual 1';
+    if (name === 'Visual 2 — Simplificado') name = 'Visual 2';
+    const modules = safeObject(visual.modules) ? visual.modules : {};
+    const scoreboard = safeObject(modules.scoreboard) ? modules.scoreboard : {};
+    const template = scoreboard.template === 'simplified' ? 'simplified' : 'standard';
+    const normalizedScoreboard = defaultVisualModule(template, scoreboard);
+    if (!normalizedGames.some(game => game.id === normalizedScoreboard.gameId)) normalizedScoreboard.gameId = normalizedGames[0].id;
+    const normalizedLineup = defaultLineupModule(safeObject(modules.lineup) ? modules.lineup : {});
+    normalizedLineup.enabled = normalizedLineup.enabled === true;
+    normalizedLineup.mode = ['home', 'away', 'both'].includes(normalizedLineup.mode) ? normalizedLineup.mode : 'home';
+    normalizedLineup.presentation = ['sequence', 'board', 'starters', 'bench'].includes(normalizedLineup.presentation)
+      ? normalizedLineup.presentation : 'board';
+    normalizedLineup.playId = Math.max(0, Math.floor(Number(normalizedLineup.playId) || 0));
+    normalizedLineup.showBench = normalizedLineup.showBench !== false;
+    normalizedLineup.showCoach = normalizedLineup.showCoach !== false;
+    if (!normalizedGames.some(game => game.id === normalizedLineup.gameId)) normalizedLineup.gameId = normalizedGames[0].id;
+    const normalizedBackground = defaultBackgroundModule(safeObject(modules.background) ? modules.background : {});
+    if (!normalizedGames.some(game => game.id === normalizedBackground.gameId)) normalizedBackground.gameId = normalizedGames[0].id;
+    return { ...visual, id, name, modules: { ...modules, scoreboard: normalizedScoreboard, lineup: normalizedLineup, background: normalizedBackground } };
+  });
+  if (!value.visuals.items.some(visual => visual.id === value.visuals.activeId)) {
+    value.visuals.activeId = value.visuals.items[0].id;
+    changed = true;
+  }
+  if (!safeObject(value.visual)) value.visual = {};
+  if (typeof value.visual.scoreboardVisible !== 'boolean') value.visual.scoreboardVisible = true;
+  if (!safeObject(value.remote)) {
+    value.remote = defaultRemote();
+    changed = true;
+  }
+  const normalizedRemote = deepMerge(defaultRemote(), clone(value.remote));
+  normalizedRemote.enabled = normalizedRemote.enabled === true;
+  normalizedRemote.name = cleanText(normalizedRemote.name, 80) || 'Placar Studio Live';
+  normalizedRemote.devices = Array.isArray(normalizedRemote.devices)
+    ? normalizedRemote.devices.filter(safeObject).map(device => ({
+      id: cleanText(device.id, 120),
+      name: cleanText(device.name, 80) || 'Dispositivo remoto',
+      platform: cleanText(device.platform, 40) || 'Desconhecido',
+      tokenHash: cleanText(device.tokenHash, 128),
+      approvedAt: Math.max(0, Number(device.approvedAt) || 0)
+    })).filter(device => device.id && /^[a-f0-9]{64}$/i.test(device.tokenHash))
+    : [];
+  if (JSON.stringify(value.remote) !== JSON.stringify(normalizedRemote)) changed = true;
+  value.remote = normalizedRemote;
+  const normalizedWindowsFeeder = deepMerge(defaultWindowsFeeder(), clone(value.windowsFeeder || {}));
+  normalizedWindowsFeeder.enabled = normalizedWindowsFeeder.enabled === true;
+  normalizedWindowsFeeder.autoStart = normalizedWindowsFeeder.autoStart !== false;
+  normalizedWindowsFeeder.maxConcurrent = Math.max(1, Math.min(24, Math.floor(Number(normalizedWindowsFeeder.maxConcurrent) || 6)));
+  if (JSON.stringify(value.windowsFeeder || {}) !== JSON.stringify(normalizedWindowsFeeder)) changed = true;
+  value.windowsFeeder = normalizedWindowsFeeder;
+  const normalizedCatalog = normalizeCatalog(value.catalog);
+  if (JSON.stringify(value.catalog || {}) !== JSON.stringify(normalizedCatalog)) changed = true;
+  value.catalog = normalizedCatalog;
+  if (Number(value.version) < 15) changed = true;
+  value.version = 15;
+  syncLegacyPrimary(value);
+  return changed;
+}
+
+if (migrateState(state)) atomicWrite();
+
+function headers(extra = {}) {
+  return {
+    'Cache-Control': 'no-store, max-age=0',
+    ...extra
+  };
+}
+
+const localHosts = new Set(['127.0.0.1', 'localhost', '[::1]'].flatMap(host => port === 80 ? [host, `${host}:80`] : [`${host}:${port}`]));
+const localOrigins = new Set([...localHosts].map(host => `http://${host}`));
+const extensionPaths = new Set(['/api/flashscore', '/api/games']);
+
+function allowCors(res, origin) {
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  if (origin !== '*') res.setHeader('Vary', 'Origin');
+}
+
+// Pedidos locais só são aceitos com Host local (bloqueia DNS rebinding) e sem Origin de outro site.
+// A extensão do navegador pode usar apenas as rotas de alimentação.
+function localAccess(req, pathname) {
+  if (!localHosts.has(String(req.headers.host || '').toLowerCase())) return null;
+  const origin = String(req.headers.origin || '').toLowerCase();
+  if (!origin || localOrigins.has(origin)) return { cors: '' };
+  if (extensionPaths.has(pathname) && /^(chrome-)?extension:\/\/[a-p]{32}$/.test(origin)) return { cors: origin };
+  return null;
+}
+
+function send(res, status, body = '', type = 'text/plain; charset=utf-8') {
+  res.writeHead(status, headers({ 'Content-Type': type }));
+  res.end(body);
+}
+
+function sendJson(res, status, value) {
+  send(res, status, JSON.stringify(value), 'application/json; charset=utf-8');
+}
+
+function readBody(req, limit = 20 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error('A requisição ultrapassou o limite permitido.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function safeObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function deepMerge(target, patch) {
+  if (!safeObject(patch)) return target;
+  for (const [key, value] of Object.entries(patch)) {
+    if (key === '__proto__' || key === 'prototype' || key === 'constructor' || key === 'revision') continue;
+    if (safeObject(value)) {
+      if (!safeObject(target[key])) target[key] = {};
+      deepMerge(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+  return target;
+}
+
+function commit() {
+  syncLegacyPrimary(state);
+  state.revision = Math.max(0, Number(state.revision) || 0) + 1;
+  atomicWrite();
+}
+
+function finiteNumber(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function cleanText(value, maximum = 120) {
+  return String(value || '').replace(/\s+/g, ' ').trim().slice(0, maximum);
+}
+
+function clientAddress(req) {
+  return String(req.socket && req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+}
+
+function isLoopback(req) {
+  const address = clientAddress(req);
+  return address === '::1' || address === '127.0.0.1' || address.startsWith('127.');
+}
+
+function networkAddresses() {
+  const addresses = [];
+  let interfaces = {};
+  try { interfaces = os.networkInterfaces(); } catch { return []; }
+  for (const entries of Object.values(interfaces)) {
+    for (const entry of entries || []) {
+      if (!entry || entry.internal || entry.family !== 'IPv4') continue;
+      if (!addresses.includes(entry.address)) addresses.push(entry.address);
+    }
+  }
+  return addresses.map(address => ({ address, url: `http://${address}:${port}` }));
+}
+
+function tokenHash(token) {
+  return crypto.createHash('sha256').update(String(token || '')).digest('hex');
+}
+
+function tokenMatches(expected, actual) {
+  try {
+    const left = Buffer.from(String(expected || ''), 'hex');
+    const right = Buffer.from(tokenHash(actual), 'hex');
+    return left.length === 32 && right.length === 32 && crypto.timingSafeEqual(left, right);
+  } catch {
+    return false;
+  }
+}
+
+function authenticatedDevice(req) {
+  if (!state.remote || !state.remote.enabled) return null;
+  const match = String(req.headers.authorization || '').match(/^Bearer\s+([^\s]+)$/i);
+  if (!match) return null;
+  return (state.remote.devices || []).find(device => tokenMatches(device.tokenHash, match[1])) || null;
+}
+
+function touchDevice(device, req, details = {}) {
+  if (!device) return;
+  deviceActivity.set(device.id, {
+    lastSeen: Date.now(),
+    address: clientAddress(req),
+    gameId: cleanText(details.gameId, 40),
+    status: cleanText(details.status, 100)
+  });
+}
+
+function prunePairings() {
+  const now = Date.now();
+  for (const [id, pairing] of pendingPairings) {
+    if (!pairing || Number(pairing.expiresAt) <= now) pendingPairings.delete(id);
+  }
+}
+
+function remoteDevicesSnapshot() {
+  prunePairings();
+  const now = Date.now();
+  return {
+    enabled: Boolean(state.remote && state.remote.enabled),
+    name: cleanText(state.remote && state.remote.name, 80) || 'Placar Studio Live',
+    port,
+    discoveryPort,
+    addresses: networkAddresses(),
+    pending: [...pendingPairings.values()]
+      .filter(pairing => pairing.status === 'pending')
+      .map(pairing => ({
+        pairingId: pairing.pairingId,
+        deviceId: pairing.deviceId,
+        name: pairing.name,
+        platform: pairing.platform,
+        requestedAt: pairing.requestedAt,
+        address: pairing.address
+      })),
+    approved: (state.remote && state.remote.devices || []).map(device => {
+      const activity = deviceActivity.get(device.id) || {};
+      const age = activity.lastSeen ? now - activity.lastSeen : Infinity;
+      return {
+        id: device.id,
+        name: device.name,
+        platform: device.platform,
+        approvedAt: device.approvedAt,
+        lastSeen: activity.lastSeen || 0,
+        address: activity.address || '',
+        gameId: activity.gameId || '',
+        status: age < 15000 ? 'connected' : age < 60000 ? 'stale' : 'offline'
+      };
+    })
+  };
+}
+
+function remotePublicPath(pathname) {
+  return ['/api/remote/request', '/api/remote/status', '/api/remote/heartbeat', '/api/remote/link', '/api/remote/flashscore'].includes(pathname);
+}
+
+function feederSource(type, id = '') {
+  const normalizedType = ['windows', 'device', 'browser'].includes(type) ? type : 'browser';
+  const normalizedId = cleanText(id, 120) || (normalizedType === 'windows' ? 'windows' : 'local');
+  return { type: normalizedType, id: normalizedId, key: `${normalizedType}:${normalizedId}` };
+}
+
+function feederModeAllows(game, source) {
+  const config = game && game.flashscore || {};
+  if (config.feederMode === 'off') return false;
+  if (config.feederMode === 'windows') return source.type === 'windows';
+  if (config.feederMode === 'device') return source.type === 'device' && source.id === config.feederDeviceId;
+  return true;
+}
+
+function claimFeeder(game, source, claim = true) {
+  if (!game || !feederModeAllows(game, source)) return false;
+  if (game.flashscore.feederMode !== 'auto') return true;
+  const now = Date.now();
+  const lease = feederLeases.get(game.id);
+  if (lease && lease.key !== source.key && now - lease.lastSeen < 15000) return false;
+  if (claim) feederLeases.set(game.id, { key: source.key, type: source.type, id: source.id, lastSeen: now });
+  return true;
+}
+
+function releaseInvalidLeases() {
+  const ids = new Set(gameItems().map(game => game.id));
+  for (const [gameId, lease] of feederLeases) {
+    if (!ids.has(gameId) || Date.now() - lease.lastSeen >= 15000) feederLeases.delete(gameId);
+  }
+}
+
+function gameDirectory() {
+  return gameItems().map(game => ({ id: game.id, name: game.name }));
+}
+
+function assignmentFor(gameId, source, claim = true) {
+  const game = gameItems().find(item => item.id === cleanText(gameId, 50)) || primaryGame();
+  if (!game) return null;
+  const active = claimFeeder(game, source, claim);
+  const config = game.flashscore || {};
+  return {
+    gameId: game.id,
+    name: game.name,
+    url: cleanText(config.url, 2000),
+    urlRevision: Math.max(0, Number(config.urlRevision) || 0),
+    urlUpdatedAt: Math.max(0, Number(config.urlUpdatedAt) || 0),
+    urlUpdatedBy: cleanText(config.urlUpdatedBy, 120),
+    feederMode: config.feederMode || 'auto',
+    feederDeviceId: cleanText(config.feederDeviceId, 120),
+    active
+  };
+}
+
+function updateGameUrl(game, nextUrl, updatedBy) {
+  if (!game) return false;
+  const cleanUrl = cleanText(nextUrl, 2000);
+  if (cleanUrl && !flashscoreIdentity(cleanUrl)) throw new Error('Use um link válido de partida do Flashscore.');
+  const previousUrl = cleanText(game.flashscore && game.flashscore.url, 2000);
+  if (previousUrl === cleanUrl) return false;
+  game.flashscore.url = cleanUrl;
+  game.flashscore.urlRevision = Math.max(0, Number(game.flashscore.urlRevision) || 0) + 1;
+  game.flashscore.urlUpdatedAt = Date.now();
+  game.flashscore.urlUpdatedBy = cleanText(updatedBy, 120);
+  feederLeases.delete(game.id);
+  resetFlashscoreMatch(game, flashscoreIdentity(cleanUrl) ? 'Aguardando a página selecionada' : 'Selecione o link da partida');
+  return true;
+}
+
+function windowsFeederSnapshot() {
+  releaseInvalidLeases();
+  const now = Date.now();
+  const games = gameItems().map(game => {
+    const report = windowsFeederReports.get(game.id) || {};
+    const lease = feederLeases.get(game.id);
+    return {
+      gameId: game.id,
+      name: game.name,
+      configured: ['auto', 'windows'].includes(game.flashscore.feederMode) && Boolean(flashscoreIdentity(game.flashscore.url)),
+      status: now - Number(report.updatedAt || 0) < 15000 ? cleanText(report.status, 80) || 'running' : 'offline',
+      page: cleanText(report.page, 2000),
+      message: cleanText(report.message, 160),
+      updatedAt: Math.max(0, Number(report.updatedAt) || 0),
+      ownsLease: Boolean(lease && lease.type === 'windows')
+    };
+  });
+  return {
+    supported: process.platform === 'win32',
+    enabled: Boolean(state.windowsFeeder && state.windowsFeeder.enabled),
+    running: Boolean(windowsFeederProcess && windowsFeederProcess.exitCode === null),
+    maxConcurrent: state.windowsFeeder && state.windowsFeeder.maxConcurrent || 6,
+    games
+  };
+}
+
+function abbreviation(name, fallback) {
+  const clean = cleanText(name).replace(/\s*\([^)]*\)\s*$/, '').trim();
+  if (!clean) return fallback;
+  const words = clean.split(/\s+/).filter(word => !/^(de|da|do|dos|das|e)$/i.test(word));
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return words.slice(0, 4).map(word => word[0]).join('').toUpperCase();
+}
+
+function normalizePeriod(value, clockSeconds = null) {
+  const raw = cleanText(value, 80);
+  const normalized = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/apos.*penalt|after.*penalt/.test(normalized)) return 'FINISHED';
+  if (/penalt/.test(normalized)) return 'PENALTIES';
+  if (/intervalo.*prorrog|intervalo.*extra/.test(normalized)) return 'EXTRA_INTERVAL';
+  if (/(2|segundo).*(prorrog|extra)/.test(normalized)) return 'EXTRA_SECOND';
+  if (/(1|primeiro).*(prorrog|extra)/.test(normalized)) return 'EXTRA_FIRST';
+  if (/intervalo|half.?time/.test(normalized) && Number.isFinite(clockSeconds) && clockSeconds >= 105 * 60) return 'EXTRA_INTERVAL';
+  if (/prorrog|extra.?time/.test(normalized)) {
+    return Number.isFinite(clockSeconds) && clockSeconds >= 105 * 60 ? 'EXTRA_SECOND' : 'EXTRA_FIRST';
+  }
+  if (/intervalo|half.?time/.test(normalized)) return 'HALF_TIME';
+  if (/(2|segundo).*tempo|second half/.test(normalized)) return 'SECOND_HALF';
+  if (/(1|primeiro).*tempo|first half/.test(normalized)) return 'FIRST_HALF';
+  if (/encerr|finaliz|fim de jogo|finished/.test(normalized)) return 'FINISHED';
+  if (/aquec|warm/.test(normalized)) return 'WARMUP';
+  if (/agend|nao inici|pre.?jogo|scheduled/.test(normalized)) return 'PRE_GAME';
+  return '';
+}
+
+function parseClockReading(value, precisionHint = '') {
+  const raw = cleanText(value, 30);
+  const withSeconds = raw.match(/^(\d{1,3}):([0-5]\d)$/);
+  if (withSeconds) {
+    return {
+      seconds: Math.max(0, Number(withSeconds[1]) * 60 + Number(withSeconds[2])),
+      precision: 'seconds'
+    };
+  }
+  const minutesOnly = raw.match(/^(\d{1,3})\s*(?:['’′]|min(?:uto)?s?\.?)?$/i);
+  if (!minutesOnly || (precisionHint && precisionHint !== 'minutes')) return null;
+  return { seconds: Math.max(0, Number(minutesOnly[1]) * 60), precision: 'minutes' };
+}
+
+function parseClock(value) {
+  const reading = parseClockReading(value);
+  return reading ? reading.seconds : null;
+}
+
+function penaltyShootoutState(payload) {
+  if (!safeObject(payload)) return null;
+  const hasHome = payload.penaltyScoreHome !== null && payload.penaltyScoreHome !== undefined && payload.penaltyScoreHome !== '';
+  const hasAway = payload.penaltyScoreAway !== null && payload.penaltyScoreAway !== undefined && payload.penaltyScoreAway !== '';
+  const detected = payload.penaltyShootoutDetected === true || hasHome || hasAway;
+  if (!detected) return null;
+  const home = Math.max(0, Math.floor(hasHome && finiteNumber(payload.penaltyScoreHome) !== null ? Number(payload.penaltyScoreHome) : 0));
+  const away = Math.max(0, Math.floor(hasAway && finiteNumber(payload.penaltyScoreAway) !== null ? Number(payload.penaltyScoreAway) : 0));
+  return {
+    detected: true,
+    home,
+    away,
+    active: payload.penaltyShootoutActive === true || home + away > 0,
+    finished: payload.penaltyShootoutFinished === true
+  };
+}
+
+function flashscoreIdentity(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    if (!/(^|\.)flashscore\.com\.br$/i.test(url.hostname)) return null;
+    const pathname = url.pathname.replace(/\/+$/, '').toLowerCase();
+    if (!pathname.startsWith('/jogo/')) return null;
+    return {
+      mid: cleanText(url.searchParams.get('mid'), 80).toLowerCase(),
+      pathname
+    };
+  } catch {
+    return null;
+  }
+}
+
+function normalizeFlashscoreTeamUrl(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    if (url.protocol !== 'https:' || !/(^|\.)flashscore\.com\.br$/i.test(url.hostname)) return '';
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (parts.length < 3 || parts[0].toLowerCase() !== 'equipe' || !/^[a-z0-9-]+$/i.test(parts[1]) || !/^[a-z0-9]+$/i.test(parts[2])) return '';
+    url.hostname = 'www.flashscore.com.br';
+    url.search = '';
+    url.hash = '';
+    url.pathname = `/${parts.slice(0, 3).join('/')}/elenco/`;
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
+function sanitizeTeamImport(source, sourceUrl) {
+  if (!safeObject(source) || source.ready !== true) throw new Error('O leitor não encontrou um elenco válido nessa página.');
+  const playerMap = new Map();
+  const importedAt = Date.now();
+  for (const item of (Array.isArray(source.players) ? source.players : []).slice(0, 120)) {
+    if (!safeObject(item)) continue;
+    const externalId = cleanText(item.externalId, 100);
+    const name = cleanText(item.name, 100);
+    const position = normalizePlayerPosition(item.position);
+    if (!externalId || !name || !position) continue;
+    const player = {
+      sourceProvider: 'flashscore', sourceUrl: cleanText(item.sourceUrl, 2000), externalId, importedAt,
+      name, number: cleanText(item.number, 4), position, photo: cleanImage(item.photo)
+    };
+    const key = externalId.toLowerCase();
+    const previous = playerMap.get(key);
+    if (!previous || (!previous.number && player.number) || (!previous.photo && player.photo)) playerMap.set(key, { ...previous, ...player });
+  }
+  const coachSource = safeObject(source.coach) ? source.coach : null;
+  const coachName = cleanText(coachSource && coachSource.name, 100);
+  const coach = coachName ? {
+    sourceProvider: 'flashscore', sourceUrl: cleanText(coachSource.sourceUrl, 2000),
+    externalId: cleanText(coachSource.externalId, 100), importedAt,
+    name: coachName, photo: cleanImage(coachSource.photo)
+  } : null;
+  const name = cleanText(source.name, 120);
+  const externalId = cleanText(source.externalId, 100);
+  const players = [...playerMap.values()];
+  if (!name || !externalId || !players.length) throw new Error('O nome, a identificação ou os jogadores ainda não apareceram na página.');
+  return {
+    ready: true, sourceProvider: 'flashscore', sourceUrl, externalId, importedAt,
+    name, country: cleanText(source.country, 100), crest: cleanImage(source.crest), players, coach
+  };
+}
+
+function runTeamImporter(sourceUrl) {
+  return new Promise((resolve, reject) => {
+    const script = path.join(root, 'windows-feeder', 'team-importer.js');
+    if (!fs.existsSync(script)) return reject(new Error('O leitor de times não foi encontrado na instalação.'));
+    const child = spawn(process.execPath, [script, sourceUrl], {
+      cwd: root,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, NO_WINDOWS_FEEDER: '1' }
+    });
+    let output = '';
+    let errorOutput = '';
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error); else resolve(value);
+    };
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch {}
+      finish(new Error('A leitura excedeu o tempo máximo. O Flashscore pode não ter terminado de carregar a aba Total.'));
+    }, 65000);
+    child.stdout.on('data', chunk => {
+      output += chunk.toString('utf8');
+      if (output.length > 6 * 1024 * 1024) {
+        try { child.kill(); } catch {}
+        finish(new Error('A página retornou dados demais para a importação.'));
+      }
+    });
+    child.stderr.on('data', chunk => { errorOutput = `${errorOutput}${chunk.toString('utf8')}`.slice(-3000); });
+    child.once('error', error => finish(error));
+    child.once('exit', code => {
+      if (settled) return;
+      if (code !== 0) return finish(new Error(cleanText(errorOutput, 600) || 'Não foi possível ler a página do time.'));
+      try { finish(null, JSON.parse(output)); }
+      catch { finish(new Error('O leitor recebeu uma resposta inválida do navegador.')); }
+    });
+  });
+}
+
+function sameFlashscoreMatch(first, second) {
+  const left = flashscoreIdentity(first);
+  const right = flashscoreIdentity(second);
+  if (!left || !right) return false;
+  if (left.mid && right.mid) return left.mid === right.mid;
+  return Boolean(left.pathname && left.pathname === right.pathname);
+}
+
+function applyAutomaticLineupTeam(target, source) {
+  if (!safeObject(target) || !safeObject(source)) return false;
+  let changed = false;
+  const formation = cleanText(source.formation, 20);
+  const coach = cleanText(source.coach, 100);
+  if (formation) {
+    target.formation = formation;
+    changed = true;
+  }
+  if (coach) {
+    target.coach = coach;
+    changed = true;
+  }
+  const starters = Array.isArray(source.starters)
+    ? source.starters.slice(0, 11).map((player, index) => normalizeLineupPlayer(player, defaultLineupStarters()[index])).filter(player => player.name)
+    : [];
+  if (starters.length >= 7) {
+    const defaults = defaultLineupStarters();
+    target.starters = defaults.map((fallback, index) => normalizeLineupPlayer(starters[index], fallback));
+    changed = true;
+  }
+  const bench = Array.isArray(source.bench)
+    ? source.bench.slice(0, 24).map(player => normalizeLineupPlayer(player)).filter(player => player.name)
+    : [];
+  if (bench.length) {
+    target.bench = bench;
+    changed = true;
+  }
+  return changed;
+}
+
+function applyAutomaticLineups(game, source) {
+  if (!game || !safeObject(source) || !game.lineups || game.lineups.sourceMode !== 'flashscore' || game.lineups.sync === false) return false;
+  const homeChanged = applyAutomaticLineupTeam(game.lineups.home, source.home);
+  const awayChanged = applyAutomaticLineupTeam(game.lineups.away, source.away);
+  if (!homeChanged && !awayChanged) return false;
+  game.lineups.lastUpdate = Date.now();
+  const homeCount = game.lineups.home.starters.filter(player => player.name).length;
+  const awayCount = game.lineups.away.starters.filter(player => player.name).length;
+  game.lineups.lastStatus = `Escalações atualizadas · ${homeCount} casa · ${awayCount} visitante`;
+  return true;
+}
+
+function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada') {
+  if (!game || !safeObject(game.flashscore)) return;
+  const displayMode = normalizeClockDisplayMode(game.match && game.match.clock);
+  game.match.scoreHome = 0;
+  game.match.scoreAway = 0;
+  game.match.aggregateHomeBase = 0;
+  game.match.aggregateAwayBase = 0;
+  game.match.additionalTime = 0;
+  game.match.period = 'PRE_GAME';
+  game.match.clock = { seconds: 0, running: false, startedAt: null, mode: 'manual', precision: 'seconds', displayMode };
+  game.teams.home.redCards = 0;
+  game.teams.away.redCards = 0;
+  game.flashscore.lastUpdate = 0;
+  game.flashscore.lastPage = '';
+  game.flashscore.lastStatus = status;
+  game.flashscore.penaltyShootoutDetected = false;
+  game.flashscore.penaltyScoreHome = 0;
+  game.flashscore.penaltyScoreAway = 0;
+  const currentLineups = normalizeLineups(game.lineups);
+  if (currentLineups.sourceMode === 'flashscore') game.lineups = defaultLineups();
+  else game.lineups = currentLineups;
+}
+
+function applyFlashscore(payload, requestedGameId = '', source = feederSource('browser', 'local')) {
+  if (!safeObject(payload)) throw new Error('Dados do Flashscore inválidos.');
+  const incomingUrl = cleanText(payload.url, 2000);
+  const configuredGames = gameItems().filter(game => flashscoreIdentity(game.flashscore && game.flashscore.url));
+  const targetId = cleanText(requestedGameId || payload.targetGameId || payload.gameId, 40);
+  const targetedGame = targetId ? gameItems().find(item => item.id === targetId) : null;
+  const game = targetedGame || configuredGames.find(item => sameFlashscoreMatch(item.flashscore.url, incomingUrl));
+  if (!configuredGames.length) return { accepted: false, reason: 'missing_selected_match' };
+  if (targetId && !targetedGame) return { accepted: false, reason: 'invalid_game_slot' };
+  if (!game) return { accepted: false, reason: 'different_match' };
+  if (!flashscoreIdentity(game.flashscore && game.flashscore.url)) return { accepted: false, reason: 'missing_selected_match', gameId: targetId };
+  if (!sameFlashscoreMatch(game.flashscore.url, incomingUrl)) return { accepted: false, reason: 'different_match', gameId: game.id };
+  if (!claimFeeder(game, source)) return { accepted: false, reason: 'standby_feeder', gameId: game.id };
+  const { match, teams } = game;
+  const config = game.flashscore || {};
+  const sync = config.sync || {};
+
+  const changedPage = config.lastPage && !sameFlashscoreMatch(config.lastPage, incomingUrl);
+  if (changedPage) resetFlashscoreMatch(game);
+  config.lastUpdate = Date.now();
+  config.lastPage = incomingUrl;
+  config.lastStatus = cleanText(payload.status || payload.periodLabel || 'Página conectada', 100);
+  game.flashscore = config;
+
+  if (!config.enabled) return { accepted: true, applied: false, gameId: game.id };
+
+  const observedClock = parseClockReading(payload.clock, cleanText(payload.clockPrecision, 20));
+  const observedClockSeconds = observedClock ? observedClock.seconds : null;
+  const normalizedObservedPeriod = normalizePeriod(payload.period || payload.periodLabel || payload.status, observedClockSeconds);
+  const shootout = penaltyShootoutState(payload);
+  const penaltyAutomation = game.penalties || {};
+  const shootoutFinished = Boolean(shootout && (shootout.finished || normalizedObservedPeriod === 'FINISHED'));
+  let observedPeriod = normalizedObservedPeriod;
+  if (shootout) {
+    if (shootoutFinished) observedPeriod = penaltyAutomation.autoExit !== false ? 'FINISHED' : '';
+    else observedPeriod = penaltyAutomation.autoEnter !== false ? (shootout.active ? 'PENALTIES' : 'PENALTY_WAIT') : '';
+  }
+  if (shootout) {
+    config.penaltyShootoutDetected = true;
+    config.penaltyScoreHome = shootout.home;
+    config.penaltyScoreAway = shootout.away;
+    config.lastStatus = shootoutFinished
+      ? penaltyAutomation.autoExit !== false
+        ? `Encerrado após pênaltis · ${shootout.home} × ${shootout.away}`
+        : `Pênaltis encerrados · ${shootout.home} × ${shootout.away} · aguardando comando manual`
+      : shootout.active
+        ? penaltyAutomation.autoEnter !== false
+          ? `Pênaltis em andamento · ${shootout.home} × ${shootout.away}`
+          : `Pênaltis detectados · ${shootout.home} × ${shootout.away} · aguardando exibição manual`
+        : penaltyAutomation.autoEnter !== false
+          ? 'Penalidades · aguardando a primeira cobrança'
+          : 'Penalidades detectadas · aguardando exibição manual';
+  }
+  if (!observedPeriod && observedClock === null && !shootout) {
+    const displayMode = normalizeClockDisplayMode(match.clock);
+    match.period = 'PRE_GAME';
+    match.additionalTime = 0;
+    match.clock = { seconds: 0, running: false, startedAt: null, mode: 'manual', precision: 'seconds', displayMode };
+  }
+
+  if (sync.teams !== false) {
+    const homeName = cleanText(payload.homeName, 100);
+    const awayName = cleanText(payload.awayName, 100);
+    if (homeName) teams.home.name = homeName;
+    if (awayName) teams.away.name = awayName;
+    if (sync.abbreviations) {
+      if (homeName) teams.home.abbr = abbreviation(homeName, teams.home.abbr || 'CAS');
+      if (awayName) teams.away.abbr = abbreviation(awayName, teams.away.abbr || 'FOR');
+    }
+  }
+  if (sync.crests !== false) {
+    const homeCrest = cleanText(payload.homeCrest, 2000);
+    const awayCrest = cleanText(payload.awayCrest, 2000);
+    if (homeCrest) teams.home.crest = homeCrest;
+    if (awayCrest) teams.away.crest = awayCrest;
+  }
+  if (sync.competition !== false) {
+    const competition = cleanText(payload.competition, 120);
+    if (competition) match.competition = competition;
+  }
+  if (sync.score !== false) {
+    const home = finiteNumber(payload.scoreHome);
+    const away = finiteNumber(payload.scoreAway);
+    if (home !== null) match.scoreHome = Math.max(0, Math.floor(home));
+    if (away !== null) match.scoreAway = Math.max(0, Math.floor(away));
+    const aggregateHome = finiteNumber(payload.aggregateHomeBase);
+    const aggregateAway = finiteNumber(payload.aggregateAwayBase);
+    if (aggregateHome !== null && aggregateAway !== null) {
+      match.aggregateHomeBase = Math.max(0, Math.floor(aggregateHome));
+      match.aggregateAwayBase = Math.max(0, Math.floor(aggregateAway));
+    }
+  }
+  if (sync.redCards !== false) {
+    const homeRedCards = finiteNumber(payload.redCardsHome ?? payload.homeRedCards);
+    const awayRedCards = finiteNumber(payload.redCardsAway ?? payload.awayRedCards);
+    if (homeRedCards !== null && awayRedCards !== null) {
+      teams.home.redCards = Math.max(0, Math.min(9, Math.floor(homeRedCards)));
+      teams.away.redCards = Math.max(0, Math.min(9, Math.floor(awayRedCards)));
+    }
+  }
+  if (sync.clock !== false) {
+    if (observedClock !== null) {
+      const displayMode = normalizeClockDisplayMode(match.clock);
+      match.clock = {
+        seconds: observedClock.seconds,
+        running: false,
+        startedAt: null,
+        mode: 'manual',
+        precision: observedClock.precision,
+        displayMode
+      };
+    }
+    const additional = finiteNumber(payload.additionalTime);
+    if (additional !== null) match.additionalTime = Math.max(0, Math.floor(additional));
+  }
+  if (sync.period !== false) {
+    if (observedPeriod) match.period = observedPeriod;
+  }
+  applyAutomaticLineups(game, payload.lineups);
+  return { accepted: true, applied: true, gameId: game.id };
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://${req.headers.host || `127.0.0.1:${port}`}`);
+    const localRequest = isLoopback(req);
+    const publicPath = remotePublicPath(url.pathname);
+    if (publicPath) allowCors(res, '*');
+    if (req.method === 'OPTIONS') {
+      if (publicPath) return send(res, 204);
+      if (!localRequest) return send(res, 403, 'Acesso remoto não permitido.');
+      const access = localAccess(req, url.pathname);
+      if (!access || !access.cors) return send(res, 403, 'Origem da requisição não autorizada.');
+      allowCors(res, access.cors);
+      return send(res, 204);
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/remote/request') {
+      if (!state.remote || !state.remote.enabled) return sendJson(res, 403, { ok: false, message: 'Acesso remoto desativado no Placar Studio.' });
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const deviceId = cleanText(body.deviceId, 120);
+      if (!/^[a-z0-9._:-]{8,120}$/i.test(deviceId)) return sendJson(res, 400, { ok: false, message: 'Identificação do dispositivo inválida.' });
+      prunePairings();
+      for (const [id, pairing] of pendingPairings) {
+        if (pairing.deviceId === deviceId) pendingPairings.delete(id);
+      }
+      const pairingId = crypto.randomBytes(24).toString('hex');
+      pendingPairings.set(pairingId, {
+        pairingId,
+        deviceId,
+        name: cleanText(body.name, 80) || 'Dispositivo remoto',
+        platform: cleanText(body.platform, 40) || 'Desconhecido',
+        requestedAt: Date.now(),
+        expiresAt: Date.now() + 5 * 60 * 1000,
+        address: clientAddress(req),
+        status: 'pending'
+      });
+      return sendJson(res, 202, { ok: true, pairingId, status: 'pending', serverName: state.remote.name });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/remote/status') {
+      if (!state.remote || !state.remote.enabled) return sendJson(res, 403, { ok: false, status: 'disabled', message: 'Acesso remoto desativado.' });
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const pairingId = cleanText(body.pairingId, 80);
+      prunePairings();
+      const pairing = pendingPairings.get(pairingId);
+      if (!pairing) return sendJson(res, 404, { ok: false, status: 'expired', message: 'Pedido expirado. Solicite autorização novamente.' });
+      if (pairing.status === 'approved') return sendJson(res, 200, { ok: true, status: 'approved', token: pairing.token, deviceId: pairing.deviceId, serverName: state.remote.name });
+      if (pairing.status === 'rejected') return sendJson(res, 200, { ok: true, status: 'rejected', message: 'O pedido foi recusado no computador principal.' });
+      return sendJson(res, 200, { ok: true, status: 'pending', serverName: state.remote.name });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/remote/heartbeat') {
+      const device = authenticatedDevice(req);
+      if (!device) return sendJson(res, 401, { ok: false, message: 'Dispositivo não autorizado.' });
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const source = feederSource('device', device.id);
+      const assignment = assignmentFor(body.targetGameId, source, false);
+      touchDevice(device, req, { gameId: assignment && assignment.gameId, status: assignment && assignment.active ? 'Alimentador ativo' : 'Em espera' });
+      return sendJson(res, 200, { ok: true, serverName: state.remote.name, revision: state.revision, games: gameDirectory(), assignment });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/remote/link') {
+      const device = authenticatedDevice(req);
+      if (!device) return sendJson(res, 401, { ok: false, message: 'Dispositivo não autorizado.' });
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const game = gameItems().find(item => item.id === cleanText(body.targetGameId || body.gameId, 50));
+      if (!game) return sendJson(res, 404, { ok: false, message: 'Jogo não encontrado.' });
+      const changed = updateGameUrl(game, body.url, `device:${device.id}`);
+      if (changed) commit();
+      const assignment = assignmentFor(game.id, feederSource('device', device.id), false);
+      touchDevice(device, req, { gameId: game.id, status: 'Link sincronizado' });
+      return sendJson(res, 200, { ok: true, changed, revision: state.revision, games: gameDirectory(), assignment });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/remote/flashscore') {
+      const device = authenticatedDevice(req);
+      if (!device) return sendJson(res, 401, { ok: false, message: 'Dispositivo não autorizado.' });
+      const payload = JSON.parse(await readBody(req, 1024 * 1024) || '{}');
+      const targetGameId = cleanText(payload.targetGameId || payload.gameId, 40);
+      const result = applyFlashscore(payload, targetGameId, feederSource('device', device.id));
+      touchDevice(device, req, { gameId: result.gameId || targetGameId, status: result.accepted ? 'Flashscore conectado' : result.reason });
+      if (result.accepted) commit();
+      return sendJson(res, 200, { ok: true, ...result, revision: state.revision });
+    }
+
+    if (!localRequest) return send(res, 403, 'Este recurso só pode ser aberto no computador principal.');
+    const access = localAccess(req, url.pathname);
+    if (!access) return send(res, 403, 'Origem da requisição não autorizada.');
+    if (access.cors) allowCors(res, access.cors);
+
+    if (req.method === 'GET' && url.pathname === '/api/remote-panel/status') {
+      return sendJson(res, 200, { ok: true, ...remotePanelTunnel.snapshot() });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/remote-panel/start') {
+      try {
+        const tunnel = await remotePanelTunnel.start();
+        return sendJson(res, 200, { ok: true, ...tunnel });
+      } catch (error) {
+        return sendJson(res, 503, { ok: false, message: error.message, ...remotePanelTunnel.snapshot() });
+      }
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/remote-panel/stop') {
+      const response = { ok: true, active: false, phase: 'off', detail: 'Encerrando o link público…', url: '' };
+      setTimeout(() => remotePanelTunnel.stop().catch(() => {}), 100);
+      return sendJson(res, 202, response);
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/remote/devices') return sendJson(res, 200, remoteDevicesSnapshot());
+
+    if (req.method === 'POST' && url.pathname === '/api/remote/approve') {
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const pairingId = cleanText(body.pairingId, 80);
+      prunePairings();
+      const pairing = pendingPairings.get(pairingId);
+      if (!pairing || pairing.status !== 'pending') return sendJson(res, 404, { ok: false, message: 'Pedido não encontrado ou expirado.' });
+      const token = crypto.randomBytes(32).toString('base64url');
+      const devices = (state.remote.devices || []).filter(device => device.id !== pairing.deviceId);
+      devices.push({
+        id: pairing.deviceId,
+        name: pairing.name,
+        platform: pairing.platform,
+        tokenHash: tokenHash(token),
+        approvedAt: Date.now()
+      });
+      state.remote.devices = devices;
+      Object.assign(pairing, { status: 'approved', token, expiresAt: Date.now() + 2 * 60 * 1000 });
+      commit();
+      return sendJson(res, 200, { ok: true, devices: remoteDevicesSnapshot() });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/remote/reject') {
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const pairing = pendingPairings.get(cleanText(body.pairingId, 80));
+      if (!pairing || pairing.status !== 'pending') return sendJson(res, 404, { ok: false, message: 'Pedido não encontrado ou expirado.' });
+      Object.assign(pairing, { status: 'rejected', expiresAt: Date.now() + 2 * 60 * 1000 });
+      return sendJson(res, 200, { ok: true, devices: remoteDevicesSnapshot() });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/remote/revoke') {
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const deviceId = cleanText(body.deviceId, 120);
+      const before = state.remote.devices.length;
+      state.remote.devices = state.remote.devices.filter(device => device.id !== deviceId);
+      deviceActivity.delete(deviceId);
+      if (state.remote.devices.length !== before) commit();
+      return sendJson(res, 200, { ok: true, devices: remoteDevicesSnapshot() });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/games') {
+      return sendJson(res, 200, { ok: true, revision: state.revision, games: gameDirectory() });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/windows-feeder/assignments') {
+      const source = feederSource('windows', 'windows');
+      const maximum = state.windowsFeeder && state.windowsFeeder.maxConcurrent || 6;
+      const assignments = gameItems()
+        .filter(game => ['auto', 'windows'].includes(game.flashscore.feederMode) && flashscoreIdentity(game.flashscore.url))
+        .map(game => assignmentFor(game.id, source, false))
+        .filter(assignment => assignment && assignment.active)
+        .slice(0, maximum);
+      return sendJson(res, 200, { ok: true, enabled: Boolean(state.windowsFeeder && state.windowsFeeder.enabled), revision: state.revision, assignments });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/windows-feeder/report') {
+      const body = JSON.parse(await readBody(req, 256 * 1024) || '{}');
+      const reports = Array.isArray(body.games) ? body.games : [];
+      const now = Date.now();
+      for (const report of reports) {
+        if (!safeObject(report)) continue;
+        const gameId = cleanText(report.gameId, 50);
+        if (!gameItems().some(game => game.id === gameId)) continue;
+        windowsFeederReports.set(gameId, {
+          status: cleanText(report.status, 80), page: cleanText(report.page, 2000), message: cleanText(report.message, 160), updatedAt: now
+        });
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/windows-feeder/status') return sendJson(res, 200, windowsFeederSnapshot());
+
+    if (req.method === 'POST' && url.pathname === '/api/windows-feeder/restart') {
+      syncWindowsFeederProcess(true);
+      return sendJson(res, 200, { ok: true, ...windowsFeederSnapshot() });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/catalog/flashscore-team-preview') {
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const sourceUrl = normalizeFlashscoreTeamUrl(body.url);
+      if (!sourceUrl) return sendJson(res, 400, { ok: false, message: 'Cole um link válido da página de um time no Flashscore.' });
+      if (process.platform !== 'win32') return sendJson(res, 501, { ok: false, message: 'A importação automática usa o Microsoft Edge e está disponível no pacote para Windows.' });
+      const imported = await runTeamImporter(sourceUrl);
+      return sendJson(res, 200, { ok: true, team: sanitizeTeamImport(imported, sourceUrl) });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/state') return sendJson(res, 200, state);
+
+    if (req.method === 'POST' && url.pathname === '/api/patch') {
+      const patch = JSON.parse(await readBody(req, 120 * 1024 * 1024) || '{}');
+      const remoteWasEnabled = Boolean(state.remote && state.remote.enabled);
+      const previousUrls = new Map(gameItems().map(game => [game.id, {
+        url: cleanText(game.flashscore && game.flashscore.url, 2000),
+        revision: Math.max(0, Number(game.flashscore && game.flashscore.urlRevision) || 0)
+      }]));
+      deepMerge(state, patch);
+      migrateState(state);
+      if (remoteWasEnabled && !state.remote.enabled) {
+        pendingPairings.clear();
+        deviceActivity.clear();
+      }
+      for (const game of gameItems()) {
+        const previous = previousUrls.get(game.id);
+        const previousUrl = previous && previous.url || '';
+        const nextUrl = cleanText(game.flashscore && game.flashscore.url, 2000);
+        if ((!previous && nextUrl) || (previous && previousUrl !== nextUrl)) {
+          game.flashscore.urlRevision = (previous ? previous.revision : 0) + 1;
+          game.flashscore.urlUpdatedAt = Date.now();
+          game.flashscore.urlUpdatedBy = 'panel';
+          feederLeases.delete(game.id);
+          resetFlashscoreMatch(game, flashscoreIdentity(nextUrl) ? 'Aguardando a página selecionada' : 'Selecione o link da partida');
+        }
+      }
+      const primary = primaryGame();
+      if (safeObject(patch.match)) deepMerge(primary.match, patch.match);
+      if (safeObject(patch.teams)) deepMerge(primary.teams, patch.teams);
+      if (safeObject(patch.penalties)) deepMerge(primary.penalties, patch.penalties);
+      if (safeObject(patch.lineups)) primary.lineups = normalizeLineups(deepMerge(primary.lineups, clone(patch.lineups)));
+      commit();
+      syncWindowsFeederProcess();
+      return sendJson(res, 200, state);
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/state') {
+      const next = JSON.parse(await readBody(req, 160 * 1024 * 1024) || '{}');
+      if (!safeObject(next) || !safeObject(next.match) || !safeObject(next.teams) || !safeObject(next.visual)) return send(res, 400, 'Backup inválido.');
+      state = next;
+      migrateState(state);
+      pendingPairings.clear();
+      deviceActivity.clear();
+      feederLeases.clear();
+      windowsFeederReports.clear();
+      commit();
+      syncWindowsFeederProcess();
+      return sendJson(res, 200, state);
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/reset') {
+      state = readJson(defaultStatePath);
+      migrateState(state);
+      pendingPairings.clear();
+      deviceActivity.clear();
+      feederLeases.clear();
+      windowsFeederReports.clear();
+      commit();
+      syncWindowsFeederProcess();
+      return sendJson(res, 200, state);
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/flashscore') {
+      const payload = JSON.parse(await readBody(req, 1024 * 1024) || '{}');
+      const source = payload.sourceType === 'windows' ? feederSource('windows', 'windows') : feederSource('browser', 'local');
+      const result = applyFlashscore(payload, payload.targetGameId || payload.gameId, source);
+      if (result.accepted) commit();
+      return sendJson(res, 200, { ok: true, ...result, revision: state.revision });
+    }
+
+    if (url.pathname.startsWith('/api/')) return send(res, 404, 'Rota não encontrada.');
+    if (req.method !== 'GET') return send(res, 405, 'Método não permitido.');
+
+    const requestPath = decodeURIComponent(url.pathname === '/' ? '/control.html' : url.pathname);
+    const file = path.resolve(publicRoot, `.${requestPath}`);
+    if (!file.startsWith(`${path.resolve(publicRoot)}${path.sep}`) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, 'Arquivo não encontrado.');
+    return send(res, 200, fs.readFileSync(file), mime[path.extname(file).toLowerCase()] || 'application/octet-stream');
+  } catch (error) {
+    return send(res, 500, `Erro no servidor: ${error.message}`);
+  }
+});
+
+function syncWindowsFeederProcess(forceRestart = false) {
+  const shouldRun = process.platform === 'win32'
+    && Boolean(state.windowsFeeder && state.windowsFeeder.enabled && state.windowsFeeder.autoStart)
+    && process.env.NO_WINDOWS_FEEDER !== '1';
+  if (windowsFeederRestartTimer) {
+    clearTimeout(windowsFeederRestartTimer);
+    windowsFeederRestartTimer = null;
+  }
+  if ((forceRestart || !shouldRun) && windowsFeederProcess) {
+    try { windowsFeederProcess.kill(); } catch {}
+    windowsFeederProcess = null;
+    windowsFeederReports.clear();
+  }
+  if (!shouldRun || windowsFeederProcess) return;
+  const script = path.join(root, 'windows-feeder', 'manager.js');
+  if (!fs.existsSync(script)) return;
+  windowsFeederProcess = spawn(process.execPath, [script], {
+    cwd: root,
+    windowsHide: true,
+    stdio: ['ignore', 'ignore', 'ignore'],
+    env: { ...process.env, PLACAR_SERVER_URL: `http://127.0.0.1:${port}` }
+  });
+  const child = windowsFeederProcess;
+  child.once('exit', () => {
+    if (windowsFeederProcess !== child) return;
+    windowsFeederProcess = null;
+    windowsFeederReports.clear();
+    if (state.windowsFeeder && state.windowsFeeder.enabled && process.env.NO_WINDOWS_FEEDER !== '1') {
+      windowsFeederRestartTimer = setTimeout(() => syncWindowsFeederProcess(), 3000);
+    }
+  });
+}
+
+function cleanup() {
+  if (windowsFeederRestartTimer) clearTimeout(windowsFeederRestartTimer);
+  windowsFeederRestartTimer = null;
+  try { if (windowsFeederProcess) windowsFeederProcess.kill(); } catch {}
+  windowsFeederProcess = null;
+  try { if (discoverySocket) discoverySocket.close(); } catch {}
+  discoverySocket = null;
+  remotePanelTunnel.stop({ emit: false }).catch(() => {});
+  try { if (fs.existsSync(pidPath) && Number(fs.readFileSync(pidPath, 'utf8')) === process.pid) fs.unlinkSync(pidPath); } catch {}
+}
+
+function startDiscovery() {
+  discoverySocket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  discoverySocket.on('error', error => console.warn(`Descoberta automática indisponível na porta ${discoveryPort}: ${error.message}`));
+  discoverySocket.on('message', (message, remote) => {
+    if (!state.remote || !state.remote.enabled || message.toString('utf8').trim() !== discoveryMessage) return;
+    const response = Buffer.from(JSON.stringify({
+      service: 'placar-studio-live',
+      protocol: 1,
+      name: state.remote.name,
+      port,
+      pairing: 'approval'
+    }));
+    discoverySocket.send(response, remote.port, remote.address, () => {});
+  });
+  discoverySocket.bind(discoveryPort, '0.0.0.0', () => {
+    try { discoverySocket.setBroadcast(true); } catch {}
+  });
+}
+
+server.listen(port, '0.0.0.0', () => {
+  fs.writeFileSync(pidPath, String(process.pid));
+  const control = `http://127.0.0.1:${port}/control.html`;
+  startDiscovery();
+  syncWindowsFeederProcess();
+  console.log(`Placar Studio Live 1.0.27\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
+  if (process.env.NO_OPEN !== '1') {
+    const command = process.platform === 'win32' ? `start "" "${control}"` : process.platform === 'darwin' ? `open "${control}"` : `xdg-open "${control}"`;
+    exec(command, () => {});
+  }
+});
+
+server.on('error', error => {
+  if (error.code === 'EADDRINUSE') console.error(`A porta ${port} já está sendo usada.`);
+  else console.error(error);
+  cleanup();
+  process.exitCode = 1;
+});
+
+process.on('exit', cleanup);
+process.on('SIGINT', async () => {
+  await remotePanelTunnel.stop({ emit: false });
+  server.close(() => process.exit(0));
+});
+process.on('SIGTERM', async () => {
+  await remotePanelTunnel.stop({ emit: false });
+  server.close(() => process.exit(0));
+});
+
+module.exports = {
+  normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge, flashscoreIdentity,
+  normalizeFlashscoreTeamUrl, sanitizeTeamImport, sameFlashscoreMatch, migrateState, newGame
+};

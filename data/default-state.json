@@ -1,0 +1,302 @@
+{
+  "version": 15,
+  "revision": 1,
+  "match": {
+    "competition": "CAMPEONATO",
+    "competitionLogo": "",
+    "catalogCompetitionId": "",
+    "period": "PRE_GAME",
+    "scoreHome": 0,
+    "scoreAway": 0,
+    "aggregateEnabled": false,
+    "aggregateHomeBase": 0,
+    "aggregateAwayBase": 0,
+    "additionalTime": 0,
+    "clock": {
+      "seconds": 0,
+      "running": false,
+      "startedAt": null,
+      "mode": "countup",
+      "precision": "seconds",
+      "displayMode": "continuous"
+    }
+  },
+  "teams": {
+    "home": {
+      "name": "TIME DA CASA",
+      "abbr": "CAS",
+      "primary": "#e33b2f",
+      "secondary": "#111111",
+      "textColor": "#ffffff",
+      "crest": "",
+      "catalogTeamId": "",
+      "redCards": 0
+    },
+    "away": {
+      "name": "TIME VISITANTE",
+      "abbr": "FOR",
+      "primary": "#1769d2",
+      "secondary": "#ffffff",
+      "textColor": "#ffffff",
+      "crest": "",
+      "catalogTeamId": "",
+      "redCards": 0
+    }
+  },
+  "visual": {
+    "x": 960,
+    "y": 36,
+    "scale": 0.55,
+    "width": 1460,
+    "brightness": 1.15,
+    "contrast": 1.05,
+    "saturation": 1.05,
+    "animationSpeed": 1,
+    "penaltyX": 960,
+    "penaltyY": 262,
+    "penaltyScale": 1,
+    "scoreboardVisible": true,
+    "fontFamily": "Anton",
+    "fontSharpness": "smooth",
+    "competitionFontSize": 40,
+    "teamFontSize": 174,
+    "scoreFontSize": 174,
+    "clockFontSize": 86
+  },
+  "penalties": {
+    "rounds": [
+      {
+        "id": "round_1",
+        "name": "Rodada 1",
+        "home": [null, null, null, null, null],
+        "away": [null, null, null, null, null]
+      }
+    ],
+    "activeRoundId": "round_1",
+    "syncBarColors": false,
+    "homeBarColor": "#ffffff",
+    "awayBarColor": "#ffffff",
+    "homeSuccess": "#27ff00",
+    "homeMiss": "#ff2d2d",
+    "awaySuccess": "#27ff00",
+    "awayMiss": "#ff2d2d",
+    "autoEnter": true,
+    "autoExit": true
+  },
+  "lineups": {
+    "sourceMode": "flashscore",
+    "sync": true,
+    "lastUpdate": 0,
+    "lastStatus": "Aguardando escalações do Flashscore",
+    "home": {
+      "formation": "4-3-3",
+      "coach": "",
+      "starters": [
+        {"number": "", "name": "", "position": "GK"},
+        {"number": "", "name": "", "position": "DF"},
+        {"number": "", "name": "", "position": "DF"},
+        {"number": "", "name": "", "position": "DF"},
+        {"number": "", "name": "", "position": "DF"},
+        {"number": "", "name": "", "position": "MF"},
+        {"number": "", "name": "", "position": "MF"},
+        {"number": "", "name": "", "position": "MF"},
+        {"number": "", "name": "", "position": "FW"},
+        {"number": "", "name": "", "position": "FW"},
+        {"number": "", "name": "", "position": "FW"}
+      ],
+      "bench": []
+    },
+    "away": {
+      "formation": "4-3-3",
+      "coach": "",
+      "starters": [
+        {"number": "", "name": "", "position": "GK"},
+        {"number": "", "name": "", "position": "DF"},
+        {"number": "", "name": "", "position": "DF"},
+        {"number": "", "name": "", "position": "DF"},
+        {"number": "", "name": "", "position": "DF"},
+        {"number": "", "name": "", "position": "MF"},
+        {"number": "", "name": "", "position": "MF"},
+        {"number": "", "name": "", "position": "MF"},
+        {"number": "", "name": "", "position": "FW"},
+        {"number": "", "name": "", "position": "FW"},
+        {"number": "", "name": "", "position": "FW"}
+      ],
+      "bench": []
+    }
+  },
+  "flashscore": {
+    "enabled": true,
+    "url": "",
+    "lastUpdate": 0,
+    "lastPage": "",
+    "lastStatus": "Selecione o link da partida",
+    "urlRevision": 0,
+    "urlUpdatedAt": 0,
+    "urlUpdatedBy": "",
+    "feederMode": "auto",
+    "feederDeviceId": "",
+    "sync": {
+      "teams": true,
+      "abbreviations": false,
+      "crests": true,
+      "competition": false,
+      "score": true,
+      "redCards": true,
+      "clock": true,
+      "period": true
+    }
+  },
+  "remote": {
+    "enabled": false,
+    "name": "Placar Studio Live",
+    "devices": []
+  },
+  "windowsFeeder": {
+    "enabled": false,
+    "autoStart": true,
+    "maxConcurrent": 6
+  },
+  "catalog": {
+    "version": 1,
+    "continents": [],
+    "organizations": [],
+    "countries": [],
+    "federations": [],
+    "competitions": [],
+    "teams": [],
+    "players": [],
+    "coaches": []
+  },
+  "games": {
+    "activeId": "game_1",
+    "items": []
+  },
+  "visuals": {
+    "activeId": "visual_1",
+    "items": [
+      {
+        "id": "visual_1",
+        "name": "Visual 1",
+        "modules": {
+          "scoreboard": {
+            "enabled": true,
+            "template": "standard",
+            "gameId": "game_1",
+            "x": 960,
+            "y": 36,
+            "scale": 0.55,
+            "width": 1460,
+            "penaltyX": 960,
+            "penaltyY": 262,
+            "penaltyScale": 1
+          },
+          "lineup": {
+            "enabled": false,
+            "gameId": "game_1",
+            "mode": "home",
+            "presentation": "board",
+            "playId": 0,
+            "x": 960,
+            "y": 58,
+            "scale": 0.9,
+            "showBench": true,
+            "showCoach": true
+          },
+          "background": {
+            "enabled": false,
+            "gameId": "game_1",
+            "followScoreboardGame": true,
+            "image": "assets/background-default.png",
+            "imageFit": "cover",
+            "brightness": 1,
+            "showBars": true,
+            "useTeamColors": true,
+            "homeColor": "#ef0800",
+            "awayColor": "#2000c7",
+            "barTextColor": "#ffffff",
+            "barHeight": 60,
+            "barTextSize": 46,
+            "barGap": 58,
+            "showChat": true,
+            "chatUrl": "https://botrix.live/widgets/chat/?bid=SVP4I0OtKcIpXTtXgkw1Tw&bots=true&emojis=true&hideCommands=false&hideMessages=true&hideMessagesSeconds=200&widgetSize=20&trovo=false&twitch=false&youtube=false&kick=true&platformIcon=false&theme=carbon&ignoredUsers=&streamTogether=true&cheer=true&pointsReward=false&animation=slideIn&showTimestamp=false&shadowThickness=1",
+            "chatX": 1146,
+            "chatY": 504,
+            "chatWidth": 746,
+            "chatHeight": 480,
+            "chatScale": 1,
+            "chatOpacity": 1,
+            "chatTitle": "CHAT",
+            "showChatTitle": true,
+            "chatFrameColor": "#000000",
+            "chatSurfaceColor": "#ffffff",
+            "chatTextColor": "#ffffff",
+            "chatRadius": 17,
+            "chatPadding": 18
+          }
+        }
+      },
+      {
+        "id": "visual_2",
+        "name": "Visual 2",
+        "modules": {
+          "scoreboard": {
+            "enabled": true,
+            "template": "simplified",
+            "gameId": "game_1",
+            "x": 1072,
+            "y": 183,
+            "scale": 1,
+            "width": 1040,
+            "penaltyX": 960,
+            "penaltyY": 262,
+            "penaltyScale": 1
+          },
+          "lineup": {
+            "enabled": false,
+            "gameId": "game_1",
+            "mode": "home",
+            "presentation": "board",
+            "playId": 0,
+            "x": 960,
+            "y": 58,
+            "scale": 0.9,
+            "showBench": true,
+            "showCoach": true
+          },
+          "background": {
+            "enabled": false,
+            "gameId": "game_1",
+            "followScoreboardGame": true,
+            "image": "assets/background-default.png",
+            "imageFit": "cover",
+            "brightness": 1,
+            "showBars": true,
+            "useTeamColors": true,
+            "homeColor": "#ef0800",
+            "awayColor": "#2000c7",
+            "barTextColor": "#ffffff",
+            "barHeight": 60,
+            "barTextSize": 46,
+            "barGap": 58,
+            "showChat": true,
+            "chatUrl": "https://botrix.live/widgets/chat/?bid=SVP4I0OtKcIpXTtXgkw1Tw&bots=true&emojis=true&hideCommands=false&hideMessages=true&hideMessagesSeconds=200&widgetSize=20&trovo=false&twitch=false&youtube=false&kick=true&platformIcon=false&theme=carbon&ignoredUsers=&streamTogether=true&cheer=true&pointsReward=false&animation=slideIn&showTimestamp=false&shadowThickness=1",
+            "chatX": 1146,
+            "chatY": 504,
+            "chatWidth": 746,
+            "chatHeight": 480,
+            "chatScale": 1,
+            "chatOpacity": 1,
+            "chatTitle": "CHAT",
+            "showChatTitle": true,
+            "chatFrameColor": "#000000",
+            "chatSurfaceColor": "#ffffff",
+            "chatTextColor": "#ffffff",
+            "chatRadius": 17,
+            "chatPadding": 18
+          }
+        }
+      }
+    ]
+  }
+}

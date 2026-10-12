@@ -1,0 +1,163 @@
+(function () {
+  'use strict';
+
+  async function request(url, options = {}) {
+    const headers = new Headers(options.headers || {});
+    if (options.body && typeof options.body !== 'string') {
+      headers.set('Content-Type', 'application/json');
+      options.body = JSON.stringify(options.body);
+    }
+    const response = await fetch(url, { ...options, headers, cache: 'no-store' });
+    const type = response.headers.get('content-type') || '';
+    const value = type.includes('application/json') ? await response.json() : await response.text();
+    if (!response.ok) throw new Error(typeof value === 'string' ? value : value.message || `HTTP ${response.status}`);
+    return value;
+  }
+
+  const api = {
+    request,
+    state: () => request('/api/state'),
+    patch: patch => request('/api/patch', { method: 'POST', body: patch }),
+    saveState: state => request('/api/state', { method: 'POST', body: state }),
+    reset: () => request('/api/reset', { method: 'POST' }),
+    remoteDevices: () => request('/api/remote/devices'),
+    remoteApprove: pairingId => request('/api/remote/approve', { method: 'POST', body: { pairingId } }),
+    remoteReject: pairingId => request('/api/remote/reject', { method: 'POST', body: { pairingId } }),
+    remoteRevoke: deviceId => request('/api/remote/revoke', { method: 'POST', body: { deviceId } }),
+    remotePanelStatus: () => request('/api/remote-panel/status'),
+    remotePanelStart: () => request('/api/remote-panel/start', { method: 'POST' }),
+    remotePanelStop: () => request('/api/remote-panel/stop', { method: 'POST' }),
+    windowsFeederStatus: () => request('/api/windows-feeder/status'),
+    restartWindowsFeeder: () => request('/api/windows-feeder/restart', { method: 'POST' })
+  };
+
+  function assignPath(object, path, value) {
+    const parts = path.split('.');
+    let target = object;
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      if (!target[parts[index]] || typeof target[parts[index]] !== 'object') target[parts[index]] = {};
+      target = target[parts[index]];
+    }
+    target[parts[parts.length - 1]] = value;
+  }
+
+  function readPath(object, path) {
+    return path.split('.').reduce((value, key) => value == null ? undefined : value[key], object);
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) return resolve('');
+      if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return reject(new Error('Use uma imagem PNG, JPEG, WebP ou GIF.'));
+      if (file.size > 8 * 1024 * 1024) return reject(new Error('A imagem deve ter no máximo 8 MB.'));
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function clockSeconds(clock, now = Date.now()) {
+    const base = Math.max(0, Number(clock && clock.seconds) || 0);
+    if (!clock || !clock.running || !clock.startedAt || clock.mode === 'manual') return base;
+    const elapsed = Math.max(0, Math.floor((now - Number(clock.startedAt)) / 1000));
+    return clock.mode === 'countdown' ? Math.max(0, base - elapsed) : base + elapsed;
+  }
+
+  function formatClock(seconds, clock = null) {
+    const safe = Math.max(0, Math.floor(Number(seconds) || 0));
+    if (clock && clock.precision === 'minutes') return `${Math.floor(safe / 60)}'`;
+    return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
+  }
+
+  function clockDisplayMode(clock) {
+    return clock && clock.displayMode === 'period' ? 'period' : 'continuous';
+  }
+
+  function isTimedPeriod(period) {
+    return ['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST', 'EXTRA_SECOND'].includes(period);
+  }
+
+  function displayClockSeconds(period, clock, now = Date.now()) {
+    const total = clockSeconds(clock, now);
+    if (clockDisplayMode(clock) !== 'period' || !isTimedPeriod(period) || (clock && clock.mode === 'countdown')) return total;
+    const offsets = { SECOND_HALF: 45 * 60, EXTRA_FIRST: 90 * 60, EXTRA_SECOND: 105 * 60 };
+    const offset = offsets[period] || 0;
+    return offset > 0 && total >= offset ? total - offset : total;
+  }
+
+  function showPeriodLabel(period, clock) {
+    return !isTimedPeriod(period) || clockDisplayMode(clock) === 'period';
+  }
+
+  function parseClock(value) {
+    const match = String(value || '').match(/^(\d{1,3}):([0-5]\d)$/);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  }
+
+  const periods = {
+    PRE_GAME: 'PRÉ-JOGO', WARMUP: 'AQUECIMENTO', FIRST_HALF: '1º TEMPO', HALF_TIME: 'INTERVALO',
+    SECOND_HALF: '2º TEMPO', EXTRA_FIRST: '1º TEMPO DA PRORROGAÇÃO', EXTRA_INTERVAL: 'INTERVALO DA PRORROGAÇÃO',
+    EXTRA_SECOND: '2º TEMPO DA PRORROGAÇÃO', PENALTY_WAIT: 'PENALIDADES', PENALTIES: 'PÊNALTIS', FINISHED: 'ENCERRADO'
+  };
+
+  function gameItems(state) {
+    if (state && state.games && Array.isArray(state.games.items) && state.games.items.length) return state.games.items;
+    return state ? [{ id: 'game_1', name: 'Jogo 1', match: state.match, teams: state.teams, penalties: state.penalties, lineups: state.lineups, flashscore: state.flashscore }] : [];
+  }
+
+  function resolveGame(state, requestedId = '') {
+    const items = gameItems(state);
+    return items.find(item => item && item.id === requestedId) || items[0] || null;
+  }
+
+  function visualItems(state) {
+    const items = state && state.visuals && Array.isArray(state.visuals.items) ? state.visuals.items : [];
+    if (items.length) return items;
+    const legacy = state && state.visual ? state.visual : {};
+    return [{
+      id: 'visual_1',
+      name: 'Visual 1',
+      modules: {
+        scoreboard: {
+          enabled: true,
+          template: 'standard',
+          x: Number(legacy.x) || 960,
+          y: Number.isFinite(Number(legacy.y)) ? Number(legacy.y) : 36,
+          scale: Number(legacy.scale) || .55,
+          width: Number(legacy.width) || 1460,
+          penaltyX: Number(legacy.penaltyX) || 960,
+          penaltyY: Number.isFinite(Number(legacy.penaltyY)) ? Number(legacy.penaltyY) : 262,
+          penaltyScale: Number(legacy.penaltyScale) || 1
+        },
+        lineup: { enabled: false, gameId: 'game_1', mode: 'home', presentation: 'board', playId: 0, x: 960, y: 58, scale: .9, showBench: true, showCoach: true },
+        background: {
+          enabled: false, gameId: 'game_1', followScoreboardGame: true,
+          image: 'assets/background-default.png', imageFit: 'cover', brightness: 1,
+          showBars: true, useTeamColors: true, homeColor: '#ef0800', awayColor: '#2000c7', barTextColor: '#ffffff',
+          barHeight: 60, barTextSize: 46, barGap: 58, showChat: true, chatUrl: '',
+          chatX: 1146, chatY: 504, chatWidth: 746, chatHeight: 480, chatScale: 1, chatOpacity: 1,
+          chatTitle: 'CHAT', showChatTitle: true, chatFrameColor: '#000000', chatSurfaceColor: '#ffffff',
+          chatTextColor: '#ffffff', chatRadius: 17, chatPadding: 18
+        }
+      }
+    }];
+  }
+
+  function resolveVisual(state, requestedId = '') {
+    const items = visualItems(state);
+    return items.find(item => item && item.id === requestedId) || items[0];
+  }
+
+  function redCardSlots(side, count, total = 5) {
+    const size = Math.max(1, Math.floor(Number(total) || 5));
+    const active = Math.max(0, Math.min(size, Math.floor(Number(count) || 0)));
+    return Array.from({ length: size }, (_, index) => side === 'away' ? index >= size - active : index < active);
+  }
+
+  window.Placar = {
+    api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
+    isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
+    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots
+  };
+})();

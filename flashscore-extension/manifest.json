@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Placar Studio Live — Flashscore",
+  "version": "1.0.27",
+  "description": "Envia os dados visíveis de uma partida do Flashscore para o Placar Studio Live local ou remoto.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.flashscore.com.br/jogo/*",
+        "https://flashscore.com.br/jogo/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Configurar Placar Studio Live"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}
