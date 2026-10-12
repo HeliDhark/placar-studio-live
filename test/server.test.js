@@ -1723,3 +1723,40 @@ test('rotas dos aparelhos remotos continuam aceitando chamadas de qualquer orige
   assert.equal(response.status, 204);
   assert.equal(response.headers.get('access-control-allow-origin'), '*');
 });
+
+const jsonPost = (url, body) => json(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+test('migra campos de fonte e sync por lado sem mudar o comportamento', async () => {
+  const state = await json('/api/state');
+  const game = state.games.items[0];
+  assert.equal(state.visuals.mainId, 'visual_1');
+  assert.equal(game.flashscore.sync.additionalTime, true);
+  assert.equal(game.flashscore.sync.homeTeam, true);
+  assert.equal(game.flashscore.sync.awayTeam, true);
+  assert.equal(game.teams.home.source, 'flashscore');
+  assert.equal(game.teams.away.source, 'flashscore');
+  assert.equal(game.match.competitionSource, 'manual');
+});
+
+test('backup 1.0.27 com Banco só na casa vira catalog/manual', async () => {
+  const backup = await json('/api/state');
+  const game = backup.games.items[0];
+  game.flashscore.sync = { ...game.flashscore.sync, teams: false, clock: false };
+  delete game.flashscore.sync.homeTeam; delete game.flashscore.sync.awayTeam; delete game.flashscore.sync.additionalTime;
+  game.teams.home.catalogTeamId = 'flamengo'; game.teams.away.catalogTeamId = '';
+  delete game.teams.home.source; delete game.teams.away.source; delete backup.visuals.mainId;
+  backup.visuals.activeId = 'visual_2';
+  const restored = await jsonPost('/api/state', backup);
+  const migrated = restored.games.items[0];
+  assert.equal(migrated.teams.home.source, 'catalog');
+  assert.equal(migrated.teams.away.source, 'manual');
+  assert.equal(migrated.flashscore.sync.homeTeam, false);
+  assert.equal(migrated.flashscore.sync.awayTeam, false);
+  assert.equal(migrated.flashscore.sync.additionalTime, false);
+  assert.equal(restored.visuals.mainId, 'visual_2');
+});
+
+test('mainId inválido ou de cena excluída cai para a primeira cena', async () => {
+  const state = await jsonPost('/api/patch', { visuals: { mainId: 'nao_existe' } });
+  assert.equal(state.visuals.mainId, state.visuals.items[0].id);
+});

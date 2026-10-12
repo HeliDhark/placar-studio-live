@@ -77,8 +77,8 @@ function normalizeClockDisplayMode(clock) {
 
 function defaultTeams() {
   return {
-    home: { name: 'TIME DA CASA', abbr: 'CAS', primary: '#e33b2f', secondary: '#111111', textColor: '#ffffff', crest: '', catalogTeamId: '', redCards: 0 },
-    away: { name: 'TIME VISITANTE', abbr: 'FOR', primary: '#1769d2', secondary: '#ffffff', textColor: '#ffffff', crest: '', catalogTeamId: '', redCards: 0 }
+    home: { name: 'TIME DA CASA', abbr: 'CAS', primary: '#e33b2f', secondary: '#111111', textColor: '#ffffff', crest: '', catalogTeamId: '', redCards: 0, source: 'flashscore' },
+    away: { name: 'TIME VISITANTE', abbr: 'FOR', primary: '#1769d2', secondary: '#ffffff', textColor: '#ffffff', crest: '', catalogTeamId: '', redCards: 0, source: 'flashscore' }
   };
 }
 
@@ -303,7 +303,10 @@ function defaultFlashscore() {
     enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link da partida',
     urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
     penaltyShootoutDetected: false, penaltyScoreHome: 0, penaltyScoreAway: 0,
-    sync: { teams: true, abbreviations: false, crests: true, competition: false, score: true, redCards: true, clock: true, period: true }
+    sync: {
+      teams: true, abbreviations: false, crests: true, competition: false, score: true, redCards: true, clock: true, period: true,
+      additionalTime: true, homeTeam: true, awayTeam: true
+    }
   };
 }
 
@@ -433,6 +436,26 @@ function syncLegacyPrimary(value = state) {
   value.flashscore = game.flashscore;
 }
 
+const dataSources = ['flashscore', 'catalog', 'manual'];
+
+// Os padrões do newGame mascaram campos ausentes, por isso a migração lê o objeto original.
+function migrateSourceFields(game, original) {
+  const rawSync = safeObject(original.flashscore) && safeObject(original.flashscore.sync) ? original.flashscore.sync : {};
+  const sync = game.flashscore.sync;
+  sync.homeTeam = typeof rawSync.homeTeam === 'boolean' ? rawSync.homeTeam : rawSync.teams !== false;
+  sync.awayTeam = typeof rawSync.awayTeam === 'boolean' ? rawSync.awayTeam : rawSync.teams !== false;
+  sync.additionalTime = typeof rawSync.additionalTime === 'boolean' ? rawSync.additionalTime : rawSync.clock !== false;
+  const rawTeams = safeObject(original.teams) ? original.teams : {};
+  for (const side of ['home', 'away']) {
+    const raw = safeObject(rawTeams[side]) ? rawTeams[side] : {};
+    game.teams[side].source = dataSources.includes(raw.source) ? raw.source
+      : game.teams[side].catalogTeamId ? 'catalog' : sync[`${side}Team`] ? 'flashscore' : 'manual';
+  }
+  const rawMatch = safeObject(original.match) ? original.match : {};
+  game.match.competitionSource = dataSources.includes(rawMatch.competitionSource) ? rawMatch.competitionSource
+    : game.match.catalogCompetitionId ? 'catalog' : sync.competition ? 'flashscore' : 'manual';
+}
+
 function migrateState(value) {
   if (!safeObject(value)) return false;
   let changed = false;
@@ -497,6 +520,7 @@ function migrateState(value) {
     normalized.flashscore.feederMode = ['auto', 'windows', 'device', 'off'].includes(normalized.flashscore.feederMode)
       ? normalized.flashscore.feederMode : 'auto';
     normalized.flashscore.feederDeviceId = cleanText(normalized.flashscore.feederDeviceId, 120);
+    migrateSourceFields(normalized, existing);
     return normalized;
   });
   if (JSON.stringify(value.games.items) !== JSON.stringify(normalizedGames)) changed = true;
@@ -546,6 +570,10 @@ function migrateState(value) {
   });
   if (!value.visuals.items.some(visual => visual.id === value.visuals.activeId)) {
     value.visuals.activeId = value.visuals.items[0].id;
+    changed = true;
+  }
+  if (!value.visuals.items.some(visual => visual.id === value.visuals.mainId)) {
+    value.visuals.mainId = value.visuals.activeId;
     changed = true;
   }
   if (!safeObject(value.visual)) value.visual = {};
