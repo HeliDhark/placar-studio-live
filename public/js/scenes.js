@@ -13,6 +13,388 @@
 
   const state = () => control.getState();
 
+  // ---- Editor de cada cena: módulos, posição, background e chat ----
+  const { queuePatch, patchPath, toast, activeGame, activeVisual, patchActiveVisual, cloneVisualItems, clone, deepMerge, inputValue, resizePreview, safeObject, displayImage } = control;
+  const { fileToDataUrl, resolveVisual, readPath } = window.Placar;
+  const defaultChatUrl = 'https://botrix.live/widgets/chat/?bid=SVP4I0OtKcIpXTtXgkw1Tw&bots=true&emojis=true&hideCommands=false&hideMessages=true&hideMessagesSeconds=200&widgetSize=20&trovo=false&twitch=false&youtube=false&kick=true&platformIcon=false&theme=carbon&ignoredUsers=&streamTogether=true&cheer=true&pointsReward=false&animation=slideIn&showTimestamp=false&shadowThickness=1';
+  let lastVisualOptionsToken = '';
+  let activeScenePanel = 'scoreboard';
+  function scoreboardModule(visual = activeVisual()) {
+    return visual && visual.modules && visual.modules.scoreboard ? visual.modules.scoreboard : {};
+  }
+
+  function lineupModule(visual = activeVisual()) {
+    return visual && visual.modules && visual.modules.lineup ? visual.modules.lineup : {};
+  }
+
+  function backgroundModule(visual = activeVisual()) {
+    return visual && visual.modules && visual.modules.background ? visual.modules.background : {};
+  }
+
+  function ensureBackgroundModule(visual) {
+    if (!visual.modules) visual.modules = {};
+    if (!visual.modules.background) visual.modules.background = freshBackgroundModule(activeGame().id);
+    return visual.modules.background;
+  }
+
+  function freshBackgroundModule(gameId = 'game_1') {
+    return {
+      enabled: false, gameId, followScoreboardGame: true,
+      image: 'assets/background-default.png', imageFit: 'cover', brightness: 1,
+      showBars: true, useTeamColors: true, homeColor: '#ef0800', awayColor: '#2000c7', barTextColor: '#ffffff',
+      barHeight: 60, barTextSize: 46, barGap: 58,
+      showChat: true, chatUrl: defaultChatUrl, chatX: 1146, chatY: 504, chatWidth: 746, chatHeight: 480,
+      chatScale: 1, chatOpacity: 1, chatTitle: 'CHAT', showChatTitle: true,
+      chatFrameColor: '#000000', chatSurfaceColor: '#ffffff', chatTextColor: '#ffffff', chatRadius: 17, chatPadding: 18
+    };
+  }
+
+  function formatVisualOutput(field, value) {
+    const number = Number(value || 0);
+    const formatted = Number.isInteger(number) ? String(number) : number.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    return field === 'width' ? `${formatted}px` : `${formatted}×`;
+  }
+
+  function formatBackgroundOutput(field, value) {
+    const number = Number(value || 0);
+    const formatted = Number.isInteger(number) ? String(number) : number.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    if (['brightness', 'chatScale'].includes(field)) return `${formatted}×`;
+    if (field === 'chatOpacity') return `${Math.round(number * 100)}%`;
+    return `${formatted}px`;
+  }
+
+  function renderVisuals() {
+    if (!state()) return;
+    const items = visualItems(state());
+    const visual = activeVisual();
+    const module = scoreboardModule(visual);
+    const lineup = lineupModule(visual);
+    const background = backgroundModule(visual);
+    const select = $('#visualSelect');
+    const token = items.map(item => `${item.id}:${item.name}`).join('|');
+    if (token !== lastVisualOptionsToken) {
+      select.textContent = '';
+      items.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item.id;
+        option.textContent = item.name;
+        select.appendChild(option);
+      });
+      lastVisualOptionsToken = token;
+    }
+    select.value = visual.id;
+    if (document.activeElement !== $('#visualName')) $('#visualName').value = visual.name || '';
+    $('#visualScoreboardEnabled').checked = module.enabled !== false;
+    $('#visualLineupEnabled').checked = lineup.enabled === true;
+    $('#visualBackgroundEnabled').checked = background.enabled === true;
+    const enabledByPanel = { scoreboard: module.enabled !== false, background: background.enabled === true, lineup: lineup.enabled === true };
+    $$('[data-scene-panel]').forEach(button => button.classList.toggle('module-off', !enabledByPanel[button.dataset.scenePanel]));
+    $('#visualScoreboardTemplate').value = module.template === 'simplified' ? 'simplified' : 'standard';
+    $('#visualLineupMode').value = ['home', 'away', 'both'].includes(lineup.mode) ? lineup.mode : 'home';
+    $('#visualLineupPresentation').value = ['sequence', 'board', 'starters', 'bench'].includes(lineup.presentation) ? lineup.presentation : 'board';
+    $('#visualLineupShowBench').checked = lineup.showBench !== false;
+    $('#visualLineupShowCoach').checked = lineup.showCoach !== false;
+    const games = gameItems(state());
+    const gameSelect = $('#visualGameSelect');
+    const gameToken = games.map(game => `${game.id}:${game.name}`).join('|');
+    if (gameSelect.dataset.token !== gameToken) {
+      gameSelect.dataset.token = gameToken;
+      gameSelect.textContent = '';
+      games.forEach(game => {
+        const option = document.createElement('option');
+        option.value = game.id;
+        option.textContent = game.name;
+        gameSelect.appendChild(option);
+      });
+    }
+    gameSelect.value = module.gameId || games[0].id;
+    const lineupGameSelect = $('#visualLineupGameSelect');
+    if (lineupGameSelect.dataset.token !== gameToken) {
+      lineupGameSelect.dataset.token = gameToken;
+      lineupGameSelect.textContent = '';
+      games.forEach(game => {
+        const option = document.createElement('option');
+        option.value = game.id;
+        option.textContent = game.name;
+        lineupGameSelect.appendChild(option);
+      });
+    }
+    lineupGameSelect.value = lineup.gameId || games[0].id;
+    const backgroundGameSelect = $('#visualBackgroundGameSelect');
+    if (backgroundGameSelect.dataset.token !== gameToken) {
+      backgroundGameSelect.dataset.token = gameToken;
+      backgroundGameSelect.textContent = '';
+      games.forEach(game => {
+        const option = document.createElement('option');
+        option.value = game.id;
+        option.textContent = game.name;
+        backgroundGameSelect.appendChild(option);
+      });
+    }
+    backgroundGameSelect.value = background.gameId || games[0].id;
+    $('#backgroundFollowScoreboardGame').checked = background.followScoreboardGame !== false;
+    $('#backgroundShowBars').checked = background.showBars !== false;
+    $('#backgroundUseTeamColors').checked = background.useTeamColors !== false;
+    $('#backgroundShowChat').checked = background.showChat !== false;
+    $('#backgroundShowChatTitle').checked = background.showChatTitle !== false;
+    if (document.activeElement !== $('#backgroundChatUrl')) $('#backgroundChatUrl').value = background.chatUrl || '';
+    $('#backgroundGameField').classList.toggle('field-hidden', background.followScoreboardGame !== false);
+    $('#backgroundCustomColors').classList.toggle('field-hidden', background.useTeamColors !== false);
+    $('#deleteVisual').disabled = items.length <= 1;
+    const simplified = module.template === 'simplified';
+    $('#visualWidthField').classList.toggle('field-hidden', simplified);
+    $('#standardPenaltyLayout').classList.toggle('field-hidden', simplified);
+    $('#visualTemplateHint').textContent = simplified
+      ? 'Modelo compacto sem escudos e nomes completos. Os cinco pontos inferiores indicam cartões vermelhos.'
+      : 'Modelo original completo, incluindo a troca animada para o placar de pênaltis.';
+    $$('[data-visual-field]').forEach(input => {
+      const value = module[input.dataset.visualField];
+      if (document.activeElement !== input) input.value = value == null ? '' : value;
+      const output = input.parentElement && input.parentElement.querySelector('output');
+      if (output) output.textContent = formatVisualOutput(input.dataset.visualField, value);
+    });
+    $$('[data-lineup-visual-field]').forEach(input => {
+      const value = lineup[input.dataset.lineupVisualField];
+      if (document.activeElement !== input) input.value = value == null ? '' : value;
+      const output = input.parentElement && input.parentElement.querySelector('output');
+      if (output) output.textContent = formatVisualOutput(input.dataset.lineupVisualField, value);
+    });
+    $$('[data-background-field]').forEach(input => {
+      const value = background[input.dataset.backgroundField];
+      if (document.activeElement !== input) input.value = value == null ? '' : value;
+      const output = input.parentElement && input.parentElement.querySelector('output');
+      if (output) output.textContent = formatBackgroundOutput(input.dataset.backgroundField, value);
+    });
+    const url = control.activeOverlayUrl();
+    $('#visualUrl').textContent = url;
+    $('#previewVisualName').textContent = visual.name || 'Cena do OBS';
+    const frame = $('#visualPreviewFrame');
+    // Cada prévia consulta o servidor 4 vezes por segundo: só fica carregada com Cenas do OBS aberta.
+    if (document.body.dataset.activePage !== 'scenes') {
+      if (frame.getAttribute('src')) frame.removeAttribute('src');
+      frame.dataset.visualId = '';
+    } else if (frame.dataset.visualId !== visual.id) {
+      frame.dataset.visualId = visual.id;
+      frame.src = `overlay.html?preview=1&visual=${encodeURIComponent(visual.id)}`;
+    }
+  }
+
+  function setScenePanel(name) {
+    if (!['scoreboard', 'lineup', 'penalties', 'background'].includes(name)) name = 'scoreboard';
+    activeScenePanel = name;
+    $$('[data-scene-panel]').forEach(button => button.classList.toggle('active', button.dataset.scenePanel === name));
+    $$('[data-scene-panel-content]').forEach(panel => panel.classList.toggle('active', panel.dataset.scenePanelContent === name));
+    requestAnimationFrame(resizePreview);
+  }
+
+
+  function bindEditor() {
+    $$('[data-scene-panel]').forEach(button => button.addEventListener('click', () => setScenePanel(button.dataset.scenePanel)));
+    $('#visualSelect').addEventListener('change', event => queuePatch({ visuals: { activeId: event.target.value } }));
+    $('#visualName').addEventListener('input', event => patchActiveVisual(visual => {
+      visual.name = String(event.target.value || '').slice(0, 60);
+    }, 120));
+    $('#visualScoreboardEnabled').addEventListener('change', event => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
+      visual.modules.scoreboard.enabled = event.target.checked;
+    }));
+    $('#visualScoreboardEnabled').addEventListener('focus', () => setScenePanel('scoreboard'));
+    $('#visualLineupEnabled').addEventListener('change', event => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.lineup) visual.modules.lineup = {};
+      visual.modules.lineup.enabled = event.target.checked;
+      if (event.target.checked) visual.modules.lineup.playId = Date.now();
+    }));
+    $('#visualLineupEnabled').addEventListener('focus', () => setScenePanel('lineup'));
+    $('#visualBackgroundEnabled').addEventListener('change', event => patchActiveVisual(visual => {
+      ensureBackgroundModule(visual).enabled = event.target.checked;
+    }));
+    $('#visualBackgroundEnabled').addEventListener('focus', () => setScenePanel('background'));
+    $('#visualScoreboardTemplate').addEventListener('change', event => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
+      const module = visual.modules.scoreboard;
+      const next = event.target.value === 'simplified' ? 'simplified' : 'standard';
+      const wasStandardDefault = module.template !== 'simplified' && Number(module.x) === 960 && Number(module.y) === 36 && Number(module.scale) === .55;
+      const wasSimplifiedDefault = module.template === 'simplified' && Number(module.x) === 1072 && Number(module.y) === 183 && Number(module.scale) === 1;
+      module.template = next;
+      if (next === 'simplified') {
+        module.width = 1040;
+        if (wasStandardDefault) Object.assign(module, { x: 1072, y: 183, scale: 1, penaltyX: 1072, penaltyY: 183, penaltyScale: 1 });
+      } else {
+        module.width = 1460;
+        if (wasSimplifiedDefault) Object.assign(module, { x: 960, y: 36, scale: .55, penaltyX: 960, penaltyY: 262, penaltyScale: 1 });
+      }
+    }));
+    $('#visualGameSelect').addEventListener('change', event => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
+      visual.modules.scoreboard.gameId = event.target.value;
+    }));
+    $('#visualLineupGameSelect').addEventListener('change', event => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.lineup) visual.modules.lineup = {};
+      visual.modules.lineup.gameId = event.target.value;
+    }));
+    $('#visualBackgroundGameSelect').addEventListener('change', event => patchActiveVisual(visual => {
+      ensureBackgroundModule(visual).gameId = event.target.value;
+    }));
+    $('#backgroundFollowScoreboardGame').addEventListener('change', event => patchActiveVisual(visual => {
+      ensureBackgroundModule(visual).followScoreboardGame = event.target.checked;
+    }));
+    $('#backgroundShowBars').addEventListener('change', event => patchActiveVisual(visual => {
+      ensureBackgroundModule(visual).showBars = event.target.checked;
+    }));
+    $('#backgroundUseTeamColors').addEventListener('change', event => patchActiveVisual(visual => {
+      ensureBackgroundModule(visual).useTeamColors = event.target.checked;
+    }));
+    $('#backgroundShowChat').addEventListener('change', event => patchActiveVisual(visual => {
+      ensureBackgroundModule(visual).showChat = event.target.checked;
+    }));
+    $('#backgroundShowChatTitle').addEventListener('change', event => patchActiveVisual(visual => {
+      ensureBackgroundModule(visual).showChatTitle = event.target.checked;
+    }));
+    $('#backgroundChatUrl').addEventListener('change', event => patchActiveVisual(visual => {
+      ensureBackgroundModule(visual).chatUrl = String(event.target.value || '').trim().slice(0, 4000);
+    }));
+    $('#visualLineupMode').addEventListener('change', event => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.lineup) visual.modules.lineup = {};
+      visual.modules.lineup.mode = ['home', 'away', 'both'].includes(event.target.value) ? event.target.value : 'home';
+    }));
+    $('#visualLineupPresentation').addEventListener('change', event => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.lineup) visual.modules.lineup = {};
+      visual.modules.lineup.presentation = ['sequence', 'board', 'starters', 'bench'].includes(event.target.value) ? event.target.value : 'board';
+      visual.modules.lineup.playId = Date.now();
+    }));
+    $('#visualLineupShowBench').addEventListener('change', event => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.lineup) visual.modules.lineup = {};
+      visual.modules.lineup.showBench = event.target.checked;
+    }));
+    $('#visualLineupShowCoach').addEventListener('change', event => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.lineup) visual.modules.lineup = {};
+      visual.modules.lineup.showCoach = event.target.checked;
+    }));
+    $$('[data-visual-field]').forEach(input => {
+      const event = input.type === 'range' ? 'input' : 'change';
+      input.addEventListener(event, () => patchActiveVisual(visual => {
+        if (!visual.modules) visual.modules = {};
+        if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
+        visual.modules.scoreboard[input.dataset.visualField] = inputValue(input);
+      }, event === 'input' ? 90 : 0));
+    });
+    $$('[data-lineup-visual-field]').forEach(input => {
+      const event = input.type === 'range' ? 'input' : 'change';
+      input.addEventListener(event, () => patchActiveVisual(visual => {
+        if (!visual.modules) visual.modules = {};
+        if (!visual.modules.lineup) visual.modules.lineup = {};
+        visual.modules.lineup[input.dataset.lineupVisualField] = inputValue(input);
+      }, event === 'input' ? 90 : 0));
+    });
+    $$('[data-background-field]').forEach(input => {
+      const event = input.type === 'range' || input.type === 'color' ? 'input' : 'change';
+      input.addEventListener(event, () => patchActiveVisual(visual => {
+        ensureBackgroundModule(visual)[input.dataset.backgroundField] = inputValue(input);
+      }, event === 'input' ? 90 : 0));
+    });
+    $$('[data-scoreboard-preset]').forEach(button => button.addEventListener('click', () => {
+      const preset = button.dataset.scoreboardPreset;
+      patchActiveVisual(visual => {
+        if (!visual.modules) visual.modules = {};
+        if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
+        const module = visual.modules.scoreboard;
+        const simplified = module.template === 'simplified';
+        const positions = simplified
+          ? { top: { x: 960, y: 82, scale: .86 }, center: { x: 960, y: 350, scale: .86 }, bottom: { x: 960, y: 720, scale: .86 } }
+          : { top: { x: 960, y: 36, scale: .55 }, center: { x: 960, y: 350, scale: .55 }, bottom: { x: 960, y: 720, scale: .55 } };
+        Object.assign(module, positions[preset] || positions.top);
+      });
+      toast('Posição do placar aplicada.');
+    }));
+    $$('[data-lineup-preset]').forEach(button => button.addEventListener('click', () => {
+      patchActiveVisual(visual => {
+        if (!visual.modules) visual.modules = {};
+        if (!visual.modules.lineup) visual.modules.lineup = {};
+        Object.assign(visual.modules.lineup, button.dataset.lineupPreset === 'upper' ? { x: 960, y: 24, scale: .82 } : { x: 960, y: 58, scale: .9 });
+      });
+      toast('Posição da escalação aplicada.');
+    }));
+    $('#backgroundImageUpload').addEventListener('change', async event => {
+      try {
+        const image = await fileToDataUrl(event.target.files[0]);
+        if (image) patchActiveVisual(visual => { ensureBackgroundModule(visual).image = image; });
+      } catch (error) { toast(error.message, true); }
+      event.target.value = '';
+    });
+    $('#backgroundImageDefault').addEventListener('click', () => patchActiveVisual(visual => {
+      ensureBackgroundModule(visual).image = 'assets/background-default.png';
+    }));
+    $('#testBackgroundChat').addEventListener('click', () => {
+      const url = String(backgroundModule().chatUrl || '').trim();
+      if (!/^https:\/\/([a-z0-9-]+\.)*botrix\.live\/widgets\/chat\//i.test(url)) return toast('Informe um link válido do widget de chat do BotRix.', true);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    });
+    $('#syncBackgroundVisuals').addEventListener('click', () => {
+      const items = cloneVisualItems();
+      const source = clone(backgroundModule());
+      items.forEach(visual => {
+        if (!visual.modules) visual.modules = {};
+        const currentGameId = visual.modules.background && visual.modules.background.gameId;
+        visual.modules.background = { ...clone(source), gameId: currentGameId || source.gameId || activeGame().id };
+      });
+      queuePatch({ visuals: { activeId: activeVisual().id, items } });
+      toast('Design do background e do chat aplicado a todas as cenas.');
+    });
+
+    $('#addVisual').addEventListener('click', () => {
+      const items = cloneVisualItems();
+      const id = `visual_${Date.now().toString(36)}`;
+      items.push({
+        id,
+        name: `Cena ${items.length + 1}`,
+        modules: {
+          scoreboard: { enabled: true, template: 'standard', gameId: activeGame().id, x: 960, y: 36, scale: .55, width: 1460, penaltyX: 960, penaltyY: 262, penaltyScale: 1 },
+          lineup: { enabled: false, gameId: activeGame().id, mode: 'home', presentation: 'board', playId: 0, x: 960, y: 58, scale: .9, showBench: true, showCoach: true },
+          background: freshBackgroundModule(activeGame().id)
+        }
+      });
+      queuePatch({ visuals: { activeId: id, items } });
+    });
+    $('#duplicateVisual').addEventListener('click', () => {
+      const items = cloneVisualItems();
+      const source = activeVisual();
+      const duplicate = JSON.parse(JSON.stringify(source));
+      duplicate.id = `visual_${Date.now().toString(36)}`;
+      duplicate.name = `${String(source.name || 'Cena').slice(0, 52)} — cópia`;
+      items.push(duplicate);
+      queuePatch({ visuals: { activeId: duplicate.id, items } });
+    });
+    $('#deleteVisual').addEventListener('click', () => {
+      const items = cloneVisualItems();
+      if (items.length <= 1) return;
+      const current = activeVisual();
+      if (!confirm(`Excluir “${current.name}”? A URL dessa saída deixará de existir.`)) return;
+      const filtered = items.filter(item => item.id !== current.id);
+      queuePatch({ visuals: { activeId: filtered[0].id, items: filtered } });
+    });
+
+    $('#copyVisualUrl').addEventListener('click', () => control.copyActiveOverlayUrl());
+    $('#visualLineupReplay').addEventListener('click', () => {
+      patchActiveVisual(visual => {
+        if (!visual.modules) visual.modules = {};
+        if (!visual.modules.lineup) visual.modules.lineup = {};
+        visual.modules.lineup.enabled = true;
+        visual.modules.lineup.playId = Date.now();
+      });
+      toast('Apresentação reiniciada.');
+    });
+
+  }
+
   function overlayUrl(visualId) {
     return `${location.origin}/overlay.html?visual=${encodeURIComponent(visualId)}`;
   }
@@ -122,5 +504,9 @@
     $$('[data-scene-panel-content="penalties"] input').forEach(input => input.addEventListener('focus', focusSceneGame));
   }
 
-  control.registerArea('scenes', { render, bind, onOpen: render });
+  control.registerArea('scenes', {
+    render: () => { renderVisuals(); render(); },
+    bind: () => { bindEditor(); bind(); setScenePanel('scoreboard'); },
+    onOpen: () => { renderVisuals(); setScenePanel(activeScenePanel); render(); resizePreview(); }
+  });
 })();

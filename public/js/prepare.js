@@ -15,6 +15,405 @@
   let lastResultsToken = '';
 
   const state = () => control.getState();
+  const { queuePatch, patchPath, toast, activeGame, displayImage, clone: cloneValue, deepMerge, inputValue, safeObject, api, readPath, fileToDataUrl } = { ...control, ...window.Placar };
+
+  // ---- Dados do jogo, alimentador e editor de escalação ----
+  let lastLineupRender = '';
+  let lineupEditorSide = 'home';
+  let lastFeederOptionsToken = '';
+  function renderFeederOptions() {
+    const select = $('#flashscoreFeeder');
+    if (!select || !state()) return;
+    const config = activeGame().flashscore || {};
+    const current = config.feederMode === 'device' && config.feederDeviceId ? `device:${config.feederDeviceId}` : config.feederMode || 'auto';
+    const devices = control.shared.remoteSnapshot && control.shared.remoteSnapshot.approved || [];
+    const token = `${current}|${devices.map(device => `${device.id}:${device.name}`).join('|')}`;
+    if (token === lastFeederOptionsToken) {
+      select.value = current;
+      return;
+    }
+    lastFeederOptionsToken = token;
+    select.textContent = '';
+    [
+      ['auto', 'Automático — primeiro disponível'],
+      ['windows', 'Este Windows em segundo plano'],
+      ['off', 'Somente controles manuais']
+    ].forEach(([value, label]) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      select.appendChild(option);
+    });
+    devices.forEach(device => {
+      const option = document.createElement('option');
+      option.value = `device:${device.id}`;
+      option.textContent = `Aparelho — ${device.name}`;
+      select.appendChild(option);
+    });
+    if (![...select.options].some(option => option.value === current) && current.startsWith('device:')) {
+      const option = document.createElement('option');
+      option.value = current;
+      option.textContent = 'Aparelho atualmente selecionado';
+      select.appendChild(option);
+    }
+    select.value = current;
+  }
+
+  function blankLineupTeam() {
+    return {
+      formation: '4-3-3', coach: '', coachId: '', coachPhoto: '', catalogTeamId: '',
+      starters: ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'].map(position => ({ catalogPlayerId: '', number: '', name: '', position, photo: '' })),
+      bench: []
+    };
+  }
+
+  function editableLineups() {
+    const source = activeGame().lineups || { sync: true, home: blankLineupTeam(), away: blankLineupTeam() };
+    return cloneValue(source);
+  }
+
+  function lineupPlayerRow(player, index, list) {
+    const row = document.createElement('div');
+    row.className = `lineup-player-row${list === 'bench' ? ' bench' : ''}`;
+    const number = document.createElement('input');
+    number.value = player.number || '';
+    number.maxLength = 4;
+    number.placeholder = list === 'bench' ? 'Nº' : String(index + 1);
+    number.dataset.lineupList = list;
+    number.dataset.lineupIndex = index;
+    number.dataset.lineupPlayerField = 'number';
+    let name;
+    const lineups = activeGame().lineups || {};
+    const catalogMode = lineups.sourceMode === 'catalog' && window.PlacarCatalog;
+    if (catalogMode) {
+      name = document.createElement('select');
+      name.className = 'player-catalog-select';
+      name.dataset.lineupCatalogPlayer = '1';
+      const empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = list === 'bench' ? 'Escolha o reserva' : `Escolha o titular ${index + 1}`;
+      name.appendChild(empty);
+      const teamId = lineups[lineupEditorSide] && lineups[lineupEditorSide].catalogTeamId || activeGame().teams[lineupEditorSide].catalogTeamId;
+      const team = (state().catalog && state().catalog.teams || []).find(item => item.id === teamId);
+      const roster = team ? window.PlacarCatalog.rosterForTeam(team) : [];
+      roster.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).forEach(playerOption => {
+        const option = document.createElement('option');
+        option.value = playerOption.id;
+        option.textContent = `${playerOption.number ? `${playerOption.number} · ` : ''}${playerOption.name}`;
+        name.appendChild(option);
+      });
+      name.value = player.catalogPlayerId || '';
+    } else {
+      name = document.createElement('input');
+      name.value = player.name || '';
+      name.maxLength = 80;
+      name.placeholder = list === 'bench' ? 'Nome do reserva' : `Titular ${index + 1}`;
+      name.dataset.lineupPlayerField = 'name';
+    }
+    name.dataset.lineupList = list;
+    name.dataset.lineupIndex = index;
+    if (list === 'starters') {
+      const position = document.createElement('select');
+      [['GK', 'Goleiro'], ['DF', 'Defesa'], ['MF', 'Meio'], ['FW', 'Ataque']].forEach(([value, label]) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        position.appendChild(option);
+      });
+      position.value = player.position || 'MF';
+      position.dataset.lineupList = list;
+      position.dataset.lineupIndex = index;
+      position.dataset.lineupPlayerField = 'position';
+      const slot = document.createElement('span');
+      slot.className = 'starter-index';
+      slot.textContent = String(index + 1);
+      row.append(number, name, position, slot);
+    } else {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.title = 'Remover reserva';
+      remove.dataset.removeLineupBench = index;
+      row.append(number, name, remove);
+    }
+    return row;
+  }
+
+  function renderLineupStatus() {
+    const lineups = activeGame().lineups || {};
+    const panel = $('#lineupSyncStatus');
+    const title = $('strong', panel);
+    const detail = $('small', panel);
+    panel.classList.remove('connected', 'stale');
+    const sourceMode = ['flashscore', 'catalog', 'manual'].includes(lineups.sourceMode) ? lineups.sourceMode : lineups.sync === false ? 'manual' : 'flashscore';
+    if (sourceMode === 'catalog') {
+      panel.classList.add('connected');
+      title.textContent = 'Banco esportivo ativo';
+      detail.textContent = lineups.lastStatus || 'Escolha o elenco e os jogadores que formarão esta escalação.';
+    } else if (sourceMode === 'manual') {
+      panel.classList.add('stale');
+      title.textContent = 'Edição manual ativa';
+      detail.textContent = 'A leitura automática da escalação está pausada; os outros dados do jogo continuam sincronizados.';
+    } else if (lineups.lastUpdate) {
+      panel.classList.add('connected');
+      title.textContent = 'Escalações sincronizadas';
+      detail.textContent = lineups.lastStatus || 'Titulares, reservas e treinador recebidos.';
+    } else {
+      title.textContent = 'Aguardando escalações';
+      detail.textContent = lineups.lastStatus || 'O alimentador tentará abrir e ler a aba de escalações do jogo.';
+    }
+  }
+
+  function renderLineups(force = false) {
+    if (!state()) return;
+    renderLineupStatus();
+    const editor = $('#lineupEditor');
+    if (!force && editor.contains(document.activeElement)) return;
+    const game = activeGame();
+    const lineups = game.lineups || { home: blankLineupTeam(), away: blankLineupTeam() };
+    const sourceMode = ['flashscore', 'catalog', 'manual'].includes(lineups.sourceMode) ? lineups.sourceMode : lineups.sync === false ? 'manual' : 'flashscore';
+    $('#lineupSourceMode').value = sourceMode;
+    $('#lineupCatalogLoader').classList.toggle('active', sourceMode === 'catalog');
+    const team = lineups[lineupEditorSide] || blankLineupTeam();
+    const token = JSON.stringify([game.id, lineupEditorSide, team, lineups.sourceMode, state().catalog]);
+    if (!force && token === lastLineupRender) return;
+    lastLineupRender = token;
+    $('#lineupTeamSelect').value = lineupEditorSide;
+    $('#lineupEditorTeamName').textContent = game.teams[lineupEditorSide].name || (lineupEditorSide === 'home' ? 'Time da casa' : 'Time visitante');
+    $('#lineupFormation').value = team.formation || '';
+    $('#lineupCoach').value = team.coach || '';
+    const starters = $('#lineupStarterList');
+    starters.textContent = '';
+    (team.starters || []).slice(0, 11).forEach((player, index) => starters.appendChild(lineupPlayerRow(player, index, 'starters')));
+    const bench = $('#lineupBenchList');
+    bench.textContent = '';
+    (team.bench || []).forEach((player, index) => bench.appendChild(lineupPlayerRow(player, index, 'bench')));
+    $('#lineupBenchEmpty').hidden = Boolean((team.bench || []).length);
+  }
+
+  function patchLineup(update, delay = 0) {
+    const lineups = editableLineups();
+    const wasAutomatic = lineups.sync !== false;
+    update(lineups);
+    lineups.sourceMode = 'manual';
+    lineups.sync = false;
+    queuePatch({ lineups }, delay);
+    if (wasAutomatic) toast('Edição manual ativada para esta escalação.');
+  }
+
+  function renderFlashscore() {
+    if (!state()) return;
+    const config = activeGame().flashscore;
+    const panel = $('#flashscoreConnection');
+    const title = $('strong', panel);
+    const detail = $('small', panel);
+    const age = Date.now() - Number(config.lastUpdate || 0);
+    panel.classList.remove('connected', 'stale');
+    if (!config.enabled) {
+      title.textContent = 'Automação pausada';
+      detail.textContent = 'Os controles manuais continuam funcionando.';
+    } else if (!String(config.url || '').trim()) {
+      title.textContent = 'Selecione um jogo';
+      detail.textContent = 'Cole o link exato do jogo que alimentará o placar.';
+    } else if (config.lastUpdate && age < 20000) {
+      panel.classList.add('connected');
+      title.textContent = 'Flashscore conectado';
+      detail.textContent = `${config.lastStatus || 'Página conectada'} · atualizado agora`;
+    } else if (config.lastUpdate) {
+      panel.classList.add('stale');
+      title.textContent = 'Conexão interrompida';
+      detail.textContent = `${config.lastStatus || 'Última leitura'} · mantenha a página aberta e ativa`;
+    } else {
+      title.textContent = 'Aguardando conexão';
+      detail.textContent = 'Abra a página do jogo com a extensão instalada.';
+    }
+  }
+
+  function createEmptyGame(index) {
+    const id = `game_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    return {
+      id,
+      name: `Jogo ${index}`,
+      match: {
+        competition: 'CAMPEONATO', competitionLogo: '', catalogCompetitionId: '', period: 'PRE_GAME', scoreHome: 0, scoreAway: 0,
+        aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0,
+        clock: { seconds: 0, running: false, startedAt: null, mode: 'countup', precision: 'seconds', displayMode: 'continuous' }
+      },
+      teams: {
+        home: { name: 'TIME DA CASA', abbr: 'CAS', primary: '#e33b2f', secondary: '#111111', textColor: '#ffffff', crest: '', catalogTeamId: '', redCards: 0 },
+        away: { name: 'TIME VISITANTE', abbr: 'FOR', primary: '#1769d2', secondary: '#ffffff', textColor: '#ffffff', crest: '', catalogTeamId: '', redCards: 0 }
+      },
+      penalties: {
+        rounds: [{ id: 'round_1', name: 'Rodada 1', home: [null, null, null, null, null], away: [null, null, null, null, null] }],
+        activeRoundId: 'round_1', syncBarColors: false, homeBarColor: '#ffffff', awayBarColor: '#ffffff',
+        homeSuccess: '#27ff00', homeMiss: '#ff2d2d', awaySuccess: '#27ff00', awayMiss: '#ff2d2d',
+        autoEnter: true, autoExit: true
+      },
+      lineups: {
+        sourceMode: 'flashscore', sync: true, lastUpdate: 0, lastStatus: 'Aguardando escalações do Flashscore',
+        home: {
+          formation: '4-3-3', coach: '',
+          starters: ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'].map(position => ({ number: '', name: '', position })),
+          bench: []
+        },
+        away: {
+          formation: '4-3-3', coach: '',
+          starters: ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'].map(position => ({ number: '', name: '', position })),
+          bench: []
+        }
+      },
+      flashscore: {
+        enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
+        urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
+        sync: { teams: true, abbreviations: false, crests: true, competition: false, score: true, redCards: true, clock: true, period: true }
+      }
+    };
+  }
+
+
+  control.shared.renderFeederOptions = renderFeederOptions;
+  control.shared.resetLineups = () => { lastLineupRender = ''; };
+
+  function renderGameData() {
+    if (!state()) return;
+    if (document.activeElement !== $('#activeGameName')) $('#activeGameName').value = activeGame().name || '';
+    renderFeederOptions();
+    renderLineups();
+    renderFlashscore();
+  }
+
+  function bindGameData() {
+    $('#activeGameName').addEventListener('input', event => {
+      const items = cloneValue(gameItems(state()));
+      const game = items.find(item => item.id === activeGame().id);
+      game.name = String(event.target.value || '').slice(0, 60) || game.name;
+      queuePatch({ games: { activeId: game.id, items } }, 120);
+    });
+    $('#addGame').addEventListener('click', () => {
+      const items = cloneValue(gameItems(state()));
+      const game = createEmptyGame(items.length + 1);
+      items.push(game);
+      queuePatch({ games: { activeId: game.id, items } });
+    });
+    $('#duplicateGame').addEventListener('click', () => {
+      const items = cloneValue(gameItems(state()));
+      const game = cloneValue(activeGame());
+      game.id = `game_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      game.name = `${String(game.name || 'Jogo').slice(0, 50)} — cópia`;
+      game.flashscore.lastUpdate = 0;
+      game.flashscore.lastPage = '';
+      game.flashscore.urlRevision = 0;
+      items.push(game);
+      queuePatch({ games: { activeId: game.id, items } });
+    });
+    $('#deleteGame').addEventListener('click', () => {
+      const items = cloneValue(gameItems(state()));
+      if (items.length <= 1) return toast('É preciso manter pelo menos um jogo.', true);
+      const current = activeGame();
+      if (!confirm(`Excluir “${current.name}” e suas configurações?`)) return;
+      const filtered = items.filter(game => game.id !== current.id);
+      queuePatch({ games: { activeId: filtered[0].id, items: filtered } });
+    });
+    $('#flashscoreFeeder').addEventListener('change', event => {
+      const value = event.target.value;
+      if (value.startsWith('device:')) queuePatch({ flashscore: { feederMode: 'device', feederDeviceId: value.slice(7) } });
+      else queuePatch({ flashscore: { feederMode: value, feederDeviceId: '' } });
+      setTimeout(() => { if (control.shared.pollWindowsFeeder) control.shared.pollWindowsFeeder(); }, 300);
+    });
+
+    $('#lineupTeamSelect').addEventListener('change', event => {
+      lineupEditorSide = event.target.value === 'away' ? 'away' : 'home';
+      lastLineupRender = '';
+      renderLineups(true);
+      if (window.PlacarCatalog) window.PlacarCatalog.render(true);
+    });
+    $('#lineupSourceMode').addEventListener('change', event => {
+      const sourceMode = ['flashscore', 'catalog', 'manual'].includes(event.target.value) ? event.target.value : 'manual';
+      const lineups = editableLineups();
+      lineups.sourceMode = sourceMode;
+      lineups.sync = sourceMode === 'flashscore';
+      lineups.lastStatus = sourceMode === 'flashscore'
+        ? 'Aguardando escalações do Flashscore'
+        : sourceMode === 'catalog'
+          ? 'Selecione uma equipe do banco esportivo'
+          : 'Edição manual ativa';
+      lastLineupRender = '';
+      queuePatch({ lineups });
+      if (window.PlacarCatalog) window.PlacarCatalog.render(true);
+    });
+    $('#lineupFormation').addEventListener('input', event => patchLineup(lineups => {
+      lineups[lineupEditorSide].formation = String(event.target.value || '').slice(0, 20);
+    }, 120));
+    $('#lineupCoach').addEventListener('input', event => patchLineup(lineups => {
+      lineups[lineupEditorSide].coach = String(event.target.value || '').slice(0, 100);
+    }, 120));
+    function editLineupPlayer(event) {
+      const catalogSelect = event.target.closest('[data-lineup-catalog-player]');
+      if (catalogSelect) {
+        const lineups = editableLineups();
+        const lineupTeam = lineups[lineupEditorSide];
+        const list = catalogSelect.dataset.lineupList === 'bench' ? 'bench' : 'starters';
+        const index = Number(catalogSelect.dataset.lineupIndex);
+        const catalogTeamId = lineupTeam.catalogTeamId || activeGame().teams[lineupEditorSide].catalogTeamId;
+        const player = (state().catalog && state().catalog.players || []).find(item => item.id === catalogSelect.value);
+        const membership = player && (player.memberships || []).find(item => item.teamId === catalogTeamId) || {};
+        const fallbackPosition = lineupTeam[list][index] && lineupTeam[list][index].position || '';
+        lineupTeam[list][index] = player ? {
+          catalogPlayerId: player.id, number: membership.number || player.number || '', name: player.name,
+          position: membership.position || player.position || fallbackPosition, photo: membership.photo || player.photo || ''
+        } : { catalogPlayerId: '', number: '', name: '', position: fallbackPosition, photo: '' };
+        lineups.sourceMode = 'catalog';
+        lineups.sync = false;
+        lineups.lastStatus = 'Escalação escolhida no banco esportivo';
+        lastLineupRender = '';
+        queuePatch({ lineups });
+        return;
+      }
+      const input = event.target.closest('[data-lineup-player-field]');
+      if (!input) return;
+      patchLineup(lineups => {
+        const team = lineups[lineupEditorSide];
+        const list = input.dataset.lineupList === 'bench' ? 'bench' : 'starters';
+        const index = Number(input.dataset.lineupIndex);
+        if (!team || !Array.isArray(team[list]) || !team[list][index]) return;
+        team[list][index][input.dataset.lineupPlayerField] = String(input.value || '').slice(0, 80);
+      }, event.type === 'input' ? 120 : 0);
+    }
+    $('#lineupStarterList').addEventListener('input', editLineupPlayer);
+    $('#lineupStarterList').addEventListener('change', editLineupPlayer);
+    $('#lineupBenchList').addEventListener('input', editLineupPlayer);
+    $('#addLineupBench').addEventListener('click', () => patchLineup(lineups => {
+      const bench = lineups[lineupEditorSide].bench;
+      if (bench.length >= 24) return;
+      bench.push({ number: '', name: '', position: '' });
+      lastLineupRender = '';
+    }));
+    $('#lineupBenchList').addEventListener('click', event => {
+      const remove = event.target.closest('[data-remove-lineup-bench]');
+      if (!remove) return;
+      patchLineup(lineups => {
+        lineups[lineupEditorSide].bench.splice(Number(remove.dataset.removeLineupBench), 1);
+        lastLineupRender = '';
+      });
+    });
+    $('#resetLineupTeam').addEventListener('click', () => {
+      if (!confirm(`Limpar a escalação do ${lineupEditorSide === 'home' ? 'time da casa' : 'time visitante'}?`)) return;
+      patchLineup(lineups => {
+        lineups[lineupEditorSide] = blankLineupTeam();
+        lastLineupRender = '';
+      });
+    });
+
+    $('#openFlashscore').addEventListener('click', () => {
+      const value = String(activeGame().flashscore.url || '').trim();
+      try {
+        const url = new URL(value);
+        if (!url.hostname.endsWith('flashscore.com.br')) throw new Error();
+        window.open(url.href, '_blank', 'noopener');
+      } catch { toast('Cole um link válido de jogo do Flashscore.', true); }
+    });
+
+  }
   const game = () => control.activeGame();
   const catalog = () => (window.PlacarCatalog && window.PlacarCatalog.catalogData()) || {};
   const capital = side => (side === 'home' ? 'Home' : 'Away');
@@ -240,5 +639,10 @@
     });
   }
 
-  control.registerArea('prepare', { render: () => render(false), bind, onOpen: () => render(true) });
+  control.registerArea('prepare', {
+    render: () => { renderGameData(); render(false); },
+    tick: renderFlashscore,
+    bind: () => { bindGameData(); bind(); },
+    onOpen: () => { renderLineups(true); render(true); }
+  });
 })();
