@@ -396,11 +396,7 @@
     const c = catalog();
     const game = control.activeGame();
     const teamLabel = team => `${team.name} · ${team.type === 'national' ? 'seleção' : 'clube'}`;
-    setOptions($('#catalogHomeTeam'), c.teams, 'Escolha o time da casa', game.teams.home.catalogTeamId || '', teamLabel);
-    setOptions($('#catalogAwayTeam'), c.teams, 'Escolha o visitante', game.teams.away.catalogTeamId || '', teamLabel);
-    setOptions($('#catalogGameCompetition'), c.competitions, 'Escolha a competição', game.match.catalogCompetitionId || '');
     setOptions($('#lineupCatalogTeam'), c.teams, 'Escolha a equipe', game.lineups[lineupSide()].catalogTeamId || game.teams[lineupSide()].catalogTeamId || '', teamLabel);
-    $('#catalogGameName').textContent = game.name || 'Jogo';
   }
 
   function lineupSide() { return $('#lineupTeamSelect') && $('#lineupTeamSelect').value === 'away' ? 'away' : 'home'; }
@@ -431,23 +427,6 @@
     gameToken = '';
     control.queuePatch({ games: { items } });
     control.toast(`${competition.name} carregada neste jogo.`);
-  }
-
-  function applyGameSelections() {
-    const selected = {
-      home: byId('teams', $('#catalogHomeTeam').value),
-      away: byId('teams', $('#catalogAwayTeam').value),
-      competition: byId('competitions', $('#catalogGameCompetition').value)
-    };
-    if (!selected.home && !selected.away && !selected.competition) throw new Error('Escolha pelo menos um time ou competição.');
-    const items = clone(window.Placar.gameItems(state()));
-    const game = items.find(item => item.id === control.activeGame().id);
-    if (selected.home) applyTeamToGame(selected.home, 'home', game);
-    if (selected.away) applyTeamToGame(selected.away, 'away', game);
-    if (selected.competition) applyCompetitionToGame(selected.competition, game);
-    gameToken = '';
-    control.queuePatch({ games: { items } });
-    control.toast('Seleções aplicadas à partida.');
   }
 
   function dependencyMessage(name, id) {
@@ -680,10 +659,6 @@
       }
       $('.roster-member', event.target.closest('.catalog-roster-row')).checked = true;
     });
-    $('#applyCatalogHome').addEventListener('click', () => { try { applyTeam($('#catalogHomeTeam').value, 'home'); } catch (error) { control.toast(error.message, true); } });
-    $('#applyCatalogAway').addEventListener('click', () => { try { applyTeam($('#catalogAwayTeam').value, 'away'); } catch (error) { control.toast(error.message, true); } });
-    $('#applyCatalogCompetition').addEventListener('click', () => { try { applyCompetition($('#catalogGameCompetition').value); } catch (error) { control.toast(error.message, true); } });
-    $('#applyCatalogGame').addEventListener('click', () => { try { applyGameSelections(); } catch (error) { control.toast(error.message, true); } });
     $('#loadCatalogLineup').addEventListener('click', () => { try { applyTeam($('#lineupCatalogTeam').value, lineupSide()); } catch (error) { control.toast(error.message, true); } });
   }
 

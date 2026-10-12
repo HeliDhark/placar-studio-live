@@ -6,6 +6,7 @@
   <title>Placar Studio Live</title>
   <link rel="stylesheet" href="css/control-base.css?v=1.0.27">
   <link rel="stylesheet" href="css/live.css?v=1.0.27">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.27">
   <link rel="stylesheet" href="css/catalog.css?v=1.0.27">
   <link rel="stylesheet" href="css/control-simple.css?v=1.0.27">
 </head>
@@ -121,10 +122,19 @@
       </section>
 
       <section class="page" data-page="prepare">
-        <div class="setup-strip" aria-label="Preparação do jogo"><span class="active"><b>1</b>Fonte</span><i></i><span><b>2</b>Times e competição</span><i></i><span><b>3</b>Escalação</span></div>
+        <div class="prepare-head">
+          <nav class="prepare-steps" aria-label="Passos da preparação">
+            <button class="prepare-step active" data-prepare-step="game"><b>1</b><span>Jogo</span></button>
+            <button class="prepare-step" data-prepare-step="teams"><b>2</b><span>Times</span></button>
+            <button class="prepare-step" data-prepare-step="competition"><b>3</b><span>Competição</span></button>
+            <button class="prepare-step" data-prepare-step="lineup"><b>4</b><span>Escalação</span></button>
+          </nav>
+          <div class="button-row no-margin"><button id="addGame" class="button primary">Novo jogo</button><button id="duplicateGame" class="button">Duplicar</button><button id="deleteGame" class="button danger ghost">Excluir</button></div>
+        </div>
 
-        <article class="card match-source-card">
-          <div class="card-head"><div><span class="eyebrow">JOGO EM EDIÇÃO</span><h2>Dados e alimentação</h2></div><div class="button-row no-margin"><button id="addGame" class="button primary">Novo jogo</button><button id="duplicateGame" class="button">Duplicar</button><button id="deleteGame" class="button danger ghost">Excluir</button></div></div>
+        <div class="prepare-panel active" data-prepare-panel="game">
+          <article class="card match-source-card">
+          <div class="card-head"><div><span class="eyebrow">PASSO 1</span><h2>Jogo e alimentação</h2></div></div>
           <div class="form-grid two">
             <label>Nome do jogo<input id="activeGameName" maxlength="60" placeholder="Jogo 1"></label>
             <label>Quem alimenta<select id="flashscoreFeeder"><option value="auto">Automático — primeiro disponível</option><option value="windows">Este Windows em segundo plano</option><option value="off">Somente controles manuais</option></select></label>
@@ -133,51 +143,52 @@
             <label class="span-all">Link do Flashscore<input data-bind="flashscore.url" id="flashscoreUrl" placeholder="https://www.flashscore.com.br/jogo/..."></label>
           </div>
           <div class="match-source-actions"><label class="switch summary-switch"><input data-bind="flashscore.enabled" type="checkbox"><span></span>Atualização automática</label><button id="openFlashscore" class="button">Abrir no Flashscore</button><div id="flashscoreConnection" class="connection-panel compact"><i></i><div><strong>Aguardando conexão</strong><small>Cole o link do jogo no Flashscore para começar.</small></div></div></div>
-          <details class="advanced-settings"><summary>Escolher campos sincronizados</summary><div class="sync-grid"><label class="switch"><input data-bind="flashscore.sync.teams" type="checkbox"><span></span>Nomes dos times</label><label class="switch"><input data-bind="flashscore.sync.abbreviations" type="checkbox"><span></span>Gerar abreviações</label><label class="switch"><input data-bind="flashscore.sync.crests" type="checkbox"><span></span>Escudos</label><label class="switch"><input data-bind="flashscore.sync.competition" type="checkbox"><span></span>Competição</label><label class="switch"><input data-bind="flashscore.sync.score" type="checkbox"><span></span>Placar</label><label class="switch"><input data-bind="flashscore.sync.redCards" type="checkbox"><span></span>Cartões vermelhos</label><label class="switch"><input data-bind="flashscore.sync.clock" type="checkbox"><span></span>Cronômetro e acréscimos</label><label class="switch"><input data-bind="flashscore.sync.period" type="checkbox"><span></span>Período do jogo</label></div></details>
+          <details class="advanced-settings"><summary>Escolher campos sincronizados</summary><div class="sync-grid"><label class="switch"><input data-bind="flashscore.sync.homeTeam" type="checkbox"><span></span>Nome e escudo da casa</label><label class="switch"><input data-bind="flashscore.sync.awayTeam" type="checkbox"><span></span>Nome e escudo do visitante</label><label class="switch"><input data-bind="flashscore.sync.abbreviations" type="checkbox"><span></span>Gerar abreviações</label><label class="switch"><input data-bind="flashscore.sync.crests" type="checkbox"><span></span>Escudos</label><label class="switch"><input data-bind="flashscore.sync.competition" type="checkbox"><span></span>Competição</label><label class="switch"><input data-bind="flashscore.sync.score" type="checkbox"><span></span>Placar</label><label class="switch"><input data-bind="flashscore.sync.redCards" type="checkbox"><span></span>Cartões vermelhos</label><label class="switch"><input data-bind="flashscore.sync.clock" type="checkbox"><span></span>Cronômetro</label><label class="switch"><input data-bind="flashscore.sync.additionalTime" type="checkbox"><span></span>Acréscimos</label><label class="switch"><input data-bind="flashscore.sync.period" type="checkbox"><span></span>Período do jogo</label></div></details>
         </article>
+        </div>
 
-        <article class="card catalog-game-loader">
-          <div class="card-head"><div><span class="eyebrow">IDENTIDADE</span><h2>Times e competição</h2></div><span id="catalogGameName" class="catalog-game-badge">Jogo 1</span></div>
-          <div class="catalog-loader-grid simplified">
-            <label>Time da casa<select id="catalogHomeTeam"></select></label><button id="applyCatalogHome" class="button legacy-apply" tabindex="-1" aria-hidden="true">Carregar casa</button>
-            <label>Time visitante<select id="catalogAwayTeam"></select></label><button id="applyCatalogAway" class="button legacy-apply" tabindex="-1" aria-hidden="true">Carregar visitante</button>
-            <label>Competição<select id="catalogGameCompetition"></select></label><button id="applyCatalogCompetition" class="button legacy-apply" tabindex="-1" aria-hidden="true">Carregar competição</button>
-            <button id="applyCatalogGame" class="button primary span-all">Aplicar seleções ao jogo</button>
+        <div class="prepare-panel" data-prepare-panel="teams">
+          <div class="prepare-teams-grid">
+            <article class="card source-card team-source-card" data-team-side="home">
+              <div class="card-head"><div><span class="eyebrow">CASA</span><h2 id="prepareHomeTitle">Casa</h2></div>
+                <div class="source-switch" data-source-side="home" role="group" aria-label="Fonte do time casa"><button data-source="flashscore">Flashscore</button><button data-source="catalog">Banco</button><button data-source="manual">Manual</button></div>
+              </div>
+              <div class="source-catalog" data-source-pane="catalog"><input id="teamSearchHome" class="source-search" type="search" placeholder="Buscar time no Banco" autocomplete="off"><div id="teamResultsHome" class="source-results"></div></div>
+              <div id="teamSuggestHome" class="source-suggest" hidden><span></span><button class="button small" data-suggest-apply="home">Usar escudo, cores e elenco do Banco</button></div>
+              <div class="identity-row"><img id="prepareHomeCrest" class="identity-image" alt=""><label class="identity-name">Nome<input data-bind="teams.home.name" data-manual-group="homeTeam" maxlength="100"></label></div>
+              <div class="button-row image-actions"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.home.crest" data-manual-group="homeTeam"></label><button class="button ghost" data-clear-path="teams.home.crest" data-manual-group="homeTeam">Remover escudo</button></div>
+              <div class="form-grid four"><label>Sigla<input data-bind="teams.home.abbr" maxlength="5"></label><label>Cor principal<input data-bind="teams.home.primary" type="color"></label><label>Secundária<input data-bind="teams.home.secondary" type="color"></label><label>Texto<input data-bind="teams.home.textColor" type="color"></label></div>
+              <p class="hint">Sigla e cores valem só para este jogo e não alteram o Banco.</p>
+            </article>
+            <article class="card source-card team-source-card" data-team-side="away">
+              <div class="card-head"><div><span class="eyebrow">VISITANTE</span><h2 id="prepareAwayTitle">Visitante</h2></div>
+                <div class="source-switch" data-source-side="away" role="group" aria-label="Fonte do time visitante"><button data-source="flashscore">Flashscore</button><button data-source="catalog">Banco</button><button data-source="manual">Manual</button></div>
+              </div>
+              <div class="source-catalog" data-source-pane="catalog"><input id="teamSearchAway" class="source-search" type="search" placeholder="Buscar time no Banco" autocomplete="off"><div id="teamResultsAway" class="source-results"></div></div>
+              <div id="teamSuggestAway" class="source-suggest" hidden><span></span><button class="button small" data-suggest-apply="away">Usar escudo, cores e elenco do Banco</button></div>
+              <div class="identity-row"><img id="prepareAwayCrest" class="identity-image" alt=""><label class="identity-name">Nome<input data-bind="teams.away.name" data-manual-group="awayTeam" maxlength="100"></label></div>
+              <div class="button-row image-actions"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.away.crest" data-manual-group="awayTeam"></label><button class="button ghost" data-clear-path="teams.away.crest" data-manual-group="awayTeam">Remover escudo</button></div>
+              <div class="form-grid four"><label>Sigla<input data-bind="teams.away.abbr" maxlength="5"></label><label>Cor principal<input data-bind="teams.away.primary" type="color"></label><label>Secundária<input data-bind="teams.away.secondary" type="color"></label><label>Texto<input data-bind="teams.away.textColor" type="color"></label></div>
+              <p class="hint">Sigla e cores valem só para este jogo e não alteram o Banco.</p>
+            </article>
           </div>
-          <p class="hint">Nome, sigla, escudo, cores, elenco e competição são aplicados juntos. Os campos não selecionados permanecem como estão.</p>
-        </article>
+        </div>
 
-        <article class="card match-competition-card">
-          <span class="eyebrow">COMPETIÇÃO</span><h2>Nome, logo e agregado</h2>
-          <div class="form-grid two"><label>Nome da competição<input data-bind="match.competition" maxlength="100"></label><label class="switch"><input data-bind="match.aggregateEnabled" type="checkbox"><span></span>Mostrar placar agregado</label></div>
-          <div class="button-row image-actions"><label class="button file-button">Carregar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="match.competitionLogo"></label><button class="button ghost" data-clear-path="match.competitionLogo">Remover logo</button></div>
-          <div class="form-grid two aggregate-fields"><label>Agregado anterior da casa<input data-bind="match.aggregateHomeBase" type="number" min="0"></label><label>Agregado anterior do visitante<input data-bind="match.aggregateAwayBase" type="number" min="0"></label></div>
-        </article>
-
-        <details class="workflow-panel manual-identity-panel">
-          <summary><span><b>Ajustes manuais dos times</b><small>Edite nomes, siglas, cores e escudos somente quando precisar.</small></span><strong>Abrir</strong></summary>
-          <div class="workflow-panel-body team-editor-grid">
-          <article class="card team-editor">
-            <div class="team-card-title"><span>CASA</span><h2>Time da casa</h2></div>
-            <label>Nome completo<input data-bind="teams.home.name" maxlength="100"></label>
-            <label>Abreviação<input data-bind="teams.home.abbr" maxlength="5"></label>
-            <div class="form-grid three"><label>Cor principal<input data-bind="teams.home.primary" type="color"></label><label>Cor secundária<input data-bind="teams.home.secondary" type="color"></label><label>Cor do texto<input data-bind="teams.home.textColor" type="color"></label></div>
-            <div class="button-row"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.home.crest"></label><button class="button ghost" data-clear-path="teams.home.crest">Remover escudo</button></div>
+        <div class="prepare-panel" data-prepare-panel="competition">
+          <article class="card source-card">
+            <div class="card-head"><div><span class="eyebrow">COMPETIÇÃO</span><h2>Nome, logo e agregado</h2></div>
+              <div class="source-switch" data-source-competition role="group" aria-label="Fonte da competição"><button data-source="flashscore">Flashscore</button><button data-source="catalog">Banco</button><button data-source="manual">Manual</button></div>
+            </div>
+            <div class="source-catalog" data-source-pane="catalog"><input id="competitionSearch" class="source-search" type="search" placeholder="Buscar competição no Banco" autocomplete="off"><div id="competitionResults" class="source-results"></div></div>
+            <div class="identity-row"><img id="prepareCompetitionLogo" class="identity-image" alt=""><label class="identity-name">Nome da competição<input data-bind="match.competition" data-manual-group="competition" maxlength="100"></label></div>
+            <div class="button-row image-actions"><label class="button file-button">Carregar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="match.competitionLogo" data-manual-group="competition"></label><button class="button ghost" data-clear-path="match.competitionLogo">Remover logo</button></div>
+            <div class="form-grid two"><label class="switch"><input data-bind="match.aggregateEnabled" type="checkbox"><span></span>Mostrar placar agregado</label></div>
+            <div class="form-grid two aggregate-fields"><label>Agregado anterior da casa<input data-bind="match.aggregateHomeBase" type="number" min="0"></label><label>Agregado anterior do visitante<input data-bind="match.aggregateAwayBase" type="number" min="0"></label></div>
           </article>
-          <article class="card team-editor">
-            <div class="team-card-title"><span>FORA</span><h2>Time visitante</h2></div>
-            <label>Nome completo<input data-bind="teams.away.name" maxlength="100"></label>
-            <label>Abreviação<input data-bind="teams.away.abbr" maxlength="5"></label>
-            <div class="form-grid three"><label>Cor principal<input data-bind="teams.away.primary" type="color"></label><label>Cor secundária<input data-bind="teams.away.secondary" type="color"></label><label>Cor do texto<input data-bind="teams.away.textColor" type="color"></label></div>
-            <div class="button-row"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.away.crest"></label><button class="button ghost" data-clear-path="teams.away.crest">Remover escudo</button></div>
-          </article>
-          </div>
-        </details>
+        </div>
 
-        <details class="workflow-panel lineup-setup-panel">
-          <summary><span><b>Escalação do jogo</b><small>Escolha a fonte e revise titulares, formação, reservas e treinador.</small></span><strong>Abrir</strong></summary>
-          <div class="workflow-panel-body">
-            <article class="card lineup-sync-card">
+        <div class="prepare-panel" data-prepare-panel="lineup">
+          <article class="card lineup-sync-card">
               <div class="card-head"><div><span class="eyebrow">FONTE DA ESCALAÇÃO</span><h2>Como preencher</h2></div><label>Fonte<select id="lineupSourceMode"><option value="flashscore">Flashscore automático</option><option value="catalog">Banco esportivo</option><option value="manual">Manual, jogador por jogador</option></select></label></div>
               <div id="lineupCatalogLoader" class="lineup-catalog-loader"><label>Equipe do banco<select id="lineupCatalogTeam"></select></label><button id="loadCatalogLineup" class="button primary">Carregar elenco nesta equipe</button></div>
               <div id="lineupSyncStatus" class="connection-panel"><i></i><div><strong>Aguardando escalações</strong><small>O alimentador tentará ler a escalação do jogo.</small></div></div>
@@ -188,8 +199,7 @@
               <div class="lineup-player-header"><span>#</span><span>Jogador titular</span><span>Setor</span></div><div id="lineupStarterList" class="lineup-player-list"></div>
             </article>
             <article class="card lineup-bench-card"><div class="card-head"><div><span class="eyebrow">BANCO</span><h2>Reservas</h2></div><button id="addLineupBench" class="button primary">Adicionar reserva</button></div><div class="lineup-player-header bench"><span>#</span><span>Jogador reserva</span><span></span></div><div id="lineupBenchList" class="lineup-player-list"></div><p id="lineupBenchEmpty" class="hint">Nenhum reserva cadastrado.</p></article>
-          </div>
-        </details>
+        </div>
       </section>
 
       <section class="page" data-page="library">
@@ -391,5 +401,6 @@
   <script src="js/catalog.js?v=1.0.27"></script>
   <script src="js/control-core.js?v=1.0.27"></script>
   <script src="js/live.js?v=1.0.27"></script>
+  <script src="js/prepare.js?v=1.0.27"></script>
 </body>
 </html>

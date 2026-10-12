@@ -1,0 +1,43 @@
+/* Preparar jogo: passos que não travam e fonte por lado. */
+.prepare-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+nav.prepare-steps{display:flex;flex-direction:row;gap:6px;flex-wrap:wrap;padding:0;overflow:visible}
+.prepare-step{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 14px 0 8px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--muted);font-weight:650;cursor:pointer}
+.prepare-step b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--surface-3);color:var(--text);font-size:12px}
+.prepare-step.is-done b{background:color-mix(in srgb,var(--success) 70%,black);color:#fff}
+.prepare-step.is-done b{font-size:0}
+.prepare-step.is-done b::after{content:"✓";font-size:13px}
+.prepare-step.active{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 18%,var(--surface-2));color:var(--text)}
+.prepare-panel{display:none}
+.prepare-panel.active{display:grid;gap:14px;animation:page-in .18s ease}
+
+.prepare-teams-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.source-card{display:grid;gap:12px}
+.source-card .card-head{margin-bottom:0}
+.source-switch{display:inline-flex;gap:3px;padding:3px;border-radius:10px;background:var(--bg)}
+.source-switch button{min-height:34px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-weight:650;cursor:pointer}
+.source-switch button.active{background:var(--primary);color:#fff}
+.source-catalog{display:none;gap:8px}
+.source-card[data-source="catalog"] .source-catalog{display:grid}
+.source-search{min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+.source-results{display:grid;gap:4px;max-height:280px;overflow:auto;color:var(--muted);font-size:13px}
+.source-result{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text);text-align:left;cursor:pointer}
+.source-result:hover{border-color:var(--primary)}
+.source-result img{width:30px;height:30px;object-fit:contain;flex:0 0 auto}
+.source-result img:not([src]){visibility:hidden}
+.source-result span{display:grid;min-width:0}
+.source-result small{color:var(--muted)}
+.source-suggest{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px dashed color-mix(in srgb,var(--primary) 60%,transparent);border-radius:10px;font-size:13px}
+.source-suggest[hidden]{display:none}
+.identity-row{display:flex;align-items:flex-end;gap:12px}
+.identity-image{width:54px;height:54px;object-fit:contain;flex:0 0 auto;border-radius:10px;background:var(--bg)}
+.identity-image:not([src]),.identity-image[src=""]{visibility:hidden}
+.identity-name{flex:1}
+.form-grid.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width: 900px){
+  .prepare-teams-grid{grid-template-columns:1fr}
+}
+@media (max-width: 759px){
+  .prepare-step span{display:none}
+  .prepare-step{padding:0 8px}
+  .form-grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

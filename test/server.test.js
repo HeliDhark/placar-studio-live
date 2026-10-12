@@ -1879,3 +1879,18 @@ test('Ao vivo tem abas de celular e prévia sob demanda', async () => {
   const css = await (await fetch(`${origin}/css/live.css`)).text();
   assert.match(css, /@media \(max-width: ?759px\)/);
 });
+
+test('Preparar jogo tem quatro passos com fonte por lado e busca no Banco', async () => {
+  const html = await (await fetch(`${origin}/control.html`)).text();
+  const prepare = pageSection(html, 'prepare');
+  const required = [
+    'data-prepare-step="game"', 'data-prepare-step="teams"', 'data-prepare-step="competition"', 'data-prepare-step="lineup"',
+    'data-source-side="home"', 'data-source-side="away"', 'data-source-competition',
+    'data-source="flashscore"', 'data-source="catalog"', 'data-source="manual"',
+    'id="teamSearchHome"', 'id="teamSearchAway"', 'id="competitionSearch"', 'id="teamSuggestHome"', 'id="teamSuggestAway"',
+    'data-bind="match.clock.displayMode"', 'data-bind="match.clock.mode"', 'id="lineupSourceMode"', 'id="addGame"'
+  ];
+  for (const fragment of required) assert.ok(prepare.includes(fragment), `falta ${fragment} em Preparar jogo`);
+  for (const removed of ['id="catalogHomeTeam"', 'id="applyCatalogGame"', 'manual-identity-panel']) assert.ok(!html.includes(removed), `${removed} deveria ter saído`);
+  assert.match(html, /js\/prepare\.js/);
+});
