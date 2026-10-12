@@ -34,6 +34,12 @@
   let windowsFeederSnapshot = null;
   let windowsFeederPollBusy = false;
   let activeScenePanel = 'scoreboard';
+  // Cada área do painel (Ao vivo, Preparar, Cenas, Ajustes) se registra aqui a partir do seu próprio arquivo.
+  const areas = [];
+
+  function registerArea(name, area) {
+    areas.push({ name, ...area });
+  }
 
   function safeObject(value) {
     return value && typeof value === 'object' && !Array.isArray(value);
@@ -878,6 +884,7 @@
     renderRemote();
     renderRemotePanel();
     if (window.PlacarCatalog) window.PlacarCatalog.render();
+    areas.forEach(area => { if (area.render) area.render(syncControls); });
   }
 
   function setScenePanel(name) {
@@ -900,6 +907,7 @@
     if (name === 'library' && window.PlacarCatalog) window.PlacarCatalog.render(true);
     if (name === 'scenes') { renderVisuals(); setScenePanel(activeScenePanel); resizePreview(); }
     if (name === 'settings') { pollWindowsFeeder(); pollRemote(); pollRemotePanel(); }
+    areas.forEach(area => { if (area.name === name && area.onOpen) area.onOpen(); });
   }
 
   function resizePreview() {
@@ -1614,13 +1622,23 @@
   window.PlacarControl = {
     getState: () => state,
     activeGame,
+    activeVisual,
     queuePatch,
+    patchPath,
     toast,
-    renderAll
+    renderAll,
+    openPage,
+    registerArea,
+    displayImage,
+    clone,
+    deepMerge,
+    $,
+    $
   };
 
   async function start() {
     bind();
+    areas.forEach(area => { if (area.bind) area.bind(); });
     openPage('live');
     setScenePanel('scoreboard');
     resizePreview();
@@ -1636,5 +1654,5 @@
     setInterval(() => { renderLive(); renderFlashscore(); }, 250);
   }
 
-  start().catch(error => toast(error.message, true));
+  document.addEventListener('DOMContentLoaded', () => start().catch(error => toast(error.message, true)));
 })();
