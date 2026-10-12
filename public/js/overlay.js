@@ -419,7 +419,6 @@
   function queueGoal(stage, side, team) {
     goalQueue.push({
       side,
-      name: team.name || team.abbr || '',
       crest: team.crest || '',
       color: team.primary || (side === 'home' ? '#e33b2f' : '#1769d2'),
       textColor: team.textColor || '#ffffff'
@@ -438,7 +437,6 @@
     banner.dataset.side = goal.side;
     banner.style.setProperty('--goal-color', goal.color);
     banner.style.setProperty('--goal-text', goal.textColor);
-    text('#goalTeam', String(goal.name).toLocaleUpperCase('pt-BR'));
     setImage('#goalCrest', goal.crest);
     stage.classList.remove('goal-active');
     void stage.offsetWidth;

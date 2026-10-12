@@ -40,9 +40,10 @@ test('overlay padrão tem faixa de gol e animações de entrada, saída e gol', 
   const html = read('public/overlay.html');
   const css = read('public/css/overlay.css');
   assert.match(html, /id="goalBanner"/);
-  assert.match(html, /id="goalTeam"/);
+  assert.doesNotMatch(html, /id="goalTeam"/, 'a faixa mostra só GOOOOL, sem o nome do time');
+  assert.match(html, />GOOOOL</);
   assert.match(html, /id="goalCrest"/);
-  for (const name of ['board-open', 'team-slide-home', 'team-slide-away', 'strip-drop', 'clock-rise', 'goal-sweep-home', 'goal-sweep-away', 'goal-grow']) {
+  for (const name of ['board-open', 'team-slide-home', 'team-slide-away', 'strip-drop', 'clock-rise', 'goal-sweep-home', 'goal-sweep-away', 'goal-grow', 'goal-crest-home', 'goal-crest-away']) {
     assert.match(css, new RegExp(`@keyframes ${name}\\b`), `falta @keyframes ${name}`);
   }
   assert.match(css, /\.score-stage\.is-entering/);
