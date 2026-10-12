@@ -59,7 +59,7 @@
                 <div class="period-row"><button class="step small" data-period-step="-1" aria-label="Período anterior">◀</button><span id="livePeriod">PRÉ-JOGO</span><button class="step small" data-period-step="1" aria-label="Próximo período">▶</button></div>
                 <b id="liveClock">00:00</b>
                 <div class="clock-row"><button id="clockStart" class="button primary">▶ Iniciar</button><button id="clockPause" class="button">❚❚ Pausar</button></div>
-                <div class="clock-row chips"><button class="chip" data-clock-delta="-60">−1 min</button><button class="chip" data-clock-delta="-1">−1 s</button><button class="chip" data-clock-delta="1">+1 s</button><button class="chip" data-clock-delta="60">+1 min</button></div>
+                <div class="clock-row chips"><button class="chip" data-clock-delta="-60">−1 min</button><button class="chip" data-clock-delta="-1">−1 s</button><button class="chip" data-clock-delta="1">+1 s</button><button class="chip" data-clock-delta="60">+1 min</button><button id="clockSetPrompt" class="chip" aria-label="Definir tempo exato">✎</button></div>
                 <div class="clock-row set"><input id="clockSetValue" value="00:00" inputmode="numeric" placeholder="MM:SS" aria-label="Tempo exato"><button id="clockSet" class="chip">Definir</button></div>
               </section>
               <section class="live-team away">
@@ -116,6 +116,8 @@
             </details>
           </article>
         </div>
+
+        <div id="liveMobileTabs" class="live-mobile-tabs" role="tablist" aria-label="Seções do Ao vivo"><button class="active" data-live-tab="score">Placar</button><button data-live-tab="lineup">Escalação</button><button data-live-tab="penalties">Pênaltis</button><button id="livePreviewToggle" data-live-tab="preview">Prévia</button></div>
       </section>
 
       <section class="page" data-page="prepare">

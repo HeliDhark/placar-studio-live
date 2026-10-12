@@ -1869,3 +1869,13 @@ test('nomes padrão antigos de cena viram "Cena N" e nomes personalizados ficam'
   const restored = await jsonPost('/api/state', backup);
   assert.deepEqual(restored.visuals.items.map(visual => visual.name), ['Cena 1', 'Telão do estádio', 'Cena 12']);
 });
+
+test('Ao vivo tem abas de celular e prévia sob demanda', async () => {
+  const html = await (await fetch(`${origin}/control.html`)).text();
+  const live = pageSection(html, 'live');
+  for (const fragment of ['id="liveMobileTabs"', 'data-live-tab="score"', 'data-live-tab="lineup"', 'data-live-tab="penalties"', 'id="livePreviewToggle"']) {
+    assert.ok(live.includes(fragment), `falta ${fragment}`);
+  }
+  const css = await (await fetch(`${origin}/css/live.css`)).text();
+  assert.match(css, /@media \(max-width: ?759px\)/);
+});

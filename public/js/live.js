@@ -11,6 +11,7 @@
   let lastSceneOptions = '';
   let lastOtherGames = '';
   let lineupTargetId = '';
+  const phone = window.matchMedia('(max-width: 759px)');
 
   const state = () => control.getState();
   const game = () => control.activeGame();
@@ -176,7 +177,7 @@
       const mode = rules.syncBadge(current, badge.dataset.syncBadge);
       badge.hidden = mode === 'none';
       badge.dataset.mode = mode;
-      badge.textContent = mode === 'none' ? '' : `${badge.dataset.label} · ${badgeLabels[mode]}`;
+      badge.textContent = mode === 'none' ? '' : phone.matches ? `${badge.dataset.label} ${mode === 'manual' ? 'MANUAL ↺' : 'AUTO'}` : `${badge.dataset.label} · ${badgeLabels[mode]}`;
       badge.title = mode === 'manual' ? 'Clique para voltar a receber este valor do Flashscore' : 'Atualizado pelo Flashscore';
     });
   }
@@ -222,7 +223,15 @@
     $('#livePreviewName').textContent = main.name;
     const frame = $('#livePreviewFrame');
     const source = `overlay.html?preview=1&visual=${encodeURIComponent(main.id)}`;
-    if (frame.dataset.source !== source && !frame.closest('[data-preview-off]')) {
+    // No celular a prévia só carrega quando pedida: cada prévia consulta o servidor 4 vezes por segundo pelo túnel.
+    const card = $('.live-preview-card');
+    const off = phone.matches && document.body.dataset.liveTab !== 'preview';
+    card.toggleAttribute('data-preview-off', off);
+    if (off && frame.dataset.source) {
+      frame.removeAttribute('src');
+      frame.dataset.source = '';
+    }
+    if (frame.dataset.source !== source && !off) {
       frame.dataset.source = source;
       frame.src = source;
     }
@@ -343,6 +352,23 @@
     $('#hideScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: false } }));
 
     $('#lineupTargetScene').addEventListener('change', event => { lineupTargetId = event.target.value; });
+    phone.addEventListener('change', () => renderSceneOptions());
+    document.body.dataset.liveTab = 'score';
+    $('#liveMobileTabs').addEventListener('click', event => {
+      const tab = event.target.closest('[data-live-tab]');
+      if (!tab) return;
+      document.body.dataset.liveTab = tab.dataset.liveTab;
+      $$('[data-live-tab]').forEach(button => button.classList.toggle('active', button === tab));
+      if (tab.dataset.liveTab === 'penalties') $('#livePenaltyPanel').open = true;
+      renderSceneOptions();
+      requestAnimationFrame(control.resizePreview);
+    });
+    $('#clockSetPrompt').addEventListener('click', () => {
+      const value = prompt('Tempo exato (MM:SS)', $('#liveClock').textContent);
+      if (value == null) return;
+      $('#clockSetValue').value = value.trim();
+      $('#clockSet').click();
+    });
     $('#playLineupSequence').addEventListener('click', () => showLineup('sequence'));
     $('#showLineupBoard').addEventListener('click', () => showLineup('board'));
     $('#showLineupBoth').addEventListener('click', () => showLineup('board', 'both'));

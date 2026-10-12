@@ -80,3 +80,59 @@ body[data-active-page="live"] .page-heading p{display:none}
 .other-team{display:inline-flex;align-items:center;gap:6px}
 .other-team em{min-width:22px;text-align:center;font:18px var(--panel-font);font-style:normal}
 .other-games[hidden]{display:none}
+
+/* Celular (link do Cloudflare): placar e relógio sempre no topo, abas para escalação e pênaltis. */
+.live-mobile-tabs,#clockSetPrompt{display:none}
+.live-preview-card[data-preview-off] .live-overlay-preview{display:none}
+@media (max-width: 759px){
+  body[data-active-page="live"] .topbar{height:58px;gap:8px}
+  body[data-active-page="live"] .page-heading,body[data-active-page="live"] #copyOverlay,body[data-active-page="live"] .save-state{display:none}
+  body[data-active-page="live"] .game-picker{flex:1;min-width:0}
+  body[data-active-page="live"] .game-picker select{width:100%}
+  .page[data-page="live"]{padding:8px 8px 68px}
+  .page[data-page="live"] .card{padding:9px 10px}
+  .live-topbar{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:8px}
+  .live-status{justify-content:space-between}
+  .feed-status{display:none}
+  .other-games{margin-left:0}
+  .live-air-buttons .button{flex:1}
+  .button.big{min-height:48px;font-size:14px}
+  .live-main,.live-bottom{grid-template-columns:1fr;gap:8px;margin-bottom:8px}
+  .live-score-grid{grid-template-columns:1fr 1fr;grid-template-areas:"home away" "clock clock";gap:8px 6px}
+  .live-team.home{grid-area:home}.live-team.away{grid-area:away}.live-clock{grid-area:clock;gap:6px}
+  .live-team img{display:none}
+  .team-name{font-size:16px}
+  .score-row{gap:6px}
+  .score-row b{min-width:40px;font-size:42px}
+  .red-card-row{gap:6px}
+  .step.small,.chip{min-width:44px;min-height:44px;height:auto}
+  .step,.step.small{width:44px;min-width:44px;height:44px;flex:0 0 auto}
+  #livePauseAuto{min-height:44px}
+  .live-clock > b{font-size:40px}
+  .clock-row .button{min-height:44px;flex:1}
+  .clock-row{width:100%}
+  .clock-row.chips .chip{flex:1;padding:0 4px}
+  .clock-row.set input{min-height:44px;flex:1}
+  .added-row{gap:6px;margin-top:6px;padding-top:6px}
+  .added-shortcuts{width:100%;justify-content:space-between}
+  .added-shortcuts .chip{min-width:0;flex:1;padding:0 2px}
+  .live-board-head .sync-badges{justify-content:flex-end}
+  .sync-badge[data-mode="auto"]{display:none}
+  .live-board-head .eyebrow{display:none}
+  .live-board-head:has(.sync-badge:not([hidden]):not([data-mode="auto"])){display:flex}
+  .live-board > .live-board-head{min-height:0;margin-bottom:0}
+  .clock-row.set{display:none}
+  #clockSetPrompt{display:inline-flex;align-items:center;justify-content:center}
+  body[data-live-tab="score"] .live-bottom,body[data-live-tab="preview"] .live-bottom,
+  body:not([data-live-tab="preview"]) .live-preview-card{display:none}
+  body[data-live-tab="lineup"] .live-penalty-card,
+  body[data-live-tab="penalties"] .live-lineup-card{display:none}
+  .live-lineup-card .live-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .live-lineup-card .live-action-grid .button{min-height:44px}
+  .inline-selects select{min-height:44px;max-width:150px}
+  .penalty-workspace .penalty-grid{grid-template-columns:1fr}
+  .live-mobile-tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(14px)}
+  body:not([data-active-page="live"]) .live-mobile-tabs{display:none}
+  .live-mobile-tabs button{flex:1;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:700}
+  .live-mobile-tabs button.active{background:var(--primary);color:#fff}
+}
