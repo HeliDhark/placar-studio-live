@@ -34,7 +34,9 @@
   let nameRevealTimer = 0;
   const nameShown = { home: false, away: false };
   const NAME_MAX_EXTRA = 520;
-  const nameExtra = { home: 0, away: 0 };
+  const nameOpen = { home: false, away: false };
+  let barExtra = 0;
+  let barShrinkTimer = 0;
   const nameSwapTimers = { home: [], away: [] };
 
   function selectedOutput() {
@@ -473,19 +475,24 @@
     return side === 'home' ? ['#homeAbbr', '#simpleHomeAbbr'] : ['#awayAbbr', '#simpleAwayAbbr'];
   }
 
-  // Largura final da área do nome (a faixa ainda pode estar crescendo quando o texto troca).
-  function teamCodeBaseWidth() {
+  // Com o nome aberto, o texto fica só dentro da faixa colorida, antes da ponta arredondada.
+  // As duas faixas crescem juntas, sempre do tamanho da que precisa de mais espaço.
+  function layoutNumber(name, fallback) {
+    const stage = $('#scoreStage');
+    return stage ? Number.parseFloat(getComputedStyle(stage).getPropertyValue(name)) || fallback : fallback;
+  }
+
+  function teamCodeBaseWidth(open = false) {
     const stage = $('#scoreStage');
     if (!stage || !stage.clientWidth) return 0;
-    const style = getComputedStyle(stage);
-    const outer = Number.parseFloat(style.getPropertyValue('--score-code-outer')) || 245;
-    const inner = Number.parseFloat(style.getPropertyValue('--score-code-inner')) || 258;
+    const outer = layoutNumber('--score-code-outer', 245);
+    const inner = open ? layoutNumber('--score-bar-gap', 332) + layoutNumber('--score-name-margin', 40) : layoutNumber('--score-code-inner', 258);
     return Math.max(0, stage.clientWidth / 2 - outer - inner);
   }
 
   function teamCodeWidth(side) {
-    const base = teamCodeBaseWidth();
-    return base ? base + nameExtra[side] : 0;
+    const base = teamCodeBaseWidth(nameOpen[side]);
+    return base ? base + barExtra : 0;
   }
 
   function textWidthAt(element, content, size) {
@@ -495,22 +502,17 @@
     return measureContext.measureText(content).width + Math.max(0, content.length - 1) * spacing;
   }
 
-  // Quanto o lado cresce para o nome aparecer no mesmo tamanho que a sigla tinha.
+  // Quanto as faixas crescem para o nome caber, dentro da faixa, no tamanho que a sigla tinha.
   function nameExtraFor(side, team, visual) {
     const element = $(side === 'home' ? '#homeAbbr' : '#awayAbbr');
-    const base = teamCodeBaseWidth();
-    if (!element || !base || !measureContext) return 0;
+    const closed = teamCodeBaseWidth(false);
+    const open = teamCodeBaseWidth(true);
+    if (!element || !closed || !measureContext) return 0;
     const maximum = Math.max(12, Number(visual.teamFontSize) || 174);
     const abbrWidth = textWidthAt(element, teamCodeText(team, side, false), maximum);
-    const size = abbrWidth > base - 8 ? maximum * (base - 8) / abbrWidth : maximum;
-    const needed = textWidthAt(element, teamCodeText(team, side, true), size) + 8 + 40;
-    return Math.round(Math.min(NAME_MAX_EXTRA, Math.max(0, needed - base)));
-  }
-
-  function setNameExtra(side, value) {
-    nameExtra[side] = value;
-    const board = $('.score-board');
-    if (board) board.style.setProperty(`--${side}-extra`, `${value}px`);
+    const size = abbrWidth > closed - 8 ? maximum * (closed - 8) / abbrWidth : maximum;
+    const needed = textWidthAt(element, teamCodeText(team, side, true), size) + 8 + 24;
+    return Math.round(Math.min(NAME_MAX_EXTRA, Math.max(0, needed - open)));
   }
 
   function refitTeamCode(side) {
@@ -519,10 +521,40 @@
     fitText(side === 'home' ? '#simpleHomeAbbr' : '#simpleAwayAbbr', 78, 28, `.simple-team.${side} .simple-team-code`);
   }
 
-  function swapTeamCode(side, value, extra) {
+  function applyBarExtra(value) {
+    clearTimeout(barShrinkTimer);
+    barExtra = value;
+    const board = $('.score-board');
+    if (board) {
+      board.style.setProperty('--home-extra', `${value}px`);
+      board.style.setProperty('--away-extra', `${value}px`);
+    }
+    refitTeamCode('home');
+    refitTeamCode('away');
+  }
+
+  // Crescer é imediato; recolher espera o nome sair, para ele nunca passar da faixa.
+  function updateBarExtra(target, closing) {
+    if (target === barExtra) {
+      clearTimeout(barShrinkTimer);
+      return;
+    }
+    if (target > barExtra || !closing) {
+      applyBarExtra(target);
+      return;
+    }
+    clearTimeout(barShrinkTimer);
+    barShrinkTimer = setTimeout(() => applyBarExtra(target), NAME_OUT_MS * motionFactor());
+  }
+
+  function setNameOpen(side, open) {
+    nameOpen[side] = open;
+    const element = $(side === 'home' ? '#homeAbbr' : '#awayAbbr');
+    if (element) element.classList.toggle('name-open', open);
+  }
+
+  function swapTeamCode(side, value, open) {
     nameSwapTimers[side].forEach(clearTimeout);
-    // Abrindo: a faixa cresce já; fechando: o nome sai primeiro e só então a faixa recolhe.
-    if (extra > 0) setNameExtra(side, extra);
     const elements = codeSelectors(side).map(selector => $(selector)).filter(Boolean);
     const factor = motionFactor();
     elements.forEach(element => {
@@ -531,7 +563,7 @@
     });
     nameSwapTimers[side] = [
       setTimeout(() => {
-        if (!extra) setNameExtra(side, 0);
+        setNameOpen(side, open);
         elements.forEach(element => {
           element.textContent = value;
           element.classList.remove('name-swap-out');
@@ -552,21 +584,24 @@
     nameRevealMemory = step.memory;
     clearTimeout(nameRevealTimer);
     if (step.endsAt) nameRevealTimer = setTimeout(renderScoreboard, step.endsAt - Date.now() + 30);
+    let target = 0;
+    let closing = false;
     for (const side of ['home', 'away']) {
       const revealed = canReveal && step.sides.includes(side) && Boolean(String(teams[side].name || '').trim());
       const value = teamCodeText(teams[side], side, revealed);
-      const extra = revealed && canGrow ? nameExtraFor(side, teams[side], visual) : 0;
+      if (revealed && canGrow) target = Math.max(target, nameExtraFor(side, teams[side], visual));
       const [boardSelector] = codeSelectors(side);
       if (revealed !== nameShown[side]) {
         nameShown[side] = revealed;
-        if (($(boardSelector) || {}).textContent !== value) swapTeamCode(side, value, extra);
-        else setNameExtra(side, extra);
+        if (!revealed) closing = true;
+        if (($(boardSelector) || {}).textContent !== value) swapTeamCode(side, value, revealed);
+        else setNameOpen(side, revealed);
         continue;
       }
       if (nameSwapTimers[side].length) continue;
-      if (extra !== nameExtra[side]) setNameExtra(side, extra);
       codeSelectors(side).forEach(selector => text(selector, value));
     }
+    updateBarExtra(target, closing);
   }
 
   function renderScoreboard() {

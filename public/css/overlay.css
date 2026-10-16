@@ -261,3 +261,5 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .simple-team-code b.name-swap-out,.simple-team-code b.name-swap-in{display:inline-block}
 @keyframes name-swap-out{from{transform:translateY(0);clip-path:inset(0 0 0 0)}to{transform:translateY(-100%);clip-path:inset(100% 0 0 0)}}
 @keyframes name-swap-in{from{transform:translateY(100%);clip-path:inset(0 0 100% 0)}to{transform:translateY(0);clip-path:inset(0 0 0 0)}}
+.score-stage .team-code.home.name-open{right:calc(50% + var(--score-bar-gap) + var(--score-name-margin,40px))}
+.score-stage .team-code.away.name-open{left:calc(50% + var(--score-bar-gap) + var(--score-name-margin,40px))}
