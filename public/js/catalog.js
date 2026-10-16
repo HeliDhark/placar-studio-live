@@ -367,7 +367,7 @@
     setOptions($('[data-catalog-select="players"]'), c.players, 'Novo jogador', selected.players);
     const player = entity('players') || {};
     $('#catalogPlayerName').value = player.name || '';
-    setOptions($('#catalogPlayerNationality'), c.countries, 'Selecione a nacionalidade', player.nationalityCountryId || '');
+    setOptions($('#catalogPlayerNationality'), c.countries, 'Nacionalidade opcional', player.nationalityCountryId || '');
     $('#catalogPlayerNumber').value = player.number || '';
     $('#catalogPlayerPosition').value = player.position || 'MF';
     images.playerPhoto = player.photo || '';
@@ -376,7 +376,7 @@
     setOptions($('[data-catalog-select="coaches"]'), c.coaches, 'Novo técnico', selected.coaches);
     const coach = entity('coaches') || {};
     $('#catalogCoachName').value = coach.name || '';
-    setOptions($('#catalogCoachNationality'), c.countries, 'Selecione a nacionalidade', coach.nationalityCountryId || '');
+    setOptions($('#catalogCoachNationality'), c.countries, 'Nacionalidade opcional', coach.nationalityCountryId || '');
     images.coachPhoto = coach.photo || '';
     setPreview('#catalogCoachPhotoPreview', images.coachPhoto);
     renderChecks('#catalogCoachTeams', c.teams, coach.teamIds || [], team => byId('countries', team.countryId)?.name || 'País não informado');
@@ -492,7 +492,7 @@
       for (const imported of teamImportPreview.players.filter(player => chosenIds.has(player.externalId))) {
         let player = next.players.find(item => sourceMatch(item, imported)) || uniqueNameMatch(next.players, imported);
         if (!player) {
-          player = { id: makeId('player'), name: imported.name, nationalityCountryId: '', number: imported.number || '', position: imported.position || '', photo: imported.photo || '', memberships: [] };
+          player = { id: makeId('player'), name: imported.name, nationalityCountryId: team.type === 'national' ? countryId : '', number: imported.number || '', position: imported.position || '', photo: imported.photo || '', memberships: [] };
           next.players.push(player);
         }
         const memberships = Array.isArray(player.memberships) ? player.memberships.filter(link => link.teamId !== id) : [];
@@ -565,7 +565,6 @@
       }
       if (name === 'players') {
         const nationalityCountryId = $('#catalogPlayerNationality').value;
-        if (!nationalityCountryId) throw new Error('Selecione a nacionalidade do jogador.');
         const memberships = $$('#catalogPlayerMemberships .catalog-membership-row').filter(row => $('.membership-enabled', row).checked).map(row => ({
           teamId: row.dataset.teamId, number: $('.membership-number', row).value,
           position: $('.membership-position', row).value, photo: row.dataset.photo || ''
@@ -580,7 +579,6 @@
       }
       if (name === 'coaches') {
         const nationalityCountryId = $('#catalogCoachNationality').value;
-        if (!nationalityCountryId) throw new Error('Selecione a nacionalidade do técnico.');
         return replaceEntity(name, {
           id: currentFormId(name), name: requireValue($('#catalogCoachName').value, 'o nome do técnico'), nationalityCountryId,
           photo: images.coachPhoto || '', teamIds: checkedValues('#catalogCoachTeams input'),
