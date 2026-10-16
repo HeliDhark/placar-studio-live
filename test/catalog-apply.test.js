@@ -91,3 +91,55 @@ test('findUniqueTeamByName só devolve quando não há ambiguidade', () => {
   assert.equal(apply.findUniqueTeamByName(catalog, '  SAO paulo ').id, 'sao-paulo');
   assert.equal(apply.findUniqueTeamByName(catalog, 'Palmeiras'), null);
 });
+
+const plain = value => JSON.parse(JSON.stringify(value));
+
+test('desligar jogador remove o vínculo dos dois lados e o tira do elenco', () => {
+  const { catalog } = fixture();
+  catalog.teams[0].playerIds = ['p13'];
+  apply.setPlayerLink(catalog, 'flamengo', 'p13', false);
+  assert.deepEqual(plain(catalog.teams[0].playerIds), []);
+  assert.deepEqual(plain(catalog.teams[0].defaultStarterIds), ['p12']);
+  assert.deepEqual(plain(catalog.players[13].memberships), []);
+  assert.ok(!apply.rosterForTeam(catalog, catalog.teams[0]).some(player => player.id === 'p13'));
+});
+
+test('ligar jogador cria o vínculo na ficha com número e posição padrão', () => {
+  const { catalog } = fixture();
+  catalog.players[3].memberships = [];
+  apply.setPlayerLink(catalog, 'sao-paulo', 'p3', true);
+  assert.deepEqual(plain(catalog.teams[4].playerIds), ['p3']);
+  assert.deepEqual(plain(catalog.players[3].memberships), [{ teamId: 'sao-paulo', number: '4', position: 'DF', photo: '' }]);
+  apply.setPlayerLink(catalog, 'sao-paulo', 'p3', true);
+  assert.equal(catalog.players[3].memberships.length, 1);
+  assert.deepEqual(plain(catalog.teams[4].playerIds), ['p3']);
+});
+
+test('ligar e desligar técnico mexe em coachIds e teamIds juntos', () => {
+  const { catalog } = fixture();
+  apply.setCoachLink(catalog, 'flamengo', 'c1', false);
+  assert.deepEqual(plain(catalog.teams[0].coachIds), []);
+  assert.deepEqual(plain(catalog.coaches[0].teamIds), []);
+  apply.setCoachLink(catalog, 'sao-paulo', 'c1', true);
+  assert.deepEqual(plain(catalog.teams[4].coachIds), ['c1']);
+  assert.deepEqual(plain(catalog.coaches[0].teamIds), ['sao-paulo']);
+});
+
+test('unlinkTeam solta jogadores, técnicos e competições e conta o que soltou', () => {
+  const { catalog } = fixture();
+  catalog.competitions = [{ id: 'br', participantIds: ['flamengo', 'sao-paulo'], guestIds: ['flamengo'] }];
+  const counts = apply.unlinkTeam(catalog, 'flamengo');
+  assert.deepEqual(plain(counts), { players: 14, coaches: 1, competitions: 1 });
+  assert.ok(catalog.players.every(player => player.memberships.length === 0));
+  assert.deepEqual(plain(catalog.coaches[0].teamIds), []);
+  assert.deepEqual(plain(catalog.competitions[0].participantIds), ['sao-paulo']);
+  assert.deepEqual(plain(catalog.competitions[0].guestIds), []);
+  assert.equal(catalog.players.length, 14);
+});
+
+test('linkCounts conta vínculos de um time sem alterar nada', () => {
+  const { catalog } = fixture();
+  catalog.competitions = [{ id: 'br', participantIds: ['flamengo'], guestIds: [] }];
+  assert.deepEqual(plain(apply.linkCounts(catalog, 'flamengo')), { players: 14, coaches: 1, competitions: 1 });
+  assert.equal(catalog.players[0].memberships.length, 1);
+});

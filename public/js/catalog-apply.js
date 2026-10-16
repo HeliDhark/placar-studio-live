@@ -22,6 +22,65 @@
     return list(catalog, 'coaches').filter(coach => explicit.has(coach.id) || (coach.teamIds || []).includes(team.id));
   }
 
+  // O vínculo time↔pessoa fica gravado dos dois lados; estas funções escrevem os dois juntos.
+  function findById(catalog, name, id) {
+    return list(catalog, name).find(item => item.id === id) || null;
+  }
+
+  function setPlayerLink(catalog, teamId, playerId, on) {
+    const team = findById(catalog, 'teams', teamId);
+    const player = findById(catalog, 'players', playerId);
+    if (!team || !player) return;
+    const memberships = Array.isArray(player.memberships) ? player.memberships : [];
+    const others = (team.playerIds || []).filter(id => id !== playerId);
+    if (on) {
+      team.playerIds = [...others, playerId];
+      if (!memberships.some(item => item.teamId === teamId)) {
+        memberships.push({ teamId, number: player.number || '', position: player.position || 'MF', photo: '' });
+      }
+      player.memberships = memberships;
+      return;
+    }
+    team.playerIds = others;
+    team.defaultStarterIds = (team.defaultStarterIds || []).filter(id => id !== playerId);
+    player.memberships = memberships.filter(item => item.teamId !== teamId);
+  }
+
+  function setCoachLink(catalog, teamId, coachId, on) {
+    const team = findById(catalog, 'teams', teamId);
+    const coach = findById(catalog, 'coaches', coachId);
+    if (!team || !coach) return;
+    const coachIds = (team.coachIds || []).filter(id => id !== coachId);
+    const teamIds = (coach.teamIds || []).filter(id => id !== teamId);
+    team.coachIds = on ? [...coachIds, coachId] : coachIds;
+    coach.teamIds = on ? [...teamIds, teamId] : teamIds;
+  }
+
+  function linkedCompetitions(catalog, teamId) {
+    return list(catalog, 'competitions').filter(item => [...(item.participantIds || []), ...(item.guestIds || [])].includes(teamId));
+  }
+
+  function linkCounts(catalog, teamId) {
+    const team = findById(catalog, 'teams', teamId);
+    return {
+      players: rosterForTeam(catalog, team).length,
+      coaches: coachesForTeam(catalog, team).length,
+      competitions: linkedCompetitions(catalog, teamId).length
+    };
+  }
+
+  function unlinkTeam(catalog, teamId) {
+    const team = findById(catalog, 'teams', teamId);
+    const counts = linkCounts(catalog, teamId);
+    rosterForTeam(catalog, team).forEach(player => setPlayerLink(catalog, teamId, player.id, false));
+    coachesForTeam(catalog, team).forEach(coach => setCoachLink(catalog, teamId, coach.id, false));
+    linkedCompetitions(catalog, teamId).forEach(item => {
+      item.participantIds = (item.participantIds || []).filter(id => id !== teamId);
+      item.guestIds = (item.guestIds || []).filter(id => id !== teamId);
+    });
+    return counts;
+  }
+
   function playerSnapshot(player, team) {
     const membership = (player.memberships || []).find(item => item.teamId === team.id) || {};
     return {
@@ -92,6 +151,7 @@
   }
 
   window.PlacarCatalogApply = {
-    rosterForTeam, coachesForTeam, playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName
+    rosterForTeam, coachesForTeam, setPlayerLink, setCoachLink, linkCounts, unlinkTeam,
+    playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName
   };
 })();

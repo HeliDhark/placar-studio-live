@@ -89,11 +89,12 @@
     setTimeout(() => render(true), 40);
   }
 
-  function replaceEntity(name, value, message) {
+  function replaceEntity(name, value, message, adjust) {
     const next = clone(catalog());
     const index = next[name].findIndex(item => item.id === value.id);
     if (index >= 0) next[name][index] = value;
     else next[name].push(value);
+    if (adjust) adjust(next, value);
     selected[name] = value.id;
     persist(next, message);
   }
@@ -436,7 +437,6 @@
       organizations: () => c.countries.some(item => (item.confederationIds || []).includes(id)) || c.competitions.some(item => item.organizerType === 'organization' && item.organizerId === id) ? 'Essa organização ainda está ligada a países ou competições.' : '',
       countries: () => c.federations.some(item => item.countryId === id) || c.teams.some(item => item.countryId === id) || c.players.some(item => item.nationalityCountryId === id) || c.coaches.some(item => item.nationalityCountryId === id) ? 'Esse país ainda está ligado a federações, equipes ou pessoas.' : '',
       federations: () => c.teams.some(item => item.federationId === id) || c.competitions.some(item => item.organizerType === 'federation' && item.organizerId === id) ? 'Essa federação ainda está ligada a equipes ou competições.' : '',
-      teams: () => c.competitions.some(item => [...(item.participantIds || []), ...(item.guestIds || [])].includes(id)) || c.players.some(item => (item.memberships || []).some(link => link.teamId === id)) || c.coaches.some(item => (item.teamIds || []).includes(id)) ? 'Essa equipe ainda está ligada a competição, jogador ou técnico.' : '',
       players: () => c.teams.some(item => (item.playerIds || []).includes(id)) ? 'Esse jogador ainda está no elenco de uma equipe.' : '',
       coaches: () => c.teams.some(item => (item.coachIds || []).includes(id)) ? 'Esse técnico ainda está ligado a uma equipe.' : '',
       competitions: () => ''
@@ -447,6 +447,7 @@
   function removeEntity(name) {
     const id = selected[name];
     if (!id) return control.toast('Selecione um cadastro para excluir.', true);
+    if (name === 'teams') return removeTeam(id);
     const blocked = dependencyMessage(name, id);
     if (blocked) return control.toast(`${blocked} Remova os vínculos primeiro.`, true);
     const item = entity(name);
@@ -455,6 +456,24 @@
     next[name] = next[name].filter(value => value.id !== id);
     selected[name] = '';
     persist(next, 'Cadastro excluído. Jogos já carregados mantêm sua cópia.');
+  }
+
+  // Excluir um time solta os vínculos de uma vez; jogadores e técnicos continuam no banco.
+  function removeTeam(id) {
+    const links = window.PlacarCatalogApply;
+    const counts = links.linkCounts(catalog(), id);
+    const parts = [
+      counts.players ? `${counts.players} jogador(es)` : '',
+      counts.coaches ? `${counts.coaches} técnico(s)` : '',
+      counts.competitions ? `${counts.competitions} competição(ões)` : ''
+    ].filter(Boolean);
+    const detail = parts.length ? `\n\nOs vínculos com ${parts.join(', ')} serão removidos. Os cadastros dessas pessoas continuam no banco.` : '';
+    if (!confirm(`Excluir “${optionLabel(entity('teams'))}” do banco esportivo?${detail}`)) return;
+    const next = clone(catalog());
+    links.unlinkTeam(next, id);
+    next.teams = next.teams.filter(value => value.id !== id);
+    selected.teams = '';
+    persist(next, 'Time excluído. Jogos já carregados mantêm sua cópia.');
   }
 
   function sourceMatch(item, imported) {
@@ -486,6 +505,17 @@
       playerIds: [...selectedRosterIds], defaultStarterIds, coachIds: checkedValues('#catalogTeamCoaches input'),
       sourceProvider: previous.sourceProvider || '', sourceUrl: previous.sourceUrl || '', externalId: previous.externalId || '', importedAt: previous.importedAt || 0
     };
+    const links = window.PlacarCatalogApply;
+    const previousPlayerIds = links.rosterForTeam(next, previous.id ? previous : null).map(player => player.id);
+    const previousCoachIds = links.coachesForTeam(next, previous.id ? previous : null).map(coach => coach.id);
+    const index = next.teams.findIndex(item => item.id === id);
+    if (index >= 0) next.teams[index] = team; else next.teams.push(team);
+    previousPlayerIds.filter(playerId => !selectedRosterIds.includes(playerId)).forEach(playerId => links.setPlayerLink(next, id, playerId, false));
+    selectedRosterIds.forEach(playerId => links.setPlayerLink(next, id, playerId, true));
+    team.defaultStarterIds = defaultStarterIds;
+    const chosenCoachIds = [...team.coachIds];
+    previousCoachIds.filter(coachId => !chosenCoachIds.includes(coachId)).forEach(coachId => links.setCoachLink(next, id, coachId, false));
+    chosenCoachIds.forEach(coachId => links.setCoachLink(next, id, coachId, true));
     if (teamImportPreview) {
       const importedAt = Number(teamImportPreview.importedAt) || Date.now();
       const chosenIds = new Set(checkedValues('#catalogTeamImportPreview .team-import-player'));
@@ -523,8 +553,6 @@
         externalId: teamImportPreview.externalId, importedAt
       });
     }
-    const index = next.teams.findIndex(item => item.id === id);
-    if (index >= 0) next.teams[index] = team; else next.teams.push(team);
     selected.teams = id;
     persist(next, teamImportPreview ? 'Time, elenco e técnico importados com sucesso.' : 'Time salvo.');
     teamImportPreview = null;
@@ -575,7 +603,9 @@
           photo: images.playerPhoto || '', memberships,
           sourceProvider: entity('players')?.sourceProvider || '', sourceUrl: entity('players')?.sourceUrl || '',
           externalId: entity('players')?.externalId || '', importedAt: entity('players')?.importedAt || 0
-        }, 'Jogador salvo.');
+        }, 'Jogador salvo.', (next, player) => {
+          next.teams.forEach(team => window.PlacarCatalogApply.setPlayerLink(next, team.id, player.id, memberships.some(link => link.teamId === team.id)));
+        });
       }
       if (name === 'coaches') {
         const nationalityCountryId = $('#catalogCoachNationality').value;
@@ -584,7 +614,10 @@
           photo: images.coachPhoto || '', teamIds: checkedValues('#catalogCoachTeams input'),
           sourceProvider: entity('coaches')?.sourceProvider || '', sourceUrl: entity('coaches')?.sourceUrl || '',
           externalId: entity('coaches')?.externalId || '', importedAt: entity('coaches')?.importedAt || 0
-        }, 'Técnico salvo.');
+        }, 'Técnico salvo.', (next, coach) => {
+          const teamIds = checkedValues('#catalogCoachTeams input');
+          next.teams.forEach(team => window.PlacarCatalogApply.setCoachLink(next, team.id, coach.id, teamIds.includes(team.id)));
+        });
       }
     } catch (error) { control.toast(error.message, true); }
   }
