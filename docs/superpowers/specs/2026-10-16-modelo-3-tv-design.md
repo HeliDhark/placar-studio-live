@@ -93,6 +93,12 @@ fecha o nome antes).
 
 **Abordagem A — arquivos próprios.**
 
+> Atualização no plano (2026-10-16): em vez de uma peça HTML por camada animada com Web Animations, o modelo 3 desenha
+> a cena convertida num `<canvas>` quadro a quadro (`public/js/model3-render.js`), com o mesmo modelo de camadas validado
+> na análise (posição = centro, escala/rotação em torno do pivô, recorte pela camada anterior, camadas "lift" como máscara).
+> As linhas do tempo, medidas e critérios de fidelidade não mudam; os dados do jogo entram trocando textos, cores e escudos
+> de cada camada. Onde abaixo se lê "peças HTML" / "Web Animations", vale o desenho em canvas.
+
 - `scripts/alight-para-timeline.js` (ferramenta, roda manualmente): lê os XML do pacote e gera
   `public/js/model3-timelines.js` com, por projeto e por camada: id, rótulo, tipo, propriedades animadas
   (location, scale, opacity, rotation, fillColor) com passos `{ t (ms absolutos, considerando grupos aninhados), valor, curva }`
