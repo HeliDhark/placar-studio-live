@@ -200,7 +200,7 @@
   // Mesma relação claro→escuro dos degradês do pacote (#012D93 → #11113B).
   function model3TeamColors(primary, side) {
     const base = /^#[0-9a-f]{6}$/i.test(primary || '') ? primary.toLowerCase() : side === 'away' ? '#1769d2' : '#e33b2f';
-    return { light: mixHex(base, 255, .18), dark: mixHex(base, 0, .62), strip: mixHex(base, 255, .45) };
+    return { light: mixHex(base, 255, .18), dark: mixHex(base, 0, .62), strip: mixHex(base, 255, .45), shine: mixHex(base, 255, .55) };
   }
 
   function model3Snapshot(game, now = Date.now()) {

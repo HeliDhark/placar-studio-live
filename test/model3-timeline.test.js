@@ -123,8 +123,10 @@ test('valueAt segura as pontas e interpola entre passos', () => {
   assert.deepEqual(plain(valueAt(track, 50)), [5]);
   assert.deepEqual(plain(valueAt(track, -10)), [0]);
   assert.deepEqual(plain(valueAt(track, 200)), [10]);
-  const eased = [{ t: 0, v: [0], e: [0.42, 0, 0, 1] }, { t: 100, v: [10], e: null }];
+  const eased = [{ t: 0, v: [0], e: null }, { t: 100, v: [10], e: [0.42, 0, 0, 1] }];
   assert.ok(valueAt(eased, 50)[0] > 5);
+  const easedOnStart = [{ t: 0, v: [0], e: [0.42, 0, 0, 1] }, { t: 100, v: [10], e: null }];
+  assert.deepEqual(plain(valueAt(easedOnStart, 50)), [5]);
   const colors = [{ t: 0, v: '#ff000000', e: null }, { t: 100, v: '#ffffffff', e: null }];
   assert.equal(valueAt(colors, 50), '#ff000000');
   assert.equal(valueAt(colors, 100), '#ffffffff');

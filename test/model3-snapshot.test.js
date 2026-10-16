@@ -53,6 +53,7 @@ test('cores do time: claro mais claro que escuro, hex válidos, cor inválida us
   for (const value of Object.values(colors)) assert.match(value, /^#[0-9a-f]{6}$/);
   assert.ok(luminance(colors.light) > luminance(colors.dark));
   assert.ok(luminance(colors.strip) > luminance('#c8102e'));
+  assert.ok(luminance(colors.shine) > luminance(colors.strip));
   assert.deepEqual(plain(model3TeamColors('xx', 'away')), plain(model3TeamColors('#1769d2', 'away')));
   assert.deepEqual(plain(model3TeamColors('', 'home')), plain(model3TeamColors('#e33b2f', 'home')));
 });

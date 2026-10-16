@@ -82,6 +82,8 @@
       fill(layer, original, context) {
         const color = String(original || '').toLowerCase();
         if (color === '#ff6a8cd2') return hex(data[sideByX(context)].colors.strip);
+        // Brilho das faixinhas (#5DBBEC no pacote, quase o mesmo tom da faixinha): segue o time.
+        if (color === '#ff5dbbec') return hex(data[sideByX(context)].colors.shine);
         if (color === '#fffa1600' && !data[sideByX(context)].redCards) return '#00000000';
         return original;
       },
@@ -164,18 +166,18 @@
     if (!playing) draw();
   }
 
+  // Entrada e saída tocam os projetos do pacote; depois fica o último quadro do placar fechado.
   function show() {
     if (visible) return;
     visible = true;
     steady = { key: 'placar', ms: Infinity };
-    draw();
+    play('entrando', { onEnd: () => { steady = { key: 'placar', ms: Infinity }; } });
   }
 
   function hide() {
     if (!visible) return;
     visible = false;
-    playing = null;
-    draw();
+    play('fechando', { onEnd: () => draw() });
   }
 
   function deactivate() {
@@ -191,6 +193,15 @@
 
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play,
-    debug: () => ({ active, visible, playing: playing && playing.key, steady: steady.key, frame: Boolean(frame) })
+    debug: () => ({ active, visible, playing: playing && playing.key, steady: steady.key, frame: Boolean(frame) }),
+    // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
+    drawAt(key, ms, goal) {
+      if (!ctx || !snapshot || !timelines[key]) return false;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawScene(ctx, timelines[key], ms, makeBind(key, goal));
+      return true;
+    },
+    canvas: () => canvas
   };
 })();

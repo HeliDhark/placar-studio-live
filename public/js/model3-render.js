@@ -5,6 +5,8 @@
   // Modelo de camada: posição = centro; escala/rotação em torno do pivô; retângulo com meia-largura = size;
   // camada com recorte usa a última camada sem recorte como máscara; camadas "lift" só servem de máscara.
 
+  const TEXT_DENSITY = 3;
+
   function cubicBezier(x1, y1, x2, y2) {
     const curve = (a, b, t) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t;
     return progress => {
@@ -31,7 +33,7 @@
     return easeCache.get(key);
   }
 
-  // A curva de cada trecho é a do passo onde ele começa.
+  // A curva de cada trecho é a do passo onde ele termina (calibrado contra o vídeo do gol do pacote).
   function valueAt(track, ms) {
     if (!track || !track.length) return undefined;
     if (ms <= track[0].t) return track[0].v;
@@ -41,7 +43,7 @@
       const previous = track[index - 1];
       if (typeof previous.v === 'string') return ms >= next.t ? next.v : previous.v;
       const span = next.t - previous.t;
-      const progress = span > 0 ? easing(previous.e)((ms - previous.t) / span) : 1;
+      const progress = span > 0 ? easing(next.e)((ms - previous.t) / span) : 1;
       return next.v.map((value, axis) => previous.v[axis] + (value - previous.v[axis]) * progress);
     }
     return track[track.length - 1].v;
@@ -114,7 +116,8 @@
     if (!content) return;
     const family = bind.font ? bind.font(layer) : '"Segoe UI", Arial, sans-serif';
     const maxWidth = bind.fitWidth ? bind.fitWidth(layer, content, ctx) : 0;
-    const size = fitFontSize(ctx, content, family, text.size, maxWidth);
+    // O Alight (Android) grava o corpo em dp; o pacote foi exportado com densidade 3.
+    const size = fitFontSize(ctx, content, family, text.size * TEXT_DENSITY, maxWidth);
     ctx.font = `bold ${size}px ${family}`;
     ctx.textAlign = text.align === 'left' || text.align === 'right' ? text.align : 'center';
     ctx.textBaseline = 'middle';
