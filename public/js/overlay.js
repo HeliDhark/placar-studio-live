@@ -33,6 +33,8 @@
   let nameRevealMemory = null;
   let nameRevealTimer = 0;
   const nameShown = { home: false, away: false };
+  const NAME_MAX_EXTRA = 520;
+  const nameExtra = { home: 0, away: 0 };
   const nameSwapTimers = { home: [], away: [] };
 
   function selectedOutput() {
@@ -97,11 +99,11 @@
     return measuredTextWidth(element);
   }
 
-  function fitText(selector, maximum, padding = 8, containerSelector = '') {
+  function fitText(selector, maximum, padding = 8, containerSelector = '', fixedWidth = 0) {
     const element = $(selector);
     const container = containerSelector ? $(containerSelector) : element;
     if (!element || !container || !measureContext) return false;
-    const containerWidth = container.clientWidth;
+    const containerWidth = fixedWidth || container.clientWidth;
     if (!Number.isFinite(containerWidth) || containerWidth <= padding) return false;
     const maxSize = Math.max(12, Number(maximum) || 12);
     element.style.fontSize = `${maxSize}px`;
@@ -119,8 +121,8 @@
     if (!visual) return;
     const fitted = [
       fitText('#competitionText', visual.competitionFontSize, 70, '#competitionStrip'),
-      fitText('#homeAbbr', visual.teamFontSize),
-      fitText('#awayAbbr', visual.teamFontSize),
+      fitText('#homeAbbr', visual.teamFontSize, 8, '', teamCodeWidth('home')),
+      fitText('#awayAbbr', visual.teamFontSize, 8, '', teamCodeWidth('away')),
       fitText('#homeScore', visual.scoreFontSize),
       fitText('#awayScore', visual.scoreFontSize),
       fitText('#penaltyHomeAbbr', 82, 12),
@@ -471,14 +473,56 @@
     return side === 'home' ? ['#homeAbbr', '#simpleHomeAbbr'] : ['#awayAbbr', '#simpleAwayAbbr'];
   }
 
+  // Largura final da área do nome (a faixa ainda pode estar crescendo quando o texto troca).
+  function teamCodeBaseWidth() {
+    const stage = $('#scoreStage');
+    if (!stage || !stage.clientWidth) return 0;
+    const style = getComputedStyle(stage);
+    const outer = Number.parseFloat(style.getPropertyValue('--score-code-outer')) || 245;
+    const inner = Number.parseFloat(style.getPropertyValue('--score-code-inner')) || 258;
+    return Math.max(0, stage.clientWidth / 2 - outer - inner);
+  }
+
+  function teamCodeWidth(side) {
+    const base = teamCodeBaseWidth();
+    return base ? base + nameExtra[side] : 0;
+  }
+
+  function textWidthAt(element, content, size) {
+    const style = getComputedStyle(element);
+    measureContext.font = `${style.fontStyle} ${style.fontWeight} ${size}px ${style.fontFamily}`;
+    const spacing = Number.parseFloat(style.letterSpacing) || 0;
+    return measureContext.measureText(content).width + Math.max(0, content.length - 1) * spacing;
+  }
+
+  // Quanto o lado cresce para o nome aparecer no mesmo tamanho que a sigla tinha.
+  function nameExtraFor(side, team, visual) {
+    const element = $(side === 'home' ? '#homeAbbr' : '#awayAbbr');
+    const base = teamCodeBaseWidth();
+    if (!element || !base || !measureContext) return 0;
+    const maximum = Math.max(12, Number(visual.teamFontSize) || 174);
+    const abbrWidth = textWidthAt(element, teamCodeText(team, side, false), maximum);
+    const size = abbrWidth > base - 8 ? maximum * (base - 8) / abbrWidth : maximum;
+    const needed = textWidthAt(element, teamCodeText(team, side, true), size) + 8 + 40;
+    return Math.round(Math.min(NAME_MAX_EXTRA, Math.max(0, needed - base)));
+  }
+
+  function setNameExtra(side, value) {
+    nameExtra[side] = value;
+    const board = $('.score-board');
+    if (board) board.style.setProperty(`--${side}-extra`, `${value}px`);
+  }
+
   function refitTeamCode(side) {
     const visual = state && state.visual || {};
-    fitText(side === 'home' ? '#homeAbbr' : '#awayAbbr', visual.teamFontSize);
+    fitText(side === 'home' ? '#homeAbbr' : '#awayAbbr', visual.teamFontSize, 8, '', teamCodeWidth(side));
     fitText(side === 'home' ? '#simpleHomeAbbr' : '#simpleAwayAbbr', 78, 28, `.simple-team.${side} .simple-team-code`);
   }
 
-  function swapTeamCode(side, value) {
+  function swapTeamCode(side, value, extra) {
     nameSwapTimers[side].forEach(clearTimeout);
+    // Abrindo: a faixa cresce já; fechando: o nome sai primeiro e só então a faixa recolhe.
+    if (extra > 0) setNameExtra(side, extra);
     const elements = codeSelectors(side).map(selector => $(selector)).filter(Boolean);
     const factor = motionFactor();
     elements.forEach(element => {
@@ -487,6 +531,7 @@
     });
     nameSwapTimers[side] = [
       setTimeout(() => {
+        if (!extra) setNameExtra(side, 0);
         elements.forEach(element => {
           element.textContent = value;
           element.classList.remove('name-swap-out');
@@ -502,7 +547,7 @@
     ];
   }
 
-  function renderTeamCodes(teams, visual, canReveal) {
+  function renderTeamCodes(teams, visual, canReveal, canGrow) {
     const step = nameRevealStep(nameRevealMemory, visual.nameReveal, Date.now(), visual.nameRevealSeconds);
     nameRevealMemory = step.memory;
     clearTimeout(nameRevealTimer);
@@ -510,13 +555,16 @@
     for (const side of ['home', 'away']) {
       const revealed = canReveal && step.sides.includes(side) && Boolean(String(teams[side].name || '').trim());
       const value = teamCodeText(teams[side], side, revealed);
+      const extra = revealed && canGrow ? nameExtraFor(side, teams[side], visual) : 0;
       const [boardSelector] = codeSelectors(side);
       if (revealed !== nameShown[side]) {
         nameShown[side] = revealed;
-        if (($(boardSelector) || {}).textContent !== value) swapTeamCode(side, value);
+        if (($(boardSelector) || {}).textContent !== value) swapTeamCode(side, value, extra);
+        else setNameExtra(side, extra);
         continue;
       }
       if (nameSwapTimers[side].length) continue;
+      if (extra !== nameExtra[side]) setNameExtra(side, extra);
       codeSelectors(side).forEach(selector => text(selector, value));
     }
   }
@@ -577,7 +625,7 @@
     $('.top-strips').classList.toggle('has-aggregate', Boolean(match.aggregateEnabled));
     text('#aggregateText', `${Number(match.aggregateHomeBase) + Number(match.scoreHome)} × ${Number(match.aggregateAwayBase) + Number(match.scoreAway)}`);
     renderCompetitionLayout(visual, boardWidth, Boolean(match.aggregateEnabled));
-    renderTeamCodes(teams, visual, !isPenalties);
+    renderTeamCodes(teams, visual, !isPenalties, !simplified);
     text('#homeScore', Number(match.scoreHome) || 0);
     text('#awayScore', Number(match.scoreAway) || 0);
     text('#simpleHomeScore', Number(match.scoreHome) || 0);

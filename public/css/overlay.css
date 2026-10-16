@@ -39,22 +39,24 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .top-strips.has-aggregate .competition-strip{flex-basis:var(--competition-strip-width);width:var(--competition-strip-width)}
 .top-strips.has-aggregate .aggregate-strip{display:flex}
 
-.score-board{position:relative;display:block;width:100%;height:240px;background:transparent;box-shadow:none;isolation:isolate;overflow:visible}
-.score-board::before{content:"";position:absolute;z-index:0;top:0;bottom:0;left:var(--score-black-inset);right:var(--score-black-inset);background:#000}
+@property --home-extra{syntax:'<length>';inherits:true;initial-value:0px}
+@property --away-extra{syntax:'<length>';inherits:true;initial-value:0px}
+.score-board{position:relative;display:block;width:100%;height:240px;background:transparent;box-shadow:none;isolation:isolate;overflow:visible;transition:--home-extra calc(.4s * var(--motion-factor)) cubic-bezier(.16,.84,.18,1),--away-extra calc(.4s * var(--motion-factor)) cubic-bezier(.16,.84,.18,1)}
+.score-board::before{content:"";position:absolute;z-index:0;top:0;bottom:0;left:calc(var(--score-black-inset) - var(--home-extra));right:calc(var(--score-black-inset) - var(--away-extra));background:#000}
 .team-color-bar{position:absolute;top:0;height:240px;z-index:1}
-.team-color-bar.home{left:var(--score-black-inset);right:calc(50% + var(--score-bar-gap));width:auto;border-radius:0 120px 120px 0;background:var(--home)}
-.team-color-bar.away{left:calc(50% + var(--score-bar-gap));right:var(--score-black-inset);width:auto;border-radius:120px 0 0 120px;background:var(--away)}
+.team-color-bar.home{left:calc(var(--score-black-inset) - var(--home-extra));right:calc(50% + var(--score-bar-gap));width:auto;border-radius:0 120px 120px 0;background:var(--home)}
+.team-color-bar.away{left:calc(50% + var(--score-bar-gap));right:calc(var(--score-black-inset) - var(--away-extra));width:auto;border-radius:120px 0 0 120px;background:var(--away)}
 .score-crest{position:absolute;z-index:5;top:-13px;display:grid;place-items:center;width:266px;height:266px;filter:none}
-.score-crest.home{left:-24px}.score-crest.away{right:-24px}
+.score-crest.home{left:calc(-24px - var(--home-extra))}.score-crest.away{right:calc(-24px - var(--away-extra))}
 .score-crest .asset-fit,.penalty-crest .asset-fit{z-index:2}
 .team-code{position:absolute;z-index:3;top:0;display:grid;place-items:center;height:240px;color:#fff;font-size:var(--team-font);line-height:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:clip;text-shadow:none}
-.team-code.home{left:var(--score-code-outer);right:calc(50% + var(--score-code-inner));width:auto;color:var(--home-text)}
-.team-code.away{left:calc(50% + var(--score-code-inner));right:var(--score-code-outer);width:auto;color:var(--away-text)}
+.team-code.home{left:calc(var(--score-code-outer) - var(--home-extra));right:calc(50% + var(--score-code-inner));width:auto;color:var(--home-text)}
+.team-code.away{left:calc(50% + var(--score-code-inner));right:calc(var(--score-code-outer) - var(--away-extra));width:auto;color:var(--away-text)}
 .score-value{position:absolute;z-index:4;top:0;display:grid;place-items:center;width:100px;height:240px;color:#fff;font-size:var(--score-font);font-weight:400;line-height:1;text-align:center;text-shadow:none}
 .score-value.home{left:calc(50% - 218px)}.score-value.away{left:calc(50% + 117px)}
 .competition-emblem{position:absolute;z-index:4;left:50%;top:22px;display:grid;place-items:center;width:198px;height:198px;transform:translateX(-50%)}
 .red-card-counter{position:absolute;z-index:8;top:50px;display:none;width:90px;height:140px;place-items:center;border-radius:18px;background:#c42613;color:#fff;font-size:86px;line-height:1}
-.red-card-counter.home{left:-110px}.red-card-counter.away{right:-110px}.red-card-counter.visible{display:grid}
+.red-card-counter.home{left:calc(-110px - var(--home-extra))}.red-card-counter.away{right:calc(-110px - var(--away-extra))}.red-card-counter.visible{display:grid}
 
 .clock-capsule{--clock-main-width:416px;--clock-added-width:164px;--clock-overlap:52px;position:relative;display:flex;align-items:center;justify-content:flex-start;width:var(--clock-main-width);height:123px;margin:14px auto 0;overflow:visible;white-space:nowrap;transition:width calc(.62s * var(--motion-factor)) cubic-bezier(.18,.82,.18,1);will-change:width}
 .clock-main{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:30px;width:var(--clock-main-width);min-width:0;height:123px;padding:0 35px;border-radius:62px;background:#000;font-size:var(--clock-font);overflow:hidden;transition:width calc(.62s * var(--motion-factor)) cubic-bezier(.18,.82,.18,1),gap calc(.4s * var(--motion-factor)) ease,padding calc(.4s * var(--motion-factor)) ease}
@@ -234,7 +236,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 
 /* GOL: a faixa entra puxada pelo escudo do próprio placar, segura o GOOOOL e recua devolvendo o escudo ao lugar.
    A frente da faixa (início do fundo preto, a 109px) coincide com o centro do escudo (-24px + 266px/2). */
-.goal-banner{position:absolute;z-index:7;top:-1px;bottom:-1px;left:calc(var(--score-black-inset) - 2px);right:calc(var(--score-black-inset) - 2px);display:flex;align-items:center;justify-content:center;padding:0 60px;background:linear-gradient(100deg,var(--goal-color,#e33b2f) 20%,color-mix(in srgb,var(--goal-color,#e33b2f) 62%,white) 50%,var(--goal-color,#e33b2f) 80%);background-size:260% 100%;color:var(--goal-text,#fff);clip-path:inset(0 100% 0 0);visibility:hidden;pointer-events:none}
+.goal-banner{position:absolute;z-index:7;top:-1px;bottom:-1px;left:calc(var(--score-black-inset) - 2px - var(--home-extra));right:calc(var(--score-black-inset) - 2px - var(--away-extra));display:flex;align-items:center;justify-content:center;padding:0 60px;background:linear-gradient(100deg,var(--goal-color,#e33b2f) 20%,color-mix(in srgb,var(--goal-color,#e33b2f) 62%,white) 50%,var(--goal-color,#e33b2f) 80%);background-size:260% 100%;color:var(--goal-text,#fff);clip-path:inset(0 100% 0 0);visibility:hidden;pointer-events:none}
 .goal-word{position:relative;font:var(--score-font)/1 var(--overlay-font);letter-spacing:10px;text-shadow:0 6px 24px rgba(0,0,0,.35)}
 .score-stage.goal-active .goal-banner{visibility:visible;animation:goal-sweep-home calc(3.2s * var(--motion-factor)) cubic-bezier(.65,0,.35,1) both,goal-shine calc(3.2s * var(--motion-factor)) linear both}
 .score-stage.goal-active .goal-banner[data-side="away"]{animation-name:goal-sweep-away,goal-shine}
@@ -246,8 +248,8 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .template-simplified .goal-banner{display:none}
 @keyframes goal-sweep-home{0%,100%{clip-path:inset(0 100% 0 0)}26%,78%{clip-path:inset(0 0 0 0)}}
 @keyframes goal-sweep-away{0%,100%{clip-path:inset(0 0 0 100%)}26%,78%{clip-path:inset(0 0 0 0)}}
-@keyframes goal-crest-home{0%,100%{transform:translateX(0)}26%,78%{transform:translateX(calc(var(--board-width) - 218px))}}
-@keyframes goal-crest-away{0%,100%{transform:translateX(0)}26%,78%{transform:translateX(calc(218px - var(--board-width)))}}
+@keyframes goal-crest-home{0%,100%{transform:translateX(0)}26%,78%{transform:translateX(calc(var(--board-width) + var(--home-extra) + var(--away-extra) - 218px))}}
+@keyframes goal-crest-away{0%,100%{transform:translateX(0)}26%,78%{transform:translateX(calc(218px - var(--board-width) - var(--home-extra) - var(--away-extra)))}}
 @keyframes goal-crest-hide{0%,100%{opacity:1}14%,90%{opacity:0}}
 @keyframes goal-shine{from{background-position:100% 0}to{background-position:0 0}}
 @keyframes goal-word{0%,22%{opacity:0;transform:scale(.6)}32%{opacity:1;transform:scale(1.12)}40%{transform:scale(1)}52%{transform:scale(1.06)}64%,74%{opacity:1;transform:scale(1)}80%,100%{opacity:0;transform:scale(.9)}}
