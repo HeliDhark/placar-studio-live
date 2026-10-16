@@ -2026,3 +2026,38 @@ test('nome no placar: pedido e duração são guardados e limpos', async () => {
   assert.deepEqual(state.visual.nameReveal, { id: 124, sides: ['home', 'away'], locked: true });
   assert.equal(state.visual.nameRevealSeconds, 4);
 });
+
+test('modelo tv nas cenas: aceito e normalizado', async () => {
+  const initial = await json('/api/state');
+  const items = initial.visuals.items.map(item => JSON.parse(JSON.stringify(item)));
+  Object.assign(items[0].modules.scoreboard, { template: 'tv', openOnEnter: 'sim', scale: 9, x: 'abc', textFont: '../segredo.ttf', numberFont: 'Numeros.otf' });
+  items[1].modules.scoreboard.template = 'xyz';
+  const state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+  const tv = state.visuals.items[0].modules.scoreboard;
+  assert.equal(tv.template, 'tv');
+  assert.equal(tv.openOnEnter, false);
+  assert.equal(tv.scale, 4);
+  assert.equal(tv.x, 0);
+  assert.equal(tv.textFont, '');
+  assert.equal(tv.numberFont, 'Numeros.otf');
+  assert.equal(state.visuals.items[1].modules.scoreboard.template, 'standard');
+  items[0].modules.scoreboard.template = 'standard';
+  items[1].modules.scoreboard.template = 'simplified';
+  await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+});
+
+test('fontes do usuário: lista só fontes e entrega sem sair da pasta', async () => {
+  const fonts = path.join(dataRoot, 'fonts');
+  assert.ok(fs.existsSync(fonts));
+  fs.writeFileSync(path.join(fonts, 'Teste.ttf'), 'fonte');
+  fs.writeFileSync(path.join(fonts, 'nota.txt'), 'texto');
+  const list = await json('/api/fonts');
+  assert.deepEqual(list.fonts, ['Teste.ttf']);
+  const ok = await fetch(`${origin}/user-fonts/Teste.ttf`);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('content-type'), 'font/ttf');
+  assert.equal(await ok.text(), 'fonte');
+  for (const bad of ['nota.txt', '..%2Fstate.json', '%2e%2e%2fstate.json', 'Nada.ttf']) {
+    assert.equal((await fetch(`${origin}/user-fonts/${bad}`)).status, 404, bad);
+  }
+});
