@@ -16,6 +16,12 @@
   let steady = { key: 'placar', ms: Infinity };
   let playing = null;
   let frame = 0;
+  let playTimer = 0;
+  // Placar aberto (projeto "aberto"): abre até OPEN_HOLD e segura; fecha tocando de CLOSE_FROM até o fim.
+  const OPEN_HOLD = 6000;
+  const CLOSE_FROM = 10000;
+  let phase = 'closed';
+  let wantOpen = false;
   const images = new Map();
   const fonts = { text: FALLBACK_FONT, number: FALLBACK_FONT };
 
@@ -105,7 +111,8 @@
       fitWidth(layer, content, context) {
         const original = String(layer.text.content || '').trim();
         const scale = Math.abs(context.getTransform().a) || 1;
-        if (original === 'CASA' || original === 'FORA') return 330 / scale;
+        // Nome centralizado no bloco aberto (365 px), sem encostar no placar: até 230 px.
+        if (original === 'CASA' || original === 'FORA') return 230 / scale;
         if (original === 'CAS' || original === 'FOR') return 120 / scale;
         if (original === 'NOME DO CAMPEONATO') return 480 / scale;
         return 0;
@@ -125,24 +132,33 @@
     drawScene(ctx, scene, ms, makeBind(current.key, current.goal));
   }
 
+  // Termina a animação atual (também chamado por timer, caso o navegador pause os quadros, como no OBS com a fonte oculta).
+  function finish() {
+    const done = playing;
+    playing = null;
+    clearTimeout(playTimer);
+    if (done && done.onEnd) done.onEnd();
+    draw();
+    if (playing && !frame && active) frame = requestAnimationFrame(loop);
+  }
+
   function loop() {
     frame = 0;
     if (!active) return;
     draw();
-    if (playing && performance.now() - playing.startedAt >= playing.to - playing.from) {
-      const done = playing;
-      playing = null;
-      if (done.onEnd) done.onEnd();
-      draw();
-    }
-    if (playing) frame = requestAnimationFrame(loop);
+    if (playing && performance.now() - playing.startedAt >= playing.to - playing.from) finish();
+    else if (playing && !frame) frame = requestAnimationFrame(loop);
   }
 
   // Toca um projeto de from a to (ms); ao terminar chama onEnd. Interrompe o que estiver tocando.
   function play(key, options = {}) {
     const scene = timelines[key];
     if (!scene) return;
-    playing = { key, from: options.from || 0, to: options.to === undefined ? scene.duration : options.to, startedAt: performance.now(), goal: options.goal, onEnd: options.onEnd };
+    const entry = { key, from: options.from || 0, to: options.to === undefined ? scene.duration : options.to, startedAt: performance.now(), goal: options.goal, onEnd: options.onEnd };
+    playing = entry;
+    clearTimeout(playTimer);
+    playTimer = setTimeout(() => { if (playing === entry) finish(); }, entry.to - entry.from + 80);
+    draw();
     if (!frame) frame = requestAnimationFrame(loop);
   }
 
@@ -166,34 +182,74 @@
     if (!playing) draw();
   }
 
+  const busy = () => Boolean(playing);
+
+  function settle() {
+    if (!visible || busy()) return;
+    if (wantOpen && phase === 'closed') openNow();
+    else if (!wantOpen && phase === 'open') closeNow();
+  }
+
+  function openNow() {
+    phase = 'opening';
+    play('aberto', { from: 0, to: OPEN_HOLD, onEnd: () => { phase = 'open'; steady = { key: 'aberto', ms: OPEN_HOLD }; settle(); } });
+  }
+
+  function closeNow(then) {
+    phase = 'closing';
+    play('aberto', { from: CLOSE_FROM, onEnd: () => { phase = 'closed'; steady = { key: 'placar', ms: Infinity }; if (then) then(); else settle(); } });
+  }
+
   // Entrada e saída tocam os projetos do pacote; depois fica o último quadro do placar fechado.
   function show() {
     if (visible) return;
     visible = true;
+    phase = 'closed';
     steady = { key: 'placar', ms: Infinity };
-    play('entrando', { onEnd: () => { steady = { key: 'placar', ms: Infinity }; } });
+    play('entrando', {
+      onEnd: () => {
+        steady = { key: 'placar', ms: Infinity };
+        // "Entrar já aberto": abre o placar inteiro uma vez e fecha sozinho.
+        if (module.openOnEnter && !wantOpen) {
+          phase = 'closing';
+          play('aberto', { onEnd: () => { phase = 'closed'; steady = { key: 'placar', ms: Infinity }; settle(); } });
+          return;
+        }
+        settle();
+      }
+    });
   }
 
   function hide() {
     if (!visible) return;
     visible = false;
-    play('fechando', { onEnd: () => draw() });
+    const leave = () => play('fechando', { onEnd: () => draw() });
+    if (phase === 'open') closeNow(leave);
+    else { phase = 'closed'; leave(); }
+  }
+
+  // Qualquer lado pedido em "Nome no placar" abre o placar inteiro, como no pacote.
+  function setOpen(open) {
+    wantOpen = Boolean(open);
+    settle();
   }
 
   function deactivate() {
     if (!active) return;
     active = false;
     visible = false;
+    phase = 'closed';
     playing = null;
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
+    clearTimeout(playTimer);
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (root) root.hidden = true;
   }
 
   window.PlacarModel3 = {
-    mount, render, show, hide, deactivate, play,
-    debug: () => ({ active, visible, playing: playing && playing.key, steady: steady.key, frame: Boolean(frame) }),
+    mount, render, show, hide, deactivate, play, setOpen,
+    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, steady: steady.key, frame: Boolean(frame) }),
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
     drawAt(key, ms, goal) {
       if (!ctx || !snapshot || !timelines[key]) return false;

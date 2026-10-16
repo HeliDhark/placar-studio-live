@@ -617,6 +617,8 @@
   }
 
   // Modelo 3 (TV): o placar padrão fica escondido e o overlay-model3.js desenha o pacote.
+  let model3RevealMemory = null;
+  let model3RevealTimer = 0;
   function renderModel3(game, module, shouldShow) {
     const model3 = window.PlacarModel3;
     if (!model3) return;
@@ -624,6 +626,12 @@
     model3.render(model3Snapshot(game), module);
     if (shouldShow) model3.show();
     else model3.hide();
+    const visual = state.visual || {};
+    const step = nameRevealStep(model3RevealMemory, visual.nameReveal, Date.now(), visual.nameRevealSeconds);
+    model3RevealMemory = step.memory;
+    clearTimeout(model3RevealTimer);
+    if (step.endsAt) model3RevealTimer = setTimeout(renderScoreboard, step.endsAt - Date.now() + 30);
+    model3.setOpen(step.sides.length > 0);
   }
 
   function renderScoreboard() {
