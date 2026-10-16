@@ -15,7 +15,7 @@ function loadCommon() {
   return window.Placar;
 }
 
-const { goalEvents, nameRevealStep } = loadCommon();
+const { goalEvents, nameRevealStep, clockWidthTemplate } = loadCommon();
 const snapshot = (home, away, extra = {}) => ({ gameId: 'game_1', home, away, period: 'SECOND_HALF', ...extra });
 
 test('gol dispara só para o lado cujo placar aumentou', () => {
@@ -93,4 +93,13 @@ test('duração fica entre 2 e 30 segundos', () => {
   assert.equal(nameRevealStep(base.memory, reveal(2, ['home']), 1000, 0).endsAt, 3000);
   assert.equal(nameRevealStep(base.memory, reveal(2, ['home']), 1000, 99).endsAt, 31000);
   assert.equal(nameRevealStep(base.memory, reveal(2, ['home']), 1000, 'x').endsAt, 7000);
+});
+
+// Relógio: a largura da cápsula é medida num molde com o dígito mais largo, não nos dígitos reais.
+test('molde do relógio troca cada dígito pelo mais largo e mantém o resto', () => {
+  assert.equal(clockWidthTemplate('26:49', '8'), '88:88');
+  assert.equal(clockWidthTemplate('11:07', '0'), '00:00');
+  assert.equal(clockWidthTemplate("45'", '8'), "88'");
+  assert.equal(clockWidthTemplate('105:00', '8'), '888:88');
+  assert.equal(clockWidthTemplate('', '8'), '');
 });

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep } = window.Placar;
+  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate } = window.Placar;
   const $ = selector => document.querySelector(selector);
   const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
   const measureContext = document.createElement('canvas').getContext('2d');
@@ -90,6 +90,18 @@
     const size = Number.parseFloat(style.fontSize) || 16;
     measureContext.font = `${style.fontStyle} ${style.fontWeight} ${size}px ${style.fontFamily}`;
     const content = element.textContent || '';
+    const spacing = Number.parseFloat(style.letterSpacing) || 0;
+    return measureContext.measureText(content).width + Math.max(0, content.length - 1) * spacing;
+  }
+
+  // Largura do relógio medida no molde com o dígito mais largo: a cápsula não muda a cada segundo.
+  function measuredClockWidth(element) {
+    if (!element || !measureContext) return 0;
+    const style = getComputedStyle(element);
+    const size = Number.parseFloat(style.fontSize) || 16;
+    measureContext.font = `${style.fontStyle} ${style.fontWeight} ${size}px ${style.fontFamily}`;
+    const widest = [...'0123456789'].reduce((best, digit) => measureContext.measureText(digit).width > measureContext.measureText(best).width ? digit : best, '0');
+    const content = clockWidthTemplate(element.textContent, widest);
     const spacing = Number.parseFloat(style.letterSpacing) || 0;
     return measureContext.measureText(content).width + Math.max(0, content.length - 1) * spacing;
   }
@@ -337,7 +349,7 @@
     simpleCapsule.classList.toggle('has-added', timedPeriod && additional > 0);
 
     const labelWidth = showPeriod ? measuredTextWidth(periodLabel) : 0;
-    const clockWidth = contextOnly ? 0 : measuredTextWidth(clock);
+    const clockWidth = contextOnly ? 0 : measuredClockWidth(clock);
     const addedWidth = timedPeriod && additional ? measuredTextWidth($('#additionalText')) : 0;
     const mainWidth = contextOnly
       ? bounded(Math.ceil(labelWidth + 105), 300, 650, 430)
@@ -349,7 +361,7 @@
     capsule.style.setProperty('--clock-added-width', `${extraWidth}px`);
 
     const simpleLabelWidth = showPeriod ? measuredTextWidth(simplePeriodLabel) : 0;
-    const simpleClockWidth = contextOnly ? 0 : measuredTextWidth(simpleClock);
+    const simpleClockWidth = contextOnly ? 0 : measuredClockWidth(simpleClock);
     const simpleAddedWidth = timedPeriod && additional ? measuredTextWidth($('#simpleAdditionalText')) : 0;
     const simpleMainWidth = contextOnly
       ? bounded(Math.ceil(simpleLabelWidth + 64), 250, 390, 250)

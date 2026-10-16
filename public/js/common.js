@@ -162,6 +162,11 @@
     return ['home', 'away'].filter(side => Number(next[side]) > Number(previous[side]));
   }
 
+  // Relógio: molde para medir a largura sem depender dos dígitos atuais (a fonte não tem dígitos de mesma largura).
+  function clockWidthTemplate(value, widestDigit) {
+    return String(value || '').replace(/\d/g, widestDigit);
+  }
+
   // Nome no placar: decide quais lados mostram o nome em vez da sigla.
   // memory guarda o último pedido visto e quando ele começou neste overlay; a primeira
   // leitura só marca a referência, para um pedido antigo não tocar ao abrir o OBS.
@@ -181,6 +186,6 @@
   window.Placar = {
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
-    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep
+    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate
   };
 })();
