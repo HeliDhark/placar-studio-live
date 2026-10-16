@@ -12,6 +12,15 @@
   let gameToken = '';
   let teamImportPreview = null;
   let teamImportBusy = false;
+  const loaded = {};
+  const formImages = {
+    organizations: [['organizationLogo', '#catalogOrganizationLogoPreview']],
+    federations: [['federationLogo', '#catalogFederationLogoPreview']],
+    competitions: [['competitionLogo', '#catalogCompetitionLogoPreview']],
+    teams: [['teamCrest', '#catalogTeamCrestPreview']],
+    players: [['playerPhoto', '#catalogPlayerPhotoPreview']],
+    coaches: [['coachPhoto', '#catalogCoachPhotoPreview']]
+  };
 
   function state() { return control && control.getState(); }
   function catalog() {
@@ -29,6 +38,66 @@
   function optionLabel(item) { return item ? item.name || item.abbr || item.id : ''; }
   function esc(value) { return String(value || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]); }
   function color(value, fallback) { return /^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback; }
+
+  function compactJson(value) {
+    return JSON.stringify(value, (key, item) => ['photo', 'logo', 'crest'].includes(key) && typeof item === 'string' ? `${item.length}:${item.slice(-18)}` : item);
+  }
+
+  // Cada formulário lembra qual versão da ficha carregou. Se a ficha não mudou no banco,
+  // o que o usuário digitou e ainda não salvou é guardado e devolvido após atualizar as listas.
+  function entityToken(name) { const item = entity(name); return item ? compactJson(item) : `new:${selected[name]}`; }
+  function markLoaded(...names) { names.forEach(name => { loaded[name] = entityToken(name); }); }
+  function editorRoot(name) { return $(`[data-catalog-editor="${name}"]`); }
+
+  function fieldKey(element) {
+    if (element.id) return `#${element.id}`;
+    const box = element.closest('[id]');
+    const row = element.closest('[data-team-id]');
+    return [box ? box.id : '', row ? row.dataset.teamId : '', element.className, element.type === 'checkbox' ? element.value : ''].join('|');
+  }
+
+  function formFields(name) {
+    const root = editorRoot(name);
+    return root ? $$('input, select, textarea', root).filter(element => element.type !== 'file' && !element.hasAttribute('data-catalog-select')) : [];
+  }
+
+  function snapshotForm(name) {
+    const root = editorRoot(name);
+    return {
+      values: new Map(formFields(name).map(element => [fieldKey(element), element.type === 'checkbox' ? element.checked : element.value])),
+      photos: new Map(root ? $$('.catalog-membership-row', root).map(row => [row.dataset.teamId, row.dataset.photo || '']) : []),
+      images: (formImages[name] || []).map(([key, preview]) => [key, preview, images[key] || '']),
+      participants: name === 'competitions' ? checkedValues('#catalogCompetitionParticipants input') : [],
+      guests: name === 'competitions' ? checkedValues('#catalogCompetitionGuests input') : []
+    };
+  }
+
+  function restoreForm(name, snapshot) {
+    const c = catalog();
+    formFields(name).forEach(element => {
+      const key = fieldKey(element);
+      if (!snapshot.values.has(key)) return;
+      const value = snapshot.values.get(key);
+      if (element.type === 'checkbox') element.checked = value;
+      else if (element.tagName !== 'SELECT' || [...element.options].some(option => option.value === value)) element.value = value;
+    });
+    if (name === 'teams') {
+      setOptions($('#catalogTeamFederation'), c.federations.filter(item => item.countryId === $('#catalogTeamCountry').value), 'Federação opcional', snapshot.values.get('#catalogTeamFederation'));
+    }
+    if (name === 'competitions') {
+      setOptions($('#catalogCompetitionOrganizer'), organizerItems($('#catalogCompetitionOrganizerType').value), 'Selecione a entidade', snapshot.values.get('#catalogCompetitionOrganizer'));
+      renderCompetitionCandidates(snapshot.participants, snapshot.guests);
+    }
+    $$('.catalog-membership-row', editorRoot(name) || document.createElement('div')).forEach(row => {
+      if (!snapshot.photos.has(row.dataset.teamId)) return;
+      row.dataset.photo = snapshot.photos.get(row.dataset.teamId);
+      $('.catalog-membership-photo', row).classList.toggle('has-image', Boolean(row.dataset.photo));
+    });
+    snapshot.images.forEach(([key, preview, value]) => {
+      images[key] = value;
+      setPreview(preview, value);
+    });
+  }
 
   function setOptions(select, items, placeholder, value = undefined, label = optionLabel) {
     if (!select) return;
@@ -232,6 +301,7 @@
     setOptions($('#catalogFederationCountry'), c.countries, 'Selecione o país', federation.countryId || '');
     images.federationLogo = federation.logo || '';
     setPreview('#catalogFederationLogoPreview', images.federationLogo);
+    markLoaded('continents', 'organizations', 'countries', 'federations');
   }
 
   function renderChecks(selector, items, values, detail = null) {
@@ -291,6 +361,7 @@
     images.competitionLogo = competition.logo || '';
     setPreview('#catalogCompetitionLogoPreview', images.competitionLogo);
     renderCompetitionCandidates(competition.participantIds || [], competition.guestIds || []);
+    markLoaded('competitions');
   }
 
   function rosterForTeam(team) { return window.PlacarCatalogApply.rosterForTeam(catalog(), team); }
@@ -341,6 +412,7 @@
     }
     renderTeamRoster(team);
     renderChecks('#catalogTeamCoaches', c.coaches, team.coachIds || [], coach => byId('countries', coach.nationalityCountryId)?.name || 'Nacionalidade não informada');
+    markLoaded('teams');
   }
 
   function renderMemberships(player) {
@@ -381,6 +453,20 @@
     images.coachPhoto = coach.photo || '';
     setPreview('#catalogCoachPhotoPreview', images.coachPhoto);
     renderChecks('#catalogCoachTeams', c.teams, coach.teamIds || [], team => byId('countries', team.countryId)?.name || 'País não informado');
+    markLoaded('players', 'coaches');
+  }
+
+  // Atualiza todos os formulários; só os de `reload` e os cuja ficha mudou perdem o que foi digitado.
+  function refreshForms(reload = []) {
+    const kept = collections
+      .filter(name => !reload.includes(name) && loaded[name] !== undefined && loaded[name] === entityToken(name))
+      .map(name => [name, snapshotForm(name)]);
+    renderSummary();
+    fillStructure();
+    fillCompetition();
+    fillTeam();
+    fillPeople();
+    kept.forEach(([name, snapshot]) => restoreForm(name, snapshot));
   }
 
   function renderSummary() {
@@ -467,7 +553,7 @@
       counts.coaches ? `${counts.coaches} técnico(s)` : '',
       counts.competitions ? `${counts.competitions} competição(ões)` : ''
     ].filter(Boolean);
-    const detail = parts.length ? `\n\nOs vínculos com ${parts.join(', ')} serão removidos. Os cadastros dessas pessoas continuam no banco.` : '';
+    const detail = parts.length ? `\n\nOs vínculos com ${parts.join(', ')} serão removidos. Esses cadastros continuam no banco.` : '';
     if (!confirm(`Excluir “${optionLabel(entity('teams'))}” do banco esportivo?${detail}`)) return;
     const next = clone(catalog());
     links.unlinkTeam(next, id);
@@ -624,10 +710,8 @@
 
   function newEntity(name) {
     selected[name] = '';
-    if (name === 'continents' || name === 'organizations' || name === 'countries' || name === 'federations') fillStructure();
-    if (name === 'competitions') fillCompetition();
-    if (name === 'teams') { resetTeamImport(); fillTeam(); }
-    if (name === 'players' || name === 'coaches') fillPeople();
+    if (name === 'teams') resetTeamImport();
+    refreshForms([name]);
   }
 
   function bind() {
@@ -638,10 +722,8 @@
     $$('[data-catalog-select]').forEach(select => select.addEventListener('change', () => {
       const name = select.dataset.catalogSelect;
       selected[name] = select.value;
-      if (['continents', 'organizations', 'countries', 'federations'].includes(name)) fillStructure();
-      if (name === 'competitions') fillCompetition();
-      if (name === 'teams') { resetTeamImport({ keepUrl: true }); fillTeam(); }
-      if (['players', 'coaches'].includes(name)) fillPeople();
+      if (name === 'teams') resetTeamImport({ keepUrl: true });
+      refreshForms([name]);
     }));
     $$('[data-catalog-new]').forEach(button => button.addEventListener('click', () => newEntity(button.dataset.catalogNew)));
     $$('[data-catalog-save]').forEach(button => button.addEventListener('click', () => save(button.dataset.catalogSave)));
@@ -695,7 +777,7 @@
 
   function render(force = false) {
     if (!initialized || !state()) return;
-    const nextCatalogToken = JSON.stringify(catalog(), (key, value) => ['photo', 'logo', 'crest'].includes(key) && typeof value === 'string' ? `${value.length}:${value.slice(-18)}` : value);
+    const nextCatalogToken = compactJson(catalog());
     const game = control.activeGame();
     const nextGameToken = JSON.stringify([game.id, game.name, game.match.catalogCompetitionId, game.teams.home.catalogTeamId, game.teams.away.catalogTeamId, game.lineups.sourceMode, game.lineups.home.catalogTeamId, game.lineups.away.catalogTeamId, lineupSide()]);
     const editingCatalog = $('.page[data-page="library"]') && $('.page[data-page="library"]').classList.contains('active') && $('.page[data-page="library"]').contains(document.activeElement);
@@ -703,11 +785,7 @@
     if (force || (catalogChanged && !editingCatalog)) {
       catalogToken = nextCatalogToken;
       collections.forEach(name => { if (selected[name] && !entity(name)) selected[name] = ''; });
-      renderSummary();
-      fillStructure();
-      fillCompetition();
-      fillTeam();
-      fillPeople();
+      refreshForms();
     }
     if (force || nextGameToken !== gameToken || catalogChanged) {
       gameToken = nextGameToken;

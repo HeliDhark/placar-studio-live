@@ -245,7 +245,7 @@
         </div>
 
         <div class="catalog-panel" data-catalog-panel="competitions">
-          <article class="card catalog-editor wide">
+          <article class="card catalog-editor wide" data-catalog-editor="competitions">
             <div class="card-head"><div><span class="eyebrow">TORNEIOS</span><h2>Competições</h2></div><button class="button ghost" data-catalog-new="competitions">Nova competição</button></div>
             <label>Cadastro<select data-catalog-select="competitions"></select></label>
             <div class="form-grid two"><label>Nome<input id="catalogCompetitionName" maxlength="120" placeholder="Ex.: Copa Libertadores"></label><label>Participantes<select id="catalogCompetitionParticipantType"><option value="club">Clubes</option><option value="national">Seleções</option><option value="both">Clubes e seleções</option></select></label><label>Organizada por<select id="catalogCompetitionOrganizerType"><option value="organization">Organização/confederação</option><option value="federation">Federação nacional</option></select></label><label>Entidade organizadora<select id="catalogCompetitionOrganizer"></select></label></div>
@@ -256,7 +256,7 @@
         </div>
 
         <div class="catalog-panel" data-catalog-panel="teams">
-          <article class="card catalog-editor wide">
+          <article class="card catalog-editor wide" data-catalog-editor="teams">
             <div class="card-head"><div><span class="eyebrow">IDENTIDADES E ELENCOS</span><h2>Clubes e seleções</h2></div><button class="button ghost" data-catalog-new="teams">Novo time</button></div>
             <label>Cadastro<select data-catalog-select="teams"></select></label>
             <section class="catalog-team-import">
@@ -275,7 +275,7 @@
 
         <div class="catalog-panel" data-catalog-panel="people">
           <div class="catalog-editor-grid people">
-            <article class="card catalog-editor">
+            <article class="card catalog-editor" data-catalog-editor="players">
               <div class="card-head"><div><span class="eyebrow">ATLETAS</span><h2>Jogadores</h2></div><button class="button ghost" data-catalog-new="players">Novo</button></div>
               <label>Cadastro<select data-catalog-select="players"></select></label><label>Nome<input id="catalogPlayerName" maxlength="100"></label>
               <div class="form-grid two"><label>Nacionalidade<select id="catalogPlayerNationality"></select></label><label>Número padrão<input id="catalogPlayerNumber" maxlength="4"></label><label>Posição<select id="catalogPlayerPosition"><option value="GK">Goleiro</option><option value="DF">Defesa</option><option value="MF">Meio</option><option value="FW">Ataque</option></select></label></div>
@@ -284,7 +284,7 @@
               <p class="hint">Cada vínculo pode ter número, posição e foto próprios. Assim, a mesma pessoa pode usar imagens diferentes no clube e na seleção.</p>
               <div class="button-row"><button class="button primary" data-catalog-save="players">Salvar jogador</button><button class="button danger ghost" data-catalog-delete="players">Excluir</button></div>
             </article>
-            <article class="card catalog-editor">
+            <article class="card catalog-editor" data-catalog-editor="coaches">
               <div class="card-head"><div><span class="eyebrow">COMISSÃO</span><h2>Técnicos</h2></div><button class="button ghost" data-catalog-new="coaches">Novo</button></div>
               <label>Cadastro<select data-catalog-select="coaches"></select></label><label>Nome<input id="catalogCoachName" maxlength="100"></label><label>Nacionalidade<select id="catalogCoachNationality"></select></label>
               <div class="catalog-image-field"><img id="catalogCoachPhotoPreview" alt=""><label class="button file-button">Foto opcional<input id="catalogCoachPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogCoachPhotoClear" class="button ghost">Remover</button></div>
