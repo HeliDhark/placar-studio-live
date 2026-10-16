@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate } = window.Placar;
+  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate, model3Snapshot } = window.Placar;
   const $ = selector => document.querySelector(selector);
   const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
   const measureContext = document.createElement('canvas').getContext('2d');
@@ -616,6 +616,16 @@
     updateBarExtra(target, closing);
   }
 
+  // Modelo 3 (TV): o placar padrão fica escondido e o overlay-model3.js desenha o pacote.
+  function renderModel3(game, module, shouldShow) {
+    const model3 = window.PlacarModel3;
+    if (!model3) return;
+    model3.mount($('#model3Root'));
+    model3.render(model3Snapshot(game), module);
+    if (shouldShow) model3.show();
+    else model3.hide();
+  }
+
   function renderScoreboard() {
     if (!state) return;
     const { visual: selectedVisual, module: scoreboardModule, game } = selectedOutput();
@@ -627,6 +637,15 @@
     const { match, teams, penalties } = game;
     const visual = state.visual;
     const simplified = scoreboardModule.template === 'simplified';
+    if (scoreboardModule.template === 'tv') {
+      setStageVisible(stage, false, false);
+      // Mantém a referência do placar padrão em dia, para trocar de modelo não tocar um "gol" antigo.
+      lastScoreSnapshot = { gameId: game.id, home: Number(match.scoreHome) || 0, away: Number(match.scoreAway) || 0, period: match.period };
+      lastScoreToken = `${match.scoreHome}:${match.scoreAway}`;
+      renderModel3(game, scoreboardModule, Boolean(visual.scoreboardVisible) && scoreboardModule.enabled !== false);
+      return;
+    }
+    if (window.PlacarModel3) window.PlacarModel3.deactivate();
     const fontSharpness = ['normal', 'smooth', 'strong'].includes(visual.fontSharpness) ? visual.fontSharpness : 'smooth';
     document.documentElement.dataset.fontSharpness = fontSharpness;
     const root = document.documentElement.style;
@@ -1086,8 +1105,9 @@
         renderScoreboard();
         renderLineupModule();
       } else {
-        const game = currentGame();
+        const { game, module } = selectedOutput();
         if (game) renderClock(game.match);
+        if (game && module.template === 'tv' && window.PlacarModel3) window.PlacarModel3.render(model3Snapshot(game), module);
         if (pendingTextFit) fitScoreText(state.visual);
       }
     } catch {}

@@ -97,3 +97,45 @@ test('camada com efeito lift de preenchimento zero vira máscara', () => {
   assert.equal(layers[3].matte, true);
   assert.equal(layers[0].matte, false);
 });
+
+// Renderizador: partes puras (curvas, interpolação, ajuste de fonte).
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+function loadRender() {
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'public/js/model3-render.js'), 'utf8'), { window, Math, Number, String, Object, Array });
+  return window.PlacarModel3Render;
+}
+
+test('cubicBezier respeita as pontas e acelera como a curva do pacote', () => {
+  const ease = loadRender().cubicBezier(0.42, 0, 0, 1);
+  assert.equal(ease(0), 0);
+  assert.equal(ease(1), 1);
+  assert.ok(ease(0.5) > 0.5);
+  const linear = loadRender().cubicBezier(0, 0, 1, 1);
+  assert.ok(Math.abs(linear(0.3) - 0.3) < 0.01);
+});
+
+test('valueAt segura as pontas e interpola entre passos', () => {
+  const { valueAt } = loadRender();
+  const track = [{ t: 0, v: [0], e: null }, { t: 100, v: [10], e: null }];
+  assert.deepEqual(plain(valueAt(track, 50)), [5]);
+  assert.deepEqual(plain(valueAt(track, -10)), [0]);
+  assert.deepEqual(plain(valueAt(track, 200)), [10]);
+  const eased = [{ t: 0, v: [0], e: [0.42, 0, 0, 1] }, { t: 100, v: [10], e: null }];
+  assert.ok(valueAt(eased, 50)[0] > 5);
+  const colors = [{ t: 0, v: '#ff000000', e: null }, { t: 100, v: '#ffffffff', e: null }];
+  assert.equal(valueAt(colors, 50), '#ff000000');
+  assert.equal(valueAt(colors, 100), '#ffffffff');
+  assert.equal(valueAt(undefined, 10), undefined);
+});
+
+test('fitFontSize devolve o maior corpo que cabe', () => {
+  const { fitFontSize } = loadRender();
+  const ctx = { font: '', measureText(text) { const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)[1]); return { width: text.length * size * 0.5 }; } };
+  assert.equal(fitFontSize(ctx, 'CAS', 'X', 12, 1000), 12);
+  const size = fitFontSize(ctx, 'ATLÉTICO MINEIRO', 'X', 40, 100);
+  assert.ok(size <= 40 && 'ATLÉTICO MINEIRO'.length * size * 0.5 <= 100);
+  assert.ok(size > 10);
+});

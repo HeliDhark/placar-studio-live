@@ -1,0 +1,180 @@
+(function () {
+  'use strict';
+
+  // Desenha uma cena convertida do Alight Motion num canvas, em qualquer milissegundo.
+  // Modelo de camada: posição = centro; escala/rotação em torno do pivô; retângulo com meia-largura = size;
+  // camada com recorte usa a última camada sem recorte como máscara; camadas "lift" só servem de máscara.
+
+  function cubicBezier(x1, y1, x2, y2) {
+    const curve = (a, b, t) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t;
+    return progress => {
+      if (progress <= 0) return 0;
+      if (progress >= 1) return 1;
+      let low = 0;
+      let high = 1;
+      let t = progress;
+      for (let index = 0; index < 30; index++) {
+        const x = curve(x1, x2, t);
+        if (Math.abs(x - progress) < 1e-5) break;
+        if (x < progress) low = t; else high = t;
+        t = (low + high) / 2;
+      }
+      return curve(y1, y2, t);
+    };
+  }
+
+  const easeCache = new Map();
+  function easing(points) {
+    if (!points) return progress => progress;
+    const key = points.join(',');
+    if (!easeCache.has(key)) easeCache.set(key, cubicBezier(...points));
+    return easeCache.get(key);
+  }
+
+  // A curva de cada trecho é a do passo onde ele começa.
+  function valueAt(track, ms) {
+    if (!track || !track.length) return undefined;
+    if (ms <= track[0].t) return track[0].v;
+    for (let index = 1; index < track.length; index++) {
+      const next = track[index];
+      if (ms > next.t) continue;
+      const previous = track[index - 1];
+      if (typeof previous.v === 'string') return ms >= next.t ? next.v : previous.v;
+      const span = next.t - previous.t;
+      const progress = span > 0 ? easing(previous.e)((ms - previous.t) / span) : 1;
+      return next.v.map((value, axis) => previous.v[axis] + (value - previous.v[axis]) * progress);
+    }
+    return track[track.length - 1].v;
+  }
+
+  function argbToCss(value, fallback = '#ffffff') {
+    const match = /^#([0-9a-f]{2})([0-9a-f]{6})$/i.exec(value || '');
+    if (!match) return value || fallback;
+    const rgb = match[2];
+    return `rgba(${parseInt(rgb.slice(0, 2), 16)},${parseInt(rgb.slice(2, 4), 16)},${parseInt(rgb.slice(4, 6), 16)},${(parseInt(match[1], 16) / 255).toFixed(3)})`;
+  }
+
+  function fitFontSize(ctx, text, family, size, maxWidth) {
+    ctx.font = `${size}px ${family}`;
+    const width = ctx.measureText(text).width;
+    if (!maxWidth || width <= maxWidth) return size;
+    return Math.max(1, Math.floor(size * maxWidth / width * 10) / 10);
+  }
+
+  function applyTransform(ctx, layer, ms, scene) {
+    const isGroup = layer.kind === 'group';
+    const location = valueAt(layer.tracks.location, ms) || (isGroup ? [scene.width / 2, scene.height / 2] : [0, 0]);
+    const scale = valueAt(layer.tracks.scale, ms) || [1, 1];
+    const rotation = (valueAt(layer.tracks.rotation, ms) || [0])[0];
+    const pivot = layer.pivot || [0, 0];
+    ctx.translate(location[0], location[1]);
+    ctx.translate(pivot[0], pivot[1]);
+    if (rotation) ctx.rotate(rotation * Math.PI / 180);
+    ctx.scale(scale[0], scale[1] === undefined ? scale[0] : scale[1]);
+    ctx.translate(-pivot[0], -pivot[1]);
+  }
+
+  function rectPath(ctx, layer) {
+    const [w, h] = layer.size || [100, 100];
+    ctx.beginPath();
+    ctx.rect(-w, -h, 2 * w, 2 * h);
+  }
+
+  function paintShape(ctx, layer, ms, bind, tint) {
+    const [w, h] = layer.size || [100, 100];
+    const fill = layer.fill || { type: 'color' };
+    if (fill.type === 'image') {
+      const image = bind.image ? bind.image(layer) : null;
+      if (!image || !image.width || !image.height) return;
+      const ratio = Math.min(2 * w / image.width, 2 * h / image.height);
+      const iw = image.width * ratio;
+      const ih = image.height * ratio;
+      ctx.drawImage(image, -iw / 2, -ih / 2, iw, ih);
+      return;
+    }
+    if (fill.type === 'none') return;
+    rectPath(ctx, layer);
+    if (fill.type === 'gradient') {
+      const [from, to] = bind.gradient ? bind.gradient(layer, fill.from, fill.to, ctx) : [fill.from, fill.to];
+      const gradient = ctx.createLinearGradient(-w + fill.start[0] * 2 * w, -h + fill.start[1] * 2 * h, -w + fill.end[0] * 2 * w, -h + fill.end[1] * 2 * h);
+      gradient.addColorStop(0, argbToCss(from));
+      gradient.addColorStop(1, argbToCss(to));
+      ctx.fillStyle = gradient;
+    } else {
+      const original = valueAt(layer.tracks.fillColor, ms) || fill.color;
+      ctx.fillStyle = argbToCss(tint || (bind.fill ? bind.fill(layer, original, ctx) : original));
+    }
+    if (tint && fill.type === 'gradient') ctx.fillStyle = argbToCss(tint);
+    ctx.fill();
+  }
+
+  function paintText(ctx, layer, ms, bind, tint) {
+    const text = layer.text;
+    const content = bind.text ? bind.text(layer, text.content, ctx) : text.content;
+    if (!content) return;
+    const family = bind.font ? bind.font(layer) : '"Segoe UI", Arial, sans-serif';
+    const maxWidth = bind.fitWidth ? bind.fitWidth(layer, content, ctx) : 0;
+    const size = fitFontSize(ctx, content, family, text.size, maxWidth);
+    ctx.font = `bold ${size}px ${family}`;
+    ctx.textAlign = text.align === 'left' || text.align === 'right' ? text.align : 'center';
+    ctx.textBaseline = 'middle';
+    const original = valueAt(layer.tracks.fillColor, ms) || '#ffffffff';
+    ctx.fillStyle = argbToCss(tint || (bind.fill ? bind.fill(layer, original, ctx) : original));
+    const x = ctx.textAlign === 'left' ? -text.wrap / 2 : ctx.textAlign === 'right' ? text.wrap / 2 : 0;
+    const lines = String(content).split('\n');
+    lines.forEach((line, index) => ctx.fillText(line, x, (index - (lines.length - 1) / 2) * size * 1.1));
+  }
+
+  // Devolve os contornos desenhados, para uma camada com recorte acima de um grupo recortar pelo conteúdo dele.
+  // Grupo com cor diferente de #ff000000 tinge o próprio conteúdo (as cópias "eco" das letras do gol).
+  function drawScene(ctx, scene, ms, bind = {}, tint = null) {
+    let clipBase = null;
+    const outlines = [];
+    for (const layer of scene.layers) {
+      if (ms < layer.start || ms > layer.end) continue;
+      if (bind.hidden && bind.hidden(layer)) continue;
+      ctx.save();
+      if (layer.clip && clipBase) {
+        clipBase(ctx);
+        ctx.clip();
+      }
+      const opacity = valueAt(layer.tracks.opacity, ms);
+      if (opacity) ctx.globalAlpha *= Math.max(0, Math.min(1, opacity[0]));
+      applyTransform(ctx, layer, ms, scene);
+      if (layer.kind === 'group') {
+        ctx.translate(-scene.width / 2, -scene.height / 2);
+        const own = valueAt(layer.tracks.fillColor, ms) || (layer.fill && layer.fill.color);
+        const groupTint = own && !/^#ff000000$/i.test(own) ? (bind.tint ? bind.tint(layer, own) : own) : tint;
+        const inner = layer.scene ? drawScene(ctx, layer.scene, ms - layer.start, bind, groupTint) : [];
+        outlines.push(...inner);
+        if (!layer.clip) clipBase = target => { target.beginPath(); inner.forEach(add => add(target)); };
+      } else {
+        if (!layer.matte) {
+          if (layer.kind === 'text') paintText(ctx, layer, ms, bind, tint);
+          else paintShape(ctx, layer, ms, bind, tint);
+        }
+        if (layer.kind === 'shape') {
+          const matrix = ctx.getTransform();
+          const [w, h] = layer.size || [100, 100];
+          const add = target => {
+            const corners = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => [matrix.a * x + matrix.c * y + matrix.e, matrix.b * x + matrix.d * y + matrix.f]);
+            const base = target.getTransform();
+            target.save();
+            target.setTransform(1, 0, 0, 1, 0, 0);
+            target.moveTo(...corners[0]);
+            corners.slice(1).forEach(point => target.lineTo(...point));
+            target.closePath();
+            target.restore();
+            return base;
+          };
+          if (!layer.matte) outlines.push(add);
+          if (!layer.clip) clipBase = target => { target.beginPath(); add(target); };
+        }
+      }
+      ctx.restore();
+    }
+    return outlines;
+  }
+
+  window.PlacarModel3Render = { cubicBezier, valueAt, fitFontSize, drawScene, argbToCss };
+})();
