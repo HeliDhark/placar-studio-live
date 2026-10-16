@@ -183,9 +183,64 @@
     return endsAt > now ? { memory: next, sides, endsAt } : { memory: next, sides: [], endsAt: 0 };
   }
 
+  // Modelo 3 (TV): rótulos curtos, cores derivadas do time e o "retrato" do jogo que o overlay desenha.
+  const model3Periods = {
+    FIRST_HALF: '1T', SECOND_HALF: '2T', HALF_TIME: 'INT', EXTRA_FIRST: '1P', EXTRA_INTERVAL: 'INT', EXTRA_SECOND: '2P',
+    PENALTY_WAIT: 'PEN', PENALTIES: 'PEN', FINISHED: 'FIM'
+  };
+  function model3PeriodLabel(period) {
+    return model3Periods[period] || 'PRÉ';
+  }
+
+  function mixHex(hex, target, amount) {
+    const channel = index => parseInt(hex.slice(index, index + 2), 16);
+    return '#' + [1, 3, 5].map(index => Math.round(channel(index) + (target - channel(index)) * amount).toString(16).padStart(2, '0')).join('');
+  }
+
+  // Mesma relação claro→escuro dos degradês do pacote (#012D93 → #11113B).
+  function model3TeamColors(primary, side) {
+    const base = /^#[0-9a-f]{6}$/i.test(primary || '') ? primary.toLowerCase() : side === 'away' ? '#1769d2' : '#e33b2f';
+    return { light: mixHex(base, 255, .18), dark: mixHex(base, 0, .62), strip: mixHex(base, 255, .45) };
+  }
+
+  function model3Snapshot(game, now = Date.now()) {
+    const match = game && game.match || {};
+    const teams = game && game.teams || {};
+    const penalties = game && game.penalties || {};
+    const rounds = Array.isArray(penalties.rounds) && penalties.rounds.length ? penalties.rounds : [{ id: 'round_1', home: [], away: [] }];
+    const active = rounds.find(round => round.id === penalties.activeRoundId) || rounds[0];
+    const marks = kicks => Array.from({ length: 5 }, (_, index) => {
+      const value = (kicks || [])[index];
+      return value === true ? 'hit' : value === false ? 'miss' : null;
+    });
+    const total = side => rounds.reduce((sum, round) => sum + (round[side] || []).filter(value => value === true).length, 0);
+    const team = side => {
+      const value = teams[side] || {};
+      const abbr = value.abbr || (side === 'home' ? 'CAS' : 'FOR');
+      return {
+        abbr,
+        name: String(value.name || '').trim().toLocaleUpperCase('pt-BR') || abbr,
+        crest: value.crest || '',
+        score: Number(side === 'home' ? match.scoreHome : match.scoreAway) || 0,
+        redCards: Math.max(0, Number(value.redCards) || 0),
+        colors: model3TeamColors(value.primary, side)
+      };
+    };
+    return {
+      home: team('home'),
+      away: team('away'),
+      period: model3PeriodLabel(match.period),
+      clock: formatClock(displayClockSeconds(match.period, match.clock, now), match.clock),
+      added: isTimedPeriod(match.period) ? Math.max(0, Number(match.additionalTime) || 0) : 0,
+      competition: String(match.competition || '').trim().toLocaleUpperCase('pt-BR'),
+      penalties: { home: marks(active.home), away: marks(active.away), homeTotal: total('home'), awayTotal: total('away') }
+    };
+  }
+
   window.Placar = {
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
-    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate
+    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,
+    model3PeriodLabel, model3TeamColors, model3Snapshot
   };
 })();
