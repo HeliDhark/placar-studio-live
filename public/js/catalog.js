@@ -779,7 +779,7 @@
     if (!initialized || !state()) return;
     const nextCatalogToken = compactJson(catalog());
     const game = control.activeGame();
-    const nextGameToken = JSON.stringify([game.id, game.name, game.match.catalogCompetitionId, game.teams.home.catalogTeamId, game.teams.away.catalogTeamId, game.lineups.sourceMode, game.lineups.home.catalogTeamId, game.lineups.away.catalogTeamId, lineupSide()]);
+    const nextGameToken = JSON.stringify([game.id, game.name, game.match.catalogCompetitionId, game.teams.home.catalogTeamId, game.teams.away.catalogTeamId, game.lineups.home.source, game.lineups.away.source, game.lineups.home.catalogTeamId, game.lineups.away.catalogTeamId, lineupSide()]);
     const editingCatalog = $('.page[data-page="library"]') && $('.page[data-page="library"]').classList.contains('active') && $('.page[data-page="library"]').contains(document.activeElement);
     const catalogChanged = nextCatalogToken !== catalogToken;
     if (force || (catalogChanged && !editingCatalog)) {

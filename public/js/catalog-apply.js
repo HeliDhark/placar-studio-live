@@ -106,12 +106,10 @@
       ...game.teams[side], name: team.name, abbr: team.abbr, primary: team.primary, secondary: team.secondary,
       textColor: team.textColor, crest: team.crest, catalogTeamId: team.id, source: 'catalog'
     };
-    game.lineups.sourceMode = 'catalog';
-    game.lineups.sync = false;
     game.lineups.lastUpdate = Date.now();
     game.lineups.lastStatus = `Elenco carregado do banco esportivo · ${team.name}`;
     game.lineups[side] = {
-      formation: team.formation || '4-3-3', coach: coach ? coach.name : '', coachId: coach ? coach.id : '', coachPhoto: coach ? coach.photo || '' : '',
+      source: 'catalog', formation: team.formation || '4-3-3', coach: coach ? coach.name : '', coachId: coach ? coach.id : '', coachPhoto: coach ? coach.photo || '' : '',
       catalogTeamId: team.id, starters, bench
     };
     game.flashscore.sync[`${side}Team`] = false;

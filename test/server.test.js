@@ -656,8 +656,7 @@ test('trocar o link do Flashscore preserva escalação carregada do banco', asyn
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ flashscore: { url: 'https://www.flashscore.com.br/jogo/futebol/a/b/?mid=catalogo-preservado' } })
   });
-  assert.equal(changed.lineups.sourceMode, 'catalog');
-  assert.equal(changed.lineups.sync, false);
+  assert.equal(changed.lineups.home.source, 'catalog');
   assert.equal(changed.lineups.home.coach, 'Técnico salvo');
   assert.equal(changed.lineups.home.starters[0].name, 'Atleta salvo');
   assert.equal(changed.lineups.home.starters.length, 11);
@@ -733,7 +732,7 @@ test('sincroniza escalações e preserva a edição manual do operador', async (
   starters[0].name = 'Goleiro corrigido';
   await json('/api/patch', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ lineups: { sync: false, home: { coach: 'Treinador corrigido', starters } } })
+    body: JSON.stringify({ lineups: { home: { source: 'manual', coach: 'Treinador corrigido', starters } } })
   });
   await json('/api/flashscore', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -743,7 +742,7 @@ test('sincroniza escalações e preserva a edição manual do operador', async (
     })
   });
   state = await json('/api/state');
-  assert.equal(state.lineups.sync, false);
+  assert.equal(state.lineups.home.source, 'manual');
   assert.equal(state.lineups.home.coach, 'Treinador corrigido');
   assert.equal(state.lineups.home.starters[0].name, 'Goleiro corrigido');
   assert.equal(state.lineups.home.formation, '4-2-3-1');
@@ -1945,4 +1944,67 @@ test('mensagens do painel usam "jogo" e "cena", nunca "partida" ou "visual"', as
 test('remover o logo da competição também passa a competição para manual', async () => {
   const html = await (await fetch(`${origin}/control.html`)).text();
   assert.match(html, /data-clear-path="match\.competitionLogo" data-manual-group="competition"/);
+});
+
+test('escalação tem fonte por lado: casa do Banco e visitante do Flashscore', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/banco/flash/?mid=fonte-por-lado';
+  const positions = ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'];
+  const players = prefix => positions.map((position, index) => ({ number: String(index + 1), name: `${prefix} ${index + 1}`, position }));
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl } })
+  });
+  await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lineups: { home: { source: 'catalog', coach: 'Técnico do Banco', starters: players('Banco') }, away: { source: 'flashscore' } } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: selectedUrl,
+      lineups: {
+        home: { formation: '4-4-2', coach: 'Não deve entrar', starters: players('Flash casa') },
+        away: { formation: '3-5-2', coach: 'Técnico Fora', starters: players('Flash fora') }
+      }
+    })
+  });
+  const state = await json('/api/state');
+  assert.equal(state.lineups.home.source, 'catalog');
+  assert.equal(state.lineups.away.source, 'flashscore');
+  assert.equal(state.lineups.home.coach, 'Técnico do Banco');
+  assert.equal(state.lineups.home.starters[0].name, 'Banco 1');
+  assert.equal(state.lineups.away.coach, 'Técnico Fora');
+  assert.equal(state.lineups.away.starters[0].name, 'Flash fora 1');
+  assert.equal(state.lineups.sourceMode, 'mixed');
+  assert.equal(state.lineups.sync, true);
+
+  const changed = await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: 'https://www.flashscore.com.br/jogo/futebol/outro/jogo/?mid=fonte-por-lado-2' } })
+  });
+  assert.equal(changed.lineups.home.starters[0].name, 'Banco 1');
+  assert.equal(changed.lineups.away.starters[0].name, '');
+  assert.equal(changed.lineups.away.source, 'flashscore');
+});
+
+test('escalação antiga sem fonte por lado herda o modo do jogo', async () => {
+  const cases = [
+    [{ sourceMode: 'catalog', sync: false }, 'catalog'],
+    [{ sync: false }, 'manual'],
+    [{ sourceMode: 'flashscore', sync: true }, 'flashscore']
+  ];
+  for (const [legacy, expected] of cases) {
+    const state = await json('/api/state');
+    const items = state.games.items;
+    items[0].lineups = { ...legacy, lastUpdate: 0, lastStatus: '', home: { formation: '4-3-3' }, away: { formation: '4-3-3' } };
+    const migrated = await json('/api/patch', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ games: { items } })
+    });
+    const lineups = migrated.games.items[0].lineups;
+    assert.equal(lineups.home.source, expected);
+    assert.equal(lineups.away.source, expected);
+    assert.equal(lineups.sourceMode, expected);
+    assert.equal(lineups.sync, expected === 'flashscore');
+  }
 });

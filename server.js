@@ -98,8 +98,10 @@ function defaultLineupStarters() {
     .map(position => ({ number: '', name: '', position }));
 }
 
+const lineupSources = ['flashscore', 'catalog', 'manual'];
+
 function defaultLineupTeam() {
-  return { formation: '4-3-3', coach: '', coachId: '', coachPhoto: '', catalogTeamId: '', starters: defaultLineupStarters(), bench: [] };
+  return { source: 'flashscore', formation: '4-3-3', coach: '', coachId: '', coachPhoto: '', catalogTeamId: '', starters: defaultLineupStarters(), bench: [] };
 }
 
 function defaultLineups() {
@@ -129,13 +131,14 @@ function normalizeLineupPlayer(source, fallback = {}) {
   };
 }
 
-function normalizeLineupTeam(source) {
+function normalizeLineupTeam(source, fallbackSource = 'flashscore') {
   const value = safeObject(source) ? source : {};
   const defaults = defaultLineupTeam();
   const incomingStarters = Array.isArray(value.starters) ? value.starters.slice(0, 11) : [];
   const starters = defaults.starters.map((fallback, index) => normalizeLineupPlayer(incomingStarters[index], fallback));
   const bench = (Array.isArray(value.bench) ? value.bench : []).slice(0, 24).map(player => normalizeLineupPlayer(player));
   return {
+    source: lineupSources.includes(value.source) ? value.source : fallbackSource,
     formation: cleanText(value.formation, 20) || defaults.formation,
     coach: cleanText(value.coach, 100),
     coachId: cleanId(value.coachId),
@@ -146,19 +149,23 @@ function normalizeLineupTeam(source) {
   };
 }
 
+// Cada lado tem a própria fonte de escalação. Estados antigos, sem fonte por lado,
+// herdam o modo do jogo; sourceMode e sync ficam como resumo derivado.
 function normalizeLineups(source) {
   const value = safeObject(source) ? source : {};
-  let sourceMode = ['flashscore', 'catalog', 'manual'].includes(value.sourceMode)
+  let legacyMode = lineupSources.includes(value.sourceMode)
     ? value.sourceMode : value.sync === false ? 'manual' : 'flashscore';
-  if (sourceMode === 'flashscore' && value.sync === false) sourceMode = 'manual';
-  if (sourceMode === 'manual' && value.sync === true) sourceMode = 'flashscore';
+  if (legacyMode === 'flashscore' && value.sync === false) legacyMode = 'manual';
+  if (legacyMode === 'manual' && value.sync === true) legacyMode = 'flashscore';
+  const home = normalizeLineupTeam(value.home, legacyMode);
+  const away = normalizeLineupTeam(value.away, legacyMode);
   return {
-    sourceMode,
-    sync: sourceMode === 'flashscore',
+    sourceMode: home.source === away.source ? home.source : 'mixed',
+    sync: home.source === 'flashscore' || away.source === 'flashscore',
     lastUpdate: Math.max(0, Math.floor(Number(value.lastUpdate) || 0)),
     lastStatus: cleanText(value.lastStatus, 140) || 'Aguardando escalações do Flashscore',
-    home: normalizeLineupTeam(value.home),
-    away: normalizeLineupTeam(value.away)
+    home,
+    away
   };
 }
 
@@ -1112,9 +1119,10 @@ function applyAutomaticLineupTeam(target, source) {
 }
 
 function applyAutomaticLineups(game, source) {
-  if (!game || !safeObject(source) || !game.lineups || game.lineups.sourceMode !== 'flashscore' || game.lineups.sync === false) return false;
-  const homeChanged = applyAutomaticLineupTeam(game.lineups.home, source.home);
-  const awayChanged = applyAutomaticLineupTeam(game.lineups.away, source.away);
+  if (!game || !safeObject(source) || !game.lineups) return false;
+  const fromFlashscore = side => game.lineups[side] && game.lineups[side].source === 'flashscore';
+  const homeChanged = fromFlashscore('home') && applyAutomaticLineupTeam(game.lineups.home, source.home);
+  const awayChanged = fromFlashscore('away') && applyAutomaticLineupTeam(game.lineups.away, source.away);
   if (!homeChanged && !awayChanged) return false;
   game.lineups.lastUpdate = Date.now();
   const homeCount = game.lineups.home.starters.filter(player => player.name).length;
@@ -1147,8 +1155,14 @@ function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada')
   game.flashscore.penaltyScoreHome = 0;
   game.flashscore.penaltyScoreAway = 0;
   const currentLineups = normalizeLineups(game.lineups);
-  if (currentLineups.sourceMode === 'flashscore') game.lineups = defaultLineups();
-  else game.lineups = currentLineups;
+  for (const side of ['home', 'away']) {
+    if (currentLineups[side].source === 'flashscore') currentLineups[side] = defaultLineupTeam();
+  }
+  if (currentLineups.sourceMode === 'flashscore') {
+    currentLineups.lastUpdate = 0;
+    currentLineups.lastStatus = defaultLineups().lastStatus;
+  }
+  game.lineups = currentLineups;
 }
 
 function applyFlashscore(payload, requestedGameId = '', source = feederSource('browser', 'local')) {

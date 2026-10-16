@@ -67,6 +67,15 @@
     };
   }
 
+  // Fonte da escalação de um lado; estados antigos sem fonte por lado usam o modo do jogo.
+  function lineupSource(lineups, side = lineupEditorSide) {
+    const sources = ['flashscore', 'catalog', 'manual'];
+    const team = lineups && lineups[side] || {};
+    if (sources.includes(team.source)) return team.source;
+    if (lineups && sources.includes(lineups.sourceMode)) return lineups.sourceMode;
+    return lineups && lineups.sync === false ? 'manual' : 'flashscore';
+  }
+
   function editableLineups() {
     const source = activeGame().lineups || { sync: true, home: blankLineupTeam(), away: blankLineupTeam() };
     return cloneValue(source);
@@ -84,7 +93,7 @@
     number.dataset.lineupPlayerField = 'number';
     let name;
     const lineups = activeGame().lineups || {};
-    const catalogMode = lineups.sourceMode === 'catalog' && window.PlacarCatalog;
+    const catalogMode = lineupSource(lineups) === 'catalog' && window.PlacarCatalog;
     if (catalogMode) {
       name = document.createElement('select');
       name.className = 'player-catalog-select';
@@ -145,7 +154,7 @@
     const title = $('strong', panel);
     const detail = $('small', panel);
     panel.classList.remove('connected', 'stale');
-    const sourceMode = ['flashscore', 'catalog', 'manual'].includes(lineups.sourceMode) ? lineups.sourceMode : lineups.sync === false ? 'manual' : 'flashscore';
+    const sourceMode = lineupSource(lineups);
     if (sourceMode === 'catalog') {
       panel.classList.add('connected');
       title.textContent = 'Banco esportivo ativo';
@@ -153,7 +162,7 @@
     } else if (sourceMode === 'manual') {
       panel.classList.add('stale');
       title.textContent = 'Edição manual ativa';
-      detail.textContent = 'A leitura automática da escalação está pausada; os outros dados do jogo continuam sincronizados.';
+      detail.textContent = 'A leitura automática da escalação deste time está pausada; o outro time e os dados do jogo continuam sincronizados.';
     } else if (lineups.lastUpdate) {
       panel.classList.add('connected');
       title.textContent = 'Escalações sincronizadas';
@@ -171,11 +180,12 @@
     if (!force && editor.contains(document.activeElement)) return;
     const game = activeGame();
     const lineups = game.lineups || { home: blankLineupTeam(), away: blankLineupTeam() };
-    const sourceMode = ['flashscore', 'catalog', 'manual'].includes(lineups.sourceMode) ? lineups.sourceMode : lineups.sync === false ? 'manual' : 'flashscore';
+    const sourceMode = lineupSource(lineups);
     $('#lineupSourceMode').value = sourceMode;
+    $('#lineupSourceLabel').textContent = lineupEditorSide === 'away' ? 'Fonte do visitante' : 'Fonte da casa';
     $('#lineupCatalogLoader').classList.toggle('active', sourceMode === 'catalog');
     const team = lineups[lineupEditorSide] || blankLineupTeam();
-    const token = JSON.stringify([game.id, lineupEditorSide, team, lineups.sourceMode, state().catalog]);
+    const token = JSON.stringify([game.id, lineupEditorSide, team, sourceMode, state().catalog]);
     if (!force && token === lastLineupRender) return;
     lastLineupRender = token;
     $('#lineupTeamSelect').value = lineupEditorSide;
@@ -193,10 +203,9 @@
 
   function patchLineup(update, delay = 0) {
     const lineups = editableLineups();
-    const wasAutomatic = lineups.sync !== false;
+    const wasAutomatic = lineupSource(lineups) === 'flashscore';
     update(lineups);
-    lineups.sourceMode = 'manual';
-    lineups.sync = false;
+    lineups[lineupEditorSide].source = 'manual';
     queuePatch({ lineups }, delay);
     if (wasAutomatic) toast('Edição manual ativada para esta escalação.');
   }
@@ -330,8 +339,7 @@
     $('#lineupSourceMode').addEventListener('change', event => {
       const sourceMode = ['flashscore', 'catalog', 'manual'].includes(event.target.value) ? event.target.value : 'manual';
       const lineups = editableLineups();
-      lineups.sourceMode = sourceMode;
-      lineups.sync = sourceMode === 'flashscore';
+      lineups[lineupEditorSide].source = sourceMode;
       lineups.lastStatus = sourceMode === 'flashscore'
         ? 'Aguardando escalações do Flashscore'
         : sourceMode === 'catalog'
@@ -362,8 +370,7 @@
           catalogPlayerId: player.id, number: membership.number || player.number || '', name: player.name,
           position: membership.position || player.position || fallbackPosition, photo: membership.photo || player.photo || ''
         } : { catalogPlayerId: '', number: '', name: '', position: fallbackPosition, photo: '' };
-        lineups.sourceMode = 'catalog';
-        lineups.sync = false;
+        lineupTeam.source = 'catalog';
         lineups.lastStatus = 'Escalação escolhida no banco esportivo';
         lastLineupRender = '';
         queuePatch({ lineups });

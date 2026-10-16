@@ -143,3 +143,13 @@ test('linkCounts conta vínculos de um time sem alterar nada', () => {
   assert.deepEqual(plain(apply.linkCounts(catalog, 'flamengo')), { players: 14, coaches: 1, competitions: 1 });
   assert.equal(catalog.players[0].memberships.length, 1);
 });
+
+test('aplicar time na casa muda só a fonte da escalação da casa', () => {
+  const { catalog, game } = fixture();
+  game.lineups.away = { source: 'flashscore', coach: 'Fora' };
+  apply.applyTeamToGame(catalog, catalog.teams[0], 'home', game);
+  assert.equal(game.lineups.home.source, 'catalog');
+  assert.equal(game.lineups.away.source, 'flashscore');
+  assert.equal(game.lineups.away.coach, 'Fora');
+  assert.equal(game.lineups.sourceMode, 'flashscore');
+});
