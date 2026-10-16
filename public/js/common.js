@@ -162,9 +162,25 @@
     return ['home', 'away'].filter(side => Number(next[side]) > Number(previous[side]));
   }
 
+  // Nome no placar: decide quais lados mostram o nome em vez da sigla.
+  // memory guarda o último pedido visto e quando ele começou neste overlay; a primeira
+  // leitura só marca a referência, para um pedido antigo não tocar ao abrir o OBS.
+  function nameRevealStep(memory, reveal, now, seconds) {
+    const value = reveal && typeof reveal === 'object' ? reveal : {};
+    const id = Number(value.id) || 0;
+    const sides = ['home', 'away'].filter(side => Array.isArray(value.sides) && value.sides.includes(side));
+    const parsed = Number(seconds);
+    const duration = Math.min(30, Math.max(2, Number.isFinite(parsed) ? parsed : 6)) * 1000;
+    let next = memory ? { ...memory } : { id, startedAt: 0 };
+    if (memory && id && id !== memory.id) next = { id, startedAt: now };
+    if (value.locked) return { memory: next, sides, endsAt: 0 };
+    const endsAt = next.startedAt ? next.startedAt + duration : 0;
+    return endsAt > now ? { memory: next, sides, endsAt } : { memory: next, sides: [], endsAt: 0 };
+  }
+
   window.Placar = {
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
-    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents
+    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep
   };
 })();

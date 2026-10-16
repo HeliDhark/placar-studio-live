@@ -2008,3 +2008,21 @@ test('escalação antiga sem fonte por lado herda o modo do jogo', async () => {
     assert.equal(lineups.sync, expected === 'flashscore');
   }
 });
+
+test('nome no placar: pedido e duração são guardados e limpos', async () => {
+  let state = await json('/api/state');
+  assert.deepEqual(state.visual.nameReveal, { id: 0, sides: [], locked: false });
+  assert.equal(state.visual.nameRevealSeconds, 6);
+  state = await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ visual: { nameReveal: { id: 123, sides: ['home', 'meio', 'home'], locked: 'sim' }, nameRevealSeconds: 99 } })
+  });
+  assert.deepEqual(state.visual.nameReveal, { id: 123, sides: ['home'], locked: false });
+  assert.equal(state.visual.nameRevealSeconds, 30);
+  state = await json('/api/patch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ visual: { nameReveal: { id: 124, sides: ['home', 'away'], locked: true }, nameRevealSeconds: 4 } })
+  });
+  assert.deepEqual(state.visual.nameReveal, { id: 124, sides: ['home', 'away'], locked: true });
+  assert.equal(state.visual.nameRevealSeconds, 4);
+});

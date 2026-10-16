@@ -15,7 +15,7 @@ function loadCommon() {
   return window.Placar;
 }
 
-const { goalEvents } = loadCommon();
+const { goalEvents, nameRevealStep } = loadCommon();
 const snapshot = (home, away, extra = {}) => ({ gameId: 'game_1', home, away, period: 'SECOND_HALF', ...extra });
 
 test('gol dispara só para o lado cujo placar aumentou', () => {
@@ -57,4 +57,40 @@ test('painel tem botões para testar o gol sem mudar o placar', () => {
   const html = read('public/control.html');
   assert.match(html, /data-goal-test="home"/);
   assert.match(html, /data-goal-test="away"/);
+});
+
+// Nome no placar: a sigla abre no nome por alguns segundos ou fica travada.
+const reveal = (id, sides, locked = false) => ({ id, sides, locked });
+const shown = step => [...step.sides];
+
+test('primeira leitura não toca pedido antigo, mas mostra nome travado', () => {
+  assert.deepEqual(shown(nameRevealStep(null, reveal(50, ['home']), 1000, 6)), []);
+  assert.deepEqual(shown(nameRevealStep(null, reveal(50, ['away'], true), 1000, 6)), ['away']);
+  assert.deepEqual(shown(nameRevealStep(null, undefined, 1000, 6)), []);
+});
+
+test('pedido novo mostra o nome pelos segundos configurados e depois volta', () => {
+  const first = nameRevealStep(null, reveal(50, ['home']), 1000, 6);
+  const started = nameRevealStep(first.memory, reveal(60, ['home', 'away']), 2000, 6);
+  assert.deepEqual(shown(started), ['home', 'away']);
+  assert.deepEqual(shown(nameRevealStep(started.memory, reveal(60, ['home', 'away']), 7999, 6)), ['home', 'away']);
+  const ended = nameRevealStep(started.memory, reveal(60, ['home', 'away']), 8000, 6);
+  assert.deepEqual(shown(ended), []);
+  assert.equal(ended.endsAt, 0);
+  assert.equal(started.endsAt, 8000);
+});
+
+test('destravar não toca de novo e lados inválidos são ignorados', () => {
+  const base = nameRevealStep(null, reveal(70, ['home'], true), 1000, 6);
+  const unlocked = nameRevealStep(base.memory, reveal(70, ['home'], false), 30000, 6);
+  assert.deepEqual(shown(unlocked), []);
+  const odd = nameRevealStep(base.memory, reveal(80, ['home', 'meio', 'home']), 31000, 6);
+  assert.deepEqual(shown(odd), ['home']);
+});
+
+test('duração fica entre 2 e 30 segundos', () => {
+  const base = nameRevealStep(null, reveal(1, []), 0, 6);
+  assert.equal(nameRevealStep(base.memory, reveal(2, ['home']), 1000, 0).endsAt, 3000);
+  assert.equal(nameRevealStep(base.memory, reveal(2, ['home']), 1000, 99).endsAt, 31000);
+  assert.equal(nameRevealStep(base.memory, reveal(2, ['home']), 1000, 'x').endsAt, 7000);
 });

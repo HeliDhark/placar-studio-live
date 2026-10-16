@@ -589,6 +589,15 @@ function migrateState(value) {
   }
   if (!safeObject(value.visual)) value.visual = {};
   if (typeof value.visual.scoreboardVisible !== 'boolean') value.visual.scoreboardVisible = true;
+  // Nome no placar: pedido do painel (id novo a cada toque) e por quantos segundos o nome fica.
+  const reveal = safeObject(value.visual.nameReveal) ? value.visual.nameReveal : {};
+  value.visual.nameReveal = {
+    id: Math.max(0, Math.floor(Number(reveal.id) || 0)),
+    sides: ['home', 'away'].filter(side => Array.isArray(reveal.sides) && reveal.sides.includes(side)),
+    locked: reveal.locked === true
+  };
+  const revealSeconds = Number(value.visual.nameRevealSeconds);
+  value.visual.nameRevealSeconds = Number.isFinite(revealSeconds) ? Math.min(30, Math.max(2, Math.round(revealSeconds))) : 6;
   if (!safeObject(value.remote)) {
     value.remote = defaultRemote();
     changed = true;

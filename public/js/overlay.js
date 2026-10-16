@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents } = window.Placar;
+  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep } = window.Placar;
   const $ = selector => document.querySelector(selector);
   const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
   const measureContext = document.createElement('canvas').getContext('2d');
@@ -27,6 +27,13 @@
   let goalPlaying = false;
   let goalTimer = 0;
   let lastGoalTestId = null;
+  // Nome no placar: a sigla sai por cima e o nome entra por baixo (e o contrário na volta).
+  const NAME_OUT_MS = 240;
+  const NAME_IN_MS = 420;
+  let nameRevealMemory = null;
+  let nameRevealTimer = 0;
+  const nameShown = { home: false, away: false };
+  const nameSwapTimers = { home: [], away: [] };
 
   function selectedOutput() {
     const availableVisuals = visualItems(state);
@@ -454,6 +461,66 @@
     stage.classList.remove('goal-active');
   }
 
+  function teamCodeText(team, side, revealed) {
+    const abbr = team.abbr || (side === 'home' ? 'CAS' : 'FOR');
+    const name = String(team.name || '').trim().toLocaleUpperCase('pt-BR');
+    return revealed && name ? name : abbr;
+  }
+
+  function codeSelectors(side) {
+    return side === 'home' ? ['#homeAbbr', '#simpleHomeAbbr'] : ['#awayAbbr', '#simpleAwayAbbr'];
+  }
+
+  function refitTeamCode(side) {
+    const visual = state && state.visual || {};
+    fitText(side === 'home' ? '#homeAbbr' : '#awayAbbr', visual.teamFontSize);
+    fitText(side === 'home' ? '#simpleHomeAbbr' : '#simpleAwayAbbr', 78, 28, `.simple-team.${side} .simple-team-code`);
+  }
+
+  function swapTeamCode(side, value) {
+    nameSwapTimers[side].forEach(clearTimeout);
+    const elements = codeSelectors(side).map(selector => $(selector)).filter(Boolean);
+    const factor = motionFactor();
+    elements.forEach(element => {
+      element.classList.remove('name-swap-in', 'identity-change');
+      element.classList.add('name-swap-out');
+    });
+    nameSwapTimers[side] = [
+      setTimeout(() => {
+        elements.forEach(element => {
+          element.textContent = value;
+          element.classList.remove('name-swap-out');
+          void element.offsetWidth;
+          element.classList.add('name-swap-in');
+        });
+        refitTeamCode(side);
+      }, NAME_OUT_MS * factor),
+      setTimeout(() => {
+        elements.forEach(element => element.classList.remove('name-swap-in'));
+        nameSwapTimers[side] = [];
+      }, (NAME_OUT_MS + NAME_IN_MS) * factor)
+    ];
+  }
+
+  function renderTeamCodes(teams, visual, canReveal) {
+    const step = nameRevealStep(nameRevealMemory, visual.nameReveal, Date.now(), visual.nameRevealSeconds);
+    nameRevealMemory = step.memory;
+    clearTimeout(nameRevealTimer);
+    if (step.endsAt) nameRevealTimer = setTimeout(renderScoreboard, step.endsAt - Date.now() + 30);
+    for (const side of ['home', 'away']) {
+      const revealed = canReveal && step.sides.includes(side) && Boolean(String(teams[side].name || '').trim());
+      const value = teamCodeText(teams[side], side, revealed);
+      const [boardSelector] = codeSelectors(side);
+      if (revealed !== nameShown[side]) {
+        nameShown[side] = revealed;
+        if (($(boardSelector) || {}).textContent !== value) swapTeamCode(side, value);
+        continue;
+      }
+      if (nameSwapTimers[side].length) continue;
+      codeSelectors(side).forEach(selector => text(selector, value));
+    }
+  }
+
   function renderScoreboard() {
     if (!state) return;
     const { visual: selectedVisual, module: scoreboardModule, game } = selectedOutput();
@@ -510,12 +577,9 @@
     $('.top-strips').classList.toggle('has-aggregate', Boolean(match.aggregateEnabled));
     text('#aggregateText', `${Number(match.aggregateHomeBase) + Number(match.scoreHome)} × ${Number(match.aggregateAwayBase) + Number(match.scoreAway)}`);
     renderCompetitionLayout(visual, boardWidth, Boolean(match.aggregateEnabled));
-    text('#homeAbbr', teams.home.abbr || 'CAS');
-    text('#awayAbbr', teams.away.abbr || 'FOR');
+    renderTeamCodes(teams, visual, !isPenalties);
     text('#homeScore', Number(match.scoreHome) || 0);
     text('#awayScore', Number(match.scoreAway) || 0);
-    text('#simpleHomeAbbr', teams.home.abbr || 'CAS');
-    text('#simpleAwayAbbr', teams.away.abbr || 'FOR');
     text('#simpleHomeScore', Number(match.scoreHome) || 0);
     text('#simpleAwayScore', Number(match.scoreAway) || 0);
 

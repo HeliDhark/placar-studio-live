@@ -206,6 +206,17 @@
     const visible = state().visual && state().visual.scoreboardVisible !== false;
     $('#showScoreboard').classList.toggle('is-current', visible);
     $('#hideScoreboard').classList.toggle('is-current', !visible);
+    const reveal = nameReveal();
+    const lock = $('#nameRevealLock');
+    lock.classList.toggle('is-current', reveal.locked);
+    lock.setAttribute('aria-pressed', String(reveal.locked));
+    lock.textContent = reveal.locked ? 'Destravar nome' : 'Travar nome';
+  }
+
+  // Nome no placar: um toque mostra o nome por alguns segundos; travado, fica até destravar.
+  function nameReveal() {
+    const value = state().visual && state().visual.nameReveal || {};
+    return { id: Number(value.id) || 0, sides: Array.isArray(value.sides) ? value.sides : [], locked: value.locked === true };
   }
 
   function renderSceneOptions() {
@@ -354,6 +365,17 @@
       control.queuePatch({ flashscore: { enabled: game().flashscore.enabled === false } });
     });
     $('#showScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: true } }));
+    $$('[data-name-reveal]').forEach(button => button.addEventListener('click', () => {
+      const sides = button.dataset.nameReveal === 'both' ? ['home', 'away'] : [button.dataset.nameReveal];
+      const current = nameReveal();
+      // Travado, só troca os lados; um id novo faria o nome ficar mais alguns segundos ao destravar.
+      control.queuePatch({ visual: { nameReveal: { id: current.locked ? current.id : Date.now(), sides, locked: current.locked } } });
+    }));
+    $('#nameRevealLock').addEventListener('click', () => {
+      const current = nameReveal();
+      const sides = current.sides.length ? current.sides : ['home', 'away'];
+      control.queuePatch({ visual: { nameReveal: { ...current, sides, locked: !current.locked } } });
+    });
     $('#hideScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: false } }));
 
     $('#lineupTargetScene').addEventListener('change', event => { lineupTargetId = event.target.value; });
