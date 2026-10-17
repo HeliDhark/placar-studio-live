@@ -618,6 +618,15 @@ function migrateState(value) {
     sides: ['home', 'away'].filter(side => Array.isArray(reveal.sides) && reveal.sides.includes(side)),
     locked: reveal.locked === true
   };
+  // Autor do gol (Modelo 3): pedido do painel com o lado e o jogador; a foto o overlay busca na escalação/Banco.
+  const scorer = safeObject(value.visual.scorerShow) ? value.visual.scorerShow : {};
+  value.visual.scorerShow = {
+    id: Math.max(0, Math.floor(Number(scorer.id) || 0)),
+    side: scorer.side === 'away' ? 'away' : 'home',
+    catalogPlayerId: cleanId(scorer.catalogPlayerId),
+    number: cleanText(scorer.number, 4),
+    name: cleanText(scorer.name, 80)
+  };
   const revealSeconds = Number(value.visual.nameRevealSeconds);
   value.visual.nameRevealSeconds = Number.isFinite(revealSeconds) ? Math.min(30, Math.max(2, Math.round(revealSeconds))) : 6;
   if (!safeObject(value.remote)) {

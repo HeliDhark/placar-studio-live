@@ -2067,3 +2067,17 @@ test('painel oferece o Modelo 3 (TV) com suas opções', async () => {
   assert.match(control, /<option value="tv">Modelo 3 \(TV\)<\/option>/);
   for (const id of ['visualTvOptions', 'visualTvOpenOnEnter', 'visualTvTextFont', 'visualTvNumberFont']) assert.match(control, new RegExp(`id="${id}"`));
 });
+
+test('autor do gol: pedido guardado e limpo', async () => {
+  let state = await json('/api/state');
+  assert.deepEqual(state.visual.scorerShow, { id: 0, side: 'home', catalogPlayerId: '', number: '', name: '' });
+  state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 5, side: 'meio', catalogPlayerId: '../x', number: '10123', name: 'A'.repeat(200) } } }) });
+  const show = state.visual.scorerShow;
+  assert.equal(show.id, 5);
+  assert.equal(show.side, 'home');
+  assert.ok(show.number.length <= 4);
+  assert.ok(show.name.length <= 80);
+  assert.match(show.catalogPlayerId, /^[a-z0-9_-]*$/);
+  state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta' } } }) });
+  assert.deepEqual(state.visual.scorerShow, { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta' });
+});
