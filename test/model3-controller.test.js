@@ -235,3 +235,20 @@ test('exibir o placar já nos pênaltis toca a entrada do quadro de pênaltis, n
   model3.hide();
   assert.equal(model3.debug().playing, 'penaltis');
 });
+
+test('hide avisa quando a saída termina; suspenso, o placar não desenha nem apaga', async () => {
+  const model3 = loadController();
+  let hidden = 0;
+  model3.hide(() => { hidden += 1; });
+  assert.equal(hidden, 1);
+  model3.show();
+  await wait(60);
+  model3.hide(() => { hidden += 1; });
+  assert.equal(model3.debug().playing, 'fechando');
+  await wait(60);
+  assert.equal(hidden, 2);
+  model3.suspend(true);
+  assert.equal(model3.debug().suspended, true);
+  model3.suspend(false);
+  assert.equal(model3.debug().suspended, false);
+});

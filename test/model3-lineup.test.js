@@ -264,3 +264,76 @@ test('reservas com 25 nomes: duas páginas no quadro; Avançar troca a página a
   await wait(150);
   assert.equal(lineup.debug().active, false);
 });
+
+// Ligação placar ↔ escalação (overlay), com placar e escalação falsos.
+function loadLink(seed = true) {
+  const calls = [];
+  let lineupEnd = null;
+  const model3 = {
+    hide(done) { calls.push('hide'); if (done) done(); },
+    suspend(on) { calls.push(`suspend:${on}`); },
+    playGoal(side, before, after) { calls.push(`goal:${side}:${before}-${after}`); }
+  };
+  const lineup = {
+    start(snapshots, presentation, auto, onEnd) { calls.push(`start:${snapshots.map(item => item.side).join('+')}:${presentation}:${auto}`); lineupEnd = onEnd; },
+    stop(immediate) { calls.push(`stop:${Boolean(immediate)}`); const end = lineupEnd; lineupEnd = null; if (end) end(); },
+    advance() { calls.push('advance'); },
+    setAuto(auto) { calls.push(`auto:${auto}`); },
+    finish() { const end = lineupEnd; lineupEnd = null; if (end) end(); }
+  };
+  const box = { window: { Placar: window.Placar, PlacarModel3: model3, PlacarModel3Lineup: lineup }, Math, Number, String, Object, Array, JSON };
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(path.join(projectRoot, 'public/js/model3-lineup-link.js'), 'utf8'), box);
+  let done = 0;
+  const link = box.window.PlacarModel3LineupLink.create({ onDone: () => { calls.push('done'); done += 1; } });
+  const game = { id: 'game_1', teams: { home: { name: 'Casa' }, away: { name: 'Fora' } }, lineups: { home: team('4-4-2'), away: team('4-3-3') } };
+  // Primeira leitura ao abrir o overlay: só anota o pedido que já estava no estado.
+  if (seed) link.update({ enabled: false, playId: 0 }, game, 'tv');
+  return { link, calls, lineup, game, doneCount: () => done };
+}
+
+test('ligação: escalação tira o placar e devolve no fim', () => {
+  const { link, calls, lineup, game } = loadLink();
+  link.update({ enabled: true, playId: 1, mode: 'both', presentation: 'starters' }, game, 'tv');
+  assert.deepEqual(plain(calls), ['hide', 'suspend:true', 'start:home+away:sequence:true']);
+  assert.equal(link.busy(), true);
+  lineup.finish();
+  assert.deepEqual(plain(calls.slice(3)), ['suspend:false', 'done']);
+  assert.equal(link.busy(), false);
+  // Mesmo playId não recomeça.
+  link.update({ enabled: true, playId: 1, mode: 'both' }, game, 'tv');
+  assert.equal(calls.length, 5);
+});
+
+test('ligação: gol durante a escalação toca depois que o placar volta', () => {
+  const { link, calls, lineup, game } = loadLink();
+  assert.equal(link.goal('home', 0, 1), false);
+  link.update({ enabled: true, playId: 2, mode: 'home', presentation: 'bench', auto: false }, game, 'tv');
+  assert.equal(calls[2], 'start:home:board:false');
+  assert.equal(link.goal('away', 0, 1), true);
+  lineup.finish();
+  assert.deepEqual(plain(calls.slice(3)), ['suspend:false', 'done', 'goal:away:0-1']);
+});
+
+test('ligação: Ocultar sai com animação; Avançar e Automático repassam; trocar modelo ou jogo encerra sem animação', () => {
+  const { link, calls, game } = loadLink();
+  link.update({ enabled: true, playId: 3, mode: 'home', advanceId: 0, auto: true }, game, 'tv');
+  link.update({ enabled: true, playId: 3, mode: 'home', advanceId: 7, auto: true }, game, 'tv');
+  link.update({ enabled: true, playId: 3, mode: 'home', advanceId: 7, auto: false }, game, 'tv');
+  link.update({ enabled: false, playId: 3, mode: 'home', advanceId: 7, auto: false }, game, 'tv');
+  assert.deepEqual(plain(calls.slice(3)), ['advance', 'auto:false', 'stop:false', 'suspend:false', 'done']);
+  link.update({ enabled: true, playId: 4, mode: 'home' }, game, 'tv');
+  link.update({ enabled: true, playId: 4, mode: 'home' }, game, 'standard');
+  assert.equal(calls[calls.length - 3], 'stop:true');
+  link.update({ enabled: true, playId: 5, mode: 'home' }, game, 'tv');
+  link.update({ enabled: true, playId: 5, mode: 'home' }, { ...game, id: 'game_2' }, 'tv');
+  assert.equal(calls[calls.length - 3], 'stop:true');
+});
+
+test('ligação: ao abrir o overlay, a escalação já ligada não recomeça sozinha', () => {
+  const { link, calls, game } = loadLink(false);
+  link.update({ enabled: true, playId: 9, mode: 'home' }, game, 'tv');
+  assert.deepEqual(plain(calls), []);
+  link.update({ enabled: true, playId: 10, mode: 'home' }, game, 'tv');
+  assert.equal(calls[2], 'start:home:sequence:true');
+});

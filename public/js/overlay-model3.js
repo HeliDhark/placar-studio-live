@@ -30,6 +30,7 @@
   let phase = 'closed';
   const goalQueue = [];
   let wantOpen = false;
+  let suspended = false;
   // O que o placar fechado mostra agora além do básico: cartão vermelho e/ou acréscimo.
   let extras = { rc: false, added: false };
   const images = new Map();
@@ -415,7 +416,8 @@
   }
 
   function draw() {
-    if (!ctx || !snapshot) return;
+    // Escalação do Modelo 3 desenhando no mesmo canvas: o placar não desenha nem apaga.
+    if (!ctx || !snapshot || suspended) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!visible && !playing) return;
@@ -612,13 +614,15 @@
     });
   }
 
-  function hide() {
-    if (!visible) return;
+  // done: chamado quando a saída termina (ou na hora, se o placar já estava fora).
+  function hide(done) {
+    if (!visible) { if (done) done(); return; }
     visible = false;
     goalQueue.length = 0;
+    const after = () => { draw(); if (done) done(); };
     const leave = () => snapshot && snapshot.penaltyMode
-      ? playPenaltiesIn(true, () => draw())
-      : play('fechando', { onEnd: () => draw() });
+      ? playPenaltiesIn(true, after)
+      : play('fechando', { onEnd: after });
     if (phase === 'open') closeNow(leave);
     else { phase = 'closed'; leave(); }
   }
@@ -648,7 +652,8 @@
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
     playGoal, testGoal, cancelGoals, playScorer,
-    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame) }),
+    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended }),
+    suspend(on) { suspended = Boolean(on); if (!suspended) draw(); },
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
     drawAt(key, ms, goal, scorer, entrance = null) {
       if (!ctx || !snapshot || !timelines[key]) return false;

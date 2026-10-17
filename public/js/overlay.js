@@ -619,12 +619,17 @@
 
   // Modelo 3 (TV): o placar padrão fica escondido e o overlay-model3.js desenha o pacote.
   let model3RevealMemory = null;
+  // Escalação do Modelo 3: tira o placar, toca no mesmo canvas e devolve o placar no fim (com os gols guardados).
+  const model3LineupLink = window.PlacarModel3LineupLink ? window.PlacarModel3LineupLink.create({ onDone: () => renderScoreboard() }) : null;
+  const model3LineupBusy = () => Boolean(model3LineupLink && model3LineupLink.busy());
   let model3RevealTimer = 0;
   function renderModel3(game, module, shouldShow) {
     const model3 = window.PlacarModel3;
     if (!model3) return;
     model3.mount($('#model3Root'));
     model3.render(model3Snapshot(game), module);
+    // Durante a escalação quem manda no canvas é ela; o placar volta quando ela termina.
+    if (model3LineupBusy()) return;
     if (shouldShow) model3.show();
     else model3.hide();
     const visual = state.visual || {};
@@ -660,7 +665,9 @@
       const model3 = window.PlacarModel3;
       if (model3) {
         if (corrected) model3.cancelGoals();
-        goals.forEach(side => model3.playGoal(side, previous[side], scoreSnapshot[side]));
+        goals.forEach(side => {
+          if (!(model3LineupLink && model3LineupLink.goal(side, previous[side], scoreSnapshot[side]))) model3.playGoal(side, previous[side], scoreSnapshot[side]);
+        });
         const goalTest = scoreboardModule.goalTest || {};
         if (lastGoalTestId === null) lastGoalTestId = goalTest.id || 0;
         else if (goalTest.id && goalTest.id !== lastGoalTestId) {
@@ -1094,8 +1101,17 @@
 
   function renderLineupModule() {
     if (!state) return;
-    const { lineupModule: module, lineupGame: game } = selectedOutput();
+    const { lineupModule: module, lineupGame: game, module: scoreboardModule } = selectedOutput();
     const stage = $('#lineupStage');
+    const template = scoreboardModule && scoreboardModule.template;
+    if (model3LineupLink) model3LineupLink.update(module || {}, game, template);
+    // Modelo 3: a escalação sai no visual do pacote (overlay-model3-lineup.js); a HTML fica escondida.
+    if (template === 'tv') {
+      stage.classList.add('is-hidden');
+      clearLineupTimers();
+      lastLineupToken = '';
+      return;
+    }
     const enabled = Boolean(module && module.enabled === true && game && hasLineupContent(game));
     stage.classList.toggle('is-hidden', !enabled);
     if (!enabled) {
