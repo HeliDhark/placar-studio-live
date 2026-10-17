@@ -92,12 +92,12 @@ Comportamento (o implementador não deduz):
 
 ### Task 5: Acréscimo livre (pedido do usuário)
 
-**Files:** Modify  (: inteiro 0–99; vazio/inválido → 0),  (o número do acréscimo vira , mantendo − / + e atalhos +1…+7),  ( usa ; o campo grava ao confirmar/sair; renderização não sobrescreve enquanto digita),  ( inteiro 0–99 na normalização do jogo); Tests , .
+**Files:** Modify `public/js/control-rules.js` (`addedTimeValue(value) -> number`: inteiro 0–99; vazio/inválido → 0), `public/control.html` (o número do acréscimo vira `<input id="liveAddedInput" type="number" min="0" max="99">`, mantendo − / + e atalhos +1…+7), `public/js/live.js` (`setAdditionalTime` usa `addedTimeValue`; o campo grava ao confirmar/sair; a renderização não sobrescreve enquanto você digita), `server.js` (`match.additionalTime` inteiro 0–99 na normalização do jogo); Tests `test/control-rules.test.js`, `test/server.test.js`.
 
-- [ ] **Step 1: Failing tests** — : 12 → 12, 150 → 99, -3 → 0, 'x' → 0, 7.6 → 7; servidor: patch  → 99; painel tem .
-- [ ] **Step 2–4:** FAIL → implement → PASS + suíte + .
+- [ ] **Step 1: Failing tests** — `addedTimeValue`: 12 → 12, 150 → 99, -3 → 0, 'x' → 0, 7.6 → 7; servidor: patch `additionalTime: 150` → 99; painel tem `id="liveAddedInput"`.
+- [ ] **Step 2–4:** FAIL → implement → PASS + suíte + `npm run check`.
 - [ ] **Step 5: Browser check** — digitar 12 no Ao vivo → Modelo 3 mostra "+12" na caixa branca sem vazar.
-- [ ] **Step 6: Commit** .
+- [ ] **Step 6: Commit** `feat(painel): acréscimo livre de 0 a 99`.
 
 ### Task 6: Conferência e fechamento
 
