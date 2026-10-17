@@ -197,7 +197,7 @@
     if (row) drawScene(ctx, row.scene, row.ms, makeBind(row.key));
   }
 
-  function makeBind(key, goal, scorer, entrance = null, stoppageRow = false) {
+  function makeBind(key, goal, scorer, entrance = null, stoppageRow = false, combined = false) {
     const data = snapshot;
     const penaltyBoxRight = {};
     // Progresso (0–1, com a curva do pacote) de um trecho da entrada dos pênaltis.
@@ -334,8 +334,8 @@
           if (content === 'CAS' || content === 'FOR') return entrance < 130;
           if (/^\d+$/.test(content)) return entrance < 680;
         }
-        // Faixa do autor: as letras do GOOOOL ficam de fora.
-        return Boolean(scorer) && layer.label === 'Grupo 1 Copy 2';
+        // Faixa do autor: as letras do GOOOOL ficam de fora (no gol com autor elas aparecem).
+        return Boolean(scorer) && !combined && layer.label === 'Grupo 1 Copy 2';
       },
       // Linha do relógio (período, tempo, "+N" e tempo corrido): caixas de 40 px como na transmissão de 2026
       // (o pacote tem 43): 1 px a menos em cima e 2 embaixo.
@@ -919,7 +919,7 @@
       drawClosedUnder();
       if (playing.var) drawVar(scene, ms, playing.var);
       else drawScene(ctx, scene, ms, playing.card ? cardBind(playing.card) : subBind(playing.sub));
-    } else drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow));
+    } else drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow, Boolean(current.combined)));
     drawStat();
   }
 
@@ -947,7 +947,7 @@
     if (!scene) return;
     const segments = options.segments || null;
     const length = segments ? segments.reduce((sum, [start, end]) => sum + end - start, 0) : null;
-    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, card: options.card, sub: options.sub, var: options.var, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
+    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, card: options.card, sub: options.sub, var: options.var, combined: options.combined, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
     playing = entry;
     clearTimeout(playTimer);
     playTimer = setTimeout(() => { if (playing === entry) finish(); }, entry.to - entry.from + 80);
@@ -1065,6 +1065,12 @@
       play(key, { card: item, onEnd });
       return;
     }
+    if (item.combined) {
+      const key = item.side === 'away' ? 'golJogadorFora' : 'golJogadorCasa';
+      if (!timelines[key]) { play(item.side === 'away' ? 'golFora' : 'golCasa', { goal: item, onEnd }); return; }
+      play(key, { goal: { side: item.side, before: item.before, after: item.after }, scorer: item.scorer, combined: true, onEnd });
+      return;
+    }
     if (item.scorer) {
       const key = item.side === 'away' ? 'golJogadorFora' : 'golJogadorCasa';
       const scene = timelines[key];
@@ -1148,6 +1154,14 @@
   function playScorer(side, scorer) {
     if (!visible || !['home', 'away'].includes(side)) return;
     goalQueue.push({ side, scorer: { number: String(scorer && scorer.number || ''), name: String(scorer && scorer.name || ''), photo: scorer && scorer.photo || '' } });
+    settle();
+  }
+
+  // Gol com autor: o projeto do gol com o jogador inteiro (GOOOOL e faixa do jogador) numa animação só.
+  function playGoalWithScorer(side, before, after, scorer) {
+    if (!visible || !['home', 'away'].includes(side)) return;
+    goalQueue.push({ side, before: Number(before) || 0, after: Number(after) || 0, combined: true,
+      scorer: { number: String(scorer && scorer.number || ''), name: String(scorer && scorer.name || ''), photo: scorer && scorer.photo || '' } });
     settle();
   }
 
@@ -1253,7 +1267,7 @@
 
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
-    playGoal, testGoal, cancelGoals, playScorer,
+    playGoal, testGoal, cancelGoals, playScorer, playGoalWithScorer,
     playCard, playSubstitution, subAlign, varCheck, varDecision, varClear,
     // Testes com linhas do tempo curtas: repouso no instante pedido, saída a partir dele e decisão desde o começo.
     setVarHold(ms) { varHoldMs = Number(ms) > 0 ? Number(ms) : 3000; varExitFrom = varHoldMs; varContinueFrom = 0; },
@@ -1292,7 +1306,7 @@
       }
       const stoppageRow = Boolean(options.stoppage && /^gol/.test(key));
       if (stoppageRow) drawStoppageRow();
-      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance, stoppageRow));
+      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance, stoppageRow, Boolean(options.combined)));
       return true;
     },
     canvas: () => canvas,

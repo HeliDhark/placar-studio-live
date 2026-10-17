@@ -709,7 +709,18 @@
       const model3 = window.PlacarModel3;
       if (model3) {
         if (corrected) model3.cancelGoals();
+        // Gol com autor (pedido do painel junto com o gol): o gol daquele lado toca já com o jogador.
+        const scorerRequest = visual.scorerShow || {};
+        const combo = lastScorerId !== null && scorerRequest.id && scorerRequest.id !== lastScorerId && scorerRequest.withGoal
+          ? { side: scorerRequest.side === 'away' ? 'away' : 'home', scorer: { number: scorerRequest.number, name: scorerRequest.name, photo: scorerPhoto(game, state.catalog, scorerRequest.side === 'away' ? 'away' : 'home', scorerRequest) } }
+          : null;
+        let comboPlayed = false;
         goals.forEach(side => {
+          if (combo && combo.side === side && !comboPlayed && !model3LineupBusy()) {
+            comboPlayed = true;
+            model3.playGoalWithScorer(side, previous[side], scoreSnapshot[side], combo.scorer);
+            return;
+          }
           const held = (model3LineupLink && model3LineupLink.goal(side, previous[side], scoreSnapshot[side]))
             || (model3IntroLink && model3IntroLink.goal(side, previous[side], scoreSnapshot[side]));
           if (!held) model3.playGoal(side, previous[side], scoreSnapshot[side]);
@@ -735,7 +746,8 @@
         else if (scorerShow.id && scorerShow.id !== lastScorerId) {
           lastScorerId = scorerShow.id;
           const side = scorerShow.side === 'away' ? 'away' : 'home';
-          model3.playScorer(side, { number: scorerShow.number, name: scorerShow.name, photo: scorerPhoto(game, state.catalog, side, scorerShow) });
+          // Gol com autor já tocou junto com o gol; sem gol detectado (placar fora do ar etc.), mostra só a faixa.
+          if (!(scorerShow.withGoal && comboPlayed)) model3.playScorer(side, { number: scorerShow.number, name: scorerShow.name, photo: scorerPhoto(game, state.catalog, side, scorerShow) });
         }
       }
       return;

@@ -828,3 +828,13 @@ test('VAR: decisão logo depois da checagem emenda: saída sem tempo morto e dec
   assert.ok(Date.now() - started < 1000, 'saída curta (sem o segundo parado)');
   assert.equal(model3.debug().varFrom, 640, 'decisão começa quando a faixa abre, sem o selo entrar de novo');
 });
+
+test('gol com autor: toca o projeto do gol com o jogador inteiro (GOOOOL e faixa do jogador)', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.playGoalWithScorer('away', 0, 1, { number: '10', name: 'Memphis', photo: '' });
+  assert.equal(model3.debug().playing, 'golJogadorFora');
+  assert.equal(model3.debug().segments, null, 'sem cortar o GOOOOL');
+  assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().goal)), { side: 'away', before: 0, after: 1 });
+});

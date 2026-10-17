@@ -716,7 +716,9 @@ function migrateState(value) {
     side: scorer.side === 'away' ? 'away' : 'home',
     catalogPlayerId: cleanId(scorer.catalogPlayerId),
     number: cleanText(scorer.number, 4),
-    name: cleanText(scorer.name, 80)
+    name: cleanText(scorer.name, 80),
+    // Gol com autor: o mesmo pedido soma o gol e toca o gol já com o jogador.
+    withGoal: Boolean(scorer.withGoal)
   };
   const revealSeconds = Number(value.visual.nameRevealSeconds);
   value.visual.nameRevealSeconds = Number.isFinite(revealSeconds) ? Math.min(30, Math.max(2, Math.round(revealSeconds))) : 6;

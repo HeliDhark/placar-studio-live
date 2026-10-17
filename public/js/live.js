@@ -707,6 +707,16 @@
       control.queuePatch({ visual: { scorerShow: { id: Date.now(), side: scorerSide, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name } } });
       control.toast(`Faixa do autor: ${[choice.number, choice.name].filter(Boolean).join(' ')}.`);
     });
+    // Gol com autor: soma o gol do lado e pede o gol já com o jogador (uma animação só).
+    $('#scorerGoal').addEventListener('click', () => {
+      const choice = scorerChoices.get($('#scorerPlayer').value);
+      if (!choice) return control.toast('Escolha o jogador.', true);
+      const key = scorerSide === 'away' ? 'scoreAway' : 'scoreHome';
+      const patch = manualPatch('score', { match: { [key]: (Number(game().match[key]) || 0) + 1 } });
+      control.deepMerge(patch, { visual: { scorerShow: { id: Date.now(), side: scorerSide, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name, withGoal: true } } });
+      control.queuePatch(patch);
+      control.toast(`Gol com autor: ${[choice.number, choice.name].filter(Boolean).join(' ')}.`);
+    });
 
     $('#lineupTargetScene').addEventListener('change', event => { lineupTargetId = event.target.value; });
     if (phone.addEventListener) phone.addEventListener('change', () => renderSceneOptions());
