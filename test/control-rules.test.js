@@ -182,3 +182,30 @@ test('substituição: guarda só as 10 últimas levas', () => {
   assert.equal(lineup.subLog[9].pairs[0].in.name, 'Entra 10');
   assert.equal(lineup.subbedOff.length, 11);
 });
+
+// VAR: efeito da decisão no placar e GC de cartão encadeado.
+function varGame() {
+  return { match: { scoreHome: 2, scoreAway: 0 }, teams: { home: { redCards: 1 }, away: { redCards: 9 } } };
+}
+
+test('VAR: efeito da decisão no placar', () => {
+  const game = varGame();
+  assert.deepEqual(plain(rules.varDecisionEffect(game, { decision: 'goalCancelled', side: 'home' })), { group: 'score', patch: { match: { scoreHome: 1 } } });
+  assert.deepEqual(plain(rules.varDecisionEffect(game, { decision: 'goalCancelled', side: 'away' })), { group: 'score', patch: { match: { scoreAway: 0 } } });
+  assert.deepEqual(plain(rules.varDecisionEffect(game, { decision: 'redCard', side: 'home' })), { group: 'redCards', patch: { teams: { home: { redCards: 2 } } } });
+  assert.deepEqual(plain(rules.varDecisionEffect(game, { decision: 'redCard', side: 'away' })), { group: 'redCards', patch: { teams: { away: { redCards: 9 } } } });
+  assert.deepEqual(plain(rules.varDecisionEffect(game, { decision: 'cardCancelled', side: 'home', cardType: 'red' })), { group: 'redCards', patch: { teams: { home: { redCards: 0 } } } });
+  const clean = varGame();
+  clean.teams.home.redCards = 0;
+  assert.deepEqual(plain(rules.varDecisionEffect(clean, { decision: 'cardCancelled', side: 'home', cardType: 'secondYellow' })), { group: 'redCards', patch: { teams: { home: { redCards: 0 } } } });
+  assert.equal(rules.varDecisionEffect(game, { decision: 'cardCancelled', side: 'home', cardType: 'yellow' }), null);
+  assert.equal(rules.varDecisionEffect(game, { decision: 'goalConfirmed', side: 'home' }), null);
+  assert.equal(rules.varDecisionEffect(game, { decision: 'goalCancelled', side: '' }), null);
+});
+
+test('VAR: GC de cartão encadeado', () => {
+  assert.equal(rules.varChainedCard({ decision: 'redCard' }), 'red');
+  assert.equal(rules.varChainedCard({ decision: 'identity', cardType: 'secondYellow' }), 'secondYellow');
+  assert.equal(rules.varChainedCard({ decision: 'identity', cardType: 'x' }), 'yellow');
+  assert.equal(rules.varChainedCard({ decision: 'cardCancelled', cardType: 'red' }), null);
+});

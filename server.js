@@ -660,6 +660,22 @@ function migrateState(value) {
     fixed: stat.fixed === true,
     active: stat.active === true
   };
+  // VAR (Modelo 3): checagem, decisão ou retirar; lado opcional e jogador para os casos de cartão.
+  const varRequest = safeObject(value.visual.varShow) ? value.visual.varShow : {};
+  const varDecisions = ['goalConfirmed', 'goalCancelled', 'penaltyAwarded', 'penaltyCancelled', 'redCard', 'cardCancelled', 'identity', 'cornerCorrected', 'decisionKept', 'custom'];
+  value.visual.varShow = {
+    id: Math.max(0, Math.floor(Number(varRequest.id) || 0)),
+    phase: ['check', 'decision', 'clear'].includes(varRequest.phase) ? varRequest.phase : 'clear',
+    side: ['home', 'away'].includes(varRequest.side) ? varRequest.side : '',
+    kind: varRequest.kind === 'monitor' ? 'monitor' : 'check',
+    motive: cleanText(varRequest.motive, 40),
+    decision: varDecisions.includes(varRequest.decision) ? varRequest.decision : 'decisionKept',
+    decisionText: cleanText(varRequest.decisionText, 40),
+    cardType: ['yellow', 'red', 'secondYellow'].includes(varRequest.cardType) ? varRequest.cardType : 'yellow',
+    catalogPlayerId: cleanId(varRequest.catalogPlayerId),
+    number: cleanText(varRequest.number, 4),
+    name: cleanText(varRequest.name, 80)
+  };
   // Substituição (Modelo 3): lado e até 5 pares (sai/entra).
   const sub = safeObject(value.visual.subShow) ? value.visual.subShow : {};
   value.visual.subShow = {
