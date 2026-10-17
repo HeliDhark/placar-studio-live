@@ -45,7 +45,7 @@ AMARELO"/"CARTÃO VERMELHO" e foto do jogador), em três tipos: amarelo, vermelh
   'SEGUNDO AMARELO' }`.
 - `public/js/overlay-model3.js`: `playCard(side, card)` na fila (`goalQueue`); toca `cartaoAmarelo` (amarelo) ou
   `cartaoVermelho` (vermelho/2º amarelo) desenhando antes o placar fechado parado; ligação: textos, escudo (ou sigla),
-  foto (ou silhueta), faixa na cor do time, cartãozinho metade amarelo/metade vermelho com separação fina no
+  foto (sem foto: nada, decisão do usuário), faixa na cor do time, cartãozinho metade amarelo/metade vermelho com separação fina no
   2º amarelo; nome com `fitWidth`.
 - `public/js/overlay.js`: lê `visual.cardShow` (primeira leitura só anota o `id`) → `playCard` com a foto como no
   autor do gol (`scorerPhoto`).
