@@ -237,10 +237,52 @@
     };
   }
 
+  // Autor do gol: jogadores da escalação do lado e, se o time veio do Banco, o resto do elenco dele.
+  function bankRoster(catalog, teamId) {
+    if (!teamId || !catalog) return [];
+    const team = (catalog.teams || []).find(item => item.id === teamId) || {};
+    const listed = new Set(team.playerIds || []);
+    return (catalog.players || []).filter(player => listed.has(player.id) || (player.memberships || []).some(link => link.teamId === teamId));
+  }
+
+  function scorerOptions(game, catalog, side) {
+    const lineup = game && game.lineups && game.lineups[side] || {};
+    const fromList = list => (lineup[list] || [])
+      .map((player, index) => ({ key: `l:${list}:${index}`, catalogPlayerId: player.catalogPlayerId || '', number: String(player.number || ''), name: String(player.name || '').trim() }))
+      .filter(option => option.name);
+    const starters = fromList('starters');
+    const bench = fromList('bench');
+    const used = new Set([...starters, ...bench].map(option => option.catalogPlayerId).filter(Boolean));
+    const teamId = game && game.teams && game.teams[side] && game.teams[side].catalogTeamId;
+    const roster = bankRoster(catalog, teamId)
+      .filter(player => !used.has(player.id) && String(player.name || '').trim())
+      .map(player => {
+        const link = (player.memberships || []).find(item => item.teamId === teamId) || {};
+        return { key: `c:${player.id}`, catalogPlayerId: player.id, number: String(link.number || ''), name: String(player.name).trim() };
+      });
+    return { starters, bench, roster };
+  }
+
+  function scorerPhoto(game, catalog, side, request) {
+    const value = request || {};
+    const lineup = game && game.lineups && game.lineups[side] || {};
+    const same = player => value.catalogPlayerId
+      ? player.catalogPlayerId === value.catalogPlayerId
+      : String(player.number || '') === String(value.number || '') && String(player.name || '').trim() === String(value.name || '').trim();
+    const listed = [...(lineup.starters || []), ...(lineup.bench || [])].find(player => same(player) && player.photo);
+    if (listed) return listed.photo;
+    if (!value.catalogPlayerId || !catalog) return '';
+    const player = (catalog.players || []).find(item => item.id === value.catalogPlayerId);
+    if (!player) return '';
+    const teamId = game && game.teams && game.teams[side] && game.teams[side].catalogTeamId;
+    const link = (player.memberships || []).find(item => item.teamId === teamId);
+    return link && link.photo || player.photo || '';
+  }
+
   window.Placar = {
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,
-    model3PeriodLabel, model3TeamColors, model3Snapshot
+    model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto
   };
 })();

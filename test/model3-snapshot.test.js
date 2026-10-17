@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const projectRoot = path.resolve(__dirname, '..');
 const window = {};
 vm.runInNewContext(fs.readFileSync(path.join(projectRoot, 'public/js/common.js'), 'utf8'), { window, Date, Math, JSON, Number, String, Object, Array });
-const { model3PeriodLabel, model3TeamColors, model3Snapshot } = window.Placar;
+const { model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto } = window.Placar;
 const plain = value => JSON.parse(JSON.stringify(value));
 
 const luminance = hex => {
@@ -89,4 +89,51 @@ test('nome vazio usa a sigla', () => {
   const data = game();
   data.teams.home.name = '';
   assert.equal(model3Snapshot(data).home.name, 'FLA');
+});
+
+// Autor do gol: lista (escalação + elenco do Banco) e foto do jogador.
+function scorerFixture() {
+  const game = {
+    teams: { home: { catalogTeamId: 'fla' }, away: { catalogTeamId: '' } },
+    lineups: {
+      home: {
+        starters: [
+          { catalogPlayerId: 'p10', number: '10', name: 'Arrascaeta', photo: '' },
+          { catalogPlayerId: '', number: '9', name: 'Pedro', photo: 'data:pedro' },
+          { catalogPlayerId: '', number: '', name: '', photo: '' }
+        ],
+        bench: [{ catalogPlayerId: 'p27', number: '27', name: 'Bruno Henrique', photo: '' }]
+      },
+      away: { starters: [{ catalogPlayerId: '', number: '1', name: 'Weverton', photo: '' }], bench: [] }
+    }
+  };
+  const catalog = {
+    teams: [{ id: 'fla', playerIds: ['p11'] }],
+    players: [
+      { id: 'p10', name: 'Arrascaeta', number: '14', photo: 'data:geral', memberships: [{ teamId: 'fla', number: '10', photo: 'data:fla10' }] },
+      { id: 'p27', name: 'Bruno Henrique', photo: '', memberships: [{ teamId: 'fla', number: '27', photo: '' }] },
+      { id: 'p8', name: 'Gerson', photo: 'data:gerson', memberships: [{ teamId: 'fla', number: '8', photo: '' }] },
+      { id: 'p11', name: 'Everton', photo: '', memberships: [] },
+      { id: 'pX', name: 'Outro Time', photo: '', memberships: [{ teamId: 'pal', number: '5' }] }
+    ]
+  };
+  return { game, catalog };
+}
+
+test('lista de autores: titulares, reservas e elenco do Banco sem repetir', () => {
+  const { game, catalog } = scorerFixture();
+  const options = plain(scorerOptions(game, catalog, 'home'));
+  assert.deepEqual(options.starters.map(item => [item.key, item.number, item.name]), [['l:starters:0', '10', 'Arrascaeta'], ['l:starters:1', '9', 'Pedro']]);
+  assert.deepEqual(options.bench.map(item => item.key), ['l:bench:0']);
+  assert.deepEqual(options.roster.map(item => [item.key, item.number, item.name]), [['c:p8', '8', 'Gerson'], ['c:p11', '', 'Everton']]);
+  assert.deepEqual(plain(scorerOptions(game, catalog, 'away')).roster, []);
+});
+
+test('foto do autor: escalação, depois vínculo do Banco, depois jogador, senão vazio', () => {
+  const { game, catalog } = scorerFixture();
+  assert.equal(scorerPhoto(game, catalog, 'home', { catalogPlayerId: '', number: '9', name: 'Pedro' }), 'data:pedro');
+  assert.equal(scorerPhoto(game, catalog, 'home', { catalogPlayerId: 'p10', number: '10', name: 'Arrascaeta' }), 'data:fla10');
+  assert.equal(scorerPhoto(game, catalog, 'home', { catalogPlayerId: 'p8', number: '8', name: 'Gerson' }), 'data:gerson');
+  assert.equal(scorerPhoto(game, catalog, 'home', { catalogPlayerId: 'p27', number: '27', name: 'Bruno Henrique' }), '');
+  assert.equal(scorerPhoto(game, catalog, 'away', { catalogPlayerId: '', number: '1', name: 'Weverton' }), '');
 });
