@@ -2205,6 +2205,22 @@ test('painel tem a linha do VAR', async () => {
   for (const pattern of [/id="varRow"/, /data-var-side="none"/, /data-var-kind="monitor"/, /data-var-motive="ESCANTEIO"/, /data-var-decision="identity"/, /data-var-decision="cornerCorrected"/, /id="varCardType"/, /id="varClear"/, /id="varPlayer"/]) assert.match(control, pattern);
 });
 
+test('apresentação: servidor guarda estádio, cidade e rodada e normaliza o pedido', async () => {
+  const state = await json('/api/state');
+  const items = state.games.items.map((item, index) => index === 0 ? { ...item, match: { ...item.match, stadium: 'M'.repeat(70), city: 'Rio de Janeiro', round: 'Rodada 12' } } : item);
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ games: { ...state.games, items } }) });
+  const match = saved.games.items[0].match;
+  assert.equal(match.stadium, 'M'.repeat(60));
+  assert.equal(match.city, 'Rio de Janeiro');
+  assert.equal(match.round, 'Rodada 12');
+  const odd = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { introShow: { id: 3, action: 'x', seconds: 500, fixed: 1 } } }) });
+  assert.deepEqual(odd.visual.introShow, { id: 3, action: 'hide', seconds: 120, fixed: true });
+  const plain = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { introShow: { id: 4, action: 'show', seconds: 0, fixed: false } } }) });
+  assert.deepEqual(plain.visual.introShow, { id: 4, action: 'show', seconds: 8, fixed: false });
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/data-bind="match.round"/, /data-bind="match.stadium"/, /data-bind="match.city"/]) assert.match(control, pattern);
+});
+
 test('painel tem a linha de cartão', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);

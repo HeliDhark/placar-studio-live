@@ -267,3 +267,21 @@ test('VAR: textos do pacote de mensagens', () => {
   assert.equal(window.Placar.VAR_MOTIVES.length, 7);
   assert.ok(window.Placar.VAR_MOTIVES.includes('ERRO DE IDENTIDADE'));
 });
+
+test('apresentação: retrato com nomes, siglas, logo, rodada, estádio e cidade', () => {
+  const game = {
+    match: { competitionLogo: 'data:logo', round: 'Rodada 12', stadium: 'Maracanã', city: 'Rio de Janeiro' },
+    teams: { home: { name: 'Flamengo', abbr: 'FLA', crest: 'data:fla', primary: '#ff1e1e' }, away: { name: '', abbr: 'COR', crest: '', primary: '#3e3c40' } }
+  };
+  const intro = plain(window.Placar.model3IntroSnapshot(game));
+  assert.equal(intro.home.name, 'FLAMENGO');
+  assert.equal(intro.home.crest, 'data:fla');
+  assert.equal(intro.away.name, 'COR');
+  assert.equal(intro.away.abbr, 'COR');
+  assert.equal(intro.competitionLogo, 'data:logo');
+  assert.deepEqual([intro.round, intro.stadium, intro.city], ['Rodada 12', 'Maracanã', 'Rio de Janeiro']);
+  assert.deepEqual(intro.home.colors, plain(window.Placar.model3TeamColors('#ff1e1e', 'home')));
+  const empty = plain(window.Placar.model3IntroSnapshot({ match: {}, teams: {} }));
+  assert.deepEqual([empty.round, empty.stadium, empty.city, empty.competitionLogo], ['', '', '', '']);
+  assert.equal(empty.home.abbr, 'CAS');
+});

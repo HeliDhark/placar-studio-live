@@ -341,6 +341,10 @@ function defaultWindowsFeeder() {
 // Acréscimo: minutos inteiros de 0 a 99.
 function normalizeMatchTimes(match) {
   match.additionalTime = Math.max(0, Math.min(99, Math.floor(Number(match.additionalTime) || 0)));
+  // Apresentação dos times (Modelo 3): estádio, cidade e rodada/fase digitados por jogo.
+  match.stadium = cleanText(match.stadium, 60);
+  match.city = cleanText(match.city, 60);
+  match.round = cleanText(match.round, 60);
   return match;
 }
 
@@ -659,6 +663,15 @@ function migrateState(value) {
     seconds: statSeconds > 0 ? Math.min(120, statSeconds) : 7,
     fixed: stat.fixed === true,
     active: stat.active === true
+  };
+  // Apresentação dos times (Modelo 3): mostrar (pelo tempo ou fixa) ou retirar.
+  const intro = safeObject(value.visual.introShow) ? value.visual.introShow : {};
+  const introSeconds = Math.round(Number(intro.seconds) || 0);
+  value.visual.introShow = {
+    id: Math.max(0, Math.floor(Number(intro.id) || 0)),
+    action: intro.action === 'show' ? 'show' : 'hide',
+    seconds: introSeconds ? Math.max(1, Math.min(120, introSeconds)) : 8,
+    fixed: Boolean(intro.fixed)
   };
   // VAR (Modelo 3): checagem, decisão ou retirar; lado opcional e jogador para os casos de cartão.
   const varRequest = safeObject(value.visual.varShow) ? value.visual.varShow : {};
