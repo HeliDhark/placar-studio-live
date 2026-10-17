@@ -153,7 +153,9 @@
       if (opacity) ctx.globalAlpha *= Math.max(0, Math.min(1, opacity[0]));
       applyTransform(ctx, layer, ms, scene);
       if (layer.kind === 'group') {
-        ctx.translate(-scene.width / 2, -scene.height / 2);
+        // O grupo tem cena própria (pode ser mais larga que a tela): centraliza pelo tamanho dela.
+        const groupScene = layer.scene || scene;
+        ctx.translate(-groupScene.width / 2, -groupScene.height / 2);
         const own = valueAt(layer.tracks.fillColor, ms) || (layer.fill && layer.fill.color);
         const groupTint = own && !/^#ff000000$/i.test(own) ? (bind.tint ? bind.tint(layer, own) : own) : tint;
         const inner = layer.scene ? drawScene(ctx, layer.scene, ms - layer.start, bind, groupTint) : [];

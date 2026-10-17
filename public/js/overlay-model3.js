@@ -176,7 +176,13 @@
         const original = String(layer.text.content || '').trim();
         if (key === 'penaltis' || layer.text.align === 'center' || !/^\d+$/.test(original)) return;
         const left = layer.text.align === 'right' ? x - width : x;
-        boxes[sideByAlign(layer)].score = { left: deviceX(context, left), right: deviceX(context, left + width) };
+        const side = sideByAlign(layer);
+        const box = { left: deviceX(context, left), right: deviceX(context, left + width) };
+        // No gol há dois números por lado (o antigo e o novo, que espera fora do bloco): só vale o que está dentro dele.
+        const block = boxes[side].block;
+        const center = (box.left + box.right) / 2;
+        if (block && (center < block.left || center > block.right)) return;
+        boxes[side].score = box;
       }
     };
   }

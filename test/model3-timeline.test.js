@@ -191,3 +191,28 @@ test('fitFontSize mede com o mesmo peso usado no desenho', () => {
   const size = fitFontSize(ctx, 'ABCDEFGHIJ', 'X', 40, 120, 'bold ');
   assert.ok(10 * size * 0.6 <= 120, `largura em negrito ${10 * size * 0.6}`);
 });
+
+test('grupo é centralizado pelo tamanho da própria cena, não da tela', () => {
+  const { drawScene } = loadRender();
+  // Contexto que acompanha a matriz de translação/escala para saber onde as camadas caem na tela.
+  let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const stack = [];
+  const ctx = {
+    globalAlpha: 1, fillStyle: '',
+    save() { stack.push({ ...m }); }, restore() { m = stack.pop(); },
+    translate(x, y) { m = { ...m, e: m.e + m.a * x + m.c * y, f: m.f + m.b * x + m.d * y }; },
+    scale(x, y) { m = { ...m, a: m.a * x, b: m.b * x, c: m.c * y, d: m.d * y }; },
+    rotate() {}, beginPath() {}, rect() {}, fill() {}, clip() {},
+    getTransform: () => ({ ...m }), setTransform() {}, moveTo() {}, lineTo() {}, closePath() {}
+  };
+  const child = { kind: 'shape', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [10, 10], fill: { type: 'color', color: '#ffffffff' },
+    tracks: { location: [{ t: 0, v: [100, 50, 0], e: null }] } };
+  const group = { kind: 'group', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [100, 100], fill: { type: 'color', color: '#ff000000' },
+    tracks: { location: [{ t: 0, v: [900, 540, 0], e: null }] }, scene: { width: 2000, height: 1080, duration: 100, layers: [child] } };
+  const centers = [];
+  const outlines = drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [group] }, 50, {
+    fill: (layer, original, context) => { centers.push(context.getTransform().e); return original; }
+  });
+  assert.equal(outlines.length, 1);
+  assert.deepEqual(centers, [900 - 1000 + 100]);
+});
