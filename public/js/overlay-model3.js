@@ -2,7 +2,12 @@
   'use strict';
 
   // Modelo 3 (TV): escolhe qual projeto do pacote desenhar e liga os dados do jogo a cada camada.
-  const { drawScene } = window.PlacarModel3Render;
+  const { drawScene, segmentTime } = window.PlacarModel3Render;
+  // Faixa do autor: recorte do projeto "com jogador" sem o GOOOOL (faixa aberta 0–1550 ms, jogador de 3800 ms ao fim).
+  const SCORER_SEGMENTS = duration => [[0, 1550], [3800, duration]];
+  // No vídeo o nome vai de logo após o escudo (x≈156) até antes da foto (x≈450).
+  const SCORER_NAME_LEFT = 156;
+  const SCORER_NAME_RIGHT = 450;
   const timelines = window.PlacarModel3Timelines || {};
   const FALLBACK_FONT = '"Segoe UI", Arial, sans-serif';
 
@@ -59,7 +64,7 @@
   }
 
   // Liga os dados do jogo às camadas pelo conteúdo original de cada uma (iguais em todos os projetos).
-  function makeBind(key, goal) {
+  function makeBind(key, goal, scorer) {
     const data = snapshot;
     const centers = { home: 239, away: 399 };
     const sideByX = context => {
@@ -89,6 +94,7 @@
         if (content === 'TEMPO') return data.clock;
         if (content === 'NOME DO CAMPEONATO') return data.competition;
         if (content === 'AGG') return String(data.added);
+        if (content === '00 NOME') return scorer ? [scorer.number, scorer.name].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR') : original;
         if (!/^\d+$/.test(content)) return original;
         if (key === 'penaltis') {
           const side = context.getTransform().f < 138 ? 'home' : 'away';
@@ -108,6 +114,8 @@
         if (f === '#ff012d93') { centers.home = context.getTransform().e; recordBlock('home', layer, context); return [hex(data.home.colors.light), hex(data.home.colors.dark)]; }
         if (f === '#ff021543') { centers.away = context.getTransform().e; recordBlock('away', layer, context); return [hex(data.away.colors.dark), hex(data.away.colors.light)]; }
         if (f === '#ff11113b' && t === '#ff1d2964' && goal) return [hex(data[goal.side].colors.dark), hex(data[goal.side].colors.light)];
+        // Tarja do nome do jogador (cinza no projeto): na cor do time, como no vídeo de demonstração.
+        if (f === '#ff2c2e2e' && goal) return [hex(data[goal.side].colors.dark), hex(data[goal.side].colors.light)];
         if (f === '#ff1d2964' && t === '#ff11113b') {
           const side = context.getTransform().f < 138 ? 'home' : 'away';
           return [hex(data[side].colors.light), hex(data[side].colors.dark)];
@@ -124,12 +132,19 @@
       },
       tint(layer, own) {
         const color = String(own).toLowerCase();
+        // Grupo branco (tarja do jogador) não tinge nada.
+        if (color === '#ffffffff') return null;
         const side = goal ? goal.side : 'home';
         if (color === '#ff11113b') return hex(data[side].colors.dark);
         if (color === '#ff9fa6be') return hex(data[side].colors.strip);
         return own;
       },
+      hidden(layer) {
+        // Faixa do autor: as letras do GOOOOL ficam de fora.
+        return Boolean(scorer) && layer.label === 'Grupo 1 Copy 2';
+      },
       image(layer) {
+        if (/foto do jogador/i.test(layer.label)) return scorer ? crestImage(scorer.photo) : null;
         if (/casa/i.test(layer.label)) return crestImage(data.home.crest);
         if (/fora/i.test(layer.label)) return crestImage(data.away.crest);
         return goal ? crestImage(data[goal.side].crest) : null;
@@ -142,6 +157,7 @@
         const original = String(layer.text.content || '').trim();
         const scale = Math.abs(context.getTransform().a) || 1;
         if (original === 'NOME DO CAMPEONATO') return 480 / scale;
+        if (original === '00 NOME') return (SCORER_NAME_RIGHT - SCORER_NAME_LEFT) / scale;
         const side = nameSide(original);
         if (!side) return 0;
         const { block, score } = boxes[side];
@@ -160,8 +176,13 @@
           : (block.right - EDGE) - Math.max(deviceX(context, -wrap), score.right + GAP);
         return Math.max(20, available) / scale;
       },
-      shiftX(layer, content, context) {
+      shiftX(layer, content, context, width) {
         const original = String(layer.text.content || '').trim();
+        // Nome do autor começa logo depois do escudo e cresce para a direita, como no vídeo de demonstração.
+        if (original === '00 NOME') {
+          const scale = Math.abs(context.getTransform().a) || 1;
+          return (SCORER_NAME_LEFT - (deviceX(context, layer.text.wrap / 2) - width * scale)) / scale;
+        }
         if (original !== 'CAS' && original !== 'FOR') return 0;
         const side = nameSide(original);
         const { score } = boxes[side];
@@ -195,8 +216,11 @@
     const current = playing || steady;
     const scene = timelines[current.key];
     if (!scene) return;
-    const ms = playing ? Math.min(playing.to, playing.from + (performance.now() - playing.startedAt)) : Math.min(current.ms, scene.duration);
-    drawScene(ctx, scene, ms, makeBind(current.key, current.goal));
+    const elapsed = playing ? performance.now() - playing.startedAt : 0;
+    const ms = !playing ? Math.min(current.ms, scene.duration)
+      : playing.segments ? segmentTime(playing.segments, elapsed)
+        : Math.min(playing.to, playing.from + elapsed);
+    drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer));
   }
 
   // Termina a animação atual (também chamado por timer, caso o navegador pause os quadros, como no OBS com a fonte oculta).
@@ -221,7 +245,9 @@
   function play(key, options = {}) {
     const scene = timelines[key];
     if (!scene) return;
-    const entry = { key, from: options.from || 0, to: options.to === undefined ? scene.duration : options.to, startedAt: performance.now(), goal: options.goal, onEnd: options.onEnd };
+    const segments = options.segments || null;
+    const length = segments ? segments.reduce((sum, [start, end]) => sum + end - start, 0) : null;
+    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, onEnd: options.onEnd };
     playing = entry;
     clearTimeout(playTimer);
     playTimer = setTimeout(() => { if (playing === entry) finish(); }, entry.to - entry.from + 80);
@@ -269,11 +295,24 @@
   }
 
   function startGoal() {
-    const goal = goalQueue.shift();
-    play(goal.side === 'away' ? 'golFora' : 'golCasa', {
-      goal,
-      onEnd: () => { steady = { key: 'placar', ms: Infinity }; settle(); }
-    });
+    const item = goalQueue.shift();
+    const onEnd = () => { steady = { key: 'placar', ms: Infinity }; settle(); };
+    if (item.scorer) {
+      const key = item.side === 'away' ? 'golJogadorFora' : 'golJogadorCasa';
+      const scene = timelines[key];
+      if (!scene) { onEnd(); return; }
+      const score = snapshot[item.side].score;
+      play(key, { segments: SCORER_SEGMENTS(scene.duration), goal: { side: item.side, before: score, after: score }, scorer: item.scorer, onEnd });
+      return;
+    }
+    play(item.side === 'away' ? 'golFora' : 'golCasa', { goal: item, onEnd });
+  }
+
+  // Autor do gol: mesma fila e mesmas regras do gol; só com o placar exibido.
+  function playScorer(side, scorer) {
+    if (!visible || !['home', 'away'].includes(side)) return;
+    goalQueue.push({ side, scorer: { number: String(scorer && scorer.number || ''), name: String(scorer && scorer.name || ''), photo: scorer && scorer.photo || '' } });
+    settle();
   }
 
   // Gol do pacote: escudo e faixa na cor do time, GOOOOL com os ecos; o número troca dentro do bloco.
@@ -359,14 +398,14 @@
 
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
-    playGoal, testGoal, cancelGoals,
-    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame) }),
+    playGoal, testGoal, cancelGoals, playScorer,
+    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame) }),
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
-    drawAt(key, ms, goal) {
+    drawAt(key, ms, goal, scorer) {
       if (!ctx || !snapshot || !timelines[key]) return false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawScene(ctx, timelines[key], ms, makeBind(key, goal));
+      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer));
       return true;
     },
     canvas: () => canvas

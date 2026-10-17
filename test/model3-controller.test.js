@@ -16,7 +16,7 @@ function loadController() {
   const window = {
     PlacarModel3Timelines: {
       placar: scene(5), entrando: scene(15), fechando: scene(10), aberto: scene(10020),
-      golCasa: scene(200), golFora: scene(200)
+      golCasa: scene(200), golFora: scene(200), golJogadorCasa: scene(5000), golJogadorFora: scene(5000)
     }
   };
   const document = {
@@ -83,4 +83,29 @@ test('testar gol toca sem trocar o número e não toca com o placar retirado', a
   model3.testGoal('home');
   assert.equal(model3.debug().playing, 'golCasa');
   assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().goal)), { side: 'home', before: 1, after: 1 });
+});
+
+test('autor do gol: ignorado com o placar retirado e tocado em trechos depois da entrada', async () => {
+  const model3 = loadController();
+  model3.playScorer('home', { number: '10', name: 'Arrascaeta', photo: '' });
+  assert.equal(model3.debug().goals, 0);
+  assert.equal(model3.debug().playing, null);
+  model3.show();
+  await wait(60);
+  model3.playScorer('home', { number: '10', name: 'Arrascaeta', photo: '' });
+  assert.equal(model3.debug().playing, 'golJogadorCasa');
+  assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().goal)), { side: 'home', before: 1, after: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().segments)), [[0, 1550], [3800, 5000]]);
+});
+
+test('autor do gol espera o gol que está tocando', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.playGoal('away', 0, 1);
+  model3.playScorer('away', { number: '9', name: 'Flaco', photo: '' });
+  assert.equal(model3.debug().playing, 'golFora');
+  assert.equal(model3.debug().goals, 1);
+  await wait(260);
+  assert.equal(model3.debug().playing, 'golJogadorFora');
 });

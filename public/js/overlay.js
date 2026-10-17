@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate, model3Snapshot } = window.Placar;
+  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate, model3Snapshot, scorerPhoto } = window.Placar;
   const $ = selector => document.querySelector(selector);
   const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
   const measureContext = document.createElement('canvas').getContext('2d');
@@ -27,6 +27,7 @@
   let goalPlaying = false;
   let goalTimer = 0;
   let lastGoalTestId = null;
+  let lastScorerId = null;
   // Nome no placar: a sigla sai por cima e o nome entra por baixo (e o contrário na volta).
   const NAME_OUT_MS = 240;
   const NAME_IN_MS = 420;
@@ -665,6 +666,14 @@
         else if (goalTest.id && goalTest.id !== lastGoalTestId) {
           lastGoalTestId = goalTest.id;
           if (['home', 'away'].includes(goalTest.side)) model3.testGoal(goalTest.side);
+        }
+        // Autor do gol: pedido novo do painel toca a faixa do jogador (o primeiro lido só marca a referência).
+        const scorerShow = visual.scorerShow || {};
+        if (lastScorerId === null) lastScorerId = scorerShow.id || 0;
+        else if (scorerShow.id && scorerShow.id !== lastScorerId) {
+          lastScorerId = scorerShow.id;
+          const side = scorerShow.side === 'away' ? 'away' : 'home';
+          model3.playScorer(side, { number: scorerShow.number, name: scorerShow.name, photo: scorerPhoto(game, state.catalog, side, scorerShow) });
         }
       }
       return;

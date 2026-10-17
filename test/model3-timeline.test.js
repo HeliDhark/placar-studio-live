@@ -222,3 +222,33 @@ test('conversor inclui a versão do gol com jogador', () => {
   assert.equal(projects.golJogadorCasa, 'GC de Gol (JC + CAS) - Pacote Gráfico Globo 2025.xml');
   assert.equal(projects.golJogadorFora, 'GC de Gol (JG + FOR) - Pacote Gráfico Globo 2025.xml');
 });
+
+test('segmentTime percorre trechos em sequência e para no fim do último', () => {
+  const { segmentTime } = loadRender();
+  const segments = [[0, 1550], [3800, 5000]];
+  assert.equal(segmentTime(segments, 0), 0);
+  assert.equal(segmentTime(segments, 1500), 1500);
+  assert.equal(segmentTime(segments, 1550), 3800);
+  assert.equal(segmentTime(segments, 1600), 3850);
+  assert.equal(segmentTime(segments, 99999), 5000);
+});
+
+test('camada recortada some quando a camada de baixo já saiu de cena', () => {
+  const { drawScene } = loadRender();
+  const drawn = [];
+  const ctx = {
+    font: '', textAlign: '', textBaseline: '', fillStyle: '', globalAlpha: 1,
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, rect() {}, fill() {}, clip() {},
+    moveTo() {}, lineTo() {}, closePath() {}, setTransform() {},
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    measureText: text => ({ width: text.length * 10, actualBoundingBoxAscent: 20 }),
+    fillText(text) { drawn.push(text); }
+  };
+  const shape = (start, end) => ({ kind: 'shape', start, end, clip: false, matte: false, pivot: [0, 0], size: [10, 10], fill: { type: 'color', color: '#ffffffff' }, tracks: {} });
+  const text = { kind: 'text', start: 0, end: 100, clip: true, matte: false, pivot: [0, 0], size: [100, 100], fill: { type: 'color' }, tracks: {},
+    text: { content: 'NOME', font: 'x.ttf', size: 10, wrap: 100, align: 'center' } };
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [shape(0, 100), shape(0, 40), text] }, 80, {});
+  assert.deepEqual(drawn, []);
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [shape(0, 100), shape(0, 40), text] }, 20, {});
+  assert.deepEqual(drawn, ['NOME']);
+});

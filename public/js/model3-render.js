@@ -6,6 +6,7 @@
   // camada com recorte usa a última camada sem recorte como máscara; camadas "lift" só servem de máscara.
 
   const TEXT_DENSITY = 3;
+  const EMPTY_CLIP = 'empty';
 
   function cubicBezier(x1, y1, x2, y2) {
     const curve = (a, b, t) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t;
@@ -142,7 +143,12 @@
     let clipBase = null;
     const outlines = [];
     for (const layer of scene.layers) {
-      if (ms < layer.start || ms > layer.end) continue;
+      if (ms < layer.start || ms > layer.end) {
+        // Camada de baixo fora de cena: quem é recortado por ela não aparece.
+        if (!layer.clip) clipBase = EMPTY_CLIP;
+        continue;
+      }
+      if (layer.clip && clipBase === EMPTY_CLIP) continue;
       if (bind.hidden && bind.hidden(layer)) continue;
       ctx.save();
       if (layer.clip && clipBase) {
@@ -189,5 +195,16 @@
     return outlines;
   }
 
-  window.PlacarModel3Render = { cubicBezier, valueAt, fitFontSize, drawScene, argbToCss };
+  // Tempo da cena ao tocar trechos em sequência ([[início, fim], ...]); depois do último, para no fim dele.
+  function segmentTime(segments, elapsed) {
+    let rest = Math.max(0, elapsed);
+    for (const [start, end] of segments) {
+      if (rest < end - start) return start + rest;
+      rest -= end - start;
+    }
+    const last = segments[segments.length - 1];
+    return last ? last[1] : 0;
+  }
+
+  window.PlacarModel3Render = { cubicBezier, valueAt, fitFontSize, drawScene, argbToCss, segmentTime };
 })();
