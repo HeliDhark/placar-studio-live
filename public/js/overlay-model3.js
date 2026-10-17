@@ -76,6 +76,8 @@
     // Onde ficaram, neste quadro, o bloco e o número de cada lado (em pixels da tela).
     const boxes = { home: { block: null, score: null }, away: { block: null, score: null } };
     const GAP = 10;
+    // Sigla a 70 px do meio do placar dos dois lados (no pacote: 70 na casa e 73 no visitante).
+    const ABBR_INSET = 70;
     const EDGE = 8;
     const deviceX = (context, x) => { const m = context.getTransform(); return m.e + m.a * x; };
     const nameSide = original => (original === 'CAS' || original === 'CASA') ? 'home' : (original === 'FOR' || original === 'FORA') ? 'away' : null;
@@ -184,22 +186,35 @@
           const scale = Math.abs(context.getTransform().a) || 1;
           return (SCORER_NAME_LEFT - (deviceX(context, layer.text.wrap / 2) - width * scale)) / scale;
         }
+        // Placar espelhado: números e siglas são posicionados pelo desenho real (tinta), não pela caixa da fonte.
+        const ink = context.measureText(content);
+        const inkLeft = ink.actualBoundingBoxLeft || 0;
+        const inkRight = ink.actualBoundingBoxRight || 0;
+        const isScore = key !== 'penaltis' && layer.text.align !== 'center' && /^\d+$/.test(original);
+        // Número: a borda do algarismo fica onde a caixa ficaria (mesma distância do meio dos dois lados).
+        if (isScore) return layer.text.align === 'right' ? -inkRight : inkLeft;
         if (original !== 'CAS' && original !== 'FOR') return 0;
         const side = nameSide(original);
-        const { score } = boxes[side];
-        if (!score) return 0;
+        const { block, score } = boxes[side];
         const scale = Math.abs(context.getTransform().a) || 1;
         const wrap = layer.text.wrap / 2;
-        return side === 'home'
-          ? Math.min(0, (score.left - GAP) - deviceX(context, wrap)) / scale
-          : Math.max(0, (score.right + GAP) - deviceX(context, -wrap)) / scale;
+        if (side === 'home') {
+          const current = deviceX(context, wrap) + inkRight * scale;
+          let target = block ? block.right - ABBR_INSET : current;
+          if (score) target = Math.min(target, score.left - GAP);
+          return (target - current) / scale;
+        }
+        const current = deviceX(context, -wrap) - inkLeft * scale;
+        let target = block ? block.left + ABBR_INSET : current;
+        if (score) target = Math.max(target, score.right + GAP);
+        return (target - current) / scale;
       },
-      drawn(layer, content, context, x, width) {
+      drawn(layer, content, context, x) {
         const original = String(layer.text.content || '').trim();
         if (key === 'penaltis' || layer.text.align === 'center' || !/^\d+$/.test(original)) return;
-        const left = layer.text.align === 'right' ? x - width : x;
+        const ink = context.measureText(content);
         const side = sideByAlign(layer);
-        const box = { left: deviceX(context, left), right: deviceX(context, left + width) };
+        const box = { left: deviceX(context, x - (ink.actualBoundingBoxLeft || 0)), right: deviceX(context, x + (ink.actualBoundingBoxRight || 0)) };
         // No gol há dois números por lado (o antigo e o novo, que espera fora do bloco): só vale o que está dentro dele.
         const block = boxes[side].block;
         const center = (box.left + box.right) / 2;
