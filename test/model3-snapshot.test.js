@@ -77,10 +77,11 @@ test('acréscimo só em tempo corrido', () => {
   assert.equal(model3Snapshot(game({ match: { period: 'HALF_TIME' } })).added, 0);
 });
 
-test('pênaltis da rodada ativa e totais de todas as rodadas', () => {
+test('pênaltis da rodada ativa (alternadas: a cobrança da vez) e totais de todas as rodadas', () => {
   const { penalties } = model3Snapshot(game());
-  assert.deepEqual(plain(penalties.home), ['hit', 'miss', null, null, null]);
-  assert.deepEqual(plain(penalties.away), ['miss', null, null, null, null]);
+  assert.equal(penalties.slots, 1);
+  assert.deepEqual(plain(penalties.home), ['miss', null, null, null, null]);
+  assert.deepEqual(plain(penalties.away), [null, null, null, null, null]);
   assert.equal(penalties.homeTotal, 6);
   assert.equal(penalties.awayTotal, 5);
 });
@@ -180,4 +181,35 @@ test('acréscimo como na transmissão: relógio para no fim do tempo e o tempo c
   assert.deepEqual(snap('SECOND_HALF', 90 * 60 + 43, 'continuous'), ['90:00', true, '00:43', 0]);
   assert.deepEqual(snap('EXTRA_FIRST', 105 * 60 + 5, 'period'), ['15:00', true, '00:05', 0]);
   assert.deepEqual(snap('HALF_TIME', 47 * 60), [model3Snapshot(game({ match: { period: 'HALF_TIME', clock: clock(47 * 60, 'period') } })).clock, false, '00:00', 0]);
+});
+
+test('pênaltis: modo ligado só no período PENALTIES; série normal com 5 marcadores', () => {
+  const normal = model3Snapshot(game());
+  assert.equal(normal.penaltyMode, false);
+  const data = game({ match: { period: 'PENALTIES' } });
+  data.penalties = { rounds: [{ id: 'r1', home: [true, true, false, null, null], away: [true, false, true, null, null] }], activeRoundId: 'r1' };
+  const value = model3Snapshot(data);
+  assert.equal(value.penaltyMode, true);
+  assert.equal(value.penalties.slots, 5);
+  assert.deepEqual(plain(value.penalties.home), ['hit', 'hit', 'miss', null, null]);
+  assert.equal(value.penalties.homeTotal, 2);
+});
+
+test('pênaltis alternados: uma marca por time, a da cobrança da vez (como na transmissão)', () => {
+  const at = (home, away) => {
+    const data = game({ match: { period: 'PENALTIES' } });
+    data.penalties = {
+      rounds: [{ id: 'r1', home: [true, true, false, true, true], away: [true, false, true, true, true] }, { id: 'r2', home, away }],
+      activeRoundId: 'r2'
+    };
+    const { penalties } = model3Snapshot(data);
+    return [penalties.slots, penalties.home[0], penalties.away[0], penalties.homeTotal, penalties.awayTotal];
+  };
+  assert.deepEqual(at([null, null, null, null, null], [null, null, null, null, null]), [1, null, null, 4, 4]);
+  // Visitante bateu primeiro: casa ainda vazia.
+  assert.deepEqual(at([null, null, null, null, null], [true, null, null, null, null]), [1, null, 'hit', 4, 5]);
+  // Dupla empatada: aparece a próxima, vazia.
+  assert.deepEqual(at([true, null, null, null, null], [true, null, null, null, null]), [1, null, null, 5, 5]);
+  // Decidiu: fica a cobrança decisiva.
+  assert.deepEqual(at([true, false, null, null, null], [true, true, null, null, null]), [1, 'miss', 'hit', 5, 6]);
 });

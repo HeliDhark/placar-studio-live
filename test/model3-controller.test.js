@@ -18,7 +18,7 @@ function loadController() {
       placar: scene(5), entrando: scene(15), fechando: scene(10), aberto: scene(10020),
       golCasa: scene(200), golFora: scene(200), golJogadorCasa: scene(5000), golJogadorFora: scene(5000),
       rcEntrando: scene(30), rcSaindo: scene(30), acrescimoEntrando: scene(30), acrescimoSaindo: scene(30),
-      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30)
+      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30), penaltis: scene(30)
     }
   };
   const document = {
@@ -36,7 +36,7 @@ function loadController() {
   const base = { home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '1T', clock: '00:00', added: 0, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } };
   model3.render(base, {});
   // Atualiza o jogo como o overlay faz: cartões do visitante e acréscimo.
-  model3.update = ({ awayCards = 0, added = 0, stoppage = false }) => model3.render({ ...base, away: { ...base.away, redCards: awayCards }, added, stoppage: { active: stoppage, elapsed: '00:00' } }, {});
+  model3.update = ({ awayCards = 0, added = 0, stoppage = false, penaltyMode = false }) => model3.render({ ...base, away: { ...base.away, redCards: awayCards }, added, stoppage: { active: stoppage, elapsed: '00:00' }, penaltyMode }, {});
   return model3;
 }
 
@@ -199,4 +199,18 @@ test('caixa do acréscimo entra no fim do tempo mesmo sem minutos anunciados e s
   assert.equal(model3.debug().playing, null);
   model3.update({});
   assert.deepEqual(await sequence(model3, 120), ['acrescimoSaindo']);
+});
+
+test('pênaltis: o placar parado vira o quadro de pênaltis, sem cartão nem acréscimo, e volta depois', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ penaltyMode: true, awayCards: 1 });
+  assert.deepEqual(await sequence(model3, 100), []);
+  assert.equal(model3.debug().steady, 'penaltis');
+  model3.setOpen(true);
+  assert.equal(model3.debug().playing, null);
+  model3.setOpen(false);
+  model3.update({ penaltyMode: false });
+  assert.equal(model3.debug().steady, 'placar');
 });

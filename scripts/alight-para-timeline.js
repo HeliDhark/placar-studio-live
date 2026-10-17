@@ -81,6 +81,17 @@ function parseLayer(node) {
     size: sizeNode ? numbers(sizeNode.attrs.value) : [100, 100],
     fill, tracks
   };
+  // Forma (retângulo ou círculo) e contorno ("path-stroke": cor e espessura).
+  if (kind === 'shape') {
+    layer.shape = node.attrs.s === '.circle' ? 'circle' : 'rect';
+    const stroke = child(node, 'path-stroke');
+    if (stroke && stroke.attrs.enabled !== 'false') {
+      layer.stroke = {
+        color: (child(stroke, 'color') || { attrs: {} }).attrs.value || '#ffffffff',
+        size: Number((child(stroke, 'size') || { attrs: {} }).attrs.value) || 1
+      };
+    }
+  }
   // Camada presa a outra (ex.: número de cartões no cartão): herda o transform do pai.
   if (node.attrs.parent) layer.parent = node.attrs.parent;
   // Modo "exclude" do Alight recorta o que está embaixo (ex.: a caixa do acréscimo some atrás do relógio).

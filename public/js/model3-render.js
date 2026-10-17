@@ -80,10 +80,23 @@
     ctx.translate(-pivot[0], -pivot[1]);
   }
 
-  function rectPath(ctx, layer) {
+  // Contorno do Alight: espessura medida na transmissão (≈2 px de tela para o traço 1,5 do pacote).
+  const STROKE_PX = 4 / 3;
+
+  function shapePath(ctx, layer, bind = {}) {
     const [w, h] = layer.size || [100, 100];
     ctx.beginPath();
-    ctx.rect(-w, -h, 2 * w, 2 * h);
+    if (layer.shape === 'circle') return ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
+    // A ligação pode pedir outra extensão horizontal (x local da esquerda e da direita).
+    const [left, right] = (bind.extent && bind.extent(layer, ctx)) || [-w, w];
+    ctx.rect(left, -h, right - left, 2 * h);
+  }
+
+  function strokeShape(ctx, layer) {
+    if (!layer.stroke) return;
+    ctx.strokeStyle = argbToCss(layer.stroke.color);
+    ctx.lineWidth = layer.stroke.size * STROKE_PX / (Math.abs(ctx.getTransform().a) || 1);
+    ctx.stroke();
   }
 
   function paintShape(ctx, layer, ms, bind, tint) {
@@ -98,8 +111,11 @@
       ctx.drawImage(image, -iw / 2, -ih / 2, iw, ih);
       return;
     }
-    if (fill.type === 'none') return;
-    rectPath(ctx, layer);
+    if (fill.type === 'none') {
+      if (layer.stroke) { shapePath(ctx, layer); strokeShape(ctx, layer); }
+      return;
+    }
+    shapePath(ctx, layer, bind);
     if (fill.type === 'gradient') {
       const [from, to] = bind.gradient ? bind.gradient(layer, fill.from, fill.to, ctx) : [fill.from, fill.to];
       const gradient = ctx.createLinearGradient(-w + fill.start[0] * 2 * w, -h + fill.start[1] * 2 * h, -w + fill.end[0] * 2 * w, -h + fill.end[1] * 2 * h);
@@ -118,6 +134,7 @@
       ctx.lineWidth = 1 / (Math.abs(ctx.getTransform().a) || 1);
       ctx.stroke();
     }
+    strokeShape(ctx, layer);
   }
 
   function paintText(ctx, layer, ms, bind, tint) {
@@ -176,6 +193,8 @@
       const opacity = valueAt(layer.tracks.opacity, ms);
       if (opacity) ctx.globalAlpha *= Math.max(0, Math.min(1, opacity[0]));
       applyTransform(ctx, layer, ms, scene);
+      const extra = bind.scale ? bind.scale(layer) : 1;
+      if (extra !== 1) ctx.scale(extra, extra);
       if (layer.kind === 'group') {
         // O grupo tem cena própria (pode ser mais larga que a tela): centraliza pelo tamanho dela.
         const groupScene = layer.scene || scene;

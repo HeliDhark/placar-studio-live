@@ -197,6 +197,21 @@
     return '#' + [1, 3, 5].map(index => Math.round(channel(index) + (target - channel(index)) * amount).toString(16).padStart(2, '0')).join('');
   }
 
+  // Pênaltis: série normal com 5 marcadores; nas alternadas (rodada 2 em diante) cada time mostra só a cobrança
+  // da vez — dupla empatada passa para a próxima (vazia); dupla que decidiu continua na tela.
+  function penaltyMarks(sudden, round, marks) {
+    if (!sudden) return { slots: 5, home: marks(round.home), away: marks(round.away) };
+    const home = round.home || [];
+    const away = round.away || [];
+    const filled = index => home[index] != null || away[index] != null;
+    let last = -1;
+    for (let index = 0; index < Math.max(home.length, away.length); index += 1) if (filled(index)) last = index;
+    let pair = Math.max(0, last);
+    if (last >= 0 && home[last] != null && away[last] != null && home[last] === away[last]) pair = last + 1;
+    const one = value => [value, null, null, null, null];
+    return { slots: 1, home: marks(one(home[pair])), away: marks(one(away[pair])) };
+  }
+
   // Acréscimo como na transmissão: no fim do tempo regulamentar o relógio para (45:00, ou 90:00 no modo contínuo)
   // e o tempo corrido do acréscimo vai para a caixa verde.
   function model3Clock(match, now) {
@@ -262,7 +277,8 @@
       ...model3Clock(match, now),
       added: isTimedPeriod(match.period) ? Math.max(0, Number(match.additionalTime) || 0) : 0,
       competition: String(match.competition || '').trim().toLocaleUpperCase('pt-BR'),
-      penalties: { home: marks(active.home), away: marks(active.away), homeTotal: total('home'), awayTotal: total('away') }
+      penaltyMode: match.period === 'PENALTIES',
+      penalties: { ...penaltyMarks(rounds.indexOf(active) > 0, active, marks), homeTotal: total('home'), awayTotal: total('away') }
     };
   }
 

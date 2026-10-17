@@ -79,6 +79,58 @@
     return image.complete && image.naturalWidth ? image : null;
   }
 
+  const penaltyMarkers = (() => {
+    const map = new Map();
+    const scene = timelines.penaltis;
+    const x = layer => ((layer.tracks.location || [])[0] || { v: [0] }).v[0];
+    for (const sideGroup of scene ? scene.layers : []) {
+      const side = /casa/i.test(sideGroup.label) ? 'home' : /fora/i.test(sideGroup.label) ? 'away' : null;
+      if (!side || !sideGroup.scene) continue;
+      for (const kindGroup of sideGroup.scene.layers) {
+        if (!kindGroup.scene) continue;
+        kindGroup.scene.layers.slice().sort((a, b) => x(a) - x(b)).forEach((layer, index) => map.set(layer, { side, kind: kindGroup.label, index }));
+      }
+    }
+    return map;
+  })();
+  const MARK_GROW_MS = 300;
+  // Borda direita da caixa nas alternadas: primeira marca (x 333) + 25 px, medido no Flu x Fla 2026.
+  const PENALTY_SUDDEN_RIGHT = 358;
+  const markGrow = window.PlacarModel3Render.cubicBezier(0.42, 0, 0, 1);
+  const markSince = {};
+  let lastMarks = null;
+  let growFrame = 0;
+  let growTimer = 0;
+
+  // Marca nova (gol ou erro) nasce em 30% e cresce até 100% em 300 ms.
+  function trackPenaltyMarks() {
+    const marks = snapshot.penalties ? JSON.stringify([snapshot.penalties.slots, snapshot.penalties.home, snapshot.penalties.away]) : '';
+    if (lastMarks !== null && marks !== lastMarks) {
+      const before = JSON.parse(lastMarks || '[0,[],[]]');
+      const now = performance.now();
+      ['home', 'away'].forEach((side, k) => snapshot.penalties[side].forEach((value, index) => {
+        if (value && value !== (before[k + 1] || [])[index]) markSince[`${side}${index}`] = now;
+      }));
+      if (!growFrame && active) {
+        const tick = () => { growFrame = 0; if (!playing) draw(); if (performance.now() - now < MARK_GROW_MS + 20 && active) growFrame = requestAnimationFrame(tick); };
+        growFrame = requestAnimationFrame(tick);
+      }
+      // Garante o quadro final mesmo com os quadros pausados (aba ou fonte do OBS oculta).
+      clearTimeout(growTimer);
+      growTimer = setTimeout(() => { if (active && !playing) draw(); }, MARK_GROW_MS + 30);
+    }
+    lastMarks = marks;
+  }
+
+  function penaltyVisible(marker, data) {
+    const penalties = data.penalties || {};
+    if (marker.index >= (penalties.slots || 5)) return false;
+    const value = (penalties[marker.side] || [])[marker.index];
+    if (marker.kind === 'Acertos') return value === 'hit';
+    if (marker.kind === 'Erros') return value === 'miss';
+    return value == null;
+  }
+
   const isClockFont = layer => /variable/i.test(layer.text && layer.text.font || '');
 
   // Liga os dados do jogo às camadas pelo conteúdo original de cada uma (iguais em todos os projetos).
@@ -175,6 +227,8 @@
         if (color === '#ff161616') return CLOCK_TIME_BOX;
         // Caixa verde do acréscimo e seu texto como na transmissão de 2026 (#D1F69D e preto).
         if (color === '#ffd5ff91') return '#ffd1f69d';
+        // Marca de gol dos pênaltis no verde da transmissão.
+        if (color === '#ff00b140') return '#ff24b801';
         if (color === '#ff304817') return '#ff000000';
         return original;
       },
@@ -188,8 +242,24 @@
         return own;
       },
       hidden(layer) {
+        const marker = key === 'penaltis' && penaltyMarkers.get(layer);
+        if (marker) return !penaltyVisible(marker, data);
         // Faixa do autor: as letras do GOOOOL ficam de fora.
         return Boolean(scorer) && layer.label === 'Grupo 1 Copy 2';
+      },
+      // Alternadas: a caixa escura de cada linha vira um quadrado em volta da única marca (como na transmissão).
+      extent(layer, context) {
+        if (key !== 'penaltis' || !data.penalties || data.penalties.slots !== 1) return null;
+        if (String(layer.fill && layer.fill.color || '').toLowerCase() !== '#ff161616') return null;
+        const m = context.getTransform();
+        const w = (layer.size || [100])[0];
+        return [-w, (PENALTY_SUDDEN_RIGHT - m.e) / (m.a || 1)];
+      },
+      scale(layer) {
+        const marker = key === 'penaltis' && penaltyMarkers.get(layer);
+        if (!marker || marker.kind === 'Nulo') return 1;
+        const elapsed = performance.now() - (markSince[`${marker.side}${marker.index}`] || -Infinity);
+        return elapsed >= MARK_GROW_MS ? 1 : 0.3 + 0.7 * markGrow(elapsed / MARK_GROW_MS);
       },
       image(layer) {
         if (/foto do jogador/i.test(layer.label)) return scorer ? crestImage(scorer.photo) : null;
@@ -284,6 +354,7 @@
 
   // Placar fechado parado: último quadro do projeto que corresponde ao que está na tela.
   function closedSteady() {
+    if (snapshot && snapshot.penaltyMode) return { key: 'penaltis', ms: Infinity };
     if (extras.added) return { key: extras.rc ? 'acrescimoRcEntrando' : 'acrescimo', ms: Infinity };
     return { key: extras.rc ? 'rcEntrando' : 'placar', ms: Infinity };
   }
@@ -359,6 +430,9 @@
     applyFont('number', module.numberFont);
     applyFont('clock', module.clockFont);
     root.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
+    // Entrou ou saiu dos pênaltis com o placar fechado parado: troca o quadro na hora.
+    if (!playing && phase === 'closed' && (steady.key === 'penaltis') !== (closedSteady().key === 'penaltis')) steady = closedSteady();
+    trackPenaltyMarks();
     if (!playing) draw();
     settle();
   }
@@ -371,6 +445,11 @@
     if (goalQueue.length) {
       if (phase === 'open') closeNow();
       else if (phase === 'closed') startGoal();
+      return;
+    }
+    // Pênaltis: só o quadro de pênaltis (sem abrir o placar, sem cartão nem acréscimo).
+    if (snapshot.penaltyMode) {
+      if (phase === 'open') closeNow();
       return;
     }
     if (phase === 'closed' && !wantOpen && stepExtras()) return;

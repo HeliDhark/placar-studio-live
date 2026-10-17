@@ -355,3 +355,53 @@ test('preenchimento marcado para selar também contorna 1 px, fechando emendas e
   });
   assert.deepEqual(strokes, [[paint, 0.5]]);
 });
+
+test('círculo com contorno: conversor guarda o tipo e o traço', () => {
+  const scene = parseScene(`<scene title="t" width="1920" height="1080" totalTime="100" fps="30">
+    <shape id="9" label="Círculo 1" startTime="0" endTime="100" fillType="none" s=".circle">
+      <transform><location value="382.0,112.0,0.0" /><scale value="0.14,0.14" /></transform>
+      <fillColor value="#fff990b9" />
+      <path-stroke direction="centered" end-size="1.5"><color value="#ffffffff" /><size value="1.500000" /></path-stroke>
+    </shape>
+    <shape id="10" label="Bloco" startTime="0" endTime="100" fillType="color" s=".rect"><fillColor value="#ff00b140" /></shape>
+    <shape id="11" label="Acerto" startTime="0" endTime="100" fillType="color" s=".circle"><fillColor value="#ff00b140" />
+      <path-stroke direction="centered" enabled="false" end-size="1.5"><color value="#ffffffff" /><size value="1.5" /></path-stroke></shape>
+  </scene>`);
+  const [ring, block, hit] = scene.layers;
+  assert.equal(hit.stroke, undefined);
+  assert.equal(ring.shape, 'circle');
+  assert.deepEqual(plain(ring.stroke), { color: '#ffffffff', size: 1.5 });
+  assert.equal(ring.fill.type, 'none');
+  assert.equal(block.shape, 'rect');
+  assert.equal(block.stroke, undefined);
+});
+
+test('círculo é desenhado como elipse; contorno com ~2 px de tela mesmo sem preenchimento; escala extra da ligação', () => {
+  const { drawScene } = loadRender();
+  const calls = [];
+  let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const stack = [];
+  const ctx = {
+    globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 0,
+    save() { stack.push({ ...m }); }, restore() { m = stack.pop(); },
+    translate(x, y) { m = { ...m, e: m.e + m.a * x, f: m.f + m.d * y }; },
+    scale(x, y) { m = { ...m, a: m.a * x, d: m.d * y }; }, rotate() {},
+    beginPath() {}, rect() { calls.push('rect'); }, ellipse(x, y, rx, ry) { calls.push(`ellipse ${rx}`); },
+    fill() { calls.push('fill'); }, stroke() { calls.push(`stroke ${this.strokeStyle} ${Math.round(this.lineWidth * 1000) / 1000}`); }, clip() {},
+    getTransform: () => ({ ...m }), setTransform() {}, moveTo() {}, lineTo() {}, closePath() {}
+  };
+  const ring = { id: 'r', kind: 'shape', shape: 'circle', stroke: { color: '#ffffffff', size: 1.5 }, start: 0, end: 100, clip: false, matte: false, pivot: [0, 0],
+    size: [100, 100], fill: { type: 'none' }, tracks: { scale: [{ t: 0, v: [0.14, 0.14], e: null }] } };
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [ring] }, 50, { scale: () => 0.5 });
+  // 2 px de tela ÷ (0,14 × 0,5) de escala.
+  assert.deepEqual(calls, ['ellipse 100', 'stroke rgba(255,255,255,1.000) 28.571']);
+});
+
+test('ligação pode encurtar um retângulo pela direita (caixa dos pênaltis alternados)', () => {
+  const { drawScene } = loadRender();
+  const rects = [];
+  const ctx = new Proxy({}, { get: (target, name) => name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) : name === 'rect' ? (...args) => rects.push(args) : () => {}, set: () => true });
+  const box = { kind: 'shape', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [100, 20], fill: { type: 'color', color: '#ff161616' }, tracks: {} };
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [box] }, 50, { extent: () => [-100, -40] });
+  assert.deepEqual(rects, [[-100, -20, 60, 40]]);
+});
