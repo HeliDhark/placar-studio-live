@@ -1777,7 +1777,7 @@ server.listen(port, '0.0.0.0', () => {
   const control = `http://127.0.0.1:${port}/control.html`;
   startDiscovery();
   syncWindowsFeederProcess();
-  console.log(`Placar Studio Live 1.0.35\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
+  console.log(`Placar Studio Live 1.0.36\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
   if (process.env.NO_OPEN !== '1') {
     const command = process.platform === 'win32' ? `start "" "${control}"` : process.platform === 'darwin' ? `open "${control}"` : `xdg-open "${control}"`;
     exec(command, () => {});
