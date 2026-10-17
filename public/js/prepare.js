@@ -646,10 +646,44 @@
     });
   }
 
+  // Faixinha do Modelo 3 (uniforme do dia, manual por jogo): 2 cores (fora/dentro) e uma 3ª opcional.
+  // Sem ajuste, começa com a cor principal e a secundária do time.
+  function stripColorsOf(side) {
+    const team = activeGame().teams[side] || {};
+    const saved = Array.isArray(team.stripColors) ? team.stripColors.filter(color => /^#[0-9a-f]{6}$/i.test(color)) : [];
+    return saved.length >= 2 ? saved : [team.primary || '#e33b2f', team.secondary || '#111111'];
+  }
+
+  function renderStrip() {
+    for (const side of ['home', 'away']) {
+      const colors = stripColorsOf(side);
+      $$(`[data-strip-color="${side}"]`).forEach(input => {
+        const index = Number(input.dataset.stripIndex);
+        if (document.activeElement !== input && colors[index]) input.value = colors[index];
+        if (index === 2) input.disabled = colors.length < 3;
+      });
+      const third = $(`[data-strip-third="${side}"]`);
+      if (third) third.checked = colors.length >= 3;
+    }
+  }
+
+  function bindStrip() {
+    for (const side of ['home', 'away']) {
+      const save = delay => {
+        const values = $$(`[data-strip-color="${side}"]`).sort((a, b) => a.dataset.stripIndex - b.dataset.stripIndex).map(input => input.value);
+        const third = $(`[data-strip-third="${side}"]`);
+        queuePatch({ teams: { [side]: { stripColors: third && third.checked ? values.slice(0, 3) : values.slice(0, 2) } } }, delay);
+      };
+      $$(`[data-strip-color="${side}"]`).forEach(input => input.addEventListener('input', () => save(90)));
+      const third = $(`[data-strip-third="${side}"]`);
+      if (third) third.addEventListener('change', () => save(0));
+    }
+  }
+
   control.registerArea('prepare', {
-    render: () => { renderGameData(); render(false); },
+    render: () => { renderGameData(); render(false); renderStrip(); },
     tick: renderFlashscore,
-    bind: () => { bindGameData(); bind(); },
+    bind: () => { bindGameData(); bind(); bindStrip(); },
     onOpen: () => { renderLineups(true); render(true); }
   });
 })();

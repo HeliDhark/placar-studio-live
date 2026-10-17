@@ -226,10 +226,13 @@
         score: Number(side === 'home' ? match.scoreHome : match.scoreAway) || 0,
         redCards: Math.max(0, Number(value.redCards) || 0),
         colors: model3TeamColors(value.primary, side),
-        // Cores da faixinha: principal e secundária; terceira só quando o time tem (senão vazia).
+        // Cores do time; a faixinha (strip) é manual por jogo porque muda com o uniforme.
         primary: validHex(value.primary) || (side === 'away' ? '#1769d2' : '#e33b2f'),
         secondary: validHex(value.secondary) || (side === 'away' ? '#ffffff' : '#111111'),
-        tertiary: validHex(value.tertiary)
+        strip: (() => {
+          const manual = (Array.isArray(value.stripColors) ? value.stripColors : []).map(validHex).filter(Boolean).slice(0, 3);
+          return manual.length >= 2 ? manual : [validHex(value.primary) || (side === 'away' ? '#1769d2' : '#e33b2f'), validHex(value.secondary) || (side === 'away' ? '#ffffff' : '#111111')];
+        })()
       };
     };
     return {

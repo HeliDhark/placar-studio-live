@@ -89,6 +89,25 @@
       const half = Math.abs(m.a) * (layer.size || [100])[0];
       boxes[side].block = { left: m.e - half, right: m.e + half };
     };
+    // Faixinha em faixas duras ao longo do bloco do time (medido no vídeo): 2 cores = 47,7% de fora
+    // na primeira; 3 cores = terços. A borda de fora é a esquerda na casa e a direita no visitante.
+    const stripPaint = (side, context) => {
+      const colors = data[side].strip || [];
+      const block = boxes[side].block;
+      if (colors.length < 2 || !block) return hex(colors[0] || data[side].colors.strip);
+      const m = context.getTransform();
+      const local = x => (x - m.e) / (m.a || 1);
+      const [outer, inner] = side === 'home' ? [block.left, block.right] : [block.right, block.left];
+      const paint = context.createLinearGradient(local(outer), 0, local(inner), 0);
+      const cuts = colors.length >= 3 ? [0.353, 0.647] : [0.477];
+      colors.forEach((value, index) => {
+        if (index > 0) paint.addColorStop(cuts[index - 1], value);
+        if (index < colors.length - 1) paint.addColorStop(cuts[index], value);
+        if (index === 0) paint.addColorStop(0, value);
+        if (index === colors.length - 1) paint.addColorStop(1, value);
+      });
+      return paint;
+    };
     return {
       text(layer, original, context) {
         const content = String(original || '').trim();
@@ -130,9 +149,8 @@
       },
       fill(layer, original, context) {
         const color = String(original || '').toLowerCase();
-        if (color === '#ff6a8cd2') return hex(data[sideByX(context)].colors.strip);
-        // Brilho das faixinhas (#5DBBEC no pacote, quase o mesmo tom da faixinha): segue o time.
-        if (color === '#ff5dbbec') return hex(data[sideByX(context)].colors.shine);
+        // Faixinha e seu brilho (#5DBBEC, quase o mesmo tom): cores do uniforme, de fora para dentro.
+        if (color === '#ff6a8cd2' || color === '#ff5dbbec') return stripPaint(sideByX(context), context);
         if (color === '#fffa1600' && !data[sideByX(context)].redCards) return '#00000000';
         return original;
       },

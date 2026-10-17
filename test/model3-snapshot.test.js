@@ -149,3 +149,14 @@ test('retrato traz as cores principal e secundária de cada time (para a faixinh
   assert.equal(other.away.primary, '#1769d2');
   assert.equal(other.away.secondary, '#ffffff');
 });
+
+test('faixinha: manual com 2 ou 3 cores, senão principal e secundária do time', () => {
+  const data = game();
+  assert.deepEqual(plain(model3Snapshot(data).home.strip), ['#c8102e', '#111111']);
+  data.teams.home.stripColors = ['#FF0000', '#000000'];
+  assert.deepEqual(plain(model3Snapshot(data).home.strip), ['#ff0000', '#000000']);
+  data.teams.home.stripColors = ['#7a1037', '#00613c', '#ffffff', '#123456'];
+  assert.deepEqual(plain(model3Snapshot(data).home.strip), ['#7a1037', '#00613c', '#ffffff']);
+  data.teams.home.stripColors = ['#ff0000', 'roxo'];
+  assert.deepEqual(plain(model3Snapshot(data).home.strip), ['#c8102e', '#111111']);
+});

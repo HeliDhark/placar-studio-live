@@ -2101,3 +2101,9 @@ test('modelo 3 tem fonte do cronômetro separada', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   assert.match(control, /id="visualTvClockFont"/);
 });
+
+test('painel oferece a faixinha manual (uniforme) em cada time', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/data-strip-color="home" data-strip-index="2"/, /data-strip-third="away"/]) assert.match(control, pattern);
+  assert.doesNotMatch(control, /catalogTeamTertiary/);
+});
