@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.30
+PLACAR STUDIO LIVE 1.0.31
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -192,6 +192,13 @@ cores dos times.
   anda sozinha; desligado, para em cada parte e o botão Avançar passa. O
   placar sai durante a escalação e volta no fim; gol marcado nesse meio tempo
   toca quando o placar voltar. Reservas: uma coluna até 12, duas até 24.
+- Estatísticas: no Ao vivo, o cartão Estatísticas guarda os números de cada
+  jogo (escanteios, finalizações, finalizações no gol, posse de bola, faltas,
+  impedimentos, cartões amarelos, defesas e uma personalizada com o nome que
+  você digitar). Mostrar exibe a faixa embaixo do placar pelo Tempo escolhido
+  (padrão 7 s) ou, com Fixa ligada, até Retirar. Na posse, um lado completa
+  100. Num gol a faixa sai e, se fixa, volta depois.
+- Acréscimo livre: digite os minutos no campo do acréscimo (0 a 99).
 
 
 ALIMENTAÇÃO PELO FLASHSCORE (OPCIONAL)

@@ -17,6 +17,11 @@
     return PERIOD_ORDER[next];
   }
 
+  // Acréscimo livre: minutos inteiros de 0 a 99 (vazio ou inválido = 0).
+  function addedTimeValue(value) {
+    return Math.max(0, Math.min(99, Math.floor(Number(value) || 0)));
+  }
+
   // Troca de período pelo painel: o acréscimo do tempo anterior não passa para o próximo.
   function periodStepPatch(match, direction) {
     const period = stepPeriod(match && match.period, direction);
@@ -84,7 +89,7 @@
   }
 
   window.PlacarRules = {
-    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, manualOverride, restoreAuto, syncBadge,
+    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, manualOverride, restoreAuto, syncBadge,
     mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, normalizeName
   };
 })();

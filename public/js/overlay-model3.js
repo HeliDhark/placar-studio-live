@@ -25,6 +25,9 @@
   let playTimer = 0;
   // Placar aberto (projeto "aberto"): abre até OPEN_HOLD e segura; fecha tocando de CLOSE_FROM até o fim.
   const OPEN_HOLD = 6000;
+  // Larguras máximas (px de tela) dos textos da faixa de estatística.
+  const STAT_LABEL_WIDTH = 210;
+  const STAT_NUMBER_WIDTH = 56;
   const LAST_FRAME = 34;
   const CLOSE_FROM = 10000;
   let phase = 'closed';
@@ -48,6 +51,10 @@
   // Caixas da linha do relógio e o quanto encurtam (40 px na transmissão; 43 no pacote).
   const CLOCK_ROW_COLORS = ['#ff4c4c4c', '#ff161616', '#ffffffff', '#ffd5ff91'];
   const CLOCK_ROW_Y = [40, 80];
+  // Projetos com a linha do relógio + acréscimo e o deslocamento medido no Palmeiras x Corinthians 2026
+  // (pacote: 175–469; TV: 173–464 sobre blocos 162–476).
+  const STOPPAGE_KEYS = ['acrescimoEntrando', 'acrescimoSaindo', 'acrescimoRcEntrando', 'acrescimoRcSaindo', 'acrescimo'];
+  const STOPPAGE_ROW_SHIFT = -3;
   const CLOCK_TRIM_TOP = 1;
   const CLOCK_TRIM_BOTTOM = 2;
   const fonts = { text: FALLBACK_FONT, number: FALLBACK_FONT, clock: CLOCK_FALLBACK_FONT };
@@ -146,7 +153,35 @@
   const isClockFont = layer => /variable/i.test(layer.text && layer.text.font || '');
 
   // Liga os dados do jogo às camadas pelo conteúdo original de cada uma (iguais em todos os projetos).
-  function makeBind(key, goal, scorer, entrance = null) {
+  // Gol com acréscimo na tela: as peças do relógio do projeto do gol (caixas, TEMPO e 1T) dão lugar à linha do
+  // relógio do placar com acréscimo (relógio + "+N | tempo corrido"), igual a antes do gol — nada se desloca.
+  const goalClockLayers = new Map();
+  Object.entries(timelines).filter(([key]) => /^gol/.test(key)).forEach(([key, scene]) => {
+    const found = new Set();
+    const walk = layers => layers.forEach(layer => {
+      if (layer.scene) walk(layer.scene.layers);
+      if (!layers.some(item => item.kind === 'text' && String(item.text.content).trim() === 'TEMPO')) return;
+      const isText = layer.kind === 'text' && ['TEMPO', '1T'].includes(String(layer.text.content).trim());
+      const isBox = layer.kind === 'shape' && ['#ff161616', '#ff4c4c4c'].includes(String(layer.fill && layer.fill.color).toLowerCase());
+      if (isText || isBox) found.add(layer);
+    });
+    walk(scene.layers);
+    goalClockLayers.set(key, found);
+  });
+  const stoppageRows = {};
+  function stoppageRowScene() {
+    const key = extras.rc ? 'acrescimoRcEntrando' : 'acrescimo';
+    const scene = timelines[key];
+    if (!scene) return null;
+    if (!stoppageRows[key]) stoppageRows[key] = { ...scene, layers: scene.layers.filter(layer => /^Grupo [12]$/.test(layer.label)) };
+    return { key, scene: stoppageRows[key], ms: scene.duration - LAST_FRAME };
+  }
+  function drawStoppageRow() {
+    const row = stoppageRowScene();
+    if (row) drawScene(ctx, row.scene, row.ms, makeBind(row.key));
+  }
+
+  function makeBind(key, goal, scorer, entrance = null, stoppageRow = false) {
     const data = snapshot;
     const penaltyBoxRight = {};
     // Progresso (0–1, com a curva do pacote) de um trecho da entrada dos pênaltis.
@@ -257,6 +292,7 @@
         return own;
       },
       hidden(layer) {
+        if (stoppageRow && goalClockLayers.has(key) && goalClockLayers.get(key).has(layer)) return true;
         const marker = key === 'penaltis' && penaltyMarkers.get(layer);
         if (marker) return !penaltyVisible(marker, data) || (entrance != null && entrance < 530);
         if (key === 'penaltis' && entrance != null && layer.text) {
@@ -302,6 +338,11 @@
         const end = slots >= 5 ? right : PENALTY_MARK_X[slots - 1] + PENALTY_BOX_PAD;
         const shown = entrance == null ? end : left + (end - left) * enter(530, 750);
         return [-w, local(shown)];
+      },
+      // Linha do relógio com acréscimo: no pacote fica ~3 px à direita; na transmissão, centralizada sobre o placar.
+      offset(layer) {
+        if (!STOPPAGE_KEYS.includes(key) || !/^Grupo (1|1 Copy|2)$/.test(layer.label || '')) return null;
+        return [STOPPAGE_ROW_SHIFT, 0];
       },
       scale(layer) {
         const marker = key === 'penaltis' && penaltyMarkers.get(layer);
@@ -415,12 +456,144 @@
     return { key: extras.rc ? 'rcEntrando' : 'placar', ms: Infinity };
   }
 
+  // Faixa de estatística (projeto "Informações"): entrada 0–1716 ms, parada em 1716, saída 8616–8999.
+  // Só com o placar fechado parado (animações de cartão/acréscimo contam como parado); num gol, placar aberto,
+  // pênaltis, escalação ou placar retirado ela some — se fixa, volta com a entrada depois.
+  const STAT_IN_END = 1716;
+  const STAT_OUT_FROM = 8616;
+  const STAT_END = 8999;
+  const CLOSED_PLAYS = ['rcEntrando', 'rcSaindo', 'acrescimoEntrando', 'acrescimoSaindo', 'acrescimoRcEntrando', 'acrescimoRcSaindo'];
+  let stat = null;
+  let statScale = 1;
+  let statFrame = 0;
+  let statTimer = 0;
+
+  const boardSteady = () => visible && !suspended && phase === 'closed' && snapshot && !snapshot.penaltyMode
+    && (!playing || CLOSED_PLAYS.includes(playing.key));
+
+  // Fase e instante (ms do projeto) da faixa agora; descarta a faixa quando a saída termina.
+  function statState(now = performance.now()) {
+    if (!stat) return null;
+    if (stat.parked) return { phase: 'parked', ms: 0 };
+    const k = statScale;
+    if (now >= stat.outStart) {
+      const ms = STAT_OUT_FROM + (now - stat.outStart) / k;
+      if (ms >= STAT_END) { stat = null; return null; }
+      return { phase: 'out', ms };
+    }
+    const elapsed = (now - stat.inStart) / k;
+    return elapsed < STAT_IN_END ? { phase: 'in', ms: elapsed } : { phase: 'hold', ms: STAT_IN_END };
+  }
+
+  function holdEnd(inStart) {
+    return stat.fixed ? Infinity : inStart + (STAT_IN_END + stat.seconds * 1000) * statScale;
+  }
+
+  // Redesenha durante entrada/saída e acorda nas trocas de fase (também sem quadros, como no OBS oculto).
+  function statLoop() {
+    cancelAnimationFrame(statFrame);
+    clearTimeout(statTimer);
+    const state = statState();
+    if (!playing) draw();
+    if (!state || state.phase === 'parked') return;
+    if (state.phase !== 'hold') statFrame = requestAnimationFrame(statLoop);
+    const now = performance.now();
+    const next = state.phase === 'in' ? stat.inStart + STAT_IN_END * statScale
+      : state.phase === 'hold' ? stat.outStart : stat.outStart + (STAT_END - STAT_OUT_FROM) * statScale;
+    if (Number.isFinite(next)) statTimer = setTimeout(statLoop, Math.max(0, next - now) + 5);
+  }
+
+  function enterStat() {
+    const now = performance.now();
+    stat.parked = false;
+    stat.inStart = now;
+    stat.outStart = holdEnd(now);
+    statLoop();
+  }
+
+  // Placar saiu do fechado parado: fixa estaciona, com tempo é descartada; voltou: a estacionada entra de novo.
+  function syncStat() {
+    if (!stat) return;
+    const steadyNow = boardSteady();
+    if (!steadyNow && !stat.parked) {
+      if (stat.fixed) stat.parked = true;
+      else stat = null;
+    } else if (steadyNow && stat.parked) enterStat();
+  }
+
+  function showStat(data, seconds = 7, fixed = false) {
+    if (!data) return hideStat();
+    const state = statState();
+    const live = state && (state.phase === 'in' || state.phase === 'hold');
+    const sameKey = live && stat.data.key === data.key;
+    if (live) {
+      stat.data = data;
+      stat.fixed = Boolean(fixed);
+      stat.seconds = Number(seconds) || 7;
+      // Mesma estatística: reinicia o tempo; outra: troca o conteúdo sem reanimar (o tempo também recomeça).
+      if (state.phase === 'hold') stat.outStart = stat.fixed ? Infinity : performance.now() + stat.seconds * 1000 * statScale;
+      else stat.outStart = holdEnd(stat.inStart);
+      if (!sameKey) draw();
+      statLoop();
+      return;
+    }
+    stat = { data, fixed: Boolean(fixed), seconds: Number(seconds) || 7, parked: false, inStart: 0, outStart: Infinity };
+    if (boardSteady()) enterStat();
+    else if (stat.fixed) stat.parked = true;
+    else stat = null;
+  }
+
+  function hideStat() {
+    const state = statState();
+    if (!state) return;
+    if (state.phase === 'parked') { stat = null; return; }
+    if (state.phase === 'out') return;
+    stat.outStart = performance.now();
+    statLoop();
+  }
+
+  function updateStat(data) {
+    if (!stat) return;
+    if (!data) return hideStat();
+    stat.data = data;
+    if (!playing) draw();
+  }
+
+  function statBind(data) {
+    const hooks = window.PlacarModel3 && window.PlacarModel3.fontHooks;
+    return {
+      text(layer, original) {
+        const content = String(original || '').trim();
+        if (content === '0') return data.home;
+        if (content === '3') return data.away;
+        if (content === 'ESCANTEIOS') return data.label;
+        return original;
+      },
+      // Referências do projeto (vídeo e imagem de exemplo) não aparecem.
+      hidden: layer => /\.(mp4|png)/i.test(layer.label || ''),
+      fitWidth(layer, content, context) {
+        const scaleX = Math.abs(context.getTransform().a) || 1;
+        return String(layer.text.content).trim() === 'ESCANTEIOS' ? STAT_LABEL_WIDTH / scaleX : STAT_NUMBER_WIDTH / scaleX;
+      },
+      font: hooks && hooks.font,
+      weight: hooks && hooks.weight
+    };
+  }
+
+  function drawStat() {
+    syncStat();
+    const state = statState();
+    if (!state || state.phase === 'parked') return;
+    const scene = timelines[stat.data.percent ? 'informacoesPct' : 'informacoes'];
+    if (scene) drawScene(ctx, scene, state.ms, statBind(stat.data));
+  }
+
   function draw() {
     // Escalação do Modelo 3 desenhando no mesmo canvas: o placar não desenha nem apaga.
     if (!ctx || !snapshot || suspended) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!visible && !playing) return;
+    if (!visible && !playing) { syncStat(); return; }
     const current = playing || steady;
     const scene = timelines[current.key];
     if (!scene) return;
@@ -430,7 +603,11 @@
       : playing.segments ? segmentTime(playing.segments, elapsed)
         : Math.min(playing.to, playing.from + elapsed);
     const entrance = current.entrance ? (current.reverse ? PENALTY_IN_MS - ms : ms) : null;
-    drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance));
+    const stoppageRow = Boolean(playing && /^gol/.test(current.key) && extras.added);
+    // Linha do relógio por baixo: as letras do GOOOOL passam por cima dela, como no pacote.
+    if (stoppageRow) drawStoppageRow();
+    drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow));
+    drawStat();
   }
 
   // Termina a animação atual (também chamado por timer, caso o navegador pause os quadros, como no OBS com a fonte oculta).
@@ -658,14 +835,19 @@
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
     playGoal, testGoal, cancelGoals, playScorer,
-    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform }),
+    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
+      stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed } : null; })() }),
+    showStat, hideStat, updateStat,
+    setStatTimeScale(value) { statScale = Number(value) > 0 ? Number(value) : 1; },
     suspend(on) { suspended = Boolean(on); applyPlacement(); if (!suspended) draw(); },
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
-    drawAt(key, ms, goal, scorer, entrance = null) {
+    drawAt(key, ms, goal, scorer, entrance = null, options = {}) {
       if (!ctx || !snapshot || !timelines[key]) return false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance));
+      const stoppageRow = Boolean(options.stoppage && /^gol/.test(key));
+      if (stoppageRow) drawStoppageRow();
+      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance, stoppageRow));
       return true;
     },
     canvas: () => canvas,

@@ -339,13 +339,14 @@ test('ligação pode escolher o peso e a altura das maiúsculas do texto (cronô
   assert.match(fonts[0], /^35\.7\d*px/);
 });
 
-test('preenchimento marcado para selar também contorna 1 px, fechando emendas entre pedaços', () => {
+test('preenchimento selado alarga só para os lados (meio pixel de tela), sem engrossar para cima nem para baixo', () => {
   const { drawScene } = loadRender();
-  const strokes = [];
+  const rects = [];
+  let strokes = 0;
   const ctx = {
     globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 0,
-    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, rect() {}, fill() {}, clip() {},
-    stroke() { strokes.push([this.strokeStyle, this.lineWidth]); },
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, fill() {}, clip() {},
+    rect(...args) { rects.push(args); }, stroke() { strokes += 1; },
     getTransform: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }), setTransform() {}, moveTo() {}, lineTo() {}, closePath() {}
   };
   const shape = color => ({ kind: 'shape', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [10, 10], fill: { type: 'color', color }, tracks: {} });
@@ -353,7 +354,9 @@ test('preenchimento marcado para selar também contorna 1 px, fechando emendas e
   drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [shape('#ff6a8cd2'), shape('#ffffffff')] }, 50, {
     fill: (layer, original) => original === '#ff6a8cd2' ? paint : original
   });
-  assert.deepEqual(strokes, [[paint, 0.5]]);
+  // Escala 2: meio pixel de tela = 0,25 local de cada lado; a altura (−10 a 10) não muda.
+  assert.deepEqual(rects, [[-10, -10, 20, 20], [-10.25, -10, 20.5, 20], [-10, -10, 20, 20]]);
+  assert.equal(strokes, 0);
 });
 
 test('círculo com contorno: conversor guarda o tipo e o traço', () => {
@@ -428,4 +431,33 @@ test('pivô gravado como quadro-chave é lido (painel da escalação)', () => {
     </shape>
   </scene>`);
   assert.deepEqual(plain(scene.layers[0].pivot), [-100.36, -268.01]);
+});
+
+test('conversor inclui as informações', () => {
+  const { projects } = require('../scripts/alight-para-timeline.js');
+  assert.equal(projects.informacoes, 'Informações - Pacote Gráfico Globo 2025.xml');
+  assert.equal(projects.informacoesPct, 'Informações (Porcentagem) - Pacote Gráfico Globo 2025.xml');
+});
+
+test('ligação pode deslocar uma camada em pixels de tela (linha do relógio com acréscimo)', () => {
+  const { drawScene } = loadRender();
+  let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const stack = [];
+  const seen = [];
+  const ctx = new Proxy({}, {
+    get: (target, name) => ({
+      save: () => stack.push({ ...m }), restore: () => { m = stack.pop(); },
+      translate: (x, y) => { m = { ...m, e: m.e + m.a * x, f: m.f + m.d * y }; },
+      scale: (x, y) => { m = { ...m, a: m.a * x, d: m.d * y }; },
+      getTransform: () => ({ ...m })
+    })[name] || (() => {}),
+    set: () => true
+  });
+  const box = { id: 'b', kind: 'shape', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [10, 10], fill: { type: 'color', color: '#ffffffff' },
+    tracks: { location: [{ t: 0, v: [400, 60, 0], e: null }], scale: [{ t: 0, v: [2, 2], e: null }] } };
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [box] }, 50, {
+    offset: layer => layer.id === 'b' ? [-3, 0] : null,
+    fill: (layer, original, context) => { seen.push(context.getTransform().e); return original; }
+  });
+  assert.deepEqual(seen, [397]);
 });
