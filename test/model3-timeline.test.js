@@ -467,3 +467,8 @@ test('conversor inclui os cartões', () => {
   assert.equal(projects.cartaoAmarelo, 'Cartão Amarelo - Pacote Gráfico Globo 2025.xml');
   assert.equal(projects.cartaoVermelho, 'Cartão Vermelho - Pacote Gráfico Globo 2025.xml');
 });
+
+test('conversor inclui a substituição', () => {
+  const { projects } = require('../scripts/alight-para-timeline.js');
+  assert.equal(projects.substituicao, 'Substituição - Pacote Gráfico Globo 2025.xml');
+});

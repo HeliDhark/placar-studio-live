@@ -151,7 +151,8 @@ const projects = {
   informacoes: 'Informações - Pacote Gráfico Globo 2025.xml',
   informacoesPct: 'Informações (Porcentagem) - Pacote Gráfico Globo 2025.xml',
   cartaoAmarelo: 'Cartão Amarelo - Pacote Gráfico Globo 2025.xml',
-  cartaoVermelho: 'Cartão Vermelho - Pacote Gráfico Globo 2025.xml'
+  cartaoVermelho: 'Cartão Vermelho - Pacote Gráfico Globo 2025.xml',
+  substituicao: 'Substituição - Pacote Gráfico Globo 2025.xml'
 };
 
 function main(packageDir) {

@@ -148,7 +148,15 @@ function normalizeLineupTeam(source, fallbackSource = 'flashscore') {
     coachPhoto: cleanImage(value.coachPhoto),
     catalogTeamId: cleanId(value.catalogTeamId),
     starters,
-    bench
+    bench,
+    // Substituição: quem saiu e as levas para o Desfazer.
+    subbedOff: (Array.isArray(value.subbedOff) ? value.subbedOff : []).slice(-24).map(player => normalizeLineupPlayer(player)),
+    subLog: (Array.isArray(value.subLog) ? value.subLog : []).slice(-10).filter(safeObject).map(entry => ({
+      pairs: (Array.isArray(entry.pairs) ? entry.pairs : []).filter(safeObject)
+        .filter(pair => Number.isInteger(pair.slot) && pair.slot >= 0 && pair.slot <= 10 && Number.isInteger(pair.benchIndex) && pair.benchIndex >= -1 && pair.benchIndex <= 23)
+        .slice(0, 5)
+        .map(pair => ({ slot: pair.slot, benchIndex: pair.benchIndex, out: normalizeLineupPlayer(pair.out), in: normalizeLineupPlayer(pair.in) }))
+    })).filter(entry => entry.pairs.length)
   };
 }
 
@@ -651,6 +659,16 @@ function migrateState(value) {
     seconds: statSeconds > 0 ? Math.min(120, statSeconds) : 7,
     fixed: stat.fixed === true,
     active: stat.active === true
+  };
+  // Substituição (Modelo 3): lado e até 5 pares (sai/entra).
+  const sub = safeObject(value.visual.subShow) ? value.visual.subShow : {};
+  value.visual.subShow = {
+    id: Math.max(0, Math.floor(Number(sub.id) || 0)),
+    side: sub.side === 'away' ? 'away' : 'home',
+    pairs: (Array.isArray(sub.pairs) ? sub.pairs : []).filter(safeObject).slice(0, 5).map(pair => ({
+      outNumber: cleanText(pair.outNumber, 4), outName: cleanText(pair.outName, 80),
+      inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80)
+    }))
   };
   // GC de cartão (Modelo 3): lado, tipo (amarelo, vermelho, segundo amarelo) e jogador.
   const card = safeObject(value.visual.cardShow) ? value.visual.cardShow : {};
