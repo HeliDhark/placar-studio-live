@@ -201,12 +201,13 @@ test('caixa do acréscimo entra no fim do tempo mesmo sem minutos anunciados e s
   assert.deepEqual(await sequence(model3, 120), ['acrescimoSaindo']);
 });
 
-test('pênaltis: o placar parado vira o quadro de pênaltis, sem cartão nem acréscimo, e volta depois', async () => {
+test('pênaltis: o placar parado vira o quadro de pênaltis (com entrada), sem cartão nem acréscimo, e volta depois', async () => {
   const model3 = loadController();
   model3.show();
   await wait(60);
   model3.update({ penaltyMode: true, awayCards: 1 });
-  assert.deepEqual(await sequence(model3, 100), []);
+  assert.equal(model3.debug().playing, 'penaltis');
+  assert.deepEqual(await sequence(model3, 1100), ['penaltis']);
   assert.equal(model3.debug().steady, 'penaltis');
   model3.setOpen(true);
   assert.equal(model3.debug().playing, null);
@@ -222,4 +223,15 @@ test('sair do modelo 3 descarta gols na fila; ao voltar não toca gol antigo', a
   assert.equal(model3.debug().goals, 1);
   model3.deactivate();
   assert.equal(model3.debug().goals, 0);
+});
+
+test('exibir o placar já nos pênaltis toca a entrada do quadro de pênaltis, não a do placar', async () => {
+  const model3 = loadController();
+  model3.update({ penaltyMode: true });
+  model3.show();
+  assert.equal(model3.debug().playing, 'penaltis');
+  await sequence(model3, 1100);
+  assert.equal(model3.debug().steady, 'penaltis');
+  model3.hide();
+  assert.equal(model3.debug().playing, 'penaltis');
 });

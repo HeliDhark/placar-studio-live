@@ -94,8 +94,14 @@
     return map;
   })();
   const MARK_GROW_MS = 300;
-  // Borda direita da caixa nas alternadas: primeira marca (x 333) + 25 px, medido no Flu x Fla 2026.
-  const PENALTY_SUDDEN_RIGHT = 358;
+  // Centro das marcas (x na tela) e folga da caixa até a borda dela, medidos no Flu x Fla 2026.
+  const PENALTY_MARK_X = [333, 382, 432, 482, 532];
+  const PENALTY_BOX_PAD = 25;
+  // Entrada do quadro de pênaltis (o pacote só tem a imagem parada), medida quadro a quadro no Flu x Fla 2026:
+  // traço vermelho em x≈365 → caixas dos times crescem para a esquerda (0–260 ms) e a borda direita assenta
+  // (130–300 ms) com a sigla junto; caixa escura abre para a direita e as marcas crescem (530–750 ms); total em 680 ms.
+  const PENALTY_IN_MS = 800;
+  const PENALTY_IN_START_X = 365;
   const markGrow = window.PlacarModel3Render.cubicBezier(0.42, 0, 0, 1);
   const markSince = {};
   let lastMarks = null;
@@ -134,8 +140,11 @@
   const isClockFont = layer => /variable/i.test(layer.text && layer.text.font || '');
 
   // Liga os dados do jogo às camadas pelo conteúdo original de cada uma (iguais em todos os projetos).
-  function makeBind(key, goal, scorer) {
+  function makeBind(key, goal, scorer, entrance = null) {
     const data = snapshot;
+    const penaltyBoxRight = {};
+    // Progresso (0–1, com a curva do pacote) de um trecho da entrada dos pênaltis.
+    const enter = (from, to) => entrance == null ? 1 : markGrow(Math.max(0, Math.min(1, (entrance - from) / (to - from))));
     const centers = { home: 239, away: 399 };
     const sideByX = context => {
       const x = context.getTransform().e;
@@ -243,23 +252,46 @@
       },
       hidden(layer) {
         const marker = key === 'penaltis' && penaltyMarkers.get(layer);
-        if (marker) return !penaltyVisible(marker, data);
+        if (marker) return !penaltyVisible(marker, data) || (entrance != null && entrance < 530);
+        if (key === 'penaltis' && entrance != null && layer.text) {
+          const content = String(layer.text.content || '').trim();
+          if (content === 'CAS' || content === 'FOR') return entrance < 130;
+          if (/^\d+$/.test(content)) return entrance < 680;
+        }
         // Faixa do autor: as letras do GOOOOL ficam de fora.
         return Boolean(scorer) && layer.label === 'Grupo 1 Copy 2';
       },
       // Alternadas: a caixa escura de cada linha vira um quadrado em volta da única marca (como na transmissão).
       extent(layer, context) {
-        if (key !== 'penaltis' || !data.penalties || data.penalties.slots !== 1) return null;
-        if (String(layer.fill && layer.fill.color || '').toLowerCase() !== '#ff161616') return null;
+        if (key !== 'penaltis') return null;
         const m = context.getTransform();
+        const a = m.a || 1;
         const w = (layer.size || [100])[0];
-        return [-w, (PENALTY_SUDDEN_RIGHT - m.e) / (m.a || 1)];
+        const left = m.e - Math.abs(a) * w;
+        const right = m.e + Math.abs(a) * w;
+        const local = x => (x - m.e) / a;
+        if (layer.fill && layer.fill.type === 'gradient') {
+          // Caixa do time: cresce para a esquerda a partir do traço e a borda direita assenta.
+          penaltyBoxRight[context.getTransform().f < 138 ? 'home' : 'away'] = right;
+          if (entrance == null) return null;
+          const x0 = PENALTY_IN_START_X + (left - PENALTY_IN_START_X) * enter(0, 260);
+          const x1 = PENALTY_IN_START_X + (right - PENALTY_IN_START_X) * enter(130, 300);
+          return [local(x0), local(Math.max(x0, x1))];
+        }
+        if (String(layer.fill && layer.fill.color || '').toLowerCase() !== '#ff161616') return null;
+        // Caixa escura: nas alternadas vai até a última marca aberta; na entrada abre para a direita.
+        const slots = data.penalties ? data.penalties.slots || 5 : 5;
+        const end = slots >= 5 ? right : PENALTY_MARK_X[slots - 1] + PENALTY_BOX_PAD;
+        const shown = entrance == null ? end : left + (end - left) * enter(530, 750);
+        return [-w, local(shown)];
       },
       scale(layer) {
         const marker = key === 'penaltis' && penaltyMarkers.get(layer);
-        if (!marker || marker.kind === 'Nulo') return 1;
+        if (!marker) return 1;
+        const opening = entrance == null ? 1 : Math.max(0.05, enter(550, 750));
+        if (marker.kind === 'Nulo') return opening;
         const elapsed = performance.now() - (markSince[`${marker.side}${marker.index}`] || -Infinity);
-        return elapsed >= MARK_GROW_MS ? 1 : 0.3 + 0.7 * markGrow(elapsed / MARK_GROW_MS);
+        return opening * (elapsed >= MARK_GROW_MS ? 1 : 0.3 + 0.7 * markGrow(elapsed / MARK_GROW_MS));
       },
       image(layer) {
         if (/foto do jogador/i.test(layer.label)) return scorer ? crestImage(scorer.photo) : null;
@@ -309,6 +341,12 @@
       },
       shiftX(layer, content, context, width) {
         const original = String(layer.text.content || '').trim();
+        if (key === 'penaltis') {
+          if (entrance == null || (original !== 'CAS' && original !== 'FOR')) return 0;
+          const right = penaltyBoxRight[context.getTransform().f < 138 ? 'home' : 'away'];
+          if (!right) return 0;
+          return (PENALTY_IN_START_X - right) * (1 - enter(130, 300)) / (Math.abs(context.getTransform().a) || 1);
+        }
         // Nome do autor começa logo depois do escudo e cresce para a direita, como no vídeo de demonstração.
         if (original === '00 NOME') {
           const scale = Math.abs(context.getTransform().a) || 1;
@@ -372,7 +410,8 @@
     const ms = !playing ? Math.min(current.ms, scene.duration - LAST_FRAME)
       : playing.segments ? segmentTime(playing.segments, elapsed)
         : Math.min(playing.to, playing.from + elapsed);
-    drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer));
+    const entrance = current.entrance ? (current.reverse ? PENALTY_IN_MS - ms : ms) : null;
+    drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance));
   }
 
   // Termina a animação atual (também chamado por timer, caso o navegador pause os quadros, como no OBS com a fonte oculta).
@@ -399,7 +438,7 @@
     if (!scene) return;
     const segments = options.segments || null;
     const length = segments ? segments.reduce((sum, [start, end]) => sum + end - start, 0) : null;
-    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, onEnd: options.onEnd };
+    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
     playing = entry;
     clearTimeout(playTimer);
     playTimer = setTimeout(() => { if (playing === entry) finish(); }, entry.to - entry.from + 80);
@@ -430,8 +469,11 @@
     applyFont('number', module.numberFont);
     applyFont('clock', module.clockFont);
     root.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
-    // Entrou ou saiu dos pênaltis com o placar fechado parado: troca o quadro na hora.
-    if (!playing && phase === 'closed' && (steady.key === 'penaltis') !== (closedSteady().key === 'penaltis')) steady = closedSteady();
+    // Entrou nos pênaltis com o placar fechado parado: toca a entrada do quadro; ao sair, volta ao placar na hora.
+    if (!playing && phase === 'closed' && (steady.key === 'penaltis') !== (closedSteady().key === 'penaltis')) {
+      if (visible && closedSteady().key === 'penaltis') playPenaltiesIn();
+      else steady = closedSteady();
+    }
     trackPenaltyMarks();
     if (!playing) draw();
     settle();
@@ -527,6 +569,10 @@
     play('aberto', { from: CLOSE_FROM, onEnd: () => { phase = 'closed'; steady = closedSteady(); if (then) then(); else settle(); } });
   }
 
+  function playPenaltiesIn(reverse = false, onEnd) {
+    play('penaltis', { from: 0, to: PENALTY_IN_MS, entrance: true, reverse, onEnd: onEnd || (() => { steady = closedSteady(); settle(); }) });
+  }
+
   // Entrada e saída tocam os projetos do pacote; depois fica o último quadro do placar fechado.
   function show() {
     if (visible) return;
@@ -534,6 +580,7 @@
     phase = 'closed';
     extras = { rc: false, added: false };
     steady = { key: 'placar', ms: Infinity };
+    if (snapshot && snapshot.penaltyMode) return playPenaltiesIn();
     play('entrando', {
       onEnd: () => {
         steady = { key: 'placar', ms: Infinity };
@@ -552,7 +599,9 @@
     if (!visible) return;
     visible = false;
     goalQueue.length = 0;
-    const leave = () => play('fechando', { onEnd: () => draw() });
+    const leave = () => snapshot && snapshot.penaltyMode
+      ? playPenaltiesIn(true, () => draw())
+      : play('fechando', { onEnd: () => draw() });
     if (phase === 'open') closeNow(leave);
     else { phase = 'closed'; leave(); }
   }
@@ -584,11 +633,11 @@
     playGoal, testGoal, cancelGoals, playScorer,
     debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame) }),
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
-    drawAt(key, ms, goal, scorer) {
+    drawAt(key, ms, goal, scorer, entrance = null) {
       if (!ctx || !snapshot || !timelines[key]) return false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer));
+      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance));
       return true;
     },
     canvas: () => canvas

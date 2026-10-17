@@ -79,9 +79,9 @@ test('acréscimo só em tempo corrido', () => {
 
 test('pênaltis da rodada ativa (alternadas: a cobrança da vez) e totais de todas as rodadas', () => {
   const { penalties } = model3Snapshot(game());
-  assert.equal(penalties.slots, 1);
-  assert.deepEqual(plain(penalties.home), ['miss', null, null, null, null]);
-  assert.deepEqual(plain(penalties.away), [null, null, null, null, null]);
+  assert.equal(penalties.slots, 2);
+  assert.deepEqual(plain(penalties.home), ['hit', 'miss', null, null, null]);
+  assert.deepEqual(plain(penalties.away), ['miss', null, null, null, null]);
   assert.equal(penalties.homeTotal, 6);
   assert.equal(penalties.awayTotal, 5);
 });
@@ -195,7 +195,7 @@ test('pênaltis: modo ligado só no período PENALTIES; série normal com 5 marc
   assert.equal(value.penalties.homeTotal, 2);
 });
 
-test('pênaltis alternados: uma marca por time, a da cobrança da vez (como na transmissão)', () => {
+test('pênaltis alternados: as marcas vão aparecendo conforme as cobranças, até 5 por rodada', () => {
   const at = (home, away) => {
     const data = game({ match: { period: 'PENALTIES' } });
     data.penalties = {
@@ -203,13 +203,15 @@ test('pênaltis alternados: uma marca por time, a da cobrança da vez (como na t
       activeRoundId: 'r2'
     };
     const { penalties } = model3Snapshot(data);
-    return [penalties.slots, penalties.home[0], penalties.away[0], penalties.homeTotal, penalties.awayTotal];
+    return [penalties.slots, penalties.home.join(','), penalties.away.join(','), penalties.homeTotal, penalties.awayTotal];
   };
-  assert.deepEqual(at([null, null, null, null, null], [null, null, null, null, null]), [1, null, null, 4, 4]);
+  assert.deepEqual(at([null, null, null, null, null], [null, null, null, null, null]), [1, ',,,,', ',,,,', 4, 4]);
   // Visitante bateu primeiro: casa ainda vazia.
-  assert.deepEqual(at([null, null, null, null, null], [true, null, null, null, null]), [1, null, 'hit', 4, 5]);
-  // Dupla empatada: aparece a próxima, vazia.
-  assert.deepEqual(at([true, null, null, null, null], [true, null, null, null, null]), [1, null, null, 5, 5]);
-  // Decidiu: fica a cobrança decisiva.
-  assert.deepEqual(at([true, false, null, null, null], [true, true, null, null, null]), [1, 'miss', 'hit', 5, 6]);
+  assert.deepEqual(at([null, null, null, null, null], [true, null, null, null, null]), [1, ',,,,', 'hit,,,,', 4, 5]);
+  // Dupla empatada: aparece mais uma marca, vazia.
+  assert.deepEqual(at([true, null, null, null, null], [true, null, null, null, null]), [2, 'hit,,,,', 'hit,,,,', 5, 5]);
+  // Decidiu na 2ª: as duas duplas ficam na tela.
+  assert.deepEqual(at([true, false, null, null, null], [true, true, null, null, null]), [2, 'hit,miss,,,', 'hit,hit,,,', 5, 6]);
+  // Quinta dupla empatada: rodada cheia (5); a próxima vai para uma nova rodada.
+  assert.deepEqual(at([true, true, true, true, true], [true, true, true, true, true]), [5, 'hit,hit,hit,hit,hit', 'hit,hit,hit,hit,hit', 9, 9]);
 });

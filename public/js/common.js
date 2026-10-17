@@ -197,8 +197,8 @@
     return '#' + [1, 3, 5].map(index => Math.round(channel(index) + (target - channel(index)) * amount).toString(16).padStart(2, '0')).join('');
   }
 
-  // Pênaltis: série normal com 5 marcadores; nas alternadas (rodada 2 em diante) cada time mostra só a cobrança
-  // da vez — dupla empatada passa para a próxima (vazia); dupla que decidiu continua na tela.
+  // Pênaltis: série normal com 5 marcadores; nas alternadas (rodada 2 em diante) as marcas vão aparecendo conforme
+  // as cobranças — dupla empatada abre mais uma (vazia), até 5 por rodada; dupla que decidiu continua na tela.
   function penaltyMarks(sudden, round, marks) {
     if (!sudden) return { slots: 5, home: marks(round.home), away: marks(round.away) };
     const home = round.home || [];
@@ -208,8 +208,7 @@
     for (let index = 0; index < Math.max(home.length, away.length); index += 1) if (filled(index)) last = index;
     let pair = Math.max(0, last);
     if (last >= 0 && home[last] != null && away[last] != null && home[last] === away[last]) pair = last + 1;
-    const one = value => [value, null, null, null, null];
-    return { slots: 1, home: marks(one(home[pair])), away: marks(one(away[pair])) };
+    return { slots: Math.min(5, pair + 1), home: marks(home), away: marks(away) };
   }
 
   // Acréscimo como na transmissão: no fim do tempo regulamentar o relógio para (45:00, ou 90:00 no modo contínuo)
