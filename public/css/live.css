@@ -156,3 +156,10 @@ body[data-active-page="live"] .page-heading p{display:none}
 
 /* Acréscimo livre: o número é um campo (0 a 99) */
 .added-input{width:58px;text-align:center;font-weight:700}
+
+/* Cartão (Modelo 3): marca de cor nos botões */
+.card-chip::before{content:"";display:inline-block;width:8px;height:11px;margin-right:6px;border-radius:1px;vertical-align:-1px}
+.card-yellow::before{background:#ffe600}
+.card-red::before{background:#e8141c}
+.card-second::before{background:linear-gradient(90deg,#ffe600 0 45%,transparent 45% 55%,#e8141c 55%)}
+.card-chip:disabled{opacity:.45}

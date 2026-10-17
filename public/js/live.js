@@ -213,6 +213,50 @@
     lock.setAttribute('aria-pressed', String(reveal.locked));
     lock.textContent = reveal.locked ? 'Destravar nome' : 'Travar nome';
     renderScorerRow();
+    renderCardRow();
+  }
+
+  // Cartão (Modelo 3): lado e jogador como no Autor do gol; vermelho e 2º amarelo somam o cartão vermelho do placar.
+  let cardSide = 'home';
+  let cardToken = '';
+  let cardChoices = new Map();
+  function renderCardRow() {
+    $$('[data-card-side]').forEach(button => button.classList.toggle('is-current', button.dataset.cardSide === cardSide));
+    const select = $('#cardPlayer');
+    if (document.activeElement !== select) {
+      const options = window.Placar.scorerOptions(game(), state().catalog, cardSide);
+      const token = JSON.stringify([cardSide, options]);
+      if (token !== cardToken) {
+        cardToken = token;
+        const previous = select.value;
+        cardChoices = new Map();
+        select.textContent = '';
+        const groups = [['Titulares', options.starters], ['Reservas', options.bench], ['Elenco do Banco', options.roster]].filter(([, items]) => items.length);
+        select.appendChild(new Option(groups.length ? 'Escolha o jogador' : 'Sem jogadores na escalação', ''));
+        groups.forEach(([label, items]) => {
+          const group = document.createElement('optgroup');
+          group.label = label;
+          items.forEach(item => {
+            cardChoices.set(item.key, item);
+            group.appendChild(new Option([item.number, item.name].filter(Boolean).join(' '), item.key));
+          });
+          select.appendChild(group);
+        });
+        select.value = cardChoices.has(previous) ? previous : '';
+      }
+    }
+    $$('[data-card-type]').forEach(button => { button.disabled = !cardChoices.has(select.value); });
+  }
+
+  function showCard(type) {
+    const choice = cardChoices.get($('#cardPlayer').value);
+    if (!choice) return control.toast('Escolha o jogador.', true);
+    const patch = { visual: { cardShow: { id: Date.now(), side: cardSide, type, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name } } };
+    const redCards = rules.cardRedCards(game().teams[cardSide], type);
+    if (redCards !== null) control.deepMerge(patch, manualPatch('redCards', { teams: { [cardSide]: { redCards } } }));
+    control.queuePatch(patch);
+    const labels = { yellow: 'Cartão amarelo', red: 'Cartão vermelho', secondYellow: 'Segundo amarelo' };
+    control.toast(`${labels[type]}: ${[choice.number, choice.name].filter(Boolean).join(' ')}.`);
   }
 
   // Autor do gol (Modelo 3): escolhe o lado e o jogador (escalação + elenco do Banco) e pede a faixa.
@@ -456,6 +500,13 @@
       control.queuePatch({ visual: { nameReveal: { ...current, sides, locked: !current.locked } } });
     });
     $('#hideScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: false } }));
+    $$('[data-card-side]').forEach(button => button.addEventListener('click', () => {
+      cardSide = button.dataset.cardSide === 'away' ? 'away' : 'home';
+      cardToken = '';
+      renderCardRow();
+    }));
+    $('#cardPlayer').addEventListener('change', renderCardRow);
+    $$('[data-card-type]').forEach(button => button.addEventListener('click', () => showCard(button.dataset.cardType)));
     $$('[data-scorer-side]').forEach(button => button.addEventListener('click', () => {
       scorerSide = button.dataset.scorerSide === 'away' ? 'away' : 'home';
       scorerToken = '';

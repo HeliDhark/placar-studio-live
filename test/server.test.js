@@ -2159,3 +2159,8 @@ test('pedido de cartão é normalizado', async () => {
   assert.equal(red.visual.cardShow.type, 'secondYellow');
   assert.equal(red.visual.cardShow.side, 'away');
 });
+
+test('painel tem a linha de cartão', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);
+});
