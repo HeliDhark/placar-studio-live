@@ -628,13 +628,12 @@
       fill(layer, original, context) {
         const color = String(original || '').toLowerCase();
         if (color === '#ff11113b') return hex(team.colors && team.colors.dark);
-        // Segundo amarelo: cartãozinho meio amarelo, meio vermelho, com 2 px escuros no meio (dois cartões lado a lado).
+        // Segundo amarelo: cartãozinho metade amarelo, metade vermelho, do mesmo tamanho e sem barra no meio (pedido do usuário).
         if (layer.label === 'Retângulo 2' && card.type === 'secondYellow') {
           const w = (layer.size || [100])[0];
-          const gap = 1 / (2 * w * (Math.abs(context.getTransform().a) || 1));
           const paint = context.createLinearGradient(-w, 0, w, 0);
-          [[0, cardYellow], [0.5 - gap, cardYellow], [0.5 - gap, '#ff111111'], [0.5 + gap, '#ff111111'], [0.5 + gap, original], [1, original]]
-            .forEach(([stop, value]) => paint.addColorStop(Math.max(0, Math.min(1, stop)), argb(value)));
+          [[0, cardYellow], [0.5, cardYellow], [0.5, original], [1, original]]
+            .forEach(([stop, value]) => paint.addColorStop(stop, argb(value)));
           return paint;
         }
         return original;
