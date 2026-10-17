@@ -5,8 +5,9 @@
   const { drawScene, segmentTime } = window.PlacarModel3Render;
   // Faixa do autor: recorte do projeto "com jogador" sem o GOOOOL (faixa aberta 0–1550 ms, jogador de 3800 ms ao fim).
   const SCORER_SEGMENTS = duration => [[0, 1550], [3800, duration]];
-  // No vídeo o nome vai de logo após o escudo (x≈156) até antes da foto (x≈450).
-  const SCORER_NAME_LEFT = 156;
+  // No vídeo de demonstração o nome começa com uma folga depois do escudo (x≈181; o escudo ocupa até x≈165)
+  // e vai até antes da foto (x≈450).
+  const SCORER_NAME_LEFT = 181;
   const SCORER_NAME_RIGHT = 450;
   const timelines = window.PlacarModel3Timelines || {};
   const FALLBACK_FONT = '"Segoe UI", Arial, sans-serif';
