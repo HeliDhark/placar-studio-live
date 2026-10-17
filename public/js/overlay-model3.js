@@ -487,7 +487,7 @@
     applyFont('text', module.textFont);
     applyFont('number', module.numberFont);
     applyFont('clock', module.clockFont);
-    root.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
+    applyPlacement();
     // Entrou nos pênaltis com o placar fechado parado: toca a entrada do quadro; ao sair, volta ao placar na hora.
     if (!playing && phase === 'closed' && (steady.key === 'penaltis') !== (closedSteady().key === 'penaltis')) {
       if (visible && closedSteady().key === 'penaltis') playPenaltiesIn();
@@ -496,6 +496,12 @@
     trackPenaltyMarks();
     if (!playing) draw();
     settle();
+  }
+
+  // Posição e escala do placar na cena; a escalação (tela cheia) usa o canvas sem elas.
+  function applyPlacement() {
+    if (!root) return;
+    root.style.transform = suspended ? 'none' : `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
   }
 
   const busy = () => Boolean(playing);
@@ -652,8 +658,8 @@
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
     playGoal, testGoal, cancelGoals, playScorer,
-    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended }),
-    suspend(on) { suspended = Boolean(on); if (!suspended) draw(); },
+    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform }),
+    suspend(on) { suspended = Boolean(on); applyPlacement(); if (!suspended) draw(); },
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
     drawAt(key, ms, goal, scorer, entrance = null) {
       if (!ctx || !snapshot || !timelines[key]) return false;

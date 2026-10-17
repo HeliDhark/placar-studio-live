@@ -252,3 +252,13 @@ test('hide avisa quando a saída termina; suspenso, o placar não desenha nem ap
   model3.suspend(false);
   assert.equal(model3.debug().suspended, false);
 });
+
+test('escalação em tela cheia: suspenso, o canvas ignora posição e escala do placar', () => {
+  const model3 = loadController();
+  model3.render({ home: { abbr: 'CAS', name: 'CASA', crest: '', score: 0, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' } }, away: { abbr: 'FOR', name: 'FORA', crest: '', score: 0, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' } }, period: '1T', clock: '00:00', added: 0, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, { x: 100, y: 20, scale: 0.8 });
+  assert.equal(model3.debug().transform, 'translate(100px, 20px) scale(0.8)');
+  model3.suspend(true);
+  assert.equal(model3.debug().transform, 'none');
+  model3.suspend(false);
+  assert.equal(model3.debug().transform, 'translate(100px, 20px) scale(0.8)');
+});
