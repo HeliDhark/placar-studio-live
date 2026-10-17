@@ -41,7 +41,7 @@
   }
 
   function setAdditionalTime(value) {
-    patchMatch('additionalTime', { additionalTime: Math.max(0, Math.min(30, Math.floor(Number(value) || 0))) });
+    patchMatch('additionalTime', { additionalTime: rules.addedTimeValue(value) });
   }
 
   function lineupTarget() {
@@ -341,7 +341,8 @@
     period.textContent = periods[match.period] || match.period;
     period.classList.toggle('muted', !showPeriodLabel(match.period, match.clock));
     $('#liveClock').textContent = formatClock(displayClockSeconds(match.period, match.clock), match.clock);
-    $('#liveAddedValue').textContent = Number(match.additionalTime) > 0 ? `+${Number(match.additionalTime)}` : '0';
+    // Campo livre do acréscimo: não sobrescreve enquanto você digita.
+    if (document.activeElement !== $('#liveAddedInput')) $('#liveAddedInput').value = String(Number(match.additionalTime) || 0);
     renderBadges(current);
     renderStatus(current);
   }
@@ -434,6 +435,8 @@
     }));
     $$('[data-added-set]').forEach(button => button.addEventListener('click', () => setAdditionalTime(button.dataset.addedSet)));
     $('#addedClear').addEventListener('click', () => setAdditionalTime(0));
+    $('#liveAddedInput').addEventListener('change', event => setAdditionalTime(event.target.value));
+    $('#liveAddedInput').addEventListener('keydown', event => { if (event.key === 'Enter') event.target.blur(); });
     $$('[data-sync-badge]').forEach(badge => badge.addEventListener('click', () => {
       if (badge.dataset.mode === 'manual') control.queuePatch(rules.restoreAuto(badge.dataset.syncBadge));
     }));

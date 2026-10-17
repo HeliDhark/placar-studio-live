@@ -153,3 +153,6 @@ body[data-active-page="live"] .page-heading p{display:none}
 .stat-row.on-air{outline:1px solid var(--accent, #e33b2f);border-radius:6px}
 .stat-footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:8px}
 .stat-footer input[type=number]{width:72px;margin-left:6px}
+
+/* Acréscimo livre: o número é um campo (0 a 99) */
+.added-input{width:58px;text-align:center;font-weight:700}

@@ -93,3 +93,13 @@ test('trocar de período zera o acréscimo; ficar no mesmo período mantém', ()
   assert.deepEqual({ ...rules.periodStepPatch({ period: 'FIRST_HALF', additionalTime: 3 }, 1) }, { period: 'HALF_TIME', additionalTime: 0 });
   assert.deepEqual({ ...rules.periodStepPatch({ period: 'PRE_GAME', additionalTime: 2 }, -1) }, { period: 'PRE_GAME' });
 });
+
+test('acréscimo livre: inteiro de 0 a 99', () => {
+  const rules = loadRules();
+  assert.equal(rules.addedTimeValue(12), 12);
+  assert.equal(rules.addedTimeValue('15'), 15);
+  assert.equal(rules.addedTimeValue(150), 99);
+  assert.equal(rules.addedTimeValue(-3), 0);
+  assert.equal(rules.addedTimeValue('x'), 0);
+  assert.equal(rules.addedTimeValue(7.6), 7);
+});

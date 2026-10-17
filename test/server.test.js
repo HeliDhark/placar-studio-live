@@ -2142,3 +2142,12 @@ test('painel tem o cartão de estatísticas', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/data-stat-key="corners"/, /data-stat-key="possession"/, /data-stat-key="custom"/, /id="statCustomName"/, /id="statSeconds"/, /id="statFixed"/, /id="statHide"/]) assert.match(control, pattern);
 });
+
+test('acréscimo livre: servidor guarda de 0 a 99 e o painel tem o campo', async () => {
+  const state = await json('/api/state');
+  const items = state.games.items.map((item, index) => index === 0 ? { ...item, match: { ...item.match, additionalTime: 150 } } : item);
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ games: { ...state.games, items } }) });
+  assert.equal(saved.games.items[0].match.additionalTime, 99);
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /id="liveAddedInput"/);
+});

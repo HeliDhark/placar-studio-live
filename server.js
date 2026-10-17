@@ -330,6 +330,12 @@ function defaultWindowsFeeder() {
   return { enabled: false, autoStart: true, maxConcurrent: 6 };
 }
 
+// Acréscimo: minutos inteiros de 0 a 99.
+function normalizeMatchTimes(match) {
+  match.additionalTime = Math.max(0, Math.min(99, Math.floor(Number(match.additionalTime) || 0)));
+  return match;
+}
+
 // Estatísticas do jogo (Modelo 3): par casa/visitante por estatística; posse em %, personalizada com nome.
 const STAT_KEYS = ['corners', 'shots', 'shotsOnTarget', 'possession', 'fouls', 'offsides', 'yellowCards', 'saves'];
 function normalizeStats(source) {
@@ -347,7 +353,7 @@ function newGame(id, name, source = {}) {
   return {
     id,
     name,
-    match: deepMerge(defaultMatch(), clone(source.match || {})),
+    match: normalizeMatchTimes(deepMerge(defaultMatch(), clone(source.match || {}))),
     teams: deepMerge(defaultTeams(), clone(source.teams || {})),
     penalties: deepMerge(defaultPenalties(), clone(source.penalties || {})),
     lineups: normalizeLineups(source.lineups),
