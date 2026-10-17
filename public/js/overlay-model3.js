@@ -1,0 +1,662 @@
+(function () {
+  'use strict';
+
+  // Modelo 3 (TV): escolhe qual projeto do pacote desenhar e liga os dados do jogo a cada camada.
+  const { drawScene, segmentTime } = window.PlacarModel3Render;
+  // Faixa do autor: recorte do projeto "com jogador" sem o GOOOOL (faixa aberta 0–1550 ms, jogador de 3800 ms ao fim).
+  const SCORER_SEGMENTS = duration => [[0, 1550], [3800, duration]];
+  // No vídeo de demonstração o nome começa com uma folga depois do escudo (x≈181; o escudo ocupa até x≈165)
+  // e vai até antes da foto (x≈450).
+  const SCORER_NAME_LEFT = 181;
+  const SCORER_NAME_RIGHT = 450;
+  const timelines = window.PlacarModel3Timelines || {};
+  const FALLBACK_FONT = '"Segoe UI", Arial, sans-serif';
+
+  let root = null;
+  let canvas = null;
+  let ctx = null;
+  let snapshot = null;
+  let module = {};
+  let active = false;
+  let visible = false;
+  let steady = { key: 'placar', ms: Infinity };
+  let playing = null;
+  let frame = 0;
+  let playTimer = 0;
+  // Placar aberto (projeto "aberto"): abre até OPEN_HOLD e segura; fecha tocando de CLOSE_FROM até o fim.
+  const OPEN_HOLD = 6000;
+  const LAST_FRAME = 34;
+  const CLOSE_FROM = 10000;
+  let phase = 'closed';
+  const goalQueue = [];
+  let wantOpen = false;
+  // O que o placar fechado mostra agora além do básico: cartão vermelho e/ou acréscimo.
+  let extras = { rc: false, added: false };
+  const images = new Map();
+  // Cronômetro como na transmissão de 2026: peso normal, maiúsculas da mesma altura do "1T" (25 px)
+  // e sem passar da caixa (texto de 85 px numa caixa de 98). Caixas escuras translúcidas, medidas no vídeo.
+  const CLOCK_FALLBACK_FONT = '"Segoe UI", Arial, sans-serif';
+  const CLOCK_CAP = 25;
+  const CLOCK_MAX_WIDTH = 88;
+  // Caixa branca do acréscimo (44 px): "+3"/"+10" cabe com folga.
+  const STOPPAGE_SIGN_WIDTH = 38;
+  // Cor efetiva medida: caixa do período #3C3C3C a 56% e caixa do tempo preta a 58%
+  // (a camada já tem opacidade 0,80 e 0,90 no pacote; aqui vai o que falta).
+  const CLOCK_PERIOD_BOX = '#b23c3c3c';
+  const CLOCK_TIME_BOX = '#a4000000';
+  // Caixas da linha do relógio e o quanto encurtam (40 px na transmissão; 43 no pacote).
+  const CLOCK_ROW_COLORS = ['#ff4c4c4c', '#ff161616', '#ffffffff', '#ffd5ff91'];
+  const CLOCK_ROW_Y = [40, 80];
+  const CLOCK_TRIM_TOP = 1;
+  const CLOCK_TRIM_BOTTOM = 2;
+  const fonts = { text: FALLBACK_FONT, number: FALLBACK_FONT, clock: CLOCK_FALLBACK_FONT };
+  const fontFiles = { text: '', number: '', clock: '' };
+  let fontSerial = 0;
+
+  // Fontes de data/fonts escolhidas na cena; se falhar, fica a reserva.
+  function applyFont(kind, file) {
+    const name = file || '';
+    if (fontFiles[kind] === name) return;
+    fontFiles[kind] = name;
+    const fallback = kind === 'clock' ? CLOCK_FALLBACK_FONT : FALLBACK_FONT;
+    if (!name || typeof FontFace === 'undefined') { fonts[kind] = fallback; draw(); return; }
+    const family = `Model3${kind === 'text' ? 'Text' : kind === 'clock' ? 'Clock' : 'Number'}${++fontSerial}`;
+    new FontFace(family, `url("/user-fonts/${encodeURIComponent(name)}")`).load().then(face => {
+      if (fontFiles[kind] !== name) return;
+      document.fonts.add(face);
+      fonts[kind] = `"${family}", ${fallback}`;
+      draw();
+    }).catch(() => { if (fontFiles[kind] === name) { fonts[kind] = fallback; draw(); } });
+  }
+
+  const hex = color => /^#[0-9a-f]{6}$/i.test(color || '') ? `#ff${color.slice(1)}` : color;
+  const isNumberFont = name => !/texto|tx-/i.test(name || '');
+
+  function crestImage(src) {
+    if (!src) return null;
+    if (!images.has(src)) {
+      const image = new Image();
+      image.onload = () => draw();
+      image.src = src;
+      images.set(src, image);
+    }
+    const image = images.get(src);
+    return image.complete && image.naturalWidth ? image : null;
+  }
+
+  const penaltyMarkers = (() => {
+    const map = new Map();
+    const scene = timelines.penaltis;
+    const x = layer => ((layer.tracks.location || [])[0] || { v: [0] }).v[0];
+    for (const sideGroup of scene ? scene.layers : []) {
+      const side = /casa/i.test(sideGroup.label) ? 'home' : /fora/i.test(sideGroup.label) ? 'away' : null;
+      if (!side || !sideGroup.scene) continue;
+      for (const kindGroup of sideGroup.scene.layers) {
+        if (!kindGroup.scene) continue;
+        kindGroup.scene.layers.slice().sort((a, b) => x(a) - x(b)).forEach((layer, index) => map.set(layer, { side, kind: kindGroup.label, index }));
+      }
+    }
+    return map;
+  })();
+  const MARK_GROW_MS = 300;
+  // Centro das marcas (x na tela) e folga da caixa até a borda dela, medidos no Flu x Fla 2026.
+  const PENALTY_MARK_X = [333, 382, 432, 482, 532];
+  const PENALTY_BOX_PAD = 25;
+  // Entrada do quadro de pênaltis (o pacote só tem a imagem parada), medida quadro a quadro no Flu x Fla 2026:
+  // traço vermelho em x≈365 → caixas dos times crescem para a esquerda (0–260 ms) e a borda direita assenta
+  // (130–300 ms) com a sigla junto; caixa escura abre para a direita e as marcas crescem (530–750 ms); total em 680 ms.
+  const PENALTY_IN_MS = 800;
+  const PENALTY_IN_START_X = 365;
+  const markGrow = window.PlacarModel3Render.cubicBezier(0.42, 0, 0, 1);
+  const markSince = {};
+  let lastMarks = null;
+  let growFrame = 0;
+  let growTimer = 0;
+
+  // Marca nova (gol ou erro) nasce em 30% e cresce até 100% em 300 ms.
+  function trackPenaltyMarks() {
+    const marks = snapshot.penalties ? JSON.stringify([snapshot.penalties.slots, snapshot.penalties.home, snapshot.penalties.away]) : '';
+    if (lastMarks !== null && marks !== lastMarks) {
+      const before = JSON.parse(lastMarks || '[0,[],[]]');
+      const now = performance.now();
+      ['home', 'away'].forEach((side, k) => snapshot.penalties[side].forEach((value, index) => {
+        if (value && value !== (before[k + 1] || [])[index]) markSince[`${side}${index}`] = now;
+      }));
+      if (!growFrame && active) {
+        const tick = () => { growFrame = 0; if (!playing) draw(); if (performance.now() - now < MARK_GROW_MS + 20 && active) growFrame = requestAnimationFrame(tick); };
+        growFrame = requestAnimationFrame(tick);
+      }
+      // Garante o quadro final mesmo com os quadros pausados (aba ou fonte do OBS oculta).
+      clearTimeout(growTimer);
+      growTimer = setTimeout(() => { if (active && !playing) draw(); }, MARK_GROW_MS + 30);
+    }
+    lastMarks = marks;
+  }
+
+  function penaltyVisible(marker, data) {
+    const penalties = data.penalties || {};
+    if (marker.index >= (penalties.slots || 5)) return false;
+    const value = (penalties[marker.side] || [])[marker.index];
+    if (marker.kind === 'Acertos') return value === 'hit';
+    if (marker.kind === 'Erros') return value === 'miss';
+    return value == null;
+  }
+
+  const isClockFont = layer => /variable/i.test(layer.text && layer.text.font || '');
+
+  // Liga os dados do jogo às camadas pelo conteúdo original de cada uma (iguais em todos os projetos).
+  function makeBind(key, goal, scorer, entrance = null) {
+    const data = snapshot;
+    const penaltyBoxRight = {};
+    // Progresso (0–1, com a curva do pacote) de um trecho da entrada dos pênaltis.
+    const enter = (from, to) => entrance == null ? 1 : markGrow(Math.max(0, Math.min(1, (entrance - from) / (to - from))));
+    const centers = { home: 239, away: 399 };
+    const sideByX = context => {
+      const x = context.getTransform().e;
+      return Math.abs(x - centers.home) <= Math.abs(x - centers.away) ? 'home' : 'away';
+    };
+    const sideByAlign = layer => layer.text.align === 'left' ? 'away' : 'home';
+    // Onde ficaram, neste quadro, o bloco e o número de cada lado (em pixels da tela).
+    const boxes = { home: { block: null, score: null }, away: { block: null, score: null } };
+    const GAP = 10;
+    // Sigla a 70 px do meio do placar dos dois lados (no pacote: 70 na casa e 73 no visitante).
+    const ABBR_INSET = 70;
+    const EDGE = 8;
+    const deviceX = (context, x) => { const m = context.getTransform(); return m.e + m.a * x; };
+    const nameSide = original => (original === 'CAS' || original === 'CASA') ? 'home' : (original === 'FOR' || original === 'FORA') ? 'away' : null;
+    const recordBlock = (side, layer, context) => {
+      const m = context.getTransform();
+      const half = Math.abs(m.a) * (layer.size || [100])[0];
+      boxes[side].block = { left: m.e - half, right: m.e + half };
+    };
+    // Faixinha em faixas duras ao longo do bloco do time (medido no vídeo): 2 cores = 47,7% de fora
+    // na primeira; 3 cores = terços. A borda de fora é a esquerda na casa e a direita no visitante.
+    const stripPaint = (side, context) => {
+      const colors = (data[side].strip || []).slice();
+      const block = boxes[side].block;
+      if (!colors.length || !block) return hex(colors[0] || data[side].colors.strip);
+      const m = context.getTransform();
+      const local = x => (x - m.e) / (m.a || 1);
+      const [outer, inner] = side === 'home' ? [block.left, block.right] : [block.right, block.left];
+      const paint = context.createLinearGradient(local(outer), 0, local(inner), 0);
+      const cuts = colors.length >= 3 ? [0.353, 0.647] : [0.477];
+      if (colors.length === 1) colors.push(colors[0]);
+      colors.forEach((value, index) => {
+        if (index > 0) paint.addColorStop(cuts[index - 1], value);
+        if (index < colors.length - 1) paint.addColorStop(cuts[index], value);
+        if (index === 0) paint.addColorStop(0, value);
+        if (index === colors.length - 1) paint.addColorStop(1, value);
+      });
+      // Na transmissão a faixinha é contínua: sela as emendas entre os pedaços do projeto.
+      paint.seal = true;
+      return paint;
+    };
+    return {
+      text(layer, original, context) {
+        const content = String(original || '').trim();
+        if (content === 'CAS') return data.home.abbr;
+        if (content === 'FOR') return data.away.abbr;
+        if (content === 'CASA') return data.home.name;
+        if (content === 'FORA') return data.away.name;
+        if (content === '1T') return data.period;
+        if (content === 'TEMPO') return data.clock;
+        if (content === 'NOME DO CAMPEONATO') return data.competition;
+        // Acréscimo como na transmissão: "+3" (ou só "+" antes do anúncio) e o tempo corrido na caixa verde.
+        if (content === '+') return data.added > 0 ? `+${data.added}` : '+';
+        if (content === 'AGG') return data.stoppage ? data.stoppage.elapsed : String(data.added);
+        if (content === '00 NOME') return scorer ? [scorer.number, scorer.name].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR') : original;
+        if (!/^\d+$/.test(content)) return original;
+        if (key === 'penaltis') {
+          const side = context.getTransform().f < 138 ? 'home' : 'away';
+          return String(data.penalties[`${side}Total`]);
+        }
+        if (layer.text.align === 'center') {
+          const cards = data[sideByX(context)].redCards;
+          return cards >= 2 ? String(cards) : '';
+        }
+        const side = sideByAlign(layer);
+        if (goal && goal.side === side) return String(content === '0' ? goal.before : goal.after);
+        return String(data[side].score);
+      },
+      gradient(layer, from, to, context) {
+        const f = String(from).toLowerCase();
+        const t = String(to).toLowerCase();
+        if (f === '#ff012d93') { centers.home = context.getTransform().e; recordBlock('home', layer, context); return [hex(data.home.colors.light), hex(data.home.colors.dark)]; }
+        if (f === '#ff021543') { centers.away = context.getTransform().e; recordBlock('away', layer, context); return [hex(data.away.colors.dark), hex(data.away.colors.light)]; }
+        if (f === '#ff11113b' && t === '#ff1d2964' && goal) return [hex(data[goal.side].colors.dark), hex(data[goal.side].colors.light)];
+        // Tarja do nome do jogador (cinza no projeto): na cor do time, como no vídeo de demonstração.
+        if (f === '#ff2c2e2e' && goal) return [hex(data[goal.side].colors.dark), hex(data[goal.side].colors.light)];
+        if (f === '#ff1d2964' && t === '#ff11113b') {
+          const side = context.getTransform().f < 138 ? 'home' : 'away';
+          return [hex(data[side].colors.light), hex(data[side].colors.dark)];
+        }
+        return [from, to];
+      },
+      fill(layer, original, context) {
+        const color = String(original || '').toLowerCase();
+        // Faixinha e seu brilho (#5DBBEC, quase o mesmo tom): cores do uniforme, de fora para dentro.
+        if (color === '#ff6a8cd2' || color === '#ff5dbbec') return stripPaint(sideByX(context), context);
+        if (color === '#fffa1600' && !data[sideByX(context)].redCards) return '#00000000';
+        if (color === '#ff4c4c4c') return CLOCK_PERIOD_BOX;
+        if (color === '#ff161616') return CLOCK_TIME_BOX;
+        // Caixa verde do acréscimo e seu texto como na transmissão de 2026 (#D1F69D e preto).
+        if (color === '#ffd5ff91') return '#ffd1f69d';
+        // Marca de gol dos pênaltis no verde da transmissão.
+        if (color === '#ff00b140') return '#ff24b801';
+        if (color === '#ff304817') return '#ff000000';
+        return original;
+      },
+      tint(layer, own) {
+        const color = String(own).toLowerCase();
+        // Grupo branco (tarja do jogador) não tinge nada.
+        if (color === '#ffffffff') return null;
+        const side = goal ? goal.side : 'home';
+        if (color === '#ff11113b') return hex(data[side].colors.dark);
+        if (color === '#ff9fa6be') return hex(data[side].colors.strip);
+        return own;
+      },
+      hidden(layer) {
+        const marker = key === 'penaltis' && penaltyMarkers.get(layer);
+        if (marker) return !penaltyVisible(marker, data) || (entrance != null && entrance < 530);
+        if (key === 'penaltis' && entrance != null && layer.text) {
+          const content = String(layer.text.content || '').trim();
+          if (content === 'CAS' || content === 'FOR') return entrance < 130;
+          if (/^\d+$/.test(content)) return entrance < 680;
+        }
+        // Faixa do autor: as letras do GOOOOL ficam de fora.
+        return Boolean(scorer) && layer.label === 'Grupo 1 Copy 2';
+      },
+      // Linha do relógio (período, tempo, "+N" e tempo corrido): caixas de 40 px como na transmissão de 2026
+      // (o pacote tem 43): 1 px a menos em cima e 2 embaixo.
+      extentY(layer, context) {
+        if (key === 'penaltis' || !CLOCK_ROW_COLORS.includes(String(layer.fill && layer.fill.color || '').toLowerCase())) return null;
+        const m = context.getTransform();
+        const d = m.d || 1;
+        const h = (layer.size || [100, 100])[1];
+        const top = m.f - Math.abs(d) * h;
+        const bottom = m.f + Math.abs(d) * h;
+        if (m.f < CLOCK_ROW_Y[0] || m.f > CLOCK_ROW_Y[1] || bottom - top < 41) return null;
+        return [(top + CLOCK_TRIM_TOP - m.f) / d, (bottom - CLOCK_TRIM_BOTTOM - m.f) / d];
+      },
+      // Alternadas: a caixa escura de cada linha vira um quadrado em volta da única marca (como na transmissão).
+      extent(layer, context) {
+        if (key !== 'penaltis') return null;
+        const m = context.getTransform();
+        const a = m.a || 1;
+        const w = (layer.size || [100])[0];
+        const left = m.e - Math.abs(a) * w;
+        const right = m.e + Math.abs(a) * w;
+        const local = x => (x - m.e) / a;
+        if (layer.fill && layer.fill.type === 'gradient') {
+          // Caixa do time: cresce para a esquerda a partir do traço e a borda direita assenta.
+          penaltyBoxRight[context.getTransform().f < 138 ? 'home' : 'away'] = right;
+          if (entrance == null) return null;
+          const x0 = PENALTY_IN_START_X + (left - PENALTY_IN_START_X) * enter(0, 260);
+          const x1 = PENALTY_IN_START_X + (right - PENALTY_IN_START_X) * enter(130, 300);
+          return [local(x0), local(Math.max(x0, x1))];
+        }
+        if (String(layer.fill && layer.fill.color || '').toLowerCase() !== '#ff161616') return null;
+        // Caixa escura: nas alternadas vai até a última marca aberta; na entrada abre para a direita.
+        const slots = data.penalties ? data.penalties.slots || 5 : 5;
+        const end = slots >= 5 ? right : PENALTY_MARK_X[slots - 1] + PENALTY_BOX_PAD;
+        const shown = entrance == null ? end : left + (end - left) * enter(530, 750);
+        return [-w, local(shown)];
+      },
+      scale(layer) {
+        const marker = key === 'penaltis' && penaltyMarkers.get(layer);
+        if (!marker) return 1;
+        const opening = entrance == null ? 1 : Math.max(0.05, enter(550, 750));
+        if (marker.kind === 'Nulo') return opening;
+        const elapsed = performance.now() - (markSince[`${marker.side}${marker.index}`] || -Infinity);
+        return opening * (elapsed >= MARK_GROW_MS ? 1 : 0.3 + 0.7 * markGrow(elapsed / MARK_GROW_MS));
+      },
+      image(layer) {
+        if (/foto do jogador/i.test(layer.label)) return scorer ? crestImage(scorer.photo) : null;
+        if (/casa/i.test(layer.label)) return crestImage(data.home.crest);
+        if (/fora/i.test(layer.label)) return crestImage(data.away.crest);
+        return goal ? crestImage(data[goal.side].crest) : null;
+      },
+      // Fonte do relógio (globotipo-variable no pacote) em peso normal; as outras seguem a regra do renderizador.
+      weight(layer, family) {
+        if (String(layer.text.content || '').trim() === '+') return 'bold ';
+        if (isClockFont(layer)) return '';
+        return /Model3|Light/.test(family) ? '' : 'bold ';
+      },
+      capHeight(layer, context) {
+        if (!['TEMPO', 'AGG'].includes(String(layer.text.content || '').trim())) return 0;
+        return CLOCK_CAP / (Math.abs(context.getTransform().a) || 1);
+      },
+      font(layer) {
+        if (isClockFont(layer)) return fonts.clock;
+        return isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text;
+      },
+      // Nomes e siglas nunca passam da borda do bloco nem encostam no número do placar (que pode ter dois dígitos).
+      fitWidth(layer, content, context) {
+        const original = String(layer.text.content || '').trim();
+        const scale = Math.abs(context.getTransform().a) || 1;
+        if (original === 'NOME DO CAMPEONATO') return 480 / scale;
+        if (original === 'TEMPO' || original === 'AGG') return CLOCK_MAX_WIDTH / scale;
+        if (original === '+') return STOPPAGE_SIGN_WIDTH / scale;
+        if (original === '00 NOME') return (SCORER_NAME_RIGHT - SCORER_NAME_LEFT) / scale;
+        const side = nameSide(original);
+        if (!side) return 0;
+        const { block, score } = boxes[side];
+        if (original === 'CASA' || original === 'FORA') {
+          if (!block || !score) return 230 / scale;
+          const center = deviceX(context, 0);
+          const half = side === 'home'
+            ? Math.min(center - (block.left + EDGE), (score.left - GAP) - center)
+            : Math.min((block.right - EDGE) - center, center - (score.right + GAP));
+          return Math.max(40, 2 * half) / scale;
+        }
+        if (!block || !score) return 72 / scale;
+        const wrap = layer.text.wrap / 2;
+        const available = side === 'home'
+          ? Math.min(deviceX(context, wrap), score.left - GAP) - (block.left + EDGE)
+          : (block.right - EDGE) - Math.max(deviceX(context, -wrap), score.right + GAP);
+        return Math.max(20, available) / scale;
+      },
+      shiftX(layer, content, context, width) {
+        const original = String(layer.text.content || '').trim();
+        if (key === 'penaltis') {
+          if (entrance == null || (original !== 'CAS' && original !== 'FOR')) return 0;
+          const right = penaltyBoxRight[context.getTransform().f < 138 ? 'home' : 'away'];
+          if (!right) return 0;
+          return (PENALTY_IN_START_X - right) * (1 - enter(130, 300)) / (Math.abs(context.getTransform().a) || 1);
+        }
+        // Nome do autor começa logo depois do escudo e cresce para a direita, como no vídeo de demonstração.
+        if (original === '00 NOME') {
+          const scale = Math.abs(context.getTransform().a) || 1;
+          return (SCORER_NAME_LEFT - (deviceX(context, layer.text.wrap / 2) - width * scale)) / scale;
+        }
+        // Placar espelhado: números e siglas são posicionados pelo desenho real (tinta), não pela caixa da fonte.
+        const ink = context.measureText(content);
+        const inkLeft = ink.actualBoundingBoxLeft || 0;
+        const inkRight = ink.actualBoundingBoxRight || 0;
+        const isScore = key !== 'penaltis' && layer.text.align !== 'center' && /^\d+$/.test(original);
+        // Número: a borda do algarismo fica onde a caixa ficaria (mesma distância do meio dos dois lados).
+        if (isScore) return layer.text.align === 'right' ? -inkRight : inkLeft;
+        if (original !== 'CAS' && original !== 'FOR') return 0;
+        const side = nameSide(original);
+        const { block, score } = boxes[side];
+        const scale = Math.abs(context.getTransform().a) || 1;
+        const wrap = layer.text.wrap / 2;
+        if (side === 'home') {
+          const current = deviceX(context, wrap) + inkRight * scale;
+          let target = block ? block.right - ABBR_INSET : current;
+          if (score) target = Math.min(target, score.left - GAP);
+          return (target - current) / scale;
+        }
+        const current = deviceX(context, -wrap) - inkLeft * scale;
+        let target = block ? block.left + ABBR_INSET : current;
+        if (score) target = Math.max(target, score.right + GAP);
+        return (target - current) / scale;
+      },
+      drawn(layer, content, context, x) {
+        const original = String(layer.text.content || '').trim();
+        if (key === 'penaltis' || layer.text.align === 'center' || !/^\d+$/.test(original)) return;
+        const ink = context.measureText(content);
+        const side = sideByAlign(layer);
+        const box = { left: deviceX(context, x - (ink.actualBoundingBoxLeft || 0)), right: deviceX(context, x + (ink.actualBoundingBoxRight || 0)) };
+        // No gol há dois números por lado (o antigo e o novo, que espera fora do bloco): só vale o que está dentro dele.
+        const block = boxes[side].block;
+        const center = (box.left + box.right) / 2;
+        if (block && (center < block.left || center > block.right)) return;
+        boxes[side].score = box;
+      }
+    };
+  }
+
+  // Placar fechado parado: último quadro do projeto que corresponde ao que está na tela.
+  function closedSteady() {
+    if (snapshot && snapshot.penaltyMode) return { key: 'penaltis', ms: Infinity };
+    if (extras.added) return { key: extras.rc ? 'acrescimoRcEntrando' : 'acrescimo', ms: Infinity };
+    return { key: extras.rc ? 'rcEntrando' : 'placar', ms: Infinity };
+  }
+
+  function draw() {
+    if (!ctx || !snapshot) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!visible && !playing) return;
+    const current = playing || steady;
+    const scene = timelines[current.key];
+    if (!scene) return;
+    const elapsed = playing ? performance.now() - playing.startedAt : 0;
+    // Último quadro = um quadro (30 fps) antes do fim: no instante final várias camadas do pacote já saíram de cena.
+    const ms = !playing ? Math.min(current.ms, scene.duration - LAST_FRAME)
+      : playing.segments ? segmentTime(playing.segments, elapsed)
+        : Math.min(playing.to, playing.from + elapsed);
+    const entrance = current.entrance ? (current.reverse ? PENALTY_IN_MS - ms : ms) : null;
+    drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance));
+  }
+
+  // Termina a animação atual (também chamado por timer, caso o navegador pause os quadros, como no OBS com a fonte oculta).
+  function finish() {
+    const done = playing;
+    playing = null;
+    clearTimeout(playTimer);
+    if (done && done.onEnd) done.onEnd();
+    draw();
+    if (playing && !frame && active) frame = requestAnimationFrame(loop);
+  }
+
+  function loop() {
+    frame = 0;
+    if (!active) return;
+    draw();
+    if (playing && performance.now() - playing.startedAt >= playing.to - playing.from) finish();
+    else if (playing && !frame) frame = requestAnimationFrame(loop);
+  }
+
+  // Toca um projeto de from a to (ms); ao terminar chama onEnd. Interrompe o que estiver tocando.
+  function play(key, options = {}) {
+    const scene = timelines[key];
+    if (!scene) return;
+    const segments = options.segments || null;
+    const length = segments ? segments.reduce((sum, [start, end]) => sum + end - start, 0) : null;
+    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
+    playing = entry;
+    clearTimeout(playTimer);
+    playTimer = setTimeout(() => { if (playing === entry) finish(); }, entry.to - entry.from + 80);
+    draw();
+    if (!frame) frame = requestAnimationFrame(loop);
+  }
+
+  function mount(element) {
+    if (root) return;
+    root = element;
+    canvas = document.createElement('canvas');
+    canvas.width = 1920;
+    canvas.height = 1080;
+    canvas.className = 'model3-canvas';
+    root.appendChild(canvas);
+    ctx = canvas.getContext('2d');
+  }
+
+  function render(nextSnapshot, nextModule = {}) {
+    active = true;
+    snapshot = nextSnapshot;
+    module = nextModule;
+    root.hidden = false;
+    // Escudos já carregados antes de qualquer entrada ou gol precisar deles.
+    crestImage(snapshot.home.crest);
+    crestImage(snapshot.away.crest);
+    applyFont('text', module.textFont);
+    applyFont('number', module.numberFont);
+    applyFont('clock', module.clockFont);
+    root.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
+    // Entrou nos pênaltis com o placar fechado parado: toca a entrada do quadro; ao sair, volta ao placar na hora.
+    if (!playing && phase === 'closed' && (steady.key === 'penaltis') !== (closedSteady().key === 'penaltis')) {
+      if (visible && closedSteady().key === 'penaltis') playPenaltiesIn();
+      else steady = closedSteady();
+    }
+    trackPenaltyMarks();
+    if (!playing) draw();
+    settle();
+  }
+
+  const busy = () => Boolean(playing);
+
+  // Gols têm prioridade: com o placar aberto, fecha primeiro; depois volta a abrir se ainda pedido.
+  function settle() {
+    if (!visible || busy()) return;
+    if (goalQueue.length) {
+      if (phase === 'open') closeNow();
+      else if (phase === 'closed') startGoal();
+      return;
+    }
+    // Pênaltis: só o quadro de pênaltis (sem abrir o placar, sem cartão nem acréscimo).
+    if (snapshot.penaltyMode) {
+      if (phase === 'open') closeNow();
+      return;
+    }
+    if (phase === 'closed' && !wantOpen && stepExtras()) return;
+    if (wantOpen && phase === 'closed') openNow();
+    else if (!wantOpen && phase === 'open') closeNow();
+  }
+
+  // Um passo por vez até o placar mostrar o que o jogo pede, só com projetos do pacote:
+  // acréscimo chegando com cartão na tela → cartão sai, acréscimo entra, cartão volta (com o projeto "RC entrando").
+  function stepExtras() {
+    const want = { rc: Boolean(snapshot.home.redCards || snapshot.away.redCards), added: Number(snapshot.added) > 0 || Boolean(snapshot.stoppage && snapshot.stoppage.active) };
+    let key = null;
+    let next = null;
+    if (extras.added && (!want.added || (extras.rc && !want.rc))) { key = extras.rc ? 'acrescimoRcSaindo' : 'acrescimoSaindo'; next = { rc: false, added: false }; }
+    else if (extras.added && want.rc && !extras.rc) { key = 'acrescimoRcEntrando'; next = { rc: true, added: true }; }
+    else if (!extras.added && extras.rc && (!want.rc || want.added)) { key = 'rcSaindo'; next = { rc: false, added: false }; }
+    else if (!extras.added && !extras.rc && want.added) { key = 'acrescimoEntrando'; next = { rc: false, added: true }; }
+    else if (!extras.added && !extras.rc && want.rc) { key = 'rcEntrando'; next = { rc: true, added: false }; }
+    if (!key || !timelines[key]) return false;
+    play(key, { onEnd: () => { extras = next; steady = closedSteady(); settle(); } });
+    return true;
+  }
+
+  function startGoal() {
+    const item = goalQueue.shift();
+    const onEnd = () => { steady = closedSteady(); settle(); };
+    if (item.scorer) {
+      const key = item.side === 'away' ? 'golJogadorFora' : 'golJogadorCasa';
+      const scene = timelines[key];
+      if (!scene) { onEnd(); return; }
+      const score = snapshot[item.side].score;
+      play(key, { segments: SCORER_SEGMENTS(scene.duration), goal: { side: item.side, before: score, after: score }, scorer: item.scorer, onEnd });
+      return;
+    }
+    play(item.side === 'away' ? 'golFora' : 'golCasa', { goal: item, onEnd });
+  }
+
+  // Autor do gol: mesma fila e mesmas regras do gol; só com o placar exibido.
+  function playScorer(side, scorer) {
+    if (!visible || !['home', 'away'].includes(side)) return;
+    goalQueue.push({ side, scorer: { number: String(scorer && scorer.number || ''), name: String(scorer && scorer.name || ''), photo: scorer && scorer.photo || '' } });
+    settle();
+  }
+
+  // Gol do pacote: escudo e faixa na cor do time, GOOOOL com os ecos; o número troca dentro do bloco.
+  function playGoal(side, before, after) {
+    if (!visible || !['home', 'away'].includes(side)) return;
+    goalQueue.push({ side, before: Number(before) || 0, after: Number(after) || 0 });
+    settle();
+  }
+
+  function testGoal(side) {
+    if (!snapshot || !snapshot[side]) return;
+    playGoal(side, snapshot[side].score, snapshot[side].score);
+  }
+
+  function cancelGoals() {
+    goalQueue.length = 0;
+    if (playing && /^gol/.test(playing.key)) {
+      playing = null;
+      clearTimeout(playTimer);
+      steady = closedSteady();
+      draw();
+      settle();
+    }
+  }
+
+  function openNow() {
+    phase = 'opening';
+    play('aberto', { from: 0, to: OPEN_HOLD, onEnd: () => { phase = 'open'; steady = { key: 'aberto', ms: OPEN_HOLD }; settle(); } });
+  }
+
+  function closeNow(then) {
+    phase = 'closing';
+    play('aberto', { from: CLOSE_FROM, onEnd: () => { phase = 'closed'; steady = closedSteady(); if (then) then(); else settle(); } });
+  }
+
+  function playPenaltiesIn(reverse = false, onEnd) {
+    play('penaltis', { from: 0, to: PENALTY_IN_MS, entrance: true, reverse, onEnd: onEnd || (() => { steady = closedSteady(); settle(); }) });
+  }
+
+  // Entrada e saída tocam os projetos do pacote; depois fica o último quadro do placar fechado.
+  function show() {
+    if (visible) return;
+    visible = true;
+    phase = 'closed';
+    extras = { rc: false, added: false };
+    steady = { key: 'placar', ms: Infinity };
+    if (snapshot && snapshot.penaltyMode) return playPenaltiesIn();
+    play('entrando', {
+      onEnd: () => {
+        steady = { key: 'placar', ms: Infinity };
+        // "Entrar já aberto": abre o placar inteiro uma vez e fecha sozinho.
+        if (module.openOnEnter && !wantOpen) {
+          phase = 'closing';
+          play('aberto', { onEnd: () => { phase = 'closed'; steady = { key: 'placar', ms: Infinity }; settle(); } });
+          return;
+        }
+        settle();
+      }
+    });
+  }
+
+  function hide() {
+    if (!visible) return;
+    visible = false;
+    goalQueue.length = 0;
+    const leave = () => snapshot && snapshot.penaltyMode
+      ? playPenaltiesIn(true, () => draw())
+      : play('fechando', { onEnd: () => draw() });
+    if (phase === 'open') closeNow(leave);
+    else { phase = 'closed'; leave(); }
+  }
+
+  // Qualquer lado pedido em "Nome no placar" abre o placar inteiro, como no pacote.
+  function setOpen(open) {
+    wantOpen = Boolean(open);
+    settle();
+  }
+
+  function deactivate() {
+    if (!active) return;
+    active = false;
+    visible = false;
+    extras = { rc: false, added: false };
+    // Gol ou autor pedido antes de sair do modelo não toca quando a cena voltar.
+    goalQueue.length = 0;
+    phase = 'closed';
+    playing = null;
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    clearTimeout(playTimer);
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (root) root.hidden = true;
+  }
+
+  window.PlacarModel3 = {
+    mount, render, show, hide, deactivate, play, setOpen,
+    playGoal, testGoal, cancelGoals, playScorer,
+    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame) }),
+    // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
+    drawAt(key, ms, goal, scorer, entrance = null) {
+      if (!ctx || !snapshot || !timelines[key]) return false;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance));
+      return true;
+    },
+    canvas: () => canvas
+  };
+})();

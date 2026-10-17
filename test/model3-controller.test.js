@@ -1,0 +1,237 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const projectRoot = path.resolve(__dirname, '..');
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// Controlador do modelo 3 num ambiente simulado: canvas falso e projetos curtos (poucos ms).
+function loadController() {
+  const context2d = new Proxy({}, { get: (target, name) => name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) : name === 'measureText' ? () => ({ width: 10 }) : () => {} , set: () => true });
+  const scene = duration => ({ width: 1920, height: 1080, duration, layers: [] });
+  const window = {
+    PlacarModel3Timelines: {
+      placar: scene(5), entrando: scene(15), fechando: scene(10), aberto: scene(10020),
+      golCasa: scene(200), golFora: scene(200), golJogadorCasa: scene(5000), golJogadorFora: scene(5000),
+      rcEntrando: scene(30), rcSaindo: scene(30), acrescimoEntrando: scene(30), acrescimoSaindo: scene(30),
+      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30), penaltis: scene(30)
+    }
+  };
+  const document = {
+    createElement: () => ({ width: 0, height: 0, className: '', getContext: () => context2d }),
+    fonts: { add() {} }
+  };
+  const sandbox = { window, document, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/model3-render.js', 'public/js/overlay-model3.js']) {
+    vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  }
+  const model3 = window.PlacarModel3;
+  model3.mount({ appendChild() {}, style: {}, hidden: true });
+  const team = { abbr: 'CAS', name: 'CASA', crest: '', score: 1, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' } };
+  const base = { home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '1T', clock: '00:00', added: 0, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } };
+  model3.render(base, {});
+  // Atualiza o jogo como o overlay faz: cartões do visitante e acréscimo.
+  model3.update = ({ awayCards = 0, added = 0, stoppage = false, penaltyMode = false }) => model3.render({ ...base, away: { ...base.away, redCards: awayCards }, added, stoppage: { active: stoppage, elapsed: '00:00' }, penaltyMode }, {});
+  return model3;
+}
+
+test('gol durante a entrada espera e depois toca o projeto do lado', async () => {
+  const model3 = loadController();
+  model3.show();
+  model3.playGoal('away', 0, 1);
+  assert.equal(model3.debug().playing, 'entrando');
+  assert.equal(model3.debug().goals, 1);
+  await wait(60);
+  assert.equal(model3.debug().playing, 'golFora');
+  assert.equal(model3.debug().goals, 0);
+  await wait(260);
+  assert.equal(model3.debug().playing, null);
+  assert.equal(model3.debug().steady, 'placar');
+});
+
+test('dois gols seguidos tocam em sequência', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.playGoal('home', 0, 1);
+  model3.playGoal('home', 1, 2);
+  assert.equal(model3.debug().playing, 'golCasa');
+  assert.equal(model3.debug().goals, 1);
+  await wait(230);
+  assert.equal(model3.debug().playing, 'golCasa');
+  assert.equal(model3.debug().goals, 0);
+});
+
+test('cancelGoals limpa a fila e interrompe o gol', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.playGoal('home', 0, 1);
+  model3.playGoal('away', 0, 1);
+  model3.cancelGoals();
+  assert.equal(model3.debug().playing, null);
+  assert.equal(model3.debug().goals, 0);
+  assert.equal(model3.debug().steady, 'placar');
+});
+
+test('testar gol toca sem trocar o número e não toca com o placar retirado', async () => {
+  const model3 = loadController();
+  model3.testGoal('home');
+  assert.equal(model3.debug().goals, 0);
+  model3.show();
+  await wait(60);
+  model3.testGoal('home');
+  assert.equal(model3.debug().playing, 'golCasa');
+  assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().goal)), { side: 'home', before: 1, after: 1 });
+});
+
+test('autor do gol: ignorado com o placar retirado e tocado em trechos depois da entrada', async () => {
+  const model3 = loadController();
+  model3.playScorer('home', { number: '10', name: 'Arrascaeta', photo: '' });
+  assert.equal(model3.debug().goals, 0);
+  assert.equal(model3.debug().playing, null);
+  model3.show();
+  await wait(60);
+  model3.playScorer('home', { number: '10', name: 'Arrascaeta', photo: '' });
+  assert.equal(model3.debug().playing, 'golJogadorCasa');
+  assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().goal)), { side: 'home', before: 1, after: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().segments)), [[0, 1550], [3800, 5000]]);
+});
+
+test('autor do gol espera o gol que está tocando', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.playGoal('away', 0, 1);
+  model3.playScorer('away', { number: '9', name: 'Flaco', photo: '' });
+  assert.equal(model3.debug().playing, 'golFora');
+  assert.equal(model3.debug().goals, 1);
+  await wait(260);
+  assert.equal(model3.debug().playing, 'golJogadorFora');
+});
+
+// Registra a sequência de projetos tocados até tudo assentar.
+async function sequence(model3, total = 400) {
+  const seen = [];
+  for (let elapsed = 0; elapsed < total; elapsed += 5) {
+    const key = model3.debug().playing;
+    if (key && seen[seen.length - 1] !== key) seen.push(key);
+    await wait(5);
+  }
+  return seen;
+}
+
+test('cartão vermelho entra e sai com os projetos do pacote e fica no último quadro', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ awayCards: 1 });
+  assert.deepEqual(await sequence(model3, 120), ['rcEntrando']);
+  assert.equal(model3.debug().steady, 'rcEntrando');
+  model3.update({ awayCards: 2 });
+  assert.equal(model3.debug().playing, null);
+  model3.update({ awayCards: 0 });
+  assert.deepEqual(await sequence(model3, 120), ['rcSaindo']);
+  assert.equal(model3.debug().steady, 'placar');
+});
+
+test('acréscimo entra, troca de valor sem animar e sai', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ added: 4 });
+  assert.deepEqual(await sequence(model3, 120), ['acrescimoEntrando']);
+  assert.equal(model3.debug().steady, 'acrescimo');
+  model3.update({ added: 5 });
+  assert.equal(model3.debug().playing, null);
+  model3.update({ added: 0 });
+  assert.deepEqual(await sequence(model3, 120), ['acrescimoSaindo']);
+  assert.equal(model3.debug().steady, 'placar');
+});
+
+test('acréscimo com cartão: o cartão sai, o acréscimo entra e o cartão volta; na saída, o inverso', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ awayCards: 1 });
+  await sequence(model3, 100);
+  model3.update({ awayCards: 1, added: 3 });
+  assert.deepEqual(await sequence(model3, 250), ['rcSaindo', 'acrescimoEntrando', 'acrescimoRcEntrando']);
+  assert.equal(model3.debug().steady, 'acrescimoRcEntrando');
+  model3.update({ awayCards: 1, added: 0 });
+  assert.deepEqual(await sequence(model3, 200), ['acrescimoRcSaindo', 'rcEntrando']);
+  assert.equal(model3.debug().steady, 'rcEntrando');
+});
+
+test('cartão com acréscimo na tela usa o projeto próprio; tirar o cartão refaz o acréscimo', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ added: 2 });
+  await sequence(model3, 100);
+  model3.update({ added: 2, awayCards: 1 });
+  assert.deepEqual(await sequence(model3, 120), ['acrescimoRcEntrando']);
+  model3.update({ added: 2, awayCards: 0 });
+  assert.deepEqual(await sequence(model3, 200), ['acrescimoRcSaindo', 'acrescimoEntrando']);
+  assert.equal(model3.debug().steady, 'acrescimo');
+});
+
+test('cartão pedido com o placar retirado não toca; entra depois da entrada', async () => {
+  const model3 = loadController();
+  model3.update({ awayCards: 1 });
+  assert.equal(model3.debug().playing, null);
+  model3.show();
+  assert.deepEqual(await sequence(model3, 150), ['entrando', 'rcEntrando']);
+});
+
+test('caixa do acréscimo entra no fim do tempo mesmo sem minutos anunciados e sai no intervalo', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ stoppage: true });
+  assert.deepEqual(await sequence(model3, 120), ['acrescimoEntrando']);
+  model3.update({ stoppage: true, added: 3 });
+  assert.equal(model3.debug().playing, null);
+  model3.update({});
+  assert.deepEqual(await sequence(model3, 120), ['acrescimoSaindo']);
+});
+
+test('pênaltis: o placar parado vira o quadro de pênaltis (com entrada), sem cartão nem acréscimo, e volta depois', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ penaltyMode: true, awayCards: 1 });
+  assert.equal(model3.debug().playing, 'penaltis');
+  assert.deepEqual(await sequence(model3, 1100), ['penaltis']);
+  assert.equal(model3.debug().steady, 'penaltis');
+  model3.setOpen(true);
+  assert.equal(model3.debug().playing, null);
+  model3.setOpen(false);
+  model3.update({ penaltyMode: false });
+  assert.equal(model3.debug().steady, 'placar');
+});
+
+test('sair do modelo 3 descarta gols na fila; ao voltar não toca gol antigo', async () => {
+  const model3 = loadController();
+  model3.show();
+  model3.playGoal('home', 0, 1);
+  assert.equal(model3.debug().goals, 1);
+  model3.deactivate();
+  assert.equal(model3.debug().goals, 0);
+});
+
+test('exibir o placar já nos pênaltis toca a entrada do quadro de pênaltis, não a do placar', async () => {
+  const model3 = loadController();
+  model3.update({ penaltyMode: true });
+  model3.show();
+  assert.equal(model3.debug().playing, 'penaltis');
+  await sequence(model3, 1100);
+  assert.equal(model3.debug().steady, 'penaltis');
+  model3.hide();
+  assert.equal(model3.debug().playing, 'penaltis');
+});

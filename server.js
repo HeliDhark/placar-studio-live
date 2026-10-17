@@ -13,6 +13,8 @@ const root = __dirname;
 const publicRoot = path.join(root, 'public');
 const dataRoot = process.env.PLACAR_DATA_ROOT ? path.resolve(process.env.PLACAR_DATA_ROOT) : path.join(root, 'data');
 const statePath = path.join(dataRoot, 'state.json');
+const fontsRoot = path.join(dataRoot, 'fonts');
+const fontTypes = { '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2' };
 const defaultStatePath = path.join(root, 'data', 'default-state.json');
 const pidPath = path.join(dataRoot, 'server.pid');
 const port = Math.max(1, Math.min(65535, Number(process.env.PORT) || 4567));
@@ -45,6 +47,7 @@ const mime = {
 };
 
 fs.mkdirSync(dataRoot, { recursive: true });
+fs.mkdirSync(fontsRoot, { recursive: true });
 if (!fs.existsSync(statePath)) fs.copyFileSync(defaultStatePath, statePath);
 
 function readJson(file) {
@@ -345,10 +348,29 @@ function defaultVisualModule(template = 'standard', source = {}) {
     fontFamily: 'Anton', fontSharpness: 'smooth', competitionFontSize: 40,
     teamFontSize: 174, scoreFontSize: 174, clockFontSize: 86
   };
+  if (template === 'tv') {
+    // Modelo 3 (TV): x/y deslocam o gráfico inteiro; a escala parte do canto do placar.
+    const value = deepMerge({ ...appearance, enabled: true, template, gameId: 'game_1', x: 0, y: 0, scale: 1, openOnEnter: false, textFont: '', numberFont: '', clockFont: '' }, clone(source || {}));
+    const finite = (number, fallback) => Number.isFinite(Number(number)) ? Number(number) : fallback;
+    value.x = finite(value.x, 0);
+    value.y = finite(value.y, 0);
+    value.scale = Math.min(4, Math.max(.1, finite(value.scale, 1)));
+    value.openOnEnter = value.openOnEnter === true;
+    value.textFont = safeFontName(value.textFont);
+    value.numberFont = safeFontName(value.numberFont);
+    value.clockFont = safeFontName(value.clockFont);
+    return value;
+  }
   const defaults = template === 'simplified'
     ? { ...appearance, enabled: true, template, gameId: 'game_1', x: 1072, y: 183, scale: 1, width: 1040, penaltyX: 960, penaltyY: 262, penaltyScale: 1 }
     : { ...appearance, enabled: true, template, gameId: 'game_1', x: 960, y: 36, scale: .55, width: 1460, penaltyX: 960, penaltyY: 262, penaltyScale: 1 };
   return deepMerge(defaults, clone(source || {}));
+}
+
+// Só nomes-base de arquivos de fonte; qualquer caminho vira ''.
+function safeFontName(value) {
+  const name = String(value || '');
+  return /^[^\\/:*?"<>|]{1,120}$/.test(name) && !name.includes('..') && fontTypes[path.extname(name).toLowerCase()] ? name : '';
 }
 
 function defaultLineupModule(source = {}) {
@@ -563,8 +585,9 @@ function migrateState(value) {
     name = name.replace(/^Visual (\d+)$/, 'Cena $1');
     const modules = safeObject(visual.modules) ? visual.modules : {};
     const scoreboard = safeObject(modules.scoreboard) ? modules.scoreboard : {};
-    const template = scoreboard.template === 'simplified' ? 'simplified' : 'standard';
+    const template = ['simplified', 'tv'].includes(scoreboard.template) ? scoreboard.template : 'standard';
     const normalizedScoreboard = defaultVisualModule(template, scoreboard);
+    normalizedScoreboard.template = template;
     if (!normalizedGames.some(game => game.id === normalizedScoreboard.gameId)) normalizedScoreboard.gameId = normalizedGames[0].id;
     const normalizedLineup = defaultLineupModule(safeObject(modules.lineup) ? modules.lineup : {});
     normalizedLineup.enabled = normalizedLineup.enabled === true;
@@ -595,6 +618,15 @@ function migrateState(value) {
     id: Math.max(0, Math.floor(Number(reveal.id) || 0)),
     sides: ['home', 'away'].filter(side => Array.isArray(reveal.sides) && reveal.sides.includes(side)),
     locked: reveal.locked === true
+  };
+  // Autor do gol (Modelo 3): pedido do painel com o lado e o jogador; a foto o overlay busca na escalação/Banco.
+  const scorer = safeObject(value.visual.scorerShow) ? value.visual.scorerShow : {};
+  value.visual.scorerShow = {
+    id: Math.max(0, Math.floor(Number(scorer.id) || 0)),
+    side: scorer.side === 'away' ? 'away' : 'home',
+    catalogPlayerId: cleanId(scorer.catalogPlayerId),
+    number: cleanText(scorer.number, 4),
+    name: cleanText(scorer.name, 80)
   };
   const revealSeconds = Number(value.visual.nameRevealSeconds);
   value.visual.nameRevealSeconds = Number.isFinite(revealSeconds) ? Math.min(30, Math.max(2, Math.round(revealSeconds))) : 6;
@@ -1491,6 +1523,18 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/api/state') return sendJson(res, 200, state);
+    if (req.method === 'GET' && url.pathname === '/api/fonts') {
+      const fonts = fs.readdirSync(fontsRoot).filter(name => safeFontName(name) && fs.statSync(path.join(fontsRoot, name)).isFile()).sort((a, b) => a.localeCompare(b));
+      return sendJson(res, 200, { fonts });
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/user-fonts/')) {
+      let name = '';
+      try { name = decodeURIComponent(url.pathname.slice('/user-fonts/'.length)); } catch { name = ''; }
+      const file = safeFontName(name) ? path.join(fontsRoot, name) : '';
+      if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, 'Fonte não encontrada.');
+      res.writeHead(200, { 'Content-Type': fontTypes[path.extname(name).toLowerCase()], 'Cache-Control': 'no-store, max-age=0' });
+      return res.end(fs.readFileSync(file));
+    }
 
     if (req.method === 'POST' && url.pathname === '/api/patch') {
       const patch = JSON.parse(await readBody(req, 120 * 1024 * 1024) || '{}');
@@ -1643,7 +1687,7 @@ server.listen(port, '0.0.0.0', () => {
   const control = `http://127.0.0.1:${port}/control.html`;
   startDiscovery();
   syncWindowsFeederProcess();
-  console.log(`Placar Studio Live 1.0.28\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
+  console.log(`Placar Studio Live 1.0.29\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
   if (process.env.NO_OPEN !== '1') {
     const command = process.platform === 'win32' ? `start "" "${control}"` : process.platform === 'darwin' ? `open "${control}"` : `xdg-open "${control}"`;
     exec(command, () => {});

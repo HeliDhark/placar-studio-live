@@ -2026,3 +2026,84 @@ test('nome no placar: pedido e duração são guardados e limpos', async () => {
   assert.deepEqual(state.visual.nameReveal, { id: 124, sides: ['home', 'away'], locked: true });
   assert.equal(state.visual.nameRevealSeconds, 4);
 });
+
+test('modelo tv nas cenas: aceito e normalizado', async () => {
+  const initial = await json('/api/state');
+  const items = initial.visuals.items.map(item => JSON.parse(JSON.stringify(item)));
+  Object.assign(items[0].modules.scoreboard, { template: 'tv', openOnEnter: 'sim', scale: 9, x: 'abc', textFont: '../segredo.ttf', numberFont: 'Numeros.otf' });
+  items[1].modules.scoreboard.template = 'xyz';
+  const state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+  const tv = state.visuals.items[0].modules.scoreboard;
+  assert.equal(tv.template, 'tv');
+  assert.equal(tv.openOnEnter, false);
+  assert.equal(tv.scale, 4);
+  assert.equal(tv.x, 0);
+  assert.equal(tv.textFont, '');
+  assert.equal(tv.numberFont, 'Numeros.otf');
+  assert.equal(state.visuals.items[1].modules.scoreboard.template, 'standard');
+  items[0].modules.scoreboard.template = 'standard';
+  items[1].modules.scoreboard.template = 'simplified';
+  await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+});
+
+test('fontes do usuário: lista só fontes e entrega sem sair da pasta', async () => {
+  const fonts = path.join(dataRoot, 'fonts');
+  assert.ok(fs.existsSync(fonts));
+  fs.writeFileSync(path.join(fonts, 'Teste.ttf'), 'fonte');
+  fs.writeFileSync(path.join(fonts, 'nota.txt'), 'texto');
+  const list = await json('/api/fonts');
+  assert.deepEqual(list.fonts, ['Teste.ttf']);
+  const ok = await fetch(`${origin}/user-fonts/Teste.ttf`);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('content-type'), 'font/ttf');
+  assert.equal(await ok.text(), 'fonte');
+  for (const bad of ['nota.txt', '..%2Fstate.json', '%2e%2e%2fstate.json', 'Nada.ttf']) {
+    assert.equal((await fetch(`${origin}/user-fonts/${bad}`)).status, 404, bad);
+  }
+});
+
+test('painel oferece o Modelo 3 (TV) com suas opções', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /<option value="tv">Modelo 3 \(TV\)<\/option>/);
+  for (const id of ['visualTvOptions', 'visualTvOpenOnEnter', 'visualTvTextFont', 'visualTvNumberFont']) assert.match(control, new RegExp(`id="${id}"`));
+});
+
+test('autor do gol: pedido guardado e limpo', async () => {
+  let state = await json('/api/state');
+  assert.deepEqual(state.visual.scorerShow, { id: 0, side: 'home', catalogPlayerId: '', number: '', name: '' });
+  state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 5, side: 'meio', catalogPlayerId: '../x', number: '10123', name: 'A'.repeat(200) } } }) });
+  const show = state.visual.scorerShow;
+  assert.equal(show.id, 5);
+  assert.equal(show.side, 'home');
+  assert.ok(show.number.length <= 4);
+  assert.ok(show.name.length <= 80);
+  assert.match(show.catalogPlayerId, /^[a-z0-9_-]*$/);
+  state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta' } } }) });
+  assert.deepEqual(state.visual.scorerShow, { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta' });
+});
+
+test('painel ao vivo tem a linha do autor do gol', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="scorerRow"/, /id="scorerPlayer"/, /id="scorerShow"/, /data-scorer-side="home"/, /data-scorer-side="away"/]) assert.match(control, pattern);
+});
+
+test('modelo 3 tem fonte do cronômetro separada', async () => {
+  const initial = await json('/api/state');
+  const items = initial.visuals.items.map(item => JSON.parse(JSON.stringify(item)));
+  Object.assign(items[0].modules.scoreboard, { template: 'tv', clockFont: 'Relogio.ttf' });
+  let state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+  assert.equal(state.visuals.items[0].modules.scoreboard.clockFont, 'Relogio.ttf');
+  items[0].modules.scoreboard.clockFont = '../x.ttf';
+  state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+  assert.equal(state.visuals.items[0].modules.scoreboard.clockFont, '');
+  items[0].modules.scoreboard.template = 'standard';
+  await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /id="visualTvClockFont"/);
+});
+
+test('painel oferece a faixinha manual (uniforme) em cada time', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/data-strip-color="home" data-strip-index="2"/, /data-strip-third="away"/]) assert.match(control, pattern);
+  assert.doesNotMatch(control, /catalogTeamTertiary/);
+});

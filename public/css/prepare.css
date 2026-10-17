@@ -41,3 +41,5 @@ nav.prepare-steps{display:flex;flex-direction:row;gap:6px;flex-wrap:wrap;padding
   .prepare-step{padding:0 8px}
   .form-grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.strip-pick{display:flex;align-items:center;gap:6px}.strip-pick input[type=color]{width:40px}.strip-pick input[type=checkbox]{width:18px;height:18px}.strip-pick input:disabled{opacity:.35}

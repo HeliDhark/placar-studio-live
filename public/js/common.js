@@ -183,9 +183,150 @@
     return endsAt > now ? { memory: next, sides, endsAt } : { memory: next, sides: [], endsAt: 0 };
   }
 
+  // Modelo 3 (TV): rótulos curtos, cores derivadas do time e o "retrato" do jogo que o overlay desenha.
+  const model3Periods = {
+    FIRST_HALF: '1T', SECOND_HALF: '2T', HALF_TIME: 'INT', EXTRA_FIRST: '1P', EXTRA_INTERVAL: 'INT', EXTRA_SECOND: '2P',
+    PENALTY_WAIT: 'PEN', PENALTIES: 'PEN', FINISHED: 'FIM'
+  };
+  function model3PeriodLabel(period) {
+    return model3Periods[period] || 'PRÉ';
+  }
+
+  function mixHex(hex, target, amount) {
+    const channel = index => parseInt(hex.slice(index, index + 2), 16);
+    return '#' + [1, 3, 5].map(index => Math.round(channel(index) + (target - channel(index)) * amount).toString(16).padStart(2, '0')).join('');
+  }
+
+  // Pênaltis: série normal com 5 marcadores; nas alternadas (rodada 2 em diante) as marcas vão aparecendo conforme
+  // as cobranças — dupla empatada abre mais uma (vazia), até 5 por rodada; dupla que decidiu continua na tela.
+  function penaltyMarks(sudden, round, marks) {
+    if (!sudden) return { slots: 5, home: marks(round.home), away: marks(round.away) };
+    const home = round.home || [];
+    const away = round.away || [];
+    const filled = index => home[index] != null || away[index] != null;
+    let last = -1;
+    for (let index = 0; index < Math.max(home.length, away.length); index += 1) if (filled(index)) last = index;
+    let pair = Math.max(0, last);
+    if (last >= 0 && home[last] != null && away[last] != null && home[last] === away[last]) pair = last + 1;
+    return { slots: Math.min(5, pair + 1), home: marks(home), away: marks(away) };
+  }
+
+  // Acréscimo como na transmissão: no fim do tempo regulamentar o relógio para (45:00, ou 90:00 no modo contínuo)
+  // e o tempo corrido do acréscimo vai para a caixa verde.
+  function model3Clock(match, now) {
+    const clock = match.clock || {};
+    const normal = { clock: formatClock(displayClockSeconds(match.period, clock, now), clock), stoppage: { active: false, elapsed: '00:00' } };
+    if (!isTimedPeriod(match.period) || clock.mode === 'countdown') return normal;
+    const offsets = { FIRST_HALF: 0, SECOND_HALF: 45 * 60, EXTRA_FIRST: 90 * 60, EXTRA_SECOND: 105 * 60 };
+    const length = /^EXTRA/.test(match.period) ? 15 * 60 : 45 * 60;
+    const total = clockSeconds(clock, now);
+    const offset = offsets[match.period];
+    // Relógio reiniciado no zero no começo do tempo: conta a partir daí.
+    const inPeriod = total >= offset ? total - offset : total;
+    if (inPeriod < length) return normal;
+    const frozen = { ...clock, seconds: total - (inPeriod - length), running: false };
+    return {
+      clock: formatClock(displayClockSeconds(match.period, frozen, now), clock),
+      stoppage: { active: true, elapsed: formatClock(inPeriod - length) }
+    };
+  }
+
+  // Degradê do bloco medido na transmissão de 2026 (vermelho 255,55,52 por fora → 135,0,3 por dentro).
+  function model3TeamColors(primary, side) {
+    const base = /^#[0-9a-f]{6}$/i.test(primary || '') ? primary.toLowerCase() : side === 'away' ? '#1769d2' : '#e33b2f';
+    return { light: mixHex(base, 255, .12), dark: mixHex(base, 0, .47), strip: mixHex(base, 255, .45), shine: mixHex(base, 255, .55) };
+  }
+
+  const validHex = value => /^#[0-9a-f]{6}$/i.test(value || '') ? String(value).toLowerCase() : '';
+
+  function model3Snapshot(game, now = Date.now()) {
+    const match = game && game.match || {};
+    const teams = game && game.teams || {};
+    const penalties = game && game.penalties || {};
+    const rounds = Array.isArray(penalties.rounds) && penalties.rounds.length ? penalties.rounds : [{ id: 'round_1', home: [], away: [] }];
+    const active = rounds.find(round => round.id === penalties.activeRoundId) || rounds[0];
+    const marks = kicks => Array.from({ length: 5 }, (_, index) => {
+      const value = (kicks || [])[index];
+      return value === true ? 'hit' : value === false ? 'miss' : null;
+    });
+    const total = side => rounds.reduce((sum, round) => sum + (round[side] || []).filter(value => value === true).length, 0);
+    const team = side => {
+      const value = teams[side] || {};
+      const abbr = value.abbr || (side === 'home' ? 'CAS' : 'FOR');
+      return {
+        abbr,
+        name: String(value.name || '').trim().toLocaleUpperCase('pt-BR') || abbr,
+        crest: value.crest || '',
+        score: Number(side === 'home' ? match.scoreHome : match.scoreAway) || 0,
+        redCards: Math.max(0, Number(value.redCards) || 0),
+        colors: model3TeamColors(value.primary, side),
+        // Cores do time; a faixinha (strip) é manual por jogo porque muda com o uniforme.
+        primary: validHex(value.primary) || (side === 'away' ? '#1769d2' : '#e33b2f'),
+        secondary: validHex(value.secondary) || (side === 'away' ? '#ffffff' : '#111111'),
+        strip: (() => {
+          const manual = (Array.isArray(value.stripColors) ? value.stripColors : []).map(validHex).filter(Boolean).slice(0, 3);
+          return manual.length >= 2 ? manual : [validHex(value.primary) || (side === 'away' ? '#1769d2' : '#e33b2f'), validHex(value.secondary) || (side === 'away' ? '#ffffff' : '#111111')];
+        })()
+      };
+    };
+    return {
+      home: team('home'),
+      away: team('away'),
+      period: model3PeriodLabel(match.period),
+      ...model3Clock(match, now),
+      added: isTimedPeriod(match.period) ? Math.max(0, Number(match.additionalTime) || 0) : 0,
+      competition: String(match.competition || '').trim().toLocaleUpperCase('pt-BR'),
+      penaltyMode: match.period === 'PENALTIES',
+      penalties: { ...penaltyMarks(rounds.indexOf(active) > 0, active, marks), homeTotal: total('home'), awayTotal: total('away') }
+    };
+  }
+
+  // Autor do gol: jogadores da escalação do lado e, se o time veio do Banco, o resto do elenco dele.
+  function bankRoster(catalog, teamId) {
+    if (!teamId || !catalog) return [];
+    const team = (catalog.teams || []).find(item => item.id === teamId) || {};
+    const listed = new Set(team.playerIds || []);
+    return (catalog.players || []).filter(player => listed.has(player.id) || (player.memberships || []).some(link => link.teamId === teamId));
+  }
+
+  function scorerOptions(game, catalog, side) {
+    const lineup = game && game.lineups && game.lineups[side] || {};
+    const fromList = list => (lineup[list] || [])
+      .map((player, index) => ({ key: `l:${list}:${index}`, catalogPlayerId: player.catalogPlayerId || '', number: String(player.number || ''), name: String(player.name || '').trim() }))
+      .filter(option => option.name);
+    const starters = fromList('starters');
+    const bench = fromList('bench');
+    const used = new Set([...starters, ...bench].map(option => option.catalogPlayerId).filter(Boolean));
+    const teamId = game && game.teams && game.teams[side] && game.teams[side].catalogTeamId;
+    const roster = bankRoster(catalog, teamId)
+      .filter(player => !used.has(player.id) && String(player.name || '').trim())
+      .map(player => {
+        const link = (player.memberships || []).find(item => item.teamId === teamId) || {};
+        return { key: `c:${player.id}`, catalogPlayerId: player.id, number: String(link.number || ''), name: String(player.name).trim() };
+      });
+    return { starters, bench, roster };
+  }
+
+  function scorerPhoto(game, catalog, side, request) {
+    const value = request || {};
+    const lineup = game && game.lineups && game.lineups[side] || {};
+    const same = player => value.catalogPlayerId
+      ? player.catalogPlayerId === value.catalogPlayerId
+      : String(player.number || '') === String(value.number || '') && String(player.name || '').trim() === String(value.name || '').trim();
+    const listed = [...(lineup.starters || []), ...(lineup.bench || [])].find(player => same(player) && player.photo);
+    if (listed) return listed.photo;
+    if (!value.catalogPlayerId || !catalog) return '';
+    const player = (catalog.players || []).find(item => item.id === value.catalogPlayerId);
+    if (!player) return '';
+    const teamId = game && game.teams && game.teams[side] && game.teams[side].catalogTeamId;
+    const link = (player.memberships || []).find(item => item.teamId === teamId);
+    return link && link.photo || player.photo || '';
+  }
+
   window.Placar = {
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
-    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate
+    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,
+    model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto
   };
 })();

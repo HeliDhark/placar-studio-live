@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate } = window.Placar;
+  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate, model3Snapshot, scorerPhoto } = window.Placar;
   const $ = selector => document.querySelector(selector);
   const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
   const measureContext = document.createElement('canvas').getContext('2d');
@@ -27,6 +27,7 @@
   let goalPlaying = false;
   let goalTimer = 0;
   let lastGoalTestId = null;
+  let lastScorerId = null;
   // Nome no placar: a sigla sai por cima e o nome entra por baixo (e o contrário na volta).
   const NAME_OUT_MS = 240;
   const NAME_IN_MS = 420;
@@ -616,6 +617,24 @@
     updateBarExtra(target, closing);
   }
 
+  // Modelo 3 (TV): o placar padrão fica escondido e o overlay-model3.js desenha o pacote.
+  let model3RevealMemory = null;
+  let model3RevealTimer = 0;
+  function renderModel3(game, module, shouldShow) {
+    const model3 = window.PlacarModel3;
+    if (!model3) return;
+    model3.mount($('#model3Root'));
+    model3.render(model3Snapshot(game), module);
+    if (shouldShow) model3.show();
+    else model3.hide();
+    const visual = state.visual || {};
+    const step = nameRevealStep(model3RevealMemory, visual.nameReveal, Date.now(), visual.nameRevealSeconds);
+    model3RevealMemory = step.memory;
+    clearTimeout(model3RevealTimer);
+    if (step.endsAt) model3RevealTimer = setTimeout(renderScoreboard, step.endsAt - Date.now() + 30);
+    model3.setOpen(step.sides.length > 0);
+  }
+
   function renderScoreboard() {
     if (!state) return;
     const { visual: selectedVisual, module: scoreboardModule, game } = selectedOutput();
@@ -627,6 +646,39 @@
     const { match, teams, penalties } = game;
     const visual = state.visual;
     const simplified = scoreboardModule.template === 'simplified';
+    if (scoreboardModule.template === 'tv') {
+      setStageVisible(stage, false, false);
+      const shown = Boolean(visual.scoreboardVisible) && scoreboardModule.enabled !== false;
+      // Mesma referência de placar do modelo padrão: gol só com o placar exibido; correção para menos cancela.
+      const scoreSnapshot = { gameId: game.id, home: Number(match.scoreHome) || 0, away: Number(match.scoreAway) || 0, period: match.period };
+      const previous = lastScoreSnapshot;
+      const goals = shown ? goalEvents(previous, scoreSnapshot) : [];
+      const corrected = previous && previous.gameId === scoreSnapshot.gameId && (scoreSnapshot.home < previous.home || scoreSnapshot.away < previous.away);
+      lastScoreSnapshot = scoreSnapshot;
+      lastScoreToken = `${match.scoreHome}:${match.scoreAway}`;
+      renderModel3(game, scoreboardModule, shown);
+      const model3 = window.PlacarModel3;
+      if (model3) {
+        if (corrected) model3.cancelGoals();
+        goals.forEach(side => model3.playGoal(side, previous[side], scoreSnapshot[side]));
+        const goalTest = scoreboardModule.goalTest || {};
+        if (lastGoalTestId === null) lastGoalTestId = goalTest.id || 0;
+        else if (goalTest.id && goalTest.id !== lastGoalTestId) {
+          lastGoalTestId = goalTest.id;
+          if (['home', 'away'].includes(goalTest.side)) model3.testGoal(goalTest.side);
+        }
+        // Autor do gol: pedido novo do painel toca a faixa do jogador (o primeiro lido só marca a referência).
+        const scorerShow = visual.scorerShow || {};
+        if (lastScorerId === null) lastScorerId = scorerShow.id || 0;
+        else if (scorerShow.id && scorerShow.id !== lastScorerId) {
+          lastScorerId = scorerShow.id;
+          const side = scorerShow.side === 'away' ? 'away' : 'home';
+          model3.playScorer(side, { number: scorerShow.number, name: scorerShow.name, photo: scorerPhoto(game, state.catalog, side, scorerShow) });
+        }
+      }
+      return;
+    }
+    if (window.PlacarModel3) window.PlacarModel3.deactivate();
     const fontSharpness = ['normal', 'smooth', 'strong'].includes(visual.fontSharpness) ? visual.fontSharpness : 'smooth';
     document.documentElement.dataset.fontSharpness = fontSharpness;
     const root = document.documentElement.style;
@@ -1086,8 +1138,9 @@
         renderScoreboard();
         renderLineupModule();
       } else {
-        const game = currentGame();
+        const { game, module } = selectedOutput();
         if (game) renderClock(game.match);
+        if (game && module.template === 'tv' && window.PlacarModel3) window.PlacarModel3.render(model3Snapshot(game), module);
         if (pendingTextFit) fitScoreText(state.visual);
       }
     } catch {}

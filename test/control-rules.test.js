@@ -87,3 +87,9 @@ test('clockAdjustPatch para o relógio sem ficar negativo', () => {
 test('normalizeName ignora acentos, caixa e espaços extras', () => {
   assert.equal(rules.normalizeName('  São   Paulo '), 'sao paulo');
 });
+
+test('trocar de período zera o acréscimo; ficar no mesmo período mantém', () => {
+  const rules = loadRules();
+  assert.deepEqual({ ...rules.periodStepPatch({ period: 'FIRST_HALF', additionalTime: 3 }, 1) }, { period: 'HALF_TIME', additionalTime: 0 });
+  assert.deepEqual({ ...rules.periodStepPatch({ period: 'PRE_GAME', additionalTime: 2 }, -1) }, { period: 'PRE_GAME' });
+});
