@@ -44,6 +44,11 @@
   // (a camada já tem opacidade 0,80 e 0,90 no pacote; aqui vai o que falta).
   const CLOCK_PERIOD_BOX = '#b23c3c3c';
   const CLOCK_TIME_BOX = '#a4000000';
+  // Caixas da linha do relógio e o quanto encurtam (40 px na transmissão; 43 no pacote).
+  const CLOCK_ROW_COLORS = ['#ff4c4c4c', '#ff161616', '#ffffffff', '#ffd5ff91'];
+  const CLOCK_ROW_Y = [40, 80];
+  const CLOCK_TRIM_TOP = 1;
+  const CLOCK_TRIM_BOTTOM = 2;
   const fonts = { text: FALLBACK_FONT, number: FALLBACK_FONT, clock: CLOCK_FALLBACK_FONT };
   const fontFiles = { text: '', number: '', clock: '' };
   let fontSerial = 0;
@@ -260,6 +265,18 @@
         }
         // Faixa do autor: as letras do GOOOOL ficam de fora.
         return Boolean(scorer) && layer.label === 'Grupo 1 Copy 2';
+      },
+      // Linha do relógio (período, tempo, "+N" e tempo corrido): caixas de 40 px como na transmissão de 2026
+      // (o pacote tem 43): 1 px a menos em cima e 2 embaixo.
+      extentY(layer, context) {
+        if (key === 'penaltis' || !CLOCK_ROW_COLORS.includes(String(layer.fill && layer.fill.color || '').toLowerCase())) return null;
+        const m = context.getTransform();
+        const d = m.d || 1;
+        const h = (layer.size || [100, 100])[1];
+        const top = m.f - Math.abs(d) * h;
+        const bottom = m.f + Math.abs(d) * h;
+        if (m.f < CLOCK_ROW_Y[0] || m.f > CLOCK_ROW_Y[1] || bottom - top < 41) return null;
+        return [(top + CLOCK_TRIM_TOP - m.f) / d, (bottom - CLOCK_TRIM_BOTTOM - m.f) / d];
       },
       // Alternadas: a caixa escura de cada linha vira um quadrado em volta da única marca (como na transmissão).
       extent(layer, context) {

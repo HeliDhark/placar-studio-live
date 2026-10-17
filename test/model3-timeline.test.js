@@ -405,3 +405,12 @@ test('ligação pode encurtar um retângulo pela direita (caixa dos pênaltis al
   drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [box] }, 50, { extent: () => [-100, -40] });
   assert.deepEqual(rects, [[-100, -20, 60, 40]]);
 });
+
+test('ligação pode mudar a extensão vertical de um retângulo (caixa do relógio mais baixa)', () => {
+  const { drawScene } = loadRender();
+  const rects = [];
+  const ctx = new Proxy({}, { get: (target, name) => name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) : name === 'rect' ? (...args) => rects.push(args) : () => {}, set: () => true });
+  const box = { kind: 'shape', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [50, 22], fill: { type: 'color', color: '#ff161616' }, tracks: {} };
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [box] }, 50, { extentY: () => [-21, 19] });
+  assert.deepEqual(rects, [[-50, -21, 100, 40]]);
+});

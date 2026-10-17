@@ -89,7 +89,8 @@
     if (layer.shape === 'circle') return ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
     // A ligação pode pedir outra extensão horizontal (x local da esquerda e da direita).
     const [left, right] = (bind.extent && bind.extent(layer, ctx)) || [-w, w];
-    ctx.rect(left, -h, right - left, 2 * h);
+    const [top, bottom] = (bind.extentY && bind.extentY(layer, ctx)) || [-h, h];
+    ctx.rect(left, top, right - left, bottom - top);
   }
 
   function strokeShape(ctx, layer) {
