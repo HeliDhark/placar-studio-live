@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.32
+PLACAR STUDIO LIVE 1.0.33
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -206,6 +206,14 @@ cores dos times.
   2º amarelo também somam 1 ao cartão vermelho do time. Com o placar retirado,
   aberto ou na escalação, o GC não toca (o cartão vermelho é somado assim
   mesmo). Cartão pedido durante um gol toca depois dele.
+- Substituição: no Ao vivo, na linha Substituição, escolha Casa ou Visitante
+  e monte até 5 pares (Sai = titulares; Entra = reservas e elenco do Banco;
+  "+ par" acrescenta). Mostrar toca o GC do pacote para cada par, um depois do
+  outro, por cima do placar (relógio visível), e já troca na escalação do
+  jogo: quem entra fica com a vaga e a posição de quem saiu. "Desfazer
+  última" volta a última leva. Com o placar retirado o GC não toca, mas a
+  escalação muda. Atenção: se o lado estiver lendo a escalação do Flashscore,
+  a próxima leitura pode reescrever a escalação.
 
 
 ALIMENTAÇÃO PELO FLASHSCORE (OPCIONAL)
