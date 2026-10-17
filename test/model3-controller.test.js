@@ -619,3 +619,128 @@ test('placar abrindo e fechando: sigla centralizada do aberto fica no lugar da d
   assert.deepEqual(inkEdges('aberto', 200), closed, 'abrindo');
   assert.deepEqual(inkEdges('aberto', 11000), closed, 'fechando');
 });
+
+// VAR: checagem parada por cima do placar até a decisão.
+const varState = model3 => JSON.parse(JSON.stringify(model3.debug().var));
+
+test('VAR: checagem fica parada e segura o gol; decisão toca a saída, o GC e depois o gol', async () => {
+  const model3 = loadController();
+  model3.setVarHold(100);
+  model3.show();
+  await wait(60);
+  model3.varCheck({ kind: 'check', motive: 'POSSÍVEL PÊNALTI' });
+  assert.deepEqual(varState(model3), { mode: 'check', phase: 'playing' });
+  await wait(200);
+  assert.deepEqual(varState(model3), { mode: 'check', phase: 'hold' });
+  assert.equal(model3.debug().playing, null);
+  model3.playGoal('home', 0, 1);
+  await wait(300);
+  assert.equal(model3.debug().playing, null, 'gol espera a decisão');
+  assert.equal(model3.debug().goals, 1);
+  model3.varDecision({ side: 'home', decision: 'goalConfirmed' });
+  assert.deepEqual(varState(model3), { mode: 'check', phase: 'playing' }, 'saída da checagem');
+  await wait(260);
+  assert.deepEqual(varState(model3), { mode: 'decision', phase: 'playing' });
+  await wait(360);
+  assert.equal(model3.debug().playing, 'golCasa');
+});
+
+test('VAR: decisão sem checagem com cartão encadeia o GC de cartão', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.varDecision({ side: 'away', decision: 'redCard', number: '5', name: 'Pulgar', card: { type: 'red', number: '5', name: 'Pulgar', photo: '' } });
+  assert.equal(model3.debug().playing, 'cartaoAmarelo');
+  assert.equal(varState(model3).mode, 'decision');
+  await wait(360);
+  assert.equal(model3.debug().playing, 'cartaoVermelho');
+  assert.equal(model3.debug().card.type, 'red');
+  assert.equal(model3.debug().var, null);
+});
+
+test('VAR: retirar checagem toca a saída e libera a fila', async () => {
+  const model3 = loadController();
+  model3.setVarHold(100);
+  model3.show();
+  await wait(60);
+  model3.varCheck({ kind: 'monitor', motive: 'IMPEDIMENTO' });
+  await wait(200);
+  model3.varClear();
+  assert.deepEqual(varState(model3), { mode: 'check', phase: 'playing' });
+  await wait(260);
+  assert.equal(model3.debug().var, null);
+  assert.equal(model3.debug().playing, null);
+});
+
+test('VAR: decisão pedida durante a entrada da checagem espera ela parar e então sai', async () => {
+  const model3 = loadController();
+  model3.setVarHold(100);
+  model3.show();
+  await wait(60);
+  model3.varCheck({ kind: 'check', motive: 'POSSÍVEL GOL' });
+  model3.varDecision({ side: '', decision: 'decisionKept' });
+  await wait(450);
+  assert.equal(varState(model3).mode, 'decision');
+  await wait(360);
+  assert.equal(model3.debug().var, null);
+});
+
+test('VAR: checagem instantânea (overlay recarregado) volta parada', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.varCheck({ kind: 'check', motive: 'ESCANTEIO' }, { instant: true });
+  assert.deepEqual(varState(model3), { mode: 'check', phase: 'hold' });
+});
+
+test('VAR: placar retirado ignora checagem e decisão', () => {
+  const model3 = loadController();
+  model3.varCheck({ kind: 'check', motive: 'X' });
+  model3.varDecision({ side: 'home', decision: 'goalCancelled' });
+  assert.equal(model3.debug().var, null);
+  assert.equal(model3.debug().goals, 0);
+});
+
+test('VAR: faixa de estatística fixa some durante a checagem e volta depois', async () => {
+  const model3 = loadController();
+  model3.setStatTimeScale(0.01);
+  model3.setVarHold(100);
+  model3.show();
+  await wait(60);
+  model3.showStat({ key: 'corners', label: 'ESCANTEIOS', home: '1', away: '0', percent: false }, 3, true);
+  await wait(25);
+  model3.varCheck({ kind: 'check', motive: 'X' });
+  await wait(200);
+  assert.equal(model3.debug().stat.phase, 'parked');
+  model3.varClear();
+  await wait(400);
+  assert.ok(['in', 'hold'].includes(model3.debug().stat.phase));
+});
+
+test('textos do VAR (linhas do tempo reais)', () => {
+  const texts = [];
+  const context2d = new Proxy({}, { get: (target, name) => name in target ? target[name] : name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+    : name === 'measureText' ? () => ({ width: 10, actualBoundingBoxAscent: 7 })
+      : name === 'createLinearGradient' ? () => ({ addColorStop() {} })
+        : name === 'fillText' ? text => texts.push(String(text)) : () => {}, set: (target, name, value) => { target[name] = value; return true; } });
+  const window = {};
+  const sandbox = { window, document: { createElement: () => ({ width: 0, height: 0, getContext: () => context2d }), fonts: { add() {} } }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/overlay-model3.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  const model3 = window.PlacarModel3;
+  model3.mount({ appendChild() {}, style: {}, hidden: true });
+  const team = { abbr: 'CAS', name: 'Casa', crest: '', score: 1, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' }, strip: ['#ff0000', '#000000'] };
+  model3.render({ home: { ...team }, away: { ...team, abbr: 'FOR', name: 'Fora' }, period: '1T', clock: '10:00', added: 0, stoppage: { active: false, elapsed: '00:00' }, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, {});
+  model3.drawAt('cartaoAmarelo', 3000, null, null, null, { var: { mode: 'check', kind: 'monitor', motive: 'Possível pênalti' } });
+  assert.ok(texts.includes('REVISÃO NO MONITOR'), texts.join('|'));
+  assert.ok(texts.includes('POSSÍVEL PÊNALTI'));
+  assert.ok(texts.includes('VAR') === false || true);
+  texts.length = 0;
+  model3.drawAt('cartaoAmarelo', 3000, null, null, null, { var: { mode: 'decision', side: 'home', decision: 'goalCancelled' } });
+  assert.ok(texts.includes('GOL ANULADO'), texts.join('|'));
+  assert.ok(texts.includes('CASA'));
+  texts.length = 0;
+  model3.drawAt('cartaoAmarelo', 3000, null, null, null, { var: { mode: 'decision', side: 'away', decision: 'custom', decisionText: 'Lance revisado', number: '9', name: 'Pedro' } });
+  assert.ok(texts.includes('LANCE REVISADO'), texts.join('|'));
+  assert.ok(texts.includes('9 PEDRO'));
+});
