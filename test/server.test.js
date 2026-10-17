@@ -2107,3 +2107,19 @@ test('painel oferece a faixinha manual (uniforme) em cada time', async () => {
   for (const pattern of [/data-strip-color="home" data-strip-index="2"/, /data-strip-third="away"/]) assert.match(control, pattern);
   assert.doesNotMatch(control, /catalogTeamTertiary/);
 });
+
+test('módulo de escalação guarda automático e avançar; painel tem os controles', async () => {
+  const state = await json('/api/state');
+  const items = state.visuals.items.map(item => item.id === 'visual_1'
+    ? { ...item, modules: { ...item.modules, lineup: { ...item.modules.lineup, auto: false, advanceId: 123 } } } : item);
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { ...state.visuals, items } }) });
+  const lineup = saved.visuals.items.find(item => item.id === 'visual_1').modules.lineup;
+  assert.equal(lineup.auto, false);
+  assert.equal(lineup.advanceId, 123);
+  const other = saved.visuals.items.find(item => item.id !== 'visual_1').modules.lineup;
+  assert.equal(other.auto, true);
+  assert.equal(other.advanceId, 0);
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /id="advanceLineup"/);
+  assert.match(control, /id="lineupAuto"/);
+});

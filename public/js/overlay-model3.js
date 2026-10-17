@@ -30,6 +30,7 @@
   let phase = 'closed';
   const goalQueue = [];
   let wantOpen = false;
+  let suspended = false;
   // O que o placar fechado mostra agora além do básico: cartão vermelho e/ou acréscimo.
   let extras = { rc: false, added: false };
   const images = new Map();
@@ -415,7 +416,8 @@
   }
 
   function draw() {
-    if (!ctx || !snapshot) return;
+    // Escalação do Modelo 3 desenhando no mesmo canvas: o placar não desenha nem apaga.
+    if (!ctx || !snapshot || suspended) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!visible && !playing) return;
@@ -485,7 +487,7 @@
     applyFont('text', module.textFont);
     applyFont('number', module.numberFont);
     applyFont('clock', module.clockFont);
-    root.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
+    applyPlacement();
     // Entrou nos pênaltis com o placar fechado parado: toca a entrada do quadro; ao sair, volta ao placar na hora.
     if (!playing && phase === 'closed' && (steady.key === 'penaltis') !== (closedSteady().key === 'penaltis')) {
       if (visible && closedSteady().key === 'penaltis') playPenaltiesIn();
@@ -494,6 +496,12 @@
     trackPenaltyMarks();
     if (!playing) draw();
     settle();
+  }
+
+  // Posição e escala do placar na cena; a escalação (tela cheia) usa o canvas sem elas.
+  function applyPlacement() {
+    if (!root) return;
+    root.style.transform = suspended ? 'none' : `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
   }
 
   const busy = () => Boolean(playing);
@@ -612,13 +620,15 @@
     });
   }
 
-  function hide() {
-    if (!visible) return;
+  // done: chamado quando a saída termina (ou na hora, se o placar já estava fora).
+  function hide(done) {
+    if (!visible) { if (done) done(); return; }
     visible = false;
     goalQueue.length = 0;
+    const after = () => { draw(); if (done) done(); };
     const leave = () => snapshot && snapshot.penaltyMode
-      ? playPenaltiesIn(true, () => draw())
-      : play('fechando', { onEnd: () => draw() });
+      ? playPenaltiesIn(true, after)
+      : play('fechando', { onEnd: after });
     if (phase === 'open') closeNow(leave);
     else { phase = 'closed'; leave(); }
   }
@@ -648,7 +658,8 @@
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
     playGoal, testGoal, cancelGoals, playScorer,
-    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame) }),
+    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform }),
+    suspend(on) { suspended = Boolean(on); applyPlacement(); if (!suspended) draw(); },
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
     drawAt(key, ms, goal, scorer, entrance = null) {
       if (!ctx || !snapshot || !timelines[key]) return false;
@@ -657,6 +668,11 @@
       drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance));
       return true;
     },
-    canvas: () => canvas
+    canvas: () => canvas,
+    // Mesmas fontes (data/fonts) e pesos do placar, para a escalação do Modelo 3.
+    fontHooks: {
+      font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
+      weight: (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold '
+    }
   };
 })();

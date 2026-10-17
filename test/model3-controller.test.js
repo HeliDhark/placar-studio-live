@@ -235,3 +235,30 @@ test('exibir o placar já nos pênaltis toca a entrada do quadro de pênaltis, n
   model3.hide();
   assert.equal(model3.debug().playing, 'penaltis');
 });
+
+test('hide avisa quando a saída termina; suspenso, o placar não desenha nem apaga', async () => {
+  const model3 = loadController();
+  let hidden = 0;
+  model3.hide(() => { hidden += 1; });
+  assert.equal(hidden, 1);
+  model3.show();
+  await wait(60);
+  model3.hide(() => { hidden += 1; });
+  assert.equal(model3.debug().playing, 'fechando');
+  await wait(60);
+  assert.equal(hidden, 2);
+  model3.suspend(true);
+  assert.equal(model3.debug().suspended, true);
+  model3.suspend(false);
+  assert.equal(model3.debug().suspended, false);
+});
+
+test('escalação em tela cheia: suspenso, o canvas ignora posição e escala do placar', () => {
+  const model3 = loadController();
+  model3.render({ home: { abbr: 'CAS', name: 'CASA', crest: '', score: 0, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' } }, away: { abbr: 'FOR', name: 'FORA', crest: '', score: 0, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' } }, period: '1T', clock: '00:00', added: 0, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, { x: 100, y: 20, scale: 0.8 });
+  assert.equal(model3.debug().transform, 'translate(100px, 20px) scale(0.8)');
+  model3.suspend(true);
+  assert.equal(model3.debug().transform, 'none');
+  model3.suspend(false);
+  assert.equal(model3.debug().transform, 'translate(100px, 20px) scale(0.8)');
+});

@@ -91,7 +91,11 @@
     $$('[data-scene-panel]').forEach(button => button.classList.toggle('module-off', !enabledByPanel[button.dataset.scenePanel]));
     $('#visualScoreboardTemplate').value = ['simplified', 'tv'].includes(module.template) ? module.template : 'standard';
     $('#visualLineupMode').value = ['home', 'away', 'both'].includes(lineup.mode) ? lineup.mode : 'home';
-    $('#visualLineupPresentation').value = ['sequence', 'board', 'starters', 'bench'].includes(lineup.presentation) ? lineup.presentation : 'board';
+    // Modelo 3: só "Sequência completa" e "Quadro tático" (titulares → sequência, reservas → quadro).
+    const tvTemplate = module.template === 'tv';
+    $$('#visualLineupPresentation option[value="starters"], #visualLineupPresentation option[value="bench"]').forEach(option => { option.hidden = tvTemplate; });
+    const presentation = ['sequence', 'board', 'starters', 'bench'].includes(lineup.presentation) ? lineup.presentation : 'board';
+    $('#visualLineupPresentation').value = tvTemplate ? ({ starters: 'sequence', bench: 'board' }[presentation] || presentation) : presentation;
     $('#visualLineupShowBench').checked = lineup.showBench !== false;
     $('#visualLineupShowCoach').checked = lineup.showCoach !== false;
     const games = gameItems(state());

@@ -414,3 +414,18 @@ test('ligação pode mudar a extensão vertical de um retângulo (caixa do reló
   drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [box] }, 50, { extentY: () => [-21, 19] });
   assert.deepEqual(rects, [[-50, -21, 100, 40]]);
 });
+
+test('conversor inclui a escalação', () => {
+  const { projects } = require('../scripts/alight-para-timeline.js');
+  assert.equal(projects.escalacao, 'Escalação - Pacote Gráfico Globo 2025.xml');
+});
+
+test('pivô gravado como quadro-chave é lido (painel da escalação)', () => {
+  const scene = parseScene(`<scene title="t" width="1920" height="1080" totalTime="100" fps="30">
+    <shape id="1" label="Painel" startTime="0" endTime="100" fillType="color" s=".rect">
+      <transform><location value="324.7,395.2,0.0" /><pivot><kf t="0.99" v="-100.36,-268.01" /></pivot></transform>
+      <fillColor value="#ff161616" />
+    </shape>
+  </scene>`);
+  assert.deepEqual(plain(scene.layers[0].pivot), [-100.36, -268.01]);
+});

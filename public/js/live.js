@@ -69,7 +69,8 @@
       y: Number.isFinite(Number(lineup.y)) ? Number(lineup.y) : 58,
       scale: Number(lineup.scale) || .9,
       showBench: lineup.showBench !== false,
-      showCoach: lineup.showCoach !== false
+      showCoach: lineup.showCoach !== false,
+      auto: $('#lineupAuto').checked
     }));
     const labels = { sequence: 'Apresentação completa', board: 'Quadro tático', starters: 'Lista de titulares', bench: 'Lista de reservas' };
     control.toast(`${labels[presentation] || 'Escalação'} ${mode === 'both' ? 'dos dois times' : mode === 'home' ? 'da casa' : 'do visitante'} exibida em ${lineupTarget().name}.`);
@@ -267,6 +268,8 @@
       });
       select.value = lineupTargetId;
     }
+    const targetLineup = (lineupTarget().modules || {}).lineup || {};
+    if (document.activeElement !== $('#lineupAuto')) $('#lineupAuto').checked = targetLineup.auto !== false;
     $('#livePreviewName').textContent = main.name;
     const frame = $('#livePreviewFrame');
     const source = `overlay.html?preview=1&visual=${encodeURIComponent(main.id)}`;
@@ -450,6 +453,9 @@
     $('#showLineupBench').addEventListener('click', () => showLineup('bench'));
     $('#replayLineup').addEventListener('click', () => updateLineup(lineup => { lineup.enabled = true; lineup.playId = Date.now(); }, 'Apresentação reiniciada.'));
     $('#hideLineup').addEventListener('click', () => updateLineup(lineup => { lineup.enabled = false; }));
+    // Escalação do Modelo 3: Avançar passa para a próxima parte; Automático liga/desliga o andar sozinho.
+    $('#advanceLineup').addEventListener('click', () => updateLineup(lineup => { lineup.advanceId = Date.now(); }));
+    $('#lineupAuto').addEventListener('change', event => updateLineup(lineup => { lineup.auto = event.target.checked; }));
 
     $('#otherGamesStrip').addEventListener('click', event => {
       const button = event.target.closest('[data-other-score]');
