@@ -215,3 +215,24 @@ test('pênaltis alternados: as marcas vão aparecendo conforme as cobranças, at
   // Quinta dupla empatada: rodada cheia (5); a próxima vai para uma nova rodada.
   assert.deepEqual(at([true, true, true, true, true], [true, true, true, true, true]), [5, 'hit,hit,hit,hit,hit', 'hit,hit,hit,hit,hit', 9, 9]);
 });
+
+test('estatística: nome, porcentagem e personalizada', () => {
+  const { model3StatSnapshot } = window.Placar;
+  const data = game();
+  data.stats = { corners: { home: 8, away: 0 }, possession: { home: 58, away: 42 }, custom: { name: '', home: 2, away: 1 } };
+  assert.deepEqual(plain(model3StatSnapshot(data, { key: 'corners' })), { key: 'corners', label: 'ESCANTEIOS', home: '8', away: '0', percent: false });
+  assert.deepEqual(plain(model3StatSnapshot(data, { key: 'possession' })), { key: 'possession', label: 'POSSE DE BOLA', home: '58%', away: '42%', percent: true });
+  assert.equal(model3StatSnapshot(data, { key: 'custom' }), null);
+  assert.equal(model3StatSnapshot(data, { key: 'inexistente' }), null);
+  data.stats.custom.name = 'Chutes de longe';
+  assert.equal(model3StatSnapshot(data, { key: 'custom' }).label, 'CHUTES DE LONGE');
+  // Estatística sem valores ainda: zeros.
+  assert.deepEqual(plain(model3StatSnapshot(data, { key: 'fouls' })), { key: 'fouls', label: 'FALTAS', home: '0', away: '0', percent: false });
+});
+
+test('posse completa 100', () => {
+  const { possessionPair } = window.Placar;
+  assert.deepEqual(plain(possessionPair(58)), { home: 58, away: 42 });
+  assert.deepEqual(plain(possessionPair(120)), { home: 100, away: 0 });
+  assert.deepEqual(plain(possessionPair(-5)), { home: 0, away: 100 });
+});

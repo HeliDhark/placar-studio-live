@@ -103,7 +103,7 @@
 
   function gameItems(state) {
     if (state && state.games && Array.isArray(state.games.items) && state.games.items.length) return state.games.items;
-    return state ? [{ id: 'game_1', name: 'Jogo 1', match: state.match, teams: state.teams, penalties: state.penalties, lineups: state.lineups, flashscore: state.flashscore }] : [];
+    return state ? [{ id: 'game_1', name: 'Jogo 1', match: state.match, teams: state.teams, penalties: state.penalties, lineups: state.lineups, stats: state.stats, flashscore: state.flashscore }] : [];
   }
 
   function resolveGame(state, requestedId = '') {
@@ -401,7 +401,33 @@
     };
   }
 
+  // Estatísticas do Modelo 3: ordem do painel e nomes da faixa (a personalizada usa o nome digitado).
+  const STAT_KEYS = ['corners', 'shots', 'shotsOnTarget', 'possession', 'fouls', 'offsides', 'yellowCards', 'saves', 'custom'];
+  const STAT_LABELS = {
+    corners: 'ESCANTEIOS', shots: 'FINALIZAÇÕES', shotsOnTarget: 'FINALIZAÇÕES NO GOL', possession: 'POSSE DE BOLA',
+    fouls: 'FALTAS', offsides: 'IMPEDIMENTOS', yellowCards: 'CARTÕES AMARELOS', saves: 'DEFESAS'
+  };
+
+  // Posse: um lado define o outro (somam 100).
+  function possessionPair(value) {
+    const home = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+    return { home, away: 100 - home };
+  }
+
+  function model3StatSnapshot(game, statShow) {
+    const key = statShow && statShow.key;
+    if (!STAT_KEYS.includes(key)) return null;
+    const stats = (game && game.stats) || {};
+    const item = stats[key] || {};
+    const label = key === 'custom' ? String(item.name || '').trim() : STAT_LABELS[key];
+    if (!label) return null;
+    const percent = key === 'possession';
+    const text = value => `${Math.max(0, Math.round(Number(value) || 0))}${percent ? '%' : ''}`;
+    return { key, label: label.toLocaleUpperCase('pt-BR'), home: text(item.home), away: text(item.away), percent };
+  }
+
   window.Placar = {
+    STAT_KEYS, STAT_LABELS, possessionPair, model3StatSnapshot,
     lineupLines, lineupPitch, benchLayout, model3LineupSnapshot,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,

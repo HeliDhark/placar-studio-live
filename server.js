@@ -330,6 +330,19 @@ function defaultWindowsFeeder() {
   return { enabled: false, autoStart: true, maxConcurrent: 6 };
 }
 
+// Estatísticas do jogo (Modelo 3): par casa/visitante por estatística; posse em %, personalizada com nome.
+const STAT_KEYS = ['corners', 'shots', 'shotsOnTarget', 'possession', 'fouls', 'offsides', 'yellowCards', 'saves'];
+function normalizeStats(source) {
+  const value = safeObject(source) ? source : {};
+  const count = (number, max) => Math.max(0, Math.min(max, Math.round(Number(number) || 0)));
+  const pair = (item, max) => ({ home: count(safeObject(item) ? item.home : 0, max), away: count(safeObject(item) ? item.away : 0, max) });
+  const stats = {};
+  STAT_KEYS.forEach(key => { stats[key] = pair(value[key], key === 'possession' ? 100 : 999); });
+  const custom = safeObject(value.custom) ? value.custom : {};
+  stats.custom = { name: cleanText(custom.name, 24), ...pair(custom, 999) };
+  return stats;
+}
+
 function newGame(id, name, source = {}) {
   return {
     id,
@@ -338,6 +351,7 @@ function newGame(id, name, source = {}) {
     teams: deepMerge(defaultTeams(), clone(source.teams || {})),
     penalties: deepMerge(defaultPenalties(), clone(source.penalties || {})),
     lineups: normalizeLineups(source.lineups),
+    stats: normalizeStats(source.stats),
     flashscore: deepMerge(defaultFlashscore(), clone(source.flashscore || {}))
   };
 }
@@ -621,6 +635,16 @@ function migrateState(value) {
     id: Math.max(0, Math.floor(Number(reveal.id) || 0)),
     sides: ['home', 'away'].filter(side => Array.isArray(reveal.sides) && reveal.sides.includes(side)),
     locked: reveal.locked === true
+  };
+  // Estatística (Modelo 3): qual mostrar, por quanto tempo (1–120 s; vazio → 7) ou fixa, e se está ativa.
+  const stat = safeObject(value.visual.statShow) ? value.visual.statShow : {};
+  const statSeconds = Math.round(Number(stat.seconds) || 0);
+  value.visual.statShow = {
+    key: [...STAT_KEYS, 'custom'].includes(stat.key) ? stat.key : 'corners',
+    id: Math.max(0, Math.floor(Number(stat.id) || 0)),
+    seconds: statSeconds > 0 ? Math.min(120, statSeconds) : 7,
+    fixed: stat.fixed === true,
+    active: stat.active === true
   };
   // Autor do gol (Modelo 3): pedido do painel com o lado e o jogador; a foto o overlay busca na escalação/Banco.
   const scorer = safeObject(value.visual.scorerShow) ? value.visual.scorerShow : {};

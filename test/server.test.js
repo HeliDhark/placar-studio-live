@@ -2123,3 +2123,17 @@ test('módulo de escalação guarda automático e avançar; painel tem os contro
   assert.match(control, /id="advanceLineup"/);
   assert.match(control, /id="lineupAuto"/);
 });
+
+test('estatísticas do jogo e pedido de exibição são normalizados', async () => {
+  const state = await json('/api/state');
+  const items = state.games.items.map((item, index) => index === 0
+    ? { ...item, stats: { corners: { home: 1200, away: 3 }, possession: { home: 140, away: -2 }, custom: { name: 'X'.repeat(40), home: 5, away: 'a' } } } : item);
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ games: { ...state.games, items }, visual: { statShow: { key: 'nada', id: 12, seconds: 0, fixed: 'sim', active: true } } }) });
+  const stats = saved.games.items[0].stats;
+  assert.deepEqual(stats.corners, { home: 999, away: 3 });
+  assert.deepEqual(stats.possession, { home: 100, away: 0 });
+  assert.equal(stats.custom.name.length, 24);
+  assert.equal(stats.custom.away, 0);
+  for (const key of ['shots', 'shotsOnTarget', 'fouls', 'offsides', 'yellowCards', 'saves']) assert.deepEqual(stats[key], { home: 0, away: 0 }, key);
+  assert.deepEqual(saved.visual.statShow, { key: 'corners', id: 12, seconds: 7, fixed: false, active: true });
+});
