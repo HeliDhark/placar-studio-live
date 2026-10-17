@@ -472,3 +472,18 @@ test('conversor inclui a substituição', () => {
   const { projects } = require('../scripts/alight-para-timeline.js');
   assert.equal(projects.substituicao, 'Substituição - Pacote Gráfico Globo 2025.xml');
 });
+
+test('conversor lê o triângulo (pontos p1, p2, p3) e o desenho traça o polígono', () => {
+  const xml = `<scene title="t" width="1920" height="1080" totalTime="100"><shape id="1" label="Triângulo" startTime="0" endTime="100" fillType="color" s=".triangle"><transform><location value="0,0,0" /></transform><fillColor value="#ff68e52c" /><property name="p1" type="vec2" value="-41.000000,-49.000000" /><property name="p2" type="vec2" value="1.363956,-111.834427" /><property name="p3" type="vec2" value="41.000000,-49.000000" /></shape></scene>`;
+  const layer = parseScene(xml).layers[0];
+  assert.equal(layer.shape, 'polygon');
+  assert.deepEqual(layer.points, [[-41, -49], [1.363956, -111.834427], [41, -49]]);
+  const { drawScene } = loadRender();
+  const calls = [];
+  const ctx = new Proxy({ globalAlpha: 1 }, { get: (target, name) => name in target ? target[name]
+    : name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+      : (...args) => calls.push([name, ...args]), set: (target, name, value) => { target[name] = value; return true; } });
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [layer] }, 50, {});
+  assert.deepEqual(calls.filter(([name]) => ['moveTo', 'lineTo', 'rect'].includes(name)), [['moveTo', -41, -49], ['lineTo', 1.363956, -111.834427], ['lineTo', 41, -49]]);
+  assert.ok(calls.some(([name]) => name === 'closePath'));
+});
