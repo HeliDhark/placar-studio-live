@@ -129,11 +129,16 @@
     }
     if (tint && fill.type === 'gradient') ctx.fillStyle = argbToCss(tint);
     ctx.fill();
-    // Pintura marcada "seal" (faixinha em pedaços): contorno de 1 px da tela fecha a emenda entre retângulos vizinhos.
-    if (ctx.fillStyle && ctx.fillStyle.seal) {
-      ctx.strokeStyle = ctx.fillStyle;
-      ctx.lineWidth = 1 / (Math.abs(ctx.getTransform().a) || 1);
-      ctx.stroke();
+    // Pintura marcada "seal" (faixinha em pedaços): alarga meio pixel de tela só para os lados, fechando a emenda
+    // entre retângulos vizinhos sem engrossar para baixo (senão a borda escapa por baixo da faixa do gol).
+    if (ctx.fillStyle && ctx.fillStyle.seal && layer.shape !== 'circle') {
+      const [w, h] = layer.size || [100, 100];
+      const [left, right] = (bind.extent && bind.extent(layer, ctx)) || [-w, w];
+      const [top, bottom] = (bind.extentY && bind.extentY(layer, ctx)) || [-h, h];
+      const half = 0.5 / (Math.abs(ctx.getTransform().a) || 1);
+      ctx.beginPath();
+      ctx.rect(left - half, top, right - left + 2 * half, bottom - top);
+      ctx.fill();
     }
     strokeShape(ctx, layer);
   }

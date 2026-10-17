@@ -339,13 +339,14 @@ test('ligação pode escolher o peso e a altura das maiúsculas do texto (cronô
   assert.match(fonts[0], /^35\.7\d*px/);
 });
 
-test('preenchimento marcado para selar também contorna 1 px, fechando emendas entre pedaços', () => {
+test('preenchimento selado alarga só para os lados (meio pixel de tela), sem engrossar para cima nem para baixo', () => {
   const { drawScene } = loadRender();
-  const strokes = [];
+  const rects = [];
+  let strokes = 0;
   const ctx = {
     globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 0,
-    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, rect() {}, fill() {}, clip() {},
-    stroke() { strokes.push([this.strokeStyle, this.lineWidth]); },
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, fill() {}, clip() {},
+    rect(...args) { rects.push(args); }, stroke() { strokes += 1; },
     getTransform: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }), setTransform() {}, moveTo() {}, lineTo() {}, closePath() {}
   };
   const shape = color => ({ kind: 'shape', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [10, 10], fill: { type: 'color', color }, tracks: {} });
@@ -353,7 +354,9 @@ test('preenchimento marcado para selar também contorna 1 px, fechando emendas e
   drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [shape('#ff6a8cd2'), shape('#ffffffff')] }, 50, {
     fill: (layer, original) => original === '#ff6a8cd2' ? paint : original
   });
-  assert.deepEqual(strokes, [[paint, 0.5]]);
+  // Escala 2: meio pixel de tela = 0,25 local de cada lado; a altura (−10 a 10) não muda.
+  assert.deepEqual(rects, [[-10, -10, 20, 20], [-10.25, -10, 20.5, 20], [-10, -10, 20, 20]]);
+  assert.equal(strokes, 0);
 });
 
 test('círculo com contorno: conversor guarda o tipo e o traço', () => {
