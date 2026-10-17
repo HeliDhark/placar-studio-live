@@ -427,3 +427,22 @@ test('textos do GC de cartão (linhas do tempo reais)', () => {
   assert.ok(texts.includes('PEDRO'));
   assert.ok(texts.includes('CARTÃO AMARELO'));
 });
+
+test('GC de cartão sem foto não mostra nada no lugar da foto (nem silhueta)', () => {
+  const drawn = [];
+  const silhouette = { silhouette: true, width: 10, height: 10 };
+  const context2d = new Proxy({}, { get: (target, name) => name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+    : name === 'measureText' ? () => ({ width: 10, actualBoundingBoxAscent: 7 })
+      : name === 'createLinearGradient' ? () => ({ addColorStop() {} })
+        : name === 'drawImage' ? image => drawn.push(image) : () => {}, set: () => true });
+  const window = { PlacarModel3Lineup: { imageFor: () => silhouette } };
+  const sandbox = { window, document: { createElement: () => ({ width: 0, height: 0, getContext: () => context2d }), fonts: { add() {} } }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/overlay-model3.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  const model3 = window.PlacarModel3;
+  model3.mount({ appendChild() {}, style: {}, hidden: true });
+  const team = { abbr: 'CAS', name: 'CASA', crest: '', score: 1, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' }, strip: ['#ff0000', '#000000'] };
+  model3.render({ home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '1T', clock: '10:00', added: 0, stoppage: { active: false, elapsed: '00:00' }, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, {});
+  model3.drawAt('cartaoAmarelo', 3000, null, null, null, { card: { side: 'home', type: 'yellow', number: '9', name: 'Pedro', photo: '' } });
+  assert.equal(drawn.includes(silhouette), false);
+});

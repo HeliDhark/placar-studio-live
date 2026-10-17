@@ -621,11 +621,8 @@
       },
       image(layer) {
         if (layer.label === 'Escudo') return (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '');
-        if (/foto do jogador/i.test(layer.label)) {
-          const photo = card.photo && crestImage(card.photo);
-          if (photo) return photo;
-          return window.PlacarModel3Lineup ? window.PlacarModel3Lineup.imageFor('') : null;
-        }
+        // Foto do jogador: sem foto (ou ainda carregando), nada no lugar — decisão do usuário.
+        if (/foto do jogador/i.test(layer.label)) return (card.photo && crestImage(card.photo)) || null;
         return null;
       },
       fill(layer, original, context) {
