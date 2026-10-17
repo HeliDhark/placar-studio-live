@@ -368,8 +368,41 @@
     return spots;
   }
 
+  // Reservas: 1 coluna até 12 (como no pacote); 13–24 em 2 colunas; acima de 24, páginas de 24.
+  function benchLayout(count) {
+    const total = Math.max(0, Number(count) || 0);
+    const pages = [];
+    for (let start = 0; start < total; start += 24) pages.push([start, Math.min(total, start + 24)]);
+    return { columns: total > 12 ? 2 : 1, pages };
+  }
+
+  // Retrato de um time para a escalação do Modelo 3 (técnico e reservas seguem as opções da cena).
+  function model3LineupSnapshot(game, side, module = {}) {
+    const team = (game && game.teams && game.teams[side]) || {};
+    const lineup = (game && game.lineups && game.lineups[side]) || {};
+    const abbr = team.abbr || (side === 'home' ? 'CAS' : 'FOR');
+    const lines = lineupLines(lineup);
+    const typed = String(lineup.formation || '').trim();
+    const counts = lines.slice(1).map(line => line.length);
+    const formation = /^\d(-\d){1,4}$/.test(typed) && typed.split('-').map(Number).join('-') === counts.join('-') ? typed : counts.join('-');
+    const bench = module.showBench === false ? [] : (lineup.bench || []).filter(player => player && String(player.name || '').trim());
+    const coachName = String(lineup.coach || '').trim();
+    return {
+      side,
+      name: String(team.name || '').trim().toLocaleUpperCase('pt-BR') || abbr,
+      abbr,
+      crest: team.crest || '',
+      colors: model3TeamColors(team.primary, side),
+      formation,
+      lines,
+      bench,
+      benchLayout: benchLayout(bench.length),
+      coach: module.showCoach === false || !coachName ? null : { name: coachName, photo: lineup.coachPhoto || '' }
+    };
+  }
+
   window.Placar = {
-    lineupLines, lineupPitch,
+    lineupLines, lineupPitch, benchLayout, model3LineupSnapshot,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,

@@ -109,3 +109,38 @@ test('buildLineupScene: marca cada camada com o dado', () => {
     assert.deepEqual(plain(marker.tracks.location[0].v.slice(0, 2)), [960 + spot.x, 540 + spot.y]);
   });
 });
+
+const { benchLayout, model3LineupSnapshot } = window.Placar;
+
+test('benchLayout: 1 coluna até 12, 2 colunas até 24, páginas acima', () => {
+  assert.deepEqual(plain(benchLayout(12)), { columns: 1, pages: [[0, 12]] });
+  assert.deepEqual(plain(benchLayout(13)), { columns: 2, pages: [[0, 13]] });
+  assert.deepEqual(plain(benchLayout(24)), { columns: 2, pages: [[0, 24]] });
+  assert.deepEqual(plain(benchLayout(25)), { columns: 2, pages: [[0, 24], [24, 25]] });
+  assert.deepEqual(plain(benchLayout(0)), { columns: 1, pages: [] });
+});
+
+test('retrato da escalação: técnico e reservas obedecem às opções da cena', () => {
+  const game = {
+    teams: { home: { name: 'Flamengo', abbr: 'FLA', crest: 'data:escudo', primary: '#ff1e1e' }, away: { name: 'Palmeiras', abbr: 'PAL', crest: '', primary: '#0a9e2a' } },
+    lineups: {
+      home: { formation: '', coach: 'Filipe Luís', coachPhoto: 'data:tecnico', ...team('', null, { bench: [{ number: '12', name: 'Matheus Cunha' }, { number: '', name: '' }] }) },
+      away: { formation: '4-3-3', coach: '', ...team('4-3-3') }
+    }
+  };
+  const home = model3LineupSnapshot(game, 'home', {});
+  assert.equal(home.name, 'FLAMENGO');
+  assert.equal(home.abbr, 'FLA');
+  assert.equal(home.crest, 'data:escudo');
+  assert.equal(home.formation, '4-4-2');
+  assert.deepEqual(counts(home.lines), [1, 4, 4, 2]);
+  assert.deepEqual(plain(home.bench.map(player => player.name)), ['Matheus Cunha']);
+  assert.deepEqual(plain(home.benchLayout), { columns: 1, pages: [[0, 1]] });
+  assert.deepEqual(plain(home.coach), { name: 'Filipe Luís', photo: 'data:tecnico' });
+  assert.equal(home.colors.light, window.Placar.model3TeamColors('#ff1e1e', 'home').light);
+  const hidden = model3LineupSnapshot(game, 'home', { showCoach: false, showBench: false });
+  assert.equal(hidden.coach, null);
+  assert.deepEqual(plain(hidden.bench), []);
+  assert.equal(model3LineupSnapshot(game, 'away', {}).coach, null);
+  assert.equal(model3LineupSnapshot(game, 'away', {}).formation, '4-3-3');
+});
