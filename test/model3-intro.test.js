@@ -108,3 +108,60 @@ test('faixas atrás dos escudos nas cores dos times (casa à esquerda, visitante
   assert.ok(stops.some(list => list[0] === css(home.dark) && list[1] === css(home.light)), JSON.stringify(stops));
   assert.ok(stops.some(list => list[0] === css(away.light) && list[1] === css(away.dark)), JSON.stringify(stops));
 });
+
+// Ligação: placar e apresentação falsos, só registrando as chamadas.
+function loadIntroLink() {
+  const calls = [];
+  let end = null;
+  const model3 = {
+    hide(done) { calls.push('hide'); if (done) done(); },
+    suspend(on) { calls.push(`suspend:${on}`); },
+    playGoal(side, before, after) { calls.push(`goal:${side}:${before}-${after}`); }
+  };
+  const intro = {
+    start(snapshot, options, onDone) { calls.push(`start:${snapshot.home.name}:${options.seconds}:${options.fixed}:${Boolean(options.instant)}`); end = onDone; },
+    stop(animated) { calls.push(`stop:${animated}`); const done = end; end = null; if (done) done(); },
+    finish() { const done = end; end = null; if (done) done(); }
+  };
+  const box = { window: {}, Math, Number, String, Object, Array, JSON };
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(path.join(projectRoot, 'public/js/common.js'), 'utf8'), box);
+  box.window.PlacarModel3 = model3;
+  box.window.PlacarModel3Intro = intro;
+  vm.runInContext(fs.readFileSync(path.join(projectRoot, 'public/js/model3-intro-link.js'), 'utf8'), box);
+  const link = box.window.PlacarModel3IntroLink.create({ onDone: () => calls.push('done') });
+  const game = { id: 'game_1', match: {}, teams: { home: { name: 'Casa' }, away: { name: 'Fora' } } };
+  return { link, calls, intro, game };
+}
+
+test('ligação: apresentação tira o placar e devolve no fim', () => {
+  const { link, calls, intro, game } = loadIntroLink();
+  link.update({ id: 0, action: 'hide' }, game, 'tv');
+  link.update({ id: 5, action: 'show', seconds: 8, fixed: false }, game, 'tv');
+  assert.equal(link.busy(), true);
+  intro.finish();
+  assert.deepEqual(calls, ['hide', 'suspend:true', 'start:CASA:8:false:false', 'suspend:false', 'done']);
+  assert.equal(link.busy(), false);
+});
+
+test('ligação: gol durante a apresentação toca depois que o placar volta', () => {
+  const { link, calls, intro, game } = loadIntroLink();
+  link.update({ id: 0, action: 'hide' }, game, 'tv');
+  link.update({ id: 6, action: 'show', seconds: 8, fixed: true }, game, 'tv');
+  assert.equal(link.goal('home', 0, 1), true);
+  link.update({ id: 7, action: 'hide' }, game, 'tv');
+  assert.deepEqual(calls.slice(-4), ['stop:true', 'suspend:false', 'done', 'goal:home:0-1']);
+  assert.equal(link.goal('away', 0, 1), false);
+});
+
+test('ligação: abrir o overlay com Fixa no ar volta parada; com Retirar não toca; trocar o jogo encerra', () => {
+  const fixed = loadIntroLink();
+  fixed.link.update({ id: 9, action: 'show', seconds: 8, fixed: true }, fixed.game, 'tv');
+  assert.deepEqual(fixed.calls, ['suspend:true', 'start:CASA:8:true:true']);
+  fixed.link.update({ id: 9, action: 'show', seconds: 8, fixed: true }, { ...fixed.game, id: 'game_2' }, 'tv');
+  assert.deepEqual(fixed.calls.slice(-3), ['stop:false', 'suspend:false', 'done']);
+  const hidden = loadIntroLink();
+  hidden.link.update({ id: 9, action: 'hide' }, hidden.game, 'tv');
+  hidden.link.update({ id: 9, action: 'show', seconds: 8, fixed: false }, hidden.game, 'tv');
+  assert.deepEqual(hidden.calls, []);
+});

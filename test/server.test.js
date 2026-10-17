@@ -2221,6 +2221,14 @@ test('apresentação: servidor guarda estádio, cidade e rodada e normaliza o pe
   for (const pattern of [/data-bind="match.round"/, /data-bind="match.stadium"/, /data-bind="match.city"/]) assert.match(control, pattern);
 });
 
+test('painel tem o cartão da apresentação dos times', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="introShow"/, /id="introSeconds"/, /id="introFixed"/, /id="introHide"/]) assert.match(control, pattern);
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.match(overlay, /overlay-model3-intro.js/);
+  assert.match(overlay, /model3-intro-link.js/);
+});
+
 test('painel tem a linha de cartão', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);
