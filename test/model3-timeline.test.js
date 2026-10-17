@@ -438,3 +438,26 @@ test('conversor inclui as informações', () => {
   assert.equal(projects.informacoes, 'Informações - Pacote Gráfico Globo 2025.xml');
   assert.equal(projects.informacoesPct, 'Informações (Porcentagem) - Pacote Gráfico Globo 2025.xml');
 });
+
+test('ligação pode deslocar uma camada em pixels de tela (linha do relógio com acréscimo)', () => {
+  const { drawScene } = loadRender();
+  let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const stack = [];
+  const seen = [];
+  const ctx = new Proxy({}, {
+    get: (target, name) => ({
+      save: () => stack.push({ ...m }), restore: () => { m = stack.pop(); },
+      translate: (x, y) => { m = { ...m, e: m.e + m.a * x, f: m.f + m.d * y }; },
+      scale: (x, y) => { m = { ...m, a: m.a * x, d: m.d * y }; },
+      getTransform: () => ({ ...m })
+    })[name] || (() => {}),
+    set: () => true
+  });
+  const box = { id: 'b', kind: 'shape', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [10, 10], fill: { type: 'color', color: '#ffffffff' },
+    tracks: { location: [{ t: 0, v: [400, 60, 0], e: null }], scale: [{ t: 0, v: [2, 2], e: null }] } };
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [box] }, 50, {
+    offset: layer => layer.id === 'b' ? [-3, 0] : null,
+    fill: (layer, original, context) => { seen.push(context.getTransform().e); return original; }
+  });
+  assert.deepEqual(seen, [397]);
+});

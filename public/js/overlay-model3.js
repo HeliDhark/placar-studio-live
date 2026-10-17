@@ -51,6 +51,10 @@
   // Caixas da linha do relógio e o quanto encurtam (40 px na transmissão; 43 no pacote).
   const CLOCK_ROW_COLORS = ['#ff4c4c4c', '#ff161616', '#ffffffff', '#ffd5ff91'];
   const CLOCK_ROW_Y = [40, 80];
+  // Projetos com a linha do relógio + acréscimo e o deslocamento medido no Palmeiras x Corinthians 2026
+  // (pacote: 175–469; TV: 173–464 sobre blocos 162–476).
+  const STOPPAGE_KEYS = ['acrescimoEntrando', 'acrescimoSaindo', 'acrescimoRcEntrando', 'acrescimoRcSaindo', 'acrescimo'];
+  const STOPPAGE_ROW_SHIFT = -3;
   const CLOCK_TRIM_TOP = 1;
   const CLOCK_TRIM_BOTTOM = 2;
   const fonts = { text: FALLBACK_FONT, number: FALLBACK_FONT, clock: CLOCK_FALLBACK_FONT };
@@ -334,6 +338,11 @@
         const end = slots >= 5 ? right : PENALTY_MARK_X[slots - 1] + PENALTY_BOX_PAD;
         const shown = entrance == null ? end : left + (end - left) * enter(530, 750);
         return [-w, local(shown)];
+      },
+      // Linha do relógio com acréscimo: no pacote fica ~3 px à direita; na transmissão, centralizada sobre o placar.
+      offset(layer) {
+        if (!STOPPAGE_KEYS.includes(key) || !/^Grupo (1|1 Copy|2)$/.test(layer.label || '')) return null;
+        return [STOPPAGE_ROW_SHIFT, 0];
       },
       scale(layer) {
         const marker = key === 'penaltis' && penaltyMarkers.get(layer);

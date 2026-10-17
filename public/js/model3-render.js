@@ -199,6 +199,9 @@
       const opacity = valueAt(layer.tracks.opacity, ms);
       if (opacity) ctx.globalAlpha *= Math.max(0, Math.min(1, opacity[0]));
       applyTransform(ctx, layer, ms, scene);
+      // A ligação pode deslocar a camada em pixels de tela (ex.: linha do relógio com acréscimo centralizada).
+      const offset = bind.offset ? bind.offset(layer) : null;
+      if (offset) { const t = ctx.getTransform(); ctx.translate(offset[0] / (t.a || 1), offset[1] / (t.d || 1)); }
       const extra = bind.scale ? bind.scale(layer) : 1;
       if (extra !== 1) ctx.scale(extra, extra);
       if (layer.kind === 'group') {
