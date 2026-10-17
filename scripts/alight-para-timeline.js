@@ -101,6 +101,8 @@ function parseLayer(node) {
   if (node.attrs.parent) layer.parent = node.attrs.parent;
   // Modo "exclude" do Alight recorta o que está embaixo (ex.: a caixa do acréscimo some atrás do relógio).
   if (node.attrs.blending === 'exclude') layer.cut = true;
+  // Máscara: a camada recorta as de baixo (no mesmo grupo) e não aparece.
+  if (node.attrs.blending === 'mask') layer.mask = true;
   if (kind === 'text') {
     layer.text = {
       content: (child(node, 'content') || { text: '' }).text,

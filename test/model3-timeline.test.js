@@ -487,3 +487,23 @@ test('conversor lê o triângulo (pontos p1, p2, p3) e o desenho traça o políg
   assert.deepEqual(calls.filter(([name]) => ['moveTo', 'lineTo', 'rect'].includes(name)), [['moveTo', -41, -49], ['lineTo', 1.363956, -111.834427], ['lineTo', 41, -49]]);
   assert.ok(calls.some(([name]) => name === 'closePath'));
 });
+
+test('máscara do pacote (blending="mask"): a forma recorta só as camadas de baixo e não aparece', () => {
+  const xml = `<scene title="t" width="1920" height="1080" totalTime="100"><shape id="1" label="Baixo" startTime="0" endTime="100" fillType="color" s=".rect"><transform><location value="0,0,0" /></transform><fillColor value="#ffb6d4f4" /></shape><shape id="2" label="Janela" startTime="0" endTime="100" fillType="color" blending="mask" s=".rect"><transform><location value="0,0,0" /><scale value="0.5,0.5" /></transform><fillColor value="#ffcdfe92" /></shape><shape id="3" label="Cima" startTime="0" endTime="100" fillType="color" s=".rect"><transform><location value="0,0,0" /></transform><fillColor value="#ff000000" /></shape></scene>`;
+  const scene = parseScene(xml);
+  assert.equal(scene.layers[1].mask, true);
+  const { drawScene } = loadRender();
+  const calls = [];
+  const ctx = new Proxy({ globalAlpha: 1 }, { get: (target, name) => name in target ? target[name]
+    : name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+      : (...args) => calls.push([name, target.fillStyle]), set: (target, name, value) => { target[name] = value; return true; } });
+  drawScene(ctx, scene, 50, {});
+  const fills = calls.filter(([name]) => name === 'fill').map(([, style]) => style);
+  assert.equal(fills.length, 2, 'a janela não é pintada');
+  assert.ok(!fills.some(style => /205,254,146/.test(style)), 'sem o verde da janela');
+  const firstFill = calls.findIndex(([name]) => name === 'fill');
+  assert.ok(calls.slice(0, firstFill).some(([name]) => name === 'clip'), 'a camada de baixo é recortada pela janela');
+  const lastFill = calls.map(([name]) => name).lastIndexOf('fill');
+  const restores = calls.slice(firstFill, lastFill).filter(([name]) => name === 'clip').length;
+  assert.equal(restores, 0, 'a camada de cima não é recortada');
+});

@@ -447,10 +447,15 @@
 
   // GC de cartão do Modelo 3: texto e projeto do pacote por tipo (o segundo amarelo usa o do vermelho).
   const CARD_LABELS = { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' };
+  // VAR (o pacote não tem projeto de VAR: usa o GC de cartão). Regras da IFAB de 2026 incluídas
+  // (escanteio marcado errado, segundo amarelo, erro de identidade).
+  const VAR_KINDS = { check: 'CHECAGEM DO VAR', monitor: 'REVISÃO NO MONITOR' };
+  const VAR_MOTIVES = ['POSSÍVEL GOL', 'POSSÍVEL PÊNALTI', 'POSSÍVEL CARTÃO VERMELHO', 'SEGUNDO AMARELO', 'ERRO DE IDENTIDADE', 'ESCANTEIO', 'IMPEDIMENTO'];
+  const VAR_DECISIONS = { goalConfirmed: 'GOL CONFIRMADO', goalCancelled: 'GOL ANULADO', penaltyAwarded: 'PÊNALTI MARCADO', penaltyCancelled: 'PÊNALTI CANCELADO', redCard: 'CARTÃO VERMELHO', cardCancelled: 'CARTÃO CANCELADO', identity: 'ERRO DE IDENTIDADE', cornerCorrected: 'ESCANTEIO CORRIGIDO', decisionKept: 'DECISÃO MANTIDA', custom: '' };
   const CARD_PROJECTS = { yellow: 'cartaoAmarelo', red: 'cartaoVermelho', secondYellow: 'cartaoVermelho' };
 
   window.Placar = {
-    CARD_LABELS, CARD_PROJECTS,
+    CARD_LABELS, CARD_PROJECTS, VAR_KINDS, VAR_MOTIVES, VAR_DECISIONS,
     STAT_KEYS, STAT_LABELS, possessionPair, model3StatSnapshot,
     lineupLines, lineupPitch, benchLayout, model3LineupSnapshot,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,

@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.33
+PLACAR STUDIO LIVE 1.0.34
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO

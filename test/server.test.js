@@ -2184,6 +2184,22 @@ test('painel tem a linha de substituição', async () => {
   for (const pattern of [/id="subRow"/, /data-sub-side="away"/, /id="subPairs"/, /id="subAddPair"/, /id="subShow"/, /id="subUndo"/]) assert.match(control, pattern);
 });
 
+test('VAR: servidor normaliza o pedido', async () => {
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { varShow: { id: 9, phase: 'x', side: 'x', kind: 'x', motive: 'M'.repeat(50), decision: 'x', cardType: 'x', number: '123456', name: 'Pulgar' } } }) });
+  assert.deepEqual(saved.visual.varShow, { id: 9, phase: 'clear', side: '', kind: 'check', motive: 'M'.repeat(40), decision: 'decisionKept', decisionText: '', cardType: 'yellow', catalogPlayerId: '', number: '1234', name: 'Pulgar' });
+  const check = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { varShow: { id: 10, phase: 'decision', side: 'away', kind: 'monitor', decision: 'identity', cardType: 'secondYellow' } } }) });
+  assert.equal(check.visual.varShow.phase, 'decision');
+  assert.equal(check.visual.varShow.side, 'away');
+  assert.equal(check.visual.varShow.kind, 'monitor');
+  assert.equal(check.visual.varShow.decision, 'identity');
+  assert.equal(check.visual.varShow.cardType, 'secondYellow');
+});
+
+test('overlay: placar antigo (HTML) começa escondido — não pisca ao abrir a saída', async () => {
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.match(overlay, /id="scoreStage" class="score-stage is-hidden"/);
+});
+
 test('painel tem a linha de cartão', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);

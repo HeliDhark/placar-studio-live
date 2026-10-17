@@ -150,6 +150,19 @@
         state.nameRight = m.e + m.a * right;
       },
       shiftX(layer, content, context, width) {
+        // Número do campo: centro da tinta dos algarismos no centro do quadradinho.
+        if (layer.lineupRole === 'number' && layer.squareDx != null) {
+          const ink = context.measureText(content);
+          const left = ink.actualBoundingBoxLeft != null ? ink.actualBoundingBoxLeft : width / 2;
+          const right = ink.actualBoundingBoxRight != null ? ink.actualBoundingBoxRight : width / 2;
+          return layer.squareDx / layer.textScale - (right - left) / 2;
+        }
+        // "RESERVAS" começa na mesma margem da lista dos reservas.
+        if (layer.lineupRole === 'benchTitle' && state.benchRect) {
+          const m = context.getTransform();
+          const left = layer.text.align === 'left' ? -layer.text.wrap / 2 : layer.text.align === 'right' ? layer.text.wrap / 2 - width : -width / 2;
+          return (state.benchRect.left + BENCH_PAD - (m.e + m.a * left)) / (m.a || 1);
+        }
         if (layer.lineupRole !== 'formation' || state.nameRight == null) return 0;
         const m = context.getTransform();
         const left = layer.text.align === 'left' ? -layer.text.wrap / 2 : layer.text.align === 'right' ? layer.text.wrap / 2 - width : -width / 2;

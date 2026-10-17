@@ -260,3 +260,10 @@ test('substituição: elenco do Banco não repete quem está na escalação (mes
   assert.equal(names.includes('Gerson'), false);
   assert.equal(names.includes('Everton'), false);
 });
+
+test('VAR: textos do pacote de mensagens', () => {
+  assert.equal(window.Placar.VAR_KINDS.monitor, 'REVISÃO NO MONITOR');
+  assert.equal(window.Placar.VAR_DECISIONS.cornerCorrected, 'ESCANTEIO CORRIGIDO');
+  assert.equal(window.Placar.VAR_MOTIVES.length, 7);
+  assert.ok(window.Placar.VAR_MOTIVES.includes('ERRO DE IDENTIDADE'));
+});

@@ -184,10 +184,36 @@
 
   // Devolve os contornos desenhados, para uma camada com recorte acima de um grupo recortar pelo conteúdo dele.
   // Grupo com cor diferente de #ff000000 tinge o próprio conteúdo (as cópias "eco" das letras do gol).
+  // Máscara em forma (blending "mask" no pacote): o contorno dela, no instante, em coordenadas da tela.
+  function maskOutline(ctx, scene, ms) {
+    const index = scene.layers.findIndex(layer => layer.mask && layer.kind === 'shape' && ms >= layer.start && ms <= layer.end);
+    if (index < 0) return null;
+    const layer = scene.layers[index];
+    ctx.save();
+    applyTransform(ctx, layer, ms, scene);
+    const m = ctx.getTransform();
+    ctx.restore();
+    const [w, h] = layer.size || [100, 100];
+    const corners = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+    return { index, clip(target) {
+      const base = target.getTransform();
+      target.setTransform(1, 0, 0, 1, 0, 0);
+      target.beginPath();
+      target.moveTo(...corners[0]);
+      corners.slice(1).forEach(point => target.lineTo(...point));
+      target.closePath();
+      target.setTransform(base);
+      target.clip();
+    } };
+  }
+
   function drawScene(ctx, scene, ms, bind = {}, tint = null) {
     let clipBase = null;
     const outlines = [];
-    for (const layer of scene.layers) {
+    const mask = maskOutline(ctx, scene, ms);
+    for (const [position, layer] of scene.layers.entries()) {
+      // Máscara: não aparece; as camadas de baixo dela só aparecem dentro do contorno.
+      if (mask && position === mask.index) continue;
       if (ms < layer.start || ms > layer.end) {
         // Camada de baixo fora de cena: quem é recortado por ela não aparece.
         if (!layer.clip) clipBase = EMPTY_CLIP;
@@ -196,6 +222,7 @@
       if (layer.clip && clipBase === EMPTY_CLIP) continue;
       if (bind.hidden && bind.hidden(layer)) continue;
       ctx.save();
+      if (mask && position < mask.index) mask.clip(ctx);
       if (layer.cut) ctx.globalCompositeOperation = 'destination-out';
       if (layer.clip && clipBase) {
         clipBase(ctx);

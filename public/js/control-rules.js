@@ -79,6 +79,30 @@
     return { ...lineup, starters, bench, subbedOff, subLog: log.slice(0, -1) };
   }
 
+  // VAR: efeito da decisão no placar (grupo de sincronização + patch) e GC de cartão encadeado.
+  function varDecisionEffect(game, request) {
+    const { decision, side, cardType } = request || {};
+    if (side !== 'home' && side !== 'away') return null;
+    const teams = game && game.teams || {};
+    const reds = Number(teams[side] && teams[side].redCards) || 0;
+    if (decision === 'goalCancelled') {
+      const key = side === 'home' ? 'scoreHome' : 'scoreAway';
+      return { group: 'score', patch: { match: { [key]: Math.max(0, (Number(game && game.match && game.match[key]) || 0) - 1) } } };
+    }
+    if (decision === 'redCard') return { group: 'redCards', patch: { teams: { [side]: { redCards: Math.min(9, reds + 1) } } } };
+    if (decision === 'cardCancelled' && (cardType === 'red' || cardType === 'secondYellow')) {
+      return { group: 'redCards', patch: { teams: { [side]: { redCards: Math.max(0, reds - 1) } } } };
+    }
+    return null;
+  }
+
+  function varChainedCard(request) {
+    const { decision, cardType } = request || {};
+    if (decision === 'redCard') return 'red';
+    if (decision === 'identity') return ['yellow', 'red', 'secondYellow'].includes(cardType) ? cardType : 'yellow';
+    return null;
+  }
+
   // GC de cartão: vermelho e segundo amarelo somam 1 ao cartão vermelho do time (máx. 9); amarelo não mexe.
   function cardRedCards(team, type) {
     if (type !== 'red' && type !== 'secondYellow') return null;
@@ -157,7 +181,7 @@
   }
 
   window.PlacarRules = {
-    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, manualOverride, restoreAuto, syncBadge,
+    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, varDecisionEffect, varChainedCard, manualOverride, restoreAuto, syncBadge,
     mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, normalizeName
   };
 })();
