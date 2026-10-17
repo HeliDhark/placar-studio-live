@@ -90,7 +90,16 @@ Comportamento (o implementador não deduz):
 - [ ] **Step 5: Browser check** (servidor isolado 4599, navegador do usuário): Mostrar escanteios 8×0 com tempo 3 s → entra, segura, sai; Fixa → fica; Retirar → sai; trocar para posse 58% no ar; gol com fixa no ar → some e volta; recarregar o overlay com faixa ativa → não aparece.
 - [ ] **Step 6: Commit** `feat(tv): estatísticas no overlay e no painel`.
 
-### Task 5: Conferência e fechamento
+### Task 5: Acréscimo livre (pedido do usuário)
+
+**Files:** Modify  (: inteiro 0–99; vazio/inválido → 0),  (o número do acréscimo vira , mantendo − / + e atalhos +1…+7),  ( usa ; o campo grava ao confirmar/sair; renderização não sobrescreve enquanto digita),  ( inteiro 0–99 na normalização do jogo); Tests , .
+
+- [ ] **Step 1: Failing tests** — : 12 → 12, 150 → 99, -3 → 0, 'x' → 0, 7.6 → 7; servidor: patch  → 99; painel tem .
+- [ ] **Step 2–4:** FAIL → implement → PASS + suíte + .
+- [ ] **Step 5: Browser check** — digitar 12 no Ao vivo → Modelo 3 mostra "+12" na caixa branca sem vazar.
+- [ ] **Step 6: Commit** .
+
+### Task 6: Conferência e fechamento
 
 **Files:** `LEIA-ME.txt` (item "Estatísticas" na seção MODELO 3), versão `1.0.31` (Global Constraints).
 

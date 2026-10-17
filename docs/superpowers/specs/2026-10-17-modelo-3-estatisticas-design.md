@@ -68,6 +68,11 @@ no painel.
 - Trocar o jogo da cena com a faixa no ar: números do jogo novo; se não houver a personalizada, a faixa sai.
 - Recarregar o overlay não mostra pedido antigo.
 
+## Acréscimo livre (pedido do usuário, 2026-10-17)
+
+- No Ao vivo, o número do acréscimo vira campo editável: qualquer valor de 0 a 99 (antes: − / + até 30 e atalhos
+  até +7). − / + e atalhos continuam. Servidor guarda inteiro 0–99. A caixa "+N" do Modelo 3 cabe dois dígitos.
+
 ## Testes
 
 - Retrato: nome em maiúsculas, "%" na posse, personalizada vazia → null.
