@@ -109,7 +109,7 @@
     const [w, h] = layer.size || [100, 100];
     const fill = layer.fill || { type: 'color' };
     if (fill.type === 'image') {
-      const image = bind.image ? bind.image(layer) : null;
+      const image = bind.image ? bind.image(layer, ctx) : null;
       if (!image || !image.width || !image.height) return;
       const ratio = Math.min(2 * w / image.width, 2 * h / image.height);
       const iw = image.width * ratio;

@@ -768,6 +768,8 @@
   const VAR_PROJECT = 'cartaoAmarelo';
   let varHoldMs = 3000;
   const VAR_BADGE_WIDTH = 150;
+  // Com o escudo do time na ponta da faixa sobra menos espaço para os textos.
+  const VAR_TEXT_WIDTH_WITH_CREST = 250;
   let varHold = null;
   let varPending = null;
   // Selo "VAR" no lugar do escudo: quadrado na cor da faixa (#11113B do pacote), borda branca e o texto no meio.
@@ -803,7 +805,7 @@
     varBadgeCanvas = element;
     return element;
   }
-  function varBind(item) {
+  function varBind(item, marks = {}) {
     const info = item.var || item;
     const team = item.side ? snapshot[item.side] : null;
     const upper = value => String(value || '').toLocaleUpperCase('pt-BR');
@@ -821,20 +823,45 @@
         if (content === 'CARTÃO AMARELO' || content === 'CARTÃO VERMELHO') return upper(bottom());
         return original;
       },
-      image(layer) {
+      image(layer, context) {
         if (layer.label !== 'Escudo') return null;
-        if (info.mode === 'check' || !team) return varBadge();
-        return (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '');
+        if (context) marks.crest = { matrix: context.getTransform(), size: layer.size || [540, 540] };
+        return varBadge();
+      },
+      // Ponta direita da faixa (o escudo do time fica centrado nela).
+      gradient(layer, from, to, context) {
+        if (layer.label === 'Retângulo 1' && context) {
+          const m = context.getTransform();
+          marks.barRight = m.e + m.a * (layer.size || [100])[0];
+        }
+        return [from, to];
       },
       hidden: layer => layer.label === 'Retângulo 2' || /foto do jogador/i.test(layer.label || ''),
       fitWidth(layer, content, context) {
         const original = String(layer.text.content).trim();
         if (original !== '00 NOME' && original !== 'CARTÃO AMARELO') return 0;
-        return CARD_NAME_WIDTH / (Math.abs(context.getTransform().a) || 1);
+        return (team ? VAR_TEXT_WIDTH_WITH_CREST : CARD_NAME_WIDTH) / (Math.abs(context.getTransform().a) || 1);
       },
       font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
       weight: (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold '
     };
+  }
+
+  // GC do VAR: o projeto com a ligação e, se houver time, o escudo dele (mesmo tamanho do selo) na ponta da faixa.
+  function drawVar(scene, ms, item) {
+    const marks = {};
+    drawScene(ctx, scene, ms, varBind(item, marks));
+    const team = item.side ? snapshot[item.side] : null;
+    if (!team || !marks.crest || marks.barRight == null) return;
+    const image = (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '');
+    if (!image || !image.width || !image.height) return;
+    const m = marks.crest.matrix;
+    const [w, h] = marks.crest.size;
+    const ratio = Math.min(2 * w / image.width, 2 * h / image.height);
+    ctx.save();
+    ctx.setTransform(m.a, m.b, m.c, m.d, marks.barRight, m.f);
+    ctx.drawImage(image, -image.width * ratio / 2, -image.height * ratio / 2, image.width * ratio, image.height * ratio);
+    ctx.restore();
   }
 
   // Placar fechado parado por baixo do cartão (último quadro do que está na tela).
@@ -860,7 +887,7 @@
     if (!visible && !playing) { syncStat(); return; }
     if (!playing && varHold && timelines[VAR_PROJECT]) {
       drawClosedUnder();
-      drawScene(ctx, timelines[VAR_PROJECT], varHoldMs, varBind(varHold));
+      drawVar(timelines[VAR_PROJECT], varHoldMs, varHold);
       drawStat();
       return;
     }
@@ -878,7 +905,8 @@
     if (stoppageRow) drawStoppageRow();
     if (playing && (playing.card || playing.sub || playing.var)) {
       drawClosedUnder();
-      drawScene(ctx, scene, ms, playing.var ? varBind(playing.var) : playing.card ? cardBind(playing.card) : subBind(playing.sub));
+      if (playing.var) drawVar(scene, ms, playing.var);
+      else drawScene(ctx, scene, ms, playing.card ? cardBind(playing.card) : subBind(playing.sub));
     } else drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow));
     drawStat();
   }
@@ -1045,11 +1073,12 @@
 
   function varCheck(data, options = {}) {
     if (!visible || !data) return;
+    const side = ['home', 'away'].includes(data.side) ? data.side : '';
     const info = { mode: 'check', kind: data.kind === 'monitor' ? 'monitor' : 'check', motive: String(data.motive || '') };
-    if (varHold) { Object.assign(varHold.var, info); draw(); return; }
-    if (checkEntering()) { Object.assign(playing.var.var, info); return; }
+    if (varHold) { Object.assign(varHold.var, info); varHold.side = side; draw(); return; }
+    if (checkEntering()) { Object.assign(playing.var.var, info); playing.var.side = side; return; }
     dropQueuedChecks();
-    goalQueue.push({ side: '', var: { ...info, instant: Boolean(options.instant) } });
+    goalQueue.push({ side, var: { ...info, instant: Boolean(options.instant) } });
     settle();
   }
 
@@ -1203,7 +1232,11 @@
     debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key,
       card: playing && playing.card ? { side: playing.card.side, type: playing.card.card.type } : null,
       sub: playing && playing.sub ? { side: playing.sub.side, inName: playing.sub.sub.inName, outName: playing.sub.sub.outName } : null,
-      var: playing && playing.var ? { mode: playing.var.var.mode, phase: 'playing' } : varHold ? { mode: 'check', phase: 'hold' } : null, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
+      var: (() => {
+        const item = playing && playing.var ? playing.var : varHold;
+        if (!item) return null;
+        return { mode: item.var.mode, phase: playing && playing.var ? 'playing' : 'hold', ...(item.side ? { side: item.side } : {}) };
+      })(), goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
       stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed } : null; })() }),
     showStat, hideStat, updateStat,
     setStatTimeScale(value) { statScale = Number(value) > 0 ? Number(value) : 1; },
@@ -1215,7 +1248,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (options.var) {
         drawClosedUnder();
-        drawScene(ctx, timelines[key], ms, varBind({ side: options.var.side || '', var: options.var }));
+        drawVar(timelines[key], ms, { side: options.var.side || '', var: options.var });
         return true;
       }
       if (options.sub) {

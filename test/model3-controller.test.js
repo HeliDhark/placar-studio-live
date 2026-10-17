@@ -640,7 +640,7 @@ test('VAR: checagem fica parada e segura o gol; decisão toca a saída, o GC e d
   model3.varDecision({ side: 'home', decision: 'goalConfirmed' });
   assert.deepEqual(varState(model3), { mode: 'check', phase: 'playing' }, 'saída da checagem');
   await wait(260);
-  assert.deepEqual(varState(model3), { mode: 'decision', phase: 'playing' });
+  assert.deepEqual(varState(model3), { mode: 'decision', phase: 'playing', side: 'home' });
   await wait(360);
   assert.equal(model3.debug().playing, 'golCasa');
 });
@@ -743,4 +743,44 @@ test('textos do VAR (linhas do tempo reais)', () => {
   model3.drawAt('cartaoAmarelo', 3000, null, null, null, { var: { mode: 'decision', side: 'away', decision: 'custom', decisionText: 'Lance revisado', number: '9', name: 'Pedro' } });
   assert.ok(texts.includes('LANCE REVISADO'), texts.join('|'));
   assert.ok(texts.includes('9 PEDRO'));
+});
+
+test('VAR: selo no lugar do escudo e escudo do time na ponta da faixa (checagem e decisão com time)', () => {
+  const images = [];
+  let transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const context2d = new Proxy({}, { get: (target, name) => name in target ? target[name]
+    : name === 'getTransform' ? () => ({ ...transform })
+      : name === 'setTransform' ? (a, b, c, d, e, f) => { transform = typeof a === 'object' ? { ...a } : { a, b, c, d, e, f }; }
+        : name === 'measureText' ? () => ({ width: 10, actualBoundingBoxAscent: 7 })
+          : name === 'createLinearGradient' ? () => ({ addColorStop() {} })
+            : name === 'drawImage' ? image => images.push([image.kind || 'canvas', transform.e]) : () => {},
+  set: (target, name, value) => { target[name] = value; return true; } });
+  const window = {};
+  let made = 0;
+  const sandbox = { window, document: { createElement: () => { made += 1; return { width: 0, height: 0, kind: 'canvas' + made, getContext: () => context2d }; }, fonts: { add() {} } }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/overlay-model3.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  const model3 = window.PlacarModel3;
+  model3.mount({ appendChild() {}, style: {}, hidden: true });
+  const team = { abbr: 'CAS', name: 'Casa', crest: '', score: 1, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' }, strip: ['#ff0000', '#000000'] };
+  model3.render({ home: { ...team }, away: { ...team, abbr: 'FOR', name: 'Fora' }, period: '1T', clock: '10:00', added: 0, stoppage: { active: false, elapsed: '00:00' }, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, {});
+  const count = info => { images.length = 0; model3.drawAt('cartaoAmarelo', 3000, null, null, null, { var: info }); return images.slice(); };
+  const withTeam = count({ mode: 'check', side: 'home', kind: 'check', motive: 'POSSÍVEL PÊNALTI' });
+  assert.equal(withTeam.length, 2, JSON.stringify(withTeam));
+  assert.notEqual(withTeam[0][0], withTeam[1][0], 'selo e escudo são imagens diferentes');
+  const decision = count({ mode: 'decision', side: 'away', decision: 'goalCancelled' });
+  assert.equal(decision.length, 2);
+  assert.equal(decision[0][0], withTeam[0][0], 'na decisão o selo VAR continua no lugar do escudo');
+  assert.equal(count({ mode: 'decision', side: '', decision: 'decisionKept' }).length, 1, 'sem time: só o selo');
+});
+
+test('VAR: checagem guarda o time e troca textos/time sem tocar de novo', async () => {
+  const model3 = loadController();
+  model3.setVarHold(100);
+  model3.show();
+  await wait(60);
+  model3.varCheck({ side: 'home', kind: 'check', motive: 'POSSÍVEL PÊNALTI' });
+  await wait(200);
+  model3.varCheck({ side: 'away', kind: 'monitor', motive: 'POSSÍVEL PÊNALTI' });
+  assert.deepEqual(varState(model3), { mode: 'check', phase: 'hold', side: 'away' });
 });
