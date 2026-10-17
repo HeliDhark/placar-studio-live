@@ -376,7 +376,7 @@ function safeFontName(value) {
 function defaultLineupModule(source = {}) {
   return deepMerge({
     enabled: false, gameId: 'game_1', mode: 'home', x: 960, y: 58, scale: .9,
-    presentation: 'board', playId: 0, showBench: true, showCoach: true
+    presentation: 'board', playId: 0, showBench: true, showCoach: true, auto: true, advanceId: 0
   }, clone(source || {}));
 }
 
@@ -597,6 +597,9 @@ function migrateState(value) {
     normalizedLineup.playId = Math.max(0, Math.floor(Number(normalizedLineup.playId) || 0));
     normalizedLineup.showBench = normalizedLineup.showBench !== false;
     normalizedLineup.showCoach = normalizedLineup.showCoach !== false;
+    // Escalação do Modelo 3: automático (padrão) ou manual, e o pedido de Avançar do painel.
+    normalizedLineup.auto = normalizedLineup.auto !== false;
+    normalizedLineup.advanceId = Math.max(0, Math.floor(Number(normalizedLineup.advanceId) || 0));
     if (!normalizedGames.some(game => game.id === normalizedLineup.gameId)) normalizedLineup.gameId = normalizedGames[0].id;
     const normalizedBackground = defaultBackgroundModule(safeObject(modules.background) ? modules.background : {});
     if (!normalizedGames.some(game => game.id === normalizedBackground.gameId)) normalizedBackground.gameId = normalizedGames[0].id;
