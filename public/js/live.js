@@ -372,7 +372,7 @@
       control.queuePatch(manualPatch('redCards', { teams: { [side]: { redCards } } }));
     }));
     $$('[data-period-step]').forEach(button => button.addEventListener('click', () => {
-      patchMatch('period', { period: rules.stepPeriod(game().match.period, Number(button.dataset.periodStep)) });
+      patchMatch('period', rules.periodStepPatch(game().match, Number(button.dataset.periodStep)));
     }));
     $('#clockStart').addEventListener('click', startClock);
     $('#clockPause').addEventListener('click', pauseClock);

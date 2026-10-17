@@ -17,6 +17,12 @@
     return PERIOD_ORDER[next];
   }
 
+  // Troca de período pelo painel: o acréscimo do tempo anterior não passa para o próximo.
+  function periodStepPatch(match, direction) {
+    const period = stepPeriod(match && match.period, direction);
+    return period === (match && match.period) ? { period } : { period, additionalTime: 0 };
+  }
+
   function syncPatch(group, automatic) {
     if (!SYNC_GROUPS.includes(group)) throw new Error(`Grupo de sincronização desconhecido: ${group}`);
     const patch = { flashscore: { sync: { [group]: automatic } } };
@@ -78,7 +84,7 @@
   }
 
   window.PlacarRules = {
-    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, manualOverride, restoreAuto, syncBadge,
+    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, manualOverride, restoreAuto, syncBadge,
     mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, normalizeName
   };
 })();
