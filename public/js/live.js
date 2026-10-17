@@ -211,6 +211,37 @@
     lock.classList.toggle('is-current', reveal.locked);
     lock.setAttribute('aria-pressed', String(reveal.locked));
     lock.textContent = reveal.locked ? 'Destravar nome' : 'Travar nome';
+    renderScorerRow();
+  }
+
+  // Autor do gol (Modelo 3): escolhe o lado e o jogador (escalação + elenco do Banco) e pede a faixa.
+  let scorerSide = 'home';
+  let scorerToken = '';
+  let scorerChoices = new Map();
+  function renderScorerRow() {
+    $$('[data-scorer-side]').forEach(button => button.classList.toggle('is-current', button.dataset.scorerSide === scorerSide));
+    const select = $('#scorerPlayer');
+    if (document.activeElement === select) return;
+    const options = window.Placar.scorerOptions(game(), state().catalog, scorerSide);
+    const token = JSON.stringify([scorerSide, options]);
+    if (token === scorerToken) return;
+    scorerToken = token;
+    const previous = select.value;
+    scorerChoices = new Map();
+    select.textContent = '';
+    const groups = [['Titulares', options.starters], ['Reservas', options.bench], ['Elenco do Banco', options.roster]].filter(([, items]) => items.length);
+    if (!groups.length) select.appendChild(new Option('Sem jogadores na escalação', ''));
+    else select.appendChild(new Option('Escolha o jogador', ''));
+    groups.forEach(([label, items]) => {
+      const group = document.createElement('optgroup');
+      group.label = label;
+      items.forEach(item => {
+        scorerChoices.set(item.key, item);
+        group.appendChild(new Option([item.number, item.name].filter(Boolean).join(' '), item.key));
+      });
+      select.appendChild(group);
+    });
+    select.value = scorerChoices.has(previous) ? previous : '';
   }
 
   // Nome no placar: um toque mostra o nome por alguns segundos; travado, fica até destravar.
@@ -377,6 +408,21 @@
       control.queuePatch({ visual: { nameReveal: { ...current, sides, locked: !current.locked } } });
     });
     $('#hideScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: false } }));
+    $$('[data-scorer-side]').forEach(button => button.addEventListener('click', () => {
+      scorerSide = button.dataset.scorerSide === 'away' ? 'away' : 'home';
+      scorerToken = '';
+      renderScorerRow();
+    }));
+    $('#scorerShow').addEventListener('click', () => {
+      const choice = scorerChoices.get($('#scorerPlayer').value);
+      if (!choice) return control.toast('Escolha o jogador.', true);
+      const main = rules.mainVisual(state());
+      if (((main && main.modules && main.modules.scoreboard) || {}).template !== 'tv') {
+        return control.toast('A faixa do autor existe só no Modelo 3 (TV) por enquanto.', true);
+      }
+      control.queuePatch({ visual: { scorerShow: { id: Date.now(), side: scorerSide, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name } } });
+      control.toast(`Faixa do autor: ${[choice.number, choice.name].filter(Boolean).join(' ')}.`);
+    });
 
     $('#lineupTargetScene').addEventListener('change', event => { lineupTargetId = event.target.value; });
     if (phone.addEventListener) phone.addEventListener('change', () => renderSceneOptions());

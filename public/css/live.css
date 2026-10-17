@@ -137,3 +137,6 @@ body[data-active-page="live"] .page-heading p{display:none}
   .live-mobile-tabs button{flex:1;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:700}
   .live-mobile-tabs button.active{background:var(--primary);color:#fff}
 }
+
+.scorer-row .scorer-player{min-height:30px;max-width:220px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:12px}
+.scorer-row [data-scorer-side].is-current{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 28%,var(--surface-2))}

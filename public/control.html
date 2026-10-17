@@ -81,6 +81,12 @@
               <button class="chip" data-name-reveal="home">Casa</button><button class="chip" data-name-reveal="both">Os dois</button><button class="chip" data-name-reveal="away">Visitante</button>
               <button id="nameRevealLock" class="chip" aria-pressed="false">Travar nome</button>
             </div>
+            <div id="scorerRow" class="added-row scorer-row">
+              <b>Autor do gol</b>
+              <button class="chip is-current" data-scorer-side="home">Casa</button><button class="chip" data-scorer-side="away">Visitante</button>
+              <select id="scorerPlayer" class="scorer-player" aria-label="Jogador que fez o gol"></select>
+              <button id="scorerShow" class="chip">Mostrar autor</button>
+            </div>
           </article>
 
           <article class="card live-preview-card">

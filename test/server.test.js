@@ -2081,3 +2081,8 @@ test('autor do gol: pedido guardado e limpo', async () => {
   state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta' } } }) });
   assert.deepEqual(state.visual.scorerShow, { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta' });
 });
+
+test('painel ao vivo tem a linha do autor do gol', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="scorerRow"/, /id="scorerPlayer"/, /id="scorerShow"/, /data-scorer-side="home"/, /data-scorer-side="away"/]) assert.match(control, pattern);
+});
