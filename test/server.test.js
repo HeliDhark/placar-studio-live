@@ -2179,6 +2179,11 @@ test('substituição: servidor normaliza saídas, levas e pedido', async () => {
   assert.deepEqual(shown.visual.subShow.pairs[0], { outNumber: '1234', outName: 'Sai 0', inNumber: '0', inName: 'Entra 0' });
 });
 
+test('painel tem a linha de substituição', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="subRow"/, /data-sub-side="away"/, /id="subPairs"/, /id="subAddPair"/, /id="subShow"/, /id="subUndo"/]) assert.match(control, pattern);
+});
+
 test('painel tem a linha de cartão', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);

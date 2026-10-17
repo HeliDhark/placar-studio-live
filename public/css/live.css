@@ -163,3 +163,13 @@ body[data-active-page="live"] .page-heading p{display:none}
 .card-red::before{background:#e8141c}
 .card-second::before{background:linear-gradient(90deg,#ffe600 0 45%,transparent 45% 55%,#e8141c 55%)}
 .card-chip:disabled{opacity:.45}
+
+/* Substituição (Modelo 3): pares sai/entra */
+.sub-pairs{display:flex;flex-direction:column;gap:6px;flex-basis:100%}
+.sub-row .sub-pair{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;width:100%}
+.sub-pair .sub-mark{font-size:11px;font-weight:700}
+.sub-pair .sub-mark.out{color:#e8141c}
+.sub-pair .sub-mark.in{color:#68e52c}
+.sub-row .sub-pair select{width:auto;flex:1 1 0;min-width:0;max-width:none}
+.sub-row .sub-pair .chip{flex:none}
+.sub-row .sub-pair .sub-mark{flex:none;white-space:nowrap}

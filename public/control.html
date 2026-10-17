@@ -93,6 +93,12 @@
               <select id="cardPlayer" class="scorer-player" aria-label="Jogador que recebeu o cartão"></select>
               <button class="chip card-chip card-yellow" data-card-type="yellow">Amarelo</button><button class="chip card-chip card-red" data-card-type="red">Vermelho</button><button class="chip card-chip card-second" data-card-type="secondYellow">2º amarelo</button>
             </div>
+            <div id="subRow" class="added-row scorer-row sub-row">
+              <b>Substituição</b>
+              <button class="chip is-current" data-sub-side="home">Casa</button><button class="chip" data-sub-side="away">Visitante</button>
+              <div id="subPairs" class="sub-pairs"></div>
+              <button id="subAddPair" class="chip">+ par</button><button id="subShow" class="chip">Mostrar</button><button id="subUndo" class="chip">Desfazer última</button>
+            </div>
           </article>
 
           <article class="card live-preview-card">
