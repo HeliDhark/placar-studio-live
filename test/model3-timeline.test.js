@@ -414,3 +414,8 @@ test('ligação pode mudar a extensão vertical de um retângulo (caixa do reló
   drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [box] }, 50, { extentY: () => [-21, 19] });
   assert.deepEqual(rects, [[-50, -21, 100, 40]]);
 });
+
+test('conversor inclui a escalação', () => {
+  const { projects } = require('../scripts/alight-para-timeline.js');
+  assert.equal(projects.escalacao, 'Escalação - Pacote Gráfico Globo 2025.xml');
+});
