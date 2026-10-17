@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate, model3Snapshot, scorerPhoto } = window.Placar;
+  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate, model3Snapshot, scorerPhoto, model3StatSnapshot } = window.Placar;
   const $ = selector => document.querySelector(selector);
   const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
   const measureContext = document.createElement('canvas').getContext('2d');
@@ -28,6 +28,7 @@
   let goalTimer = 0;
   let lastGoalTestId = null;
   let lastScorerId = null;
+  let lastStatShowId = null;
   // Nome no placar: a sigla sai por cima e o nome entra por baixo (e o contrário na volta).
   const NAME_OUT_MS = 240;
   const NAME_IN_MS = 420;
@@ -674,6 +675,15 @@
           lastGoalTestId = goalTest.id;
           if (['home', 'away'].includes(goalTest.side)) model3.testGoal(goalTest.side);
         }
+        // Estatística: pedido novo mostra/retira; com a faixa no ar, números e jogo atualizam a cada estado.
+        const statShow = visual.statShow || {};
+        const statData = statShow.active ? model3StatSnapshot(game, statShow) : null;
+        if (lastStatShowId === null) lastStatShowId = statShow.id || 0;
+        else if (statShow.id && statShow.id !== lastStatShowId) {
+          lastStatShowId = statShow.id;
+          if (statShow.active) model3.showStat(statData, statShow.seconds, statShow.fixed);
+          else model3.hideStat();
+        } else if (statShow.active) model3.updateStat(statData);
         // Autor do gol: pedido novo do painel toca a faixa do jogador (o primeiro lido só marca a referência).
         const scorerShow = visual.scorerShow || {};
         if (lastScorerId === null) lastScorerId = scorerShow.id || 0;

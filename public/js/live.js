@@ -346,9 +346,50 @@
     renderStatus(current);
   }
 
+  // Estatísticas (Modelo 3): números por jogo; Mostrar/Retirar vão como pedido para as cenas (visual.statShow).
+  function renderStats() {
+    const stats = game().stats || {};
+    const show = (state().visual || {}).statShow || {};
+    $$('[data-stat-key]').forEach(row => {
+      const key = row.dataset.statKey;
+      const item = stats[key] || {};
+      const percent = key === 'possession' ? '%' : '';
+      row.querySelector('[data-stat-value="home"]').textContent = `${Number(item.home) || 0}${percent}`;
+      row.querySelector('[data-stat-value="away"]').textContent = `${Number(item.away) || 0}${percent}`;
+      row.classList.toggle('on-air', show.active === true && show.key === key);
+    });
+    const custom = $('#statCustomName');
+    if (document.activeElement !== custom) custom.value = (stats.custom && stats.custom.name) || '';
+    $('[data-stat-key="custom"] [data-stat-show]').disabled = !String(custom.value || '').trim();
+  }
+
+  function changeStat(key, which, delta) {
+    const item = { ...((game().stats || {})[key] || {}) };
+    if (key === 'possession') {
+      const home = which === 'home' ? (Number(item.home) || 0) + delta : 100 - ((Number(item.away) || 0) + delta);
+      return control.queuePatch({ stats: { possession: window.Placar.possessionPair(home) } });
+    }
+    item[which] = Math.max(0, Math.min(999, (Number(item[which]) || 0) + delta));
+    control.queuePatch({ stats: { [key]: { home: Number(item.home) || 0, away: Number(item.away) || 0 } } });
+  }
+
+  function bindStats() {
+    $$('[data-stat-step]').forEach(button => button.addEventListener('click', () => {
+      changeStat(button.closest('[data-stat-key]').dataset.statKey, button.dataset.statStep, Number(button.dataset.delta));
+    }));
+    $('#statCustomName').addEventListener('input', event => control.queuePatch({ stats: { custom: { name: event.target.value } } }, 300));
+    $$('[data-stat-show]').forEach(button => button.addEventListener('click', () => {
+      const key = button.closest('[data-stat-key]').dataset.statKey;
+      const seconds = Math.max(1, Math.min(120, Math.round(Number($('#statSeconds').value) || 7)));
+      control.queuePatch({ visual: { statShow: { key, id: Date.now(), seconds, fixed: $('#statFixed').checked, active: true } } });
+    }));
+    $('#statHide').addEventListener('click', () => control.queuePatch({ visual: { statShow: { id: Date.now(), active: false } } }));
+  }
+
   function render() {
     if (!state()) return;
     tick();
+    renderStats();
     renderPenalties();
     renderSceneOptions();
     renderOtherGames();
@@ -365,6 +406,7 @@
   }
 
   function bind() {
+    bindStats();
     $$('[data-score]').forEach(button => button.addEventListener('click', () => {
       const key = button.dataset.score === 'home' ? 'scoreHome' : 'scoreAway';
       patchMatch('score', { [key]: Math.max(0, (Number(game().match[key]) || 0) + Number(button.dataset.delta)) });

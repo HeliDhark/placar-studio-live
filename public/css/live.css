@@ -140,3 +140,16 @@ body[data-active-page="live"] .page-heading p{display:none}
 
 .scorer-row .scorer-player{min-height:30px;max-width:220px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:12px}
 .scorer-row [data-scorer-side].is-current{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 28%,var(--surface-2))}
+
+/* Estatísticas (Modelo 3) */
+.live-stats-card{grid-column:1/-1}
+.live-stats-card .stat-heads{display:flex;gap:64px;margin-left:auto;margin-right:96px;color:var(--muted);font-size:12px}
+.stat-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:4px 16px}
+.stat-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:10px;padding:3px 0}
+.stat-row .stat-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat-row input.stat-name{width:100%}
+.stat-side{display:inline-flex;align-items:center;gap:4px}
+.stat-side b{min-width:38px;text-align:center}
+.stat-row.on-air{outline:1px solid var(--accent, #e33b2f);border-radius:6px}
+.stat-footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:8px}
+.stat-footer input[type=number]{width:72px;margin-left:6px}

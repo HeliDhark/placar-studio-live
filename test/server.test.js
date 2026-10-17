@@ -2137,3 +2137,8 @@ test('estatísticas do jogo e pedido de exibição são normalizados', async () 
   for (const key of ['shots', 'shotsOnTarget', 'fouls', 'offsides', 'yellowCards', 'saves']) assert.deepEqual(stats[key], { home: 0, away: 0 }, key);
   assert.deepEqual(saved.visual.statShow, { key: 'corners', id: 12, seconds: 7, fixed: false, active: true });
 });
+
+test('painel tem o cartão de estatísticas', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/data-stat-key="corners"/, /data-stat-key="possession"/, /data-stat-key="custom"/, /id="statCustomName"/, /id="statSeconds"/, /id="statFixed"/, /id="statHide"/]) assert.match(control, pattern);
+});
