@@ -178,3 +178,12 @@ body[data-active-page="live"] .page-heading p{display:none}
 .var-row .var-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-basis:100%}
 .var-row .var-label{font-size:11px;font-weight:700;opacity:.8;margin-right:2px}
 .var-row .var-text{min-height:30px;width:150px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:12px}
+
+/* Botão escolhido nas linhas do Ao vivo (lado, tipo) sempre destacado */
+.scorer-row .chip.is-current{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 28%,var(--surface-2));color:var(--text)}
+/* VAR em três blocos */
+.var-row .var-block{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--surface-2) 55%,transparent)}
+.var-row .var-title{flex-basis:100%;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.02em}
+.var-row .var-break{flex-basis:100%;height:0}
+.var-block.is-live{border-color:#e8141c;box-shadow:0 0 0 1px #e8141c inset}
+.var-row .var-live{margin-left:auto;padding:2px 8px;border-radius:6px;background:#e8141c;color:#fff;font-size:11px;font-weight:800}

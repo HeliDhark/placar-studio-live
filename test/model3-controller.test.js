@@ -802,3 +802,29 @@ test('VAR: GOL ANULADO baixa o placar (correção) sem apagar a checagem nem a d
   assert.equal(model3.debug().playing, null, 'o gol anulado não toca');
   assert.equal(model3.debug().goals, 0);
 });
+
+test('VAR: decisão logo depois da checagem emenda: saída sem tempo morto e decisão sem a entrada do selo', async () => {
+  const window = {};
+  const context2d = new Proxy({}, { get: (target, name) => name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) : name === 'measureText' ? () => ({ width: 10 }) : name === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
+  const sandbox = { window, document: { createElement: () => ({ width: 0, height: 0, getContext: () => context2d }), fonts: { add() {} } }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/overlay-model3.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  const model3 = window.PlacarModel3;
+  model3.mount({ appendChild() {}, style: {}, hidden: true });
+  const team = { abbr: 'CAS', name: 'Casa', crest: '', score: 0, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' }, strip: ['#ff0000', '#000000'] };
+  model3.render({ home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '1T', clock: '10:00', added: 0, stoppage: { active: false, elapsed: '00:00' }, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, {});
+  model3.show();
+  model3.cancelGoals();
+  await wait(50);
+  model3.varCheck({ side: 'home', kind: 'check', motive: 'POSSÍVEL PÊNALTI' }, { instant: true });
+  const settled = Date.now();
+  while (!(model3.debug().var && model3.debug().var.phase === 'hold') && Date.now() - settled < 15000) await wait(50);
+  model3.varDecision({ side: 'home', decision: 'penaltyAwarded' });
+  const exit = JSON.parse(JSON.stringify(model3.debug().var));
+  assert.equal(exit.mode, 'check');
+  assert.equal(model3.debug().varFrom, 3950, 'a saída começa onde os textos começam a sair');
+  const started = Date.now();
+  while (model3.debug().var && model3.debug().var.mode !== 'decision' && Date.now() - started < 3000) await wait(10);
+  assert.ok(Date.now() - started < 1000, 'saída curta (sem o segundo parado)');
+  assert.equal(model3.debug().varFrom, 640, 'decisão começa quando a faixa abre, sem o selo entrar de novo');
+});

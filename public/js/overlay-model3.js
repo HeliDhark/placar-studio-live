@@ -767,6 +767,14 @@
   const varDecisions = () => (window.Placar && window.Placar.VAR_DECISIONS) || VAR_DECISIONS_FALLBACK;
   const VAR_PROJECT = 'cartaoAmarelo';
   let varHoldMs = 3000;
+  // Troca checagem → decisão sem tempo morto: a saída começa quando os textos começam a sair e a decisão começa
+  // quando a faixa abre; o selo fica parado (antes de 1 100 ms ele ainda está entrando; depois de 4 300, saindo).
+  let varExitFrom = 3950;
+  let varContinueFrom = 640;
+  const VAR_CREST_IN = 1100;
+  // Na decisão emendada, o trecho parado do pacote entre a faixa aberta e a entrada dos textos é pulado.
+  const VAR_IDLE = [1250, 1470];
+  const VAR_CREST_OUT = 4300;
   const VAR_BADGE_WIDTH = 150;
   // Com o escudo do time na ponta da faixa sobra menos espaço para os textos.
   const VAR_TEXT_WIDTH_WITH_CREST = 250;
@@ -837,6 +845,10 @@
         return [from, to];
       },
       hidden: layer => layer.label === 'Retângulo 2' || /foto do jogador/i.test(layer.label || ''),
+      layerTime(layer, ms) {
+        if (layer.label !== 'Escudo' || !item.pin) return ms;
+        return item.pin === 'in' ? Math.max(ms, VAR_CREST_IN) : Math.min(ms, VAR_CREST_OUT);
+      },
       fitWidth(layer, content, context) {
         const original = String(layer.text.content).trim();
         if (original !== '00 NOME' && original !== 'CARTÃO AMARELO') return 0;
@@ -1023,7 +1035,15 @@
     const onEnd = () => { steady = closedSteady(); settle(); };
     if (item.var) {
       if (!timelines[VAR_PROJECT]) { onEnd(); return; }
-      if (item.var.mode !== 'check') { play(VAR_PROJECT, { var: item, onEnd }); return; }
+      if (item.var.mode !== 'check') {
+        // Decisão emendada na checagem: começa com a faixa abrindo e o selo já parado.
+        item.pin = item.var.continue ? 'in' : null;
+        const duration = timelines[VAR_PROJECT].duration;
+        if (item.var.continue && varContinueFrom > 0 && duration > VAR_IDLE[1]) {
+          play(VAR_PROJECT, { var: item, segments: [[varContinueFrom, VAR_IDLE[0]], [VAR_IDLE[1], duration]], onEnd });
+        } else play(VAR_PROJECT, { var: item, from: item.var.continue ? Math.min(varContinueFrom, duration) : 0, onEnd });
+        return;
+      }
       if (item.var.instant) { varHold = item; draw(); return; }
       play(VAR_PROJECT, { var: item, to: varHoldMs, onEnd: () => {
         varHold = item;
@@ -1068,7 +1088,12 @@
     const held = varHold;
     varHold = null;
     if (!held) { goalQueue.unshift(...next); settle(); return; }
-    play(VAR_PROJECT, { var: held, from: varHoldMs, onEnd: () => { goalQueue.unshift(...next); steady = closedSteady(); settle(); } });
+    // Com decisão: o selo fica parado e a decisão emenda; sem decisão (retirar): saída inteira.
+    const decision = next[0] && next[0].var && next[0].var.mode === 'decision';
+    if (decision) next[0].var.continue = true;
+    held.pin = decision ? 'out' : null;
+    const from = Math.max(varHoldMs, Math.min(varExitFrom, timelines[VAR_PROJECT].duration));
+    play(VAR_PROJECT, { var: held, from, onEnd: () => { goalQueue.unshift(...next); steady = closedSteady(); settle(); } });
   }
 
   function varCheck(data, options = {}) {
@@ -1230,9 +1255,11 @@
     mount, render, show, hide, deactivate, play, setOpen,
     playGoal, testGoal, cancelGoals, playScorer,
     playCard, playSubstitution, subAlign, varCheck, varDecision, varClear,
-    setVarHold(ms) { varHoldMs = Number(ms) > 0 ? Number(ms) : 3000; },
+    // Testes com linhas do tempo curtas: repouso no instante pedido, saída a partir dele e decisão desde o começo.
+    setVarHold(ms) { varHoldMs = Number(ms) > 0 ? Number(ms) : 3000; varExitFrom = varHoldMs; varContinueFrom = 0; },
     debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key,
       card: playing && playing.card ? { side: playing.card.side, type: playing.card.card.type } : null,
+      varFrom: playing && playing.var ? (playing.segments ? playing.segments[0][0] : playing.from) : null,
       sub: playing && playing.sub ? { side: playing.sub.side, inName: playing.sub.sub.inName, outName: playing.sub.sub.outName } : null,
       var: (() => {
         const item = playing && playing.var ? playing.var : varHold;

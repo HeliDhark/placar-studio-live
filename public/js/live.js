@@ -227,6 +227,11 @@
   function renderVarRow() {
     $$('[data-var-side]').forEach(button => button.classList.toggle('is-current', button.dataset.varSide === varSide));
     $$('[data-var-kind]').forEach(button => button.classList.toggle('is-current', button.dataset.varKind === varKind));
+    const onAir = (state().visual && state().visual.varShow) || {};
+    const live = onAir.phase === 'check';
+    $('#varDecisionBlock').classList.toggle('is-live', live);
+    $('#varLive').hidden = !live;
+    if (live) $('#varLive').textContent = `NO AR: ${(window.Placar.VAR_KINDS[onAir.kind] || window.Placar.VAR_KINDS.check)} — ${onAir.motive || ''}`;
     const select = $('#varPlayer');
     select.disabled = varSide === 'none';
     if (document.activeElement === select) return;

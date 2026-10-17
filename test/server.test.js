@@ -2229,6 +2229,14 @@ test('painel tem o cartão da apresentação dos times', async () => {
   assert.match(overlay, /model3-intro-link.js/);
 });
 
+test('painel do VAR em três blocos, com indicador no ar e botão escolhido destacado', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/class="var-block"[^>]*>s*<span class="var-title">1. Lance/, /2. Checagem/, /id="varDecisionBlock"/, /3. Decisão/, /id="varLive"/]) assert.match(control, pattern);
+  const css = await fetch(`${origin}/css/live.css`).then(response => response.text());
+  assert.match(css, /.scorer-row .chip.is-current{/);
+  assert.match(css, /.var-block.is-live{/);
+});
+
 test('painel tem a linha de cartão', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);
