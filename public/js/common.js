@@ -323,7 +323,53 @@
     return link && link.photo || player.photo || '';
   }
 
+  // Escalação do Modelo 3: linhas do gol ao ataque. Esquema "4-2-3-1" (somando 10); senão as posições dos jogadores
+  // (defesa, meio, ataque); senão 4-4-2. Linha com mais de 5 vira duas (o pacote vai até 5 por linha).
+  function lineupLines(team) {
+    const players = ((team && team.starters) || []).filter(player => player && String(player.name || '').trim());
+    if (!players.length) return [];
+    const keeperIndex = Math.max(0, players.findIndex(player => player.position === 'GK'));
+    const keeper = players[keeperIndex];
+    const rest = players.filter((player, index) => index !== keeperIndex);
+    const formation = String(team.formation || '').trim();
+    let counts = /^\d(-\d){1,4}$/.test(formation) ? formation.split('-').map(Number) : null;
+    if (counts && counts.reduce((sum, value) => sum + value, 0) !== 10) counts = null;
+    if (!counts && rest.length && rest.every(player => ['DF', 'MF', 'FW'].includes(player.position))) {
+      const ordered = ['DF', 'MF', 'FW'].flatMap(position => rest.filter(player => player.position === position));
+      rest.splice(0, rest.length, ...ordered);
+      counts = ['DF', 'MF', 'FW'].map(position => ordered.filter(player => player.position === position).length).filter(Boolean);
+    }
+    if (!counts) counts = [4, 4, 2];
+    counts = counts.flatMap(count => count > 5 ? [Math.ceil(count / 2), Math.floor(count / 2)] : [count]);
+    const lines = [[keeper]];
+    let cursor = 0;
+    for (const count of counts) {
+      const line = rest.slice(cursor, cursor + count);
+      cursor += count;
+      if (line.length) lines.push(line);
+    }
+    return lines;
+  }
+
+  // Posições no campo (deslocamento em relação ao goleiro). 4-2-3-1 = exatamente as do pacote; outros esquemas:
+  // linhas de y -88 a -555 e jogadores espaçados como no pacote.
+  const PITCH_4231 = [[0, 0], [-220, -91], [-99, -85], [72, -85], [189, -91], [-99, -266], [72, -266], [-208, -442], [-17, -411], [179, -442], [-17, -555]];
+  const PITCH_STEP = { 1: 0, 2: 171, 3: 193, 4: 136, 5: 102 };
+  function lineupPitch(lines) {
+    const counts = lines.map(line => line.length);
+    if (counts.join('-') === '1-4-2-3-1') return PITCH_4231.map(([x, y]) => ({ x, y }));
+    const outfield = lines.length - 1;
+    const spots = [{ x: 0, y: 0 }];
+    lines.slice(1).forEach((line, k) => {
+      const y = Math.round(outfield > 1 ? -88 - k * (555 - 88) / (outfield - 1) : -555);
+      const step = PITCH_STEP[line.length] || 102;
+      line.forEach((player, j) => spots.push({ x: Math.round(-16 + (j - (line.length - 1) / 2) * step), y }));
+    });
+    return spots;
+  }
+
   window.Placar = {
+    lineupLines, lineupPitch,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,
