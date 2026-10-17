@@ -18,7 +18,7 @@ function loadController() {
       placar: scene(5), entrando: scene(15), fechando: scene(10), aberto: scene(10020),
       golCasa: scene(200), golFora: scene(200), golJogadorCasa: scene(5000), golJogadorFora: scene(5000),
       rcEntrando: scene(30), rcSaindo: scene(30), acrescimoEntrando: scene(30), acrescimoSaindo: scene(30),
-      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30), penaltis: scene(30), informacoes: scene(9000), informacoesPct: scene(9000)
+      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30), penaltis: scene(30), informacoes: scene(9000), informacoesPct: scene(9000), cartaoAmarelo: scene(300), cartaoVermelho: scene(300)
     }
   };
   const document = {
@@ -361,4 +361,69 @@ test('gol com acréscimo na tela: a linha do relógio com a caixa continua (sem 
   assert.ok(texts.includes('+3'), texts.join('|'));
   assert.ok(texts.includes('00:43'));
   assert.equal(texts.filter(text => text === '45:00').length, 1);
+});
+
+// GC de cartão.
+const yellowCard = { type: 'yellow', number: '10', name: 'Arrascaeta', photo: '' };
+
+test('cartão espera o gol e toca o projeto do tipo', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.playGoal('home', 0, 1);
+  model3.playCard('away', yellowCard);
+  assert.equal(model3.debug().playing, 'golCasa');
+  assert.equal(model3.debug().goals, 1);
+  await wait(260);
+  assert.equal(model3.debug().playing, 'cartaoAmarelo');
+  assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().card)), { side: 'away', type: 'yellow' });
+  await wait(320);
+  model3.playCard('home', { ...yellowCard, type: 'secondYellow' });
+  assert.equal(model3.debug().playing, 'cartaoVermelho');
+  await wait(360);
+  assert.equal(model3.debug().playing, null);
+  assert.equal(model3.debug().card, null);
+});
+
+test('cartão com o placar retirado não toca', () => {
+  const model3 = loadController();
+  model3.playCard('home', yellowCard);
+  assert.equal(model3.debug().playing, null);
+  assert.equal(model3.debug().goals, 0);
+});
+
+test('faixa de estatística fixa some durante o cartão e volta', async () => {
+  const model3 = loadController();
+  model3.setStatTimeScale(0.01);
+  model3.show();
+  await wait(60);
+  model3.showStat({ key: 'corners', label: 'ESCANTEIOS', home: '1', away: '0', percent: false }, 3, true);
+  await wait(25);
+  model3.playCard('home', yellowCard);
+  assert.equal(model3.debug().stat.phase, 'parked');
+  await wait(400);
+  assert.ok(['in', 'hold'].includes(model3.debug().stat.phase));
+});
+
+test('textos do GC de cartão (linhas do tempo reais)', () => {
+  const texts = [];
+  const context2d = new Proxy({}, { get: (target, name) => name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+    : name === 'measureText' ? () => ({ width: 10, actualBoundingBoxAscent: 7 })
+      : name === 'createLinearGradient' ? () => ({ addColorStop() {} })
+        : name === 'fillText' ? text => texts.push(String(text)) : () => {}, set: () => true });
+  const window = {};
+  const sandbox = { window, document: { createElement: () => ({ width: 0, height: 0, getContext: () => context2d }), fonts: { add() {} } }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/overlay-model3.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  const model3 = window.PlacarModel3;
+  model3.mount({ appendChild() {}, style: {}, hidden: true });
+  const team = { abbr: 'CAS', name: 'CASA', crest: '', score: 1, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' }, strip: ['#ff0000', '#000000'] };
+  model3.render({ home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '1T', clock: '10:00', added: 0, stoppage: { active: false, elapsed: '00:00' }, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, {});
+  model3.drawAt('cartaoVermelho', 3000, null, null, null, { card: { side: 'home', type: 'secondYellow', number: '10', name: 'Arrascaeta' } });
+  assert.ok(texts.includes('10 ARRASCAETA'), texts.join('|'));
+  assert.ok(texts.includes('SEGUNDO AMARELO'));
+  texts.length = 0;
+  model3.drawAt('cartaoAmarelo', 3000, null, null, null, { card: { side: 'away', type: 'yellow', number: '', name: 'Pedro' } });
+  assert.ok(texts.includes('PEDRO'));
+  assert.ok(texts.includes('CARTÃO AMARELO'));
 });

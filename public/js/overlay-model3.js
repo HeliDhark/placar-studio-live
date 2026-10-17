@@ -580,6 +580,89 @@
     };
   }
 
+  // GC de cartão (projetos "Cartão Amarelo"/"Cartão Vermelho"): passa por cima do placar fechado parado.
+  const CARD_LABELS_FALLBACK = { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' };
+  const CARD_PROJECTS_FALLBACK = { yellow: 'cartaoAmarelo', red: 'cartaoVermelho', secondYellow: 'cartaoVermelho' };
+  const cardLabels = () => (window.Placar && window.Placar.CARD_LABELS) || CARD_LABELS_FALLBACK;
+  const cardProjects = () => (window.Placar && window.Placar.CARD_PROJECTS) || CARD_PROJECTS_FALLBACK;
+  const CARD_NAME_WIDTH = 300;
+  const argb = value => window.PlacarModel3Render.argbToCss(value);
+  // Amarelo do cartão = a cor final do cartão no projeto amarelo (o segundo amarelo pinta meio a meio com o vermelho).
+  const cardYellow = (() => {
+    const layer = ((timelines.cartaoAmarelo || {}).layers || []).find(item => item.label === 'Retângulo 2');
+    const keys = layer && layer.tracks.fillColor;
+    return keys && keys.length ? keys[keys.length - 1].v : '#ffffe600';
+  })();
+  const crestFallbacks = new Map();
+  function crestFallback(abbr) {
+    if (crestFallbacks.has(abbr)) return crestFallbacks.get(abbr);
+    const element = document.createElement('canvas');
+    element.width = 240;
+    element.height = 240;
+    const g = element.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 96px "Segoe UI", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(abbr, 120, 124);
+    crestFallbacks.set(abbr, element);
+    return element;
+  }
+
+  function cardBind(item) {
+    const team = snapshot[item.side] || {};
+    const card = item.card || item;
+    return {
+      text(layer, original) {
+        const content = String(original || '').trim();
+        if (content === '00 NOME') return [card.number, card.name].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR');
+        if (content === 'CARTÃO AMARELO' || content === 'CARTÃO VERMELHO') return cardLabels()[card.type] || content;
+        return original;
+      },
+      image(layer) {
+        if (layer.label === 'Escudo') return (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '');
+        if (/foto do jogador/i.test(layer.label)) {
+          const photo = card.photo && crestImage(card.photo);
+          if (photo) return photo;
+          return window.PlacarModel3Lineup ? window.PlacarModel3Lineup.imageFor('') : null;
+        }
+        return null;
+      },
+      fill(layer, original, context) {
+        const color = String(original || '').toLowerCase();
+        if (color === '#ff11113b') return hex(team.colors && team.colors.dark);
+        // Segundo amarelo: cartãozinho meio amarelo, meio vermelho, com 2 px escuros no meio (dois cartões lado a lado).
+        if (layer.label === 'Retângulo 2' && card.type === 'secondYellow') {
+          const w = (layer.size || [100])[0];
+          const gap = 1 / (2 * w * (Math.abs(context.getTransform().a) || 1));
+          const paint = context.createLinearGradient(-w, 0, w, 0);
+          [[0, cardYellow], [0.5 - gap, cardYellow], [0.5 - gap, '#ff111111'], [0.5 + gap, '#ff111111'], [0.5 + gap, original], [1, original]]
+            .forEach(([stop, value]) => paint.addColorStop(Math.max(0, Math.min(1, stop)), argb(value)));
+          return paint;
+        }
+        return original;
+      },
+      // Faixa do cartão (degradê #11113B no pacote): na cor do time, do escuro para o claro.
+      gradient(layer, from, to) {
+        if (String(from).toLowerCase() === '#ff11113b' && team.colors) return [hex(team.colors.dark), hex(team.colors.light)];
+        return [from, to];
+      },
+      fitWidth(layer, content, context) {
+        if (String(layer.text.content).trim() !== '00 NOME') return 0;
+        return CARD_NAME_WIDTH / (Math.abs(context.getTransform().a) || 1);
+      },
+      font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
+      weight: (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold '
+    };
+  }
+
+  // Placar fechado parado por baixo do cartão (último quadro do que está na tela).
+  function drawClosedUnder() {
+    const under = closedSteady();
+    const scene = timelines[under.key];
+    if (scene) drawScene(ctx, scene, Math.min(under.ms, scene.duration - LAST_FRAME), makeBind(under.key));
+  }
+
   function drawStat() {
     syncStat();
     const state = statState();
@@ -606,7 +689,10 @@
     const stoppageRow = Boolean(playing && /^gol/.test(current.key) && extras.added);
     // Linha do relógio por baixo: as letras do GOOOOL passam por cima dela, como no pacote.
     if (stoppageRow) drawStoppageRow();
-    drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow));
+    if (playing && playing.card) {
+      drawClosedUnder();
+      drawScene(ctx, scene, ms, cardBind(playing.card));
+    } else drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow));
     drawStat();
   }
 
@@ -634,7 +720,7 @@
     if (!scene) return;
     const segments = options.segments || null;
     const length = segments ? segments.reduce((sum, [start, end]) => sum + end - start, 0) : null;
-    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
+    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, card: options.card, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
     playing = entry;
     clearTimeout(playTimer);
     playTimer = setTimeout(() => { if (playing === entry) finish(); }, entry.to - entry.from + 80);
@@ -720,6 +806,12 @@
   function startGoal() {
     const item = goalQueue.shift();
     const onEnd = () => { steady = closedSteady(); settle(); };
+    if (item.card) {
+      const key = cardProjects()[item.card.type];
+      if (!timelines[key]) { onEnd(); return; }
+      play(key, { card: item, onEnd });
+      return;
+    }
     if (item.scorer) {
       const key = item.side === 'away' ? 'golJogadorFora' : 'golJogadorCasa';
       const scene = timelines[key];
@@ -729,6 +821,14 @@
       return;
     }
     play(item.side === 'away' ? 'golFora' : 'golCasa', { goal: item, onEnd });
+  }
+
+  // GC de cartão: mesma fila do gol e do autor; só com o placar exibido.
+  function playCard(side, card) {
+    if (!visible || !['home', 'away'].includes(side) || !card) return;
+    const type = ['yellow', 'red', 'secondYellow'].includes(card.type) ? card.type : 'yellow';
+    goalQueue.push({ side, card: { type, number: String(card.number || ''), name: String(card.name || ''), photo: card.photo || '' } });
+    settle();
   }
 
   // Autor do gol: mesma fila e mesmas regras do gol; só com o placar exibido.
@@ -752,7 +852,7 @@
 
   function cancelGoals() {
     goalQueue.length = 0;
-    if (playing && /^gol/.test(playing.key)) {
+    if (playing && (/^gol/.test(playing.key) || playing.card)) {
       playing = null;
       clearTimeout(playTimer);
       steady = closedSteady();
@@ -835,7 +935,9 @@
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
     playGoal, testGoal, cancelGoals, playScorer,
-    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
+    playCard,
+    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key,
+      card: playing && playing.card ? { side: playing.card.side, type: playing.card.card.type } : null, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
       stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed } : null; })() }),
     showStat, hideStat, updateStat,
     setStatTimeScale(value) { statScale = Number(value) > 0 ? Number(value) : 1; },
@@ -845,6 +947,11 @@
       if (!ctx || !snapshot || !timelines[key]) return false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (options.card) {
+        drawClosedUnder();
+        drawScene(ctx, timelines[key], ms, cardBind({ side: options.card.side, card: options.card }));
+        return true;
+      }
       const stoppageRow = Boolean(options.stoppage && /^gol/.test(key));
       if (stoppageRow) drawStoppageRow();
       drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance, stoppageRow));
