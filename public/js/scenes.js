@@ -513,7 +513,7 @@
     $$('[data-goal-test]').forEach(button => button.addEventListener('click', () => {
       const visual = control.activeVisual();
       if (state().visual.scoreboardVisible === false || (visual.modules.scoreboard || {}).template === 'simplified') {
-        return control.toast('A animação de gol aparece no placar padrão exibido. Exiba o placar e use o modelo Padrão.', true);
+        return control.toast('A animação de gol aparece com o placar exibido no modelo Padrão ou no Modelo 3 (TV).', true);
       }
       control.patchActiveVisual(item => { item.modules.scoreboard.goalTest = { side: button.dataset.goalTest, id: Date.now() }; });
       control.toast('Animação de gol enviada para o OBS.');

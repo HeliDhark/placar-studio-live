@@ -21,6 +21,7 @@
   const OPEN_HOLD = 6000;
   const CLOSE_FROM = 10000;
   let phase = 'closed';
+  const goalQueue = [];
   let wantOpen = false;
   const images = new Map();
   const fonts = { text: FALLBACK_FONT, number: FALLBACK_FONT };
@@ -238,6 +239,9 @@
     snapshot = nextSnapshot;
     module = nextModule;
     root.hidden = false;
+    // Escudos já carregados antes de qualquer entrada ou gol precisar deles.
+    crestImage(snapshot.home.crest);
+    crestImage(snapshot.away.crest);
     applyFont('text', module.textFont);
     applyFont('number', module.numberFont);
     root.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
@@ -246,10 +250,47 @@
 
   const busy = () => Boolean(playing);
 
+  // Gols têm prioridade: com o placar aberto, fecha primeiro; depois volta a abrir se ainda pedido.
   function settle() {
     if (!visible || busy()) return;
+    if (goalQueue.length) {
+      if (phase === 'open') closeNow();
+      else if (phase === 'closed') startGoal();
+      return;
+    }
     if (wantOpen && phase === 'closed') openNow();
     else if (!wantOpen && phase === 'open') closeNow();
+  }
+
+  function startGoal() {
+    const goal = goalQueue.shift();
+    play(goal.side === 'away' ? 'golFora' : 'golCasa', {
+      goal,
+      onEnd: () => { steady = { key: 'placar', ms: Infinity }; settle(); }
+    });
+  }
+
+  // Gol do pacote: escudo e faixa na cor do time, GOOOOL com os ecos; o número troca dentro do bloco.
+  function playGoal(side, before, after) {
+    if (!visible || !['home', 'away'].includes(side)) return;
+    goalQueue.push({ side, before: Number(before) || 0, after: Number(after) || 0 });
+    settle();
+  }
+
+  function testGoal(side) {
+    if (!snapshot || !snapshot[side]) return;
+    playGoal(side, snapshot[side].score, snapshot[side].score);
+  }
+
+  function cancelGoals() {
+    goalQueue.length = 0;
+    if (playing && /^gol/.test(playing.key)) {
+      playing = null;
+      clearTimeout(playTimer);
+      steady = { key: 'placar', ms: Infinity };
+      draw();
+      settle();
+    }
   }
 
   function openNow() {
@@ -285,6 +326,7 @@
   function hide() {
     if (!visible) return;
     visible = false;
+    goalQueue.length = 0;
     const leave = () => play('fechando', { onEnd: () => draw() });
     if (phase === 'open') closeNow(leave);
     else { phase = 'closed'; leave(); }
@@ -311,7 +353,8 @@
 
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
-    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, steady: steady.key, frame: Boolean(frame) }),
+    playGoal, testGoal, cancelGoals,
+    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame) }),
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
     drawAt(key, ms, goal) {
       if (!ctx || !snapshot || !timelines[key]) return false;

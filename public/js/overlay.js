@@ -647,10 +647,26 @@
     const simplified = scoreboardModule.template === 'simplified';
     if (scoreboardModule.template === 'tv') {
       setStageVisible(stage, false, false);
-      // Mantém a referência do placar padrão em dia, para trocar de modelo não tocar um "gol" antigo.
-      lastScoreSnapshot = { gameId: game.id, home: Number(match.scoreHome) || 0, away: Number(match.scoreAway) || 0, period: match.period };
+      const shown = Boolean(visual.scoreboardVisible) && scoreboardModule.enabled !== false;
+      // Mesma referência de placar do modelo padrão: gol só com o placar exibido; correção para menos cancela.
+      const scoreSnapshot = { gameId: game.id, home: Number(match.scoreHome) || 0, away: Number(match.scoreAway) || 0, period: match.period };
+      const previous = lastScoreSnapshot;
+      const goals = shown ? goalEvents(previous, scoreSnapshot) : [];
+      const corrected = previous && previous.gameId === scoreSnapshot.gameId && (scoreSnapshot.home < previous.home || scoreSnapshot.away < previous.away);
+      lastScoreSnapshot = scoreSnapshot;
       lastScoreToken = `${match.scoreHome}:${match.scoreAway}`;
-      renderModel3(game, scoreboardModule, Boolean(visual.scoreboardVisible) && scoreboardModule.enabled !== false);
+      renderModel3(game, scoreboardModule, shown);
+      const model3 = window.PlacarModel3;
+      if (model3) {
+        if (corrected) model3.cancelGoals();
+        goals.forEach(side => model3.playGoal(side, previous[side], scoreSnapshot[side]));
+        const goalTest = scoreboardModule.goalTest || {};
+        if (lastGoalTestId === null) lastGoalTestId = goalTest.id || 0;
+        else if (goalTest.id && goalTest.id !== lastGoalTestId) {
+          lastGoalTestId = goalTest.id;
+          if (['home', 'away'].includes(goalTest.side)) model3.testGoal(goalTest.side);
+        }
+      }
       return;
     }
     if (window.PlacarModel3) window.PlacarModel3.deactivate();
