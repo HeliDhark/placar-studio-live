@@ -76,7 +76,7 @@ Arquivo: `Escalação - Pacote Gráfico Globo 2025.xml`, 34 632 ms.
   - `lineupPitch(lines)` → posições dos 11 no campo (4-2-3-1 = posições do pacote; demais distribuídas com as
     mesmas distâncias).
   - `lineupScript(lines, presentation)` → partes com trecho do pacote e ponto de parada.
-  - `model3LineupSnapshot(game, side, module)` → time, esquema, linhas, reservas (até 12), técnico, fotos.
+  - `model3LineupSnapshot(game, side, module)` → time, esquema, linhas, reservas (todas), técnico, fotos.
 - `public/js/overlay-model3-lineup.js` (novo): controlador da escalação no canvas do Modelo 3 (mesmo renderizador
   e regras do placar); API `start(sides, presentation, auto)`, `advance()`, `stop()`, `debug()`.
 - `public/js/overlay.js`: em cena Modelo 3, usa o controlador novo em vez da escalação HTML; tira o placar no
@@ -90,7 +90,9 @@ Arquivo: `Escalação - Pacote Gráfico Globo 2025.xml`, 34 632 ms.
 - Ordem: goleiro primeiro; depois cada linha na ordem da lista de titulares; dentro da linha, da esquerda para a
   direita, como no pacote.
 - Jogadores sem nome não aparecem; time sem nenhum titular com nome é pulado.
-- Reservas: uma ou duas colunas, no máximo 12; desligado ou vazio → painel sem lista.
+- Reservas (decisão do usuário: caber todos): até 8 nomes em uma coluna; 9–16 em duas colunas; 17–24 em duas
+  colunas com letra menor; acima de 24, páginas de 24 que trocam a cada 5 s (ou no "Avançar" no manual).
+  Desligado ou vazio → painel sem lista.
 - Técnico desligado ou sem nome → painel esquerdo sem foto e nome.
 - Foto que não carrega → silhueta; sem escudo → sigla no estilo do cabeçalho.
 - Gol durante a escalação fica guardado e toca quando o placar volta.
@@ -103,6 +105,7 @@ Arquivo: `Escalação - Pacote Gráfico Globo 2025.xml`, 34 632 ms.
 - Posições no campo: 4-2-3-1 idêntico ao pacote; demais dentro do campo e sem sobreposição.
 - Roteiro: automático anda e termina; manual para e "Avançar" passa; dois times em sequência.
 - Placar sai e volta; gol durante a escalação toca depois.
-- Dados: silhueta, reservas limitadas, técnico escondido.
+- Dados: silhueta, reservas em 1/2 colunas e letra menor conforme a quantidade, páginas acima de 24, técnico
+  escondido.
 - Conferência visual quadro a quadro com o vídeo (120–150 s) e rodadas em 4-3-3 e 3-5-2.
 - Fecho: suíte e `npm run check`, LEIA-ME, versão 1.0.30, branch `modelo-3-escalacao`, merge com OK do usuário.
