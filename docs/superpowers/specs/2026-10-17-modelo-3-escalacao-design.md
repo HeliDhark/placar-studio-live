@@ -87,6 +87,8 @@ Arquivo: `Escalação - Pacote Gráfico Globo 2025.xml`, 34 632 ms.
 ## Casos especiais
 
 - Esquema vazio/inválido/sem somar 10 → posições dos jogadores → 4-4-2.
+- Ordem: goleiro primeiro; depois cada linha na ordem da lista de titulares; dentro da linha, da esquerda para a
+  direita, como no pacote.
 - Jogadores sem nome não aparecem; time sem nenhum titular com nome é pulado.
 - Reservas: uma ou duas colunas, no máximo 12; desligado ou vazio → painel sem lista.
 - Técnico desligado ou sem nome → painel esquerdo sem foto e nome.
