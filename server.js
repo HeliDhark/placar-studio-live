@@ -652,6 +652,16 @@ function migrateState(value) {
     fixed: stat.fixed === true,
     active: stat.active === true
   };
+  // GC de cartão (Modelo 3): lado, tipo (amarelo, vermelho, segundo amarelo) e jogador.
+  const card = safeObject(value.visual.cardShow) ? value.visual.cardShow : {};
+  value.visual.cardShow = {
+    id: Math.max(0, Math.floor(Number(card.id) || 0)),
+    side: card.side === 'away' ? 'away' : 'home',
+    type: ['yellow', 'red', 'secondYellow'].includes(card.type) ? card.type : 'yellow',
+    catalogPlayerId: cleanId(card.catalogPlayerId),
+    number: cleanText(card.number, 4),
+    name: cleanText(card.name, 80)
+  };
   // Autor do gol (Modelo 3): pedido do painel com o lado e o jogador; a foto o overlay busca na escalação/Banco.
   const scorer = safeObject(value.visual.scorerShow) ? value.visual.scorerShow : {};
   value.visual.scorerShow = {
@@ -1720,7 +1730,7 @@ server.listen(port, '0.0.0.0', () => {
   const control = `http://127.0.0.1:${port}/control.html`;
   startDiscovery();
   syncWindowsFeederProcess();
-  console.log(`Placar Studio Live 1.0.31\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
+  console.log(`Placar Studio Live 1.0.32\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
   if (process.env.NO_OPEN !== '1') {
     const command = process.platform === 'win32' ? `start "" "${control}"` : process.platform === 'darwin' ? `open "${control}"` : `xdg-open "${control}"`;
     exec(command, () => {});

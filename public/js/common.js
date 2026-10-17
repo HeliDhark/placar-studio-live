@@ -426,7 +426,12 @@
     return { key, label: label.toLocaleUpperCase('pt-BR'), home: text(item.home), away: text(item.away), percent };
   }
 
+  // GC de cartão do Modelo 3: texto e projeto do pacote por tipo (o segundo amarelo usa o do vermelho).
+  const CARD_LABELS = { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' };
+  const CARD_PROJECTS = { yellow: 'cartaoAmarelo', red: 'cartaoVermelho', secondYellow: 'cartaoVermelho' };
+
   window.Placar = {
+    CARD_LABELS, CARD_PROJECTS,
     STAT_KEYS, STAT_LABELS, possessionPair, model3StatSnapshot,
     lineupLines, lineupPitch, benchLayout, model3LineupSnapshot,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,

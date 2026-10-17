@@ -29,6 +29,7 @@
   let lastGoalTestId = null;
   let lastScorerId = null;
   let lastStatShowId = null;
+  let lastCardShowId = null;
   // Nome no placar: a sigla sai por cima e o nome entra por baixo (e o contrário na volta).
   const NAME_OUT_MS = 240;
   const NAME_IN_MS = 420;
@@ -662,6 +663,15 @@
       const corrected = previous && previous.gameId === scoreSnapshot.gameId && (scoreSnapshot.home < previous.home || scoreSnapshot.away < previous.away);
       lastScoreSnapshot = scoreSnapshot;
       lastScoreToken = `${match.scoreHome}:${match.scoreAway}`;
+      // Cartão antes do placar: o GC entra na fila antes de o cartão vermelho somado tocar a animação do placar
+      // (assim ela vem depois do GC). A primeira leitura só marca a referência.
+      const cardShow = visual.cardShow || {};
+      if (lastCardShowId === null) lastCardShowId = cardShow.id || 0;
+      else if (cardShow.id && cardShow.id !== lastCardShowId && window.PlacarModel3) {
+        lastCardShowId = cardShow.id;
+        const cardSide = cardShow.side === 'away' ? 'away' : 'home';
+        window.PlacarModel3.playCard(cardSide, { type: cardShow.type, number: cardShow.number, name: cardShow.name, photo: scorerPhoto(game, state.catalog, cardSide, cardShow) });
+      }
       renderModel3(game, scoreboardModule, shown);
       const model3 = window.PlacarModel3;
       if (model3) {

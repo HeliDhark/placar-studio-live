@@ -103,3 +103,11 @@ test('acréscimo livre: inteiro de 0 a 99', () => {
   assert.equal(rules.addedTimeValue('x'), 0);
   assert.equal(rules.addedTimeValue(7.6), 7);
 });
+
+test('cartão: amarelo não mexe no vermelho do placar; vermelho e segundo amarelo somam 1 (máx. 9)', () => {
+  const rules = loadRules();
+  assert.equal(rules.cardRedCards({ redCards: 0 }, 'yellow'), null);
+  assert.equal(rules.cardRedCards({ redCards: 1 }, 'red'), 2);
+  assert.equal(rules.cardRedCards({}, 'secondYellow'), 1);
+  assert.equal(rules.cardRedCards({ redCards: 9 }, 'secondYellow'), 9);
+});

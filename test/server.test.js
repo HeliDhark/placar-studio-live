@@ -2151,3 +2151,16 @@ test('acréscimo livre: servidor guarda de 0 a 99 e o painel tem o campo', async
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   assert.match(control, /id="liveAddedInput"/);
 });
+
+test('pedido de cartão é normalizado', async () => {
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { cardShow: { id: 5, side: 'x', type: 'xx', number: '123456', name: 'Arrascaeta', catalogPlayerId: 'player_1' } } }) });
+  assert.deepEqual(saved.visual.cardShow, { id: 5, side: 'home', type: 'yellow', catalogPlayerId: 'player_1', number: '1234', name: 'Arrascaeta' });
+  const red = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { cardShow: { id: 6, side: 'away', type: 'secondYellow' } } }) });
+  assert.equal(red.visual.cardShow.type, 'secondYellow');
+  assert.equal(red.visual.cardShow.side, 'away');
+});
+
+test('painel tem a linha de cartão', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);
+});
