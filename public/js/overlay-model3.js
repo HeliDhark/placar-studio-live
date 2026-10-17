@@ -24,6 +24,23 @@
   let wantOpen = false;
   const images = new Map();
   const fonts = { text: FALLBACK_FONT, number: FALLBACK_FONT };
+  const fontFiles = { text: '', number: '' };
+  let fontSerial = 0;
+
+  // Fontes de data/fonts escolhidas na cena; se falhar, fica a reserva.
+  function applyFont(kind, file) {
+    const name = file || '';
+    if (fontFiles[kind] === name) return;
+    fontFiles[kind] = name;
+    if (!name || typeof FontFace === 'undefined') { fonts[kind] = FALLBACK_FONT; draw(); return; }
+    const family = `Model3${kind === 'text' ? 'Text' : 'Number'}${++fontSerial}`;
+    new FontFace(family, `url("/user-fonts/${encodeURIComponent(name)}")`).load().then(face => {
+      if (fontFiles[kind] !== name) return;
+      document.fonts.add(face);
+      fonts[kind] = `"${family}", ${FALLBACK_FONT}`;
+      draw();
+    }).catch(() => { if (fontFiles[kind] === name) { fonts[kind] = FALLBACK_FONT; draw(); } });
+  }
 
   const hex = color => /^#[0-9a-f]{6}$/i.test(color || '') ? `#ff${color.slice(1)}` : color;
   const isNumberFont = name => !/texto|tx-/i.test(name || '');
@@ -178,6 +195,8 @@
     snapshot = nextSnapshot;
     module = nextModule;
     root.hidden = false;
+    applyFont('text', module.textFont);
+    applyFont('number', module.numberFont);
     root.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
     if (!playing) draw();
   }

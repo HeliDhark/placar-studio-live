@@ -89,7 +89,7 @@
     $('#visualBackgroundEnabled').checked = background.enabled === true;
     const enabledByPanel = { scoreboard: module.enabled !== false, background: background.enabled === true, lineup: lineup.enabled === true };
     $$('[data-scene-panel]').forEach(button => button.classList.toggle('module-off', !enabledByPanel[button.dataset.scenePanel]));
-    $('#visualScoreboardTemplate').value = module.template === 'simplified' ? 'simplified' : 'standard';
+    $('#visualScoreboardTemplate').value = ['simplified', 'tv'].includes(module.template) ? module.template : 'standard';
     $('#visualLineupMode').value = ['home', 'away', 'both'].includes(lineup.mode) ? lineup.mode : 'home';
     $('#visualLineupPresentation').value = ['sequence', 'board', 'starters', 'bench'].includes(lineup.presentation) ? lineup.presentation : 'board';
     $('#visualLineupShowBench').checked = lineup.showBench !== false;
@@ -142,11 +142,17 @@
     $('#backgroundCustomColors').classList.toggle('field-hidden', background.useTeamColors !== false);
     $('#deleteVisual').disabled = items.length <= 1;
     const simplified = module.template === 'simplified';
-    $('#visualWidthField').classList.toggle('field-hidden', simplified);
-    $('#standardPenaltyLayout').classList.toggle('field-hidden', simplified);
-    $('#visualTemplateHint').textContent = simplified
-      ? 'Modelo compacto sem escudos e nomes completos. Os cinco pontos inferiores indicam cartões vermelhos.'
-      : 'Modelo original completo, incluindo a troca animada para o placar de pênaltis.';
+    const tv = module.template === 'tv';
+    $('#visualWidthField').classList.toggle('field-hidden', simplified || tv);
+    $('#visualPresetGrid').classList.toggle('field-hidden', tv);
+    $('#standardPenaltyLayout').classList.toggle('field-hidden', simplified || tv);
+    $('#visualTvOptions').classList.toggle('field-hidden', !tv);
+    $('#visualTemplateHint').textContent = tv
+      ? 'Placar de TV igual ao pacote de referência. Posição 0/0 e escala 1 = canto superior esquerdo, como na TV.'
+      : simplified
+        ? 'Modelo compacto sem escudos e nomes completos. Os cinco pontos inferiores indicam cartões vermelhos.'
+        : 'Modelo original completo, incluindo a troca animada para o placar de pênaltis.';
+    if (tv) renderTvOptions(module);
     $$('[data-visual-field]').forEach(input => {
       const value = module[input.dataset.visualField];
       if (document.activeElement !== input) input.value = value == null ? '' : value;
@@ -215,18 +221,26 @@
       if (!visual.modules) visual.modules = {};
       if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
       const module = visual.modules.scoreboard;
-      const next = event.target.value === 'simplified' ? 'simplified' : 'standard';
+      const next = ['simplified', 'tv'].includes(event.target.value) ? event.target.value : 'standard';
       const wasStandardDefault = module.template !== 'simplified' && Number(module.x) === 960 && Number(module.y) === 36 && Number(module.scale) === .55;
       const wasSimplifiedDefault = module.template === 'simplified' && Number(module.x) === 1072 && Number(module.y) === 183 && Number(module.scale) === 1;
+      const wasTvDefault = module.template === 'tv' && !Number(module.x) && !Number(module.y) && Number(module.scale) === 1;
       module.template = next;
-      if (next === 'simplified') {
+      // Modelo 3: o pacote já vem na posição da TV (canto superior esquerdo), x/y = 0 e escala 1.
+      if (next === 'tv') {
+        if (wasStandardDefault || wasSimplifiedDefault) Object.assign(module, { x: 0, y: 0, scale: 1 });
+      } else if (next === 'simplified') {
+        if (wasTvDefault) Object.assign(module, { x: 1072, y: 183, scale: 1, penaltyX: 1072, penaltyY: 183, penaltyScale: 1 });
         module.width = 1040;
         if (wasStandardDefault) Object.assign(module, { x: 1072, y: 183, scale: 1, penaltyX: 1072, penaltyY: 183, penaltyScale: 1 });
       } else {
         module.width = 1460;
-        if (wasSimplifiedDefault) Object.assign(module, { x: 960, y: 36, scale: .55, penaltyX: 960, penaltyY: 262, penaltyScale: 1 });
+        if (wasSimplifiedDefault || wasTvDefault) Object.assign(module, { x: 960, y: 36, scale: .55, penaltyX: 960, penaltyY: 262, penaltyScale: 1 });
       }
     }));
+    $('#visualTvOpenOnEnter').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.openOnEnter = event.target.checked; }));
+    $('#visualTvTextFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.textFont = event.target.value; }));
+    $('#visualTvNumberFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.numberFont = event.target.value; }));
     $('#visualGameSelect').addEventListener('change', event => patchActiveVisual(visual => {
       if (!visual.modules) visual.modules = {};
       if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
@@ -510,6 +524,32 @@
     });
     $('[data-scene-panel="penalties"]').addEventListener('click', focusSceneGame);
     $$('[data-scene-panel-content="penalties"] input').forEach(input => input.addEventListener('focus', focusSceneGame));
+  }
+
+  let tvFonts = [];
+  let tvFontsFetchedAt = 0;
+  function renderTvOptions(module) {
+    if (Date.now() - tvFontsFetchedAt > 5000) {
+      tvFontsFetchedAt = Date.now();
+      fetch('/api/fonts', { cache: 'no-store' }).then(response => response.json()).then(data => {
+        tvFonts = Array.isArray(data.fonts) ? data.fonts : [];
+        renderTvOptions(control.activeVisual().modules.scoreboard || {});
+      }).catch(() => {});
+    }
+    $('#visualTvOpenOnEnter').checked = module.openOnEnter === true;
+    for (const [selector, value] of [['#visualTvTextFont', module.textFont], ['#visualTvNumberFont', module.numberFont]]) {
+      const select = $(selector);
+      if (document.activeElement === select) continue;
+      const names = [...new Set([...tvFonts, ...(value ? [value] : [])])];
+      const token = names.join('|');
+      if (select.dataset.token !== token) {
+        select.textContent = '';
+        select.appendChild(new Option('Padrão (Segoe UI)', ''));
+        names.forEach(name => select.appendChild(new Option(name, name)));
+        select.dataset.token = token;
+      }
+      select.value = value || '';
+    }
   }
 
   control.registerArea('scenes', {

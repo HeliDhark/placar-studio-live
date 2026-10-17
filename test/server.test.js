@@ -2061,3 +2061,9 @@ test('fontes do usuário: lista só fontes e entrega sem sair da pasta', async (
     assert.equal((await fetch(`${origin}/user-fonts/${bad}`)).status, 404, bad);
   }
 });
+
+test('painel oferece o Modelo 3 (TV) com suas opções', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /<option value="tv">Modelo 3 \(TV\)<\/option>/);
+  for (const id of ['visualTvOptions', 'visualTvOpenOnEnter', 'visualTvTextFont', 'visualTvNumberFont']) assert.match(control, new RegExp(`id="${id}"`));
+});
