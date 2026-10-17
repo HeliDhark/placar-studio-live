@@ -317,3 +317,41 @@ test('camada com pai herda o transform completo do pai (posição e escala)', ()
   });
   assert.deepEqual(seen.c, [486, 120, 0.5, 1]);
 });
+
+test('ligação pode escolher o peso e a altura das maiúsculas do texto (cronômetro)', () => {
+  const { drawScene } = loadRender();
+  const fonts = [];
+  const ctx = {
+    font: '', textAlign: '', textBaseline: '', fillStyle: '', globalAlpha: 1,
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, rect() {}, fill() {}, clip() {},
+    moveTo() {}, lineTo() {}, closePath() {}, setTransform() {},
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    // Maiúscula com 70% do corpo, como numa fonte comum.
+    measureText(text) { const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)[1]); return { width: text.length * size * 0.5, actualBoundingBoxAscent: size * 0.7 }; },
+    fillText() { fonts.push(this.font); }
+  };
+  const text = { kind: 'text', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [100, 100], fill: { type: 'color' }, tracks: {},
+    text: { content: '03:37', font: 'globotipo-variable.ttf', size: 10, wrap: 300, align: 'center' } };
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [text] }, 50, {
+    font: () => '"Segoe UI", Arial', weight: () => '', capHeight: () => 25
+  });
+  assert.equal(fonts[0].startsWith('bold'), false);
+  assert.match(fonts[0], /^35\.7\d*px/);
+});
+
+test('preenchimento marcado para selar também contorna 1 px, fechando emendas entre pedaços', () => {
+  const { drawScene } = loadRender();
+  const strokes = [];
+  const ctx = {
+    globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 0,
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, rect() {}, fill() {}, clip() {},
+    stroke() { strokes.push([this.strokeStyle, this.lineWidth]); },
+    getTransform: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }), setTransform() {}, moveTo() {}, lineTo() {}, closePath() {}
+  };
+  const shape = color => ({ kind: 'shape', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [10, 10], fill: { type: 'color', color }, tracks: {} });
+  const paint = { seal: true };
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [shape('#ff6a8cd2'), shape('#ffffffff')] }, 50, {
+    fill: (layer, original) => original === '#ff6a8cd2' ? paint : original
+  });
+  assert.deepEqual(strokes, [[paint, 0.5]]);
+});

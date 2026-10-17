@@ -197,10 +197,10 @@
     return '#' + [1, 3, 5].map(index => Math.round(channel(index) + (target - channel(index)) * amount).toString(16).padStart(2, '0')).join('');
   }
 
-  // Mesma relação claro→escuro dos degradês do pacote (#012D93 → #11113B).
+  // Degradê do bloco medido na transmissão de 2026 (vermelho 255,55,52 por fora → 135,0,3 por dentro).
   function model3TeamColors(primary, side) {
     const base = /^#[0-9a-f]{6}$/i.test(primary || '') ? primary.toLowerCase() : side === 'away' ? '#1769d2' : '#e33b2f';
-    return { light: mixHex(base, 255, .18), dark: mixHex(base, 0, .62), strip: mixHex(base, 255, .45), shine: mixHex(base, 255, .55) };
+    return { light: mixHex(base, 255, .12), dark: mixHex(base, 0, .47), strip: mixHex(base, 255, .45), shine: mixHex(base, 255, .55) };
   }
 
   const validHex = value => /^#[0-9a-f]{6}$/i.test(value || '') ? String(value).toLowerCase() : '';

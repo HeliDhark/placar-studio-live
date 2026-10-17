@@ -160,3 +160,10 @@ test('faixinha: manual com 2 ou 3 cores, senão principal e secundária do time'
   data.teams.home.stripColors = ['#ff0000', 'roxo'];
   assert.deepEqual(plain(model3Snapshot(data).home.strip), ['#c8102e', '#111111']);
 });
+
+test('cores do bloco seguem a transmissão de 2026: vermelho vivo por fora, vermelho escuro por dentro', () => {
+  const near = (hex, rgb) => [1, 3, 5].every((index, k) => Math.abs(parseInt(hex.slice(index, index + 2), 16) - rgb[k]) <= 18);
+  const colors = model3TeamColors('#ff1e1e', 'home');
+  assert.ok(near(colors.light, [254, 55, 52]), colors.light);
+  assert.ok(near(colors.dark, [135, 0, 3]), colors.dark);
+});

@@ -33,8 +33,15 @@
   // O que o placar fechado mostra agora além do básico: cartão vermelho e/ou acréscimo.
   let extras = { rc: false, added: false };
   const images = new Map();
-  // Cronômetro e acréscimo usam a fonte fina do pacote (globotipo-variable); a reserva é a Segoe UI Light.
-  const CLOCK_FALLBACK_FONT = '"Segoe UI Light", "Segoe UI", Arial, sans-serif';
+  // Cronômetro como na transmissão de 2026: peso normal, maiúsculas da mesma altura do "1T" (25 px)
+  // e sem passar da caixa (texto de 85 px numa caixa de 98). Caixas escuras translúcidas, medidas no vídeo.
+  const CLOCK_FALLBACK_FONT = '"Segoe UI", Arial, sans-serif';
+  const CLOCK_CAP = 25;
+  const CLOCK_MAX_WIDTH = 88;
+  // Cor efetiva medida: caixa do período #3C3C3C a 56% e caixa do tempo preta a 58%
+  // (a camada já tem opacidade 0,80 e 0,90 no pacote; aqui vai o que falta).
+  const CLOCK_PERIOD_BOX = '#b23c3c3c';
+  const CLOCK_TIME_BOX = '#a4000000';
   const fonts = { text: FALLBACK_FONT, number: FALLBACK_FONT, clock: CLOCK_FALLBACK_FONT };
   const fontFiles = { text: '', number: '', clock: '' };
   let fontSerial = 0;
@@ -70,6 +77,8 @@
     return image.complete && image.naturalWidth ? image : null;
   }
 
+  const isClockFont = layer => /variable/i.test(layer.text && layer.text.font || '');
+
   // Liga os dados do jogo às camadas pelo conteúdo original de cada uma (iguais em todos os projetos).
   function makeBind(key, goal, scorer) {
     const data = snapshot;
@@ -95,20 +104,23 @@
     // Faixinha em faixas duras ao longo do bloco do time (medido no vídeo): 2 cores = 47,7% de fora
     // na primeira; 3 cores = terços. A borda de fora é a esquerda na casa e a direita no visitante.
     const stripPaint = (side, context) => {
-      const colors = data[side].strip || [];
+      const colors = (data[side].strip || []).slice();
       const block = boxes[side].block;
-      if (colors.length < 2 || !block) return hex(colors[0] || data[side].colors.strip);
+      if (!colors.length || !block) return hex(colors[0] || data[side].colors.strip);
       const m = context.getTransform();
       const local = x => (x - m.e) / (m.a || 1);
       const [outer, inner] = side === 'home' ? [block.left, block.right] : [block.right, block.left];
       const paint = context.createLinearGradient(local(outer), 0, local(inner), 0);
       const cuts = colors.length >= 3 ? [0.353, 0.647] : [0.477];
+      if (colors.length === 1) colors.push(colors[0]);
       colors.forEach((value, index) => {
         if (index > 0) paint.addColorStop(cuts[index - 1], value);
         if (index < colors.length - 1) paint.addColorStop(cuts[index], value);
         if (index === 0) paint.addColorStop(0, value);
         if (index === colors.length - 1) paint.addColorStop(1, value);
       });
+      // Na transmissão a faixinha é contínua: sela as emendas entre os pedaços do projeto.
+      paint.seal = true;
       return paint;
     };
     return {
@@ -155,6 +167,8 @@
         // Faixinha e seu brilho (#5DBBEC, quase o mesmo tom): cores do uniforme, de fora para dentro.
         if (color === '#ff6a8cd2' || color === '#ff5dbbec') return stripPaint(sideByX(context), context);
         if (color === '#fffa1600' && !data[sideByX(context)].redCards) return '#00000000';
+        if (color === '#ff4c4c4c') return CLOCK_PERIOD_BOX;
+        if (color === '#ff161616') return CLOCK_TIME_BOX;
         return original;
       },
       tint(layer, own) {
@@ -176,8 +190,17 @@
         if (/fora/i.test(layer.label)) return crestImage(data.away.crest);
         return goal ? crestImage(data[goal.side].crest) : null;
       },
+      // Fonte do relógio (globotipo-variable no pacote) em peso normal; as outras seguem a regra do renderizador.
+      weight(layer, family) {
+        if (isClockFont(layer)) return '';
+        return /Model3|Light/.test(family) ? '' : 'bold ';
+      },
+      capHeight(layer, context) {
+        if (String(layer.text.content || '').trim() !== 'TEMPO') return 0;
+        return CLOCK_CAP / (Math.abs(context.getTransform().a) || 1);
+      },
       font(layer) {
-        if (/variable/i.test(layer.text && layer.text.font || '')) return fonts.clock;
+        if (isClockFont(layer)) return fonts.clock;
         return isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text;
       },
       // Nomes e siglas nunca passam da borda do bloco nem encostam no número do placar (que pode ter dois dígitos).
@@ -185,6 +208,7 @@
         const original = String(layer.text.content || '').trim();
         const scale = Math.abs(context.getTransform().a) || 1;
         if (original === 'NOME DO CAMPEONATO') return 480 / scale;
+        if (original === 'TEMPO') return CLOCK_MAX_WIDTH / scale;
         if (original === '00 NOME') return (SCORER_NAME_RIGHT - SCORER_NAME_LEFT) / scale;
         const side = nameSide(original);
         if (!side) return 0;

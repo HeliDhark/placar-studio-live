@@ -112,6 +112,12 @@
     }
     if (tint && fill.type === 'gradient') ctx.fillStyle = argbToCss(tint);
     ctx.fill();
+    // Pintura marcada "seal" (faixinha em pedaços): contorno de 1 px da tela fecha a emenda entre retângulos vizinhos.
+    if (ctx.fillStyle && ctx.fillStyle.seal) {
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.lineWidth = 1 / (Math.abs(ctx.getTransform().a) || 1);
+      ctx.stroke();
+    }
   }
 
   function paintText(ctx, layer, ms, bind, tint) {
@@ -122,8 +128,16 @@
     const maxWidth = bind.fitWidth ? bind.fitWidth(layer, content, ctx) : 0;
     // O Alight (Android) grava o corpo em dp; o pacote foi exportado com densidade 3.
     // A fonte do usuário já vem com o peso certo; só a reserva usa negrito (medida e desenho com o mesmo peso).
-    const weight = /Model3|Light/.test(family) ? '' : 'bold ';
-    const size = fitFontSize(ctx, content, family, text.size * TEXT_DENSITY, maxWidth, weight);
+    const weight = bind.weight ? bind.weight(layer, family) : /Model3|Light/.test(family) ? '' : 'bold ';
+    // A ligação pode pedir uma altura de maiúscula (px locais): o corpo é ajustado para chegar nela.
+    let base = text.size * TEXT_DENSITY;
+    const targetCap = bind.capHeight ? bind.capHeight(layer, ctx) : 0;
+    if (targetCap) {
+      ctx.font = `${weight}${base}px ${family}`;
+      const measured = ctx.measureText('H').actualBoundingBoxAscent || base * 0.7;
+      base = base * targetCap / measured;
+    }
+    const size = fitFontSize(ctx, content, family, base, maxWidth, weight);
     ctx.font = `${weight}${size}px ${family}`;
     ctx.textAlign = text.align === 'left' || text.align === 'right' ? text.align : 'center';
     // Centraliza pela altura das maiúsculas (números e siglas não têm perna para baixo).
