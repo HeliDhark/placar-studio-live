@@ -167,3 +167,17 @@ test('cores do bloco seguem a transmissão de 2026: vermelho vivo por fora, verm
   assert.ok(near(colors.light, [254, 55, 52]), colors.light);
   assert.ok(near(colors.dark, [135, 0, 3]), colors.dark);
 });
+
+test('acréscimo como na transmissão: relógio para no fim do tempo e o tempo corrido vai para a caixa', () => {
+  const clock = (seconds, displayMode) => ({ seconds, running: false, startedAt: null, mode: 'manual', precision: 'seconds', displayMode });
+  const snap = (period, seconds, displayMode = 'period', additionalTime = 0) => {
+    const value = model3Snapshot(game({ match: { period, additionalTime, clock: clock(seconds, displayMode) } }));
+    return [value.clock, value.stoppage.active, value.stoppage.elapsed, value.added];
+  };
+  assert.deepEqual(snap('FIRST_HALF', 45 * 60 + 8), ['45:00', true, '00:08', 0]);
+  assert.deepEqual(snap('FIRST_HALF', 44 * 60 + 59, 'period', 3), ['44:59', false, '00:00', 3]);
+  assert.deepEqual(snap('SECOND_HALF', 90 * 60 + 43, 'period', 3), ['45:00', true, '00:43', 3]);
+  assert.deepEqual(snap('SECOND_HALF', 90 * 60 + 43, 'continuous'), ['90:00', true, '00:43', 0]);
+  assert.deepEqual(snap('EXTRA_FIRST', 105 * 60 + 5, 'period'), ['15:00', true, '00:05', 0]);
+  assert.deepEqual(snap('HALF_TIME', 47 * 60), [model3Snapshot(game({ match: { period: 'HALF_TIME', clock: clock(47 * 60, 'period') } })).clock, false, '00:00', 0]);
+});

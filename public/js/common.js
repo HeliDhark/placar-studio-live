@@ -197,6 +197,26 @@
     return '#' + [1, 3, 5].map(index => Math.round(channel(index) + (target - channel(index)) * amount).toString(16).padStart(2, '0')).join('');
   }
 
+  // Acréscimo como na transmissão: no fim do tempo regulamentar o relógio para (45:00, ou 90:00 no modo contínuo)
+  // e o tempo corrido do acréscimo vai para a caixa verde.
+  function model3Clock(match, now) {
+    const clock = match.clock || {};
+    const normal = { clock: formatClock(displayClockSeconds(match.period, clock, now), clock), stoppage: { active: false, elapsed: '00:00' } };
+    if (!isTimedPeriod(match.period) || clock.mode === 'countdown') return normal;
+    const offsets = { FIRST_HALF: 0, SECOND_HALF: 45 * 60, EXTRA_FIRST: 90 * 60, EXTRA_SECOND: 105 * 60 };
+    const length = /^EXTRA/.test(match.period) ? 15 * 60 : 45 * 60;
+    const total = clockSeconds(clock, now);
+    const offset = offsets[match.period];
+    // Relógio reiniciado no zero no começo do tempo: conta a partir daí.
+    const inPeriod = total >= offset ? total - offset : total;
+    if (inPeriod < length) return normal;
+    const frozen = { ...clock, seconds: total - (inPeriod - length), running: false };
+    return {
+      clock: formatClock(displayClockSeconds(match.period, frozen, now), clock),
+      stoppage: { active: true, elapsed: formatClock(inPeriod - length) }
+    };
+  }
+
   // Degradê do bloco medido na transmissão de 2026 (vermelho 255,55,52 por fora → 135,0,3 por dentro).
   function model3TeamColors(primary, side) {
     const base = /^#[0-9a-f]{6}$/i.test(primary || '') ? primary.toLowerCase() : side === 'away' ? '#1769d2' : '#e33b2f';
@@ -239,7 +259,7 @@
       home: team('home'),
       away: team('away'),
       period: model3PeriodLabel(match.period),
-      clock: formatClock(displayClockSeconds(match.period, match.clock, now), match.clock),
+      ...model3Clock(match, now),
       added: isTimedPeriod(match.period) ? Math.max(0, Number(match.additionalTime) || 0) : 0,
       competition: String(match.competition || '').trim().toLocaleUpperCase('pt-BR'),
       penalties: { home: marks(active.home), away: marks(active.away), homeTotal: total('home'), awayTotal: total('away') }

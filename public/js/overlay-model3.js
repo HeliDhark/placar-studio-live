@@ -38,6 +38,8 @@
   const CLOCK_FALLBACK_FONT = '"Segoe UI", Arial, sans-serif';
   const CLOCK_CAP = 25;
   const CLOCK_MAX_WIDTH = 88;
+  // Caixa branca do acréscimo (44 px): "+3"/"+10" cabe com folga.
+  const STOPPAGE_SIGN_WIDTH = 38;
   // Cor efetiva medida: caixa do período #3C3C3C a 56% e caixa do tempo preta a 58%
   // (a camada já tem opacidade 0,80 e 0,90 no pacote; aqui vai o que falta).
   const CLOCK_PERIOD_BOX = '#b23c3c3c';
@@ -133,7 +135,9 @@
         if (content === '1T') return data.period;
         if (content === 'TEMPO') return data.clock;
         if (content === 'NOME DO CAMPEONATO') return data.competition;
-        if (content === 'AGG') return String(data.added);
+        // Acréscimo como na transmissão: "+3" (ou só "+" antes do anúncio) e o tempo corrido na caixa verde.
+        if (content === '+') return data.added > 0 ? `+${data.added}` : '+';
+        if (content === 'AGG') return data.stoppage ? data.stoppage.elapsed : String(data.added);
         if (content === '00 NOME') return scorer ? [scorer.number, scorer.name].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR') : original;
         if (!/^\d+$/.test(content)) return original;
         if (key === 'penaltis') {
@@ -169,6 +173,9 @@
         if (color === '#fffa1600' && !data[sideByX(context)].redCards) return '#00000000';
         if (color === '#ff4c4c4c') return CLOCK_PERIOD_BOX;
         if (color === '#ff161616') return CLOCK_TIME_BOX;
+        // Caixa verde do acréscimo e seu texto como na transmissão de 2026 (#D1F69D e preto).
+        if (color === '#ffd5ff91') return '#ffd1f69d';
+        if (color === '#ff304817') return '#ff000000';
         return original;
       },
       tint(layer, own) {
@@ -192,11 +199,12 @@
       },
       // Fonte do relógio (globotipo-variable no pacote) em peso normal; as outras seguem a regra do renderizador.
       weight(layer, family) {
+        if (String(layer.text.content || '').trim() === '+') return 'bold ';
         if (isClockFont(layer)) return '';
         return /Model3|Light/.test(family) ? '' : 'bold ';
       },
       capHeight(layer, context) {
-        if (String(layer.text.content || '').trim() !== 'TEMPO') return 0;
+        if (!['TEMPO', 'AGG'].includes(String(layer.text.content || '').trim())) return 0;
         return CLOCK_CAP / (Math.abs(context.getTransform().a) || 1);
       },
       font(layer) {
@@ -208,7 +216,8 @@
         const original = String(layer.text.content || '').trim();
         const scale = Math.abs(context.getTransform().a) || 1;
         if (original === 'NOME DO CAMPEONATO') return 480 / scale;
-        if (original === 'TEMPO') return CLOCK_MAX_WIDTH / scale;
+        if (original === 'TEMPO' || original === 'AGG') return CLOCK_MAX_WIDTH / scale;
+        if (original === '+') return STOPPAGE_SIGN_WIDTH / scale;
         if (original === '00 NOME') return (SCORER_NAME_RIGHT - SCORER_NAME_LEFT) / scale;
         const side = nameSide(original);
         if (!side) return 0;
@@ -372,7 +381,7 @@
   // Um passo por vez até o placar mostrar o que o jogo pede, só com projetos do pacote:
   // acréscimo chegando com cartão na tela → cartão sai, acréscimo entra, cartão volta (com o projeto "RC entrando").
   function stepExtras() {
-    const want = { rc: Boolean(snapshot.home.redCards || snapshot.away.redCards), added: Number(snapshot.added) > 0 };
+    const want = { rc: Boolean(snapshot.home.redCards || snapshot.away.redCards), added: Number(snapshot.added) > 0 || Boolean(snapshot.stoppage && snapshot.stoppage.active) };
     let key = null;
     let next = null;
     if (extras.added && (!want.added || (extras.rc && !want.rc))) { key = extras.rc ? 'acrescimoRcSaindo' : 'acrescimoSaindo'; next = { rc: false, added: false }; }

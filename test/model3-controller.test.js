@@ -36,7 +36,7 @@ function loadController() {
   const base = { home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '1T', clock: '00:00', added: 0, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } };
   model3.render(base, {});
   // Atualiza o jogo como o overlay faz: cartões do visitante e acréscimo.
-  model3.update = ({ awayCards = 0, added = 0 }) => model3.render({ ...base, away: { ...base.away, redCards: awayCards }, added }, {});
+  model3.update = ({ awayCards = 0, added = 0, stoppage = false }) => model3.render({ ...base, away: { ...base.away, redCards: awayCards }, added, stoppage: { active: stoppage, elapsed: '00:00' } }, {});
   return model3;
 }
 
@@ -187,4 +187,16 @@ test('cartão pedido com o placar retirado não toca; entra depois da entrada', 
   assert.equal(model3.debug().playing, null);
   model3.show();
   assert.deepEqual(await sequence(model3, 150), ['entrando', 'rcEntrando']);
+});
+
+test('caixa do acréscimo entra no fim do tempo mesmo sem minutos anunciados e sai no intervalo', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ stoppage: true });
+  assert.deepEqual(await sequence(model3, 120), ['acrescimoEntrando']);
+  model3.update({ stoppage: true, added: 3 });
+  assert.equal(model3.debug().playing, null);
+  model3.update({});
+  assert.deepEqual(await sequence(model3, 120), ['acrescimoSaindo']);
 });
