@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.34
+PLACAR STUDIO LIVE 1.0.35
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -214,6 +214,21 @@ cores dos times.
   última" volta a última leva. Com o placar retirado o GC não toca, mas a
   escalação muda. Atenção: se o lado estiver lendo a escalação do Flashscore,
   a próxima leitura pode reescrever a escalação.
+- VAR: no Ao vivo, na linha VAR, escolha o time (Sem time, Casa ou
+  Visitante) e, se quiser, o jogador. Checagem ou Revisão no monitor + um
+  motivo (Possível gol, Possível pênalti, Possível vermelho, 2º amarelo, Erro
+  de identidade, Escanteio, Impedimento ou outro escrito) põe a faixa no ar e
+  ela fica parada até a decisão; gol, cartão ou substituição pedidos nesse
+  meio tempo tocam depois. A decisão (Gol confirmado, Gol anulado, Pênalti
+  marcado/cancelado, Cartão vermelho, Cartão cancelado, Erro de identidade,
+  Escanteio corrigido, Decisão mantida ou outra escrita) troca a faixa pelo GC
+  da decisão. O selo VAR fica no lugar do escudo e o escudo do time vai na
+  ponta da faixa. Inclui as regras da IFAB de 2026 (escanteio marcado errado,
+  segundo amarelo e erro de identidade). Efeitos no placar: Gol anulado tira 1
+  gol do time; Cartão vermelho soma 1 vermelho e mostra o GC de vermelho do
+  jogador; Cartão cancelado (vermelho ou 2º amarelo, escolha em "Cartão") tira
+  1 vermelho; Erro de identidade mostra o GC de cartão do jogador certo.
+  "Retirar checagem" tira a faixa sem decisão.
 
 
 ALIMENTAÇÃO PELO FLASHSCORE (OPCIONAL)

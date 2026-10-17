@@ -31,6 +31,7 @@
   let lastStatShowId = null;
   let lastCardShowId = null;
   let lastSubShowId = null;
+  let lastVarShowId = null;
   // Nome no placar: a sigla sai por cima e o nome entra por baixo (e o contrário na volta).
   const NAME_OUT_MS = 240;
   const NAME_IN_MS = 420;
@@ -673,6 +674,25 @@
         const cardSide = cardShow.side === 'away' ? 'away' : 'home';
         window.PlacarModel3.playCard(cardSide, { type: cardShow.type, number: cardShow.number, name: cardShow.name, photo: scorerPhoto(game, state.catalog, cardSide, cardShow) });
       }
+      // VAR: pedido novo (checagem, decisão ou retirar) antes do placar — o cartão vermelho somado pela decisão toca
+      // a animação do placar depois do GC. Na primeira leitura, checagem ainda aberta volta parada (depois do placar).
+      const varShow = visual.varShow || {};
+      const varSide = varShow.side === 'home' || varShow.side === 'away' ? varShow.side : '';
+      let varResume = false;
+      if (lastVarShowId === null) {
+        lastVarShowId = varShow.id || 0;
+        varResume = varShow.phase === 'check' && Boolean(varShow.id);
+      } else if (varShow.id && varShow.id !== lastVarShowId && window.PlacarModel3) {
+        lastVarShowId = varShow.id;
+        const model3Var = window.PlacarModel3;
+        if (varShow.phase === 'check') model3Var.varCheck({ side: varSide, kind: varShow.kind, motive: varShow.motive });
+        else if (varShow.phase === 'clear') model3Var.varClear();
+        else {
+          const cardType = window.PlacarRules && window.PlacarRules.varChainedCard ? window.PlacarRules.varChainedCard({ decision: varShow.decision, cardType: varShow.cardType }) : null;
+          const card = cardType && varSide && varShow.name ? { type: cardType, number: varShow.number, name: varShow.name, photo: scorerPhoto(game, state.catalog, varSide, varShow) } : null;
+          model3Var.varDecision({ side: varSide, decision: varShow.decision, decisionText: varShow.decisionText, number: varShow.number, name: varShow.name, card });
+        }
+      }
       // Substituição: pedido novo põe um GC por par na fila (a primeira leitura só marca a referência).
       const subShow = visual.subShow || {};
       if (lastSubShowId === null) lastSubShowId = subShow.id || 0;
@@ -681,6 +701,7 @@
         window.PlacarModel3.playSubstitution(subShow.side === 'away' ? 'away' : 'home', subShow.pairs || []);
       }
       renderModel3(game, scoreboardModule, shown);
+      if (varResume && window.PlacarModel3) window.PlacarModel3.varCheck({ side: varSide, kind: varShow.kind, motive: varShow.motive }, { instant: true });
       const model3 = window.PlacarModel3;
       if (model3) {
         if (corrected) model3.cancelGoals();
