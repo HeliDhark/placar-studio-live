@@ -65,6 +65,9 @@
   }
 
   function applyTransform(ctx, layer, ms, scene) {
+    // Camada com pai: primeiro o transform do pai (posição, giro e escala), depois o próprio.
+    const parent = layer.parent && scene.layers.find(item => item.id === layer.parent);
+    if (parent && parent !== layer) applyTransform(ctx, parent, ms, scene);
     const isGroup = layer.kind === 'group';
     const location = valueAt(layer.tracks.location, ms) || (isGroup ? [scene.width / 2, scene.height / 2] : [0, 0]);
     const scale = valueAt(layer.tracks.scale, ms) || [1, 1];
@@ -151,6 +154,7 @@
       if (layer.clip && clipBase === EMPTY_CLIP) continue;
       if (bind.hidden && bind.hidden(layer)) continue;
       ctx.save();
+      if (layer.cut) ctx.globalCompositeOperation = 'destination-out';
       if (layer.clip && clipBase) {
         clipBase(ctx);
         ctx.clip();
@@ -164,7 +168,7 @@
         ctx.translate(-groupScene.width / 2, -groupScene.height / 2);
         const own = valueAt(layer.tracks.fillColor, ms) || (layer.fill && layer.fill.color);
         const groupTint = own && !/^#ff000000$/i.test(own) ? (bind.tint ? bind.tint(layer, own) : own) : tint;
-        const inner = layer.scene ? drawScene(ctx, layer.scene, ms - layer.start, bind, groupTint) : [];
+        const inner = layer.scene ? drawScene(ctx, layer.scene, ms - layer.start + (layer.offset || 0), bind, groupTint) : [];
         outlines.push(...inner);
         if (!layer.clip) clipBase = target => { target.beginPath(); inner.forEach(add => add(target)); };
       } else {

@@ -25,10 +25,13 @@
   let playTimer = 0;
   // Placar aberto (projeto "aberto"): abre até OPEN_HOLD e segura; fecha tocando de CLOSE_FROM até o fim.
   const OPEN_HOLD = 6000;
+  const LAST_FRAME = 34;
   const CLOSE_FROM = 10000;
   let phase = 'closed';
   const goalQueue = [];
   let wantOpen = false;
+  // O que o placar fechado mostra agora além do básico: cartão vermelho e/ou acréscimo.
+  let extras = { rc: false, added: false };
   const images = new Map();
   // Cronômetro e acréscimo usam a fonte fina do pacote (globotipo-variable); a reserva é a Segoe UI Light.
   const CLOCK_FALLBACK_FONT = '"Segoe UI Light", "Segoe UI", Arial, sans-serif';
@@ -246,6 +249,12 @@
     };
   }
 
+  // Placar fechado parado: último quadro do projeto que corresponde ao que está na tela.
+  function closedSteady() {
+    if (extras.added) return { key: extras.rc ? 'acrescimoRcEntrando' : 'acrescimo', ms: Infinity };
+    return { key: extras.rc ? 'rcEntrando' : 'placar', ms: Infinity };
+  }
+
   function draw() {
     if (!ctx || !snapshot) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -255,7 +264,8 @@
     const scene = timelines[current.key];
     if (!scene) return;
     const elapsed = playing ? performance.now() - playing.startedAt : 0;
-    const ms = !playing ? Math.min(current.ms, scene.duration)
+    // Último quadro = um quadro (30 fps) antes do fim: no instante final várias camadas do pacote já saíram de cena.
+    const ms = !playing ? Math.min(current.ms, scene.duration - LAST_FRAME)
       : playing.segments ? segmentTime(playing.segments, elapsed)
         : Math.min(playing.to, playing.from + elapsed);
     drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer));
@@ -317,6 +327,7 @@
     applyFont('clock', module.clockFont);
     root.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
     if (!playing) draw();
+    settle();
   }
 
   const busy = () => Boolean(playing);
@@ -329,13 +340,30 @@
       else if (phase === 'closed') startGoal();
       return;
     }
+    if (phase === 'closed' && !wantOpen && stepExtras()) return;
     if (wantOpen && phase === 'closed') openNow();
     else if (!wantOpen && phase === 'open') closeNow();
   }
 
+  // Um passo por vez até o placar mostrar o que o jogo pede, só com projetos do pacote:
+  // acréscimo chegando com cartão na tela → cartão sai, acréscimo entra, cartão volta (com o projeto "RC entrando").
+  function stepExtras() {
+    const want = { rc: Boolean(snapshot.home.redCards || snapshot.away.redCards), added: Number(snapshot.added) > 0 };
+    let key = null;
+    let next = null;
+    if (extras.added && (!want.added || (extras.rc && !want.rc))) { key = extras.rc ? 'acrescimoRcSaindo' : 'acrescimoSaindo'; next = { rc: false, added: false }; }
+    else if (extras.added && want.rc && !extras.rc) { key = 'acrescimoRcEntrando'; next = { rc: true, added: true }; }
+    else if (!extras.added && extras.rc && (!want.rc || want.added)) { key = 'rcSaindo'; next = { rc: false, added: false }; }
+    else if (!extras.added && !extras.rc && want.added) { key = 'acrescimoEntrando'; next = { rc: false, added: true }; }
+    else if (!extras.added && !extras.rc && want.rc) { key = 'rcEntrando'; next = { rc: true, added: false }; }
+    if (!key || !timelines[key]) return false;
+    play(key, { onEnd: () => { extras = next; steady = closedSteady(); settle(); } });
+    return true;
+  }
+
   function startGoal() {
     const item = goalQueue.shift();
-    const onEnd = () => { steady = { key: 'placar', ms: Infinity }; settle(); };
+    const onEnd = () => { steady = closedSteady(); settle(); };
     if (item.scorer) {
       const key = item.side === 'away' ? 'golJogadorFora' : 'golJogadorCasa';
       const scene = timelines[key];
@@ -371,7 +399,7 @@
     if (playing && /^gol/.test(playing.key)) {
       playing = null;
       clearTimeout(playTimer);
-      steady = { key: 'placar', ms: Infinity };
+      steady = closedSteady();
       draw();
       settle();
     }
@@ -384,7 +412,7 @@
 
   function closeNow(then) {
     phase = 'closing';
-    play('aberto', { from: CLOSE_FROM, onEnd: () => { phase = 'closed'; steady = { key: 'placar', ms: Infinity }; if (then) then(); else settle(); } });
+    play('aberto', { from: CLOSE_FROM, onEnd: () => { phase = 'closed'; steady = closedSteady(); if (then) then(); else settle(); } });
   }
 
   // Entrada e saída tocam os projetos do pacote; depois fica o último quadro do placar fechado.
@@ -392,6 +420,7 @@
     if (visible) return;
     visible = true;
     phase = 'closed';
+    extras = { rc: false, added: false };
     steady = { key: 'placar', ms: Infinity };
     play('entrando', {
       onEnd: () => {
@@ -426,6 +455,7 @@
     if (!active) return;
     active = false;
     visible = false;
+    extras = { rc: false, added: false };
     phase = 'closed';
     playing = null;
     if (frame) cancelAnimationFrame(frame);

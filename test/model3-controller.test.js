@@ -16,7 +16,9 @@ function loadController() {
   const window = {
     PlacarModel3Timelines: {
       placar: scene(5), entrando: scene(15), fechando: scene(10), aberto: scene(10020),
-      golCasa: scene(200), golFora: scene(200), golJogadorCasa: scene(5000), golJogadorFora: scene(5000)
+      golCasa: scene(200), golFora: scene(200), golJogadorCasa: scene(5000), golJogadorFora: scene(5000),
+      rcEntrando: scene(30), rcSaindo: scene(30), acrescimoEntrando: scene(30), acrescimoSaindo: scene(30),
+      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30)
     }
   };
   const document = {
@@ -31,7 +33,10 @@ function loadController() {
   const model3 = window.PlacarModel3;
   model3.mount({ appendChild() {}, style: {}, hidden: true });
   const team = { abbr: 'CAS', name: 'CASA', crest: '', score: 1, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' } };
-  model3.render({ home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '1T', clock: '00:00', added: 0, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, {});
+  const base = { home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '1T', clock: '00:00', added: 0, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } };
+  model3.render(base, {});
+  // Atualiza o jogo como o overlay faz: cartões do visitante e acréscimo.
+  model3.update = ({ awayCards = 0, added = 0 }) => model3.render({ ...base, away: { ...base.away, redCards: awayCards }, added }, {});
   return model3;
 }
 
@@ -108,4 +113,78 @@ test('autor do gol espera o gol que está tocando', async () => {
   assert.equal(model3.debug().goals, 1);
   await wait(260);
   assert.equal(model3.debug().playing, 'golJogadorFora');
+});
+
+// Registra a sequência de projetos tocados até tudo assentar.
+async function sequence(model3, total = 400) {
+  const seen = [];
+  for (let elapsed = 0; elapsed < total; elapsed += 5) {
+    const key = model3.debug().playing;
+    if (key && seen[seen.length - 1] !== key) seen.push(key);
+    await wait(5);
+  }
+  return seen;
+}
+
+test('cartão vermelho entra e sai com os projetos do pacote e fica no último quadro', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ awayCards: 1 });
+  assert.deepEqual(await sequence(model3, 120), ['rcEntrando']);
+  assert.equal(model3.debug().steady, 'rcEntrando');
+  model3.update({ awayCards: 2 });
+  assert.equal(model3.debug().playing, null);
+  model3.update({ awayCards: 0 });
+  assert.deepEqual(await sequence(model3, 120), ['rcSaindo']);
+  assert.equal(model3.debug().steady, 'placar');
+});
+
+test('acréscimo entra, troca de valor sem animar e sai', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ added: 4 });
+  assert.deepEqual(await sequence(model3, 120), ['acrescimoEntrando']);
+  assert.equal(model3.debug().steady, 'acrescimo');
+  model3.update({ added: 5 });
+  assert.equal(model3.debug().playing, null);
+  model3.update({ added: 0 });
+  assert.deepEqual(await sequence(model3, 120), ['acrescimoSaindo']);
+  assert.equal(model3.debug().steady, 'placar');
+});
+
+test('acréscimo com cartão: o cartão sai, o acréscimo entra e o cartão volta; na saída, o inverso', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ awayCards: 1 });
+  await sequence(model3, 100);
+  model3.update({ awayCards: 1, added: 3 });
+  assert.deepEqual(await sequence(model3, 250), ['rcSaindo', 'acrescimoEntrando', 'acrescimoRcEntrando']);
+  assert.equal(model3.debug().steady, 'acrescimoRcEntrando');
+  model3.update({ awayCards: 1, added: 0 });
+  assert.deepEqual(await sequence(model3, 200), ['acrescimoRcSaindo', 'rcEntrando']);
+  assert.equal(model3.debug().steady, 'rcEntrando');
+});
+
+test('cartão com acréscimo na tela usa o projeto próprio; tirar o cartão refaz o acréscimo', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.update({ added: 2 });
+  await sequence(model3, 100);
+  model3.update({ added: 2, awayCards: 1 });
+  assert.deepEqual(await sequence(model3, 120), ['acrescimoRcEntrando']);
+  model3.update({ added: 2, awayCards: 0 });
+  assert.deepEqual(await sequence(model3, 200), ['acrescimoRcSaindo', 'acrescimoEntrando']);
+  assert.equal(model3.debug().steady, 'acrescimo');
+});
+
+test('cartão pedido com o placar retirado não toca; entra depois da entrada', async () => {
+  const model3 = loadController();
+  model3.update({ awayCards: 1 });
+  assert.equal(model3.debug().playing, null);
+  model3.show();
+  assert.deepEqual(await sequence(model3, 150), ['entrando', 'rcEntrando']);
 });

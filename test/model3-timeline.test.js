@@ -45,6 +45,16 @@ Created by Alight Motion
       </shape>
     </scene>
   </embedScene>
+  <embedScene id="6" label="Grupo 2" startTime="100" endTime="900" fillType="intrinsic" inTime="500">
+    <scene title="" width="1920" height="1080" totalTime="1500" fps="30"></scene>
+  </embedScene>
+  <text id="8" startTime="0" endTime="1000" parent="1" size="18.0" font="imported?name=GlobotipoTexto-Bold.ttf" wrapWidth="84" align="center">
+    <transform><location value="-2.0,-4.0,0.0" /></transform>
+    <content>2</content>
+  </text>
+  <embedScene id="7" label="Grupo 1 Copy" startTime="0" endTime="1000" fillType="color" blending="exclude">
+    <scene title="" width="1920" height="1080" totalTime="1000" fps="30"></scene>
+  </embedScene>
   <shape id="5" label="Mascara" startTime="0" endTime="1000" fillType="color" s=".rect">
     <transform />
     <fillColor value="#ff5dbbec" />
@@ -58,7 +68,7 @@ test('parseScene lê a cena e as camadas na ordem do arquivo', () => {
   const scene = parseScene(fixture);
   assert.equal(scene.duration, 1000);
   assert.equal(scene.width, 1920);
-  assert.deepEqual(scene.layers.map(layer => layer.kind), ['shape', 'text', 'group', 'shape']);
+  assert.deepEqual(scene.layers.map(layer => layer.kind), ['shape', 'text', 'group', 'group', 'text', 'group', 'shape']);
 });
 
 test('passos de uma propriedade ficam ordenados, em ms, com a curva', () => {
@@ -92,9 +102,19 @@ test('grupo aninhado tem tempos relativos à própria cena', () => {
   assert.deepEqual(plain(child.tracks.scale), [{ t: 0, v: [0, 1], e: null }, { t: 600, v: [1, 1], e: null }]);
 });
 
+test('grupo guarda o deslocamento de tempo (inTime) e o modo exclude vira recorte', () => {
+  const layers = parseScene(fixture).layers;
+  assert.equal(layers[3].offset, 500);
+  assert.equal(layers[2].offset, 0);
+  assert.equal(layers[5].cut, true);
+  assert.equal(Boolean(layers[3].cut), false);
+});
+
 test('camada com efeito lift de preenchimento zero vira máscara', () => {
   const layers = parseScene(fixture).layers;
-  assert.equal(layers[3].matte, true);
+  assert.equal(layers[6].matte, true);
+  assert.equal(layers[4].parent, '1');
+  assert.equal(layers[1].parent, undefined);
   assert.equal(layers[0].matte, false);
 });
 
@@ -251,4 +271,49 @@ test('camada recortada some quando a camada de baixo já saiu de cena', () => {
   assert.deepEqual(drawn, []);
   drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [shape(0, 100), shape(0, 40), text] }, 20, {});
   assert.deepEqual(drawn, ['NOME']);
+});
+
+test('grupo com deslocamento desenha a própria cena adiantada; camada de recorte apaga o que está embaixo', () => {
+  const { drawScene } = loadRender();
+  const seen = [];
+  const state = { op: 'source-over' };
+  const stack = [];
+  const ctx = new Proxy({}, {
+    get: (target, name) => name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+      : name === 'save' ? () => stack.push(state.op) : name === 'restore' ? () => { state.op = stack.pop(); } : name === 'globalCompositeOperation' ? state.op : () => {},
+    set: (target, name, value) => { if (name === 'globalCompositeOperation') state.op = value; return true; }
+  });
+  // Filho só existe de 550 a 2000 na cena do grupo: aos 200 ms só aparece com o deslocamento de 500.
+  const child = id => ({ id, kind: 'shape', start: 550, end: 2000, clip: false, matte: false, pivot: [0, 0], size: [10, 10], fill: { type: 'color', color: '#ffffffff' }, tracks: {} });
+  const group = (id, extra) => ({ kind: 'group', start: 100, end: 900, clip: false, matte: false, pivot: [0, 0], size: [100, 100], fill: { type: 'color', color: '#ff000000' },
+    tracks: {}, scene: { width: 1920, height: 1080, duration: 2000, layers: [child(id)] }, ...extra });
+  drawScene(ctx, { width: 1920, height: 1080, duration: 1000, layers: [group('a', { offset: 500 }), group('b', {}), group('c', { offset: 500, cut: true })] }, 200, {
+    fill: (layer, original) => { seen.push(layer.id + ':' + state.op); return original; }
+  });
+  assert.deepEqual(seen, ['a:source-over', 'c:destination-out']);
+  assert.equal(state.op, 'source-over');
+});
+
+test('camada com pai herda o transform completo do pai (posição e escala)', () => {
+  const { drawScene } = loadRender();
+  let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const stack = [];
+  const ctx = new Proxy({}, {
+    get: (target, name) => ({
+      save: () => stack.push({ ...m }), restore: () => { m = stack.pop(); },
+      translate: (x, y) => { m = { ...m, e: m.e + m.a * x + m.c * y, f: m.f + m.b * x + m.d * y }; },
+      scale: (x, y) => { m = { ...m, a: m.a * x, b: m.b * x, c: m.c * y, d: m.d * y }; },
+      getTransform: () => ({ ...m })
+    })[name] || (() => {}),
+    set: () => true
+  });
+  const card = { id: 'p', kind: 'shape', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [100, 100], fill: { type: 'color', color: '#fffa1600' },
+    tracks: { location: [{ t: 0, v: [488, 122, 0], e: null }], scale: [{ t: 0, v: [0.1, 0.2], e: null }] } };
+  const count = { id: 'c', parent: 'p', kind: 'shape', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [10, 10], fill: { type: 'color', color: '#ffffffff' },
+    tracks: { location: [{ t: 0, v: [-20, -10, 0], e: null }], scale: [{ t: 0, v: [5, 5], e: null }] } };
+  const seen = {};
+  drawScene(ctx, { width: 1920, height: 1080, duration: 100, layers: [card, count] }, 50, {
+    fill: (layer, original, context) => { const t = context.getTransform(); seen[layer.id] = [t.e, t.f, t.a, t.d].map(v => Math.round(v * 100) / 100); return original; }
+  });
+  assert.deepEqual(seen.c, [486, 120, 0.5, 1]);
 });
