@@ -25,6 +25,9 @@
   let playTimer = 0;
   // Placar aberto (projeto "aberto"): abre até OPEN_HOLD e segura; fecha tocando de CLOSE_FROM até o fim.
   const OPEN_HOLD = 6000;
+  // Larguras máximas (px de tela) dos textos da faixa de estatística.
+  const STAT_LABEL_WIDTH = 210;
+  const STAT_NUMBER_WIDTH = 56;
   const LAST_FRAME = 34;
   const CLOSE_FROM = 10000;
   let phase = 'closed';
@@ -415,12 +418,144 @@
     return { key: extras.rc ? 'rcEntrando' : 'placar', ms: Infinity };
   }
 
+  // Faixa de estatística (projeto "Informações"): entrada 0–1716 ms, parada em 1716, saída 8616–8999.
+  // Só com o placar fechado parado (animações de cartão/acréscimo contam como parado); num gol, placar aberto,
+  // pênaltis, escalação ou placar retirado ela some — se fixa, volta com a entrada depois.
+  const STAT_IN_END = 1716;
+  const STAT_OUT_FROM = 8616;
+  const STAT_END = 8999;
+  const CLOSED_PLAYS = ['rcEntrando', 'rcSaindo', 'acrescimoEntrando', 'acrescimoSaindo', 'acrescimoRcEntrando', 'acrescimoRcSaindo'];
+  let stat = null;
+  let statScale = 1;
+  let statFrame = 0;
+  let statTimer = 0;
+
+  const boardSteady = () => visible && !suspended && phase === 'closed' && snapshot && !snapshot.penaltyMode
+    && (!playing || CLOSED_PLAYS.includes(playing.key));
+
+  // Fase e instante (ms do projeto) da faixa agora; descarta a faixa quando a saída termina.
+  function statState(now = performance.now()) {
+    if (!stat) return null;
+    if (stat.parked) return { phase: 'parked', ms: 0 };
+    const k = statScale;
+    if (now >= stat.outStart) {
+      const ms = STAT_OUT_FROM + (now - stat.outStart) / k;
+      if (ms >= STAT_END) { stat = null; return null; }
+      return { phase: 'out', ms };
+    }
+    const elapsed = (now - stat.inStart) / k;
+    return elapsed < STAT_IN_END ? { phase: 'in', ms: elapsed } : { phase: 'hold', ms: STAT_IN_END };
+  }
+
+  function holdEnd(inStart) {
+    return stat.fixed ? Infinity : inStart + (STAT_IN_END + stat.seconds * 1000) * statScale;
+  }
+
+  // Redesenha durante entrada/saída e acorda nas trocas de fase (também sem quadros, como no OBS oculto).
+  function statLoop() {
+    cancelAnimationFrame(statFrame);
+    clearTimeout(statTimer);
+    const state = statState();
+    if (!playing) draw();
+    if (!state || state.phase === 'parked') return;
+    if (state.phase !== 'hold') statFrame = requestAnimationFrame(statLoop);
+    const now = performance.now();
+    const next = state.phase === 'in' ? stat.inStart + STAT_IN_END * statScale
+      : state.phase === 'hold' ? stat.outStart : stat.outStart + (STAT_END - STAT_OUT_FROM) * statScale;
+    if (Number.isFinite(next)) statTimer = setTimeout(statLoop, Math.max(0, next - now) + 5);
+  }
+
+  function enterStat() {
+    const now = performance.now();
+    stat.parked = false;
+    stat.inStart = now;
+    stat.outStart = holdEnd(now);
+    statLoop();
+  }
+
+  // Placar saiu do fechado parado: fixa estaciona, com tempo é descartada; voltou: a estacionada entra de novo.
+  function syncStat() {
+    if (!stat) return;
+    const steadyNow = boardSteady();
+    if (!steadyNow && !stat.parked) {
+      if (stat.fixed) stat.parked = true;
+      else stat = null;
+    } else if (steadyNow && stat.parked) enterStat();
+  }
+
+  function showStat(data, seconds = 7, fixed = false) {
+    if (!data) return hideStat();
+    const state = statState();
+    const live = state && (state.phase === 'in' || state.phase === 'hold');
+    const sameKey = live && stat.data.key === data.key;
+    if (live) {
+      stat.data = data;
+      stat.fixed = Boolean(fixed);
+      stat.seconds = Number(seconds) || 7;
+      // Mesma estatística: reinicia o tempo; outra: troca o conteúdo sem reanimar (o tempo também recomeça).
+      if (state.phase === 'hold') stat.outStart = stat.fixed ? Infinity : performance.now() + stat.seconds * 1000 * statScale;
+      else stat.outStart = holdEnd(stat.inStart);
+      if (!sameKey) draw();
+      statLoop();
+      return;
+    }
+    stat = { data, fixed: Boolean(fixed), seconds: Number(seconds) || 7, parked: false, inStart: 0, outStart: Infinity };
+    if (boardSteady()) enterStat();
+    else if (stat.fixed) stat.parked = true;
+    else stat = null;
+  }
+
+  function hideStat() {
+    const state = statState();
+    if (!state) return;
+    if (state.phase === 'parked') { stat = null; return; }
+    if (state.phase === 'out') return;
+    stat.outStart = performance.now();
+    statLoop();
+  }
+
+  function updateStat(data) {
+    if (!stat) return;
+    if (!data) return hideStat();
+    stat.data = data;
+    if (!playing) draw();
+  }
+
+  function statBind(data) {
+    const hooks = window.PlacarModel3 && window.PlacarModel3.fontHooks;
+    return {
+      text(layer, original) {
+        const content = String(original || '').trim();
+        if (content === '0') return data.home;
+        if (content === '3') return data.away;
+        if (content === 'ESCANTEIOS') return data.label;
+        return original;
+      },
+      // Referências do projeto (vídeo e imagem de exemplo) não aparecem.
+      hidden: layer => /\.(mp4|png)/i.test(layer.label || ''),
+      fitWidth(layer, content, context) {
+        const scaleX = Math.abs(context.getTransform().a) || 1;
+        return String(layer.text.content).trim() === 'ESCANTEIOS' ? STAT_LABEL_WIDTH / scaleX : STAT_NUMBER_WIDTH / scaleX;
+      },
+      font: hooks && hooks.font,
+      weight: hooks && hooks.weight
+    };
+  }
+
+  function drawStat() {
+    syncStat();
+    const state = statState();
+    if (!state || state.phase === 'parked') return;
+    const scene = timelines[stat.data.percent ? 'informacoesPct' : 'informacoes'];
+    if (scene) drawScene(ctx, scene, state.ms, statBind(stat.data));
+  }
+
   function draw() {
     // Escalação do Modelo 3 desenhando no mesmo canvas: o placar não desenha nem apaga.
     if (!ctx || !snapshot || suspended) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!visible && !playing) return;
+    if (!visible && !playing) { syncStat(); return; }
     const current = playing || steady;
     const scene = timelines[current.key];
     if (!scene) return;
@@ -431,6 +566,7 @@
         : Math.min(playing.to, playing.from + elapsed);
     const entrance = current.entrance ? (current.reverse ? PENALTY_IN_MS - ms : ms) : null;
     drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance));
+    drawStat();
   }
 
   // Termina a animação atual (também chamado por timer, caso o navegador pause os quadros, como no OBS com a fonte oculta).
@@ -658,7 +794,10 @@
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
     playGoal, testGoal, cancelGoals, playScorer,
-    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform }),
+    debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
+      stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed } : null; })() }),
+    showStat, hideStat, updateStat,
+    setStatTimeScale(value) { statScale = Number(value) > 0 ? Number(value) : 1; },
     suspend(on) { suspended = Boolean(on); applyPlacement(); if (!suspended) draw(); },
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
     drawAt(key, ms, goal, scorer, entrance = null) {

@@ -18,7 +18,7 @@ function loadController() {
       placar: scene(5), entrando: scene(15), fechando: scene(10), aberto: scene(10020),
       golCasa: scene(200), golFora: scene(200), golJogadorCasa: scene(5000), golJogadorFora: scene(5000),
       rcEntrando: scene(30), rcSaindo: scene(30), acrescimoEntrando: scene(30), acrescimoSaindo: scene(30),
-      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30), penaltis: scene(30)
+      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30), penaltis: scene(30), informacoes: scene(9000), informacoesPct: scene(9000)
     }
   };
   const document = {
@@ -261,4 +261,79 @@ test('escalação em tela cheia: suspenso, o canvas ignora posição e escala do
   assert.equal(model3.debug().transform, 'none');
   model3.suspend(false);
   assert.equal(model3.debug().transform, 'translate(100px, 20px) scale(0.8)');
+});
+
+// Faixa de estatística: tempo da faixa acelerado 100× (entrada 17 ms, saída 4 ms; 3 s de tempo → 30 ms).
+const corners = { key: 'corners', label: 'ESCANTEIOS', home: '8', away: '0', percent: false };
+const shots = { key: 'shots', label: 'FINALIZAÇÕES', home: '5', away: '2', percent: false };
+async function readyWithStats() {
+  const model3 = loadController();
+  model3.setStatTimeScale(0.01);
+  model3.show();
+  await wait(60);
+  return model3;
+}
+const statPhase = model3 => model3.debug().stat && model3.debug().stat.phase;
+
+test('faixa: entra, segura pelo tempo e sai', async () => {
+  const model3 = await readyWithStats();
+  model3.showStat(corners, 3, false);
+  assert.equal(statPhase(model3), 'in');
+  await wait(25);
+  assert.equal(statPhase(model3), 'hold');
+  await wait(60);
+  assert.equal(model3.debug().stat, null);
+});
+
+test('faixa fixa não sai sozinha; Retirar sai, também durante a entrada', async () => {
+  const model3 = await readyWithStats();
+  model3.showStat(corners, 3, true);
+  await wait(80);
+  assert.equal(statPhase(model3), 'hold');
+  model3.hideStat();
+  assert.equal(statPhase(model3), 'out');
+  await wait(20);
+  assert.equal(model3.debug().stat, null);
+  model3.showStat(corners, 3, false);
+  model3.hideStat();
+  assert.equal(statPhase(model3), 'out');
+  await wait(20);
+  assert.equal(model3.debug().stat, null);
+});
+
+test('faixa: trocar estatística no ar não reanima; mesma estatística reinicia o tempo', async () => {
+  const model3 = await readyWithStats();
+  model3.showStat(corners, 3, false);
+  await wait(25);
+  model3.showStat(shots, 6, false);
+  assert.equal(statPhase(model3), 'hold');
+  assert.equal(model3.debug().stat.key, 'shots');
+  await wait(15);
+  model3.showStat(shots, 6, false);
+  await wait(25);
+  assert.equal(statPhase(model3), 'hold');
+});
+
+test('faixa some no gol; fixa volta depois, com tempo não volta', async () => {
+  const model3 = await readyWithStats();
+  model3.showStat(corners, 3, true);
+  await wait(25);
+  model3.playGoal('home', 0, 1);
+  assert.equal(statPhase(model3), 'parked');
+  await wait(260);
+  assert.ok(['in', 'hold'].includes(statPhase(model3)), String(statPhase(model3)));
+  model3.hideStat();
+  await wait(20);
+  model3.showStat(corners, 30, false);
+  await wait(25);
+  model3.playGoal('home', 1, 2);
+  assert.equal(model3.debug().stat, null);
+});
+
+test('faixa: personalizada apagada no ar sai', async () => {
+  const model3 = await readyWithStats();
+  model3.showStat({ key: 'custom', label: 'CHUTES', home: '1', away: '0', percent: false }, 3, true);
+  await wait(25);
+  model3.updateStat(null);
+  assert.equal(statPhase(model3), 'out');
 });
