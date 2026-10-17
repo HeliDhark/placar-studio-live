@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.29
+PLACAR STUDIO LIVE 1.0.30
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -184,6 +184,14 @@ cores dos times.
 - Pênaltis: em Entrar nos pênaltis, o placar vira o quadro de pênaltis
   (verde = gol, X = erro, anel vazio = falta bater). Nas alternadas (rodada 2
   em diante), cada time mostra só a cobrança da vez.
+- Escalação: numa cena com Modelo 3, a escalação sai no visual do pacote:
+  cabeçalho com escudo, nome e esquema; cada linha com foto (ou silhueta),
+  número e nome; quadro final com técnico, campo e reservas. No Ao vivo,
+  "Completa" toca as linhas e o quadro; "Quadro" vai direto ao quadro final;
+  "Dois times" mostra a casa e depois o visitante. Com Automático ligado ela
+  anda sozinha; desligado, para em cada parte e o botão Avançar passa. O
+  placar sai durante a escalação e volta no fim; gol marcado nesse meio tempo
+  toca quando o placar voltar. Reservas: uma coluna até 12, duas até 24.
 
 
 ALIMENTAÇÃO PELO FLASHSCORE (OPCIONAL)

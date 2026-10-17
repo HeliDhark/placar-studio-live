@@ -21,7 +21,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$pidFile = Join-Path
 if %errorlevel%==0 exit /b 0
 
 set "NO_OPEN=1"
-start "Placar Studio Live 1.0.29" /min "%NODE_EXE%" "%~dp0server.js"
+start "Placar Studio Live 1.0.30" /min "%NODE_EXE%" "%~dp0server.js"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ok = $false; 1..20 | ForEach-Object { if (-not $ok) { try { $r = Invoke-WebRequest 'http://127.0.0.1:4567/api/state' -UseBasicParsing -TimeoutSec 1; $ok = $r.StatusCode -eq 200 } catch { Start-Sleep -Milliseconds 150 } } }; if ($ok) { Start-Process 'http://127.0.0.1:4567/control.html'; exit 0 } else { exit 1 }"
 if not %errorlevel%==0 (
   echo.

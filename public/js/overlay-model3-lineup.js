@@ -33,17 +33,18 @@
   function silhouette() {
     if (silhouetteCanvas) return silhouetteCanvas;
     const element = document.createElement('canvas');
-    element.width = 300;
+    // Mais estreita que a foto típica: na linha de 5 do pacote os espaços ficam a ~250 px.
+    element.width = 240;
     element.height = 380;
     const g = element.getContext('2d');
     g.fillStyle = 'rgba(190,198,208,0.55)';
     g.beginPath();
-    g.arc(150, 120, 72, 0, Math.PI * 2);
+    g.arc(120, 120, 62, 0, Math.PI * 2);
     g.fill();
     g.beginPath();
-    g.moveTo(20, 380);
-    g.quadraticCurveTo(30, 225, 150, 215);
-    g.quadraticCurveTo(270, 225, 280, 380);
+    g.moveTo(22, 380);
+    g.quadraticCurveTo(28, 222, 120, 212);
+    g.quadraticCurveTo(212, 222, 218, 380);
     g.closePath();
     g.fill();
     silhouetteCanvas = element;
