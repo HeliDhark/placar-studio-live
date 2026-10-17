@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.35">
-  <link rel="stylesheet" href="css/live.css?v=1.0.35">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.35">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.35">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.35">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.36">
+  <link rel="stylesheet" href="css/live.css?v=1.0.36">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.36">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.36">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.36">
 </head>
 <body>
   <div class="app-shell">
@@ -156,6 +156,11 @@
               </div>
             </details>
           </article>
+          <article class="card live-intro-card">
+            <span class="eyebrow">MODELO 3</span><h2>Apresentação dos times</h2>
+            <p class="hint">Quadro do pré-jogo em tela cheia: escudos, nomes, campeonato, rodada, estádio e cidade (Preparar jogo &gt; Competição). O placar sai e volta no fim.</p>
+            <div class="stat-footer"><button id="introShow" class="button success">Mostrar</button><label>Tempo (s)<input id="introSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="introFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="introHide" class="button ghost">Retirar</button></div>
+          </article>
           <article class="card live-stats-card">
             <div class="live-board-head"><span class="eyebrow">ESTATÍSTICAS</span></div>
             <div class="stat-list"><div class="stat-row" data-stat-key="corners"><span class="stat-name">Escanteios</span><span class="stat-side"><button class="step small" data-stat-step="home" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="home">0</b><button class="step small" data-stat-step="home" data-delta="1" aria-label="Aumentar">+</button></span><span class="stat-side"><button class="step small" data-stat-step="away" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="away">0</b><button class="step small" data-stat-step="away" data-delta="1" aria-label="Aumentar">+</button></span><button class="chip" data-stat-show>Mostrar</button></div><div class="stat-row" data-stat-key="shots"><span class="stat-name">Finalizações</span><span class="stat-side"><button class="step small" data-stat-step="home" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="home">0</b><button class="step small" data-stat-step="home" data-delta="1" aria-label="Aumentar">+</button></span><span class="stat-side"><button class="step small" data-stat-step="away" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="away">0</b><button class="step small" data-stat-step="away" data-delta="1" aria-label="Aumentar">+</button></span><button class="chip" data-stat-show>Mostrar</button></div><div class="stat-row" data-stat-key="shotsOnTarget"><span class="stat-name">Finalizações no gol</span><span class="stat-side"><button class="step small" data-stat-step="home" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="home">0</b><button class="step small" data-stat-step="home" data-delta="1" aria-label="Aumentar">+</button></span><span class="stat-side"><button class="step small" data-stat-step="away" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="away">0</b><button class="step small" data-stat-step="away" data-delta="1" aria-label="Aumentar">+</button></span><button class="chip" data-stat-show>Mostrar</button></div><div class="stat-row" data-stat-key="possession"><span class="stat-name">Posse de bola (%)</span><span class="stat-side"><button class="step small" data-stat-step="home" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="home">0</b><button class="step small" data-stat-step="home" data-delta="1" aria-label="Aumentar">+</button></span><span class="stat-side"><button class="step small" data-stat-step="away" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="away">0</b><button class="step small" data-stat-step="away" data-delta="1" aria-label="Aumentar">+</button></span><button class="chip" data-stat-show>Mostrar</button></div><div class="stat-row" data-stat-key="fouls"><span class="stat-name">Faltas</span><span class="stat-side"><button class="step small" data-stat-step="home" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="home">0</b><button class="step small" data-stat-step="home" data-delta="1" aria-label="Aumentar">+</button></span><span class="stat-side"><button class="step small" data-stat-step="away" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="away">0</b><button class="step small" data-stat-step="away" data-delta="1" aria-label="Aumentar">+</button></span><button class="chip" data-stat-show>Mostrar</button></div><div class="stat-row" data-stat-key="offsides"><span class="stat-name">Impedimentos</span><span class="stat-side"><button class="step small" data-stat-step="home" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="home">0</b><button class="step small" data-stat-step="home" data-delta="1" aria-label="Aumentar">+</button></span><span class="stat-side"><button class="step small" data-stat-step="away" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="away">0</b><button class="step small" data-stat-step="away" data-delta="1" aria-label="Aumentar">+</button></span><button class="chip" data-stat-show>Mostrar</button></div><div class="stat-row" data-stat-key="yellowCards"><span class="stat-name">Cartões amarelos</span><span class="stat-side"><button class="step small" data-stat-step="home" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="home">0</b><button class="step small" data-stat-step="home" data-delta="1" aria-label="Aumentar">+</button></span><span class="stat-side"><button class="step small" data-stat-step="away" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="away">0</b><button class="step small" data-stat-step="away" data-delta="1" aria-label="Aumentar">+</button></span><button class="chip" data-stat-show>Mostrar</button></div><div class="stat-row" data-stat-key="saves"><span class="stat-name">Defesas do goleiro</span><span class="stat-side"><button class="step small" data-stat-step="home" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="home">0</b><button class="step small" data-stat-step="home" data-delta="1" aria-label="Aumentar">+</button></span><span class="stat-side"><button class="step small" data-stat-step="away" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="away">0</b><button class="step small" data-stat-step="away" data-delta="1" aria-label="Aumentar">+</button></span><button class="chip" data-stat-show>Mostrar</button></div><div class="stat-row" data-stat-key="custom"><input id="statCustomName" class="stat-name" maxlength="24" placeholder="Personalizada (nome)"><span class="stat-side"><button class="step small" data-stat-step="home" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="home">0</b><button class="step small" data-stat-step="home" data-delta="1" aria-label="Aumentar">+</button></span><span class="stat-side"><button class="step small" data-stat-step="away" data-delta="-1" aria-label="Diminuir">−</button><b data-stat-value="away">0</b><button class="step small" data-stat-step="away" data-delta="1" aria-label="Aumentar">+</button></span><button class="chip" data-stat-show>Mostrar</button></div></div>
@@ -227,6 +232,7 @@
             <div class="source-catalog" data-source-pane="catalog"><input id="competitionSearch" class="source-search" type="search" placeholder="Buscar competição no Banco" autocomplete="off"><div id="competitionResults" class="source-results"></div></div>
             <div class="identity-row"><img id="prepareCompetitionLogo" class="identity-image" alt=""><label class="identity-name">Nome da competição<input data-bind="match.competition" data-manual-group="competition" maxlength="100"></label></div>
             <div class="button-row image-actions"><label class="button file-button">Carregar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="match.competitionLogo" data-manual-group="competition"></label><button class="button ghost" data-clear-path="match.competitionLogo" data-manual-group="competition">Remover logo</button></div>
+            <div class="form-grid three intro-fields"><label>Rodada/Fase<input data-bind="match.round" maxlength="60" placeholder="Ex.: Rodada 12"></label><label>Estádio<input data-bind="match.stadium" maxlength="60" placeholder="Ex.: Maracanã"></label><label>Cidade<input data-bind="match.city" maxlength="60" placeholder="Ex.: Rio de Janeiro"></label></div>
             <div class="form-grid two"><label class="switch"><input data-bind="match.aggregateEnabled" type="checkbox"><span></span>Mostrar placar agregado</label></div>
             <div class="form-grid two aggregate-fields"><label>Agregado anterior da casa<input data-bind="match.aggregateHomeBase" type="number" min="0"></label><label>Agregado anterior do visitante<input data-bind="match.aggregateAwayBase" type="number" min="0"></label></div>
           </article>
@@ -459,14 +465,14 @@
     </main>
   </div>
   <div id="toast" class="toast"></div>
-  <script src="js/common.js?v=1.0.35"></script>
-  <script src="js/control-rules.js?v=1.0.35"></script>
-  <script src="js/catalog-apply.js?v=1.0.35"></script>
-  <script src="js/catalog.js?v=1.0.35"></script>
-  <script src="js/control-core.js?v=1.0.35"></script>
-  <script src="js/live.js?v=1.0.35"></script>
-  <script src="js/prepare.js?v=1.0.35"></script>
-  <script src="js/scenes.js?v=1.0.35"></script>
-  <script src="js/settings.js?v=1.0.35"></script>
+  <script src="js/common.js?v=1.0.36"></script>
+  <script src="js/control-rules.js?v=1.0.36"></script>
+  <script src="js/catalog-apply.js?v=1.0.36"></script>
+  <script src="js/catalog.js?v=1.0.36"></script>
+  <script src="js/control-core.js?v=1.0.36"></script>
+  <script src="js/live.js?v=1.0.36"></script>
+  <script src="js/prepare.js?v=1.0.36"></script>
+  <script src="js/scenes.js?v=1.0.36"></script>
+  <script src="js/settings.js?v=1.0.36"></script>
 </body>
 </html>

@@ -579,6 +579,13 @@
       control.queuePatch({ visual: { statShow: { key, id: Date.now(), seconds, fixed: $('#statFixed').checked, active: true } } });
     }));
     $('#statHide').addEventListener('click', () => control.queuePatch({ visual: { statShow: { id: Date.now(), active: false } } }));
+    // Apresentação dos times (Modelo 3): pelo tempo ou fixa até Retirar.
+    $('#introShow').addEventListener('click', () => {
+      const seconds = Math.max(1, Math.min(120, Math.round(Number($('#introSeconds').value) || 8)));
+      control.queuePatch({ visual: { introShow: { id: Date.now(), action: 'show', seconds, fixed: $('#introFixed').checked } } });
+      control.toast('Apresentação dos times no ar.');
+    });
+    $('#introHide').addEventListener('click', () => control.queuePatch({ visual: { introShow: { id: Date.now(), action: 'hide', seconds: 8, fixed: false } } }));
   }
 
   function render() {

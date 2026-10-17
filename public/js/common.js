@@ -307,6 +307,19 @@
     return { starters, bench, roster };
   }
 
+  // Apresentação dos times: nomes, siglas, escudos e cores como no placar, mais campeonato, rodada, estádio e cidade.
+  function model3IntroSnapshot(game) {
+    const match = game && game.match || {};
+    const teams = game && game.teams || {};
+    const team = side => {
+      const value = teams[side] || {};
+      const abbr = String(value.abbr || '').trim() || (side === 'home' ? 'CAS' : 'FOR');
+      return { name: String(value.name || '').trim().toLocaleUpperCase('pt-BR') || abbr, abbr, crest: value.crest || '', colors: model3TeamColors(value.primary, side) };
+    };
+    const text = value => String(value || '').trim();
+    return { home: team('home'), away: team('away'), competitionLogo: match.competitionLogo || '', round: text(match.round), stadium: text(match.stadium), city: text(match.city) };
+  }
+
   // Substituição: sai = titulares com nome (slot = vaga); entra = reservas (benchIndex) + elenco do Banco (-1).
   function substitutionOptions(game, catalog, side) {
     const lineup = game && game.lineups && game.lineups[side] || {};
@@ -461,6 +474,6 @@
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,
-    model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions
+    model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot
   };
 })();

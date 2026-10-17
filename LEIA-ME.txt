@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.35
+PLACAR STUDIO LIVE 1.0.36
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -229,6 +229,13 @@ cores dos times.
   jogador; Cartão cancelado (vermelho ou 2º amarelo, escolha em "Cartão") tira
   1 vermelho; Erro de identidade mostra o GC de cartão do jogador certo.
   "Retirar checagem" tira a faixa sem decisão.
+- Apresentação dos times: em Preparar jogo > Competição, preencha Rodada/Fase,
+  Estádio e Cidade (por jogo). No Ao vivo, o cartão Apresentação dos times
+  mostra o quadro do pré-jogo em tela cheia: escudos, nomes, logo do
+  campeonato, rodada, estádio e cidade (o que estiver vazio não aparece).
+  Mostrar deixa no ar pelo Tempo escolhido (padrão 8 s) ou, com Fixa ligada,
+  até Retirar. O placar sai durante a apresentação e volta no fim; gol marcado
+  nesse meio tempo toca quando o placar voltar.
 
 
 ALIMENTAÇÃO PELO FLASHSCORE (OPCIONAL)
