@@ -461,3 +461,9 @@ test('ligação pode deslocar uma camada em pixels de tela (linha do relógio co
   });
   assert.deepEqual(seen, [397]);
 });
+
+test('conversor inclui os cartões', () => {
+  const { projects } = require('../scripts/alight-para-timeline.js');
+  assert.equal(projects.cartaoAmarelo, 'Cartão Amarelo - Pacote Gráfico Globo 2025.xml');
+  assert.equal(projects.cartaoVermelho, 'Cartão Vermelho - Pacote Gráfico Globo 2025.xml');
+});

@@ -17,6 +17,12 @@
     return PERIOD_ORDER[next];
   }
 
+  // GC de cartão: vermelho e segundo amarelo somam 1 ao cartão vermelho do time (máx. 9); amarelo não mexe.
+  function cardRedCards(team, type) {
+    if (type !== 'red' && type !== 'secondYellow') return null;
+    return Math.min(9, (Number(team && team.redCards) || 0) + 1);
+  }
+
   // Acréscimo livre: minutos inteiros de 0 a 99 (vazio ou inválido = 0).
   function addedTimeValue(value) {
     return Math.max(0, Math.min(99, Math.floor(Number(value) || 0)));
@@ -89,7 +95,7 @@
   }
 
   window.PlacarRules = {
-    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, manualOverride, restoreAuto, syncBadge,
+    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, manualOverride, restoreAuto, syncBadge,
     mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, normalizeName
   };
 })();

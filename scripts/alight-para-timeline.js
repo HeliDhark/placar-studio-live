@@ -149,7 +149,9 @@ const projects = {
   golJogadorFora: 'GC de Gol (JG + FOR) - Pacote Gráfico Globo 2025.xml',
   escalacao: 'Escalação - Pacote Gráfico Globo 2025.xml',
   informacoes: 'Informações - Pacote Gráfico Globo 2025.xml',
-  informacoesPct: 'Informações (Porcentagem) - Pacote Gráfico Globo 2025.xml'
+  informacoesPct: 'Informações (Porcentagem) - Pacote Gráfico Globo 2025.xml',
+  cartaoAmarelo: 'Cartão Amarelo - Pacote Gráfico Globo 2025.xml',
+  cartaoVermelho: 'Cartão Vermelho - Pacote Gráfico Globo 2025.xml'
 };
 
 function main(packageDir) {

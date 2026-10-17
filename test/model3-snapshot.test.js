@@ -236,3 +236,9 @@ test('posse completa 100', () => {
   assert.deepEqual(plain(possessionPair(120)), { home: 100, away: 0 });
   assert.deepEqual(plain(possessionPair(-5)), { home: 0, away: 100 });
 });
+
+test('cartões: textos e projetos por tipo', () => {
+  const { CARD_LABELS, CARD_PROJECTS } = window.Placar;
+  assert.deepEqual(plain(CARD_LABELS), { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' });
+  assert.deepEqual(plain(CARD_PROJECTS), { yellow: 'cartaoAmarelo', red: 'cartaoVermelho', secondYellow: 'cartaoVermelho' });
+});
