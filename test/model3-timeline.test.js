@@ -141,3 +141,53 @@ test('fitFontSize devolve o maior corpo que cabe', () => {
   assert.ok(size <= 40 && 'ATLÉTICO MINEIRO'.length * size * 0.5 <= 100);
   assert.ok(size > 10);
 });
+
+test('texto é centralizado pela altura das maiúsculas, não pela caixa da fonte', () => {
+  const { drawScene } = loadRender();
+  const calls = [];
+  const ctx = {
+    font: '', textAlign: '', textBaseline: '', fillStyle: '', globalAlpha: 1,
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, rect() {}, fill() {}, clip() {},
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    measureText: text => ({ width: text.length * 10, actualBoundingBoxAscent: 20, actualBoundingBoxDescent: 0 }),
+    fillText(text, x, y) { calls.push({ text, x, y, baseline: this.textBaseline }); }
+  };
+  const scene = { width: 1920, height: 1080, duration: 100, layers: [
+    { kind: 'text', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [100, 100], fill: { type: 'color' }, tracks: {},
+      text: { content: '26:10', font: 'x.ttf', size: 10, wrap: 100, align: 'center' } }
+  ] };
+  drawScene(ctx, scene, 50, {});
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].baseline, 'alphabetic');
+  assert.equal(calls[0].y, 10);
+});
+
+test('texto pode ser deslocado pela ligação e informa onde foi desenhado', () => {
+  const { drawScene } = loadRender();
+  const calls = [];
+  const drawn = [];
+  const ctx = {
+    font: '', textAlign: '', textBaseline: '', fillStyle: '', globalAlpha: 1,
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, rect() {}, fill() {}, clip() {},
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    measureText: text => ({ width: text.length * 10, actualBoundingBoxAscent: 20, actualBoundingBoxDescent: 0 }),
+    fillText(text, x) { calls.push({ text, x }); }
+  };
+  const scene = { width: 1920, height: 1080, duration: 100, layers: [
+    { kind: 'text', start: 0, end: 100, clip: false, matte: false, pivot: [0, 0], size: [100, 100], fill: { type: 'color' }, tracks: {},
+      text: { content: 'CAS', font: 'x.ttf', size: 10, wrap: 100, align: 'right' } }
+  ] };
+  drawScene(ctx, scene, 50, {
+    shiftX: (layer, content, context, width) => (width === 30 ? -12 : 0),
+    drawn: (layer, content, context, x, width) => drawn.push({ content, x, width })
+  });
+  assert.equal(calls[0].x, 50 - 12);
+  assert.deepEqual(plain(drawn), [{ content: 'CAS', x: 38, width: 30 }]);
+});
+
+test('fitFontSize mede com o mesmo peso usado no desenho', () => {
+  const { fitFontSize } = loadRender();
+  const ctx = { font: '', measureText(text) { const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)[1]); return { width: text.length * size * (/bold/.test(this.font) ? 0.6 : 0.5) }; } };
+  const size = fitFontSize(ctx, 'ABCDEFGHIJ', 'X', 40, 120, 'bold ');
+  assert.ok(10 * size * 0.6 <= 120, `largura em negrito ${10 * size * 0.6}`);
+});

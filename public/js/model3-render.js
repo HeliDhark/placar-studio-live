@@ -56,8 +56,8 @@
     return `rgba(${parseInt(rgb.slice(0, 2), 16)},${parseInt(rgb.slice(2, 4), 16)},${parseInt(rgb.slice(4, 6), 16)},${(parseInt(match[1], 16) / 255).toFixed(3)})`;
   }
 
-  function fitFontSize(ctx, text, family, size, maxWidth) {
-    ctx.font = `${size}px ${family}`;
+  function fitFontSize(ctx, text, family, size, maxWidth, weight = '') {
+    ctx.font = `${weight}${size}px ${family}`;
     const width = ctx.measureText(text).width;
     if (!maxWidth || width <= maxWidth) return size;
     return Math.max(1, Math.floor(size * maxWidth / width * 10) / 10);
@@ -117,16 +117,23 @@
     const family = bind.font ? bind.font(layer) : '"Segoe UI", Arial, sans-serif';
     const maxWidth = bind.fitWidth ? bind.fitWidth(layer, content, ctx) : 0;
     // O Alight (Android) grava o corpo em dp; o pacote foi exportado com densidade 3.
-    const size = fitFontSize(ctx, content, family, text.size * TEXT_DENSITY, maxWidth);
-    // A fonte do usuário já vem com o peso certo; só a reserva usa negrito.
-    ctx.font = `${/Model3/.test(family) ? '' : 'bold '}${size}px ${family}`;
+    // A fonte do usuário já vem com o peso certo; só a reserva usa negrito (medida e desenho com o mesmo peso).
+    const weight = /Model3/.test(family) ? '' : 'bold ';
+    const size = fitFontSize(ctx, content, family, text.size * TEXT_DENSITY, maxWidth, weight);
+    ctx.font = `${weight}${size}px ${family}`;
     ctx.textAlign = text.align === 'left' || text.align === 'right' ? text.align : 'center';
-    ctx.textBaseline = 'middle';
+    // Centraliza pela altura das maiúsculas (números e siglas não têm perna para baixo).
+    ctx.textBaseline = 'alphabetic';
+    const capHeight = ctx.measureText('H').actualBoundingBoxAscent || size * 0.7;
     const original = valueAt(layer.tracks.fillColor, ms) || '#ffffffff';
     ctx.fillStyle = argbToCss(tint || (bind.fill ? bind.fill(layer, original, ctx) : original));
-    const x = ctx.textAlign === 'left' ? -text.wrap / 2 : ctx.textAlign === 'right' ? text.wrap / 2 : 0;
     const lines = String(content).split('\n');
-    lines.forEach((line, index) => ctx.fillText(line, x, (index - (lines.length - 1) / 2) * size * 1.1));
+    const width = Math.max(...lines.map(line => ctx.measureText(line).width));
+    // A ligação pode recuar o texto (ex.: sigla que encostaria num placar de dois dígitos) e saber onde ele ficou.
+    const shift = bind.shiftX ? bind.shiftX(layer, content, ctx, width) || 0 : 0;
+    const x = (ctx.textAlign === 'left' ? -text.wrap / 2 : ctx.textAlign === 'right' ? text.wrap / 2 : 0) + shift;
+    lines.forEach((line, index) => ctx.fillText(line, x, (index - (lines.length - 1) / 2) * size * 1.1 + capHeight / 2));
+    if (bind.drawn) bind.drawn(layer, content, ctx, x, width);
   }
 
   // Devolve os contornos desenhados, para uma camada com recorte acima de um grupo recortar pelo conteúdo dele.

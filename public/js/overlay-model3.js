@@ -66,6 +66,17 @@
       return Math.abs(x - centers.home) <= Math.abs(x - centers.away) ? 'home' : 'away';
     };
     const sideByAlign = layer => layer.text.align === 'left' ? 'away' : 'home';
+    // Onde ficaram, neste quadro, o bloco e o número de cada lado (em pixels da tela).
+    const boxes = { home: { block: null, score: null }, away: { block: null, score: null } };
+    const GAP = 10;
+    const EDGE = 8;
+    const deviceX = (context, x) => { const m = context.getTransform(); return m.e + m.a * x; };
+    const nameSide = original => (original === 'CAS' || original === 'CASA') ? 'home' : (original === 'FOR' || original === 'FORA') ? 'away' : null;
+    const recordBlock = (side, layer, context) => {
+      const m = context.getTransform();
+      const half = Math.abs(m.a) * (layer.size || [100])[0];
+      boxes[side].block = { left: m.e - half, right: m.e + half };
+    };
     return {
       text(layer, original, context) {
         const content = String(original || '').trim();
@@ -93,8 +104,8 @@
       gradient(layer, from, to, context) {
         const f = String(from).toLowerCase();
         const t = String(to).toLowerCase();
-        if (f === '#ff012d93') { centers.home = context.getTransform().e; return [hex(data.home.colors.light), hex(data.home.colors.dark)]; }
-        if (f === '#ff021543') { centers.away = context.getTransform().e; return [hex(data.away.colors.dark), hex(data.away.colors.light)]; }
+        if (f === '#ff012d93') { centers.home = context.getTransform().e; recordBlock('home', layer, context); return [hex(data.home.colors.light), hex(data.home.colors.dark)]; }
+        if (f === '#ff021543') { centers.away = context.getTransform().e; recordBlock('away', layer, context); return [hex(data.away.colors.dark), hex(data.away.colors.light)]; }
         if (f === '#ff11113b' && t === '#ff1d2964' && goal) return [hex(data[goal.side].colors.dark), hex(data[goal.side].colors.light)];
         if (f === '#ff1d2964' && t === '#ff11113b') {
           const side = context.getTransform().f < 138 ? 'home' : 'away';
@@ -125,14 +136,46 @@
       font(layer) {
         return isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text;
       },
+      // Nomes e siglas nunca passam da borda do bloco nem encostam no número do placar (que pode ter dois dígitos).
       fitWidth(layer, content, context) {
         const original = String(layer.text.content || '').trim();
         const scale = Math.abs(context.getTransform().a) || 1;
-        // Nome centralizado no bloco aberto (365 px), sem encostar no placar: até 230 px.
-        if (original === 'CASA' || original === 'FORA') return 230 / scale;
-        if (original === 'CAS' || original === 'FOR') return 120 / scale;
         if (original === 'NOME DO CAMPEONATO') return 480 / scale;
-        return 0;
+        const side = nameSide(original);
+        if (!side) return 0;
+        const { block, score } = boxes[side];
+        if (original === 'CASA' || original === 'FORA') {
+          if (!block || !score) return 230 / scale;
+          const center = deviceX(context, 0);
+          const half = side === 'home'
+            ? Math.min(center - (block.left + EDGE), (score.left - GAP) - center)
+            : Math.min((block.right - EDGE) - center, center - (score.right + GAP));
+          return Math.max(40, 2 * half) / scale;
+        }
+        if (!block || !score) return 72 / scale;
+        const wrap = layer.text.wrap / 2;
+        const available = side === 'home'
+          ? Math.min(deviceX(context, wrap), score.left - GAP) - (block.left + EDGE)
+          : (block.right - EDGE) - Math.max(deviceX(context, -wrap), score.right + GAP);
+        return Math.max(20, available) / scale;
+      },
+      shiftX(layer, content, context) {
+        const original = String(layer.text.content || '').trim();
+        if (original !== 'CAS' && original !== 'FOR') return 0;
+        const side = nameSide(original);
+        const { score } = boxes[side];
+        if (!score) return 0;
+        const scale = Math.abs(context.getTransform().a) || 1;
+        const wrap = layer.text.wrap / 2;
+        return side === 'home'
+          ? Math.min(0, (score.left - GAP) - deviceX(context, wrap)) / scale
+          : Math.max(0, (score.right + GAP) - deviceX(context, -wrap)) / scale;
+      },
+      drawn(layer, content, context, x, width) {
+        const original = String(layer.text.content || '').trim();
+        if (key === 'penaltis' || layer.text.align === 'center' || !/^\d+$/.test(original)) return;
+        const left = layer.text.align === 'right' ? x - width : x;
+        boxes[sideByAlign(layer)].score = { left: deviceX(context, left), right: deviceX(context, left + width) };
       }
     };
   }
