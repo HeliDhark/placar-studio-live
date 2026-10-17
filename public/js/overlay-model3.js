@@ -657,6 +657,11 @@
       drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance));
       return true;
     },
-    canvas: () => canvas
+    canvas: () => canvas,
+    // Mesmas fontes (data/fonts) e pesos do placar, para a escalação do Modelo 3.
+    fontHooks: {
+      font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
+      weight: (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold '
+    }
   };
 })();

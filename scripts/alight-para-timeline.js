@@ -77,7 +77,8 @@ function parseLayer(node) {
     id: node.attrs.id || '', label: node.attrs.label || '', kind, start, end,
     clip: node.attrs.clippingMask === 'true',
     matte: Boolean(liftFill && Number(liftFill.attrs.value) === 0),
-    pivot: pivot ? numbers(pivot.attrs.value) : [0, 0],
+    // Pivô fixo (value) ou gravado como quadro-chave (usa o primeiro).
+    pivot: pivot ? numbers(pivot.attrs.value !== undefined ? pivot.attrs.value : ((pivot.children.find(item => item.tag === 'kf') || { attrs: {} }).attrs.v || '0,0')) : [0, 0],
     size: sizeNode ? numbers(sizeNode.attrs.value) : [100, 100],
     fill, tracks
   };

@@ -144,3 +144,123 @@ test('retrato da escalação: técnico e reservas obedecem às opções da cena'
   assert.equal(model3LineupSnapshot(game, 'away', {}).coach, null);
   assert.equal(model3LineupSnapshot(game, 'away', {}).formation, '4-3-3');
 });
+
+// Controlador: canvas falso, imagens falsas (URL com "quebrada" falha) e tempo acelerado 100×.
+function loadLineupController() {
+  const context2d = new Proxy({}, { get: (target, name) => name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+    : name === 'measureText' ? () => ({ width: 10, actualBoundingBoxAscent: 7 })
+      : name === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
+  const canvas = () => ({ width: 0, height: 0, getContext: () => context2d });
+  class FakeImage {
+    set src(value) { this._src = value; setTimeout(() => { if (/quebrada/.test(value)) { if (this.onerror) this.onerror(); } else { this.width = 100; this.height = 120; this.naturalWidth = 100; this.complete = true; if (this.onload) this.onload(); } }, 1); }
+    get src() { return this._src; }
+  }
+  const win = { PlacarModel3: { canvas: () => canvas(), fontHooks: { font: () => 'Arial', weight: () => '' } } };
+  const box = { window: win, document: { createElement: canvas }, Image: FakeImage, performance, requestAnimationFrame: fn => setTimeout(fn, 4), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON, Date };
+  vm.createContext(box);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/model3-lineup-scene.js', 'public/js/overlay-model3-lineup.js']) {
+    vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), box, { filename: file });
+  }
+  win.PlacarModel3Lineup.setTimeScale(0.01);
+  return win;
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+function snapshotFor(win, formation = '4-2-3-1', bench = 0, photo = '') {
+  const lineup = { ...team(formation), formation, coach: 'Técnico', coachPhoto: '', bench: Array.from({ length: bench }, (_, index) => ({ number: String(20 + index), name: `R${index + 1}` })) };
+  lineup.starters.forEach(player => { player.photo = photo; });
+  return win.Placar.model3LineupSnapshot({ teams: { home: { name: 'Casa', abbr: 'CAS', primary: '#ff1e1e' } }, lineups: { home: lineup } }, 'home', {});
+}
+async function watchParts(lineup, total) {
+  const seen = [];
+  for (let elapsed = 0; elapsed < total; elapsed += 4) {
+    const state = lineup.debug();
+    const key = state.active ? `${state.team}:${state.kind}` : 'fim';
+    if (seen[seen.length - 1] !== key) seen.push(key);
+    if (!state.active) break;
+    await wait(4);
+  }
+  return seen;
+}
+
+test('controlador automático: goleiro, linhas e quadro; termina chamando onEnd', async () => {
+  const win = loadLineupController();
+  let ended = 0;
+  win.PlacarModel3Lineup.start([snapshotFor(win)], 'sequence', true, () => { ended += 1; });
+  assert.deepEqual(await watchParts(win.PlacarModel3Lineup, 900), ['0:gk', '0:line', '0:board', 'fim']);
+  assert.equal(ended, 1);
+});
+
+test('controlador manual: para em cada parte e Avançar passa; no fim chama onEnd', async () => {
+  const win = loadLineupController();
+  const lineup = win.PlacarModel3Lineup;
+  let ended = 0;
+  lineup.start([snapshotFor(win, '4-3-3')], 'sequence', false, () => { ended += 1; });
+  const kinds = [];
+  for (let step = 0; step < 5; step += 1) {
+    await wait(150);
+    assert.equal(lineup.debug().paused, true, `parada ${step}`);
+    kinds.push(`${lineup.debug().kind}${lineup.debug().part}`);
+    lineup.advance();
+  }
+  await wait(150);
+  assert.deepEqual(kinds, ['gk0', 'line1', 'line2', 'line3', 'board4']);
+  assert.equal(lineup.debug().active, false);
+  assert.equal(ended, 1);
+});
+
+test('controlador: dois times em sequência e apresentação só do quadro', async () => {
+  const win = loadLineupController();
+  win.PlacarModel3Lineup.start([snapshotFor(win), snapshotFor(win, '4-4-2')], 'board', true, () => {});
+  assert.deepEqual(await watchParts(win.PlacarModel3Lineup, 600), ['0:board', '1:board', 'fim']);
+});
+
+test('controlador: Ocultar no meio de uma linha faz fade; no quadro toca a saída', async () => {
+  const win = loadLineupController();
+  const lineup = win.PlacarModel3Lineup;
+  let ended = 0;
+  lineup.start([snapshotFor(win)], 'sequence', false, () => { ended += 1; });
+  await wait(120);
+  lineup.advance();
+  await wait(120);
+  assert.equal(lineup.debug().kind, 'line');
+  lineup.stop();
+  assert.equal(lineup.debug().fading, true);
+  await wait(60);
+  assert.equal(ended, 1);
+  assert.equal(lineup.debug().active, false);
+  lineup.start([snapshotFor(win)], 'board', false, () => { ended += 1; });
+  await wait(120);
+  lineup.stop();
+  assert.equal(lineup.debug().fading, false);
+  assert.equal(lineup.debug().kind, 'board');
+  await wait(60);
+  assert.equal(ended, 2);
+});
+
+test('foto quebrada vira silhueta; sem foto também', async () => {
+  const win = loadLineupController();
+  const lineup = win.PlacarModel3Lineup;
+  const silhouette = lineup.imageFor('');
+  assert.ok(silhouette);
+  assert.equal(lineup.imageFor('https://exemplo/quebrada.png'), silhouette);
+  await wait(20);
+  assert.equal(lineup.imageFor('https://exemplo/quebrada.png'), silhouette);
+  lineup.imageFor('https://exemplo/boa.png');
+  await wait(20);
+  assert.notEqual(lineup.imageFor('https://exemplo/boa.png'), silhouette);
+});
+
+test('reservas com 25 nomes: duas páginas no quadro; Avançar troca a página antes de sair', async () => {
+  const win = loadLineupController();
+  const lineup = win.PlacarModel3Lineup;
+  lineup.start([snapshotFor(win, '4-2-3-1', 25)], 'board', false, () => {});
+  await wait(150);
+  assert.equal(lineup.debug().benchPage, 0);
+  lineup.advance();
+  await wait(30);
+  assert.equal(lineup.debug().benchPage, 1);
+  assert.equal(lineup.debug().active, true);
+  lineup.advance();
+  await wait(150);
+  assert.equal(lineup.debug().active, false);
+});
