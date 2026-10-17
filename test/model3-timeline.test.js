@@ -429,3 +429,9 @@ test('pivô gravado como quadro-chave é lido (painel da escalação)', () => {
   </scene>`);
   assert.deepEqual(plain(scene.layers[0].pivot), [-100.36, -268.01]);
 });
+
+test('conversor inclui as informações', () => {
+  const { projects } = require('../scripts/alight-para-timeline.js');
+  assert.equal(projects.informacoes, 'Informações - Pacote Gráfico Globo 2025.xml');
+  assert.equal(projects.informacoesPct, 'Informações (Porcentagem) - Pacote Gráfico Globo 2025.xml');
+});

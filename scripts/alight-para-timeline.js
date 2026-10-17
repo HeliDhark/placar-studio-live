@@ -147,7 +147,9 @@ const projects = {
   penaltis: 'Pênaltis (PNG) - Pacote Gráfico Globo 2025.xml',
   golJogadorCasa: 'GC de Gol (JC + CAS) - Pacote Gráfico Globo 2025.xml',
   golJogadorFora: 'GC de Gol (JG + FOR) - Pacote Gráfico Globo 2025.xml',
-  escalacao: 'Escalação - Pacote Gráfico Globo 2025.xml'
+  escalacao: 'Escalação - Pacote Gráfico Globo 2025.xml',
+  informacoes: 'Informações - Pacote Gráfico Globo 2025.xml',
+  informacoesPct: 'Informações (Porcentagem) - Pacote Gráfico Globo 2025.xml'
 };
 
 function main(packageDir) {
