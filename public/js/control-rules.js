@@ -17,6 +17,68 @@
     return PERIOD_ORDER[next];
   }
 
+  // Substituição: quem entra fica com a vaga (e a posição) de quem sai; quem sai vai para "Saíram".
+  // Cada leva fica em subLog (até 10) para o Desfazer. Par: { slot, benchIndex (-1 = elenco do Banco), player }.
+  const SUB_MAX_PAIRS = 5;
+  const SUB_MAX_LOG = 10;
+  const SUB_MAX_OFF = 24;
+  const subPlayer = value => ({ catalogPlayerId: String(value && value.catalogPlayerId || ''), number: String(value && value.number || ''), name: String(value && value.name || '').trim(), position: String(value && value.position || ''), photo: String(value && value.photo || '') });
+  const subIdentity = player => player.catalogPlayerId ? `id:${player.catalogPlayerId}` : `nn:${player.number}|${player.name}`;
+  const samePlayer = (a, b) => Boolean(a && b) && subIdentity(subPlayer(a)) === subIdentity(subPlayer(b));
+
+  function applySubstitutions(lineup, pairs) {
+    if (!lineup || !Array.isArray(pairs) || !pairs.length || pairs.length > SUB_MAX_PAIRS) return null;
+    const starters = (lineup.starters || []).map(subPlayer);
+    const bench = (lineup.bench || []).map(subPlayer);
+    const slots = new Set();
+    const benchUsed = new Set();
+    const entering = new Set();
+    for (const pair of pairs) {
+      const slot = Number(pair && pair.slot);
+      const benchIndex = Number(pair && pair.benchIndex);
+      const player = subPlayer(pair && pair.player);
+      if (!Number.isInteger(slot) || !starters[slot] || !starters[slot].name || slots.has(slot)) return null;
+      if (!Number.isInteger(benchIndex) || benchIndex < -1 || benchIndex >= bench.length || (benchIndex >= 0 && benchUsed.has(benchIndex))) return null;
+      if (!player.name || entering.has(subIdentity(player))) return null;
+      slots.add(slot);
+      if (benchIndex >= 0) benchUsed.add(benchIndex);
+      entering.add(subIdentity(player));
+    }
+    const record = pairs.map(pair => {
+      const slot = Number(pair.slot);
+      const out = starters[slot];
+      const incoming = { ...subPlayer(pair.player), position: out.position };
+      starters[slot] = incoming;
+      return { slot, benchIndex: Number(pair.benchIndex), out, in: incoming };
+    });
+    return {
+      ...lineup,
+      starters,
+      bench: bench.filter((player, index) => !benchUsed.has(index)),
+      subbedOff: [...(lineup.subbedOff || []).map(subPlayer), ...record.map(item => item.out)].slice(-SUB_MAX_OFF),
+      subLog: [...(lineup.subLog || []), { pairs: record }].slice(-SUB_MAX_LOG)
+    };
+  }
+
+  function undoSubstitutions(lineup) {
+    const log = lineup && lineup.subLog || [];
+    const last = log[log.length - 1];
+    if (!last || !Array.isArray(last.pairs)) return null;
+    const starters = (lineup.starters || []).map(subPlayer);
+    if (last.pairs.some(pair => !samePlayer(starters[pair.slot], pair.in))) return null;
+    const subbedOff = (lineup.subbedOff || []).map(subPlayer);
+    const bench = (lineup.bench || []).map(subPlayer);
+    last.pairs.forEach(pair => {
+      starters[pair.slot] = subPlayer(pair.out);
+      for (let index = subbedOff.length - 1; index >= 0; index -= 1) {
+        if (samePlayer(subbedOff[index], pair.out)) { subbedOff.splice(index, 1); break; }
+      }
+    });
+    last.pairs.filter(pair => pair.benchIndex >= 0).sort((a, b) => a.benchIndex - b.benchIndex)
+      .forEach(pair => bench.splice(pair.benchIndex, 0, { ...subPlayer(pair.in), position: '' }));
+    return { ...lineup, starters, bench, subbedOff, subLog: log.slice(0, -1) };
+  }
+
   // GC de cartão: vermelho e segundo amarelo somam 1 ao cartão vermelho do time (máx. 9); amarelo não mexe.
   function cardRedCards(team, type) {
     if (type !== 'red' && type !== 'secondYellow') return null;
@@ -95,7 +157,7 @@
   }
 
   window.PlacarRules = {
-    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, manualOverride, restoreAuto, syncBadge,
+    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, manualOverride, restoreAuto, syncBadge,
     mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, normalizeName
   };
 })();

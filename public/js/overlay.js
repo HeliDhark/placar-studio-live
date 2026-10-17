@@ -30,6 +30,7 @@
   let lastScorerId = null;
   let lastStatShowId = null;
   let lastCardShowId = null;
+  let lastSubShowId = null;
   // Nome no placar: a sigla sai por cima e o nome entra por baixo (e o contrário na volta).
   const NAME_OUT_MS = 240;
   const NAME_IN_MS = 420;
@@ -671,6 +672,13 @@
         lastCardShowId = cardShow.id;
         const cardSide = cardShow.side === 'away' ? 'away' : 'home';
         window.PlacarModel3.playCard(cardSide, { type: cardShow.type, number: cardShow.number, name: cardShow.name, photo: scorerPhoto(game, state.catalog, cardSide, cardShow) });
+      }
+      // Substituição: pedido novo põe um GC por par na fila (a primeira leitura só marca a referência).
+      const subShow = visual.subShow || {};
+      if (lastSubShowId === null) lastSubShowId = subShow.id || 0;
+      else if (subShow.id && subShow.id !== lastSubShowId && window.PlacarModel3) {
+        lastSubShowId = subShow.id;
+        window.PlacarModel3.playSubstitution(subShow.side === 'away' ? 'away' : 'home', subShow.pairs || []);
       }
       renderModel3(game, scoreboardModule, shown);
       const model3 = window.PlacarModel3;

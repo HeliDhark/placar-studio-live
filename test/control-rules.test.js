@@ -111,3 +111,74 @@ test('cartão: amarelo não mexe no vermelho do placar; vermelho e segundo amare
   assert.equal(rules.cardRedCards({}, 'secondYellow'), 1);
   assert.equal(rules.cardRedCards({ redCards: 9 }, 'secondYellow'), 9);
 });
+
+// Substituição: troca na escalação do jogo e desfazer.
+function subLineup() {
+  const starters = ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW']
+    .map((position, index) => ({ catalogPlayerId: '', number: String(index + 1), name: `Titular ${index + 1}`, position, photo: '' }));
+  const bench = [1, 2, 3].map(index => ({ catalogPlayerId: '', number: String(20 + index), name: `Reserva ${index}`, position: '', photo: '' }));
+  return { source: 'manual', formation: '4-3-3', starters, bench, subbedOff: [], subLog: [] };
+}
+
+test('substituição: dois pares trocam vaga, posição, reservas e saídas', () => {
+  const lineup = subLineup();
+  const pairs = [{ slot: 8, benchIndex: 0, player: lineup.bench[0] }, { slot: 2, benchIndex: 2, player: lineup.bench[2] }];
+  const next = plain(rules.applySubstitutions(lineup, pairs));
+  assert.equal(next.starters[8].name, 'Reserva 1');
+  assert.equal(next.starters[8].position, 'FW');
+  assert.equal(next.starters[2].name, 'Reserva 3');
+  assert.equal(next.starters[2].position, 'DF');
+  assert.deepEqual(next.bench.map(player => player.name), ['Reserva 2']);
+  assert.deepEqual(next.subbedOff.map(player => player.name), ['Titular 9', 'Titular 3']);
+  assert.equal(next.subLog.length, 1);
+  assert.equal(next.subLog[0].pairs.length, 2);
+  assert.equal(lineup.starters[8].name, 'Titular 9', 'não muda o original');
+});
+
+test('substituição: jogador do Banco entra sem mexer nos reservas', () => {
+  const lineup = subLineup();
+  const next = plain(rules.applySubstitutions(lineup, [{ slot: 10, benchIndex: -1, player: { catalogPlayerId: 'p8', number: '8', name: 'Gerson', photo: '' } }]));
+  assert.equal(next.starters[10].name, 'Gerson');
+  assert.equal(next.bench.length, 3);
+  const back = plain(rules.undoSubstitutions(next));
+  assert.equal(back.bench.length, 3);
+  assert.equal(back.starters[10].name, 'Titular 11');
+});
+
+test('substituição: pares inválidos não aplicam nada', () => {
+  const lineup = subLineup();
+  const reserve = lineup.bench[0];
+  assert.equal(rules.applySubstitutions(lineup, []), null);
+  assert.equal(rules.applySubstitutions(lineup, [{ slot: 1, benchIndex: 0, player: reserve }, { slot: 2, benchIndex: 0, player: reserve }]), null, 'entrada repetida');
+  assert.equal(rules.applySubstitutions(lineup, [{ slot: 1, benchIndex: 0, player: reserve }, { slot: 1, benchIndex: 1, player: lineup.bench[1] }]), null, 'saída repetida');
+  assert.equal(rules.applySubstitutions(lineup, [{ slot: 1, benchIndex: -1, player: { number: '8', name: 'Gerson' } }, { slot: 2, benchIndex: -1, player: { number: '8', name: 'Gerson' } }]), null, 'mesmo jogador do Banco');
+  assert.equal(rules.applySubstitutions(lineup, [1, 2, 3, 4, 5, 6].map(slot => ({ slot, benchIndex: -1, player: { number: String(slot), name: `Novo ${slot}` } }))), null, '6 pares');
+  const empty = subLineup();
+  empty.starters[4].name = '';
+  assert.equal(rules.applySubstitutions(empty, [{ slot: 4, benchIndex: 0, player: reserve }]), null, 'vaga sem titular');
+  assert.equal(rules.applySubstitutions(lineup, [{ slot: 1, benchIndex: 7, player: reserve }]), null, 'reserva inexistente');
+});
+
+test('substituição: desfazer volta exatamente ao que era', () => {
+  const lineup = subLineup();
+  const next = rules.applySubstitutions(lineup, [{ slot: 8, benchIndex: 0, player: lineup.bench[0] }, { slot: 2, benchIndex: 2, player: lineup.bench[2] }]);
+  const back = plain(rules.undoSubstitutions(next));
+  assert.deepEqual(back.starters, plain(lineup.starters));
+  assert.deepEqual(back.bench, plain(lineup.bench));
+  assert.deepEqual(back.subbedOff, []);
+  assert.deepEqual(back.subLog, []);
+  assert.equal(rules.undoSubstitutions(lineup), null, 'sem leva');
+  const changed = plain(next);
+  changed.starters[8] = { catalogPlayerId: '', number: '77', name: 'Outro', position: 'FW', photo: '' };
+  assert.equal(rules.undoSubstitutions(changed), null, 'escalação mudou por fora');
+});
+
+test('substituição: guarda só as 10 últimas levas', () => {
+  let lineup = subLineup();
+  for (let index = 0; index < 11; index += 1) {
+    lineup = rules.applySubstitutions(lineup, [{ slot: 5, benchIndex: -1, player: { catalogPlayerId: `x${index}`, number: String(40 + index), name: `Entra ${index}` } }]);
+  }
+  assert.equal(lineup.subLog.length, 10);
+  assert.equal(lineup.subLog[9].pairs[0].in.name, 'Entra 10');
+  assert.equal(lineup.subbedOff.length, 11);
+});

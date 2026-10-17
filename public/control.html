@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.32">
-  <link rel="stylesheet" href="css/live.css?v=1.0.32">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.32">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.32">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.32">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.33">
+  <link rel="stylesheet" href="css/live.css?v=1.0.33">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.33">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.33">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.33">
 </head>
 <body>
   <div class="app-shell">
@@ -92,6 +92,12 @@
               <button class="chip is-current" data-card-side="home">Casa</button><button class="chip" data-card-side="away">Visitante</button>
               <select id="cardPlayer" class="scorer-player" aria-label="Jogador que recebeu o cartão"></select>
               <button class="chip card-chip card-yellow" data-card-type="yellow">Amarelo</button><button class="chip card-chip card-red" data-card-type="red">Vermelho</button><button class="chip card-chip card-second" data-card-type="secondYellow">2º amarelo</button>
+            </div>
+            <div id="subRow" class="added-row scorer-row sub-row">
+              <b>Substituição</b>
+              <button class="chip is-current" data-sub-side="home">Casa</button><button class="chip" data-sub-side="away">Visitante</button>
+              <div id="subPairs" class="sub-pairs"></div>
+              <button id="subAddPair" class="chip">+ par</button><button id="subShow" class="chip">Mostrar</button><button id="subUndo" class="chip">Desfazer última</button>
             </div>
           </article>
 
@@ -437,14 +443,14 @@
     </main>
   </div>
   <div id="toast" class="toast"></div>
-  <script src="js/common.js?v=1.0.32"></script>
-  <script src="js/control-rules.js?v=1.0.32"></script>
-  <script src="js/catalog-apply.js?v=1.0.32"></script>
-  <script src="js/catalog.js?v=1.0.32"></script>
-  <script src="js/control-core.js?v=1.0.32"></script>
-  <script src="js/live.js?v=1.0.32"></script>
-  <script src="js/prepare.js?v=1.0.32"></script>
-  <script src="js/scenes.js?v=1.0.32"></script>
-  <script src="js/settings.js?v=1.0.32"></script>
+  <script src="js/common.js?v=1.0.33"></script>
+  <script src="js/control-rules.js?v=1.0.33"></script>
+  <script src="js/catalog-apply.js?v=1.0.33"></script>
+  <script src="js/catalog.js?v=1.0.33"></script>
+  <script src="js/control-core.js?v=1.0.33"></script>
+  <script src="js/live.js?v=1.0.33"></script>
+  <script src="js/prepare.js?v=1.0.33"></script>
+  <script src="js/scenes.js?v=1.0.33"></script>
+  <script src="js/settings.js?v=1.0.33"></script>
 </body>
 </html>

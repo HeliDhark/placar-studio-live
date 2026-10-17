@@ -307,6 +307,25 @@
     return { starters, bench, roster };
   }
 
+  // Substituição: sai = titulares com nome (slot = vaga); entra = reservas (benchIndex) + elenco do Banco (-1).
+  function substitutionOptions(game, catalog, side) {
+    const lineup = game && game.lineups && game.lineups[side] || {};
+    const options = scorerOptions(game, catalog, side);
+    const index = key => Number(key.split(':')[2]);
+    const out = options.starters.map(item => ({ key: item.key, slot: index(item.key), catalogPlayerId: item.catalogPlayerId, number: item.number, name: item.name }));
+    // Elenco do Banco sem quem já está na escalação com o mesmo nome (sem ligação ao Banco) e sem quem já saiu.
+    const listed = [...(lineup.starters || []), ...(lineup.bench || []), ...(lineup.subbedOff || [])];
+    const nameKey = value => String(value || '').trim().toLocaleLowerCase('pt-BR');
+    const names = new Set(listed.map(player => nameKey(player.name)).filter(Boolean));
+    const ids = new Set(listed.map(player => player.catalogPlayerId).filter(Boolean));
+    const incoming = [
+      ...options.bench.map(item => ({ key: item.key, benchIndex: index(item.key), catalogPlayerId: item.catalogPlayerId, number: item.number, name: item.name })),
+      ...options.roster.filter(item => !names.has(nameKey(item.name)) && !ids.has(item.catalogPlayerId))
+        .map(item => ({ key: item.key, benchIndex: -1, catalogPlayerId: item.catalogPlayerId, number: item.number, name: item.name }))
+    ];
+    return { out: lineup.starters ? out : [], in: incoming };
+  }
+
   function scorerPhoto(game, catalog, side, request) {
     const value = request || {};
     const lineup = game && game.lineups && game.lineups[side] || {};
@@ -437,6 +456,6 @@
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,
-    model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto
+    model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions
   };
 })();

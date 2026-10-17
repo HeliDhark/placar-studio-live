@@ -652,6 +652,43 @@
     };
   }
 
+  // GC de substituição (projeto "Substituição"): o texto sem rótulo (triângulo vermelho) é quem sai e aparece
+  // sozinho primeiro; o "3 LÉO ORTIZ Copy" (triângulo verde) é quem entra e fica sozinho no fim.
+  const SUB_NAME_WIDTH = 250;
+  const SUB_BAR_TOP_EXTRA = 4;
+  const SUB_IN_LABEL = '3 LÉO ORTIZ Copy';
+  function subBind(item) {
+    const team = snapshot[item.side] || {};
+    const sub = item.sub || item;
+    const label = (number, name) => [number, name].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR');
+    return {
+      text(layer, original) {
+        if (String(original || '').trim() !== '00 NOME') return original;
+        return layer.label === SUB_IN_LABEL ? label(sub.inNumber, sub.inName) : label(sub.outNumber, sub.outName);
+      },
+      image(layer) {
+        if (layer.label === 'Escudo') return (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '');
+        return null;
+      },
+      gradient(layer, from, to) {
+        if (String(from).toLowerCase() === '#ff11113b' && team.colors) return [hex(team.colors.dark), hex(team.colors.light)];
+        return [from, to];
+      },
+      fitWidth(layer, content, context) {
+        if (String(layer.text.content).trim() !== '00 NOME') return 0;
+        return SUB_NAME_WIDTH / (Math.abs(context.getTransform().a) || 1);
+      },
+      // A faixa do pacote começa 3 px abaixo da do cartão: sobe o topo para cobrir o placar fechado por baixo.
+      extentY(layer, context) {
+        if (layer.label !== 'Retângulo 1') return null;
+        const [, h] = layer.size || [100, 100];
+        return [-h - SUB_BAR_TOP_EXTRA / (Math.abs(context.getTransform().d) || 1), h];
+      },
+      font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
+      weight: (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold '
+    };
+  }
+
   // Placar fechado parado por baixo do cartão (último quadro do que está na tela).
   function drawClosedUnder() {
     const under = closedSteady();
@@ -685,9 +722,9 @@
     const stoppageRow = Boolean(playing && /^gol/.test(current.key) && extras.added);
     // Linha do relógio por baixo: as letras do GOOOOL passam por cima dela, como no pacote.
     if (stoppageRow) drawStoppageRow();
-    if (playing && playing.card) {
+    if (playing && (playing.card || playing.sub)) {
       drawClosedUnder();
-      drawScene(ctx, scene, ms, cardBind(playing.card));
+      drawScene(ctx, scene, ms, playing.card ? cardBind(playing.card) : subBind(playing.sub));
     } else drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow));
     drawStat();
   }
@@ -716,7 +753,7 @@
     if (!scene) return;
     const segments = options.segments || null;
     const length = segments ? segments.reduce((sum, [start, end]) => sum + end - start, 0) : null;
-    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, card: options.card, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
+    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, card: options.card, sub: options.sub, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
     playing = entry;
     clearTimeout(playTimer);
     playTimer = setTimeout(() => { if (playing === entry) finish(); }, entry.to - entry.from + 80);
@@ -802,6 +839,11 @@
   function startGoal() {
     const item = goalQueue.shift();
     const onEnd = () => { steady = closedSteady(); settle(); };
+    if (item.sub) {
+      if (!timelines.substituicao) { onEnd(); return; }
+      play('substituicao', { sub: item, onEnd });
+      return;
+    }
     if (item.card) {
       const key = cardProjects()[item.card.type];
       if (!timelines[key]) { onEnd(); return; }
@@ -820,6 +862,16 @@
   }
 
   // GC de cartão: mesma fila do gol e do autor; só com o placar exibido.
+  // GC de substituição: um item por par na mesma fila; só com o placar exibido.
+  function playSubstitution(side, pairs) {
+    if (!visible || !['home', 'away'].includes(side) || !Array.isArray(pairs) || !pairs.length) return;
+    pairs.slice(0, 5).forEach(pair => goalQueue.push({ side, sub: {
+      outNumber: String(pair && pair.outNumber || ''), outName: String(pair && pair.outName || ''),
+      inNumber: String(pair && pair.inNumber || ''), inName: String(pair && pair.inName || '')
+    } }));
+    settle();
+  }
+
   function playCard(side, card) {
     if (!visible || !['home', 'away'].includes(side) || !card) return;
     const type = ['yellow', 'red', 'secondYellow'].includes(card.type) ? card.type : 'yellow';
@@ -848,7 +900,7 @@
 
   function cancelGoals() {
     goalQueue.length = 0;
-    if (playing && (/^gol/.test(playing.key) || playing.card)) {
+    if (playing && (/^gol/.test(playing.key) || playing.card || playing.sub)) {
       playing = null;
       clearTimeout(playTimer);
       steady = closedSteady();
@@ -931,9 +983,10 @@
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
     playGoal, testGoal, cancelGoals, playScorer,
-    playCard,
+    playCard, playSubstitution,
     debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key,
-      card: playing && playing.card ? { side: playing.card.side, type: playing.card.card.type } : null, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
+      card: playing && playing.card ? { side: playing.card.side, type: playing.card.card.type } : null,
+      sub: playing && playing.sub ? { side: playing.sub.side, inName: playing.sub.sub.inName, outName: playing.sub.sub.outName } : null, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
       stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed } : null; })() }),
     showStat, hideStat, updateStat,
     setStatTimeScale(value) { statScale = Number(value) > 0 ? Number(value) : 1; },
@@ -943,6 +996,11 @@
       if (!ctx || !snapshot || !timelines[key]) return false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (options.sub) {
+        drawClosedUnder();
+        drawScene(ctx, timelines[key], ms, subBind({ side: options.sub.side, sub: options.sub }));
+        return true;
+      }
       if (options.card) {
         drawClosedUnder();
         drawScene(ctx, timelines[key], ms, cardBind({ side: options.card.side, card: options.card }));

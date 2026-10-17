@@ -2160,6 +2160,30 @@ test('pedido de cartão é normalizado', async () => {
   assert.equal(red.visual.cardShow.side, 'away');
 });
 
+test('substituição: servidor normaliza saídas, levas e pedido', async () => {
+  const state = await json('/api/state');
+  const player = { catalogPlayerId: '', number: '9', name: 'Pedro', position: 'FW', photo: '' };
+  const reserve = { catalogPlayerId: 'p27', number: '27', name: 'Bruno Henrique', position: '', photo: '' };
+  const items = state.games.items.map((item, index) => index === 0 ? { ...item, lineups: { ...item.lineups, home: { ...item.lineups.home, subbedOff: [player], subLog: [{ pairs: [{ slot: 8, benchIndex: -1, out: player, in: reserve }, { slot: 99, benchIndex: 0, out: player, in: reserve }] }] } } } : item);
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ games: { ...state.games, items } }) });
+  const home = saved.games.items[0].lineups.home;
+  assert.deepEqual(home.subbedOff.map(item => item.name), ['Pedro']);
+  assert.equal(home.subLog.length, 1);
+  assert.deepEqual(home.subLog[0].pairs.map(pair => [pair.slot, pair.benchIndex, pair.in.name]), [[8, -1, 'Bruno Henrique']]);
+  assert.deepEqual(saved.games.items[0].lineups.away.subbedOff, []);
+  const pairs = Array.from({ length: 6 }, (item, index) => ({ outNumber: '123456', outName: 'Sai ' + index, inNumber: String(index), inName: 'Entra ' + index }));
+  const shown = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { subShow: { id: 7, side: 'x', pairs } } }) });
+  assert.equal(shown.visual.subShow.id, 7);
+  assert.equal(shown.visual.subShow.side, 'home');
+  assert.equal(shown.visual.subShow.pairs.length, 5);
+  assert.deepEqual(shown.visual.subShow.pairs[0], { outNumber: '1234', outName: 'Sai 0', inNumber: '0', inName: 'Entra 0' });
+});
+
+test('painel tem a linha de substituição', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="subRow"/, /data-sub-side="away"/, /id="subPairs"/, /id="subAddPair"/, /id="subShow"/, /id="subUndo"/]) assert.match(control, pattern);
+});
+
 test('painel tem a linha de cartão', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);

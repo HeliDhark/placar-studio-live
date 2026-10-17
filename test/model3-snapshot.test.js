@@ -242,3 +242,21 @@ test('cartões: textos e projetos por tipo', () => {
   assert.deepEqual(plain(CARD_LABELS), { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' });
   assert.deepEqual(plain(CARD_PROJECTS), { yellow: 'cartaoAmarelo', red: 'cartaoVermelho', secondYellow: 'cartaoVermelho' });
 });
+
+test('substituição: sai = titulares; entra = reservas + elenco do Banco', () => {
+  const { game, catalog } = scorerFixture();
+  const options = plain(window.Placar.substitutionOptions(game, catalog, 'home'));
+  assert.deepEqual(options.out.map(item => [item.slot, item.number, item.name]), [[0, '10', 'Arrascaeta'], [1, '9', 'Pedro']]);
+  assert.deepEqual(options.in.map(item => [item.benchIndex, item.name]), [[0, plain(scorerOptions(game, catalog, 'home')).bench[0].name], [-1, 'Gerson'], [-1, 'Everton']]);
+  assert.equal(options.in[1].catalogPlayerId, 'p8');
+});
+
+test('substituição: elenco do Banco não repete quem está na escalação (mesmo nome) nem quem já saiu', () => {
+  const { game, catalog } = scorerFixture();
+  const lineup = game.lineups.home;
+  lineup.starters[1] = { ...lineup.starters[1], catalogPlayerId: '', name: 'GERSON' };
+  lineup.subbedOff = [{ catalogPlayerId: 'p11', number: '', name: 'Everton', position: '', photo: '' }];
+  const names = window.Placar.substitutionOptions(game, catalog, 'home').in.map(item => item.name);
+  assert.equal(names.includes('Gerson'), false);
+  assert.equal(names.includes('Everton'), false);
+});

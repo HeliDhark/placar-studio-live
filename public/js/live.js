@@ -214,6 +214,98 @@
     lock.textContent = reveal.locked ? 'Destravar nome' : 'Travar nome';
     renderScorerRow();
     renderCardRow();
+    renderSubRow();
+  }
+
+  // Substituição (Modelo 3): até 5 pares sai/entra; Mostrar troca na escalação do jogo e pede os GCs.
+  let subSide = 'home';
+  let subToken = '';
+  let subPairs = [{ out: '', in: '' }];
+  let subOut = new Map();
+  let subIn = new Map();
+  function subLabel(item) { return [item.number, item.name].filter(Boolean).join(' '); }
+  function renderSubRow() {
+    $$('[data-sub-side]').forEach(button => button.classList.toggle('is-current', button.dataset.subSide === subSide));
+    const box = $('#subPairs');
+    if (box.contains(document.activeElement)) return;
+    const options = window.Placar.substitutionOptions(game(), state().catalog, subSide);
+    const token = JSON.stringify([subSide, options, subPairs]);
+    if (token !== subToken) {
+      subToken = token;
+      subOut = new Map(options.out.map(item => [item.key, item]));
+      subIn = new Map(options.in.map(item => [item.key, item]));
+      box.textContent = '';
+      subPairs.forEach((pair, index) => {
+        const row = document.createElement('div');
+        row.className = 'sub-pair';
+        const out = document.createElement('select');
+        out.className = 'sub-out scorer-player';
+        out.setAttribute('aria-label', `Sai (par ${index + 1})`);
+        out.appendChild(new Option(options.out.length ? 'Quem sai' : 'Sem titulares', ''));
+        options.out.forEach(item => out.appendChild(new Option(subLabel(item), item.key)));
+        out.value = subOut.has(pair.out) ? pair.out : '';
+        const incoming = document.createElement('select');
+        incoming.className = 'sub-in scorer-player';
+        incoming.setAttribute('aria-label', `Entra (par ${index + 1})`);
+        incoming.appendChild(new Option(options.in.length ? 'Quem entra' : 'Sem reservas', ''));
+        [['Reservas', options.in.filter(item => item.benchIndex >= 0)], ['Elenco do Banco', options.in.filter(item => item.benchIndex < 0)]]
+          .filter(([, items]) => items.length).forEach(([label, items]) => {
+            const group = document.createElement('optgroup');
+            group.label = label;
+            items.forEach(item => group.appendChild(new Option(subLabel(item), item.key)));
+            incoming.appendChild(group);
+          });
+        incoming.value = subIn.has(pair.in) ? pair.in : '';
+        out.addEventListener('change', () => { subPairs[index].out = out.value; });
+        incoming.addEventListener('change', () => { subPairs[index].in = incoming.value; });
+        const remove = document.createElement('button');
+        remove.className = 'chip';
+        remove.textContent = '×';
+        remove.title = 'Tirar este par';
+        remove.disabled = subPairs.length === 1;
+        remove.addEventListener('click', () => { subPairs.splice(index, 1); renderSubRow(); });
+        const outMark = document.createElement('span');
+        outMark.className = 'sub-mark out';
+        outMark.textContent = '▼ Sai';
+        const inMark = document.createElement('span');
+        inMark.className = 'sub-mark in';
+        inMark.textContent = '▲ Entra';
+        row.append(outMark, out, inMark, incoming, remove);
+        box.appendChild(row);
+      });
+    }
+    $('#subAddPair').disabled = subPairs.length >= 5;
+    $('#subUndo').disabled = !((game().lineups || {})[subSide] || {}).subLog || !game().lineups[subSide].subLog.length;
+  }
+
+  function showSubstitution() {
+    const lineup = (game().lineups || {})[subSide];
+    const chosen = subPairs.map(pair => ({ out: subOut.get(pair.out), in: subIn.get(pair.in) }));
+    if (!lineup || chosen.some(pair => !pair.out || !pair.in)) return control.toast('Confira os pares: jogador repetido ou vazio.', true);
+    const pairs = chosen.map(pair => ({
+      slot: pair.out.slot,
+      benchIndex: pair.in.benchIndex,
+      player: pair.in.benchIndex >= 0 ? lineup.bench[pair.in.benchIndex]
+        : { catalogPlayerId: pair.in.catalogPlayerId, number: pair.in.number, name: pair.in.name, photo: window.Placar.scorerPhoto(game(), state().catalog, subSide, { catalogPlayerId: pair.in.catalogPlayerId }) }
+    }));
+    const next = rules.applySubstitutions(lineup, pairs);
+    if (!next) return control.toast('Confira os pares: jogador repetido ou vazio.', true);
+    control.queuePatch({
+      lineups: { [subSide]: { starters: next.starters, bench: next.bench, subbedOff: next.subbedOff, subLog: next.subLog } },
+      visual: { subShow: { id: Date.now(), side: subSide, pairs: chosen.map(pair => ({ outNumber: pair.out.number, outName: pair.out.name, inNumber: pair.in.number, inName: pair.in.name })) } }
+    });
+    control.toast(chosen.map(pair => `${subLabel(pair.in)} no lugar de ${subLabel(pair.out)}`).join(' · ') + '.');
+    subPairs = [{ out: '', in: '' }];
+    subToken = '';
+  }
+
+  function undoSubstitution() {
+    const lineup = (game().lineups || {})[subSide];
+    const back = lineup && rules.undoSubstitutions(lineup);
+    if (!back) return control.toast('Nada para desfazer (ou a escalação mudou).', true);
+    control.queuePatch({ lineups: { [subSide]: { starters: back.starters, bench: back.bench, subbedOff: back.subbedOff, subLog: back.subLog } } });
+    control.toast('Última substituição desfeita.');
+    subToken = '';
   }
 
   // Cartão (Modelo 3): lado e jogador como no Autor do gol; vermelho e 2º amarelo somam o cartão vermelho do placar.
@@ -500,6 +592,15 @@
       control.queuePatch({ visual: { nameReveal: { ...current, sides, locked: !current.locked } } });
     });
     $('#hideScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: false } }));
+    $$('[data-sub-side]').forEach(button => button.addEventListener('click', () => {
+      subSide = button.dataset.subSide === 'away' ? 'away' : 'home';
+      subPairs = [{ out: '', in: '' }];
+      subToken = '';
+      renderSubRow();
+    }));
+    $('#subAddPair').addEventListener('click', () => { if (subPairs.length < 5) subPairs.push({ out: '', in: '' }); renderSubRow(); });
+    $('#subShow').addEventListener('click', showSubstitution);
+    $('#subUndo').addEventListener('click', undoSubstitution);
     $$('[data-card-side]').forEach(button => button.addEventListener('click', () => {
       cardSide = button.dataset.cardSide === 'away' ? 'away' : 'home';
       cardToken = '';

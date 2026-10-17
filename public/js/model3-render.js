@@ -87,6 +87,11 @@
     const [w, h] = layer.size || [100, 100];
     ctx.beginPath();
     if (layer.shape === 'circle') return ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
+    // Triângulo do pacote: polígono pelos pontos gravados (coordenadas locais da forma).
+    if (layer.shape === 'polygon' && Array.isArray(layer.points)) {
+      layer.points.forEach(([x, y], index) => (index ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      return ctx.closePath();
+    }
     // A ligação pode pedir outra extensão horizontal (x local da esquerda e da direita).
     const [left, right] = (bind.extent && bind.extent(layer, ctx)) || [-w, w];
     const [top, bottom] = (bind.extentY && bind.extentY(layer, ctx)) || [-h, h];
@@ -131,7 +136,7 @@
     ctx.fill();
     // Pintura marcada "seal" (faixinha em pedaços): alarga meio pixel de tela só para os lados, fechando a emenda
     // entre retângulos vizinhos sem engrossar para baixo (senão a borda escapa por baixo da faixa do gol).
-    if (ctx.fillStyle && ctx.fillStyle.seal && layer.shape !== 'circle') {
+    if (ctx.fillStyle && ctx.fillStyle.seal && !['circle', 'polygon'].includes(layer.shape)) {
       const [w, h] = layer.size || [100, 100];
       const [left, right] = (bind.extent && bind.extent(layer, ctx)) || [-w, w];
       const [top, bottom] = (bind.extentY && bind.extentY(layer, ctx)) || [-h, h];

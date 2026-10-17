@@ -82,9 +82,13 @@ function parseLayer(node) {
     size: sizeNode ? numbers(sizeNode.attrs.value) : [100, 100],
     fill, tracks
   };
-  // Forma (retângulo ou círculo) e contorno ("path-stroke": cor e espessura).
+  // Forma (retângulo, círculo ou triângulo pelos pontos p1..p3) e contorno ("path-stroke": cor e espessura).
   if (kind === 'shape') {
-    layer.shape = node.attrs.s === '.circle' ? 'circle' : 'rect';
+    layer.shape = node.attrs.s === '.circle' ? 'circle' : node.attrs.s === '.triangle' ? 'polygon' : 'rect';
+    if (layer.shape === 'polygon') {
+      layer.points = ['p1', 'p2', 'p3'].map(name => node.children.find(item => item.tag === 'property' && item.attrs.name === name))
+        .filter(Boolean).map(item => numbers(item.attrs.value));
+    }
     const stroke = child(node, 'path-stroke');
     if (stroke && stroke.attrs.enabled !== 'false') {
       layer.stroke = {
@@ -151,7 +155,8 @@ const projects = {
   informacoes: 'Informações - Pacote Gráfico Globo 2025.xml',
   informacoesPct: 'Informações (Porcentagem) - Pacote Gráfico Globo 2025.xml',
   cartaoAmarelo: 'Cartão Amarelo - Pacote Gráfico Globo 2025.xml',
-  cartaoVermelho: 'Cartão Vermelho - Pacote Gráfico Globo 2025.xml'
+  cartaoVermelho: 'Cartão Vermelho - Pacote Gráfico Globo 2025.xml',
+  substituicao: 'Substituição - Pacote Gráfico Globo 2025.xml'
 };
 
 function main(packageDir) {

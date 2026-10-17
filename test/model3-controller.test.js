@@ -18,7 +18,7 @@ function loadController() {
       placar: scene(5), entrando: scene(15), fechando: scene(10), aberto: scene(10020),
       golCasa: scene(200), golFora: scene(200), golJogadorCasa: scene(5000), golJogadorFora: scene(5000),
       rcEntrando: scene(30), rcSaindo: scene(30), acrescimoEntrando: scene(30), acrescimoSaindo: scene(30),
-      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30), penaltis: scene(30), informacoes: scene(9000), informacoesPct: scene(9000), cartaoAmarelo: scene(300), cartaoVermelho: scene(300)
+      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30), penaltis: scene(30), informacoes: scene(9000), informacoesPct: scene(9000), cartaoAmarelo: scene(300), cartaoVermelho: scene(300), substituicao: scene(300)
     }
   };
   const document = {
@@ -469,4 +469,64 @@ test('GC de cartão sem foto não mostra nada no lugar da foto (nem silhueta)', 
   model3.render({ home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '1T', clock: '10:00', added: 0, stoppage: { active: false, elapsed: '00:00' }, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, {});
   model3.drawAt('cartaoAmarelo', 3000, null, null, null, { card: { side: 'home', type: 'yellow', number: '9', name: 'Pedro', photo: '' } });
   assert.equal(drawn.includes(silhouette), false);
+});
+
+// GC de substituição.
+const subPairs = [
+  { outNumber: '9', outName: 'Pedro', inNumber: '27', inName: 'Bruno Henrique' },
+  { outNumber: '8', outName: 'Gerson', inNumber: '', inName: 'Allan' }
+];
+
+test('substituição: um GC por par, depois do gol', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  model3.playGoal('home', 0, 1);
+  model3.playSubstitution('home', subPairs);
+  assert.equal(model3.debug().playing, 'golCasa');
+  await wait(260);
+  assert.equal(model3.debug().playing, 'substituicao');
+  assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().sub)), { side: 'home', inName: 'Bruno Henrique', outName: 'Pedro' });
+  await wait(320);
+  assert.equal(model3.debug().playing, 'substituicao');
+  assert.equal(model3.debug().sub.inName, 'Allan');
+  await wait(360);
+  assert.equal(model3.debug().playing, null);
+  assert.equal(model3.debug().sub, null);
+});
+
+test('substituição com o placar retirado não toca', () => {
+  const model3 = loadController();
+  model3.playSubstitution('home', subPairs);
+  model3.playSubstitution('away', []);
+  assert.equal(model3.debug().playing, null);
+  assert.equal(model3.debug().goals, 0);
+});
+
+test('textos do GC de substituição (linhas do tempo reais)', () => {
+  const texts = [];
+  const context2d = new Proxy({}, { get: (target, name) => name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+    : name === 'measureText' ? () => ({ width: 10, actualBoundingBoxAscent: 7 })
+      : name === 'createLinearGradient' ? () => ({ addColorStop() {} })
+        : name === 'fillText' ? text => texts.push(String(text)) : () => {}, set: () => true });
+  const window = {};
+  const sandbox = { window, document: { createElement: () => ({ width: 0, height: 0, getContext: () => context2d }), fonts: { add() {} } }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/overlay-model3.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  const model3 = window.PlacarModel3;
+  model3.mount({ appendChild() {}, style: {}, hidden: true });
+  const team = { abbr: 'CAS', name: 'CASA', crest: '', score: 1, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' }, strip: ['#ff0000', '#000000'] };
+  model3.render({ home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '1T', clock: '10:00', added: 0, stoppage: { active: false, elapsed: '00:00' }, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, {});
+  model3.drawAt('substituicao', 4000, null, null, null, { sub: { side: 'home', outNumber: '9', outName: 'Pedro', inNumber: '', inName: 'Bruno Henrique' } });
+  assert.ok(texts.includes('9 PEDRO'), texts.join('|'));
+  assert.ok(texts.includes('BRUNO HENRIQUE'));
+  assert.equal(texts.includes('00 NOME'), false);
+});
+
+test('substituição: triângulos do pacote viram polígonos', () => {
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(projectRoot, 'public/js/model3-timelines.js'), 'utf8'), { window });
+  const triangles = window.PlacarModel3Timelines.substituicao.layers.filter(layer => /Triângulo/.test(layer.label));
+  assert.equal(triangles.length, 2);
+  triangles.forEach(layer => { assert.equal(layer.shape, 'polygon'); assert.equal(layer.points.length, 3); });
 });
