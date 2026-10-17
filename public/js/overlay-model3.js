@@ -149,7 +149,35 @@
   const isClockFont = layer => /variable/i.test(layer.text && layer.text.font || '');
 
   // Liga os dados do jogo às camadas pelo conteúdo original de cada uma (iguais em todos os projetos).
-  function makeBind(key, goal, scorer, entrance = null) {
+  // Gol com acréscimo na tela: as peças do relógio do projeto do gol (caixas, TEMPO e 1T) dão lugar à linha do
+  // relógio do placar com acréscimo (relógio + "+N | tempo corrido"), igual a antes do gol — nada se desloca.
+  const goalClockLayers = new Map();
+  Object.entries(timelines).filter(([key]) => /^gol/.test(key)).forEach(([key, scene]) => {
+    const found = new Set();
+    const walk = layers => layers.forEach(layer => {
+      if (layer.scene) walk(layer.scene.layers);
+      if (!layers.some(item => item.kind === 'text' && String(item.text.content).trim() === 'TEMPO')) return;
+      const isText = layer.kind === 'text' && ['TEMPO', '1T'].includes(String(layer.text.content).trim());
+      const isBox = layer.kind === 'shape' && ['#ff161616', '#ff4c4c4c'].includes(String(layer.fill && layer.fill.color).toLowerCase());
+      if (isText || isBox) found.add(layer);
+    });
+    walk(scene.layers);
+    goalClockLayers.set(key, found);
+  });
+  const stoppageRows = {};
+  function stoppageRowScene() {
+    const key = extras.rc ? 'acrescimoRcEntrando' : 'acrescimo';
+    const scene = timelines[key];
+    if (!scene) return null;
+    if (!stoppageRows[key]) stoppageRows[key] = { ...scene, layers: scene.layers.filter(layer => /^Grupo [12]$/.test(layer.label)) };
+    return { key, scene: stoppageRows[key], ms: scene.duration - LAST_FRAME };
+  }
+  function drawStoppageRow() {
+    const row = stoppageRowScene();
+    if (row) drawScene(ctx, row.scene, row.ms, makeBind(row.key));
+  }
+
+  function makeBind(key, goal, scorer, entrance = null, stoppageRow = false) {
     const data = snapshot;
     const penaltyBoxRight = {};
     // Progresso (0–1, com a curva do pacote) de um trecho da entrada dos pênaltis.
@@ -260,6 +288,7 @@
         return own;
       },
       hidden(layer) {
+        if (stoppageRow && goalClockLayers.has(key) && goalClockLayers.get(key).has(layer)) return true;
         const marker = key === 'penaltis' && penaltyMarkers.get(layer);
         if (marker) return !penaltyVisible(marker, data) || (entrance != null && entrance < 530);
         if (key === 'penaltis' && entrance != null && layer.text) {
@@ -565,7 +594,10 @@
       : playing.segments ? segmentTime(playing.segments, elapsed)
         : Math.min(playing.to, playing.from + elapsed);
     const entrance = current.entrance ? (current.reverse ? PENALTY_IN_MS - ms : ms) : null;
-    drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance));
+    const stoppageRow = Boolean(playing && /^gol/.test(current.key) && extras.added);
+    // Linha do relógio por baixo: as letras do GOOOOL passam por cima dela, como no pacote.
+    if (stoppageRow) drawStoppageRow();
+    drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow));
     drawStat();
   }
 
@@ -800,11 +832,13 @@
     setStatTimeScale(value) { statScale = Number(value) > 0 ? Number(value) : 1; },
     suspend(on) { suspended = Boolean(on); applyPlacement(); if (!suspended) draw(); },
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
-    drawAt(key, ms, goal, scorer, entrance = null) {
+    drawAt(key, ms, goal, scorer, entrance = null, options = {}) {
       if (!ctx || !snapshot || !timelines[key]) return false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance));
+      const stoppageRow = Boolean(options.stoppage && /^gol/.test(key));
+      if (stoppageRow) drawStoppageRow();
+      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance, stoppageRow));
       return true;
     },
     canvas: () => canvas,

@@ -337,3 +337,28 @@ test('faixa: personalizada apagada no ar sai', async () => {
   model3.updateStat(null);
   assert.equal(statPhase(model3), 'out');
 });
+
+test('gol com acréscimo na tela: a linha do relógio com a caixa continua (sem relógio duplicado)', () => {
+  const texts = [];
+  const context2d = new Proxy({}, { get: (target, name) => name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+    : name === 'measureText' ? () => ({ width: 10, actualBoundingBoxAscent: 7 })
+      : name === 'createLinearGradient' ? () => ({ addColorStop() {} })
+        : name === 'fillText' ? text => texts.push(String(text)) : () => {}, set: () => true });
+  const window = {};
+  const sandbox = { window, document: { createElement: () => ({ width: 0, height: 0, getContext: () => context2d }), fonts: { add() {} } }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/overlay-model3.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  const model3 = window.PlacarModel3;
+  model3.mount({ appendChild() {}, style: {}, hidden: true });
+  const team = { abbr: 'CAS', name: 'CASA', crest: '', score: 1, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' }, strip: ['#ff0000', '#000000'] };
+  model3.render({ home: { ...team }, away: { ...team, abbr: 'FOR' }, period: '2T', clock: '45:00', added: 3, stoppage: { active: true, elapsed: '00:43' }, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } }, {});
+  const goal = { side: 'home', before: 0, after: 1 };
+  model3.drawAt('golCasa', 2000, goal);
+  assert.equal(texts.includes('+3'), false);
+  assert.equal(texts.filter(text => text === '45:00').length, 1);
+  texts.length = 0;
+  model3.drawAt('golCasa', 2000, goal, undefined, null, { stoppage: true });
+  assert.ok(texts.includes('+3'), texts.join('|'));
+  assert.ok(texts.includes('00:43'));
+  assert.equal(texts.filter(text => text === '45:00').length, 1);
+});
