@@ -1,6 +1,6 @@
 {
   "name": "placar-studio-live",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "private": true,
   "description": "Placar de futebol para OBS com controle manual e alimentadores Flashscore locais ou remotos",
   "main": "server.js",

@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.31
+PLACAR STUDIO LIVE 1.0.32
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -199,6 +199,13 @@ cores dos times.
   (padrão 7 s) ou, com Fixa ligada, até Retirar. Na posse, um lado completa
   100. Num gol a faixa sai e, se fixa, volta depois.
 - Acréscimo livre: digite os minutos no campo do acréscimo (0 a 99).
+- Cartões: no Ao vivo, na linha Cartão, escolha Casa ou Visitante, o jogador
+  (escalação e elenco do Banco) e Amarelo, Vermelho ou 2º amarelo. O GC do
+  pacote passa por cima do placar com escudo (ou sigla), número, nome e foto
+  (sem foto, não mostra nada no lugar); o relógio continua visível. Vermelho e
+  2º amarelo também somam 1 ao cartão vermelho do time. Com o placar retirado,
+  aberto ou na escalação, o GC não toca (o cartão vermelho é somado assim
+  mesmo). Cartão pedido durante um gol toca depois dele.
 
 
 ALIMENTAÇÃO PELO FLASHSCORE (OPCIONAL)
