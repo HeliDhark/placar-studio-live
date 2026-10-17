@@ -2195,6 +2195,11 @@ test('VAR: servidor normaliza o pedido', async () => {
   assert.equal(check.visual.varShow.cardType, 'secondYellow');
 });
 
+test('overlay: placar antigo (HTML) começa escondido — não pisca ao abrir a saída', async () => {
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.match(overlay, /id="scoreStage" class="score-stage is-hidden"/);
+});
+
 test('painel tem a linha de cartão', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);

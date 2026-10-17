@@ -168,6 +168,22 @@
     walk(scene.layers);
     goalClockLayers.set(key, found);
   });
+  // Rótulo do período (1T, INT, PRÉ…): a caixa cinza do pacote cabe "1T"; com 3 letras ela cresce para a esquerda
+  // com a mesma folga e o texto fica no meio: cresce o que o rótulo tem a mais que "1T". Largura de cada rótulo nas
+  // unidades do próprio texto (medida quando ele é desenhado) — a caixa pulsa nas animações do pacote, o texto não.
+  const periodBoxes = new Map();
+  Object.values(timelines).forEach(scene => {
+    const walk = layers => {
+      const text = layers.find(item => item.kind === 'text' && String(item.text.content).trim() === '1T');
+      layers.forEach(layer => {
+        if (layer.scene) walk(layer.scene.layers);
+        if (text && layer.kind === 'shape' && String(layer.fill && layer.fill.color).toLowerCase() === '#ff4c4c4c') periodBoxes.set(layer, text);
+      });
+    };
+    walk(scene.layers);
+  });
+  const periodWidths = new Map();
+  let periodTextScale = 0;
   const stoppageRows = {};
   function stoppageRowScene() {
     const key = extras.rc ? 'acrescimoRcEntrando' : 'acrescimo';
@@ -194,6 +210,22 @@
     const sideByAlign = layer => layer.text.align === 'left' ? 'away' : 'home';
     // Onde ficaram, neste quadro, o bloco e o número de cada lado (em pixels da tela).
     const boxes = { home: { block: null, score: null }, away: { block: null, score: null } };
+    let periodGrow = 0;
+    let periodMeasured = false;
+    const textFamily = layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text;
+    const textWeight = (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold ';
+    // Largura de um rótulo (unidades do texto): a medida guardada ou, pela proporção, a partir de outro já medido.
+    const periodWidth = (label, textLayer, context) => {
+      if (periodWidths.has(label)) return periodWidths.get(label);
+      const known = [...periodWidths.entries()][0];
+      if (!known) return null;
+      const family = textFamily(textLayer);
+      const saved = context.font;
+      context.font = `${textWeight(textLayer, family)}100px ${family}`;
+      const ratio = context.measureText(label).width / (context.measureText(known[0]).width || 1);
+      context.font = saved;
+      return known[1] * ratio;
+    };
     const GAP = 10;
     // Sigla a 70 px do meio do placar dos dois lados (no pacote: 70 na casa e 73 no visitante).
     const ABBR_INSET = 70;
@@ -317,6 +349,17 @@
       },
       // Alternadas: a caixa escura de cada linha vira um quadrado em volta da única marca (como na transmissão).
       extent(layer, context) {
+        if (key !== 'penaltis' && periodBoxes.has(layer)) {
+          const textLayer = periodBoxes.get(layer);
+          const a = Math.abs(context.getTransform().a) || 1;
+          const w = (layer.size || [100])[0];
+          const label = periodWidth(String(data.period || ''), textLayer, context);
+          const design = periodWidth('1T', textLayer, context);
+          if (label == null || design == null || !periodTextScale) return null;
+          periodMeasured = true;
+          periodGrow = Math.max(0, (label - design) * periodTextScale);
+          return periodGrow ? [-w - periodGrow / a, w] : null;
+        }
         if (key !== 'penaltis') return null;
         const m = context.getTransform();
         const a = m.a || 1;
@@ -400,6 +443,8 @@
       },
       shiftX(layer, content, context, width) {
         const original = String(layer.text.content || '').trim();
+        // Rótulo do período: no meio da caixa que cresceu para a esquerda.
+        if (original === '1T') return periodGrow ? -periodGrow / 2 / (Math.abs(context.getTransform().a) || 1) : 0;
         if (key === 'penaltis') {
           if (entrance == null || (original !== 'CAS' && original !== 'FOR')) return 0;
           const right = penaltyBoxRight[context.getTransform().f < 138 ? 'home' : 'away'];
@@ -434,8 +479,15 @@
         if (score) target = Math.max(target, score.right + GAP);
         return (target - current) / scale;
       },
-      drawn(layer, content, context, x) {
+      drawn(layer, content, context, x, width) {
         const original = String(layer.text.content || '').trim();
+        if (original === '1T' && content) {
+          const fresh = !periodWidths.has(String(content)) || !periodTextScale;
+          periodWidths.set(String(content), width);
+          periodTextScale = Math.abs(context.getTransform().a) || 1;
+          // Primeiro rótulo medido nesta página: a caixa deste quadro ainda não sabia a largura — redesenha já.
+          if (fresh && !periodMeasured && active) setTimeout(draw, 0);
+        }
         if (key === 'penaltis' || layer.text.align === 'center' || !/^\d+$/.test(original)) return;
         const ink = context.measureText(content);
         const side = sideByAlign(layer);
@@ -654,9 +706,29 @@
 
   // GC de substituição (projeto "Substituição"): o texto sem rótulo (triângulo vermelho) é quem sai e aparece
   // sozinho primeiro; o "3 LÉO ORTIZ Copy" (triângulo verde) é quem entra e fica sozinho no fim.
+  // Correção do pacote: no "Placar (Aberto)" os pedaços da faixinha da casa (Grupo 2) terminam em 1,2 s, enquanto os do
+  // visitante (Grupo 1) duram o projeto todo — a faixinha da casa sumia com o placar aberto.
+  (() => {
+    const scene = timelines.aberto;
+    const home = scene && scene.layers.find(layer => layer.label === 'Grupo 2' && layer.scene);
+    const away = scene && scene.layers.find(layer => layer.label === 'Grupo 1' && layer.scene);
+    const end = away && away.scene.layers.length ? Math.max(...away.scene.layers.map(layer => layer.end)) : 0;
+    if (home && end) home.scene.layers.forEach(layer => { layer.end = Math.max(layer.end, end); });
+  })();
+
   const SUB_NAME_WIDTH = 250;
-  const SUB_BAR_TOP_EXTRA = 4;
   const SUB_IN_LABEL = '3 LÉO ORTIZ Copy';
+  // No pacote a faixa da substituição fica 3,3 px abaixo da do cartão (e do placar) e o escudo 5 px: o GC inteiro sobe
+  // para a altura do cartão, com o escudo centrado na faixa (medido das próprias linhas do tempo).
+  const restY = (key, label) => {
+    const layer = ((timelines[key] || {}).layers || []).find(item => item.label === label);
+    const keys = layer && layer.tracks.location;
+    return keys && keys.length ? keys[Math.min(1, keys.length - 1)].v[1] : 0;
+  };
+  const subAlign = {
+    body: restY('cartaoAmarelo', 'Retângulo 1') - restY('substituicao', 'Retângulo 1'),
+    crest: restY('cartaoAmarelo', 'Escudo') - restY('substituicao', 'Escudo')
+  };
   function subBind(item) {
     const team = snapshot[item.side] || {};
     const sub = item.sub || item;
@@ -678,12 +750,7 @@
         if (String(layer.text.content).trim() !== '00 NOME') return 0;
         return SUB_NAME_WIDTH / (Math.abs(context.getTransform().a) || 1);
       },
-      // A faixa do pacote começa 3 px abaixo da do cartão: sobe o topo para cobrir o placar fechado por baixo.
-      extentY(layer, context) {
-        if (layer.label !== 'Retângulo 1') return null;
-        const [, h] = layer.size || [100, 100];
-        return [-h - SUB_BAR_TOP_EXTRA / (Math.abs(context.getTransform().d) || 1), h];
-      },
+      offset: layer => [0, layer.label === 'Escudo' ? subAlign.crest : subAlign.body],
       font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
       weight: (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold '
     };
@@ -983,7 +1050,7 @@
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
     playGoal, testGoal, cancelGoals, playScorer,
-    playCard, playSubstitution,
+    playCard, playSubstitution, subAlign,
     debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key,
       card: playing && playing.card ? { side: playing.card.side, type: playing.card.card.type } : null,
       sub: playing && playing.sub ? { side: playing.sub.side, inName: playing.sub.sub.inName, outName: playing.sub.sub.outName } : null, goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,

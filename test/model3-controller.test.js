@@ -530,3 +530,62 @@ test('substituição: triângulos do pacote viram polígonos', () => {
   assert.equal(triangles.length, 2);
   triangles.forEach(layer => { assert.equal(layer.shape, 'polygon'); assert.equal(layer.points.length, 3); });
 });
+
+test('substituição: GC na altura do cartão, escudo centrado na faixa', () => {
+  const window = {};
+  const sandbox = { window, document: { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => ({}) }) }), fonts: { add() {} } }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/overlay-model3.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  const align = window.PlacarModel3.subAlign;
+  assert.ok(Math.abs(align.body - -3.3) < 0.1, String(align.body));
+  assert.ok(Math.abs(align.crest - -5) < 0.1, String(align.crest));
+});
+
+test('placar aberto: faixinha da casa dura o projeto inteiro (no pacote ela some em 1,2 s)', () => {
+  const window = {};
+  const sandbox = { window, document: { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => ({}) }) }), fonts: { add() {} } }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/overlay-model3.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  const aberto = window.PlacarModel3Timelines.aberto;
+  const home = aberto.layers.find(layer => layer.label === 'Grupo 2');
+  const away = aberto.layers.find(layer => layer.label === 'Grupo 1');
+  home.scene.layers.forEach(layer => assert.equal(layer.end, away.scene.layers[0].end, layer.label));
+});
+
+test('rótulo do período: caixa cresce para a esquerda com 3 letras (INT, PRÉ, PEN, FIM) e o texto fica no meio', () => {
+  const boxes = [];
+  const texts = [];
+  let lastRect = null;
+  const context2d = new Proxy({}, { get: (target, name) => name in target ? target[name]
+    : name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+      : name === 'measureText' ? text => ({ width: String(text).length * 10, actualBoundingBoxAscent: 7 })
+        : name === 'createLinearGradient' ? () => ({ addColorStop() {} })
+          : name === 'rect' ? (x, y, w, h) => { lastRect = [x, w]; }
+            : name === 'fill' ? () => { if (target.fillStyle === 'rgba(60,60,60,0.698)' && lastRect) boxes.push(lastRect); }
+              : name === 'fillText' ? (text, x) => texts.push([String(text), x]) : () => {},
+  set: (target, name, value) => { target[name] = value; return true; } });
+  const window = {};
+  const sandbox = { window, document: { createElement: () => ({ width: 0, height: 0, getContext: () => context2d }), fonts: { add() {} } }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 1), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON };
+  vm.createContext(sandbox);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/overlay-model3.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), sandbox, { filename: file });
+  const model3 = window.PlacarModel3;
+  model3.mount({ appendChild() {}, style: {}, hidden: true });
+  const team = { abbr: 'CAS', name: 'CASA', crest: '', score: 1, redCards: 0, colors: { light: '#ffffff', dark: '#000000', strip: '#888888', shine: '#999999' }, strip: ['#ff0000', '#000000'] };
+  const snapshot = period => ({ home: { ...team }, away: { ...team, abbr: 'FOR' }, period, clock: '10:00', added: 0, stoppage: { active: false, elapsed: '00:00' }, competition: '', penalties: { home: [], away: [], homeTotal: 0, awayTotal: 0 } });
+  const end = window.PlacarModel3Timelines.placar.duration - 34;
+  const frame = period => {
+    model3.render(snapshot(period), {});
+    boxes.length = 0;
+    texts.length = 0;
+    model3.drawAt('placar', end);
+    return { box: boxes[0], text: texts.find(([text]) => text === period) };
+  };
+  frame('1T');
+  const short = frame('1T');
+  const long = frame('INT');
+  assert.ok(short.box && long.box, 'caixa do período desenhada');
+  // 10 px a mais de texto: a caixa cresce 10 para a esquerda (borda direita parada) e o texto anda 5.
+  assert.ok(Math.abs((long.box[1] - short.box[1]) - 10) < 0.01, JSON.stringify([short.box, long.box]));
+  assert.ok(Math.abs((long.box[0] + long.box[1]) - (short.box[0] + short.box[1])) < 0.01);
+  assert.ok(Math.abs((long.text[1] - short.text[1]) - -5) < 0.01, JSON.stringify([short.text, long.text]));
+});

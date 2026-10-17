@@ -337,3 +337,27 @@ test('ligação: ao abrir o overlay, a escalação já ligada não recomeça soz
   link.update({ enabled: true, playId: 10, mode: 'home' }, game, 'tv');
   assert.equal(calls[2], 'start:home:sequence:true');
 });
+
+test('quadro final: número do campo centrado no quadradinho e "RESERVAS" na margem da lista', () => {
+  const texts = [];
+  const context2d = new Proxy({}, { get: (target, name) => name in target ? target[name] : name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+    : name === 'measureText' ? text => ({ width: 20, actualBoundingBoxLeft: 6, actualBoundingBoxRight: 14, actualBoundingBoxAscent: 7 })
+      : name === 'createLinearGradient' ? () => ({ addColorStop() {} })
+        : name === 'fillText' ? (text, x) => texts.push([String(text), x]) : () => {}, set: (target, name, value) => { target[name] = value; return true; } });
+  const canvas = () => ({ width: 0, height: 0, getContext: () => context2d });
+  const win = { PlacarModel3: { canvas: () => canvas(), fontHooks: { font: () => 'Arial', weight: () => '' } } };
+  const box = { window: win, document: { createElement: canvas }, Image: class {}, performance, requestAnimationFrame: fn => setTimeout(fn, 4), cancelAnimationFrame: clearTimeout, setTimeout, clearTimeout, Math, Number, String, Object, Array, Map, Set, Promise, JSON, Date };
+  vm.createContext(box);
+  for (const file of ['public/js/common.js', 'public/js/model3-timelines.js', 'public/js/model3-render.js', 'public/js/model3-lineup-scene.js', 'public/js/overlay-model3-lineup.js']) vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), box, { filename: file });
+  const snapshot = snapshotFor(win, '4-3-3', 2);
+  snapshot.lines[0][0].number = '10';
+  const parts = win.PlacarModel3Lineup.drawAt(snapshot, 1e9);
+  texts.length = 0;
+  win.PlacarModel3Lineup.drawAt(snapshot, parts[parts.length - 1].hold);
+  // Quadradinho 1 px à esquerda do texto no pacote (968,9 × 969,9, texto em escala 0,139) e tinta 4 px à direita do ponto.
+  const number = texts.find(([text]) => text === '10');
+  assert.ok(number, texts.map(([text]) => text).join('|'));
+  assert.ok(Math.abs(number[1] - (-1 / 0.139 - 4)) < 0.2, String(number[1]));
+  const title = texts.find(([text]) => text === 'RESERVAS');
+  assert.ok(Math.abs(title[1] - (-100 + 26)) < 0.01, String(title[1]));
+});

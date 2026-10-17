@@ -88,9 +88,14 @@
           const spot = pitchSpots[index];
           marker.pitchSlot = index;
           marker.tracks.location = [{ t: (marker.tracks.location || [{ t: 0 }])[0].t, v: [960 + spot.x, 540 + spot.y, 0], e: null }];
+          // Número centrado no quadradinho (no pacote o texto fica 1 px à direita dele): guarda a distância e a escala.
+          const square = (marker.scene ? marker.scene.layers : []).find(item => item.kind === 'shape');
           (marker.scene ? marker.scene.layers : []).forEach(item => {
             if (item.kind !== 'text') return;
-            if (/^\d+$/.test(String(item.text.content).trim())) Object.assign(item, { lineupRole: 'number', player: players[index] });
+            if (/^\d+$/.test(String(item.text.content).trim())) {
+              Object.assign(item, { lineupRole: 'number', player: players[index] });
+              if (square) Object.assign(item, { squareDx: firstX(square) - firstX(item), textScale: ((item.tracks.scale || [])[0] || { v: [1] }).v[0] || 1 });
+            }
             else if (String(item.text.content).trim() === 'NOME') Object.assign(item, { lineupRole: 'name', player: players[index], pitchSlotName: true });
           });
         });
