@@ -2086,3 +2086,18 @@ test('painel ao vivo tem a linha do autor do gol', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="scorerRow"/, /id="scorerPlayer"/, /id="scorerShow"/, /data-scorer-side="home"/, /data-scorer-side="away"/]) assert.match(control, pattern);
 });
+
+test('modelo 3 tem fonte do cronômetro separada', async () => {
+  const initial = await json('/api/state');
+  const items = initial.visuals.items.map(item => JSON.parse(JSON.stringify(item)));
+  Object.assign(items[0].modules.scoreboard, { template: 'tv', clockFont: 'Relogio.ttf' });
+  let state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+  assert.equal(state.visuals.items[0].modules.scoreboard.clockFont, 'Relogio.ttf');
+  items[0].modules.scoreboard.clockFont = '../x.ttf';
+  state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+  assert.equal(state.visuals.items[0].modules.scoreboard.clockFont, '');
+  items[0].modules.scoreboard.template = 'standard';
+  await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /id="visualTvClockFont"/);
+});

@@ -119,7 +119,7 @@
     const maxWidth = bind.fitWidth ? bind.fitWidth(layer, content, ctx) : 0;
     // O Alight (Android) grava o corpo em dp; o pacote foi exportado com densidade 3.
     // A fonte do usuário já vem com o peso certo; só a reserva usa negrito (medida e desenho com o mesmo peso).
-    const weight = /Model3/.test(family) ? '' : 'bold ';
+    const weight = /Model3|Light/.test(family) ? '' : 'bold ';
     const size = fitFontSize(ctx, content, family, text.size * TEXT_DENSITY, maxWidth, weight);
     ctx.font = `${weight}${size}px ${family}`;
     ctx.textAlign = text.align === 'left' || text.align === 'right' ? text.align : 'center';

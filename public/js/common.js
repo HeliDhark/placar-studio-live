@@ -203,6 +203,8 @@
     return { light: mixHex(base, 255, .18), dark: mixHex(base, 0, .62), strip: mixHex(base, 255, .45), shine: mixHex(base, 255, .55) };
   }
 
+  const validHex = value => /^#[0-9a-f]{6}$/i.test(value || '') ? String(value).toLowerCase() : '';
+
   function model3Snapshot(game, now = Date.now()) {
     const match = game && game.match || {};
     const teams = game && game.teams || {};
@@ -223,7 +225,11 @@
         crest: value.crest || '',
         score: Number(side === 'home' ? match.scoreHome : match.scoreAway) || 0,
         redCards: Math.max(0, Number(value.redCards) || 0),
-        colors: model3TeamColors(value.primary, side)
+        colors: model3TeamColors(value.primary, side),
+        // Cores da faixinha: principal e secundária; terceira só quando o time tem (senão vazia).
+        primary: validHex(value.primary) || (side === 'away' ? '#1769d2' : '#e33b2f'),
+        secondary: validHex(value.secondary) || (side === 'away' ? '#ffffff' : '#111111'),
+        tertiary: validHex(value.tertiary)
       };
     };
     return {

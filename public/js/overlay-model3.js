@@ -30,8 +30,10 @@
   const goalQueue = [];
   let wantOpen = false;
   const images = new Map();
-  const fonts = { text: FALLBACK_FONT, number: FALLBACK_FONT };
-  const fontFiles = { text: '', number: '' };
+  // Cronômetro e acréscimo usam a fonte fina do pacote (globotipo-variable); a reserva é a Segoe UI Light.
+  const CLOCK_FALLBACK_FONT = '"Segoe UI Light", "Segoe UI", Arial, sans-serif';
+  const fonts = { text: FALLBACK_FONT, number: FALLBACK_FONT, clock: CLOCK_FALLBACK_FONT };
+  const fontFiles = { text: '', number: '', clock: '' };
   let fontSerial = 0;
 
   // Fontes de data/fonts escolhidas na cena; se falhar, fica a reserva.
@@ -39,14 +41,15 @@
     const name = file || '';
     if (fontFiles[kind] === name) return;
     fontFiles[kind] = name;
-    if (!name || typeof FontFace === 'undefined') { fonts[kind] = FALLBACK_FONT; draw(); return; }
-    const family = `Model3${kind === 'text' ? 'Text' : 'Number'}${++fontSerial}`;
+    const fallback = kind === 'clock' ? CLOCK_FALLBACK_FONT : FALLBACK_FONT;
+    if (!name || typeof FontFace === 'undefined') { fonts[kind] = fallback; draw(); return; }
+    const family = `Model3${kind === 'text' ? 'Text' : kind === 'clock' ? 'Clock' : 'Number'}${++fontSerial}`;
     new FontFace(family, `url("/user-fonts/${encodeURIComponent(name)}")`).load().then(face => {
       if (fontFiles[kind] !== name) return;
       document.fonts.add(face);
-      fonts[kind] = `"${family}", ${FALLBACK_FONT}`;
+      fonts[kind] = `"${family}", ${fallback}`;
       draw();
-    }).catch(() => { if (fontFiles[kind] === name) { fonts[kind] = FALLBACK_FONT; draw(); } });
+    }).catch(() => { if (fontFiles[kind] === name) { fonts[kind] = fallback; draw(); } });
   }
 
   const hex = color => /^#[0-9a-f]{6}$/i.test(color || '') ? `#ff${color.slice(1)}` : color;
@@ -153,6 +156,7 @@
         return goal ? crestImage(data[goal.side].crest) : null;
       },
       font(layer) {
+        if (/variable/i.test(layer.text && layer.text.font || '')) return fonts.clock;
         return isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text;
       },
       // Nomes e siglas nunca passam da borda do bloco nem encostam no número do placar (que pode ter dois dígitos).
@@ -292,6 +296,7 @@
     crestImage(snapshot.away.crest);
     applyFont('text', module.textFont);
     applyFont('number', module.numberFont);
+    applyFont('clock', module.clockFont);
     root.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
     if (!playing) draw();
   }

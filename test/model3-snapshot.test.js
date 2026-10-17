@@ -137,3 +137,15 @@ test('foto do autor: escalação, depois vínculo do Banco, depois jogador, sen�
   assert.equal(scorerPhoto(game, catalog, 'home', { catalogPlayerId: 'p27', number: '27', name: 'Bruno Henrique' }), '');
   assert.equal(scorerPhoto(game, catalog, 'away', { catalogPlayerId: '', number: '1', name: 'Weverton' }), '');
 });
+
+test('retrato traz as cores principal e secundária de cada time (para a faixinha)', () => {
+  const snapshot = model3Snapshot(game());
+  assert.equal(snapshot.home.primary, '#c8102e');
+  assert.equal(snapshot.home.secondary, '#111111');
+  const data = game();
+  data.teams.away.primary = 'x';
+  data.teams.away.secondary = '';
+  const other = model3Snapshot(data);
+  assert.equal(other.away.primary, '#1769d2');
+  assert.equal(other.away.secondary, '#ffffff');
+});

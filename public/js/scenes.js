@@ -241,6 +241,7 @@
     $('#visualTvOpenOnEnter').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.openOnEnter = event.target.checked; }));
     $('#visualTvTextFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.textFont = event.target.value; }));
     $('#visualTvNumberFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.numberFont = event.target.value; }));
+    $('#visualTvClockFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.clockFont = event.target.value; }));
     $('#visualGameSelect').addEventListener('change', event => patchActiveVisual(visual => {
       if (!visual.modules) visual.modules = {};
       if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
@@ -537,7 +538,7 @@
       }).catch(() => {});
     }
     $('#visualTvOpenOnEnter').checked = module.openOnEnter === true;
-    for (const [selector, value] of [['#visualTvTextFont', module.textFont], ['#visualTvNumberFont', module.numberFont]]) {
+    for (const [selector, value] of [['#visualTvTextFont', module.textFont], ['#visualTvNumberFont', module.numberFont], ['#visualTvClockFont', module.clockFont]]) {
       const select = $(selector);
       if (document.activeElement === select) continue;
       const names = [...new Set([...tvFonts, ...(value ? [value] : [])])];

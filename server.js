@@ -350,7 +350,7 @@ function defaultVisualModule(template = 'standard', source = {}) {
   };
   if (template === 'tv') {
     // Modelo 3 (TV): x/y deslocam o gráfico inteiro; a escala parte do canto do placar.
-    const value = deepMerge({ ...appearance, enabled: true, template, gameId: 'game_1', x: 0, y: 0, scale: 1, openOnEnter: false, textFont: '', numberFont: '' }, clone(source || {}));
+    const value = deepMerge({ ...appearance, enabled: true, template, gameId: 'game_1', x: 0, y: 0, scale: 1, openOnEnter: false, textFont: '', numberFont: '', clockFont: '' }, clone(source || {}));
     const finite = (number, fallback) => Number.isFinite(Number(number)) ? Number(number) : fallback;
     value.x = finite(value.x, 0);
     value.y = finite(value.y, 0);
@@ -358,6 +358,7 @@ function defaultVisualModule(template = 'standard', source = {}) {
     value.openOnEnter = value.openOnEnter === true;
     value.textFont = safeFontName(value.textFont);
     value.numberFont = safeFontName(value.numberFont);
+    value.clockFont = safeFontName(value.clockFont);
     return value;
   }
   const defaults = template === 'simplified'
