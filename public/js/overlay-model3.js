@@ -231,6 +231,8 @@
     const ABBR_INSET = 70;
     const EDGE = 8;
     const deviceX = (context, x) => { const m = context.getTransform(); return m.e + m.a * x; };
+    // Ponto de alinhamento do texto (x local): no fechado a sigla é alinhada à borda; no aberto, centralizada.
+    const anchorX = layer => layer.text.align === 'right' ? layer.text.wrap / 2 : layer.text.align === 'left' ? -layer.text.wrap / 2 : 0;
     const nameSide = original => (original === 'CAS' || original === 'CASA') ? 'home' : (original === 'FOR' || original === 'FORA') ? 'away' : null;
     const recordBlock = (side, layer, context) => {
       const m = context.getTransform();
@@ -436,9 +438,10 @@
         }
         if (!block || !score) return 72 / scale;
         const wrap = layer.text.wrap / 2;
+        const align = layer.text.align;
         const available = side === 'home'
-          ? Math.min(deviceX(context, wrap), score.left - GAP) - (block.left + EDGE)
-          : (block.right - EDGE) - Math.max(deviceX(context, -wrap), score.right + GAP);
+          ? Math.min(align === 'right' ? deviceX(context, wrap) : Infinity, score.left - GAP) - (block.left + EDGE)
+          : (block.right - EDGE) - Math.max(align === 'left' ? deviceX(context, -wrap) : -Infinity, score.right + GAP);
         return Math.max(20, available) / scale;
       },
       shiftX(layer, content, context, width) {
@@ -467,14 +470,14 @@
         const side = nameSide(original);
         const { block, score } = boxes[side];
         const scale = Math.abs(context.getTransform().a) || 1;
-        const wrap = layer.text.wrap / 2;
+        const anchor = anchorX(layer);
         if (side === 'home') {
-          const current = deviceX(context, wrap) + inkRight * scale;
+          const current = deviceX(context, anchor) + inkRight * scale;
           let target = block ? block.right - ABBR_INSET : current;
           if (score) target = Math.min(target, score.left - GAP);
           return (target - current) / scale;
         }
-        const current = deviceX(context, -wrap) - inkLeft * scale;
+        const current = deviceX(context, anchor) - inkLeft * scale;
         let target = block ? block.left + ABBR_INSET : current;
         if (score) target = Math.max(target, score.right + GAP);
         return (target - current) / scale;
