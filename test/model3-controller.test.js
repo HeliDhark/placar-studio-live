@@ -214,3 +214,12 @@ test('pênaltis: o placar parado vira o quadro de pênaltis, sem cartão nem acr
   model3.update({ penaltyMode: false });
   assert.equal(model3.debug().steady, 'placar');
 });
+
+test('sair do modelo 3 descarta gols na fila; ao voltar não toca gol antigo', async () => {
+  const model3 = loadController();
+  model3.show();
+  model3.playGoal('home', 0, 1);
+  assert.equal(model3.debug().goals, 1);
+  model3.deactivate();
+  assert.equal(model3.debug().goals, 0);
+});

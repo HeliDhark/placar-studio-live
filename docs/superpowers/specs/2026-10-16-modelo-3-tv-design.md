@@ -96,6 +96,10 @@ fecha o nome antes).
 > Atualização no plano (2026-10-16): em vez de uma peça HTML por camada animada com Web Animations, o modelo 3 desenha
 > a cena convertida num `<canvas>` quadro a quadro (`public/js/model3-render.js`), com o mesmo modelo de camadas validado
 > na análise (posição = centro, escala/rotação em torno do pivô, recorte pela camada anterior, camadas "lift" como máscara).
+>
+> Atualização (2026-10-17): o conversor também lê inTime, blending exclude (recorte), parent, círculos e contornos do
+> Alight. Cronômetro, cores dos blocos, faixinha, acréscimo e pênaltis foram conferidos com transmissões reais de 2026
+> (Fla x Corinthians, Palmeiras x Corinthians, pênaltis Flu x Fla) e seguem o que se vê nelas onde diferem do pacote.
 > As linhas do tempo, medidas e critérios de fidelidade não mudam; os dados do jogo entram trocando textos, cores e escudos
 > de cada camada. Onde abaixo se lê "peças HTML" / "Web Animations", vale o desenho em canvas.
 

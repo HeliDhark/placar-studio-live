@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.28
+PLACAR STUDIO LIVE 1.0.29
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -159,6 +159,31 @@ Os links antigos (overlay.html?visual=visual_1) continuam funcionando.
 No placar padrão, expulsões são mostradas como +1, +2 etc. No simplificado,
 elas aparecem como até cinco pontos sob cada abreviação: casa preenche da
 esquerda para a direita; visitante preenche da direita para a esquerda.
+
+
+MODELO 3 (TV)
+
+Em Cenas > Modelo e jogo, escolha Modelo 3 (TV). O placar segue o pacote de
+referência e as transmissões de 2026, sem marca de emissora, com os blocos nas
+cores dos times.
+
+- Fontes: coloque arquivos .ttf ou .otf na pasta data/fonts e escolha em
+  Opções do modelo (textos, números e cronômetro). Sem fonte, usa Segoe UI.
+- Nome no placar: pedir o nome de qualquer time abre o placar inteiro (nomes e
+  campeonato) pelo tempo configurado; depois ele fecha sozinho.
+- Faixinha sob cada bloco: em Preparar jogo, cada time tem "Faixinha
+  (uniforme)" com 2 cores (fora e dentro) e uma 3ª opcional. É por jogo, porque
+  muda com o uniforme. Sem ajuste, usa a cor principal e a secundária do time.
+- Gol: animação do pacote com escudo e GOOOOL. "Mostrar autor" (em Ao vivo)
+  mostra a faixa com número, nome e foto do jogador, separada do gol.
+- Cartão vermelho: aparece ao lado do time; com 2 ou mais, mostra o número.
+- Acréscimo: no fim do tempo regulamentar o cronômetro para em 45:00 (90:00 no
+  relógio contínuo) e entra a caixa do acréscimo: "+N" com os minutos lançados
+  (ou só "+" antes do anúncio) e o tempo corrido do acréscimo. Trocar de
+  período zera o acréscimo.
+- Pênaltis: em Entrar nos pênaltis, o placar vira o quadro de pênaltis
+  (verde = gol, X = erro, anel vazio = falta bater). Nas alternadas (rodada 2
+  em diante), cada time mostra só a cobrança da vez.
 
 
 ALIMENTAÇÃO PELO FLASHSCORE (OPCIONAL)

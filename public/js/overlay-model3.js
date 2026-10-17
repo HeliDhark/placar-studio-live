@@ -568,6 +568,8 @@
     active = false;
     visible = false;
     extras = { rc: false, added: false };
+    // Gol ou autor pedido antes de sair do modelo não toca quando a cena voltar.
+    goalQueue.length = 0;
     phase = 'closed';
     playing = null;
     if (frame) cancelAnimationFrame(frame);
