@@ -784,3 +784,21 @@ test('VAR: checagem guarda o time e troca textos/time sem tocar de novo', async 
   model3.varCheck({ side: 'away', kind: 'monitor', motive: 'POSSÍVEL PÊNALTI' });
   assert.deepEqual(varState(model3), { mode: 'check', phase: 'hold', side: 'away' });
 });
+
+test('VAR: GOL ANULADO baixa o placar (correção) sem apagar a checagem nem a decisão; o gol pedido some', async () => {
+  const model3 = loadController();
+  model3.setVarHold(100);
+  model3.show();
+  await wait(60);
+  model3.varCheck({ side: 'home', kind: 'check', motive: 'POSSÍVEL GOL' });
+  await wait(200);
+  model3.playGoal('home', 0, 1);
+  model3.varDecision({ side: 'home', decision: 'goalCancelled' });
+  model3.cancelGoals();
+  assert.deepEqual(varState(model3), { mode: 'check', phase: 'playing', side: 'home' }, 'saída da checagem continua');
+  await wait(260);
+  assert.deepEqual(varState(model3), { mode: 'decision', phase: 'playing', side: 'home' });
+  await wait(360);
+  assert.equal(model3.debug().playing, null, 'o gol anulado não toca');
+  assert.equal(model3.debug().goals, 0);
+});

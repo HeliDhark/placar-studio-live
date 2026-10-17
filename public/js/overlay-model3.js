@@ -1138,11 +1138,13 @@
     playGoal(side, snapshot[side].score, snapshot[side].score);
   }
 
+  // Correção do placar para menos: cancela gols, autor, cartões e substituições pedidos; o VAR fica (é a decisão
+  // dele — GOL ANULADO — que baixa o placar).
   function cancelGoals() {
-    goalQueue.length = 0;
-    varHold = null;
-    varPending = null;
-    if (playing && (/^gol/.test(playing.key) || playing.card || playing.sub || playing.var)) {
+    for (let index = goalQueue.length - 1; index >= 0; index -= 1) {
+      if (!goalQueue[index].var) goalQueue.splice(index, 1);
+    }
+    if (playing && (/^gol/.test(playing.key) || playing.card || playing.sub)) {
       playing = null;
       clearTimeout(playTimer);
       steady = closedSteady();

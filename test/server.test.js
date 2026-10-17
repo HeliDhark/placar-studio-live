@@ -2200,6 +2200,11 @@ test('overlay: placar antigo (HTML) começa escondido — não pisca ao abrir a 
   assert.match(overlay, /id="scoreStage" class="score-stage is-hidden"/);
 });
 
+test('painel tem a linha do VAR', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="varRow"/, /data-var-side="none"/, /data-var-kind="monitor"/, /data-var-motive="ESCANTEIO"/, /data-var-decision="identity"/, /data-var-decision="cornerCorrected"/, /id="varCardType"/, /id="varClear"/, /id="varPlayer"/]) assert.match(control, pattern);
+});
+
 test('painel tem a linha de cartão', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);

@@ -99,6 +99,22 @@
               <div id="subPairs" class="sub-pairs"></div>
               <button id="subAddPair" class="chip">+ par</button><button id="subShow" class="chip">Mostrar</button><button id="subUndo" class="chip">Desfazer última</button>
             </div>
+            <div id="varRow" class="added-row scorer-row var-row">
+              <b>VAR</b>
+              <button class="chip is-current" data-var-side="none">Sem time</button><button class="chip" data-var-side="home">Casa</button><button class="chip" data-var-side="away">Visitante</button>
+              <select id="varPlayer" class="scorer-player" aria-label="Jogador do lance (VAR)"></select>
+              <div class="var-group"><span class="var-label">Checagem</span>
+                <button class="chip is-current" data-var-kind="check">Checagem</button><button class="chip" data-var-kind="monitor">Revisão no monitor</button>
+                <button class="chip" data-var-motive="POSSÍVEL GOL">Possível gol</button><button class="chip" data-var-motive="POSSÍVEL PÊNALTI">Possível pênalti</button><button class="chip" data-var-motive="POSSÍVEL CARTÃO VERMELHO">Possível vermelho</button><button class="chip" data-var-motive="SEGUNDO AMARELO">2º amarelo</button><button class="chip" data-var-motive="ERRO DE IDENTIDADE">Erro de identidade</button><button class="chip" data-var-motive="ESCANTEIO">Escanteio</button><button class="chip" data-var-motive="IMPEDIMENTO">Impedimento</button>
+                <input id="varMotiveText" class="var-text" maxlength="40" placeholder="Outro motivo"><button id="varMotiveSend" class="chip">Mostrar</button>
+              </div>
+              <div class="var-group"><span class="var-label">Decisão</span>
+                <button class="chip" data-var-decision="goalConfirmed">Gol confirmado</button><button class="chip" data-var-decision="goalCancelled">Gol anulado</button><button class="chip" data-var-decision="penaltyAwarded">Pênalti marcado</button><button class="chip" data-var-decision="penaltyCancelled">Pênalti cancelado</button><button class="chip" data-var-decision="redCard">Cartão vermelho</button><button class="chip" data-var-decision="cardCancelled">Cartão cancelado</button><button class="chip" data-var-decision="identity">Erro de identidade</button><button class="chip" data-var-decision="cornerCorrected">Escanteio corrigido</button><button class="chip" data-var-decision="decisionKept">Decisão mantida</button>
+                <input id="varDecisionText" class="var-text" maxlength="40" placeholder="Outra decisão"><button id="varDecisionSend" class="chip">Mostrar</button>
+                <label class="var-label">Cartão <select id="varCardType" class="scorer-player"><option value="yellow">Amarelo</option><option value="red">Vermelho</option><option value="secondYellow">2º amarelo</option></select></label>
+                <button id="varClear" class="chip">Retirar checagem</button>
+              </div>
+            </div>
           </article>
 
           <article class="card live-preview-card">

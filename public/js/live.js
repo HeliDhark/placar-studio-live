@@ -215,6 +215,64 @@
     renderScorerRow();
     renderCardRow();
     renderSubRow();
+    renderVarRow();
+  }
+
+  // VAR (Modelo 3): time (ou sem time), jogador, checagem (fica no ar até a decisão) e decisão com efeito no placar.
+  let varSide = 'none';
+  let varKind = 'check';
+  let varToken = '';
+  let varChoices = new Map();
+  const VAR_NEEDS_TEAM = ['goalCancelled', 'redCard', 'cardCancelled', 'identity'];
+  function renderVarRow() {
+    $$('[data-var-side]').forEach(button => button.classList.toggle('is-current', button.dataset.varSide === varSide));
+    $$('[data-var-kind]').forEach(button => button.classList.toggle('is-current', button.dataset.varKind === varKind));
+    const select = $('#varPlayer');
+    select.disabled = varSide === 'none';
+    if (document.activeElement === select) return;
+    const options = varSide === 'none' ? { starters: [], bench: [], roster: [] } : window.Placar.scorerOptions(game(), state().catalog, varSide);
+    const token = JSON.stringify([varSide, options]);
+    if (token === varToken) return;
+    varToken = token;
+    const previous = select.value;
+    varChoices = new Map();
+    select.textContent = '';
+    const groups = [['Titulares', options.starters], ['Reservas', options.bench], ['Elenco do Banco', options.roster]].filter(([, items]) => items.length);
+    select.appendChild(new Option(varSide === 'none' ? 'Sem jogador' : 'Jogador (opcional)', ''));
+    groups.forEach(([label, items]) => {
+      const group = document.createElement('optgroup');
+      group.label = label;
+      items.forEach(item => {
+        varChoices.set(item.key, item);
+        group.appendChild(new Option([item.number, item.name].filter(Boolean).join(' '), item.key));
+      });
+      select.appendChild(group);
+    });
+    select.value = varChoices.has(previous) ? previous : '';
+  }
+
+  function varSideValue() { return varSide === 'none' ? '' : varSide; }
+
+  function showVarCheck(motive) {
+    const text = String(motive || '').trim();
+    if (!text) return control.toast('Escreva o motivo.', true);
+    control.queuePatch({ visual: { varShow: { id: Date.now(), phase: 'check', side: varSideValue(), kind: varKind, motive: text } } });
+    control.toast(`VAR: ${varKind === 'monitor' ? 'revisão no monitor' : 'checagem'} — ${text.toLocaleLowerCase('pt-BR')}.`);
+  }
+
+  function showVarDecision(decision, text = '') {
+    const side = varSideValue();
+    if (VAR_NEEDS_TEAM.includes(decision) && !side) return control.toast('Escolha o time.', true);
+    if (decision === 'custom' && !String(text).trim()) return control.toast('Escreva a decisão.', true);
+    const choice = side ? varChoices.get($('#varPlayer').value) : null;
+    const cardType = $('#varCardType').value;
+    const patch = { visual: { varShow: { id: Date.now(), phase: 'decision', side, decision, decisionText: String(text).trim(), cardType,
+      catalogPlayerId: choice ? choice.catalogPlayerId : '', number: choice ? choice.number : '', name: choice ? choice.name : '' } } };
+    const effect = rules.varDecisionEffect(game(), { decision, side, cardType });
+    if (effect) control.deepMerge(patch, manualPatch(effect.group, effect.patch));
+    control.queuePatch(patch);
+    const label = decision === 'custom' ? String(text).trim() : window.Placar.VAR_DECISIONS[decision];
+    control.toast(`VAR: ${String(label).toLocaleLowerCase('pt-BR')}.`);
   }
 
   // Substituição (Modelo 3): até 5 pares sai/entra; Mostrar troca na escalação do jogo e pede os GCs.
@@ -592,6 +650,20 @@
       control.queuePatch({ visual: { nameReveal: { ...current, sides, locked: !current.locked } } });
     });
     $('#hideScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: false } }));
+    $$('[data-var-side]').forEach(button => button.addEventListener('click', () => {
+      varSide = ['home', 'away'].includes(button.dataset.varSide) ? button.dataset.varSide : 'none';
+      varToken = '';
+      renderVarRow();
+    }));
+    $$('[data-var-kind]').forEach(button => button.addEventListener('click', () => { varKind = button.dataset.varKind === 'monitor' ? 'monitor' : 'check'; renderVarRow(); }));
+    $$('[data-var-motive]').forEach(button => button.addEventListener('click', () => showVarCheck(button.dataset.varMotive)));
+    $('#varMotiveSend').addEventListener('click', () => showVarCheck($('#varMotiveText').value));
+    $$('[data-var-decision]').forEach(button => button.addEventListener('click', () => showVarDecision(button.dataset.varDecision)));
+    $('#varDecisionSend').addEventListener('click', () => showVarDecision('custom', $('#varDecisionText').value));
+    $('#varClear').addEventListener('click', () => {
+      control.queuePatch({ visual: { varShow: { id: Date.now(), phase: 'clear' } } });
+      control.toast('VAR: checagem retirada.');
+    });
     $$('[data-sub-side]').forEach(button => button.addEventListener('click', () => {
       subSide = button.dataset.subSide === 'away' ? 'away' : 'home';
       subPairs = [{ out: '', in: '' }];
