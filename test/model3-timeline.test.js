@@ -216,3 +216,9 @@ test('grupo é centralizado pelo tamanho da própria cena, não da tela', () => 
   assert.equal(outlines.length, 1);
   assert.deepEqual(centers, [900 - 1000 + 100]);
 });
+
+test('conversor inclui a versão do gol com jogador', () => {
+  const { projects } = require('../scripts/alight-para-timeline.js');
+  assert.equal(projects.golJogadorCasa, 'GC de Gol (JC + CAS) - Pacote Gráfico Globo 2025.xml');
+  assert.equal(projects.golJogadorFora, 'GC de Gol (JG + FOR) - Pacote Gráfico Globo 2025.xml');
+});

@@ -126,7 +126,9 @@ const projects = {
   acrescimoRcEntrando: 'Acréscimo (RC entrando) - Pacote Gráfico Globo 2025.xml',
   acrescimoRcSaindo: 'Acréscimo (Saindo + RC Saindo) - Pacote Gráfico Globo 2025.xml',
   acrescimo: 'Acréscimo (PNG) - Pacote Gráfico Globo 2025.xml',
-  penaltis: 'Pênaltis (PNG) - Pacote Gráfico Globo 2025.xml'
+  penaltis: 'Pênaltis (PNG) - Pacote Gráfico Globo 2025.xml',
+  golJogadorCasa: 'GC de Gol (JC + CAS) - Pacote Gráfico Globo 2025.xml',
+  golJogadorFora: 'GC de Gol (JG + FOR) - Pacote Gráfico Globo 2025.xml'
 };
 
 function main(packageDir) {
@@ -147,4 +149,4 @@ if (require.main === module) {
   main(process.argv[2]);
 }
 
-module.exports = { parseScene };
+module.exports = { parseScene, projects };
