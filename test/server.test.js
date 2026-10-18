@@ -2070,7 +2070,7 @@ test('painel oferece o Modelo 3 (TV) com suas opções', async () => {
 
 test('autor do gol: pedido guardado e limpo', async () => {
   let state = await json('/api/state');
-  assert.deepEqual(state.visual.scorerShow, { id: 0, side: 'home', catalogPlayerId: '', number: '', name: '' });
+  assert.deepEqual(state.visual.scorerShow, { id: 0, side: 'home', catalogPlayerId: '', number: '', name: '', withGoal: false });
   state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 5, side: 'meio', catalogPlayerId: '../x', number: '10123', name: 'A'.repeat(200) } } }) });
   const show = state.visual.scorerShow;
   assert.equal(show.id, 5);
@@ -2079,7 +2079,7 @@ test('autor do gol: pedido guardado e limpo', async () => {
   assert.ok(show.name.length <= 80);
   assert.match(show.catalogPlayerId, /^[a-z0-9_-]*$/);
   state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta' } } }) });
-  assert.deepEqual(state.visual.scorerShow, { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta' });
+  assert.deepEqual(state.visual.scorerShow, { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta', withGoal: false });
 });
 
 test('painel ao vivo tem a linha do autor do gol', async () => {
@@ -2227,6 +2227,30 @@ test('painel tem o cartão da apresentação dos times', async () => {
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.match(overlay, /overlay-model3-intro.js/);
   assert.match(overlay, /model3-intro-link.js/);
+});
+
+test('painel do VAR em três blocos, com indicador no ar e botão escolhido destacado', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/class="var-block"[^>]*>s*<span class="var-title">1. Lance/, /2. Checagem/, /id="varDecisionBlock"/, /3. Decisão/, /id="varLive"/]) assert.match(control, pattern);
+  const css = await fetch(`${origin}/css/live.css`).then(response => response.text());
+  assert.match(css, /.scorer-row .chip.is-current{/);
+  assert.match(css, /.var-block.is-live{/);
+});
+
+test('gol com autor: painel tem o botão e o servidor guarda o pedido', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /id="scorerGoal"/);
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 11, side: 'away', name: 'Memphis', number: '10', withGoal: 1 } } }) });
+  assert.equal(saved.visual.scorerShow.withGoal, true);
+  const plain = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 12, side: 'away', name: 'Memphis', number: '10', withGoal: false } } }) });
+  assert.equal(plain.visual.scorerShow.withGoal, false);
+});
+
+test('soma dos placares: servidor aceita o pedido e o painel tem a linha', async () => {
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { statShow: { key: 'aggregate', id: 21, seconds: 7, fixed: false, active: true } } }) });
+  assert.equal(saved.visual.statShow.key, 'aggregate');
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /data-stat-key="aggregate"/);
 });
 
 test('painel tem a linha de cartão', async () => {

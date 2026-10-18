@@ -473,6 +473,11 @@ test('conversor inclui a apresentação dos times', () => {
   assert.equal(projects.apresentacao, 'Apresentação dos times - Pacote Gráfico Globo 2025.xml');
 });
 
+test('conversor inclui a soma dos placares', () => {
+  const { projects } = require('../scripts/alight-para-timeline.js');
+  assert.equal(projects.soma, 'Soma dos Placares - Pacote Gráfico Globo 2025.xml');
+});
+
 test('conversor inclui a substituição', () => {
   const { projects } = require('../scripts/alight-para-timeline.js');
   assert.equal(projects.substituicao, 'Substituição - Pacote Gráfico Globo 2025.xml');
@@ -511,4 +516,16 @@ test('máscara do pacote (blending="mask"): a forma recorta só as camadas de ba
   const lastFill = calls.map(([name]) => name).lastIndexOf('fill');
   const restores = calls.slice(firstFill, lastFill).filter(([name]) => name === 'clip').length;
   assert.equal(restores, 0, 'a camada de cima não é recortada');
+});
+
+test('a ligação pode dar um tempo próprio a uma camada (selo do VAR parado)', () => {
+  const { drawScene } = loadRender();
+  const seen = [];
+  const layer = label => ({ label, kind: 'shape', start: 0, end: 5000, clip: false, matte: false, pivot: [0, 0], size: [100, 100], fill: { type: 'color', color: '#ffffffff' },
+    tracks: { location: [{ t: 0, v: [0, 0, 0], e: null }, { t: 1000, v: [100, 0, 0], e: null }] } });
+  const ctx = new Proxy({ globalAlpha: 1 }, { get: (target, name) => name in target ? target[name]
+    : name === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+      : name === 'save' ? () => { target.fresh = true; } : name === 'translate' ? x => { if (target.fresh) seen.push(Math.round(x)); target.fresh = false; } : () => {}, set: (target, name, value) => { target[name] = value; return true; } });
+  drawScene(ctx, { width: 1920, height: 1080, duration: 5000, layers: [layer('Escudo'), layer('Faixa')] }, 1500, { layerTime: (item, ms) => item.label === 'Escudo' ? 0 : ms });
+  assert.deepEqual(seen, [0, 100], 'posição de cada camada (primeira translação depois do save)');
 });

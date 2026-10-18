@@ -197,7 +197,7 @@
     if (row) drawScene(ctx, row.scene, row.ms, makeBind(row.key));
   }
 
-  function makeBind(key, goal, scorer, entrance = null, stoppageRow = false) {
+  function makeBind(key, goal, scorer, entrance = null, stoppageRow = false, combined = false) {
     const data = snapshot;
     const penaltyBoxRight = {};
     // Progresso (0–1, com a curva do pacote) de um trecho da entrada dos pênaltis.
@@ -334,8 +334,8 @@
           if (content === 'CAS' || content === 'FOR') return entrance < 130;
           if (/^\d+$/.test(content)) return entrance < 680;
         }
-        // Faixa do autor: as letras do GOOOOL ficam de fora.
-        return Boolean(scorer) && layer.label === 'Grupo 1 Copy 2';
+        // Faixa do autor: as letras do GOOOOL ficam de fora (no gol com autor elas aparecem).
+        return Boolean(scorer) && !combined && layer.label === 'Grupo 1 Copy 2';
       },
       // Linha do relógio (período, tempo, "+N" e tempo corrido): caixas de 40 px como na transmissão de 2026
       // (o pacote tem 43): 1 px a menos em cima e 2 embaixo.
@@ -514,9 +514,11 @@
   // Faixa de estatística (projeto "Informações"): entrada 0–1716 ms, parada em 1716, saída 8616–8999.
   // Só com o placar fechado parado (animações de cartão/acréscimo contam como parado); num gol, placar aberto,
   // pênaltis, escalação ou placar retirado ela some — se fixa, volta com a entrada depois.
-  const STAT_IN_END = 1716;
-  const STAT_OUT_FROM = 8616;
-  const STAT_END = 8999;
+  // Tempos de cada projeto de faixa: "Informações" (estatística) e "Soma dos Placares" (agregado: entra em ~760 ms
+  // e sai esmaecendo de 10 616 a 10 899).
+  const STRIP_TIMES = { informacoes: [1716, 8616, 8999], informacoesPct: [1716, 8616, 8999], soma: [760, 10616, 10899] };
+  const stripProject = data => data.project || (data.percent ? 'informacoesPct' : 'informacoes');
+  const stripTimes = () => STRIP_TIMES[stripProject(stat.data)] || STRIP_TIMES.informacoes;
   const CLOSED_PLAYS = ['rcEntrando', 'rcSaindo', 'acrescimoEntrando', 'acrescimoSaindo', 'acrescimoRcEntrando', 'acrescimoRcSaindo'];
   let stat = null;
   let statScale = 1;
@@ -531,17 +533,18 @@
     if (!stat) return null;
     if (stat.parked) return { phase: 'parked', ms: 0 };
     const k = statScale;
+    const [inEnd, outFrom, end] = stripTimes();
     if (now >= stat.outStart) {
-      const ms = STAT_OUT_FROM + (now - stat.outStart) / k;
-      if (ms >= STAT_END) { stat = null; return null; }
+      const ms = outFrom + (now - stat.outStart) / k;
+      if (ms >= end) { stat = null; return null; }
       return { phase: 'out', ms };
     }
     const elapsed = (now - stat.inStart) / k;
-    return elapsed < STAT_IN_END ? { phase: 'in', ms: elapsed } : { phase: 'hold', ms: STAT_IN_END };
+    return elapsed < inEnd ? { phase: 'in', ms: elapsed } : { phase: 'hold', ms: inEnd };
   }
 
   function holdEnd(inStart) {
-    return stat.fixed ? Infinity : inStart + (STAT_IN_END + stat.seconds * 1000) * statScale;
+    return stat.fixed ? Infinity : inStart + (stripTimes()[0] + stat.seconds * 1000) * statScale;
   }
 
   // Redesenha durante entrada/saída e acorda nas trocas de fase (também sem quadros, como no OBS oculto).
@@ -553,8 +556,9 @@
     if (!state || state.phase === 'parked') return;
     if (state.phase !== 'hold') statFrame = requestAnimationFrame(statLoop);
     const now = performance.now();
-    const next = state.phase === 'in' ? stat.inStart + STAT_IN_END * statScale
-      : state.phase === 'hold' ? stat.outStart : stat.outStart + (STAT_END - STAT_OUT_FROM) * statScale;
+    const [inEnd, outFrom, end] = stripTimes();
+    const next = state.phase === 'in' ? stat.inStart + inEnd * statScale
+      : state.phase === 'hold' ? stat.outStart : stat.outStart + (end - outFrom) * statScale;
     if (Number.isFinite(next)) statTimer = setTimeout(statLoop, Math.max(0, next - now) + 5);
   }
 
@@ -612,6 +616,21 @@
     if (!data) return hideStat();
     stat.data = data;
     if (!playing) draw();
+  }
+
+  // Soma dos placares: os dois "0" do projeto (o primeiro é o da casa, à esquerda) viram o agregado.
+  function somaBind(data) {
+    const hooks = window.PlacarModel3 && window.PlacarModel3.fontHooks;
+    let zeros = 0;
+    return {
+      text(layer, original) {
+        if (String(original || '').trim() !== '0') return original;
+        zeros += 1;
+        return zeros === 1 ? data.home : data.away;
+      },
+      font: hooks && hooks.font,
+      weight: hooks && hooks.weight
+    };
   }
 
   function statBind(data) {
@@ -767,9 +786,17 @@
   const varDecisions = () => (window.Placar && window.Placar.VAR_DECISIONS) || VAR_DECISIONS_FALLBACK;
   const VAR_PROJECT = 'cartaoAmarelo';
   let varHoldMs = 3000;
+  // Troca checagem → decisão sem tempo morto: a saída começa quando os textos começam a sair e a decisão começa
+  // quando a faixa abre; o selo fica parado (antes de 1 100 ms ele ainda está entrando; depois de 4 300, saindo).
+  let varExitFrom = 3950;
+  let varContinueFrom = 640;
+  const VAR_CREST_IN = 1100;
+  // Na decisão emendada, o trecho parado do pacote entre a faixa aberta e a entrada dos textos é pulado.
+  const VAR_IDLE = [1250, 1470];
+  const VAR_CREST_OUT = 4300;
   const VAR_BADGE_WIDTH = 150;
-  // Com o escudo do time na ponta da faixa sobra menos espaço para os textos.
-  const VAR_TEXT_WIDTH_WITH_CREST = 250;
+  // Largura dos textos do VAR: deixa espaço para o escudo do time na ponta da faixa (e a mesma folga sem ele).
+  const VAR_TEXT_WIDTH = 250;
   let varHold = null;
   let varPending = null;
   // Selo "VAR" no lugar do escudo: quadrado na cor da faixa (#11113B do pacote), borda branca e o texto no meio.
@@ -837,10 +864,15 @@
         return [from, to];
       },
       hidden: layer => layer.label === 'Retângulo 2' || /foto do jogador/i.test(layer.label || ''),
+      layerTime(layer, ms) {
+        if (layer.label !== 'Escudo' || !item.pin) return ms;
+        return item.pin === 'in' ? Math.max(ms, VAR_CREST_IN) : Math.min(ms, VAR_CREST_OUT);
+      },
       fitWidth(layer, content, context) {
         const original = String(layer.text.content).trim();
         if (original !== '00 NOME' && original !== 'CARTÃO AMARELO') return 0;
-        return (team ? VAR_TEXT_WIDTH_WITH_CREST : CARD_NAME_WIDTH) / (Math.abs(context.getTransform().a) || 1);
+        // Mesma folga antes da ponta da faixa com ou sem o escudo do time (sem ele o texto encostava na ponta).
+        return VAR_TEXT_WIDTH / (Math.abs(context.getTransform().a) || 1);
       },
       font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
       weight: (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold '
@@ -875,8 +907,9 @@
     syncStat();
     const state = statState();
     if (!state || state.phase === 'parked') return;
-    const scene = timelines[stat.data.percent ? 'informacoesPct' : 'informacoes'];
-    if (scene) drawScene(ctx, scene, state.ms, statBind(stat.data));
+    const project = stripProject(stat.data);
+    const scene = timelines[project];
+    if (scene) drawScene(ctx, scene, state.ms, project === 'soma' ? somaBind(stat.data) : statBind(stat.data));
   }
 
   function draw() {
@@ -907,7 +940,7 @@
       drawClosedUnder();
       if (playing.var) drawVar(scene, ms, playing.var);
       else drawScene(ctx, scene, ms, playing.card ? cardBind(playing.card) : subBind(playing.sub));
-    } else drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow));
+    } else drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow, Boolean(current.combined)));
     drawStat();
   }
 
@@ -935,7 +968,7 @@
     if (!scene) return;
     const segments = options.segments || null;
     const length = segments ? segments.reduce((sum, [start, end]) => sum + end - start, 0) : null;
-    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, card: options.card, sub: options.sub, var: options.var, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
+    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, card: options.card, sub: options.sub, var: options.var, combined: options.combined, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
     playing = entry;
     clearTimeout(playTimer);
     playTimer = setTimeout(() => { if (playing === entry) finish(); }, entry.to - entry.from + 80);
@@ -1023,7 +1056,15 @@
     const onEnd = () => { steady = closedSteady(); settle(); };
     if (item.var) {
       if (!timelines[VAR_PROJECT]) { onEnd(); return; }
-      if (item.var.mode !== 'check') { play(VAR_PROJECT, { var: item, onEnd }); return; }
+      if (item.var.mode !== 'check') {
+        // Decisão emendada na checagem: começa com a faixa abrindo e o selo já parado.
+        item.pin = item.var.continue ? 'in' : null;
+        const duration = timelines[VAR_PROJECT].duration;
+        if (item.var.continue && varContinueFrom > 0 && duration > VAR_IDLE[1]) {
+          play(VAR_PROJECT, { var: item, segments: [[varContinueFrom, VAR_IDLE[0]], [VAR_IDLE[1], duration]], onEnd });
+        } else play(VAR_PROJECT, { var: item, from: item.var.continue ? Math.min(varContinueFrom, duration) : 0, onEnd });
+        return;
+      }
       if (item.var.instant) { varHold = item; draw(); return; }
       play(VAR_PROJECT, { var: item, to: varHoldMs, onEnd: () => {
         varHold = item;
@@ -1043,6 +1084,12 @@
       const key = cardProjects()[item.card.type];
       if (!timelines[key]) { onEnd(); return; }
       play(key, { card: item, onEnd });
+      return;
+    }
+    if (item.combined) {
+      const key = item.side === 'away' ? 'golJogadorFora' : 'golJogadorCasa';
+      if (!timelines[key]) { play(item.side === 'away' ? 'golFora' : 'golCasa', { goal: item, onEnd }); return; }
+      play(key, { goal: { side: item.side, before: item.before, after: item.after }, scorer: item.scorer, combined: true, onEnd });
       return;
     }
     if (item.scorer) {
@@ -1068,7 +1115,12 @@
     const held = varHold;
     varHold = null;
     if (!held) { goalQueue.unshift(...next); settle(); return; }
-    play(VAR_PROJECT, { var: held, from: varHoldMs, onEnd: () => { goalQueue.unshift(...next); steady = closedSteady(); settle(); } });
+    // Com decisão: o selo fica parado e a decisão emenda; sem decisão (retirar): saída inteira.
+    const decision = next[0] && next[0].var && next[0].var.mode === 'decision';
+    if (decision) next[0].var.continue = true;
+    held.pin = decision ? 'out' : null;
+    const from = Math.max(varHoldMs, Math.min(varExitFrom, timelines[VAR_PROJECT].duration));
+    play(VAR_PROJECT, { var: held, from, onEnd: () => { goalQueue.unshift(...next); steady = closedSteady(); settle(); } });
   }
 
   function varCheck(data, options = {}) {
@@ -1123,6 +1175,14 @@
   function playScorer(side, scorer) {
     if (!visible || !['home', 'away'].includes(side)) return;
     goalQueue.push({ side, scorer: { number: String(scorer && scorer.number || ''), name: String(scorer && scorer.name || ''), photo: scorer && scorer.photo || '' } });
+    settle();
+  }
+
+  // Gol com autor: o projeto do gol com o jogador inteiro (GOOOOL e faixa do jogador) numa animação só.
+  function playGoalWithScorer(side, before, after, scorer) {
+    if (!visible || !['home', 'away'].includes(side)) return;
+    goalQueue.push({ side, before: Number(before) || 0, after: Number(after) || 0, combined: true,
+      scorer: { number: String(scorer && scorer.number || ''), name: String(scorer && scorer.name || ''), photo: scorer && scorer.photo || '' } });
     settle();
   }
 
@@ -1228,18 +1288,20 @@
 
   window.PlacarModel3 = {
     mount, render, show, hide, deactivate, play, setOpen,
-    playGoal, testGoal, cancelGoals, playScorer,
+    playGoal, testGoal, cancelGoals, playScorer, playGoalWithScorer,
     playCard, playSubstitution, subAlign, varCheck, varDecision, varClear,
-    setVarHold(ms) { varHoldMs = Number(ms) > 0 ? Number(ms) : 3000; },
+    // Testes com linhas do tempo curtas: repouso no instante pedido, saída a partir dele e decisão desde o começo.
+    setVarHold(ms) { varHoldMs = Number(ms) > 0 ? Number(ms) : 3000; varExitFrom = varHoldMs; varContinueFrom = 0; },
     debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key,
       card: playing && playing.card ? { side: playing.card.side, type: playing.card.card.type } : null,
+      varFrom: playing && playing.var ? (playing.segments ? playing.segments[0][0] : playing.from) : null,
       sub: playing && playing.sub ? { side: playing.sub.side, inName: playing.sub.sub.inName, outName: playing.sub.sub.outName } : null,
       var: (() => {
         const item = playing && playing.var ? playing.var : varHold;
         if (!item) return null;
         return { mode: item.var.mode, phase: playing && playing.var ? 'playing' : 'hold', ...(item.side ? { side: item.side } : {}) };
       })(), goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
-      stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed } : null; })() }),
+      stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed, project: stripProject(stat.data) } : null; })() }),
     showStat, hideStat, updateStat,
     setStatTimeScale(value) { statScale = Number(value) > 0 ? Number(value) : 1; },
     suspend(on) { suspended = Boolean(on); applyPlacement(); if (!suspended) draw(); },
@@ -1265,7 +1327,7 @@
       }
       const stoppageRow = Boolean(options.stoppage && /^gol/.test(key));
       if (stoppageRow) drawStoppageRow();
-      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance, stoppageRow));
+      drawScene(ctx, timelines[key], ms, makeBind(key, goal, scorer, entrance, stoppageRow, Boolean(options.combined)));
       return true;
     },
     canvas: () => canvas,

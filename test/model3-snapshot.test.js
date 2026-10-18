@@ -285,3 +285,9 @@ test('apresentação: retrato com nomes, siglas, logo, rodada, estádio e cidade
   assert.deepEqual([empty.round, empty.stadium, empty.city, empty.competitionLogo], ['', '', '', '']);
   assert.equal(empty.home.abbr, 'CAS');
 });
+
+test('soma dos placares: agregado anterior + placar atual, no projeto da soma', () => {
+  const game = { match: { aggregateHomeBase: 1, aggregateAwayBase: 2, scoreHome: 2, scoreAway: 0 }, stats: {} };
+  assert.deepEqual(plain(window.Placar.model3StatSnapshot(game, { key: 'aggregate' })), { key: 'aggregate', project: 'soma', label: 'SOMA DOS PLACARES', home: '3', away: '2', percent: false });
+  assert.deepEqual(plain(window.Placar.model3Aggregate({ match: {} })), { home: 0, away: 0 });
+});

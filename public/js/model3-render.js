@@ -214,7 +214,9 @@
     for (const [position, layer] of scene.layers.entries()) {
       // Máscara: não aparece; as camadas de baixo dela só aparecem dentro do contorno.
       if (mask && position === mask.index) continue;
-      if (ms < layer.start || ms > layer.end) {
+      // A ligação pode dar um tempo próprio à camada (ex.: selo do VAR parado enquanto a faixa fecha e reabre).
+      const at = bind.layerTime ? bind.layerTime(layer, ms) : ms;
+      if (at < layer.start || at > layer.end) {
         // Camada de baixo fora de cena: quem é recortado por ela não aparece.
         if (!layer.clip) clipBase = EMPTY_CLIP;
         continue;
@@ -228,9 +230,9 @@
         clipBase(ctx);
         ctx.clip();
       }
-      const opacity = valueAt(layer.tracks.opacity, ms);
+      const opacity = valueAt(layer.tracks.opacity, at);
       if (opacity) ctx.globalAlpha *= Math.max(0, Math.min(1, opacity[0]));
-      applyTransform(ctx, layer, ms, scene);
+      applyTransform(ctx, layer, at, scene);
       // A ligação pode deslocar a camada em pixels de tela (ex.: linha do relógio com acréscimo centralizada).
       const offset = bind.offset ? bind.offset(layer) : null;
       if (offset) { const t = ctx.getTransform(); ctx.translate(offset[0] / (t.a || 1), offset[1] / (t.d || 1)); }
@@ -240,15 +242,15 @@
         // O grupo tem cena própria (pode ser mais larga que a tela): centraliza pelo tamanho dela.
         const groupScene = layer.scene || scene;
         ctx.translate(-groupScene.width / 2, -groupScene.height / 2);
-        const own = valueAt(layer.tracks.fillColor, ms) || (layer.fill && layer.fill.color);
+        const own = valueAt(layer.tracks.fillColor, at) || (layer.fill && layer.fill.color);
         const groupTint = own && !/^#ff000000$/i.test(own) ? (bind.tint ? bind.tint(layer, own) : own) : tint;
-        const inner = layer.scene ? drawScene(ctx, layer.scene, ms - layer.start + (layer.offset || 0), bind, groupTint) : [];
+        const inner = layer.scene ? drawScene(ctx, layer.scene, at - layer.start + (layer.offset || 0), bind, groupTint) : [];
         outlines.push(...inner);
         if (!layer.clip) clipBase = target => { target.beginPath(); inner.forEach(add => add(target)); };
       } else {
         if (!layer.matte) {
-          if (layer.kind === 'text') paintText(ctx, layer, ms, bind, tint);
-          else paintShape(ctx, layer, ms, bind, tint);
+          if (layer.kind === 'text') paintText(ctx, layer, at, bind, tint);
+          else paintShape(ctx, layer, at, bind, tint);
         }
         if (layer.kind === 'shape') {
           const matrix = ctx.getTransform();

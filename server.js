@@ -658,7 +658,7 @@ function migrateState(value) {
   const stat = safeObject(value.visual.statShow) ? value.visual.statShow : {};
   const statSeconds = Math.round(Number(stat.seconds) || 0);
   value.visual.statShow = {
-    key: [...STAT_KEYS, 'custom'].includes(stat.key) ? stat.key : 'corners',
+    key: [...STAT_KEYS, 'custom', 'aggregate'].includes(stat.key) ? stat.key : 'corners',
     id: Math.max(0, Math.floor(Number(stat.id) || 0)),
     seconds: statSeconds > 0 ? Math.min(120, statSeconds) : 7,
     fixed: stat.fixed === true,
@@ -716,7 +716,9 @@ function migrateState(value) {
     side: scorer.side === 'away' ? 'away' : 'home',
     catalogPlayerId: cleanId(scorer.catalogPlayerId),
     number: cleanText(scorer.number, 4),
-    name: cleanText(scorer.name, 80)
+    name: cleanText(scorer.name, 80),
+    // Gol com autor: o mesmo pedido soma o gol e toca o gol já com o jogador.
+    withGoal: Boolean(scorer.withGoal)
   };
   const revealSeconds = Number(value.visual.nameRevealSeconds);
   value.visual.nameRevealSeconds = Number.isFinite(revealSeconds) ? Math.min(30, Math.max(2, Math.round(revealSeconds))) : 6;
@@ -1777,7 +1779,7 @@ server.listen(port, '0.0.0.0', () => {
   const control = `http://127.0.0.1:${port}/control.html`;
   startDiscovery();
   syncWindowsFeederProcess();
-  console.log(`Placar Studio Live 1.0.36\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
+  console.log(`Placar Studio Live 1.0.37\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
   if (process.env.NO_OPEN !== '1') {
     const command = process.platform === 'win32' ? `start "" "${control}"` : process.platform === 'darwin' ? `open "${control}"` : `xdg-open "${control}"`;
     exec(command, () => {});

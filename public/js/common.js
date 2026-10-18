@@ -446,8 +446,19 @@
     return { home, away: 100 - home };
   }
 
+  // Soma dos placares: agregado anterior (Preparar jogo) + placar atual.
+  function model3Aggregate(game) {
+    const match = game && game.match || {};
+    const value = (base, score) => Math.max(0, Math.floor(Number(base) || 0)) + Math.max(0, Math.floor(Number(score) || 0));
+    return { home: value(match.aggregateHomeBase, match.scoreHome), away: value(match.aggregateAwayBase, match.scoreAway) };
+  }
+
   function model3StatSnapshot(game, statShow) {
     const key = statShow && statShow.key;
+    if (key === 'aggregate') {
+      const total = model3Aggregate(game);
+      return { key, project: 'soma', label: 'SOMA DOS PLACARES', home: String(total.home), away: String(total.away), percent: false };
+    }
     if (!STAT_KEYS.includes(key)) return null;
     const stats = (game && game.stats) || {};
     const item = stats[key] || {};
@@ -474,6 +485,6 @@
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,
-    model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot
+    model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot, model3Aggregate
   };
 })();

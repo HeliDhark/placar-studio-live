@@ -227,6 +227,11 @@
   function renderVarRow() {
     $$('[data-var-side]').forEach(button => button.classList.toggle('is-current', button.dataset.varSide === varSide));
     $$('[data-var-kind]').forEach(button => button.classList.toggle('is-current', button.dataset.varKind === varKind));
+    const onAir = (state().visual && state().visual.varShow) || {};
+    const live = onAir.phase === 'check';
+    $('#varDecisionBlock').classList.toggle('is-live', live);
+    $('#varLive').hidden = !live;
+    if (live) $('#varLive').textContent = `NO AR: ${(window.Placar.VAR_KINDS[onAir.kind] || window.Placar.VAR_KINDS.check)} — ${onAir.motive || ''}`;
     const select = $('#varPlayer');
     select.disabled = varSide === 'none';
     if (document.activeElement === select) return;
@@ -547,7 +552,7 @@
     const show = (state().visual || {}).statShow || {};
     $$('[data-stat-key]').forEach(row => {
       const key = row.dataset.statKey;
-      const item = stats[key] || {};
+      const item = key === 'aggregate' ? window.Placar.model3Aggregate(game()) : stats[key] || {};
       const percent = key === 'possession' ? '%' : '';
       row.querySelector('[data-stat-value="home"]').textContent = `${Number(item.home) || 0}${percent}`;
       row.querySelector('[data-stat-value="away"]').textContent = `${Number(item.away) || 0}${percent}`;
@@ -701,6 +706,16 @@
       }
       control.queuePatch({ visual: { scorerShow: { id: Date.now(), side: scorerSide, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name } } });
       control.toast(`Faixa do autor: ${[choice.number, choice.name].filter(Boolean).join(' ')}.`);
+    });
+    // Gol com autor: soma o gol do lado e pede o gol já com o jogador (uma animação só).
+    $('#scorerGoal').addEventListener('click', () => {
+      const choice = scorerChoices.get($('#scorerPlayer').value);
+      if (!choice) return control.toast('Escolha o jogador.', true);
+      const key = scorerSide === 'away' ? 'scoreAway' : 'scoreHome';
+      const patch = manualPatch('score', { match: { [key]: (Number(game().match[key]) || 0) + 1 } });
+      control.deepMerge(patch, { visual: { scorerShow: { id: Date.now(), side: scorerSide, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name, withGoal: true } } });
+      control.queuePatch(patch);
+      control.toast(`Gol com autor: ${[choice.number, choice.name].filter(Boolean).join(' ')}.`);
     });
 
     $('#lineupTargetScene').addEventListener('change', event => { lineupTargetId = event.target.value; });
