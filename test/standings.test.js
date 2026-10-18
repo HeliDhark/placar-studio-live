@@ -117,7 +117,7 @@ test('retrato da tabela para a tela: competição do jogo, grupo, recortes e pá
   assert.equal(page.title, 'BRASILEIRÃO');
   assert.equal(page.pages.length, 1);
   assert.equal(page.pages[0].length, 10);
-  assert.deepEqual(page.pages[0][0], { position: 1, abbr: 'T01', name: 'T01', p: 72, j: 24, w: 24, sg: 0, gf: 0, color: '#17bc4b', guaranteed: false });
+  assert.deepEqual(page.pages[0][0], { position: 1, abbr: 'T01', name: 'T01', p: 72, j: 24, w: 24, sg: 0, gf: 0, color: '#17bc4b', guaranteed: false, delta: 0 });
   assert.equal(page.pages[0][5].color, '');
   assert.equal(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'page', page: 2 }, game)).pages[0].length, 4);
   assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'all' }, game)).pages.map(list => list.length), [10, 10, 4]);
@@ -129,4 +129,52 @@ test('retrato da tabela para a tela: competição do jogo, grupo, recortes e pá
   assert.equal(group.title, 'LIBERTADORES · GRUPO A');
   assert.equal(group.pages[0].length, 2);
   assert.equal(S.tableSnapshot(catalog, { kind: 'mini', mode: 'page', competitionId: 'nada' }, game), null);
+});
+
+// Classificação ao vivo.
+function liveFixture() {
+  const catalog = { ...catalogOf(['a', 'b', 'c', 'd']), competitions: [
+    { id: 'liga', name: 'Liga', ...competition([row('a', 1, 0, 0, 1, 0), row('b', 0, 1, 0, 0, 0), row('c', 0, 1, 0, 0, 0), row('d', 0, 0, 1, 0, 1)], { tiebreakers: ['goalDiff'] }) },
+    { id: 'copa', name: 'Copa', ...competition([], { groups: [{ id: 'g1', name: 'Grupo A' }] }), standings: { g1: [row('c', 0, 0, 0, 0, 0), row('d', 0, 0, 0, 0, 0)] } }
+  ] };
+  const game = period => ({ match: { catalogCompetitionId: 'liga', scoreHome: 2, scoreAway: 0, period }, teams: { home: { catalogTeamId: 'd' }, away: { catalogTeamId: 'a' } } });
+  return { catalog, game };
+}
+
+test('jogo da transmissão entra na rodada pelo placar e pelo período', () => {
+  const { catalog, game } = liveFixture();
+  const liga = catalog.competitions[0];
+  assert.deepEqual(plain(S.broadcastGame(liga, game('SECOND_HALF'))), { id: 'broadcast', groupId: 'main', homeId: 'd', awayId: 'a', homeScore: 2, awayScore: 0, status: 'live', fromBroadcast: true });
+  assert.equal(S.broadcastGame(liga, game('PRE_GAME')).status, 'pending');
+  assert.equal(S.broadcastGame(liga, game('FINISHED')).status, 'finished');
+  assert.equal(S.broadcastGame(liga, { ...game('SECOND_HALF'), teams: { home: {}, away: { catalogTeamId: 'a' } } }), null);
+  assert.equal(S.broadcastGame(liga, { ...game('SECOND_HALF'), match: { catalogCompetitionId: 'outra' } }), null);
+  const copa = catalog.competitions[1];
+  const inGroup = { match: { catalogCompetitionId: 'copa', scoreHome: 0, scoreAway: 0, period: 'FIRST_HALF' }, teams: { home: { catalogTeamId: 'c' }, away: { catalogTeamId: 'd' } } };
+  assert.equal(S.broadcastGame(copa, inGroup).groupId, 'g1');
+});
+
+test('rodada ao vivo: jogo digitado igual ao da transmissão conta uma vez (vale o da transmissão)', () => {
+  const { catalog, game } = liveFixture();
+  const typed = [{ id: 'x', groupId: 'main', homeId: 'a', awayId: 'd', homeScore: 5, awayScore: 0, status: 'live' }, { id: 'y', groupId: 'main', homeId: 'b', awayId: 'c', homeScore: 1, awayScore: 0, status: 'finished' }];
+  const round = plain(S.liveRound(catalog.competitions[0], typed, game('SECOND_HALF')));
+  assert.deepEqual(round.games.map(item => item.id), ['y', 'broadcast']);
+});
+
+test('retrato ao vivo: título com AO VIVO, rodada aplicada e diferença de posição', () => {
+  const { catalog, game } = liveFixture();
+  const liveRounds = { liga: { games: [{ id: 'y', groupId: 'main', homeId: 'b', awayId: 'c', homeScore: 1, awayScore: 0, status: 'finished' }] } };
+  const snap = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'page', live: true }, game('SECOND_HALF'), liveRounds));
+  assert.equal(snap.title, 'LIGA · AO VIVO');
+  // Oficial: a(3) b(1) c(1) d(0). Ao vivo: d 2×0 a e b 1×0 c → b 4, d 3 (saldo +1), a 3 (saldo −1), c 1.
+  assert.deepEqual(snap.pages[0].map(item => [item.abbr, item.position, item.delta]), [['B', 1, 1], ['D', 2, 2], ['A', 3, -2], ['C', 4, -1]]);
+  const off = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'page' }, game('SECOND_HALF'), liveRounds));
+  assert.equal(off.title, 'LIGA');
+  assert.deepEqual(off.pages[0].map(item => item.delta), [0, 0, 0, 0]);
+});
+
+test('mudança de posição dos times do jogo', () => {
+  assert.equal(S.positionsChanged(null, { a: 1, b: 4 }), false, 'primeira leitura');
+  assert.equal(S.positionsChanged({ a: 1, b: 4 }, { a: 1, b: 4 }), false);
+  assert.equal(S.positionsChanged({ a: 1, b: 4 }, { a: 1, b: 3 }), true);
 });
