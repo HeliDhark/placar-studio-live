@@ -304,6 +304,19 @@
             <div class="form-grid two"><label>Nome<input id="catalogCompetitionName" maxlength="120" placeholder="Ex.: Copa Libertadores"></label><label>Participantes<select id="catalogCompetitionParticipantType"><option value="club">Clubes</option><option value="national">Seleções</option><option value="both">Clubes e seleções</option></select></label><label>Organizada por<select id="catalogCompetitionOrganizerType"><option value="organization">Organização/confederação</option><option value="federation">Federação nacional</option></select></label><label>Entidade organizadora<select id="catalogCompetitionOrganizer"></select></label></div>
             <div class="catalog-image-field required"><img id="catalogCompetitionLogoPreview" alt=""><label class="button file-button">Logo obrigatório<input id="catalogCompetitionLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogCompetitionLogoClear" class="button ghost">Remover</button></div>
             <div class="catalog-participants"><fieldset><legend>Participantes elegíveis</legend><p class="hint">A lista é filtrada automaticamente pela entidade organizadora.</p><div id="catalogCompetitionParticipants" class="catalog-check-list tall"></div></fieldset><fieldset><legend>Convidados de fora</legend><p class="hint">Marque aqui exceções que não pertencem à área da competição.</p><div id="catalogCompetitionGuests" class="catalog-check-list tall"></div></fieldset></div>
+            <details class="catalog-standings" open><summary>IDs nas plataformas</summary><div class="form-grid three platform-ids"><label>ID no Flashscore<input id="catalogCompetitionIdFlashscore" maxlength="100" placeholder="Ex.: WjxY29qB"></label><label>ID no SofaScore<input id="catalogCompetitionIdSofascore" maxlength="100" placeholder="Ex.: 5981"></label><label>ID no 365Scores<input id="catalogCompetitionIdScores365" maxlength="100"></label></div></details>
+            <details class="catalog-standings" open><summary>Formato da tabela</summary>
+              <div class="standings-line"><label>Modelo<select id="catalogCompetitionTemplate"><option value="brasileirao">Brasileirão</option><option value="champions">Champions (liga)</option><option value="libertadores">Libertadores (grupos)</option><option value="liga">Liga simples</option><option value="blank">Em branco</option></select></label><button id="catalogCompetitionTemplateApply" class="button ghost">Aplicar modelo</button><label>Pontos por vitória<input id="catalogCompetitionPointsWin" type="number" min="0" max="10"></label><label>Pontos por empate<input id="catalogCompetitionPointsDraw" type="number" min="0" max="10"></label></div>
+              <p class="hint">Aplicar um modelo troca pontos, desempate, faixas e grupos; a classificação digitada fica.</p>
+              <div class="standings-block"><b>Critérios de desempate</b><span class="hint">1. Pontos (sempre o primeiro)</span><div id="catalogCompetitionTiebreakers"></div></div>
+              <div class="standings-block"><b>Faixas coloridas por posição</b><div id="catalogCompetitionZones"></div></div>
+              <div class="standings-block"><b>Grupos</b><div id="catalogCompetitionGroups"></div></div>
+            </details>
+            <details class="catalog-standings" open><summary>Classificação (tabela oficial)</summary>
+              <p class="hint">Digite V, E, D, GP e GC; P, J e SG são calculados e a ordem é automática. Empate em tudo: use as setas.</p>
+              <label style="display:none">Grupo<select id="catalogStandingsGroup"></select></label>
+              <div id="catalogStandings" class="standings-table"></div>
+            </details>
             <div class="button-row"><button class="button primary" data-catalog-save="competitions">Salvar competição</button><button class="button danger ghost" data-catalog-delete="competitions">Excluir</button></div>
           </article>
         </div>
@@ -320,6 +333,7 @@
               <div id="catalogTeamImportPreview" class="catalog-team-import-preview" hidden></div>
             </section>
             <div class="form-grid three"><label>Nome<input id="catalogTeamName" maxlength="120"></label><label>Sigla<input id="catalogTeamAbbr" maxlength="8"></label><label>Tipo<select id="catalogTeamType"><option value="club">Clube</option><option value="national">Seleção</option></select></label><label>País<select id="catalogTeamCountry"></select></label><label>Federação<select id="catalogTeamFederation"></select></label><label>Categoria<input id="catalogTeamCategory" maxlength="40" placeholder="Principal, feminino, sub-20…"></label><label>Formação padrão<input id="catalogTeamFormation" maxlength="20" placeholder="4-3-3"></label><label>Cor principal<input id="catalogTeamPrimary" type="color"></label><label>Cor secundária<input id="catalogTeamSecondary" type="color"></label><label>Cor do texto<input id="catalogTeamTextColor" type="color"></label></div>
+            <div class="form-grid three platform-ids"><label>ID no Flashscore<input id="catalogTeamIdFlashscore" maxlength="100" placeholder="Ex.: WjxY29qB"></label><label>ID no SofaScore<input id="catalogTeamIdSofascore" maxlength="100" placeholder="Ex.: 5981"></label><label>ID no 365Scores<input id="catalogTeamIdScores365" maxlength="100"></label></div>
             <div class="catalog-image-field required"><img id="catalogTeamCrestPreview" alt=""><label class="button file-button">Escudo obrigatório<input id="catalogTeamCrest" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogTeamCrestClear" class="button ghost">Remover</button></div>
             <div class="catalog-participants"><fieldset><legend>Elenco e titulares padrão</legend><p class="hint">O elenco vem dos vínculos cadastrados nos jogadores. Até 11 podem ser marcados como titulares padrão.</p><div id="catalogTeamRoster" class="catalog-roster-list tall"></div></fieldset><fieldset><legend>Comissão técnica</legend><div id="catalogTeamCoaches" class="catalog-check-list tall"></div></fieldset></div>
             <div class="button-row"><button class="button primary" data-catalog-save="teams">Salvar time</button><button class="button danger ghost" data-catalog-delete="teams">Excluir</button></div>
@@ -471,6 +485,7 @@
   <script src="js/standings.js?v=1.0.37"></script>
   <script src="js/control-rules.js?v=1.0.37"></script>
   <script src="js/catalog-apply.js?v=1.0.37"></script>
+  <script src="js/catalog-standings.js?v=1.0.37"></script>
   <script src="js/catalog.js?v=1.0.37"></script>
   <script src="js/control-core.js?v=1.0.37"></script>
   <script src="js/live.js?v=1.0.37"></script>

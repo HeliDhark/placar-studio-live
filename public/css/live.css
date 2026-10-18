@@ -187,3 +187,20 @@ body[data-active-page="live"] .page-heading p{display:none}
 .var-row .var-break{flex-basis:100%;height:0}
 .var-block.is-live{border-color:#e8141c;box-shadow:0 0 0 1px #e8141c inset}
 .var-row .var-live{margin-left:auto;padding:2px 8px;border-radius:6px;background:#e8141c;color:#fff;font-size:11px;font-weight:800}
+
+/* Banco: formato e classificação da competição */
+.catalog-standings{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.catalog-standings>summary{cursor:pointer;font-weight:800}
+.catalog-standings .standings-line{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:6px 0}
+.catalog-standings .standings-line label{flex:1 1 140px}
+.catalog-standings .standings-block{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.catalog-standings .standings-number{width:64px;min-height:32px;padding:4px 6px}
+.catalog-standings .standings-name{width:220px;min-height:32px;padding:4px 8px}
+.catalog-standings .standings-add{width:auto;min-height:32px}
+.standings-table{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.standings-row{display:grid;grid-template-columns:44px minmax(140px,1fr) repeat(5,70px) 40px 40px 44px 110px;align-items:center;gap:6px}
+.standings-head{font-size:11px;font-weight:800;opacity:.8}
+.standings-pos{padding:6px 0 6px 10px;font-weight:800}
+.standings-team{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.standings-actions{display:flex;gap:4px}
+.catalog-standings .standings-line input[type=color]{width:52px;min-height:32px;padding:2px;flex:none}

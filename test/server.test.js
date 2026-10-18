@@ -645,6 +645,12 @@ test('tabelas: servidor normaliza formato, classificação e IDs nas plataformas
   assert.deepEqual(saved.catalog.teams[1].externalIds, { flashscore: '', sofascore: '5981', scores365: '1234' });
 });
 
+test('banco: editor de formato e classificação na competição e IDs nas plataformas', async () => {
+  const html = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const id of ['catalogCompetitionTemplate', 'catalogCompetitionTemplateApply', 'catalogCompetitionPointsWin', 'catalogCompetitionPointsDraw', 'catalogCompetitionTiebreakers', 'catalogCompetitionZones', 'catalogCompetitionGroups', 'catalogStandings', 'catalogStandingsGroup', 'catalogCompetitionIdFlashscore', 'catalogCompetitionIdSofascore', 'catalogCompetitionIdScores365', 'catalogTeamIdFlashscore', 'catalogTeamIdSofascore', 'catalogTeamIdScores365']) assert.match(html, new RegExp('id="' + id + '"'), id);
+  assert.ok(html.includes('js/catalog-standings.js'));
+});
+
 test('leitor seleciona Total e extrai identidade, posições, escudo e técnico', async () => {
   const { firstRead, secondRead: team, totalSelected } = await runTeamPageReader();
   assert.equal(firstRead.ready, false);
