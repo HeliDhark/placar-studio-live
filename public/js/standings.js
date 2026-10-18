@@ -134,8 +134,10 @@
   }
 
   // Rodada ao vivo: jogos digitados + o da transmissão (o mesmo par digitado à mão é trocado pelo da transmissão).
-  function liveRound(competition, games, game) {
-    const broadcast = broadcastGame(competition, game);
+  // closedGameId: o jogo da transmissão já entrou na tabela oficial ("Fechar rodada") e não conta de novo.
+  function liveRound(competition, games, game, closedGameId = '') {
+    const closed = closedGameId && game && game.id === closedGameId;
+    const broadcast = closed ? null : broadcastGame(competition, game);
     const pair = item => [item.homeId, item.awayId].sort().join('|');
     const typed = (games || []).filter(item => !broadcast || pair(item) !== pair(broadcast));
     return { games: broadcast ? [...typed, broadcast] : typed };
@@ -156,7 +158,8 @@
     if (!competition) return null;
     const groups = ((competition.format || {}).groups) || [];
     const group = groups.find(item => item.id === request.groupId) || groups[0] || null;
-    const round = request.live ? liveRound(competition, ((liveRounds || {})[competition.id] || {}).games || [], game) : null;
+    const live = (liveRounds || {})[competition.id] || {};
+    const round = request.live ? liveRound(competition, live.games || [], game, live.closedGameId || '') : null;
     const rows = standingsTable(competition, catalog, group ? group.id : 'main', round);
     if (!rows.length) return null;
     const size = request.kind === 'full' ? 20 : 10;

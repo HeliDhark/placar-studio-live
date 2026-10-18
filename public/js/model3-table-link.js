@@ -22,8 +22,8 @@
       goals.forEach(goal => model3().playGoal(goal.side, goal.before, goal.after));
     }
 
-    function start(request, game, catalog, instant) {
-      const snapshot = window.PlacarStandings && window.PlacarStandings.tableSnapshot(catalog, request, game);
+    function start(request, game, state, instant) {
+      const snapshot = window.PlacarStandings && window.PlacarStandings.tableSnapshot(state.catalog, request, game, state.liveRounds || {});
       if (!snapshot) return;
       running = snapshot.kind;
       gameId = game.id;
@@ -44,7 +44,7 @@
       if (!seeded) {
         seeded = true;
         lastId = request.id || 0;
-        if (request.action === 'show' && request.fixed && request.id && game && !state.blocked) start(request, game, state.catalog, true);
+        if (request.action === 'show' && request.fixed && request.id && game && !state.blocked) start(request, game, state, true);
         return;
       }
       if (!request.id || request.id === lastId) return;
@@ -55,7 +55,13 @@
       }
       if (!game || state.blocked) return;
       if (running) table().stop(false);
-      start(request, game, state.catalog, false);
+      start(request, game, state, false);
+    }
+
+    // Aviso automático (time do jogo mudou de posição): mostra sem mexer no pedido do painel; não interrompe nada.
+    function show(request, game, state = {}) {
+      if (running || !game || state.blocked) return;
+      start(request, game, state, false);
     }
 
     // Gol: só a completa (placar fora) guarda; com a mini o placar toca na hora.
@@ -65,7 +71,7 @@
       return true;
     }
 
-    return { update, goal, busy: () => running === 'full' };
+    return { update, show, goal, busy: () => running === 'full' };
   }
 
   window.PlacarModel3TableLink = { create };

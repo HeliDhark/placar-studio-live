@@ -32,6 +32,9 @@
   let lastCardShowId = null;
   let lastSubShowId = null;
   let lastVarShowId = null;
+  // Aviso automático da classificação ao vivo: últimas posições dos times do jogo.
+  let autoTableKey = null;
+  let autoTablePositions = null;
   // Nome no placar: a sigla sai por cima e o nome entra por baixo (e o contrário na volta).
   const NAME_OUT_MS = 240;
   const NAME_IN_MS = 420;
@@ -663,7 +666,22 @@
     // Apresentação dos times (Modelo 3): pedido do painel; a escalação tocando tem a vez.
     if (model3IntroLink) model3IntroLink.update(visual.introShow || {}, game, scoreboardModule.template, { blocked: Boolean(model3LineupLink && model3LineupLink.busy()) });
     // Tabelas (Modelo 3): mini com o placar no ar; completa tira o placar.
-    if (model3TableLink) model3TableLink.update(visual.tableShow || {}, game, scoreboardModule.template, { catalog: state.catalog, blocked: Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy()) });
+    const tableState = { catalog: state.catalog, liveRounds: visual.liveRounds || {}, blocked: Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy()) };
+    if (model3TableLink) model3TableLink.update(visual.tableShow || {}, game, scoreboardModule.template, tableState);
+    // Aviso automático: um time do jogo mudou de posição na classificação ao vivo → mini "Times do jogo" ao vivo.
+    const auto = visual.tableAuto || {};
+    if (model3TableLink && scoreboardModule.template === 'tv' && auto.enabled && window.PlacarStandings) {
+      const request = { id: 0, action: 'show', competitionId: auto.competitionId, groupId: auto.groupId, kind: 'mini', mode: 'match', page: 1, top: 4, teamIds: [], seconds: auto.seconds || 6, fixed: false, live: true };
+      const snapshot = window.PlacarStandings.tableSnapshot(state.catalog, request, game, visual.liveRounds || {});
+      const positions = snapshot ? Object.fromEntries(snapshot.pages[0].map(row => [row.abbr, row.position])) : null;
+      const key = `${game.id}|${auto.competitionId}|${auto.groupId}`;
+      if (positions && autoTableKey === key && window.PlacarStandings.positionsChanged(autoTablePositions, positions)) model3TableLink.show(request, game, tableState);
+      autoTableKey = key;
+      autoTablePositions = positions;
+    } else {
+      autoTableKey = null;
+      autoTablePositions = null;
+    }
     if (scoreboardModule.template === 'tv') {
       setStageVisible(stage, false, false);
       const shown = Boolean(visual.scoreboardVisible) && scoreboardModule.enabled !== false;

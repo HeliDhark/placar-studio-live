@@ -753,7 +753,7 @@ function migrateState(value) {
   // Classificação ao vivo: jogos da rodada por competição (estado ao vivo, fora do Banco) e aviso automático.
   const rounds = safeObject(value.visual.liveRounds) ? value.visual.liveRounds : {};
   value.visual.liveRounds = Object.fromEntries(Object.entries(rounds).filter(([id, round]) => cleanId(id) && safeObject(round)).slice(0, 30)
-    .map(([id, round]) => [cleanId(id), { games: normalizeRound(round).games.map(({ fromBroadcast, ...game }) => game) }]));
+    .map(([id, round]) => [cleanId(id), { games: normalizeRound(round).games.map(({ fromBroadcast, ...game }) => game), closedGameId: cleanId(round.closedGameId) }]));
   const auto = safeObject(value.visual.tableAuto) ? value.visual.tableAuto : {};
   value.visual.tableAuto = {
     enabled: Boolean(auto.enabled), competitionId: cleanId(auto.competitionId), groupId: cleanId(auto.groupId),

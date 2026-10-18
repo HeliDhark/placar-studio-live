@@ -159,3 +159,14 @@ test('classificação ao vivo: ▲ e ▼ com quantas posições ao lado da posi�
   table.drawAt(snapshot('full', [[line(1, 'FLA', 'Flamengo', { delta: 3 })]]), 1900);
   assert.ok(texts.includes('▲3'), texts.join('|'));
 });
+
+test('ligação: aviso automático mostra a mini sem mexer no pedido do painel', () => {
+  const { link, calls, catalog, game } = loadTableLink();
+  link.update(request({ id: 4, action: 'show' }), game, 'tv', { catalog });
+  link.update(request({ id: 4, action: 'show' }), game, 'tv', { catalog });
+  assert.deepEqual(calls, [], 'primeira leitura só anota');
+  link.show(request({ id: 0, action: 'show', mode: 'top', top: 1, seconds: 6 }), game, { catalog });
+  assert.deepEqual(calls, ['start:mini:1:6:false:false']);
+  link.update(request({ id: 4, action: 'show' }), game, 'tv', { catalog });
+  assert.deepEqual(calls, ['start:mini:1:6:false:false'], 'o pedido antigo do painel não volta');
+});

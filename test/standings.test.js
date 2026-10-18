@@ -178,3 +178,14 @@ test('mudança de posição dos times do jogo', () => {
   assert.equal(S.positionsChanged({ a: 1, b: 4 }, { a: 1, b: 4 }), false);
   assert.equal(S.positionsChanged({ a: 1, b: 4 }, { a: 1, b: 3 }), true);
 });
+
+test('fechar rodada com o jogo da transmissão: depois ele não conta de novo', () => {
+  const { catalog, game } = liveFixture();
+  const finished = { ...game('FINISHED'), id: 'game_1' };
+  const liga = catalog.competitions[0];
+  assert.equal(S.liveRound(liga, [], finished).games.length, 1);
+  assert.equal(S.liveRound(liga, [], finished, 'game_1').games.length, 0, 'jogo já fechado');
+  assert.equal(S.liveRound(liga, [], finished, 'outro').games.length, 1);
+  const snap = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'page', live: true }, finished, { liga: { games: [], closedGameId: 'game_1' } }));
+  assert.deepEqual(snap.pages[0].map(item => item.delta), [0, 0, 0, 0]);
+});

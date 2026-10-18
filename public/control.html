@@ -170,6 +170,12 @@
               <label id="tableTopField">Quantos<input id="tableTop" type="number" min="1" max="20" value="4"></label>
               <label id="tableTeamsField">Times (Ctrl para vários)<select id="tableTeams" multiple size="5"></select></label>
             </div>
+            <div class="table-live">
+              <label class="switch"><input id="tableLive" type="checkbox"><span></span>Classificação ao vivo (tabela + jogos da rodada, com ▲▼)</label>
+              <b class="table-live-title">Jogos da rodada</b>
+              <div id="tableRoundGames" class="table-round"></div>
+              <div class="table-live-actions"><button id="tableAddGame" class="chip">+ jogo</button><label class="switch"><input id="tableAuto" type="checkbox"><span></span>Mostrar quando um time do jogo mudar de posição</label><label class="table-auto-seconds">por<input id="tableAutoSeconds" type="number" min="1" max="60" value="6">s</label><button id="tableCloseRound" class="button ghost">Fechar rodada</button></div>
+            </div>
             <div class="stat-footer"><button id="tableShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="tableSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="tableFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="tableHide" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-intro-card">
