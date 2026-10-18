@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.36
+PLACAR STUDIO LIVE 1.0.37
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -175,7 +175,13 @@ cores dos times.
   (uniforme)" com 2 cores (fora e dentro) e uma 3ª opcional. É por jogo, porque
   muda com o uniforme. Sem ajuste, usa a cor principal e a secundária do time.
 - Gol: animação do pacote com escudo e GOOOOL. "Mostrar autor" (em Ao vivo)
-  mostra a faixa com número, nome e foto do jogador, separada do gol.
+  mostra a faixa com número, nome e foto do jogador, separada do gol. "Gol com
+  autor" soma o gol do lado escolhido e toca o gol já com o jogador (GOOOOL e
+  faixa do jogador numa animação só).
+- Soma dos placares: no cartão Estatísticas, a linha Soma dos placares mostra
+  o agregado (agregado anterior de Preparar jogo + placar atual); Mostrar põe a
+  faixa do pacote embaixo do placar pelo Tempo escolhido ou, com Fixa, até
+  Retirar.
 - Cartão vermelho: aparece ao lado do time; com 2 ou mais, mostra o número.
 - Acréscimo: no fim do tempo regulamentar o cronômetro para em 45:00 (90:00 no
   relógio contínuo) e entra a caixa do acréscimo: "+N" com os minutos lançados
@@ -229,6 +235,10 @@ cores dos times.
   jogador; Cartão cancelado (vermelho ou 2º amarelo, escolha em "Cartão") tira
   1 vermelho; Erro de identidade mostra o GC de cartão do jogador certo.
   "Retirar checagem" tira a faixa sem decisão.
+  No painel, o VAR fica em três blocos (1. Lance, 2. Checagem, 3. Decisão); o
+  botão escolhido fica destacado e, com uma checagem no ar, o bloco Decisão
+  mostra "NO AR". Na troca da checagem para a decisão o selo VAR fica parado e
+  a faixa fecha e reabre com a decisão.
 - Apresentação dos times: em Preparar jogo > Competição, preencha Rodada/Fase,
   Estádio e Cidade (por jogo). No Ao vivo, o cartão Apresentação dos times
   mostra o quadro do pré-jogo em tela cheia: escudos, nomes, logo do
