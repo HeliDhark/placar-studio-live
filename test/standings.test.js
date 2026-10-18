@@ -98,3 +98,35 @@ test('rodada ao vivo: jogo em andamento muda posições e marca a diferença; fe
   assert.deepEqual(closed.standings.main.find(item => item.teamId === 'a'), row('a', 1, 0, 1, 1, 2));
   assert.deepEqual(closed.round.games.map(game => game.id), ['j2']);
 });
+
+test('vaga garantida: a linha usa a cor da faixa escolhida em qualquer posição', () => {
+  const comp = competition([row('a', 3, 0, 0, 3, 0), row('b', 0, 0, 3, 0, 3)], { zones: [{ name: 'Libertadores', from: 1, to: 1, color: '#17bc4b' }] });
+  comp.standings.main[1].guaranteed = 'Libertadores';
+  const table = plain(S.standingsTable(comp, catalogOf(['a', 'b'])));
+  assert.deepEqual(table.map(item => [item.teamId, item.zone && item.zone.color, item.guaranteed]), [['a', '#17bc4b', false], ['b', '#17bc4b', true]]);
+});
+
+test('retrato da tabela para a tela: competição do jogo, grupo, recortes e páginas', () => {
+  const ids = Array.from({ length: 24 }, (_, index) => `t${String(index + 1).padStart(2, '0')}`);
+  const catalog = { ...catalogOf(ids), competitions: [
+    { id: 'liga', name: 'Brasileirão', ...competition(ids.map((id, index) => row(id, 24 - index, 0, 0, 0, 0)), { zones: [{ name: 'G4', from: 1, to: 4, color: '#17bc4b' }] }) },
+    { id: 'copa', name: 'Libertadores', ...competition([], { groups: [{ id: 'g1', name: 'Grupo A' }] }), standings: { g1: [row('t01', 1, 0, 0, 2, 0), row('t02', 0, 0, 1, 0, 2)] } }
+  ] };
+  const game = { match: { catalogCompetitionId: 'liga' }, teams: { home: { catalogTeamId: 't14' }, away: { catalogTeamId: 't01' } } };
+  const page = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'page', page: 1 }, game));
+  assert.equal(page.title, 'BRASILEIRÃO');
+  assert.equal(page.pages.length, 1);
+  assert.equal(page.pages[0].length, 10);
+  assert.deepEqual(page.pages[0][0], { position: 1, abbr: 'T01', name: 'T01', p: 72, j: 24, w: 24, sg: 0, gf: 0, color: '#17bc4b', guaranteed: false });
+  assert.equal(page.pages[0][5].color, '');
+  assert.equal(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'page', page: 2 }, game)).pages[0].length, 4);
+  assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'all' }, game)).pages.map(list => list.length), [10, 10, 4]);
+  assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'all' }, game)).pages.map(list => list.length), [20, 4]);
+  assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'top', top: 4 }, game)).pages[0].map(item => item.position), [1, 2, 3, 4]);
+  assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'match' }, game)).pages[0].map(item => item.position), [1, 14]);
+  assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'teams', teamIds: ['t03', 'nada'] }, game)).pages[0].map(item => item.position), [3]);
+  const group = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'page', competitionId: 'copa', groupId: 'g1' }, game));
+  assert.equal(group.title, 'LIBERTADORES · GRUPO A');
+  assert.equal(group.pages[0].length, 2);
+  assert.equal(S.tableSnapshot(catalog, { kind: 'mini', mode: 'page', competitionId: 'nada' }, game), null);
+});

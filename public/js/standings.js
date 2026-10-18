@@ -73,7 +73,7 @@
     const teams = new Map(((catalog && catalog.teams) || []).map(team => [team.id, team]));
     return (((competition.standings || {})[groupId]) || []).filter(item => teams.has(item.teamId)).map(item => {
       const team = teams.get(item.teamId);
-      return { teamId: item.teamId, name: team.name || '', abbr: team.abbr || '', crest: team.crest || '', w: number(item.w), d: number(item.d), l: number(item.l), gf: number(item.gf), ga: number(item.ga) };
+      return { teamId: item.teamId, name: team.name || '', abbr: team.abbr || '', crest: team.crest || '', w: number(item.w), d: number(item.d), l: number(item.l), gf: number(item.gf), ga: number(item.ga), guaranteedZone: item.guaranteed || '' };
     });
   }
 
@@ -84,8 +84,11 @@
     const officialPosition = new Map(official.map(item => [item.teamId, item.position]));
     const rows = round ? order(withRound(baseRows(competition, catalog, groupId), round, groupId), competition, groupId) : official;
     return rows.map(item => {
-      const zone = zones.find(entry => entry.from <= item.position && item.position <= entry.to) || null;
-      return { ...item, j: item.w + item.d + item.l, sg: item.gf - item.ga, zone: zone ? { name: zone.name, color: zone.color } : null, delta: round ? officialPosition.get(item.teamId) - item.position : 0 };
+      // Vaga garantida (ex.: campeão de outra competição): a cor da faixa escolhida, em qualquer posição.
+      const guaranteed = item.guaranteedZone ? zones.find(entry => entry.name === item.guaranteedZone) || null : null;
+      const zone = guaranteed || zones.find(entry => entry.from <= item.position && item.position <= entry.to) || null;
+      const { guaranteedZone, ...rest } = item;
+      return { ...rest, j: item.w + item.d + item.l, sg: item.gf - item.ga, zone: zone ? { name: zone.name, color: zone.color } : null, guaranteed: Boolean(guaranteed), delta: round ? officialPosition.get(item.teamId) - item.position : 0 };
     });
   }
 
@@ -114,5 +117,33 @@
     return next;
   }
 
-  window.PlacarStandings = { TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, tableSlice, closeRound };
+  // Retrato para a tela: competição (a do jogo se não escolhida), grupo, recorte e páginas (10 na mini, 20 na completa).
+  function tableSnapshot(catalog, request = {}, game = null) {
+    const competitions = (catalog && catalog.competitions) || [];
+    const id = request.competitionId || (game && game.match && game.match.catalogCompetitionId) || '';
+    const competition = competitions.find(item => item.id === id);
+    if (!competition) return null;
+    const groups = ((competition.format || {}).groups) || [];
+    const group = groups.find(item => item.id === request.groupId) || groups[0] || null;
+    const rows = standingsTable(competition, catalog, group ? group.id : 'main');
+    if (!rows.length) return null;
+    const size = request.kind === 'full' ? 20 : 10;
+    const teams = side => game && game.teams && game.teams[side] && game.teams[side].catalogTeamId;
+    let pages;
+    if (request.mode === 'all') pages = Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));
+    else if (request.mode === 'top') pages = [tableSlice(rows, { mode: 'top', top: Math.min(size, number(request.top) || 4) })];
+    else if (request.mode === 'match') pages = [tableSlice(rows, { mode: 'teams', teamIds: [teams('home'), teams('away')].filter(Boolean) })];
+    else if (request.mode === 'teams') pages = [tableSlice(rows, { mode: 'teams', teamIds: request.teamIds || [] }).slice(0, size)];
+    else pages = [tableSlice(rows, { mode: 'page', page: request.page || 1, size })];
+    pages = pages.filter(list => list.length);
+    if (!pages.length) return null;
+    const upper = value => String(value || '').toLocaleUpperCase('pt-BR');
+    return {
+      kind: request.kind === 'full' ? 'full' : 'mini',
+      title: upper(competition.name) + (group ? ` · ${upper(group.name)}` : ''),
+      pages: pages.map(list => list.map(item => ({ position: item.position, abbr: item.abbr, name: item.name, p: item.p, j: item.j, w: item.w, sg: item.sg, gf: item.gf, color: item.zone ? item.zone.color : '', guaranteed: item.guaranteed })))
+    };
+  }
+
+  window.PlacarStandings = { TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, tableSlice, closeRound, tableSnapshot };
 })();

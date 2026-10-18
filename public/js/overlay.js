@@ -626,8 +626,11 @@
   // Escalação do Modelo 3: tira o placar, toca no mesmo canvas e devolve o placar no fim (com os gols guardados).
   const model3LineupLink = window.PlacarModel3LineupLink ? window.PlacarModel3LineupLink.create({ onDone: () => renderScoreboard() }) : null;
   const model3IntroLink = window.PlacarModel3IntroLink ? window.PlacarModel3IntroLink.create({ onDone: () => renderScoreboard() }) : null;
-  // Escalação ou apresentação dos times no canvas: o placar espera.
-  const model3LineupBusy = () => Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy());
+  const model3TableLink = window.PlacarModel3TableLink ? window.PlacarModel3TableLink.create({ onDone: () => renderScoreboard() }) : null;
+  if (window.PlacarModel3Table && $('#model3TableRoot')) window.PlacarModel3Table.mount($('#model3TableRoot'));
+  // Escalação, apresentação dos times ou tabela completa no ar: o placar espera.
+  const model3LineupBusy = () => Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy())
+    || Boolean(model3TableLink && model3TableLink.busy());
   let model3RevealTimer = 0;
   function renderModel3(game, module, shouldShow) {
     const model3 = window.PlacarModel3;
@@ -659,6 +662,8 @@
     const simplified = scoreboardModule.template === 'simplified';
     // Apresentação dos times (Modelo 3): pedido do painel; a escalação tocando tem a vez.
     if (model3IntroLink) model3IntroLink.update(visual.introShow || {}, game, scoreboardModule.template, { blocked: Boolean(model3LineupLink && model3LineupLink.busy()) });
+    // Tabelas (Modelo 3): mini com o placar no ar; completa tira o placar.
+    if (model3TableLink) model3TableLink.update(visual.tableShow || {}, game, scoreboardModule.template, { catalog: state.catalog, blocked: Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy()) });
     if (scoreboardModule.template === 'tv') {
       setStageVisible(stage, false, false);
       const shown = Boolean(visual.scoreboardVisible) && scoreboardModule.enabled !== false;
@@ -722,7 +727,8 @@
             return;
           }
           const held = (model3LineupLink && model3LineupLink.goal(side, previous[side], scoreSnapshot[side]))
-            || (model3IntroLink && model3IntroLink.goal(side, previous[side], scoreSnapshot[side]));
+            || (model3IntroLink && model3IntroLink.goal(side, previous[side], scoreSnapshot[side]))
+            || (model3TableLink && model3TableLink.goal(side, previous[side], scoreSnapshot[side]));
           if (!held) model3.playGoal(side, previous[side], scoreSnapshot[side]);
         });
         const goalTest = scoreboardModule.goalTest || {};

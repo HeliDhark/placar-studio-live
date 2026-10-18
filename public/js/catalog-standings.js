@@ -99,7 +99,7 @@
       const table = S().standingsTable({ format: draft.format, standings: draft.standings, manualOrder: draft.manualOrder }, catalog, groupId);
       const box = $('#catalogStandings');
       box.textContent = '';
-      const head = el('div', { class: 'standings-row standings-head' }, ['Pos', 'Time', 'V', 'E', 'D', 'GP', 'GC', 'P', 'J', 'SG', ''].map(text => el('span', { text })));
+      const head = el('div', { class: 'standings-row standings-head' }, ['Pos', 'Time', 'V', 'E', 'D', 'GP', 'GC', 'P', 'J', 'SG', 'Vaga garantida', ''].map(text => el('span', { text })));
       box.appendChild(head);
       // Ordem atual (para as setas do desempate manual entre empatados).
       const ids = table.map(item => item.teamId);
@@ -118,10 +118,13 @@
         const sameAbove = index > 0 && table[index - 1].tied && table[index - 1].p === item.p;
         const sameBelow = index < table.length - 1 && table[index + 1].tied && table[index + 1].p === item.p;
         box.appendChild(el('div', { class: 'standings-row' }, [
-          el('span', { class: 'standings-pos', style: item.zone ? `box-shadow: inset 4px 0 0 ${item.zone.color}` : null, title: item.zone ? item.zone.name : '', text: String(item.position) }),
+          el('span', { class: 'standings-pos', style: item.zone ? `box-shadow: inset 4px 0 0 ${item.zone.color}` : null, title: item.zone ? item.zone.name : '', text: `${item.position}${item.guaranteed ? '•' : ''}` }),
           el('span', { class: 'standings-team', text: `${item.abbr} ${item.name}` }),
           numberInput(stored.w, set('w')), numberInput(stored.d, set('d')), numberInput(stored.l, set('l')), numberInput(stored.gf, set('gf')), numberInput(stored.ga, set('ga')),
           el('b', { text: String(item.p) }), el('span', { text: String(item.j) }), el('span', { text: String(item.sg) }),
+          // Vaga garantida (ex.: campeão de outra competição): a cor da faixa escolhida em qualquer posição.
+          el('select', { class: 'standings-guaranteed', title: 'Vaga garantida', onchange: event => { if (event.target.value) stored.guaranteed = event.target.value; else delete stored.guaranteed; render(); } },
+            [el('option', { value: '', text: 'Vaga garantida: —' }), ...draft.format.zones.filter(zone => zone.name).map(zone => el('option', { value: zone.name, text: zone.name, selected: stored.guaranteed === zone.name }))]),
           el('span', { class: 'standings-actions' }, [
             item.tied && sameAbove ? el('button', { class: 'chip small', text: '↑', title: 'Empate total: passar à frente', onclick: () => moveTied(item.teamId, -1) }) : null,
             item.tied && sameBelow ? el('button', { class: 'chip small', text: '↓', title: 'Empate total: passar para trás', onclick: () => moveTied(item.teamId, 1) }) : null,

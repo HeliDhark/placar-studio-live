@@ -478,6 +478,12 @@ test('conversor inclui a soma dos placares', () => {
   assert.equal(projects.soma, 'Soma dos Placares - Pacote Gráfico Globo 2025.xml');
 });
 
+test('conversor inclui as tabelas (mini e completa)', () => {
+  const { projects } = require('../scripts/alight-para-timeline.js');
+  assert.equal(projects.miniTabela, 'Mini tabela de classificação (de 1 a 10) - Pacote Gráfico Globo 2025.xml');
+  assert.equal(projects.tabela, 'Tabela (Campeonato + PNG) - Pacote Gráfico Globo 2025.xml');
+});
+
 test('conversor inclui a substituição', () => {
   const { projects } = require('../scripts/alight-para-timeline.js');
   assert.equal(projects.substituicao, 'Substituição - Pacote Gráfico Globo 2025.xml');

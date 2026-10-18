@@ -216,6 +216,69 @@
     renderCardRow();
     renderSubRow();
     renderVarRow();
+    renderTableCard();
+  }
+
+  // Tabelas (Modelo 3): competição (a do jogo ou outra do Banco), grupo, mini/completa e recorte.
+  let tableKind = 'mini';
+  let tableToken = '';
+  function renderTableCard() {
+    $$('[data-table-kind]').forEach(button => button.classList.toggle('is-current', button.dataset.tableKind === tableKind));
+    const catalogData = state().catalog || {};
+    const competitions = (catalogData.competitions || []).filter(item => Object.values(item.standings || {}).some(rows => rows.length));
+    const select = $('#tableCompetition');
+    const token = JSON.stringify(competitions.map(item => [item.id, item.name, (item.format.groups || []).map(group => [group.id, group.name]), Object.values(item.standings || {}).flat().map(row => row.teamId)]));
+    if (token !== tableToken && document.activeElement !== select) {
+      tableToken = token;
+      const previous = select.value;
+      select.textContent = '';
+      select.appendChild(new Option('Do jogo (Preparar jogo)', ''));
+      competitions.forEach(item => select.appendChild(new Option(item.name, item.id)));
+      select.value = [...select.options].some(option => option.value === previous) ? previous : '';
+    }
+    const id = select.value || game().match.catalogCompetitionId || '';
+    const competition = (catalogData.competitions || []).find(item => item.id === id);
+    const groups = (competition && competition.format && competition.format.groups) || [];
+    const groupSelect = $('#tableGroup');
+    if (document.activeElement !== groupSelect) {
+      const previousGroup = groupSelect.value;
+      groupSelect.textContent = '';
+      groups.forEach(group => groupSelect.appendChild(new Option(group.name, group.id)));
+      if (groups.some(group => group.id === previousGroup)) groupSelect.value = previousGroup;
+    }
+    $('#tableGroupField').style.display = groups.length ? '' : 'none';
+    const mode = $('#tableMode').value;
+    $('#tablePageField').style.display = mode === 'page' ? '' : 'none';
+    $('#tableTopField').style.display = mode === 'top' ? '' : 'none';
+    $('#tableTeamsField').style.display = mode === 'teams' ? '' : 'none';
+    const teamsSelect = $('#tableTeams');
+    if (mode === 'teams' && document.activeElement !== teamsSelect) {
+      const chosen = new Set([...teamsSelect.selectedOptions].map(option => option.value));
+      const key = groups.length ? (groupSelect.value || groups[0].id) : 'main';
+      const teams = new Map((catalogData.teams || []).map(team => [team.id, team]));
+      teamsSelect.textContent = '';
+      ((competition && competition.standings && competition.standings[key]) || []).forEach(row => {
+        const team = teams.get(row.teamId);
+        if (!team) return;
+        const option = new Option(team.name, team.id);
+        option.selected = chosen.has(team.id);
+        teamsSelect.appendChild(option);
+      });
+    }
+  }
+
+  function showTable() {
+    const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 8)));
+    const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    if (!competitionId) return control.toast('Escolha a competição (ou ligue o jogo a uma competição em Preparar jogo).', true);
+    const request = {
+      id: Date.now(), action: 'show', competitionId, groupId: $('#tableGroup').value || '', kind: tableKind, mode: $('#tableMode').value,
+      page: Math.max(1, Math.min(10, Math.round(Number($('#tablePage').value) || 1))), top: Math.max(1, Math.min(20, Math.round(Number($('#tableTop').value) || 4))),
+      teamIds: [...$('#tableTeams').selectedOptions].map(option => option.value), seconds, fixed: $('#tableFixed').checked
+    };
+    if (!window.PlacarStandings.tableSnapshot(state().catalog, request, game())) return control.toast('Essa tabela está vazia (ou o recorte não tem times).', true);
+    control.queuePatch({ visual: { tableShow: request } });
+    control.toast(`Tabela ${tableKind === 'full' ? 'completa' : 'mini'} no ar.`);
   }
 
   // VAR (Modelo 3): time (ou sem time), jogador, checagem (fica no ar até a decisão) e decisão com efeito no placar.
@@ -584,6 +647,11 @@
       control.queuePatch({ visual: { statShow: { key, id: Date.now(), seconds, fixed: $('#statFixed').checked, active: true } } });
     }));
     $('#statHide').addEventListener('click', () => control.queuePatch({ visual: { statShow: { id: Date.now(), active: false } } }));
+    // Tabelas.
+    $$('[data-table-kind]').forEach(button => button.addEventListener('click', () => { tableKind = button.dataset.tableKind === 'full' ? 'full' : 'mini'; renderTableCard(); }));
+    ['#tableCompetition', '#tableGroup', '#tableMode'].forEach(selector => $(selector).addEventListener('change', renderTableCard));
+    $('#tableShowButton').addEventListener('click', showTable);
+    $('#tableHide').addEventListener('click', () => control.queuePatch({ visual: { tableShow: { id: Date.now(), action: 'hide', competitionId: '', groupId: '', kind: tableKind, mode: 'page', page: 1, top: 4, teamIds: [], seconds: 8, fixed: false } } }));
     // Apresentação dos times (Modelo 3): pelo tempo ou fixa até Retirar.
     $('#introShow').addEventListener('click', () => {
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#introSeconds').value) || 8)));

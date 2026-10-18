@@ -2,3 +2,5 @@
 .model3-root{position:absolute;z-index:20;left:0;top:0;width:1920px;height:1080px;transform-origin:163px 37px;pointer-events:none}
 .model3-root[hidden]{display:none}
 .model3-canvas{display:block;width:1920px;height:1080px}
+.model3-table-root{position:absolute;z-index:21;left:0;top:0;width:1920px;height:1080px;pointer-events:none}
+.model3-table-canvas{display:block;width:1920px;height:1080px}

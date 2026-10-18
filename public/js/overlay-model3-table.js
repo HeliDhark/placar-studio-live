@@ -1,0 +1,227 @@
+(function () {
+  'use strict';
+
+  // Tabelas do Modelo 3 (mini de 10 linhas e completa de 20), num canvas próprio em tela cheia: a mini convive com o
+  // placar. Linhas a mais que o recorte somem; cada linha é achada pela altura da camada (ou da caixa em que está presa).
+  const { drawScene } = window.PlacarModel3Render;
+  const timelines = window.PlacarModel3Timelines || {};
+  const PROJECTS = { mini: 'miniTabela', full: 'tabela' };
+  const TIMES = { mini: { inEnd: 1720, outFrom: 12950, rest: 6000 }, full: { inEnd: 2049, outFrom: null, rest: 1900 } };
+  const FADE_MS = 400;
+  const NEUTRAL = '#ff545356';
+  const NAME_WIDTH = 280;
+  const ZONE_COLORS = ['#ff17bc4b', '#ff1cbd8f', '#ff0c70b3', '#ff545356', '#ff605f61', '#ffb6001b'];
+  const TITLES = ['BRASILEIRÃO', 'NOME DO CAMPEONATO'];
+
+  let element = null;
+  let scale = 1;
+  let run = null;
+  let frame = 0;
+  let timer = 0;
+
+  const valueAt = (keys, ms) => { if (!keys || !keys.length) return null; let value = keys[0].v; for (const key of keys) if (key.t <= ms) value = key.v; return value; };
+  const hex = color => /^#[0-9a-f]{6}$/i.test(color || '') ? `#ff${color.slice(1)}` : color;
+
+  // Mapa de linhas de cada projeto: linha (0…) de cada camada pela altura no repouso; x local para os números.
+  const layouts = {};
+  function layout(kind) {
+    if (layouts[kind]) return layouts[kind];
+    const scene = timelines[PROJECTS[kind]];
+    if (!scene) return null;
+    const rest = TIMES[kind].rest;
+    const byId = new Map(scene.layers.map(layer => [layer.id, layer]));
+    const anchorOf = layer => (layer.parent && byId.get(layer.parent)) || layer;
+    const yOf = layer => (valueAt(anchorOf(layer).tracks.location, rest) || [0, 0])[1];
+    // Linhas = alturas das caixas de nome (completa: caixas pretas; mini: painéis escuros).
+    const rowColor = kind === 'full' ? '#ff000000' : '#ff161616';
+    const rows = [...new Set(scene.layers.filter(layer => layer.kind === 'shape' && String(layer.fill && layer.fill.color).toLowerCase() === rowColor).map(layer => Math.round(yOf(layer))))].sort((a, b) => a - b);
+    const rowOf = new Map();
+    scene.layers.forEach(layer => {
+      const y = yOf(layer);
+      const index = rows.findIndex(rowY => Math.abs(rowY - y) <= 12);
+      if (index >= 0 && !TITLES.includes(String(layer.text && layer.text.content || '').trim())) rowOf.set(layer, index);
+    });
+    layouts[kind] = { scene, rows, rowOf, parentOf: layer => layer.parent && byId.get(layer.parent) };
+    return layouts[kind];
+  }
+
+  function makeBind(kind, data, rows) {
+    const map = layout(kind);
+    const fonts = (window.PlacarModel3 && window.PlacarModel3.fontHooks) || {};
+    const row = layer => (map.rowOf.has(layer) ? map.rowOf.get(layer) : -1);
+    const item = layer => rows[row(layer)] || null;
+    const x = layer => (valueAt(layer.tracks.location, TIMES[kind].rest) || [0])[0];
+    const parentColor = layer => { const parent = map.parentOf(layer); return parent ? String(parent.fill && parent.fill.color).toLowerCase() : ''; };
+    return {
+      text(layer, original) {
+        const content = String(original || '').trim();
+        if (TITLES.includes(content)) return data.title;
+        const entry = item(layer);
+        if (!entry) return original;
+        if (content === 'CLU') return entry.abbr;
+        if (content === 'NOME DO TIME') return String(entry.name || '').toLocaleUpperCase('pt-BR');
+        if (/^\d+$/.test(content) && content !== '00') return `${entry.position}${entry.guaranteed ? '•' : ''}`;
+        if (content === '00') {
+          if (kind === 'mini') return String(x(layer) < 410 ? entry.p : entry.j);
+          if (parentColor(layer) === '#ff000000') return String(entry.p);
+          const at = x(layer);
+          return String(at < -45 ? entry.j : at < 0 ? entry.w : at < 48 ? entry.sg : entry.gf);
+        }
+        return original;
+      },
+      hidden: layer => row(layer) >= 0 && !item(layer),
+      fill(layer, original) {
+        const color = String(original || '').toLowerCase();
+        const entry = item(layer);
+        if (entry && ZONE_COLORS.includes(color)) return entry.color ? hex(entry.color) : NEUTRAL;
+        return original;
+      },
+      fitWidth(layer, content, context) {
+        if (String(layer.text && layer.text.content || '').trim() !== 'NOME DO TIME') return 0;
+        return NAME_WIDTH / (Math.abs(context.getTransform().a) || 1);
+      },
+      font: fonts.font,
+      weight: fonts.weight
+    };
+  }
+
+  function currentMs() {
+    if (!run) return 0;
+    const segment = run.segment;
+    if (!segment) return run.ms;
+    return Math.min(segment.to, segment.from + (performance.now() - segment.startedAt) / scale);
+  }
+
+  function draw() {
+    if (!element) return;
+    const ctx = element.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, element.width || 1920, element.height || 1080);
+    if (!run) return;
+    const map = layout(run.kind);
+    if (!map) return;
+    ctx.save();
+    if (run.fade) ctx.globalAlpha = Math.max(0, 1 - (performance.now() - run.fade.startedAt) / (FADE_MS * scale));
+    drawScene(ctx, map.scene, currentMs(), makeBind(run.kind, run.snapshot, run.snapshot.pages[run.page] || []));
+    ctx.restore();
+  }
+
+  function loop() {
+    frame = 0;
+    if (!run) return;
+    draw();
+    tick();
+    if (run && (run.segment || run.fade)) frame = requestAnimationFrame(loop);
+  }
+
+  function tick() {
+    if (!run) return;
+    if (run.fade) {
+      if (performance.now() - run.fade.startedAt >= FADE_MS * scale) { const then = run.fade.then; run.fade = null; then(); }
+      return;
+    }
+    if (!run.segment || currentMs() < run.segment.to) return;
+    const segment = run.segment;
+    run.ms = segment.to;
+    run.segment = null;
+    if (segment.then) segment.then();
+    draw();
+  }
+
+  function wake(delay) {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (run) { tick(); if (run && (run.segment || run.fade) && !frame) frame = requestAnimationFrame(loop); } }, delay);
+    if (!frame) frame = requestAnimationFrame(loop);
+  }
+
+  function play(from, to, phase, then) {
+    run.phase = phase;
+    run.ms = from;
+    run.segment = { from, to, startedAt: performance.now(), then };
+    wake((to - from) * scale + 20);
+    draw();
+  }
+
+  function fadeOut(then) {
+    run.phase = 'out';
+    run.fade = { startedAt: performance.now(), then };
+    wake(FADE_MS * scale + 20);
+    draw();
+  }
+
+  function finish() {
+    const done = run && run.onDone;
+    run = null;
+    clearTimeout(timer);
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    draw();
+    if (done) done();
+  }
+
+  // Saída da página atual; depois a próxima página entra ou termina.
+  function leave() {
+    if (!run) return;
+    const next = () => {
+      if (!run) return;
+      if (!run.stopping && run.page < run.snapshot.pages.length - 1) { run.page += 1; enter(); }
+      else finish();
+    };
+    const times = TIMES[run.kind];
+    if (times.outFrom != null) play(times.outFrom, layout(run.kind).scene.duration, 'out', next);
+    else fadeOut(next);
+  }
+
+  function atHold() {
+    if (!run) return;
+    run.phase = 'hold';
+    run.ms = TIMES[run.kind].inEnd;
+    if (run.stopping) return leave();
+    draw();
+    const lastPage = run.page >= run.snapshot.pages.length - 1;
+    if (run.fixed && lastPage) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (run && run.phase === 'hold') leave(); }, run.seconds * 1000 * scale);
+  }
+
+  function enter() { play(0, TIMES[run.kind].inEnd, 'in', atHold); }
+
+  function start(snapshot, options = {}, onDone) {
+    if (run) finish();
+    if (!snapshot || !snapshot.pages || !snapshot.pages.length || !layout(snapshot.kind)) { if (onDone) onDone(); return; }
+    run = { kind: snapshot.kind, snapshot, page: 0, seconds: Number(options.seconds) || 8, fixed: Boolean(options.fixed), onDone, ms: 0, segment: null, fade: null, phase: null, stopping: false };
+    if (options.instant) { run.page = snapshot.pages.length - 1; return atHold(); }
+    enter();
+  }
+
+  // Retirar: entrando, sai logo depois da entrada; parada, toca a saída. animated = false some na hora.
+  function stop(animated = true) {
+    if (!run) return;
+    if (!animated) return finish();
+    run.stopping = true;
+    if (run.phase === 'hold') leave();
+  }
+
+  window.PlacarModel3Table = {
+    mount(root) {
+      if (element) return;
+      element = document.createElement('canvas');
+      element.width = 1920;
+      element.height = 1080;
+      element.className = 'model3-table-canvas';
+      root.appendChild(element);
+    },
+    start, stop,
+    active: () => Boolean(run),
+    setTimeScale(value) { scale = Number(value) > 0 ? Number(value) : 1; },
+    drawAt(snapshot, ms, pageIndex = 0) {
+      if (!element || !snapshot || !layout(snapshot.kind)) return false;
+      const ctx = element.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, element.width || 1920, element.height || 1080);
+      drawScene(ctx, layout(snapshot.kind).scene, ms, makeBind(snapshot.kind, snapshot, snapshot.pages[pageIndex] || []));
+      return true;
+    },
+    debug: () => ({ active: Boolean(run), phase: run ? run.phase : null, page: run ? run.page : null, kind: run ? run.kind : null })
+  };
+})();
