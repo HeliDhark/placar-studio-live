@@ -205,14 +205,15 @@
       if (legacy && sectionSides(legacy).length) return legacy;
       const headerNode = headerNodes.find(node => pattern.test(normalizedLabel(node.textContent)));
       if (!headerNode) return legacy || null;
+      if (headerNode.nextElementSibling && sectionSides(headerNode.nextElementSibling).length) return headerNode.nextElementSibling;
       const parent = headerNode.parentElement;
-      if (parent && parent.nextElementSibling) return parent.nextElementSibling;
-      if (headerNode.nextElementSibling) return headerNode.nextElementSibling;
+      if (parent && sectionSides(parent).length) return parent;
+      if (parent && parent.nextElementSibling && sectionSides(parent.nextElementSibling).length) return parent.nextElementSibling;
       return parent || legacy || null;
     };
-    const subbedSection = findSection(/^(?:jogadores substituidos|substituted players|substituicoes)$/);
+    const subbedSection = findSection(/^(?:jogadores substituidos|substituted players)$/);
     const startersSection = findSection(/^(?:titulares|starting lineup|starters|onze inicial|alineacion titular)$/);
-    const benchSection = findSection(/^(?:reservas|substitutos|substitutes|bench|suplentes)$/);
+    const benchSection = findSection(/^(?:reservas|substitutos|substitutes|bench|suplentes|substituicoes)$/);
     const coachesSection = findSection(/^(?:tecnicos?|tecnicas?|treinadores?|coaches?|managers?|entrenadores?)$/);
     const participantSelector = '.lf__participantNew, [class*="participantNew" i], [data-testid^="wcl-lineupsParticipantGeneral"]';
     const readSides = (section, target) => {
@@ -393,8 +394,13 @@
     summaryTab.click();
     return true;
   };
+  const hasCompleteLineup = data => Boolean(
+    data && data.home && data.away
+    && Array.isArray(data.home.starters) && data.home.starters.length >= 7
+    && Array.isArray(data.away.starters) && data.away.starters.length >= 7
+  );
   const ensureLineupsLoaded = () => {
-    if (lineupData()) {
+    if (hasCompleteLineup(lineupData())) {
       returnToSummaryTab();
       return false;
     }
