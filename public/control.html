@@ -53,6 +53,7 @@
               <section class="live-team home">
                 <img id="liveHomeCrest" alt="">
                 <strong id="liveHomeName" class="team-name">TIME DA CASA</strong>
+                <button type="button" class="chip save-live-team-chip" data-save-live-team="home" title="Salvar ou atualizar time e elenco no Banco esportivo">Salvar no Banco</button>
                 <div class="score-row"><button class="step" data-score="home" data-delta="-1" aria-label="Tirar gol da casa">−</button><b id="liveHomeScore">0</b><button class="step" data-score="home" data-delta="1" aria-label="Gol da casa">+</button></div>
                 <div class="red-card-row"><button class="step small" data-red-card="home" data-delta="-1" aria-label="Tirar expulsão da casa">−</button><span id="liveHomeRedCards" class="red-cards" aria-label="Expulsões da casa"></span><button class="step small" data-red-card="home" data-delta="1" aria-label="Expulsão na casa">+</button></div>
               </section>
@@ -66,6 +67,7 @@
               <section class="live-team away">
                 <img id="liveAwayCrest" alt="">
                 <strong id="liveAwayName" class="team-name">TIME VISITANTE</strong>
+                <button type="button" class="chip save-live-team-chip" data-save-live-team="away" title="Salvar ou atualizar time e elenco no Banco esportivo">Salvar no Banco</button>
                 <div class="score-row"><button class="step" data-score="away" data-delta="-1" aria-label="Tirar gol do visitante">−</button><b id="liveAwayScore">0</b><button class="step" data-score="away" data-delta="1" aria-label="Gol do visitante">+</button></div>
                 <div class="red-card-row"><button class="step small" data-red-card="away" data-delta="-1" aria-label="Tirar expulsão do visitante">−</button><span id="liveAwayRedCards" class="red-cards" aria-label="Expulsões do visitante"></span><button class="step small" data-red-card="away" data-delta="1" aria-label="Expulsão no visitante">+</button></div>
               </section>
@@ -242,7 +244,7 @@
               <div class="source-catalog" data-source-pane="catalog"><input id="teamSearchHome" class="source-search" type="search" placeholder="Buscar time no Banco" autocomplete="off"><div id="teamResultsHome" class="source-results"></div></div>
               <div id="teamSuggestHome" class="source-suggest" hidden><span></span><button class="button small" data-suggest-apply="home">Usar escudo, cores e elenco do Banco</button></div>
               <div class="identity-row"><img id="prepareHomeCrest" class="identity-image" alt=""><label class="identity-name">Nome<input data-bind="teams.home.name" data-manual-group="homeTeam" maxlength="100"></label></div>
-              <div class="button-row image-actions"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.home.crest" data-manual-group="homeTeam"></label><button class="button ghost" data-clear-path="teams.home.crest" data-manual-group="homeTeam">Remover escudo</button></div>
+              <div class="button-row image-actions"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.home.crest" data-manual-group="homeTeam"></label><button class="button ghost" data-clear-path="teams.home.crest" data-manual-group="homeTeam">Remover escudo</button><button type="button" class="button small save-catalog-btn" id="saveTeamToCatalogHome" data-save-team-side="home">Salvar no Banco</button></div>
               <div class="form-grid four"><label>Sigla<input data-bind="teams.home.abbr" maxlength="5"></label><label>Cor principal<input data-bind="teams.home.primary" type="color"></label><label>Secundária<input data-bind="teams.home.secondary" type="color"></label><label>Texto<input data-bind="teams.home.textColor" type="color"></label><label class="strip-field">Faixinha (uniforme)<span class="strip-pick"><input type="color" data-strip-color="home" data-strip-index="0" aria-label="Cor de fora"><input type="color" data-strip-color="home" data-strip-index="1" aria-label="Cor de dentro"><input type="checkbox" data-strip-third="home" aria-label="Usar terceira cor"><input type="color" data-strip-color="home" data-strip-index="2" value="#ffffff" aria-label="Terceira cor"></span></label></div>
               <p class="hint">Sigla e cores valem só para este jogo e não alteram o Banco.</p>
             </article>
@@ -253,7 +255,7 @@
               <div class="source-catalog" data-source-pane="catalog"><input id="teamSearchAway" class="source-search" type="search" placeholder="Buscar time no Banco" autocomplete="off"><div id="teamResultsAway" class="source-results"></div></div>
               <div id="teamSuggestAway" class="source-suggest" hidden><span></span><button class="button small" data-suggest-apply="away">Usar escudo, cores e elenco do Banco</button></div>
               <div class="identity-row"><img id="prepareAwayCrest" class="identity-image" alt=""><label class="identity-name">Nome<input data-bind="teams.away.name" data-manual-group="awayTeam" maxlength="100"></label></div>
-              <div class="button-row image-actions"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.away.crest" data-manual-group="awayTeam"></label><button class="button ghost" data-clear-path="teams.away.crest" data-manual-group="awayTeam">Remover escudo</button></div>
+              <div class="button-row image-actions"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.away.crest" data-manual-group="awayTeam"></label><button class="button ghost" data-clear-path="teams.away.crest" data-manual-group="awayTeam">Remover escudo</button><button type="button" class="button small save-catalog-btn" id="saveTeamToCatalogAway" data-save-team-side="away">Salvar no Banco</button></div>
               <div class="form-grid four"><label>Sigla<input data-bind="teams.away.abbr" maxlength="5"></label><label>Cor principal<input data-bind="teams.away.primary" type="color"></label><label>Secundária<input data-bind="teams.away.secondary" type="color"></label><label>Texto<input data-bind="teams.away.textColor" type="color"></label><label class="strip-field">Faixinha (uniforme)<span class="strip-pick"><input type="color" data-strip-color="away" data-strip-index="0" aria-label="Cor de fora"><input type="color" data-strip-color="away" data-strip-index="1" aria-label="Cor de dentro"><input type="checkbox" data-strip-third="away" aria-label="Usar terceira cor"><input type="color" data-strip-color="away" data-strip-index="2" value="#ffffff" aria-label="Terceira cor"></span></label></div>
               <p class="hint">Sigla e cores valem só para este jogo e não alteram o Banco.</p>
             </article>
@@ -282,7 +284,7 @@
             </article>
             <article id="lineupEditor" class="card lineup-editor-card">
               <div class="lineup-editor-toolbar"><label>Equipe em edição<select id="lineupTeamSelect"><option value="home">Casa</option><option value="away">Visitante</option></select></label><label>Formação<input id="lineupFormation" maxlength="20" placeholder="4-3-3"></label><label>Treinador<input id="lineupCoach" maxlength="100" placeholder="Nome do treinador"></label></div>
-              <div class="card-head lineup-list-head"><div><span class="eyebrow">TITULARES</span><h2 id="lineupEditorTeamName">Time da casa</h2></div><button id="resetLineupTeam" class="button danger ghost">Limpar equipe</button></div>
+              <div class="card-head lineup-list-head"><div><span class="eyebrow">TITULARES</span><h2 id="lineupEditorTeamName">Time da casa</h2></div><div class="button-row inline-actions" style="margin:0;gap:6px"><button type="button" id="saveLineupToCatalog" class="button primary small">Salvar time no Banco</button><button id="resetLineupTeam" class="button danger ghost">Limpar equipe</button></div></div>
               <div class="lineup-player-header"><span>#</span><span>Jogador titular</span><span>Setor</span></div><div id="lineupStarterList" class="lineup-player-list"></div>
             </article>
             <article class="card lineup-bench-card"><div class="card-head"><div><span class="eyebrow">BANCO</span><h2>Reservas</h2></div><button id="addLineupBench" class="button primary">Adicionar reserva</button></div><div class="lineup-player-header bench"><span>#</span><span>Jogador reserva</span><span></span></div><div id="lineupBenchList" class="lineup-player-list"></div><p id="lineupBenchEmpty" class="hint">Nenhum reserva cadastrado.</p></article>
@@ -370,8 +372,8 @@
             <div class="card-head"><div><span class="eyebrow">IDENTIDADES E ELENCOS</span><h2>Clubes e seleções</h2></div><button class="button ghost" data-catalog-new="teams">Novo time</button></div>
             <label>Cadastro<select data-catalog-select="teams"></select></label>
             <section class="catalog-team-import">
-              <div class="catalog-team-import-head"><div><span class="eyebrow">IMPORTAÇÃO ASSISTIDA</span><h3>Puxar do Flashscore</h3></div><span class="catalog-team-import-badge">Prévia antes de salvar</span></div>
-              <div class="catalog-team-import-controls"><label>Link da página do time<input id="catalogTeamImportUrl" type="url" maxlength="2000" placeholder="https://www.flashscore.com.br/equipe/time/codigo/"></label><button id="catalogTeamImportPull" class="button">Puxar informações</button></div>
+              <div class="catalog-team-import-head"><div><span class="eyebrow">IMPORTAÇÃO ASSISTIDA</span><h3>Puxar do Flashscore ou SofaScore</h3></div><span class="catalog-team-import-badge">Prévia antes de salvar</span></div>
+              <div class="catalog-team-import-controls"><label>Link da página do time ou da partida<input id="catalogTeamImportUrl" type="url" maxlength="2000" placeholder="https://www.flashscore.com.br/equipe/time/codigo/ ou partida ou SofaScore"></label><button id="catalogTeamImportPull" class="button">Puxar informações</button></div>
               <p class="hint">O leitor abre o elenco em um Edge invisível, seleciona “Total” e não ocupa uma vaga dos alimentadores de jogos. Nada entra no banco antes de você revisar e salvar.</p>
               <div id="catalogTeamImportStatus" class="catalog-team-import-status" aria-live="polite"></div>
               <div id="catalogTeamImportPreview" class="catalog-team-import-preview" hidden></div>
@@ -380,7 +382,7 @@
             <div class="form-grid three platform-ids"><label>ID no Flashscore<input id="catalogTeamIdFlashscore" maxlength="100" placeholder="Ex.: WjxY29qB"></label><label>ID no SofaScore<input id="catalogTeamIdSofascore" maxlength="100" placeholder="Ex.: 5981"></label><label>ID no 365Scores<input id="catalogTeamIdScores365" maxlength="100"></label></div>
             <div class="catalog-image-field required"><img id="catalogTeamCrestPreview" alt=""><label class="button file-button">Escudo obrigatório<input id="catalogTeamCrest" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogTeamCrestClear" class="button ghost">Remover</button></div>
             <div class="catalog-participants"><fieldset><legend>Elenco e titulares padrão</legend><p class="hint">O elenco vem dos vínculos cadastrados nos jogadores. Até 11 podem ser marcados como titulares padrão.</p><div id="catalogTeamRoster" class="catalog-roster-list tall"></div></fieldset><fieldset><legend>Comissão técnica</legend><div id="catalogTeamCoaches" class="catalog-check-list tall"></div></fieldset></div>
-            <div class="button-row"><button class="button primary" data-catalog-save="teams">Salvar time</button><button class="button danger ghost" data-catalog-delete="teams">Excluir</button></div>
+            <div class="button-row"><button class="button primary" id="catalogTeamSaveBtn" data-catalog-save="teams">Salvar time</button><button class="button danger ghost" data-catalog-delete="teams">Excluir</button></div>
           </article>
         </div>
 

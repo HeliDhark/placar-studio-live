@@ -1347,15 +1347,30 @@ function flashscoreIdentity(value) {
 
 function normalizeFlashscoreTeamUrl(value) {
   try {
-    const url = new URL(String(value || '').trim());
-    if (url.protocol !== 'https:' || !/(^|\.)flashscore\.com\.br$/i.test(url.hostname)) return '';
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    const url = new URL(raw);
+    if (!/^https?:$/i.test(url.protocol)) return '';
+    if (!/(^|\.)flashscore\.(com|com\.br|es|fr|it|de|pt)$/i.test(url.hostname)) return '';
     const parts = url.pathname.split('/').filter(Boolean);
-    if (parts.length < 3 || parts[0].toLowerCase() !== 'equipe' || !/^[a-z0-9-]+$/i.test(parts[1]) || !/^[a-z0-9]+$/i.test(parts[2])) return '';
-    url.hostname = 'www.flashscore.com.br';
-    url.search = '';
-    url.hash = '';
-    url.pathname = `/${parts.slice(0, 3).join('/')}/elenco/`;
-    return url.href;
+    const teamIdx = parts.findIndex(p => /^(equipe|team)$/i.test(p));
+    if (teamIdx >= 0 && parts[teamIdx + 1] && parts[teamIdx + 2]) {
+      const slug = parts[teamIdx + 1];
+      const id = parts[teamIdx + 2];
+      if (/^[a-z0-9-]+$/i.test(slug) && /^[a-z0-9]+$/i.test(id)) {
+        return `https://www.flashscore.com.br/equipe/${slug}/${id}/elenco/`;
+      }
+    }
+    const matchIdx = parts.findIndex(p => /^(jogo|match)$/i.test(p));
+    if (matchIdx >= 0) {
+      for (let i = matchIdx + 1; i < parts.length; i++) {
+        const match = parts[i].match(/^([a-z0-9-]+)-([a-z0-9]{8})$/i);
+        if (match) {
+          return `https://www.flashscore.com.br/equipe/${match[1]}/${match[2]}/elenco/`;
+        }
+      }
+    }
+    return '';
   } catch {
     return '';
   }

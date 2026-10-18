@@ -148,8 +148,213 @@
     return matches.length === 1 ? matches[0] : null;
   }
 
+  function findTeamMatch(catalog, criteria = {}) {
+    const teams = list(catalog, 'teams');
+    if (!teams.length) return null;
+    const { id, flashscoreId, sofascoreId, name } = criteria;
+    if (id) {
+      const byId = teams.find(t => t.id === id);
+      if (byId) return byId;
+    }
+    if (flashscoreId) {
+      const byFs = teams.find(t =>
+        (t.externalIds && String(t.externalIds.flashscore || '').toLowerCase() === String(flashscoreId).toLowerCase()) ||
+        (t.sourceProvider === 'flashscore' && String(t.externalId || '').toLowerCase() === String(flashscoreId).toLowerCase()) ||
+        String(t.externalId || '').toLowerCase() === String(flashscoreId).toLowerCase()
+      );
+      if (byFs) return byFs;
+    }
+    if (sofascoreId) {
+      const bySofa = teams.find(t =>
+        t.externalIds && String(t.externalIds.sofascore || '').toLowerCase() === String(sofascoreId).toLowerCase()
+      );
+      if (bySofa) return bySofa;
+    }
+    if (name) {
+      const byName = findUniqueTeamByName(catalog, name);
+      if (byName) return byName;
+    }
+    return null;
+  }
+
+  function saveTeamFromGame(catalog, game, side) {
+    if (!catalog || !game || !['home', 'away'].includes(side)) return null;
+    if (!Array.isArray(catalog.teams)) catalog.teams = [];
+    if (!Array.isArray(catalog.players)) catalog.players = [];
+    if (!Array.isArray(catalog.coaches)) catalog.coaches = [];
+
+    const teamData = (game.teams && game.teams[side]) || {};
+    const lineup = (game.lineups && game.lineups[side]) || {};
+    const flashscore = game.flashscore || {};
+    const flashscoreId = String(flashscore[`${side}ExternalId`] || teamData.externalId || (teamData.externalIds && teamData.externalIds.flashscore) || '').trim();
+    const sofascoreId = String((teamData.externalIds && teamData.externalIds.sofascore) || '').trim();
+    const teamName = String(teamData.name || '').trim();
+
+    if (!teamName) throw new Error('O time precisa de um nome para ser salvo no Banco.');
+
+    const existingTeam = findTeamMatch(catalog, {
+      id: teamData.catalogTeamId || lineup.catalogTeamId,
+      flashscoreId,
+      sofascoreId,
+      name: teamName
+    });
+
+    const isUpdate = Boolean(existingTeam);
+    const now = Date.now();
+    let team = existingTeam;
+
+    if (!team) {
+      team = {
+        id: `team_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        name: teamName,
+        abbr: String(teamData.abbr || teamName.slice(0, 3)).trim().toUpperCase(),
+        type: 'club',
+        countryId: '',
+        federationId: '',
+        category: 'principal',
+        crest: teamData.crest || '',
+        primary: teamData.primary || '#e33b2f',
+        secondary: teamData.secondary || '#111111',
+        textColor: teamData.textColor || '#ffffff',
+        formation: lineup.formation || '4-3-3',
+        playerIds: [],
+        defaultStarterIds: [],
+        coachIds: [],
+        sourceProvider: 'flashscore',
+        externalId: flashscoreId,
+        externalIds: {
+          flashscore: flashscoreId,
+          sofascore: sofascoreId,
+          scores365: ''
+        },
+        importedAt: now
+      };
+      catalog.teams.push(team);
+    } else {
+      if (!team.externalIds) team.externalIds = {};
+      if (flashscoreId) team.externalIds.flashscore = flashscoreId;
+      if (sofascoreId) team.externalIds.sofascore = sofascoreId;
+      if (flashscoreId && !team.externalId) team.externalId = flashscoreId;
+      if (teamData.crest && (!team.crest || team.crest.startsWith('http'))) team.crest = teamData.crest;
+      if (teamData.abbr && (!team.abbr || team.abbr === 'CAS' || team.abbr === 'FOR')) team.abbr = teamData.abbr;
+      if (lineup.formation) team.formation = lineup.formation;
+      team.importedAt = now;
+    }
+
+    // Processar Técnico
+    const coachName = String(lineup.coach || '').trim();
+    if (coachName) {
+      let coach = catalog.coaches.find(c =>
+        (lineup.coachId && c.id === lineup.coachId) ||
+        (lineup.coachExternalId && c.externalId === lineup.coachExternalId) ||
+        normalizeName(c.name) === normalizeName(coachName)
+      );
+      if (!coach) {
+        coach = {
+          id: `coach_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          name: coachName,
+          nationalityCountryId: '',
+          photo: lineup.coachPhoto || '',
+          teamIds: [team.id],
+          sourceProvider: 'flashscore',
+          externalId: lineup.coachExternalId || '',
+          importedAt: now
+        };
+        catalog.coaches.push(coach);
+      } else {
+        if (!Array.isArray(coach.teamIds)) coach.teamIds = [];
+        if (!coach.teamIds.includes(team.id)) coach.teamIds.push(team.id);
+        if (lineup.coachPhoto && !coach.photo) coach.photo = lineup.coachPhoto;
+        if (lineup.coachExternalId && !coach.externalId) coach.externalId = lineup.coachExternalId;
+      }
+      if (!Array.isArray(team.coachIds)) team.coachIds = [];
+      if (!team.coachIds.includes(coach.id)) team.coachIds.push(coach.id);
+    }
+
+    // Processar Jogadores
+    const incomingPlayers = [
+      ...(Array.isArray(lineup.starters) ? lineup.starters.map(p => ({ ...p, isStarter: true })) : []),
+      ...(Array.isArray(lineup.bench) ? lineup.bench.map(p => ({ ...p, isStarter: false })) : [])
+    ].filter(p => p && String(p.name || '').trim());
+
+    if (!Array.isArray(team.playerIds)) team.playerIds = [];
+    const defaultStarters = new Set(team.defaultStarterIds || []);
+
+    for (const item of incomingPlayers) {
+      const pName = String(item.name || '').trim();
+      const pNumber = String(item.number || '').trim();
+      const pPosition = String(item.position || 'MF').trim().toUpperCase();
+      const pPhoto = String(item.photo || '').trim();
+      const pExtId = String(item.externalId || '').trim();
+
+      let player = catalog.players.find(p =>
+        (item.catalogPlayerId && p.id === item.catalogPlayerId) ||
+        (pExtId && p.externalId === pExtId) ||
+        normalizeName(p.name) === normalizeName(pName)
+      );
+
+      if (!player) {
+        player = {
+          id: `player_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          name: pName,
+          nationalityCountryId: '',
+          number: pNumber,
+          position: pPosition,
+          photo: pPhoto,
+          sourceProvider: 'flashscore',
+          externalId: pExtId,
+          importedAt: now,
+          memberships: [{
+            teamId: team.id,
+            number: pNumber,
+            position: pPosition,
+            photo: pPhoto
+          }]
+        };
+        catalog.players.push(player);
+      } else {
+        if (!Array.isArray(player.memberships)) player.memberships = [];
+        const mIdx = player.memberships.findIndex(m => m.teamId === team.id);
+        if (mIdx >= 0) {
+          player.memberships[mIdx] = {
+            ...player.memberships[mIdx],
+            number: pNumber || player.memberships[mIdx].number || player.number,
+            position: pPosition || player.memberships[mIdx].position || player.position,
+            photo: player.memberships[mIdx].photo || pPhoto || player.photo
+          };
+        } else {
+          player.memberships.push({
+            teamId: team.id,
+            number: pNumber || player.number,
+            position: pPosition || player.position,
+            photo: pPhoto || player.photo
+          });
+        }
+        if (pExtId && !player.externalId) player.externalId = pExtId;
+        if (pPhoto && !player.photo) player.photo = pPhoto;
+      }
+
+      if (!team.playerIds.includes(player.id)) team.playerIds.push(player.id);
+      if (item.isStarter) defaultStarters.add(player.id);
+    }
+
+    team.defaultStarterIds = [...defaultStarters].slice(0, 11);
+
+    game.teams[side].catalogTeamId = team.id;
+    if (game.lineups && game.lineups[side]) {
+      game.lineups[side].catalogTeamId = team.id;
+    }
+
+    return {
+      team,
+      isUpdate,
+      playerCount: team.playerIds.length
+    };
+  }
+
   window.PlacarCatalogApply = {
     rosterForTeam, coachesForTeam, setPlayerLink, setCoachLink, linkCounts, unlinkTeam,
-    playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName
+    playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName,
+    findTeamMatch, saveTeamFromGame
   };
 })();

@@ -109,4 +109,46 @@ Quando ambas as equipes tinham substituições na mesma rodada de leitura:
    - Adicionado teste `substituições automáticas simultâneas de mandante e visitante: emite subShow com events para ambos os lados sem sobrescrita` em `test/server.test.js`.
    - Todos os 334 testes unitários passando.
 
+---
+
+## 6. Importação e Atualização de Times dos Alimentadores com Detecção Anti-Conflito
+
+### 6.1. Requisitos Atendidos
+1. **Salvar times e elencos diretamente dos alimentadores**: Capacidade de salvar times a partir dos dados ao vivo (com formação, titulares, banco de reservas, técnico, fotos e escudo).
+2. **Identificadores Multi-Plataforma**: Cada time armazena seus IDs externos nas plataformas suportadas (`externalIds.flashscore`, `externalIds.sofascore`, `externalIds.scores365`).
+3. **Detecção Anti-Conflito e Desduplicação**: Antes de cadastrar ou salvar um time, o sistema busca correspondência por:
+   - `id` interno do catálogo
+   - `externalIds.flashscore`
+   - `externalIds.sofascore`
+   - Nome normalizado (`normalized(name)`)
+4. **Botão Dinâmico "Atualizar no Banco" / "Atualizar time"**:
+   - Se o time já existe, o botão adapta seu rótulo e comportamento para atualizar o cadastro existente em vez de gerar um time duplicado.
+   - Preserva números, posições, fotos customizadas e vínculos de jogadores, adicionando novos atletas ao elenco.
+5. **Suporte a Links de Partida e Links do SofaScore**:
+   - Aceita links de partida do Flashscore (`/jogo/futebol/:home-:homeId/:away-:awayId/...`) convertendo automaticamente para o endpoint de elenco.
+   - Aceita links de equipes do SofaScore (`sofascore.com/.../team/slug/id`), obtendo ID oficial e escudo em alta definição via CDN (`api.sofascore.app/api/v1/team/:id/image`).
+
+### 6.2. Modificações nos Módulos
+1. **`public/js/catalog-apply.js`**:
+   - `findTeamMatch(catalog, criteria)`: motor unificado de busca e prevenção de conflitos.
+   - `saveTeamFromGame(catalog, game, side)`: rotina que transfere clube, titulares, reservas, técnico e fotos do jogo para o Banco esportivo, retornando `{ team, playerCount, isUpdate }`.
+2. **`server.js`**:
+   - `normalizeFlashscoreTeamUrl(rawUrl)`: ampliado para tratar URLs completas de partidas, direcionando para o elenco do time correto.
+3. **`public/js/catalog.js`**:
+   - `pullTeamImport()`: suporte a SofaScore e detecção automática de times pré-existentes.
+   - `saveTeam()`: integração com `findTeamMatch` e mesclagem não-destrutiva de `externalIds` e jogadores.
+   - Monitoramento em tempo real nos campos de digitação (`input`), alternando o botão entre "Salvar time" e "Atualizar time".
+4. **`public/control.html`**:
+   - Chips de salvamento no painel Ao Vivo (`[data-save-live-team]`).
+   - Botões "Salvar no Banco" / "Atualizar no Banco" nos blocos de mandante/visitante e no cabeçalho de escalação do painel Preparar Jogo.
+   - Campo para ID SofaScore no formulário do time no Banco esportivo.
+5. **`public/js/live.js` & `public/js/prepare.js`**:
+   - Integração com `saveTeamFromGame` e atualização dinâmica do rótulo e dica (`title`) dos botões em cada ciclo de renderização.
+   - Adequação à convenção de vocabulário do sistema ("jogo" e "cena", sem uso de "partida" ou "visual").
+
+### 6.3. Verificação e Testes
+- `npm run check`: Verificação de sintaxe de todos os arquivos JS aprovada com sucesso.
+- `.\runtime\node.exe --test test/catalog-apply.test.js`: 13 testes aprovados (100%).
+- `.\runtime\node.exe --test`: 336 testes unitários no suite geral aprovados (336 pass, 0 fail).
+
 

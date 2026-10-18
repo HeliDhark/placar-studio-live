@@ -153,3 +153,54 @@ test('aplicar time na casa muda só a fonte da escalação da casa', () => {
   assert.equal(game.lineups.away.coach, 'Fora');
   assert.equal(game.lineups.sourceMode, 'flashscore');
 });
+
+test('findTeamMatch encontra por ID, externalIds.flashscore, externalIds.sofascore e nome', () => {
+  const { catalog } = fixture();
+  catalog.teams[0].externalIds = { flashscore: 'fs_fla', sofascore: 'sofa_fla' };
+  assert.equal(apply.findTeamMatch(catalog, { id: 'flamengo' })?.id, 'flamengo');
+  assert.equal(apply.findTeamMatch(catalog, { flashscoreId: 'fs_fla' })?.id, 'flamengo');
+  assert.equal(apply.findTeamMatch(catalog, { sofascoreId: 'sofa_fla' })?.id, 'flamengo');
+  assert.equal(apply.findTeamMatch(catalog, { name: 'São Paulo' })?.id, 'sao-paulo');
+  assert.equal(apply.findTeamMatch(catalog, { name: 'Inexistente' }), null);
+});
+
+test('saveTeamFromGame salva time novo e escalação do alimentador sem duplicar', () => {
+  const { catalog } = fixture();
+  const game = {
+    teams: {
+      home: { name: 'Arsenal', abbr: 'ARS', crest: 'https://cdn/arsenal.png', primary: '#ef0107', secondary: '#ffffff' }
+    },
+    lineups: {
+      home: {
+        formation: '4-3-3',
+        coach: 'Arteta M.',
+        coachPhoto: 'https://cdn/arteta.png',
+        starters: [
+          { number: '22', name: 'Raya D.', position: 'GK', externalId: 'fs_raya' },
+          { number: '7', name: 'Saka B.', position: 'FW', externalId: 'fs_saka' }
+        ],
+        bench: [
+          { number: '20', name: 'Madueke N.', position: 'FW', externalId: 'fs_madueke' }
+        ]
+      }
+    },
+    flashscore: { homeExternalId: 'hA1Zm19f' }
+  };
+
+  const initialTeamCount = catalog.teams.length;
+  const result = apply.saveTeamFromGame(catalog, game, 'home');
+  assert.equal(result.isUpdate, false, 'deve ser novo time');
+  assert.equal(catalog.teams.length, initialTeamCount + 1);
+  assert.equal(result.team.name, 'Arsenal');
+  assert.equal(result.team.externalIds.flashscore, 'hA1Zm19f');
+  assert.equal(result.playerCount, 3);
+  assert.equal(game.teams.home.catalogTeamId, result.team.id);
+
+  // Segunda chamada: atualizar o mesmo time (ex: adicionando jogador ou mudando número)
+  game.lineups.home.bench.push({ number: '29', name: 'Havertz K.', position: 'MF', externalId: 'fs_havertz' });
+  const updateResult = apply.saveTeamFromGame(catalog, game, 'home');
+  assert.equal(updateResult.isUpdate, true, 'deve atualizar time existente sem duplicar');
+  assert.equal(catalog.teams.length, initialTeamCount + 1, 'não pode criar segundo time');
+  assert.equal(updateResult.playerCount, 4);
+});
+

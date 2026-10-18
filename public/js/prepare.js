@@ -199,6 +199,16 @@
     bench.textContent = '';
     (team.bench || []).forEach((player, index) => bench.appendChild(lineupPlayerRow(player, index, 'bench')));
     $('#lineupBenchEmpty').hidden = Boolean((team.bench || []).length);
+    const lineupSaveBtn = $('#saveLineupToCatalog');
+    if (lineupSaveBtn) {
+      const match = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
+        id: game.teams[lineupEditorSide].catalogTeamId || lineups[lineupEditorSide]?.catalogTeamId,
+        flashscoreId: game.flashscore?.[`${lineupEditorSide}ExternalId`],
+        name: game.teams[lineupEditorSide].name
+      }) : null;
+      lineupSaveBtn.textContent = match ? 'Atualizar time no Banco' : 'Salvar time no Banco';
+      lineupSaveBtn.title = match ? `Atualizar "${match.name}" no Banco esportivo com esta escalação` : 'Salvar time e escalação no Banco esportivo';
+    }
   }
 
   function patchLineup(update, delay = 0) {
@@ -587,6 +597,16 @@
       control.displayImage($(`#prepare${capital(side)}Crest`), current.teams[side].crest);
       $(`#prepare${capital(side)}Title`).textContent = current.teams[side].name || (side === 'home' ? 'Casa' : 'Visitante');
       renderSuggestion(side);
+      const saveBtn = $(`#saveTeamToCatalog${capital(side)}`);
+      if (saveBtn) {
+        const match = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
+          id: current.teams[side].catalogTeamId || current.lineups[side]?.catalogTeamId,
+          flashscoreId: current.flashscore?.[`${side}ExternalId`],
+          name: current.teams[side].name
+        }) : null;
+        saveBtn.textContent = match ? 'Atualizar no Banco' : 'Salvar no Banco';
+        saveBtn.title = match ? `Atualizar "${match.name}" no Banco esportivo com os dados deste jogo` : 'Salvar este time e elenco como novo cadastro no Banco';
+      }
     });
     renderSourceSwitch($('[data-source-competition]'), competitionSource());
     control.displayImage($('#prepareCompetitionLogo'), current.match.competitionLogo);
@@ -596,6 +616,29 @@
       if (teamSource('home') === 'catalog') renderTeamResults('home');
       if (teamSource('away') === 'catalog') renderTeamResults('away');
       if (competitionSource() === 'catalog') renderCompetitionResults();
+    }
+  }
+
+  function handleSaveTeamToCatalog(side) {
+    try {
+      if (!window.PlacarCatalogApply) throw new Error('Módulo do Banco esportivo não carregado.');
+      const c = cloneValue(catalog());
+      const g = cloneValue(game());
+      const result = window.PlacarCatalogApply.saveTeamFromGame(c, g, side);
+      if (!result) return;
+      const items = cloneValue(gameItems(state()));
+      const idx = items.findIndex(item => item.id === g.id);
+      if (idx >= 0) items[idx] = g;
+      queuePatch({
+        catalog: c,
+        games: { items }
+      });
+      toast(`Time "${result.team.name}" ${result.isUpdate ? 'atualizado' : 'salvo'} com sucesso no Banco esportivo (${result.playerCount} jogadores).`);
+      render(true);
+      renderLineups(true);
+      if (window.PlacarCatalog) window.PlacarCatalog.render(true);
+    } catch (err) {
+      toast(err.message, true);
     }
   }
 
@@ -622,7 +665,11 @@
         const button = event.target.closest('.source-result');
         if (button) chooseTeam(side, button.dataset[`teamPick${capital(side)}`]);
       });
+      const saveBtn = $(`#saveTeamToCatalog${capital(side)}`);
+      if (saveBtn) saveBtn.addEventListener('click', () => handleSaveTeamToCatalog(side));
     });
+    const lineupSaveBtn = $('#saveLineupToCatalog');
+    if (lineupSaveBtn) lineupSaveBtn.addEventListener('click', () => handleSaveTeamToCatalog(lineupEditorSide));
     $('[data-source-competition]').addEventListener('click', event => {
       const button = event.target.closest('[data-source]');
       if (button) setCompetitionSource(button.dataset.source);

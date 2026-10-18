@@ -807,6 +807,18 @@
     control.displayImage($('#liveAwayCrest'), teams.away.crest);
     $('#liveHomeName').textContent = teams.home.name || 'TIME DA CASA';
     $('#liveAwayName').textContent = teams.away.name || 'TIME VISITANTE';
+    ['home', 'away'].forEach(side => {
+      const chip = $(`[data-save-live-team="${side}"]`);
+      if (chip) {
+        const match = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(state().catalog, {
+          id: teams[side].catalogTeamId || (current.lineups && current.lineups[side]?.catalogTeamId),
+          flashscoreId: current.flashscore?.[`${side}ExternalId`],
+          name: teams[side].name
+        }) : null;
+        chip.textContent = match ? 'Atualizar no Banco' : 'Salvar no Banco';
+        chip.title = match ? `Atualizar "${match.name}" no Banco esportivo com a escalação deste jogo` : 'Salvar time e escalação no Banco esportivo';
+      }
+    });
     $('#liveHomeScore').textContent = Number(match.scoreHome) || 0;
     $('#liveAwayScore').textContent = Number(match.scoreAway) || 0;
     renderRedCards($('#liveHomeRedCards'), teams.home.redCards);
@@ -918,6 +930,27 @@
       const side = button.dataset.redCard;
       const redCards = Math.max(0, Math.min(9, (Number(game().teams[side].redCards) || 0) + Number(button.dataset.delta)));
       control.queuePatch(manualPatch('redCards', { teams: { [side]: { redCards } } }));
+    }));
+    $$('[data-save-live-team]').forEach(button => button.addEventListener('click', () => {
+      const side = button.dataset.saveLiveTeam;
+      try {
+        if (!window.PlacarCatalogApply) throw new Error('Módulo do Banco esportivo não carregado.');
+        const c = control.clone(state().catalog || {});
+        const g = control.clone(game());
+        const result = window.PlacarCatalogApply.saveTeamFromGame(c, g, side);
+        if (!result) return;
+        const items = control.clone(gameItems(state()));
+        const idx = items.findIndex(item => item.id === g.id);
+        if (idx >= 0) items[idx] = g;
+        control.queuePatch({
+          catalog: c,
+          games: { items }
+        });
+        control.toast(`Time "${result.team.name}" ${result.isUpdate ? 'atualizado' : 'salvo'} com sucesso no Banco esportivo (${result.playerCount} jogadores).`);
+        tick();
+      } catch (err) {
+        control.toast(err.message, true);
+      }
     }));
     $$('[data-period-step]').forEach(button => button.addEventListener('click', () => {
       patchMatch('period', rules.periodStepPatch(game().match, Number(button.dataset.periodStep)));

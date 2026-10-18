@@ -241,17 +241,60 @@
   async function pullTeamImport() {
     if (teamImportBusy) return;
     const url = clean($('#catalogTeamImportUrl').value);
-    if (!url) return control.toast('Cole o link da página do time no Flashscore.', true);
+    if (!url) return control.toast('Cole o link da página do time ou do jogo no Flashscore ou SofaScore.', true);
+
+    const sofaMatch = url.match(/sofascore\.com\/(?:[a-z]{2}\/)?(?:time|team)\/[^/]+\/([^/]+)\/(\d+)/i)
+      || url.match(/sofascore\.com\/.*\/(\d+)$/i);
+    if (sofaMatch) {
+      const sofaId = sofaMatch[2] || sofaMatch[1];
+      const rawSlug = sofaMatch[2] ? sofaMatch[1] : '';
+      const sofaName = rawSlug ? rawSlug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '';
+      const sofaCrest = `https://api.sofascore.app/api/v1/team/${sofaId}/image`;
+
+      const duplicate = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
+        sofascoreId: sofaId,
+        name: sofaName
+      }) : null;
+
+      if (duplicate && selected.teams !== duplicate.id) {
+        selected.teams = duplicate.id;
+        fillTeam();
+      }
+      if ($('#catalogTeamIdSofascore')) $('#catalogTeamIdSofascore').value = sofaId;
+      if (sofaName && !$('#catalogTeamName').value) {
+        $('#catalogTeamName').value = sofaName;
+        $('#catalogTeamAbbr').value = automaticAbbreviation(sofaName);
+      }
+      if (!images.teamCrest) {
+        images.teamCrest = sofaCrest;
+        setPreview('#catalogTeamCrestPreview', images.teamCrest);
+      }
+      const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
+      if (duplicate) {
+        if (saveBtn) saveBtn.textContent = 'Atualizar time';
+        setTeamImportStatus(`Time "${duplicate.name}" localizado no Banco. O ID do SofaScore (${sofaId}) foi preenchido. Clique em Atualizar time para gravar.`, 'success');
+        control.toast(`Time "${duplicate.name}" localizado no Banco. Clique em Atualizar time.`);
+      } else {
+        if (saveBtn) saveBtn.textContent = 'Salvar time';
+        setTeamImportStatus(`Dados do SofaScore (ID: ${sofaId}) preenchidos. Revise e clique em Salvar time.`, 'success');
+        control.toast('Dados do SofaScore carregados.');
+      }
+      return;
+    }
+
     teamImportBusy = true;
     const button = $('#catalogTeamImportPull');
     button.disabled = true;
     button.textContent = 'Lendo o elenco…';
-    setTeamImportStatus('Abrindo o Flashscore, selecionando Total e aguardando o elenco completo…');
+    setTeamImportStatus('Abrindo a página, selecionando Total e aguardando o elenco completo…');
     try {
       const response = await window.Placar.api.request('/api/catalog/flashscore-team-preview', { method: 'POST', body: { url } });
       const imported = response && response.team;
       if (!imported || !Array.isArray(imported.players) || !imported.players.length) throw new Error('Nenhum jogador foi encontrado.');
-      const duplicate = catalog().teams.find(team => team.sourceProvider === 'flashscore' && normalized(team.externalId) === normalized(imported.externalId));
+      const duplicate = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
+        flashscoreId: imported.externalId,
+        name: imported.name
+      }) : null;
       if (duplicate && selected.teams !== duplicate.id) {
         selected.teams = duplicate.id;
         fillTeam();
@@ -260,6 +303,7 @@
       $('#catalogTeamImportUrl').value = imported.sourceUrl || url;
       $('#catalogTeamName').value = imported.name || '';
       $('#catalogTeamAbbr').value = automaticAbbreviation(imported.name);
+      if ($('#catalogTeamIdFlashscore')) $('#catalogTeamIdFlashscore').value = imported.externalId || '';
       if (imported.crest) {
         images.teamCrest = imported.crest;
         setPreview('#catalogTeamCrestPreview', images.teamCrest);
@@ -270,8 +314,16 @@
         setOptions($('#catalogTeamFederation'), catalog().federations.filter(item => item.countryId === matchingCountry.id), 'Federação opcional');
       }
       renderTeamImportPreview();
-      setTeamImportStatus(`${imported.players.length} jogador(es) carregado(s) para revisão. Revise as marcações e clique em Salvar time.`, 'success');
-      control.toast(duplicate ? 'Time localizado no banco. A importação atualizará esse cadastro.' : 'Prévia carregada. Nada foi salvo ainda.');
+      const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
+      if (duplicate) {
+        if (saveBtn) saveBtn.textContent = 'Atualizar time';
+        setTeamImportStatus(`Time "${duplicate.name}" localizado no Banco. ${imported.players.length} jogador(es) prontos para mesclagem. Clique em Atualizar time.`, 'success');
+        control.toast('Time localizado no Banco. A importação atualizará esse cadastro.');
+      } else {
+        if (saveBtn) saveBtn.textContent = 'Salvar time';
+        setTeamImportStatus(`${imported.players.length} jogador(es) carregado(s) para revisão. Revise as marcações e clique em Salvar time.`, 'success');
+        control.toast('Prévia carregada. Nada foi salvo ainda.');
+      }
     } catch (error) {
       teamImportPreview = null;
       renderTeamImportPreview();
@@ -422,6 +474,10 @@
     }
     renderTeamRoster(team);
     renderChecks('#catalogTeamCoaches', c.coaches, team.coachIds || [], coach => byId('countries', coach.nationalityCountryId)?.name || 'Nacionalidade não informada');
+    const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
+    if (saveBtn) {
+      saveBtn.textContent = selected.teams ? 'Atualizar time' : 'Salvar time';
+    }
     markLoaded('teams');
   }
 
@@ -586,32 +642,67 @@
     const countryId = $('#catalogTeamCountry').value;
     if (!countryId) throw new Error('Selecione o país do time ou seleção.');
     if (!images.teamCrest) throw new Error('Carregue o escudo obrigatório do time ou seleção.');
-    const id = currentFormId('teams');
-    const previous = entity('teams') || {};
+    const nameVal = requireValue($('#catalogTeamName').value, 'o nome do time');
+    const pIds = platformIds('catalogTeamId');
+    let id = currentFormId('teams');
+    let previous = entity('teams') || {};
+
+    if (!selected.teams) {
+      const match = window.PlacarCatalogApply?.findTeamMatch?.(catalog(), {
+        name: nameVal,
+        flashscoreId: pIds.flashscore || teamImportPreview?.externalId,
+        sofascoreId: pIds.sofascore
+      });
+      if (match) {
+        id = match.id;
+        previous = match;
+      }
+    }
+
+    const mergedExternalIds = { ...(previous.externalIds || {}) };
+    if (pIds.flashscore) mergedExternalIds.flashscore = pIds.flashscore;
+    if (pIds.sofascore) mergedExternalIds.sofascore = pIds.sofascore;
+    if (pIds.scores365) mergedExternalIds.scores365 = pIds.scores365;
+    if (teamImportPreview && teamImportPreview.externalId) {
+      mergedExternalIds.flashscore = teamImportPreview.externalId;
+    }
+
     const selectedRosterIds = checkedValues('#catalogTeamRoster .roster-member');
     const defaultStarterIds = checkedValues('#catalogTeamRoster .roster-starter').filter(playerId => selectedRosterIds.includes(playerId));
     if (defaultStarterIds.length > 11) throw new Error('Marque no máximo 11 titulares padrão.');
     const next = clone(catalog());
+    const wasExistingTeam = Boolean(previous.id);
     const team = {
-      id, name: requireValue($('#catalogTeamName').value, 'o nome do time'),
+      id, name: nameVal,
       abbr: requireValue($('#catalogTeamAbbr').value, 'a sigla').slice(0, 8).toUpperCase(), type: $('#catalogTeamType').value,
       countryId, federationId: $('#catalogTeamFederation').value, category: clean($('#catalogTeamCategory').value) || 'principal',
       crest: images.teamCrest, primary: $('#catalogTeamPrimary').value, secondary: $('#catalogTeamSecondary').value,
       textColor: $('#catalogTeamTextColor').value, formation: clean($('#catalogTeamFormation').value) || '4-3-3',
-      playerIds: [...selectedRosterIds], defaultStarterIds, coachIds: checkedValues('#catalogTeamCoaches input'),
-      sourceProvider: previous.sourceProvider || '', sourceUrl: previous.sourceUrl || '', externalId: previous.externalId || '', importedAt: previous.importedAt || 0,
-      externalIds: platformIds('catalogTeamId')
+      playerIds: wasExistingTeam && !selected.teams
+        ? [...new Set([...(previous.playerIds || []), ...selectedRosterIds])]
+        : [...selectedRosterIds],
+      defaultStarterIds: defaultStarterIds.length ? defaultStarterIds : (previous.defaultStarterIds || []),
+      coachIds: checkedValues('#catalogTeamCoaches input').length ? checkedValues('#catalogTeamCoaches input') : (previous.coachIds || []),
+      sourceProvider: previous.sourceProvider || (teamImportPreview ? 'flashscore' : ''),
+      sourceUrl: previous.sourceUrl || (teamImportPreview?.sourceUrl || $('#catalogTeamImportUrl')?.value || ''),
+      externalId: previous.externalId || (teamImportPreview?.externalId || ''),
+      importedAt: previous.importedAt || 0,
+      externalIds: mergedExternalIds
     };
     const links = window.PlacarCatalogApply;
     const previousPlayerIds = links.rosterForTeam(next, previous.id ? previous : null).map(player => player.id);
     const previousCoachIds = links.coachesForTeam(next, previous.id ? previous : null).map(coach => coach.id);
     const index = next.teams.findIndex(item => item.id === id);
     if (index >= 0) next.teams[index] = team; else next.teams.push(team);
-    previousPlayerIds.filter(playerId => !selectedRosterIds.includes(playerId)).forEach(playerId => links.setPlayerLink(next, id, playerId, false));
+    if (selected.teams) {
+      previousPlayerIds.filter(playerId => !selectedRosterIds.includes(playerId)).forEach(playerId => links.setPlayerLink(next, id, playerId, false));
+    }
     selectedRosterIds.forEach(playerId => links.setPlayerLink(next, id, playerId, true));
     team.defaultStarterIds = defaultStarterIds;
     const chosenCoachIds = [...team.coachIds];
-    previousCoachIds.filter(coachId => !chosenCoachIds.includes(coachId)).forEach(coachId => links.setCoachLink(next, id, coachId, false));
+    if (selected.teams) {
+      previousCoachIds.filter(coachId => !chosenCoachIds.includes(coachId)).forEach(coachId => links.setCoachLink(next, id, coachId, false));
+    }
     chosenCoachIds.forEach(coachId => links.setCoachLink(next, id, coachId, true));
     if (teamImportPreview) {
       const importedAt = Number(teamImportPreview.importedAt) || Date.now();
@@ -651,7 +742,7 @@
       });
     }
     selected.teams = id;
-    persist(next, teamImportPreview ? 'Time, elenco e técnico importados com sucesso.' : 'Time salvo.');
+    persist(next, teamImportPreview ? 'Time, elenco e técnico importados com sucesso.' : (wasExistingTeam ? 'Time atualizado no banco.' : 'Time salvo no banco.'));
     teamImportPreview = null;
   }
 
@@ -811,6 +902,20 @@
       $('.roster-member', event.target.closest('.catalog-roster-row')).checked = true;
     });
     $('#loadCatalogLineup').addEventListener('click', () => { try { applyTeam($('#lineupCatalogTeam').value, lineupSide()); } catch (error) { control.toast(error.message, true); } });
+    const checkTeamMatchLive = () => {
+      if (selected.teams) return;
+      const name = $('#catalogTeamName')?.value;
+      const flashscoreId = $('#catalogTeamIdFlashscore')?.value;
+      const sofascoreId = $('#catalogTeamIdSofascore')?.value;
+      const match = window.PlacarCatalogApply?.findTeamMatch?.(catalog(), { name, flashscoreId, sofascoreId });
+      const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
+      if (saveBtn) {
+        saveBtn.textContent = match ? 'Atualizar time' : 'Salvar time';
+      }
+    };
+    $('#catalogTeamName')?.addEventListener('input', checkTeamMatchLive);
+    $('#catalogTeamIdFlashscore')?.addEventListener('input', checkTeamMatchLive);
+    $('#catalogTeamIdSofascore')?.addEventListener('input', checkTeamMatchLive);
   }
 
   function render(force = false) {
