@@ -132,5 +132,94 @@
     return { kind: 'phase', title: titleOf(competition), phaseTitle: phase.title, pages };
   }
 
-  window.PlacarKnockout = { PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout, slotView, bracketSnapshot, phaseSnapshot };
+  // Jogo da transmissão (Modelo 3): a competição do jogo é a copa e os dois times formam um confronto.
+  // Mandante do jogo = mandante do confronto → ida (ou jogo único); invertido → volta (ou jogo único invertido).
+  // Placar e pênaltis sempre na orientação do confronto; pênaltis só se houve disputa e só na perna que decide.
+  function broadcastTie(competition, game) {
+    if (!competition || !competition.knockout || !competition.knockout.enabled || !game || !game.match) return null;
+    if (game.match.catalogCompetitionId !== competition.id) return null;
+    const homeId = game.teams && game.teams.home && game.teams.home.catalogTeamId;
+    const awayId = game.teams && game.teams.away && game.teams.away.catalogTeamId;
+    if (!homeId || !awayId) return null;
+    const phases = resolveKnockout(competition).phases;
+    // Da última fase para a primeira (o 3º lugar vem antes da final na lista).
+    for (let at = phases.length - 1; at >= 0; at -= 1) {
+      const phase = phases[at];
+      const index = phase.ties.findIndex(tie => (tie.homeId === homeId && tie.awayId === awayId) || (tie.homeId === awayId && tie.awayId === homeId));
+      if (index < 0) continue;
+      const tie = phase.ties[index];
+      const flipped = tie.homeId !== homeId;
+      const leg = flipped && phase.legs === 2 ? 'leg2' : 'leg1';
+      const goals = side => Math.max(0, Math.floor(Number(side === 'home' ? game.match.scoreHome : game.match.scoreAway) || 0));
+      const orient = (home, away) => (flipped ? { home: away, away: home } : { home, away });
+      const rounds = ((game.penalties || {}).rounds) || [];
+      const kicked = rounds.some(round => ['home', 'away'].some(side => (round[side] || []).some(value => value === true || value === false)));
+      const converted = side => rounds.reduce((sum, round) => sum + (round[side] || []).filter(value => value === true).length, 0);
+      const deciding = phase.legs === 2 ? leg === 'leg2' : true;
+      const period = game.match.period;
+      // Cobranças guardadas só contam depois que o jogo chegou às penalidades (dados antigos ficam de fora).
+      const shootoutPeriod = ['PENALTY_WAIT', 'PENALTIES', 'FINISHED'].includes(period);
+      const status = period === 'PRE_GAME' || period === 'WARMUP' ? 'pending' : period === 'FINISHED' ? 'finished' : 'live';
+      return {
+        phaseKey: phase.key, index, tieId: tie.id, leg, flipped,
+        score: orient(goals('home'), goals('away')),
+        penalties: kicked && deciding && shootoutPeriod ? orient(converted('home'), converted('away')) : null,
+        status
+      };
+    }
+    return null;
+  }
+
+  // Grava a perna da transmissão numa cópia da competição (ao vivo ou para o Banco).
+  function withBroadcast(competition, found) {
+    const copy = JSON.parse(JSON.stringify(competition));
+    const ties = copy.knockout.ties || (copy.knockout.ties = {});
+    const list = ties[found.phaseKey] || (ties[found.phaseKey] = []);
+    for (let index = list.length; index <= found.index; index += 1) list.push(emptyTie(found.phaseKey, index));
+    const tie = list[found.index];
+    tie[found.leg] = { ...found.score };
+    if (found.penalties) tie.penalties = { ...found.penalties };
+    return copy;
+  }
+
+  function liveKnockout(competition, game) {
+    const found = broadcastTie(competition, game);
+    return found && found.status !== 'pending' ? withBroadcast(competition, found) : competition;
+  }
+
+  function recordBroadcast(competition, game) {
+    const found = broadcastTie(competition, game);
+    return found && found.status !== 'pending' ? withBroadcast(competition, found) : null;
+  }
+
+  // Faixa "Confronto do jogo": linhas na orientação do placar (casa do jogo à esquerda).
+  function tieStripRows(competition, game) {
+    const found = broadcastTie(competition, game);
+    if (!found) return null;
+    const live = liveKnockout(competition, game);
+    const phase = resolveKnockout(live).phases.find(item => item.key === found.phaseKey);
+    const tie = phase.ties[found.index];
+    const side = score => (found.flipped ? [score.away, score.home] : [score.home, score.away]).map(String);
+    const row = (label, score) => { const [home, away] = side(score); return { label, home, away }; };
+    const rows = [];
+    if (phase.legs === 2) {
+      if (tie.leg1) rows.push(row('IDA', tie.leg1));
+      if (tie.leg2) rows.push(row('VOLTA', tie.leg2));
+      if (tie.leg2 && tie.result.aggregate) rows.push(row('AGREGADO', tie.result.aggregate));
+    } else if (tie.leg1) rows.push(row('PLACAR', tie.leg1));
+    if (tie.penalties) rows.push(row('PÊNALTIS', tie.penalties));
+    if (!rows.length) return null;
+    return { title: `${titleOf(competition)} · ${phase.title}`, rows };
+  }
+
+  // Volta com a ida gravada: base do agregado do placar (orientação do jogo).
+  function aggregateBase(competition, game) {
+    const found = broadcastTie(competition, game);
+    if (!found || found.leg !== 'leg2') return null;
+    const tie = ((competition.knockout.ties || {})[found.phaseKey] || [])[found.index];
+    if (!tie || !tie.leg1) return null;
+    return { tieId: found.tieId, home: found.flipped ? tie.leg1.away : tie.leg1.home, away: found.flipped ? tie.leg1.home : tie.leg1.away };
+  }
+
+  window.PlacarKnockout = { PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout, slotView, bracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
 })();

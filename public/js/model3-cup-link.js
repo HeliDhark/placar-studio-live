@@ -12,10 +12,12 @@
     let gameId = null;
     let pending = [];
 
-    function snapshotFor(request, catalog) {
+    // O jogo da transmissão (se for um confronto da copa) entra com o placar ao vivo.
+    function snapshotFor(request, catalog, game) {
       const K = window.PlacarKnockout;
-      const competition = ((catalog && catalog.competitions) || []).find(item => item.id === request.competitionId);
-      if (!K || !competition) return null;
+      const stored = ((catalog && catalog.competitions) || []).find(item => item.id === request.competitionId);
+      if (!K || !stored) return null;
+      const competition = K.liveKnockout(stored, game);
       return request.kind === 'phase' ? K.phaseSnapshot(competition, catalog, request.phase, request.tieIds || []) : K.bracketSnapshot(competition, catalog);
     }
 
@@ -29,7 +31,7 @@
     }
 
     function start(request, game, state, instant) {
-      const snapshot = snapshotFor(request, state.catalog);
+      const snapshot = snapshotFor(request, state.catalog, game);
       if (!snapshot) return;
       running = true;
       gameId = game.id;

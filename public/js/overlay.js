@@ -32,6 +32,17 @@
   let lastCardShowId = null;
   let lastSubShowId = null;
   let lastVarShowId = null;
+  // Faixa "Confronto do jogo": troca de linha a cada 3 s (entrada da faixa: 1716 ms).
+  const TIE_STRIP_IN = 1716;
+  const TIE_STRIP_STEP = 3000;
+  let tieStripId = 0;
+  let tieStripStart = 0;
+  let tieStripRow = null;
+  setInterval(() => {
+    if (tieStripRow === null) return;
+    const row = Math.max(0, Math.floor((performance.now() - tieStripStart - TIE_STRIP_IN) / TIE_STRIP_STEP));
+    if (row !== tieStripRow) renderScoreboard();
+  }, 500);
   // Aviso automático da classificação ao vivo: últimas posições dos times do jogo.
   let autoTableKey = null;
   let autoTablePositions = null;
@@ -763,7 +774,11 @@
         }
         // Estatística: pedido novo mostra/retira; com a faixa no ar, números e jogo atualizam a cada estado.
         const statShow = visual.statShow || {};
-        const statData = statShow.active ? model3StatSnapshot(game, statShow) : null;
+        // Confronto do jogo: a linha troca a cada 3 s depois da entrada (contando do pedido lido).
+        if (statShow.id && statShow.id !== tieStripId) { tieStripId = statShow.id; tieStripStart = performance.now(); }
+        const tieRow = Math.max(0, Math.floor((performance.now() - tieStripStart - TIE_STRIP_IN) / TIE_STRIP_STEP));
+        const statData = statShow.active ? model3StatSnapshot(game, statShow, state.catalog, tieRow) : null;
+        tieStripRow = statShow.active && statShow.key === 'tie' ? tieRow : null;
         if (lastStatShowId === null) lastStatShowId = statShow.id || 0;
         else if (statShow.id && statShow.id !== lastStatShowId) {
           lastStatShowId = statShow.id;

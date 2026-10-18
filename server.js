@@ -72,6 +72,8 @@ function defaultMatch() {
   return {
     competition: 'CAMPEONATO', competitionLogo: '', catalogCompetitionId: '', period: 'PRE_GAME', scoreHome: 0, scoreAway: 0,
     aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0,
+    // Confronto da copa cuja ida já virou a base do agregado (o painel aplica uma vez só).
+    aggregateCupTie: '',
     clock: { seconds: 0, running: false, startedAt: null, mode: 'countup', precision: 'seconds', displayMode: 'continuous' }
   };
 }
@@ -758,7 +760,7 @@ function migrateState(value) {
   const stat = safeObject(value.visual.statShow) ? value.visual.statShow : {};
   const statSeconds = Math.round(Number(stat.seconds) || 0);
   value.visual.statShow = {
-    key: [...STAT_KEYS, 'custom', 'aggregate'].includes(stat.key) ? stat.key : 'corners',
+    key: [...STAT_KEYS, 'custom', 'aggregate', 'tie'].includes(stat.key) ? stat.key : 'corners',
     id: Math.max(0, Math.floor(Number(stat.id) || 0)),
     seconds: statSeconds > 0 ? Math.min(120, statSeconds) : 7,
     fixed: stat.fixed === true,
@@ -1415,6 +1417,7 @@ function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada')
   game.match.scoreAway = 0;
   game.match.aggregateHomeBase = 0;
   game.match.aggregateAwayBase = 0;
+  game.match.aggregateCupTie = '';
   game.match.additionalTime = 0;
   game.match.period = 'PRE_GAME';
   game.match.clock = { seconds: 0, running: false, startedAt: null, mode: 'manual', precision: 'seconds', displayMode };
