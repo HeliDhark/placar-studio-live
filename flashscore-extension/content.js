@@ -415,13 +415,15 @@
       '.duelParticipant__startTime',
       '.duelParticipant__status'
     ]);
-    const clock = firstText(duel, [
+    const rawClock = firstText(duel, [
       '.duelParticipant__score .eventAndAddedTime .eventTime',
       '.duelParticipant__score .eventTime'
     ]);
     const addedText = firstText(duel, ['.duelParticipant__score .addedTime']);
+    const addedPart = (addedText.match(/\+\s*\d{1,2}(?::[0-5]\d)?\s*['’′]?/) || [''])[0].replace(/\s+/g, '');
+    const clock = rawClock && addedPart && !rawClock.includes('+') ? `${rawClock}${addedPart}` : (rawClock || addedPart);
     const addedMatch = addedText.match(/\+(\d+)/);
-    const clockPrecision = clock ? (/^\d{1,3}:[0-5]\d$/.test(clock) ? 'seconds' : 'minutes') : '';
+    const clockPrecision = /:\d{2}/.test(clock) ? 'seconds' : (clock ? 'minutes' : '');
 
     return {
       source: 'flashscore-extension',

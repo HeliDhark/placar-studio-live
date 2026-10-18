@@ -337,8 +337,10 @@
       '.duelParticipant__startTime',
       '.duelParticipant__status'
     ]);
-    const clock = firstText(duel, ['.duelParticipant__score .eventAndAddedTime .eventTime', '.duelParticipant__score .eventTime']);
+    const rawClock = firstText(duel, ['.duelParticipant__score .eventAndAddedTime .eventTime', '.duelParticipant__score .eventTime']);
     const addedText = firstText(duel, ['.duelParticipant__score .addedTime']);
+    const addedPart = (addedText.match(/\+\s*\d{1,2}(?::[0-5]\d)?\s*['’′]?/) || [''])[0].replace(/\s+/g, '');
+    const clock = rawClock && addedPart && !rawClock.includes('+') ? `${rawClock}${addedPart}` : (rawClock || addedPart);
     const addedMatch = addedText.match(/\+(\d+)/);
     return {
       source: 'windows-background-feeder', url: location.href, title: document.title,
@@ -351,7 +353,7 @@
       penaltyScoreHome: penaltyShootout.home, penaltyScoreAway: penaltyShootout.away,
       lineups,
       period: periodLabel, periodLabel, status: periodLabel || document.title, clock,
-      clockPrecision: clock ? (/^\d{1,3}:[0-5]\d$/.test(clock) ? 'seconds' : 'minutes') : '',
+      clockPrecision: /:\d{2}/.test(clock) ? 'seconds' : (clock ? 'minutes' : ''),
       additionalTime: addedMatch ? Number(addedMatch[1]) : 0, readAt: Date.now()
     };
   };

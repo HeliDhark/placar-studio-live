@@ -824,7 +824,8 @@ test('recebe e normaliza dados visíveis do Flashscore', async () => {
   assert.equal(state.match.scoreAway, 1);
   assert.equal(state.match.period, 'SECOND_HALF');
   assert.equal(state.match.clock.seconds, 3787);
-  assert.equal(state.match.clock.mode, 'manual');
+  assert.equal(state.match.clock.mode, 'countup');
+  assert.equal(state.match.clock.running, true);
   assert.equal(state.match.clock.precision, 'seconds');
   assert.equal(state.match.additionalTime, 4);
   assert.ok(state.flashscore.lastUpdate > 0);
@@ -877,7 +878,7 @@ test('sincroniza escalações e preserva a edição manual do operador', async (
   assert.equal(state.lineups.home.formation, '4-2-3-1');
 });
 
-test('preserva a precisão de minutos quando o Flashscore não fornece segundos', async () => {
+test('mantém o relógio correndo em segundos mesmo quando o Flashscore fornece apenas minutos', async () => {
   const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/casa/fora/?mid=minutos';
   await json('/api/patch', {
     method: 'POST',
@@ -897,8 +898,10 @@ test('preserva a precisão de minutos quando o Flashscore não fornece segundos'
   const state = await json('/api/state');
   assert.equal(state.match.period, 'SECOND_HALF');
   assert.equal(state.match.clock.seconds, 3780);
-  assert.equal(state.match.clock.precision, 'minutes');
-  assert.equal(state.match.clock.mode, 'manual');
+  assert.equal(state.match.clock.precision, 'seconds');
+  assert.equal(state.match.clock.mode, 'countup');
+  assert.equal(state.match.clock.running, true);
+  assert.ok(state.match.clock.startedAt > 0);
 });
 
 test('formata relógio em minutos sem fabricar segundos', () => {
@@ -2386,3 +2389,124 @@ test('painel tem a linha de cartão', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);
 });
+
+test('relógio e acréscimos: reconhece 45+X, 90+X:SS e mantém os segundos correndo sem resetar para PRÉ-JOGO', async () => {
+  const selectedUrl = 'https://www.flashscore.com.br/jogo/futebol/leverkusen/freiburg/?mid=acrescimos';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: selectedUrl }, match: { additionalTime: 5 } })
+  });
+
+  // 1) Leitura em minutos ("88'"): inicia countup e preserva a segunda leitura no mesmo minuto sem zerar startedAt.
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: selectedUrl, period: '2º Tempo', clock: "88'", clockPrecision: 'minutes', additionalTime: 0 })
+  });
+  const first = await json('/api/state');
+  assert.equal(first.match.period, 'SECOND_HALF');
+  assert.equal(first.match.clock.seconds, 88 * 60);
+  assert.equal(first.match.clock.running, true);
+  assert.equal(first.match.clock.mode, 'countup');
+  assert.equal(first.match.clock.precision, 'seconds');
+  assert.equal(first.match.additionalTime, 5, 'não apaga a placa manual de acréscimo quando o leitor envia 0');
+
+  const backdated = first.match.clock.startedAt - 12000;
+  const games = first.games.items.map((item, idx) => idx === 0
+    ? { ...item, match: { ...item.match, clock: { ...item.match.clock, startedAt: backdated } } }
+    : item);
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ games: { ...first.games, items: games } })
+  });
+
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: selectedUrl, period: '2º Tempo', clock: "88'", clockPrecision: 'minutes' })
+  });
+  const sameMinute = await json('/api/state');
+  assert.equal(sameMinute.match.clock.startedAt, backdated, 'mantém startedAt quando o minuto ainda é 88');
+
+  // 2) Acréscimos ("90+3'" e "90+3:18") mesmo sem texto explícito de período após 4 leituras seguidas:
+  for (const reading of ["90+1'", "90+2'", "90+3'", '90+3:18']) {
+    await json('/api/flashscore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: selectedUrl, period: '', status: 'LEV 2-1 FRE', clock: reading })
+    });
+  }
+  const stoppage = await json('/api/state');
+  assert.equal(stoppage.match.period, 'SECOND_HALF');
+  assert.equal(stoppage.match.clock.seconds, 93 * 60 + 18);
+  assert.equal(stoppage.match.clock.running, true);
+
+  // 3) Encerrado: para o relógio e limpa o acréscimo
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: selectedUrl, period: 'Encerrado', clock: '' })
+  });
+  const finished = await json('/api/state');
+  assert.equal(finished.match.period, 'FINISHED');
+  assert.equal(finished.match.clock.running, false);
+});
+
+test('alimentadores combinam .eventTime e .addedTime nos acréscimos com segundos', () => {
+  const fixture = () => {
+    const textElement = textContent => ({ textContent });
+    const teamBlock = name => ({
+      querySelector(selector) {
+        return selector.includes('participantName') ? textElement(name) : null;
+      }
+    });
+    const scoreWrapper = { children: [textElement('2'), textElement('1')], textContent: '2 - 1' };
+    const duel = {
+      textContent: 'Leverkusen 2 - 1 Freiburg 2º Tempo 90:00 +3:15',
+      querySelector(selector) {
+        if (selector === '.duelParticipant__home') return teamBlock('Leverkusen');
+        if (selector === '.duelParticipant__away') return teamBlock('Freiburg');
+        if (selector === '.duelParticipant__score .detailScore__wrapper') return scoreWrapper;
+        if (selector.includes('fixedHeaderDuel__detailStatus')) return textElement('2º Tempo');
+        if (selector.includes('.eventTime')) return textElement('90:00');
+        if (selector.includes('.addedTime')) return textElement('+3:15');
+        return null;
+      }
+    };
+    return {
+      title: 'LEV 2-1 FRE',
+      hidden: false,
+      documentElement: {},
+      body: { innerText: duel.textContent, textContent: duel.textContent },
+      querySelector(selector) {
+        if (selector === '.duelParticipant') return duel;
+        return null;
+      },
+      querySelectorAll() { return []; },
+      addEventListener() {}
+    };
+  };
+  for (const [file, type] of [
+    ['flashscore-extension/content.js', 'extension'],
+    ['windows-feeder/reader.js', 'windows'],
+    ['android-app/app/src/main/assets/flashscore-reader.js', 'android']
+  ]) {
+    const messages = [];
+    const androidPayloads = [];
+    const window = { addEventListener() {}, PlacarStudioAndroid: { send(v) { androidPayloads.push(JSON.parse(v)); } } };
+    const context = {
+      document: fixture(), window,
+      location: { href: 'https://www.flashscore.com.br/jogo/futebol/freiburg-fiEQZ7C7/leverkusen-4jcj2zMd/?mid=r7ZNv3no' },
+      chrome: { runtime: { lastError: null, sendMessage(m, cb) { messages.push(m); if (cb) cb(); } } },
+      MutationObserver: class { observe() {} },
+      setInterval() { return 1; }, setTimeout() { return 1; }, clearTimeout() {}, Date
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), context);
+    const payload = type === 'windows' ? window.PlacarStudioWindowsReader() : type === 'android' ? androidPayloads[0] : messages[0].payload;
+    assert.equal(payload.clock, '90:00+3:15', `${type} não combinou eventTime + addedTime`);
+    assert.equal(payload.clockPrecision, 'seconds', `${type} não marcou precisão de segundos`);
+  }
+});
+

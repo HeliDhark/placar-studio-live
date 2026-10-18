@@ -1204,6 +1204,12 @@ function normalizePeriod(value, clockSeconds = null) {
   if (/intervalo|half.?time/.test(normalized)) return 'HALF_TIME';
   if (/(2|segundo).*tempo|second half/.test(normalized)) return 'SECOND_HALF';
   if (/(1|primeiro).*tempo|first half/.test(normalized)) return 'FIRST_HALF';
+  if (/acrescimo|stoppage|added.?time|injury.?time/.test(normalized) && Number.isFinite(clockSeconds)) {
+    if (clockSeconds <= 59 * 60) return 'FIRST_HALF';
+    if (clockSeconds <= 104 * 60) return 'SECOND_HALF';
+    if (clockSeconds <= 119 * 60) return 'EXTRA_FIRST';
+    return 'EXTRA_SECOND';
+  }
   if (/encerr|finaliz|fim de jogo|finished/.test(normalized)) return 'FINISHED';
   if (/aquec|warm/.test(normalized)) return 'WARMUP';
   if (/agend|nao inici|pre.?jogo|scheduled/.test(normalized)) return 'PRE_GAME';
@@ -1212,16 +1218,65 @@ function normalizePeriod(value, clockSeconds = null) {
 
 function parseClockReading(value, precisionHint = '') {
   const raw = cleanText(value, 30);
+  if (!raw) return null;
+  const fullWithStoppage = raw.match(/^(\d{1,3}):([0-5]\d)\s*\+\s*(\d{1,2})(?::([0-5]\d))?\s*(?:['’′])?$/);
+  if (fullWithStoppage) {
+    const baseMinutes = Number(fullWithStoppage[1]);
+    const baseSeconds = Number(fullWithStoppage[2]);
+    const addedMinutes = Number(fullWithStoppage[3]);
+    const addedSeconds = fullWithStoppage[4] !== undefined ? Number(fullWithStoppage[4]) : 0;
+    const stoppageSeconds = addedMinutes * 60 + addedSeconds;
+    return {
+      seconds: Math.max(0, baseMinutes * 60 + baseSeconds + stoppageSeconds),
+      precision: 'seconds',
+      baseMinutes,
+      stoppageSeconds
+    };
+  }
+  const stoppageWithSeconds = raw.match(/^(\d{1,3})\s*(?:['’′])?\s*\+\s*(\d{1,2}):([0-5]\d)$/);
+  if (stoppageWithSeconds) {
+    const baseMinutes = Number(stoppageWithSeconds[1]);
+    const addedMinutes = Number(stoppageWithSeconds[2]);
+    const addedSeconds = Number(stoppageWithSeconds[3]);
+    const stoppageSeconds = addedMinutes * 60 + addedSeconds;
+    return {
+      seconds: Math.max(0, baseMinutes * 60 + stoppageSeconds),
+      precision: 'seconds',
+      baseMinutes,
+      stoppageSeconds
+    };
+  }
   const withSeconds = raw.match(/^(\d{1,3}):([0-5]\d)$/);
   if (withSeconds) {
+    const baseMinutes = Number(withSeconds[1]);
     return {
-      seconds: Math.max(0, Number(withSeconds[1]) * 60 + Number(withSeconds[2])),
-      precision: 'seconds'
+      seconds: Math.max(0, baseMinutes * 60 + Number(withSeconds[2])),
+      precision: 'seconds',
+      baseMinutes,
+      stoppageSeconds: 0
+    };
+  }
+  const stoppageMinutes = raw.match(/^(\d{1,3})\s*(?:['’′])?\s*\+\s*(\d{1,2})\s*(?:['’′]|min(?:uto)?s?\.?)?$/i);
+  if (stoppageMinutes) {
+    if (precisionHint && precisionHint !== 'minutes') return null;
+    const baseMinutes = Number(stoppageMinutes[1]);
+    const addedMinutes = Number(stoppageMinutes[2]);
+    return {
+      seconds: Math.max(0, (baseMinutes + addedMinutes) * 60),
+      precision: 'minutes',
+      baseMinutes,
+      stoppageSeconds: addedMinutes * 60
     };
   }
   const minutesOnly = raw.match(/^(\d{1,3})\s*(?:['’′]|min(?:uto)?s?\.?)?$/i);
   if (!minutesOnly || (precisionHint && precisionHint !== 'minutes')) return null;
-  return { seconds: Math.max(0, Number(minutesOnly[1]) * 60), precision: 'minutes' };
+  const baseMinutes = Number(minutesOnly[1]);
+  return {
+    seconds: Math.max(0, baseMinutes * 60),
+    precision: 'minutes',
+    baseMinutes,
+    stoppageSeconds: 0
+  };
 }
 
 function parseClock(value) {
@@ -1468,7 +1523,13 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
 
   const observedClock = parseClockReading(payload.clock, cleanText(payload.clockPrecision, 20));
   const observedClockSeconds = observedClock ? observedClock.seconds : null;
-  const normalizedObservedPeriod = normalizePeriod(payload.period || payload.periodLabel || payload.status, observedClockSeconds);
+  let normalizedObservedPeriod = normalizePeriod(payload.period || payload.periodLabel || payload.status, observedClockSeconds);
+  if (!normalizedObservedPeriod && observedClock && observedClock.stoppageSeconds > 0) {
+    if (observedClock.baseMinutes <= 45) normalizedObservedPeriod = 'FIRST_HALF';
+    else if (observedClock.baseMinutes <= 90) normalizedObservedPeriod = 'SECOND_HALF';
+    else if (observedClock.baseMinutes <= 105) normalizedObservedPeriod = 'EXTRA_FIRST';
+    else normalizedObservedPeriod = 'EXTRA_SECOND';
+  }
   const shootout = penaltyShootoutState(payload);
   const penaltyAutomation = game.penalties || {};
   const shootoutFinished = Boolean(shootout && (shootout.finished || normalizedObservedPeriod === 'FINISHED'));
@@ -1537,25 +1598,53 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
       teams.away.redCards = Math.max(0, Math.min(9, Math.floor(awayRedCards)));
     }
   }
+  if (sync.period !== false && observedPeriod) {
+    match.period = observedPeriod;
+  }
+  const timedPeriod = ['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST', 'EXTRA_SECOND'].includes(match.period);
   if (sync.clock !== false) {
     if (observedClock !== null) {
       const displayMode = normalizeClockDisplayMode(match.clock);
-      match.clock = {
-        seconds: observedClock.seconds,
-        running: false,
-        startedAt: null,
-        mode: 'manual',
-        precision: observedClock.precision,
-        displayMode
-      };
+      if (timedPeriod) {
+        const now = Date.now();
+        const current = match.clock || {};
+        const currentElapsed = current.running && current.startedAt && current.mode === 'countup'
+          ? Math.max(0, Math.floor((now - Number(current.startedAt)) / 1000))
+          : 0;
+        const currentTotal = (Number(current.seconds) || 0) + currentElapsed;
+        const sameMinuteReading = observedClock.precision === 'minutes'
+          && current.running
+          && current.startedAt
+          && current.mode === 'countup'
+          && Math.floor(currentTotal / 60) === Math.floor(observedClock.seconds / 60);
+        match.clock = {
+          seconds: sameMinuteReading ? current.seconds : observedClock.seconds,
+          running: true,
+          startedAt: sameMinuteReading ? current.startedAt : now,
+          mode: 'countup',
+          precision: 'seconds',
+          displayMode
+        };
+      } else {
+        match.clock = {
+          seconds: observedClock.seconds,
+          running: false,
+          startedAt: null,
+          mode: 'manual',
+          precision: observedClock.precision,
+          displayMode
+        };
+      }
+    } else if (!timedPeriod && match.clock && match.clock.running) {
+      match.clock = { ...match.clock, running: false, startedAt: null };
     }
   }
   if (sync.additionalTime !== false) {
     const additional = finiteNumber(payload.additionalTime);
-    if (additional !== null) match.additionalTime = Math.max(0, Math.floor(additional));
-  }
-  if (sync.period !== false) {
-    if (observedPeriod) match.period = observedPeriod;
+    if (additional !== null) {
+      if (additional > 0) match.additionalTime = Math.max(0, Math.floor(additional));
+      else if (!timedPeriod) match.additionalTime = 0;
+    }
   }
   applyAutomaticLineups(game, payload.lineups);
   return { accepted: true, applied: true, gameId: game.id };
