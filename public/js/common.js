@@ -453,8 +453,18 @@
     return { home: value(match.aggregateHomeBase, match.scoreHome), away: value(match.aggregateAwayBase, match.scoreAway) };
   }
 
-  function model3StatSnapshot(game, statShow) {
+  function model3StatSnapshot(game, statShow, catalog = null, rowIndex = 0) {
     const key = statShow && statShow.key;
+    // Confronto do jogo (copa): IDA → VOLTA → AGREGADO → PÊNALTIS, uma linha por vez (rowIndex em ciclo).
+    if (key === 'tie') {
+      const K = window.PlacarKnockout;
+      const competitionId = game && game.match && game.match.catalogCompetitionId;
+      const competition = K && competitionId && ((catalog && catalog.competitions) || []).find(item => item.id === competitionId);
+      const strip = competition ? K.tieStripRows(competition, game) : null;
+      if (!strip) return null;
+      const row = strip.rows[Math.max(0, Math.floor(Number(rowIndex) || 0)) % strip.rows.length];
+      return { key, label: row.label, home: row.home, away: row.away, percent: false, rows: strip.rows.length };
+    }
     if (key === 'aggregate') {
       const total = model3Aggregate(game);
       return { key, project: 'soma', label: 'SOMA DOS PLACARES', home: String(total.home), away: String(total.away), percent: false };

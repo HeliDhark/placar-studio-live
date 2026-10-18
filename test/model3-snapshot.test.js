@@ -9,6 +9,7 @@ const vm = require('node:vm');
 const projectRoot = path.resolve(__dirname, '..');
 const window = {};
 vm.runInNewContext(fs.readFileSync(path.join(projectRoot, 'public/js/common.js'), 'utf8'), { window, Date, Math, JSON, Number, String, Object, Array });
+vm.runInNewContext(fs.readFileSync(path.join(projectRoot, 'public/js/knockout.js'), 'utf8'), { window, Math, JSON, Number, String, Object, Array, Map, Set });
 const { model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto } = window.Placar;
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -290,4 +291,13 @@ test('soma dos placares: agregado anterior + placar atual, no projeto da soma', 
   const game = { match: { aggregateHomeBase: 1, aggregateAwayBase: 2, scoreHome: 2, scoreAway: 0 }, stats: {} };
   assert.deepEqual(plain(window.Placar.model3StatSnapshot(game, { key: 'aggregate' })), { key: 'aggregate', project: 'soma', label: 'SOMA DOS PLACARES', home: '3', away: '2', percent: false });
   assert.deepEqual(plain(window.Placar.model3Aggregate({ match: {} })), { home: 0, away: 0 });
+});
+
+test('faixa do confronto do jogo: linha escolhida, ciclo e sem confronto', () => {
+  const catalog = { teams: [{ id: 'a', abbr: 'AAA' }, { id: 'b', abbr: 'BBB' }], competitions: [{ id: 'copa', name: 'Copa', knockout: { enabled: true, startPhase: 'qf', thirdPlace: false, legs: { qf: 2, sf: 2, final: 1 }, ties: { qf: [{ id: 'qf_1', homeId: 'a', awayId: 'b', leg1: { home: 1, away: 2 }, leg2: null, penalties: null, winnerId: '' }] } } }] };
+  const game = { match: { catalogCompetitionId: 'copa', period: 'FIRST_HALF', scoreHome: 2, scoreAway: 0 }, teams: { home: { catalogTeamId: 'b' }, away: { catalogTeamId: 'a' } }, penalties: { rounds: [] } };
+  const { model3StatSnapshot } = window.Placar;
+  assert.deepEqual(plain(model3StatSnapshot(game, { key: 'tie' }, catalog, 0)), { key: 'tie', label: 'IDA', home: '2', away: '1', percent: false, rows: 3 });
+  assert.equal(model3StatSnapshot(game, { key: 'tie' }, catalog, 4).label, 'VOLTA', 'ciclo');
+  assert.equal(model3StatSnapshot({ ...game, match: { ...game.match, catalogCompetitionId: '' } }, { key: 'tie' }, catalog, 0), null);
 });

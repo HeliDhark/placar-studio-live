@@ -119,3 +119,18 @@ test('ligação: primeira leitura só anota; Fixa volta parada; bloqueio e gol g
   fresh.link.update(req({ id: 3, fixed: true }), fresh.game, 'tv', { catalog: fresh.catalog });
   assert.deepEqual(plain(fresh.calls), ['suspend:true', 'start:bracket:true'], 'Fixa volta parada, sem tocar a saída do placar');
 });
+
+test('ligação: placar ao vivo entra no confronto da chave', () => {
+  const { link, catalog, win } = loadCupLink();
+  const shots = [];
+  win.PlacarModel3Cup.start = (snapshot, options, onDone) => { shots.push(snapshot); };
+  catalog.teams = [{ id: 'a', abbr: 'AAA' }, { id: 'b', abbr: 'BBB' }];
+  catalog.competitions[0].knockout.ties = { qf: [{ id: 'qf_1', homeId: 'a', awayId: 'b', leg1: null, leg2: null, penalties: null, winnerId: '' }] };
+  const game = { id: 'g1', match: { catalogCompetitionId: 'copa', period: 'FIRST_HALF', scoreHome: 2, scoreAway: 1 }, teams: { home: { catalogTeamId: 'a' }, away: { catalogTeamId: 'b' } }, penalties: { rounds: [] } };
+  const req = id => ({ id, action: 'show', competitionId: 'copa', kind: 'bracket', phase: '', tieIds: [], seconds: 8, fixed: false });
+  link.update(req(1), game, 'tv', { catalog });
+  link.update(req(2), game, 'tv', { catalog });
+  assert.equal(shots.length, 1);
+  assert.equal(shots[0].ties.qf[0].home.score, '2');
+  assert.equal(shots[0].ties.qf[0].away.score, '1');
+});
