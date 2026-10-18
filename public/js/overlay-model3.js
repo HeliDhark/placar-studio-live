@@ -795,8 +795,8 @@
   const VAR_IDLE = [1250, 1470];
   const VAR_CREST_OUT = 4300;
   const VAR_BADGE_WIDTH = 150;
-  // Com o escudo do time na ponta da faixa sobra menos espaço para os textos.
-  const VAR_TEXT_WIDTH_WITH_CREST = 250;
+  // Largura dos textos do VAR: deixa espaço para o escudo do time na ponta da faixa (e a mesma folga sem ele).
+  const VAR_TEXT_WIDTH = 250;
   let varHold = null;
   let varPending = null;
   // Selo "VAR" no lugar do escudo: quadrado na cor da faixa (#11113B do pacote), borda branca e o texto no meio.
@@ -871,7 +871,8 @@
       fitWidth(layer, content, context) {
         const original = String(layer.text.content).trim();
         if (original !== '00 NOME' && original !== 'CARTÃO AMARELO') return 0;
-        return (team ? VAR_TEXT_WIDTH_WITH_CREST : CARD_NAME_WIDTH) / (Math.abs(context.getTransform().a) || 1);
+        // Mesma folga antes da ponta da faixa com ou sem o escudo do time (sem ele o texto encostava na ponta).
+        return VAR_TEXT_WIDTH / (Math.abs(context.getTransform().a) || 1);
       },
       font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
       weight: (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold '
