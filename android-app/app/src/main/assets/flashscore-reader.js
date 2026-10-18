@@ -509,6 +509,107 @@
     return { detected: attemptDetected, home: attemptDetected ? 0 : null, away: attemptDetected ? 0 : null, active: attemptDetected, finished: winnerDetected };
   }
 
+  function incidentRowSide(row) {
+    let node = row;
+    for (let depth = 0; node && depth < 4; depth += 1, node = node.parentElement) {
+      const identity = `${clean(typeof node.className === 'string' ? node.className : node.getAttribute && node.getAttribute('class'))} ${clean(node.getAttribute && node.getAttribute('data-side'))} ${clean(node.getAttribute && node.getAttribute('data-testid'))}`;
+      if (/(^|[\s_-])(home|casa|mandante)([\s_-]|$)|homeParticipant|incidentHome|homeEvent/i.test(identity)) return 'home';
+      if (/(^|[\s_-])(away|fora|visitante)([\s_-]|$)|awayParticipant|incidentAway|awayEvent/i.test(identity)) return 'away';
+    }
+    return '';
+  }
+
+  function goalIncidentsData() {
+    const rows = [...document.querySelectorAll('.smv__participantRow, [class*="participantRow"]')];
+    const goalSelector = '[data-testid="wcl-icon-soccer"], [data-testid*="goal" i], [data-testid*="soccer" i], .soccer-ball, .soccer-ball-own, svg[class*="soccer" i], [class*="goal" i]';
+    const invalidSelector = '[data-testid*="missed" i], [data-testid*="var" i], .penalty-missed, [class*="missed" i], [data-testid="wcl-icon-incidents-substitution"], .substitution-ico';
+    const goals = [];
+    const seen = new Set();
+    rows.forEach((row, index) => {
+      if (!row || !row.querySelector || !row.querySelector(goalSelector)) return;
+      if (row.querySelector(invalidSelector)) return;
+      const rawText = clean(row.textContent);
+      if (/p[êe]nalti perdido|missed penalty|gol anulado|no goal|impedimento/i.test(rawText)) return;
+      const side = incidentRowSide(row);
+      if (!side) return;
+      const minuteText = firstText(row, ['.smv__timeBox', '[class*="timeBox" i]', '[class*="incidentTime" i]'])
+        || ((rawText.match(/(?:^|\s)(\d{1,3}(?:\+\d{1,2})?\s*['’′])/) || [])[1] || '');
+      const minute = clean(minuteText);
+      if (!/\d/.test(minute)) return;
+      const links = row.querySelectorAll
+        ? [...row.querySelectorAll('a.smv__playerName, .smv__playerName, a[href*="/jogador/" i], a[href*="/player/" i], [data-testid*="participantName" i]')]
+        : [];
+      const scorerNode = links[0] || null;
+      const rawPlayerName = scorerNode ? clean(scorerNode.textContent) : '';
+      const playerName = rawPlayerName.replace(/^\(|\)$/g, '').replace(/(?:\s*\((?:G|GK|C|P|GC|OG)\))+\s*$/i, '').trim();
+      const scorerHref = scorerNode
+        ? (clean(scorerNode.getAttribute && scorerNode.getAttribute('href')) || clean(scorerNode.href))
+        : '';
+      const playerExternalId = extractEntityId(scorerHref, /\/(?:jogador|player)\/[^/?#]+\/([a-z0-9]+)\/?/i);
+      const scoreText = firstText(row, ['.smv__incidentHomeScore', '.smv__incidentAwayScore', '.smv__incidentScore', '[class*="incidentScore" i]'])
+        || ((rawText.match(/\b(\d+\s*-\s*\d+)\b/) || [])[1] || '');
+      const key = `${side}|${minute}|${scoreText || index}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      goals.push({
+        key,
+        side,
+        minute,
+        playerName: playerName.slice(0, 80),
+        playerExternalId,
+        scoreText
+      });
+    });
+    return goals;
+  }
+
+  function substitutionIncidentsData() {
+    const rows = [...document.querySelectorAll('.smv__participantRow, [class*="participantRow"]')];
+    const subSelector = '[data-testid="wcl-icon-incidents-substitution"], [data-testid*="substitution" i], .substitution-ico, [class*="substitution" i], .smv__subDown, [class*="subDown" i]';
+    const substitutions = [];
+    const seen = new Set();
+    rows.forEach(row => {
+      if (!row || !row.querySelector || !row.querySelector(subSelector)) return;
+      const side = incidentRowSide(row);
+      if (!side) return;
+      const rawText = clean(row.textContent);
+      const minuteText = firstText(row, ['.smv__timeBox', '[class*="timeBox" i]', '[class*="incidentTime" i]'])
+        || ((rawText.match(/(?:^|\s)(\d{1,3}(?:\+\d{1,2})?\s*['’′])/) || [])[1] || '');
+      const minute = clean(minuteText);
+      const outNode = row.querySelector('.smv__subDown a[href*="/jogador/" i], .smv__subDown a[href*="/player/" i], a.smv__subDown, .smv__subDown, [class*="subDown" i]');
+      const allParticipants = row.querySelectorAll
+        ? [...row.querySelectorAll('a.smv__playerName, .smv__playerName, a[href*="/jogador/" i], a[href*="/player/" i]')]
+        : [];
+      const inNode = allParticipants.find(node => {
+        if (!node || node === outNode) return false;
+        if (outNode && outNode.contains && outNode.contains(node)) return false;
+        const cls = clean(typeof node.className === 'string' ? node.className : node.getAttribute && node.getAttribute('class'));
+        return !/subDown/i.test(cls);
+      }) || null;
+      if (!inNode || !outNode) return;
+      const inName = clean(inNode.textContent).replace(/^\(|\)$/g, '').replace(/(?:\s*\((?:G|GK|C)\))+\s*$/i, '').trim().slice(0, 80);
+      const outName = clean(outNode.textContent).replace(/^\(|\)$/g, '').replace(/(?:\s*\((?:G|GK|C)\))+\s*$/i, '').trim().slice(0, 80);
+      if (!inName || !outName) return;
+      const inHref = clean(inNode.getAttribute && inNode.getAttribute('href')) || clean(inNode.href);
+      const outHref = clean(outNode.getAttribute && outNode.getAttribute('href')) || clean(outNode.href);
+      const inExternalId = extractEntityId(inHref, /\/(?:jogador|player)\/[^/?#]+\/([a-z0-9]+)\/?/i);
+      const outExternalId = extractEntityId(outHref, /\/(?:jogador|player)\/[^/?#]+\/([a-z0-9]+)\/?/i);
+      const key = `${side}|${minute}|${outExternalId || normalizedLabel(outName)}|${inExternalId || normalizedLabel(inName)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      substitutions.push({
+        key,
+        side,
+        minute,
+        inName,
+        inExternalId,
+        outName,
+        outExternalId
+      });
+    });
+    return substitutions;
+  }
+
   function readPayload() {
     const lineups = lineupData();
     ensureLineupsLoaded();
@@ -521,6 +622,8 @@
     const aggregate = aggregateData(duel);
     const redCards = redCardData(home.name, away.name);
     const penaltyShootout = penaltyShootoutData(duel);
+    const goals = goalIncidentsData();
+    const substitutions = substitutionIncidentsData();
     const periodLabel = firstText(duel, [
       '.duelParticipant__score .fixedHeaderDuel__detailStatus',
       '.duelParticipant__score .detailScore__status',
@@ -560,6 +663,8 @@
       penaltyScoreHome: penaltyShootout.home,
       penaltyScoreAway: penaltyShootout.away,
       lineups,
+      goals,
+      substitutions,
       competition: competitionName(),
       period: periodLabel,
       periodLabel,

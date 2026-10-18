@@ -2785,5 +2785,160 @@ test('escalação automática do Flashscore casa time, titulares, reservas e té
   assert.equal(homeLineup.bench[0].photo, 'https://example.com/schick.png');
 });
 
+test('alimentadores extraem gols com autor e substituições da aba Resumo ignorando gols anulados', () => {
+  const makeElement = ({ text = '', className = '', attrs = {}, selectors = {}, allSelectors = {} } = {}) => ({
+    textContent: text,
+    innerText: text,
+    className,
+    parentElement: null,
+    getAttribute(attr) { return attrs[attr] || ''; },
+    contains(other) { return other === this; },
+    querySelector(selector) {
+      if (selectors[selector]) return selectors[selector];
+      for (const [key, value] of Object.entries(selectors)) {
+        if (selector.split(',').map(s => s.trim()).includes(key)) return value;
+      }
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (allSelectors[selector]) return allSelectors[selector];
+      for (const [key, value] of Object.entries(allSelectors)) {
+        if (selector.includes(key) || key.includes(selector)) return value;
+      }
+      return [];
+    }
+  });
+  const duel = makeElement({
+    text: 'Leverkusen 2-1 Freiburg 2º tempo 78:10',
+    selectors: {
+      '.duelParticipant__home': makeElement({
+        selectors: { '.participant__participantName': makeElement({ text: 'Leverkusen' }) }
+      }),
+      '.duelParticipant__away': makeElement({
+        selectors: { '.participant__participantName': makeElement({ text: 'Freiburg' }) }
+      }),
+      '.duelParticipant__score .detailScore__wrapper': { children: [{ textContent: '2' }, { textContent: '1' }], textContent: '2-1' },
+      '.duelParticipant__score .fixedHeaderDuel__detailStatus': makeElement({ text: '2º tempo' }),
+      '.duelParticipant__score .eventAndAddedTime .eventTime': makeElement({ text: '78:10' })
+    }
+  });
+
+  const makeLink = (name, id, extraClass = '') => makeElement({
+    text: name,
+    className: `smv__playerName ${extraClass}`.trim(),
+    attrs: { href: `/jogador/slug/${id}/`, class: `smv__playerName ${extraClass}`.trim() }
+  });
+
+  // Gol válido da casa aos 14' (Wirtz F., assist Grimaldo)
+  const wirtzLink = makeLink('Wirtz F.', 'WirtzId01');
+  const grimLink = makeLink('(Grimaldo)', 'GrimId01', 'smv__assist');
+  const homeGoalRow = makeElement({
+    className: 'smv__participantRow smv__homeParticipant',
+    attrs: { class: 'smv__participantRow smv__homeParticipant' },
+    text: "14' 1 - 0 Wirtz F. (Grimaldo)",
+    selectors: {
+      '.smv__timeBox': makeElement({ text: "14'" }),
+      '[data-testid="wcl-icon-soccer"]': makeElement({ attrs: { 'data-testid': 'wcl-icon-soccer' } }),
+      '.smv__incidentHomeScore': makeElement({ text: '1 - 0' })
+    },
+    allSelectors: {
+      'a.smv__playerName, .smv__playerName, a[href*="/jogador/" i], a[href*="/player/" i], [data-testid*="participantName" i]': [wirtzLink, grimLink]
+    }
+  });
+
+  // Gol anulado (VAR) aos 50' — deve ser ignorado
+  const cancelledGoalRow = makeElement({
+    className: 'smv__participantRow smv__homeParticipant',
+    attrs: { class: 'smv__participantRow smv__homeParticipant' },
+    text: "50' Gol anulado - impedimento Boniface V.",
+    selectors: {
+      '.smv__timeBox': makeElement({ text: "50'" }),
+      '[data-testid="wcl-icon-soccer"]': makeElement({ attrs: { 'data-testid': 'wcl-icon-soccer' } }),
+      '[data-testid*="var" i]': makeElement({ attrs: { 'data-testid': 'wcl-icon-var' } })
+    },
+    allSelectors: {
+      'a.smv__playerName, .smv__playerName, a[href*="/jogador/" i], a[href*="/player/" i], [data-testid*="participantName" i]': [makeLink('Boniface V.', 'BonId01')]
+    }
+  });
+
+  // Substituição da casa aos 75': entra Schick P., sai Boniface V. (.smv__subDown)
+  const schickIn = makeLink('Schick P.', 'WzQQSSfc');
+  const bonifaceOut = makeLink('Boniface V.', 'BonId01', 'smv__subDown');
+  const homeSubRow = makeElement({
+    className: 'smv__participantRow smv__homeParticipant',
+    attrs: { class: 'smv__participantRow smv__homeParticipant' },
+    text: "75' Schick P. Boniface V.",
+    selectors: {
+      '.smv__timeBox': makeElement({ text: "75'" }),
+      '[data-testid="wcl-icon-incidents-substitution"]': makeElement({ attrs: { 'data-testid': 'wcl-icon-incidents-substitution' } }),
+      '.smv__subDown': bonifaceOut
+    },
+    allSelectors: {
+      'a.smv__playerName, .smv__playerName, a[href*="/jogador/" i], a[href*="/player/" i]': [schickIn, bonifaceOut]
+    }
+  });
+
+  // Gol da casa aos 76' (Schick P.)
+  const schickGoalLink = makeLink('Schick P.', 'WzQQSSfc');
+  const homeSecondGoalRow = makeElement({
+    className: 'smv__participantRow smv__homeParticipant',
+    attrs: { class: 'smv__participantRow smv__homeParticipant' },
+    text: "76' 2 - 1 Schick P.",
+    selectors: {
+      '.smv__timeBox': makeElement({ text: "76'" }),
+      '.soccer-ball': makeElement({ className: 'soccer-ball' }),
+      '.smv__incidentHomeScore': makeElement({ text: '2 - 1' })
+    },
+    allSelectors: {
+      'a.smv__playerName, .smv__playerName, a[href*="/jogador/" i], a[href*="/player/" i], [data-testid*="participantName" i]': [schickGoalLink]
+    }
+  });
+
+  const rows = [homeGoalRow, cancelledGoalRow, homeSubRow, homeSecondGoalRow];
+  const document = {
+    title: 'LEV 2-1 FRE',
+    hidden: false,
+    documentElement: {},
+    body: { innerText: duel.textContent, textContent: duel.textContent },
+    querySelector(selector) {
+      if (selector === '.duelParticipant') return duel;
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (selector.includes('smv__participantRow')) return rows;
+      return [];
+    },
+    addEventListener() {}
+  };
+  const location = { href: 'https://www.flashscore.com.br/jogo/futebol/freiburg-fiEQZ7C7/leverkusen-4jcj2zMd/?mid=r7ZNv3no' };
+
+  const winContext = {
+    document, window: { addEventListener() {} }, location,
+    MutationObserver: class { observe() {} },
+    setInterval() { return 1; }, setTimeout() { return 1; }, clearTimeout() {}, Date
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(projectRoot, 'windows-feeder/reader.js'), 'utf8'), winContext);
+  const winPayload = winContext.window.PlacarStudioWindowsReader();
+
+  assert.ok(Array.isArray(winPayload.goals), 'deve enviar array goals');
+  assert.equal(winPayload.goals.length, 2, 'deve ter 2 gols válidos (ignorando o gol anulado)');
+  assert.equal(winPayload.goals[0].side, 'home');
+  assert.equal(winPayload.goals[0].minute, "14'");
+  assert.equal(winPayload.goals[0].playerName, 'Wirtz F.');
+  assert.equal(winPayload.goals[0].playerExternalId, 'WirtzId01');
+  assert.equal(winPayload.goals[1].playerName, 'Schick P.');
+  assert.equal(winPayload.goals[1].playerExternalId, 'WzQQSSfc');
+
+  assert.ok(Array.isArray(winPayload.substitutions), 'deve enviar array substitutions');
+  assert.equal(winPayload.substitutions.length, 1);
+  assert.equal(winPayload.substitutions[0].side, 'home');
+  assert.equal(winPayload.substitutions[0].minute, "75'");
+  assert.equal(winPayload.substitutions[0].inName, 'Schick P.');
+  assert.equal(winPayload.substitutions[0].inExternalId, 'WzQQSSfc');
+  assert.equal(winPayload.substitutions[0].outName, 'Boniface V.');
+  assert.equal(winPayload.substitutions[0].outExternalId, 'BonId01');
+});
+
+
 
 
