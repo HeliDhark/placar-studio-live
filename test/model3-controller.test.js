@@ -18,7 +18,7 @@ function loadController() {
       placar: scene(5), entrando: scene(15), fechando: scene(10), aberto: scene(10020),
       golCasa: scene(200), golFora: scene(200), golJogadorCasa: scene(5000), golJogadorFora: scene(5000),
       rcEntrando: scene(30), rcSaindo: scene(30), acrescimoEntrando: scene(30), acrescimoSaindo: scene(30),
-      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30), penaltis: scene(30), informacoes: scene(9000), informacoesPct: scene(9000), cartaoAmarelo: scene(300), cartaoVermelho: scene(300), substituicao: scene(300)
+      acrescimoRcEntrando: scene(30), acrescimoRcSaindo: scene(30), acrescimo: scene(30), penaltis: scene(30), informacoes: scene(9000), informacoesPct: scene(9000), cartaoAmarelo: scene(300), cartaoVermelho: scene(300), substituicao: scene(300), soma: scene(10899)
     }
   };
   const document = {
@@ -837,4 +837,16 @@ test('gol com autor: toca o projeto do gol com o jogador inteiro (GOOOOL e faixa
   assert.equal(model3.debug().playing, 'golJogadorFora');
   assert.equal(model3.debug().segments, null, 'sem cortar o GOOOOL');
   assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().goal)), { side: 'away', before: 0, after: 1 });
+});
+
+test('soma dos placares: usa o projeto e os tempos da soma (entrada curta)', async () => {
+  const model3 = loadController();
+  model3.setStatTimeScale(0.01);
+  model3.show();
+  await wait(60);
+  model3.showStat({ key: 'aggregate', project: 'soma', label: 'SOMA DOS PLACARES', home: '3', away: '2', percent: false }, 3, false);
+  assert.equal(model3.debug().stat.project, 'soma');
+  assert.equal(model3.debug().stat.phase, 'in');
+  await wait(15);
+  assert.equal(model3.debug().stat.phase, 'hold', 'a entrada da soma dura ~760 ms');
 });

@@ -159,7 +159,8 @@ const projects = {
   cartaoAmarelo: 'Cartão Amarelo - Pacote Gráfico Globo 2025.xml',
   cartaoVermelho: 'Cartão Vermelho - Pacote Gráfico Globo 2025.xml',
   substituicao: 'Substituição - Pacote Gráfico Globo 2025.xml',
-  apresentacao: 'Apresentação dos times - Pacote Gráfico Globo 2025.xml'
+  apresentacao: 'Apresentação dos times - Pacote Gráfico Globo 2025.xml',
+  soma: 'Soma dos Placares - Pacote Gráfico Globo 2025.xml'
 };
 
 function main(packageDir) {

@@ -473,6 +473,11 @@ test('conversor inclui a apresentação dos times', () => {
   assert.equal(projects.apresentacao, 'Apresentação dos times - Pacote Gráfico Globo 2025.xml');
 });
 
+test('conversor inclui a soma dos placares', () => {
+  const { projects } = require('../scripts/alight-para-timeline.js');
+  assert.equal(projects.soma, 'Soma dos Placares - Pacote Gráfico Globo 2025.xml');
+});
+
 test('conversor inclui a substituição', () => {
   const { projects } = require('../scripts/alight-para-timeline.js');
   assert.equal(projects.substituicao, 'Substituição - Pacote Gráfico Globo 2025.xml');

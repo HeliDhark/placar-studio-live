@@ -658,7 +658,7 @@ function migrateState(value) {
   const stat = safeObject(value.visual.statShow) ? value.visual.statShow : {};
   const statSeconds = Math.round(Number(stat.seconds) || 0);
   value.visual.statShow = {
-    key: [...STAT_KEYS, 'custom'].includes(stat.key) ? stat.key : 'corners',
+    key: [...STAT_KEYS, 'custom', 'aggregate'].includes(stat.key) ? stat.key : 'corners',
     id: Math.max(0, Math.floor(Number(stat.id) || 0)),
     seconds: statSeconds > 0 ? Math.min(120, statSeconds) : 7,
     fixed: stat.fixed === true,

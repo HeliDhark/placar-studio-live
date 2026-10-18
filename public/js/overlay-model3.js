@@ -514,9 +514,11 @@
   // Faixa de estatística (projeto "Informações"): entrada 0–1716 ms, parada em 1716, saída 8616–8999.
   // Só com o placar fechado parado (animações de cartão/acréscimo contam como parado); num gol, placar aberto,
   // pênaltis, escalação ou placar retirado ela some — se fixa, volta com a entrada depois.
-  const STAT_IN_END = 1716;
-  const STAT_OUT_FROM = 8616;
-  const STAT_END = 8999;
+  // Tempos de cada projeto de faixa: "Informações" (estatística) e "Soma dos Placares" (agregado: entra em ~760 ms
+  // e sai esmaecendo de 10 616 a 10 899).
+  const STRIP_TIMES = { informacoes: [1716, 8616, 8999], informacoesPct: [1716, 8616, 8999], soma: [760, 10616, 10899] };
+  const stripProject = data => data.project || (data.percent ? 'informacoesPct' : 'informacoes');
+  const stripTimes = () => STRIP_TIMES[stripProject(stat.data)] || STRIP_TIMES.informacoes;
   const CLOSED_PLAYS = ['rcEntrando', 'rcSaindo', 'acrescimoEntrando', 'acrescimoSaindo', 'acrescimoRcEntrando', 'acrescimoRcSaindo'];
   let stat = null;
   let statScale = 1;
@@ -531,17 +533,18 @@
     if (!stat) return null;
     if (stat.parked) return { phase: 'parked', ms: 0 };
     const k = statScale;
+    const [inEnd, outFrom, end] = stripTimes();
     if (now >= stat.outStart) {
-      const ms = STAT_OUT_FROM + (now - stat.outStart) / k;
-      if (ms >= STAT_END) { stat = null; return null; }
+      const ms = outFrom + (now - stat.outStart) / k;
+      if (ms >= end) { stat = null; return null; }
       return { phase: 'out', ms };
     }
     const elapsed = (now - stat.inStart) / k;
-    return elapsed < STAT_IN_END ? { phase: 'in', ms: elapsed } : { phase: 'hold', ms: STAT_IN_END };
+    return elapsed < inEnd ? { phase: 'in', ms: elapsed } : { phase: 'hold', ms: inEnd };
   }
 
   function holdEnd(inStart) {
-    return stat.fixed ? Infinity : inStart + (STAT_IN_END + stat.seconds * 1000) * statScale;
+    return stat.fixed ? Infinity : inStart + (stripTimes()[0] + stat.seconds * 1000) * statScale;
   }
 
   // Redesenha durante entrada/saída e acorda nas trocas de fase (também sem quadros, como no OBS oculto).
@@ -553,8 +556,9 @@
     if (!state || state.phase === 'parked') return;
     if (state.phase !== 'hold') statFrame = requestAnimationFrame(statLoop);
     const now = performance.now();
-    const next = state.phase === 'in' ? stat.inStart + STAT_IN_END * statScale
-      : state.phase === 'hold' ? stat.outStart : stat.outStart + (STAT_END - STAT_OUT_FROM) * statScale;
+    const [inEnd, outFrom, end] = stripTimes();
+    const next = state.phase === 'in' ? stat.inStart + inEnd * statScale
+      : state.phase === 'hold' ? stat.outStart : stat.outStart + (end - outFrom) * statScale;
     if (Number.isFinite(next)) statTimer = setTimeout(statLoop, Math.max(0, next - now) + 5);
   }
 
@@ -612,6 +616,21 @@
     if (!data) return hideStat();
     stat.data = data;
     if (!playing) draw();
+  }
+
+  // Soma dos placares: os dois "0" do projeto (o primeiro é o da casa, à esquerda) viram o agregado.
+  function somaBind(data) {
+    const hooks = window.PlacarModel3 && window.PlacarModel3.fontHooks;
+    let zeros = 0;
+    return {
+      text(layer, original) {
+        if (String(original || '').trim() !== '0') return original;
+        zeros += 1;
+        return zeros === 1 ? data.home : data.away;
+      },
+      font: hooks && hooks.font,
+      weight: hooks && hooks.weight
+    };
   }
 
   function statBind(data) {
@@ -887,8 +906,9 @@
     syncStat();
     const state = statState();
     if (!state || state.phase === 'parked') return;
-    const scene = timelines[stat.data.percent ? 'informacoesPct' : 'informacoes'];
-    if (scene) drawScene(ctx, scene, state.ms, statBind(stat.data));
+    const project = stripProject(stat.data);
+    const scene = timelines[project];
+    if (scene) drawScene(ctx, scene, state.ms, project === 'soma' ? somaBind(stat.data) : statBind(stat.data));
   }
 
   function draw() {
@@ -1280,7 +1300,7 @@
         if (!item) return null;
         return { mode: item.var.mode, phase: playing && playing.var ? 'playing' : 'hold', ...(item.side ? { side: item.side } : {}) };
       })(), goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
-      stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed } : null; })() }),
+      stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed, project: stripProject(stat.data) } : null; })() }),
     showStat, hideStat, updateStat,
     setStatTimeScale(value) { statScale = Number(value) > 0 ? Number(value) : 1; },
     suspend(on) { suspended = Boolean(on); applyPlacement(); if (!suspended) draw(); },

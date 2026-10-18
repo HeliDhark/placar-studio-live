@@ -552,7 +552,7 @@
     const show = (state().visual || {}).statShow || {};
     $$('[data-stat-key]').forEach(row => {
       const key = row.dataset.statKey;
-      const item = stats[key] || {};
+      const item = key === 'aggregate' ? window.Placar.model3Aggregate(game()) : stats[key] || {};
       const percent = key === 'possession' ? '%' : '';
       row.querySelector('[data-stat-value="home"]').textContent = `${Number(item.home) || 0}${percent}`;
       row.querySelector('[data-stat-value="away"]').textContent = `${Number(item.away) || 0}${percent}`;

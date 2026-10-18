@@ -2246,6 +2246,13 @@ test('gol com autor: painel tem o botão e o servidor guarda o pedido', async ()
   assert.equal(plain.visual.scorerShow.withGoal, false);
 });
 
+test('soma dos placares: servidor aceita o pedido e o painel tem a linha', async () => {
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { statShow: { key: 'aggregate', id: 21, seconds: 7, fixed: false, active: true } } }) });
+  assert.equal(saved.visual.statShow.key, 'aggregate');
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /data-stat-key="aggregate"/);
+});
+
 test('painel tem a linha de cartão', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="cardPlayer"/, /data-card-side="home"/, /data-card-type="yellow"/, /data-card-type="red"/, /data-card-type="secondYellow"/]) assert.match(control, pattern);
