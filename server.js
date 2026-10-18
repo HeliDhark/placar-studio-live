@@ -244,7 +244,7 @@ function normalizeStandingsTables(source, keys) {
   keys.forEach(key => {
     if (!Array.isArray(value[key])) return;
     const seen = new Set();
-    tables[key] = value[key].filter(safeObject).slice(0, 64).map(row => ({ teamId: cleanId(row.teamId), w: tableCount(row.w), d: tableCount(row.d), l: tableCount(row.l), gf: tableCount(row.gf), ga: tableCount(row.ga) }))
+    tables[key] = value[key].filter(safeObject).slice(0, 64).map(row => ({ teamId: cleanId(row.teamId), w: tableCount(row.w), d: tableCount(row.d), l: tableCount(row.l), gf: tableCount(row.gf), ga: tableCount(row.ga), ...(cleanText(row.guaranteed, 40) ? { guaranteed: cleanText(row.guaranteed, 40) } : {}) }))
       .filter(row => row.teamId && !seen.has(row.teamId) && seen.add(row.teamId));
   });
   return tables;
@@ -732,6 +732,22 @@ function migrateState(value) {
     seconds: statSeconds > 0 ? Math.min(120, statSeconds) : 7,
     fixed: stat.fixed === true,
     active: stat.active === true
+  };
+  // Tabelas (Modelo 3): competição, grupo, mini/completa, recorte, tempo ou fixa.
+  const table = safeObject(value.visual.tableShow) ? value.visual.tableShow : {};
+  const tableSeconds = Math.round(Number(table.seconds) || 0);
+  value.visual.tableShow = {
+    id: Math.max(0, Math.floor(Number(table.id) || 0)),
+    action: table.action === 'show' ? 'show' : 'hide',
+    competitionId: cleanId(table.competitionId),
+    groupId: cleanId(table.groupId),
+    kind: table.kind === 'full' ? 'full' : 'mini',
+    mode: ['page', 'top', 'match', 'teams', 'all'].includes(table.mode) ? table.mode : 'page',
+    page: Math.max(1, Math.min(10, Math.floor(Number(table.page) || 1))),
+    top: Math.max(1, Math.min(20, Math.floor(Number(table.top) || 4))),
+    teamIds: uniqueIds(table.teamIds, 20),
+    seconds: tableSeconds ? Math.max(1, Math.min(120, tableSeconds)) : 8,
+    fixed: Boolean(table.fixed)
   };
   // Apresentação dos times (Modelo 3): mostrar (pelo tempo ou fixa) ou retirar.
   const intro = safeObject(value.visual.introShow) ? value.visual.introShow : {};

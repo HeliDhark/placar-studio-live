@@ -651,6 +651,15 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
   assert.ok(html.includes('js/catalog-standings.js'));
 });
 
+test('tabelas: pedido da tela normalizado e vaga garantida guardada', async () => {
+  const shown = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { tableShow: { id: 5, action: 'x', competitionId: 'liga', groupId: 'g1', kind: 'x', mode: 'x', page: 99, top: 0, teamIds: ['a', 'b'], seconds: 500, fixed: 1 } } }) });
+  assert.deepEqual(shown.visual.tableShow, { id: 5, action: 'hide', competitionId: 'liga', groupId: 'g1', kind: 'mini', mode: 'page', page: 10, top: 4, teamIds: ['a', 'b'], seconds: 120, fixed: true });
+  const logo = 'data:image/png;base64,iVBORw0KGgo=';
+  const catalog = { version: 1, teams: [{ id: 'time-a', type: 'club', name: 'Time A', abbr: 'TAA', crest: logo }], competitions: [{ id: 'liga', name: 'Liga', logo, participantType: 'club', participantIds: ['time-a'], format: { zones: [{ name: 'G4', from: 1, to: 4, color: '#17bc4b' }] }, standings: { main: [{ teamId: 'time-a', w: 1, guaranteed: 'G4' }] } }] };
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog }) });
+  assert.equal(saved.catalog.competitions[0].standings.main[0].guaranteed, 'G4');
+});
+
 test('leitor seleciona Total e extrai identidade, posições, escudo e técnico', async () => {
   const { firstRead, secondRead: team, totalSelected } = await runTeamPageReader();
   assert.equal(firstRead.ready, false);
