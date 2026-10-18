@@ -12,6 +12,10 @@
   const NAME_WIDTH = 280;
   const ZONE_COLORS = ['#ff17bc4b', '#ff1cbd8f', '#ff0c70b3', '#ff545356', '#ff605f61', '#ffb6001b'];
   const TITLES = ['BRASILEIRÃO', 'NOME DO CAMPEONATO'];
+  const ARROW_UP = '#24b801';
+  const ARROW_DOWN = '#e8141c';
+  const BADGE_GAP = 6;
+  const MINI_TITLE_WIDTH = 136;
 
   let element = null;
   let scale = 1;
@@ -45,7 +49,32 @@
     return layouts[kind];
   }
 
-  function makeBind(kind, data, rows) {
+  // Classificação ao vivo: selo "▲N"/"▼N" (branco sobre verde/vermelho) logo à direita do fim de cada linha.
+  function drawBadges(ctx, marks, rows) {
+    Object.entries(marks).forEach(([index, mark]) => {
+      const entry = rows[index];
+      if (!entry || !entry.delta) return;
+      const height = Math.max(14, mark.half * 2 - 6);
+      const width = height * 2.1;
+      const x = mark.right + BADGE_GAP;
+      const y = mark.y - height / 2;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = entry.delta > 0 ? ARROW_UP : ARROW_DOWN;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, width, height, 4);
+      else ctx.rect(x, y, width, height);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${Math.round(height * 0.62)}px "Segoe UI", Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${entry.delta > 0 ? '▲' : '▼'}${Math.abs(entry.delta)}`, x + width / 2, mark.y + 1);
+      ctx.restore();
+    });
+  }
+
+  function makeBind(kind, data, rows, marks = {}) {
     const map = layout(kind);
     const fonts = (window.PlacarModel3 && window.PlacarModel3.fontHooks) || {};
     const row = layer => (map.rowOf.has(layer) ? map.rowOf.get(layer) : -1);
@@ -60,7 +89,7 @@
         if (!entry) return original;
         if (content === 'CLU') return entry.abbr;
         if (content === 'NOME DO TIME') return String(entry.name || '').toLocaleUpperCase('pt-BR');
-        if (/^\d+$/.test(content) && content !== '00') return `${entry.position}${entry.guaranteed ? '•' : ''}`;
+        if (/^\d+$/.test(content) && content !== '00') return String(entry.position);
         if (content === '00') {
           if (kind === 'mini') return String(x(layer) < 410 ? entry.p : entry.j);
           if (parentColor(layer) === '#ff000000') return String(entry.p);
@@ -70,14 +99,36 @@
         return original;
       },
       hidden: layer => row(layer) >= 0 && !item(layer),
-      fill(layer, original) {
+      fill(layer, original, context) {
         const color = String(original || '').toLowerCase();
         const entry = item(layer);
+        // Caixa mais à direita da linha (J na mini; J/V/SG/GP na completa): onde o selo ao vivo encosta.
+        if (entry && context && color === (kind === 'mini' ? '#ffffffff' : '#ffe3dee4')) {
+          const m = context.getTransform();
+          const [w, h] = layer.size || [100, 100];
+          marks[row(layer)] = { right: m.e + Math.abs(m.a) * w, y: m.f, half: Math.abs(m.d) * h };
+        }
         if (entry && ZONE_COLORS.includes(color)) return entry.color ? hex(entry.color) : NEUTRAL;
         return original;
       },
+      // Vaga garantida: o número continua centralizado na caixa e a bolinha fica à direita dele.
+      drawn(layer, content, context, x, width) {
+        const original = String(layer.text && layer.text.content || '').trim();
+        const entry = item(layer);
+        if (!entry || !entry.guaranteed || !/^\d+$/.test(original) || original === '00') return;
+        context.save();
+        context.textAlign = 'left';
+        const match = String(context.font).match(/(\d+(?:\.\d+)?)px/);
+        // Mesma linha de base do número (o render centraliza pela altura das maiúsculas).
+        const capHeight = context.measureText('H').actualBoundingBoxAscent || (match ? Number(match[1]) : 20) * 0.7;
+        context.fillText('•', x + width / 2 + (match ? Number(match[1]) : 20) * 0.08, capHeight / 2);
+        context.restore();
+      },
       fitWidth(layer, content, context) {
-        if (String(layer.text && layer.text.content || '').trim() !== 'NOME DO TIME') return 0;
+        const original = String(layer.text && layer.text.content || '').trim();
+        // Título da mini (com " · GRUPO A" ou " · AO VIVO") encolhe para caber na barra.
+        if (kind === 'mini' && TITLES.includes(original)) return MINI_TITLE_WIDTH / (Math.abs(context.getTransform().a) || 1);
+        if (original !== 'NOME DO TIME') return 0;
         return NAME_WIDTH / (Math.abs(context.getTransform().a) || 1);
       },
       font: fonts.font,
@@ -102,7 +153,10 @@
     if (!map) return;
     ctx.save();
     if (run.fade) ctx.globalAlpha = Math.max(0, 1 - (performance.now() - run.fade.startedAt) / (FADE_MS * scale));
-    drawScene(ctx, map.scene, currentMs(), makeBind(run.kind, run.snapshot, run.snapshot.pages[run.page] || []));
+    const rows = run.snapshot.pages[run.page] || [];
+    const marks = {};
+    drawScene(ctx, map.scene, currentMs(), makeBind(run.kind, run.snapshot, rows, marks));
+    if (run.phase === 'hold') drawBadges(ctx, marks, rows);
     ctx.restore();
   }
 
@@ -219,7 +273,10 @@
       const ctx = element.getContext('2d');
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, element.width || 1920, element.height || 1080);
-      drawScene(ctx, layout(snapshot.kind).scene, ms, makeBind(snapshot.kind, snapshot, snapshot.pages[pageIndex] || []));
+      const rows = snapshot.pages[pageIndex] || [];
+      const marks = {};
+      drawScene(ctx, layout(snapshot.kind).scene, ms, makeBind(snapshot.kind, snapshot, rows, marks));
+      drawBadges(ctx, marks, rows);
       return true;
     },
     debug: () => ({ active: Boolean(run), phase: run ? run.phase : null, page: run ? run.page : null, kind: run ? run.kind : null })

@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.39
+PLACAR STUDIO LIVE 1.0.40
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -106,6 +106,16 @@ Tabela de classificação (em cada competição):
   com o placar no ar) ou Completa (20 linhas; o placar sai e volta no fim) e o
   que mostrar: Página, Primeiros (ex.: 4), Times do jogo, Escolher times ou
   Todas em sequência. Mostrar deixa no ar pelo Tempo ou, com Fixa, até Retirar.
+- Classificação ao vivo ("se terminasse agora"): ligue "Classificação ao vivo"
+  no cartão Tabelas. Ela soma à tabela oficial os jogos da rodada que estão Ao
+  vivo ou Encerrados; o título ganha "· AO VIVO" e cada time que mudou de
+  posição ganha um selo ▲N (verde) ou ▼N (vermelho). O jogo da transmissão
+  entra sozinho (placar e situação vêm do placar) quando o jogo está ligado à
+  competição e os dois times vêm do Banco; os outros jogos da rodada você
+  acrescenta em "+ jogo" (times, placar −/+ e situação). "Mostrar quando um
+  time do jogo mudar de posição" põe a mini com os times do jogo no ar sozinha
+  depois de um gol que mude a posição. "Fechar rodada" passa os jogos
+  encerrados para a tabela oficial do Banco e limpa a lista.
 
 Em Clubes e seleções, o bloco “Puxar do Flashscore” aceita o link principal ou
 o link da aba Elenco de um time. O programa abre um Microsoft Edge invisível,

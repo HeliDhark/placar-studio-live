@@ -251,6 +251,9 @@
     $('#tablePageField').style.display = mode === 'page' ? '' : 'none';
     $('#tableTopField').style.display = mode === 'top' ? '' : 'none';
     $('#tableTeamsField').style.display = mode === 'teams' ? '' : 'none';
+    renderRoundGames(competition, groups.length ? (groupSelect.value || groups[0].id) : 'main');
+    const auto = state().visual.tableAuto || {};
+    if (document.activeElement !== $('#tableAuto')) $('#tableAuto').checked = Boolean(auto.enabled);
     const teamsSelect = $('#tableTeams');
     if (mode === 'teams' && document.activeElement !== teamsSelect) {
       const chosen = new Set([...teamsSelect.selectedOptions].map(option => option.value));
@@ -267,6 +270,91 @@
     }
   }
 
+  // Jogos da rodada da competição/grupo escolhidos (estado ao vivo); o da transmissão vem do placar.
+  const STATUS_LABELS = { pending: 'Não começou', live: 'Ao vivo', finished: 'Encerrado' };
+  let roundToken = '';
+  function roundGames(competitionId) { return (((state().visual.liveRounds || {})[competitionId] || {}).games || []); }
+  function patchRound(competitionId, games, extra = {}) {
+    const current = (state().visual.liveRounds || {})[competitionId] || {};
+    control.queuePatch({ visual: { liveRounds: { [competitionId]: { games, closedGameId: current.closedGameId || '', ...extra } } } });
+  }
+  function renderRoundGames(competition, groupId) {
+    const box = $('#tableRoundGames');
+    if (box.contains(document.activeElement)) return;
+    const teams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
+    const tableTeams = competition ? (((competition.standings || {})[groupId]) || []).map(row => row.teamId).filter(id => teams.has(id)) : [];
+    const games = competition ? roundGames(competition.id) : [];
+    const live = competition ? (state().visual.liveRounds || {})[competition.id] || {} : {};
+    const broadcast = competition && window.PlacarStandings.liveRound(competition, [], game(), live.closedGameId || '').games[0];
+    const token = JSON.stringify([competition && competition.id, groupId, tableTeams, games, broadcast]);
+    if (token === roundToken) return;
+    roundToken = token;
+    box.textContent = '';
+    const name = id => (teams.get(id) || {}).abbr || (teams.get(id) || {}).name || '?';
+    if (!competition) { box.appendChild(Object.assign(document.createElement('span'), { className: 'hint', textContent: 'Escolha uma competição com tabela.' })); return; }
+    if (broadcast && broadcast.groupId === groupId) {
+      box.appendChild(Object.assign(document.createElement('div'), { className: 'round-broadcast', textContent: `Transmissão: ${name(broadcast.homeId)} ${broadcast.homeScore} × ${broadcast.awayScore} ${name(broadcast.awayId)} · ${STATUS_LABELS[broadcast.status]} (do placar)` }));
+    } else if (game().match.catalogCompetitionId === competition.id) {
+      box.appendChild(Object.assign(document.createElement('div'), { className: 'hint', textContent: 'O jogo da transmissão entra sozinho quando os dois times vierem do Banco (Preparar jogo > Times).' }));
+    }
+    const all = roundGames(competition.id);
+    all.forEach((item, index) => {
+      if ((item.groupId || 'main') !== groupId) return;
+      const update = changes => patchRound(competition.id, all.map((entry, at) => at === index ? { ...entry, ...changes } : entry));
+      const row = document.createElement('div');
+      row.className = 'round-row';
+      const teamSelect = (value, key) => {
+        const select = document.createElement('select');
+        tableTeams.forEach(id => select.appendChild(new Option(name(id), id)));
+        select.value = value;
+        select.addEventListener('change', () => update({ [key]: select.value }));
+        return select;
+      };
+      const step = (key, delta) => Object.assign(document.createElement('button'), { className: 'chip small', textContent: delta > 0 ? '+' : '−', onclick: () => update({ [key]: Math.max(0, Math.min(99, (Number(item[key]) || 0) + delta)) }) });
+      const score = key => Object.assign(document.createElement('b'), { textContent: String(item[key] || 0) });
+      const status = document.createElement('select');
+      Object.entries(STATUS_LABELS).forEach(([key, label]) => status.appendChild(new Option(label, key)));
+      status.value = item.status || 'pending';
+      status.addEventListener('change', () => update({ status: status.value }));
+      const remove = Object.assign(document.createElement('button'), { className: 'chip small', textContent: '×', title: 'Tirar jogo', onclick: () => patchRound(competition.id, all.filter((entry, at) => at !== index)) });
+      row.append(teamSelect(item.homeId, 'homeId'), step('homeScore', -1), score('homeScore'), step('homeScore', 1), document.createTextNode('×'), step('awayScore', -1), score('awayScore'), step('awayScore', 1), teamSelect(item.awayId, 'awayId'), status, remove);
+      box.appendChild(row);
+    });
+  }
+
+  function addRoundGame() {
+    const id = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
+    if (!competition) return control.toast('Escolha uma competição com tabela.', true);
+    const groups = (competition.format && competition.format.groups) || [];
+    const groupId = groups.length ? ($('#tableGroup').value || groups[0].id) : 'main';
+    const teams = (((competition.standings || {})[groupId]) || []).map(row => row.teamId);
+    if (teams.length < 2) return control.toast('A tabela precisa de pelo menos dois times.', true);
+    patchRound(competition.id, [...roundGames(competition.id), { id: `jogo_${Date.now()}`, groupId, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live' }]);
+  }
+
+  // Fechar rodada: os jogos encerrados (inclusive o da transmissão) entram na tabela oficial do Banco.
+  function closeRoundNow() {
+    const id = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    const catalogData = state().catalog || {};
+    const original = (catalogData.competitions || []).find(item => item.id === id);
+    if (!original) return control.toast('Escolha uma competição com tabela.', true);
+    const live = (state().visual.liveRounds || {})[id] || {};
+    const round = window.PlacarStandings.liveRound(original, live.games || [], game(), live.closedGameId || '');
+    const finished = round.games.filter(item => item.status === 'finished');
+    if (!finished.length) return control.toast('Nenhum jogo encerrado para fechar.', true);
+    if (!window.confirm(`Fechar a rodada? ${finished.length} jogo(s) encerrado(s) entram na tabela oficial de ${original.name}.`)) return;
+    const groups = (original.format && original.format.groups) || [];
+    let competition = { ...JSON.parse(JSON.stringify(original)), round: { games: round.games } };
+    (groups.length ? groups.map(group => group.id) : ['main']).forEach(key => { competition = window.PlacarStandings.closeRound(competition, key); });
+    const broadcastClosed = finished.some(item => item.fromBroadcast);
+    const remaining = competition.round.games.filter(item => !item.fromBroadcast);
+    competition.round = { games: [] };
+    const nextCatalog = { ...catalogData, competitions: catalogData.competitions.map(item => item.id === id ? competition : item) };
+    control.queuePatch({ catalog: nextCatalog, visual: { liveRounds: { [id]: { games: remaining, closedGameId: broadcastClosed ? game().id : (live.closedGameId || '') } } } });
+    control.toast(`Rodada fechada: ${finished.length} jogo(s) na tabela oficial.`);
+  }
+
   function showTable() {
     const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 8)));
     const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
@@ -274,9 +362,9 @@
     const request = {
       id: Date.now(), action: 'show', competitionId, groupId: $('#tableGroup').value || '', kind: tableKind, mode: $('#tableMode').value,
       page: Math.max(1, Math.min(10, Math.round(Number($('#tablePage').value) || 1))), top: Math.max(1, Math.min(20, Math.round(Number($('#tableTop').value) || 4))),
-      teamIds: [...$('#tableTeams').selectedOptions].map(option => option.value), seconds, fixed: $('#tableFixed').checked
+      teamIds: [...$('#tableTeams').selectedOptions].map(option => option.value), seconds, fixed: $('#tableFixed').checked, live: $('#tableLive').checked
     };
-    if (!window.PlacarStandings.tableSnapshot(state().catalog, request, game())) return control.toast('Essa tabela está vazia (ou o recorte não tem times).', true);
+    if (!window.PlacarStandings.tableSnapshot(state().catalog, request, game(), state().visual.liveRounds || {})) return control.toast('Essa tabela está vazia (ou o recorte não tem times).', true);
     control.queuePatch({ visual: { tableShow: request } });
     control.toast(`Tabela ${tableKind === 'full' ? 'completa' : 'mini'} no ar.`);
   }
@@ -651,6 +739,14 @@
     $$('[data-table-kind]').forEach(button => button.addEventListener('click', () => { tableKind = button.dataset.tableKind === 'full' ? 'full' : 'mini'; renderTableCard(); }));
     ['#tableCompetition', '#tableGroup', '#tableMode'].forEach(selector => $(selector).addEventListener('change', renderTableCard));
     $('#tableShowButton').addEventListener('click', showTable);
+    $('#tableAddGame').addEventListener('click', addRoundGame);
+    $('#tableCloseRound').addEventListener('click', closeRoundNow);
+    const saveAuto = () => {
+      const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+      control.queuePatch({ visual: { tableAuto: { enabled: $('#tableAuto').checked, competitionId, groupId: $('#tableGroup').value || '', seconds: Math.max(1, Math.min(60, Math.round(Number($('#tableAutoSeconds').value) || 6))) } } });
+    };
+    $('#tableAuto').addEventListener('change', saveAuto);
+    $('#tableAutoSeconds').addEventListener('change', saveAuto);
     $('#tableHide').addEventListener('click', () => control.queuePatch({ visual: { tableShow: { id: Date.now(), action: 'hide', competitionId: '', groupId: '', kind: tableKind, mode: 'page', page: 1, top: 4, teamIds: [], seconds: 8, fixed: false } } }));
     // Apresentação dos times (Modelo 3): pelo tempo ou fixa até Retirar.
     $('#introShow').addEventListener('click', () => {

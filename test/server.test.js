@@ -653,7 +653,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 
 test('tabelas: pedido da tela normalizado e vaga garantida guardada', async () => {
   const shown = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { tableShow: { id: 5, action: 'x', competitionId: 'liga', groupId: 'g1', kind: 'x', mode: 'x', page: 99, top: 0, teamIds: ['a', 'b'], seconds: 500, fixed: 1 } } }) });
-  assert.deepEqual(shown.visual.tableShow, { id: 5, action: 'hide', competitionId: 'liga', groupId: 'g1', kind: 'mini', mode: 'page', page: 10, top: 4, teamIds: ['a', 'b'], seconds: 120, fixed: true });
+  assert.deepEqual(shown.visual.tableShow, { id: 5, action: 'hide', competitionId: 'liga', groupId: 'g1', kind: 'mini', mode: 'page', page: 10, top: 4, teamIds: ['a', 'b'], seconds: 120, fixed: true, live: false });
   const logo = 'data:image/png;base64,iVBORw0KGgo=';
   const catalog = { version: 1, teams: [{ id: 'time-a', type: 'club', name: 'Time A', abbr: 'TAA', crest: logo }], competitions: [{ id: 'liga', name: 'Liga', logo, participantType: 'club', participantIds: ['time-a'], format: { zones: [{ name: 'G4', from: 1, to: 4, color: '#17bc4b' }] }, standings: { main: [{ teamId: 'time-a', w: 1, guaranteed: 'G4' }] } }] };
   const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog }) });
@@ -666,6 +666,24 @@ test('tabelas: cartão no Ao vivo e scripts no overlay', async () => {
   assert.ok(control.includes('data-table-kind="full"'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(overlay.includes('js/model3-table-link.js'));
+});
+
+test('classificação ao vivo: rodada, pedido ao vivo e aviso automático normalizados', async () => {
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: {
+    liveRounds: { liga: { games: [{ id: 'j1', homeId: 'a', awayId: 'b', homeScore: 150, awayScore: -1, status: 'x' }, { id: 'j2', homeId: 'a', awayId: 'a' }] } },
+    tableShow: { id: 8, action: 'show', live: 1 },
+    tableAuto: { enabled: 1, competitionId: 'liga', groupId: '', seconds: 500 }
+  } }) });
+  assert.deepEqual(saved.visual.liveRounds, { liga: { games: [{ id: 'j1', groupId: 'main', homeId: 'a', awayId: 'b', homeScore: 99, awayScore: 0, status: 'pending' }], closedGameId: '' } });
+  assert.equal(saved.visual.tableShow.live, true);
+  assert.deepEqual(saved.visual.tableAuto, { enabled: true, competitionId: 'liga', groupId: '', seconds: 60 });
+});
+
+test('classificação ao vivo: painel com jogos da rodada, aviso e fechar rodada; rodada guarda o jogo fechado', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const id of ['tableLive', 'tableRoundGames', 'tableAddGame', 'tableAuto', 'tableAutoSeconds', 'tableCloseRound']) assert.ok(control.includes('id="' + id + '"'), id);
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { liveRounds: { liga: { games: [], closedGameId: 'game_1' } } } }) });
+  assert.equal(saved.visual.liveRounds.liga.closedGameId, 'game_1');
 });
 
 test('leitor seleciona Total e extrai identidade, posições, escudo e técnico', async () => {

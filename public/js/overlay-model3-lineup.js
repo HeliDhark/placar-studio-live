@@ -4,7 +4,7 @@
   // Escalação do Modelo 3: toca, no canvas do Modelo 3, a cena montada a partir do projeto "Escalação" do pacote.
   // Automático: segue os tempos do pacote. Manual: para no fim de cada parte e espera o Avançar.
   const { drawScene } = window.PlacarModel3Render;
-  const { buildLineupScene } = window.PlacarModel3LineupScene;
+  const { buildLineupScene, liftAt } = window.PlacarModel3LineupScene;
   const timelines = window.PlacarModel3Timelines || {};
   const FADE_MS = 300;
   const BENCH_PAGE_MS = 5000;
@@ -173,6 +173,7 @@
         if (String(from).toLowerCase() === '#ff11113b') return [hex(data.colors.dark), hex(data.colors.light)];
         return [from, to];
       },
+      offset: layer => (layer.liftKeys ? [0, liftAt(layer.liftKeys, state.ms)] : layer.liftY ? [0, layer.liftY] : null),
       fitWidth(layer, content, context) {
         const scaleX = Math.abs(context.getTransform().a) || 1;
         if (layer.lineupRole === 'name') return (layer.pitchSlotName ? NAME_WIDTH_PITCH : NAME_WIDTH_LINE) / scaleX;
@@ -240,7 +241,7 @@
     ctx.clearRect(0, 0, element.width || 1920, element.height || 1080);
     ctx.save();
     if (run.fade) ctx.globalAlpha = Math.max(0, 1 - (performance.now() - run.fade.startedAt) / (FADE_MS * scale));
-    const state = { benchRect: null };
+    const state = { benchRect: null, ms };
     drawScene(ctx, team.scene, ms, makeBind(team, state));
     if (team.parts[run.partIndex].kind === 'board') drawBench(ctx, team, state);
     ctx.restore();

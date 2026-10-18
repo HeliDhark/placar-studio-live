@@ -117,15 +117,50 @@
     return next;
   }
 
+  // Jogo da transmissão na rodada: o jogo ativo, se for desta competição e os dois times forem do Banco e da tabela.
+  function broadcastGame(competition, game) {
+    if (!competition || !game || !game.match || game.match.catalogCompetitionId !== competition.id) return null;
+    const homeId = game.teams && game.teams.home && game.teams.home.catalogTeamId;
+    const awayId = game.teams && game.teams.away && game.teams.away.catalogTeamId;
+    if (!homeId || !awayId) return null;
+    const groups = ((competition.format || {}).groups) || [];
+    const keys = groups.length ? groups.map(group => group.id) : ['main'];
+    const has = (key, id) => (((competition.standings || {})[key]) || []).some(item => item.teamId === id);
+    const groupId = keys.find(key => has(key, homeId) && has(key, awayId));
+    if (!groupId) return null;
+    const period = game.match.period;
+    const status = period === 'PRE_GAME' || period === 'WARMUP' ? 'pending' : period === 'FINISHED' ? 'finished' : 'live';
+    return { id: 'broadcast', groupId, homeId, awayId, homeScore: number(game.match.scoreHome), awayScore: number(game.match.scoreAway), status, fromBroadcast: true };
+  }
+
+  // Rodada ao vivo: jogos digitados + o da transmissão (o mesmo par digitado à mão é trocado pelo da transmissão).
+  // closedGameId: o jogo da transmissão já entrou na tabela oficial ("Fechar rodada") e não conta de novo.
+  function liveRound(competition, games, game, closedGameId = '') {
+    const closed = closedGameId && game && game.id === closedGameId;
+    const broadcast = closed ? null : broadcastGame(competition, game);
+    const pair = item => [item.homeId, item.awayId].sort().join('|');
+    const typed = (games || []).filter(item => !broadcast || pair(item) !== pair(broadcast));
+    return { games: broadcast ? [...typed, broadcast] : typed };
+  }
+
+  // Posições dos times do jogo mudaram (a primeira leitura não conta).
+  function positionsChanged(previous, next) {
+    if (!previous || !next) return false;
+    return Object.keys(next).some(id => previous[id] !== undefined && previous[id] !== next[id]);
+  }
+
   // Retrato para a tela: competição (a do jogo se não escolhida), grupo, recorte e páginas (10 na mini, 20 na completa).
-  function tableSnapshot(catalog, request = {}, game = null) {
+  // Ao vivo (request.live): tabela oficial + rodada (liveRounds[competição] + jogo da transmissão), com a diferença.
+  function tableSnapshot(catalog, request = {}, game = null, liveRounds = {}) {
     const competitions = (catalog && catalog.competitions) || [];
     const id = request.competitionId || (game && game.match && game.match.catalogCompetitionId) || '';
     const competition = competitions.find(item => item.id === id);
     if (!competition) return null;
     const groups = ((competition.format || {}).groups) || [];
     const group = groups.find(item => item.id === request.groupId) || groups[0] || null;
-    const rows = standingsTable(competition, catalog, group ? group.id : 'main');
+    const live = (liveRounds || {})[competition.id] || {};
+    const round = request.live ? liveRound(competition, live.games || [], game, live.closedGameId || '') : null;
+    const rows = standingsTable(competition, catalog, group ? group.id : 'main', round);
     if (!rows.length) return null;
     const size = request.kind === 'full' ? 20 : 10;
     const teams = side => game && game.teams && game.teams[side] && game.teams[side].catalogTeamId;
@@ -140,10 +175,10 @@
     const upper = value => String(value || '').toLocaleUpperCase('pt-BR');
     return {
       kind: request.kind === 'full' ? 'full' : 'mini',
-      title: upper(competition.name) + (group ? ` · ${upper(group.name)}` : ''),
-      pages: pages.map(list => list.map(item => ({ position: item.position, abbr: item.abbr, name: item.name, p: item.p, j: item.j, w: item.w, sg: item.sg, gf: item.gf, color: item.zone ? item.zone.color : '', guaranteed: item.guaranteed })))
+      title: upper(competition.name) + (group ? ` · ${upper(group.name)}` : '') + (request.live ? ' · AO VIVO' : ''),
+      pages: pages.map(list => list.map(item => ({ position: item.position, abbr: item.abbr, name: item.name, p: item.p, j: item.j, w: item.w, sg: item.sg, gf: item.gf, color: item.zone ? item.zone.color : '', guaranteed: item.guaranteed, delta: item.delta })))
     };
   }
 
-  window.PlacarStandings = { TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, tableSlice, closeRound, tableSnapshot };
+  window.PlacarStandings = { TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, tableSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
 })();

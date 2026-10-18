@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.39">
-  <link rel="stylesheet" href="css/live.css?v=1.0.39">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.39">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.39">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.39">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.40">
+  <link rel="stylesheet" href="css/live.css?v=1.0.40">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.40">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.40">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.40">
 </head>
 <body>
   <div class="app-shell">
@@ -169,6 +169,12 @@
               <label id="tablePageField">Página<input id="tablePage" type="number" min="1" max="10" value="1"></label>
               <label id="tableTopField">Quantos<input id="tableTop" type="number" min="1" max="20" value="4"></label>
               <label id="tableTeamsField">Times (Ctrl para vários)<select id="tableTeams" multiple size="5"></select></label>
+            </div>
+            <div class="table-live">
+              <label class="switch"><input id="tableLive" type="checkbox"><span></span>Classificação ao vivo (tabela + jogos da rodada, com ▲▼)</label>
+              <b class="table-live-title">Jogos da rodada</b>
+              <div id="tableRoundGames" class="table-round"></div>
+              <div class="table-live-actions"><button id="tableAddGame" class="chip">+ jogo</button><label class="switch"><input id="tableAuto" type="checkbox"><span></span>Mostrar quando um time do jogo mudar de posição</label><label class="table-auto-seconds">por<input id="tableAutoSeconds" type="number" min="1" max="60" value="6">s</label><button id="tableCloseRound" class="button ghost">Fechar rodada</button></div>
             </div>
             <div class="stat-footer"><button id="tableShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="tableSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="tableFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="tableHide" class="button ghost">Retirar</button></div>
           </article>
@@ -495,16 +501,16 @@
     </main>
   </div>
   <div id="toast" class="toast"></div>
-  <script src="js/common.js?v=1.0.39"></script>
-  <script src="js/standings.js?v=1.0.39"></script>
-  <script src="js/control-rules.js?v=1.0.39"></script>
-  <script src="js/catalog-apply.js?v=1.0.39"></script>
-  <script src="js/catalog-standings.js?v=1.0.39"></script>
-  <script src="js/catalog.js?v=1.0.39"></script>
-  <script src="js/control-core.js?v=1.0.39"></script>
-  <script src="js/live.js?v=1.0.39"></script>
-  <script src="js/prepare.js?v=1.0.39"></script>
-  <script src="js/scenes.js?v=1.0.39"></script>
-  <script src="js/settings.js?v=1.0.39"></script>
+  <script src="js/common.js?v=1.0.40"></script>
+  <script src="js/standings.js?v=1.0.40"></script>
+  <script src="js/control-rules.js?v=1.0.40"></script>
+  <script src="js/catalog-apply.js?v=1.0.40"></script>
+  <script src="js/catalog-standings.js?v=1.0.40"></script>
+  <script src="js/catalog.js?v=1.0.40"></script>
+  <script src="js/control-core.js?v=1.0.40"></script>
+  <script src="js/live.js?v=1.0.40"></script>
+  <script src="js/prepare.js?v=1.0.40"></script>
+  <script src="js/scenes.js?v=1.0.40"></script>
+  <script src="js/settings.js?v=1.0.40"></script>
 </body>
 </html>

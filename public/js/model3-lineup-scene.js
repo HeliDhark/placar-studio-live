@@ -11,6 +11,13 @@
   const BOARD_FROM = 27000;
   const BOARD_PART = 27600;
   const BOARD_HOLD = 33800;
+  // Deslocamento vertical entre duas chaves [ms, px], preso nas pontas.
+  function liftAt(keys, ms) {
+    const [[t0, v0], [t1, v1]] = keys;
+    if (ms <= t0) return v0;
+    if (ms >= t1) return v1;
+    return v0 + (v1 - v0) * (ms - t0) / (t1 - t0);
+  }
   const HOLD_BEFORE_END = 700;
   const LINE_GROUP = /^(\d) Jogador(es)?/;
 
@@ -102,6 +109,20 @@
         layer.scene.layers = layer.scene.layers.filter(item => !markers.includes(item) || kept.includes(item));
       }
     }
+    // Coluna dos reservas: no pacote o painel entra 5,3 px abaixo do painel do campo e vai subindo devagar (ainda está
+    // 1,2 px abaixo no quadro parado). liftKeys deixa o painel parado na altura do campo; a faixa do topo e "RESERVAS"
+    // (que não se mexem no pacote) sobem o mesmo que o painel no quadro parado.
+    const benchPanel = others.find(layer => layer.lineupRole === 'benchPanel');
+    const pitchPanel = others.find(layer => layer.kind === 'shape' && String(layer.fill && layer.fill.color).toLowerCase() === '#ff161616' && Math.abs(firstX(layer) - 950) < 20);
+    const benchKeys = benchPanel ? (benchPanel.tracks.location || []).slice(0, 2) : [];
+    if (pitchPanel && benchKeys.length === 2) {
+      const pitchY = pitchPanel.tracks.location[0].v[1];
+      const round = value => Math.round(value * 10) / 10;
+      benchPanel.liftKeys = benchKeys.map(key => [key.t, round(pitchY - key.v[1])]);
+      const holdLift = liftAt(benchPanel.liftKeys, BOARD_HOLD + delta);
+      const benchBar = others.find(layer => layer.kind === 'shape' && layer.start < BOARD_FROM && firstX(layer) > 1300 && String(layer.fill && (layer.fill.color || layer.fill.from)).toLowerCase() === '#ff11113b');
+      [benchBar, others.find(layer => layer.lineupRole === 'benchTitle')].filter(Boolean).forEach(layer => { layer.liftY = round(holdLift); });
+    }
     // Mantém a ordem original das camadas (o desenho depende dela).
     scene.layers = orderLike(base, [...others, ...chosen], chosen);
     scene.duration = base.duration + delta;
@@ -123,5 +144,5 @@
     return [...before, ...chosen, ...after];
   }
 
-  window.PlacarModel3LineupScene = { buildLineupScene, LINE_STEP };
+  window.PlacarModel3LineupScene = { buildLineupScene, LINE_STEP, liftAt };
 })();

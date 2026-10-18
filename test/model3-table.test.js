@@ -75,7 +75,9 @@ test('textos da mini (linhas do tempo reais): sigla, P, J e posição; linhas a 
   const { table, texts } = loadTable();
   table.drawAt(snapshot('mini', [[line(1, 'FLA', 'Flamengo'), line(2, 'PAL', 'Palmeiras'), line(14, 'BOT', 'Botafogo', { guaranteed: true, color: '#0c70b3' })]]), 6000);
   for (const text of ['FLA', 'PAL', 'BOT', 'BRASILEIRÃO', '1', '2', '29', '28', '16', '10']) assert.ok(texts.includes(text), `${text}: ${texts.join('|')}`);
-  assert.ok(texts.includes('14•'), 'vaga garantida marcada junto da posição');
+  assert.ok(texts.includes('14'), 'número da vaga garantida sozinho (centralizado)');
+  assert.ok(texts.includes('•'), 'bolinha desenhada à direita do número');
+  assert.equal(texts.includes('14•'), false);
   assert.equal(texts.includes('CLU'), false);
   assert.equal(texts.includes('00'), false);
   assert.equal(texts.includes('4'), false, 'a linha 4 do pacote não aparece');
@@ -147,4 +149,26 @@ test('ligação: abrir o overlay com tabela fixa no ar volta parada; sem tabela 
   empty.link.update(request(), empty.game, 'tv', { catalog: empty.catalog });
   empty.link.update(request({ id: 3, action: 'show', competitionId: 'nada' }), empty.game, 'tv', { catalog: empty.catalog });
   assert.deepEqual(empty.calls, []);
+});
+
+test('classificação ao vivo: ▲ e ▼ com quantas posições ao lado da posição; sem mudança, nada', () => {
+  const { table, texts } = loadTable();
+  table.drawAt(snapshot('mini', [[line(1, 'FLA', 'Flamengo', { delta: 2 }), line(2, 'PAL', 'Palmeiras', { delta: -1 }), line(3, 'COR', 'Corinthians', { delta: 0 })]]), 6000);
+  assert.ok(texts.includes('▲2'), texts.join('|'));
+  assert.ok(texts.includes('▼1'));
+  assert.equal(texts.filter(text => /[▲▼]/.test(text)).length, 2);
+  texts.length = 0;
+  table.drawAt(snapshot('full', [[line(1, 'FLA', 'Flamengo', { delta: 3 })]]), 1900);
+  assert.ok(texts.includes('▲3'), texts.join('|'));
+});
+
+test('ligação: aviso automático mostra a mini sem mexer no pedido do painel', () => {
+  const { link, calls, catalog, game } = loadTableLink();
+  link.update(request({ id: 4, action: 'show' }), game, 'tv', { catalog });
+  link.update(request({ id: 4, action: 'show' }), game, 'tv', { catalog });
+  assert.deepEqual(calls, [], 'primeira leitura só anota');
+  link.show(request({ id: 0, action: 'show', mode: 'top', top: 1, seconds: 6 }), game, { catalog });
+  assert.deepEqual(calls, ['start:mini:1:6:false:false']);
+  link.update(request({ id: 4, action: 'show' }), game, 'tv', { catalog });
+  assert.deepEqual(calls, ['start:mini:1:6:false:false'], 'o pedido antigo do painel não volta');
 });

@@ -747,7 +747,17 @@ function migrateState(value) {
     top: Math.max(1, Math.min(20, Math.floor(Number(table.top) || 4))),
     teamIds: uniqueIds(table.teamIds, 20),
     seconds: tableSeconds ? Math.max(1, Math.min(120, tableSeconds)) : 8,
-    fixed: Boolean(table.fixed)
+    fixed: Boolean(table.fixed),
+    live: Boolean(table.live)
+  };
+  // Classificação ao vivo: jogos da rodada por competição (estado ao vivo, fora do Banco) e aviso automático.
+  const rounds = safeObject(value.visual.liveRounds) ? value.visual.liveRounds : {};
+  value.visual.liveRounds = Object.fromEntries(Object.entries(rounds).filter(([id, round]) => cleanId(id) && safeObject(round)).slice(0, 30)
+    .map(([id, round]) => [cleanId(id), { games: normalizeRound(round).games.map(({ fromBroadcast, ...game }) => game), closedGameId: cleanId(round.closedGameId) }]));
+  const auto = safeObject(value.visual.tableAuto) ? value.visual.tableAuto : {};
+  value.visual.tableAuto = {
+    enabled: Boolean(auto.enabled), competitionId: cleanId(auto.competitionId), groupId: cleanId(auto.groupId),
+    seconds: Math.max(1, Math.min(60, Math.round(Number(auto.seconds) || 6)))
   };
   // Apresentação dos times (Modelo 3): mostrar (pelo tempo ou fixa) ou retirar.
   const intro = safeObject(value.visual.introShow) ? value.visual.introShow : {};
@@ -1864,7 +1874,7 @@ server.listen(port, '0.0.0.0', () => {
   const control = `http://127.0.0.1:${port}/control.html`;
   startDiscovery();
   syncWindowsFeederProcess();
-  console.log(`Placar Studio Live 1.0.39\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
+  console.log(`Placar Studio Live 1.0.40\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
   if (process.env.NO_OPEN !== '1') {
     const command = process.platform === 'win32' ? `start "" "${control}"` : process.platform === 'darwin' ? `open "${control}"` : `xdg-open "${control}"`;
     exec(command, () => {});
