@@ -381,7 +381,23 @@
             <div class="form-grid three"><label>Nome<input id="catalogTeamName" maxlength="120"></label><label>Sigla<input id="catalogTeamAbbr" maxlength="8"></label><label>Tipo<select id="catalogTeamType"><option value="club">Clube</option><option value="national">Seleção</option></select></label><label>País<select id="catalogTeamCountry"></select></label><label>Federação<select id="catalogTeamFederation"></select></label><label>Categoria<input id="catalogTeamCategory" maxlength="40" placeholder="Principal, feminino, sub-20…"></label><label>Formação padrão<input id="catalogTeamFormation" maxlength="20" placeholder="4-3-3"></label><label>Cor principal<input id="catalogTeamPrimary" type="color"></label><label>Cor secundária<input id="catalogTeamSecondary" type="color"></label><label>Cor do texto<input id="catalogTeamTextColor" type="color"></label></div>
             <div class="form-grid three platform-ids"><label>ID no Flashscore<input id="catalogTeamIdFlashscore" maxlength="100" placeholder="Ex.: WjxY29qB"></label><label>ID no SofaScore<input id="catalogTeamIdSofascore" maxlength="100" placeholder="Ex.: 5981"></label><label>ID no 365Scores<input id="catalogTeamIdScores365" maxlength="100"></label></div>
             <div class="catalog-image-field required"><img id="catalogTeamCrestPreview" alt=""><label class="button file-button">Escudo obrigatório<input id="catalogTeamCrest" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogTeamCrestClear" class="button ghost">Remover</button></div>
-            <div class="catalog-participants"><fieldset><legend>Elenco e titulares padrão</legend><p class="hint">O elenco vem dos vínculos cadastrados nos jogadores. Até 11 podem ser marcados como titulares padrão.</p><div id="catalogTeamRoster" class="catalog-roster-list tall"></div></fieldset><fieldset><legend>Comissão técnica</legend><div id="catalogTeamCoaches" class="catalog-check-list tall"></div></fieldset></div>
+            <div class="catalog-participants">
+              <fieldset>
+                <legend>Elenco e titulares padrão</legend>
+                <div class="roster-meta-bar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <p class="hint" id="catalogTeamRosterSummary" style="margin:0;">Até 11 podem ser marcados como titulares padrão.</p>
+                </div>
+                <div id="catalogTeamRoster" class="catalog-roster-list tall"></div>
+                <div class="catalog-roster-add-bar" style="margin-top:8px; display:flex; gap:8px; align-items:center;">
+                  <select id="catalogTeamAddPlayerSelect" style="flex:1;"><option value="">+ Selecionar atleta para adicionar ou transferir…</option></select>
+                  <button type="button" class="button small secondary" id="catalogTeamAddPlayerBtn">Adicionar ao time</button>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Comissão técnica</legend>
+                <div id="catalogTeamCoaches" class="catalog-check-list tall"></div>
+              </fieldset>
+            </div>
             <div class="button-row"><button class="button primary" id="catalogTeamSaveBtn" data-catalog-save="teams">Salvar time</button><button class="button danger ghost" data-catalog-delete="teams">Excluir</button></div>
           </article>
         </div>

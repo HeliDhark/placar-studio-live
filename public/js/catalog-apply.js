@@ -31,19 +31,53 @@
     const team = findById(catalog, 'teams', teamId);
     const player = findById(catalog, 'players', playerId);
     if (!team || !player) return;
+    const isNational = team.type === 'national';
     const memberships = Array.isArray(player.memberships) ? player.memberships : [];
     const others = (team.playerIds || []).filter(id => id !== playerId);
+
     if (on) {
+      // Regra PES de Exclusividade:
+      // Se for clube (não national), desvincula de qualquer outro clube anterior.
+      // Se for seleção (national), desvincula de qualquer outra seleção anterior.
+      const teams = list(catalog, 'teams');
+      const conflictMemberships = memberships.filter(m => {
+        if (m.teamId === teamId) return false;
+        const otherTeam = teams.find(t => t.id === m.teamId);
+        const otherIsNational = Boolean(otherTeam && otherTeam.type === 'national');
+        return isNational ? otherIsNational : !otherIsNational;
+      });
+
+      conflictMemberships.forEach(m => {
+        const otherTeam = teams.find(t => t.id === m.teamId);
+        if (otherTeam) {
+          otherTeam.playerIds = (otherTeam.playerIds || []).filter(id => id !== playerId);
+          otherTeam.defaultStarterIds = (otherTeam.defaultStarterIds || []).filter(id => id !== playerId);
+        }
+      });
+
+      const conflictTeamIds = new Set(conflictMemberships.map(m => m.teamId));
+      const filteredMemberships = memberships.filter(m => !conflictTeamIds.has(m.teamId));
+
       team.playerIds = [...others, playerId];
-      if (!memberships.some(item => item.teamId === teamId)) {
-        memberships.push({ teamId, number: player.number || '', position: player.position || 'MF', photo: '' });
+      if (!filteredMemberships.some(item => item.teamId === teamId)) {
+        filteredMemberships.push({ teamId, number: player.number || '', position: player.position || 'MF', photo: '' });
       }
-      player.memberships = memberships;
+      player.memberships = filteredMemberships;
       return;
     }
+
     team.playerIds = others;
     team.defaultStarterIds = (team.defaultStarterIds || []).filter(id => id !== playerId);
     player.memberships = memberships.filter(item => item.teamId !== teamId);
+  }
+
+  function transferPlayer(catalog, fromTeamId, toTeamId, playerId) {
+    if (fromTeamId) {
+      setPlayerLink(catalog, fromTeamId, playerId, false);
+    }
+    if (toTeamId) {
+      setPlayerLink(catalog, toTeamId, playerId, true);
+    }
   }
 
   function setCoachLink(catalog, teamId, coachId, on) {
@@ -353,7 +387,7 @@
   }
 
   window.PlacarCatalogApply = {
-    rosterForTeam, coachesForTeam, setPlayerLink, setCoachLink, linkCounts, unlinkTeam,
+    rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
     playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName,
     findTeamMatch, saveTeamFromGame
   };

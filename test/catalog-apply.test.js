@@ -204,3 +204,72 @@ test('saveTeamFromGame salva time novo e escalação do alimentador sem duplicar
   assert.equal(updateResult.playerCount, 4);
 });
 
+test('PES: exclusividade de clube - atleta ligado ao Clube B é desvinculado do Clube A automaticamente', () => {
+  const { catalog } = fixture();
+  // Time 0: Flamengo (tipo clube), Time 4: São Paulo (tipo clube)
+  catalog.teams[0].type = 'club';
+  catalog.teams[4].type = 'club';
+
+  // Jogador 0 está inicialmente no Flamengo
+  catalog.players[0].memberships = [{ teamId: 'flamengo', number: '10', position: 'MF', photo: '' }];
+  catalog.teams[0].playerIds = ['p0'];
+  catalog.teams[0].defaultStarterIds = ['p0'];
+
+  assert.ok(apply.rosterForTeam(catalog, catalog.teams[0]).some(p => p.id === 'p0'));
+  assert.ok(!apply.rosterForTeam(catalog, catalog.teams[4]).some(p => p.id === 'p0'));
+
+  // Vincula Jogador 0 ao São Paulo (transferência de clube)
+  apply.setPlayerLink(catalog, 'sao-paulo', 'p0', true);
+
+  // Agora ele deve estar no São Paulo e NÃO mais no Flamengo
+  assert.ok(apply.rosterForTeam(catalog, catalog.teams[4]).some(p => p.id === 'p0'), 'Jogador 0 agora está no São Paulo');
+  assert.ok(!apply.rosterForTeam(catalog, catalog.teams[0]).some(p => p.id === 'p0'), 'Jogador 0 foi removido do Flamengo');
+  assert.ok(!catalog.teams[0].playerIds.includes('p0'), 'playerIds do Flamengo atualizado');
+  assert.ok(!catalog.teams[0].defaultStarterIds.includes('p0'), 'defaultStarterIds do Flamengo limpo');
+  assert.equal(catalog.players[0].memberships.filter(m => m.teamId === 'flamengo').length, 0);
+  assert.equal(catalog.players[0].memberships.filter(m => m.teamId === 'sao-paulo').length, 1);
+});
+
+test('PES: coexistência de Clube e Seleção Nacional para o mesmo atleta', () => {
+  const { catalog } = fixture();
+  catalog.teams[0].type = 'club'; // Flamengo
+  catalog.teams.push({
+    id: 'selecao-uruguai',
+    name: 'Uruguai',
+    abbr: 'URU',
+    type: 'national',
+    playerIds: [],
+    defaultStarterIds: []
+  });
+
+  // Jogador Arrascaeta no Flamengo
+  catalog.players[0].memberships = [{ teamId: 'flamengo', number: '14', position: 'MF', photo: '' }];
+  catalog.teams[0].playerIds = ['p0'];
+
+  // Convoca para a Seleção Uruguaia
+  apply.setPlayerLink(catalog, 'selecao-uruguai', 'p0', true);
+
+  // Deve pertencer a ambos, pois um é clube e o outro é seleção nacional!
+  const flaRoster = apply.rosterForTeam(catalog, catalog.teams[0]);
+  const uruTeam = catalog.teams.find(t => t.id === 'selecao-uruguai');
+  const uruRoster = apply.rosterForTeam(catalog, uruTeam);
+
+  assert.ok(flaRoster.some(p => p.id === 'p0'), 'Continua no Flamengo');
+  assert.ok(uruRoster.some(p => p.id === 'p0'), 'Também está no Uruguai');
+  assert.equal(catalog.players[0].memberships.length, 2, 'Possui 2 vínculos: 1 clube e 1 seleção');
+});
+
+test('PES: transferPlayer transfere atômica e explicitamente entre dois clubes', () => {
+  const { catalog } = fixture();
+  catalog.teams[0].type = 'club'; // Flamengo
+  catalog.teams[4].type = 'club'; // São Paulo
+  catalog.players[1].memberships = [{ teamId: 'flamengo', number: '9', position: 'FW', photo: '' }];
+  catalog.teams[0].playerIds = ['p1'];
+
+  apply.transferPlayer(catalog, 'flamengo', 'sao-paulo', 'p1');
+
+  assert.ok(!apply.rosterForTeam(catalog, catalog.teams[0]).some(p => p.id === 'p1'));
+  assert.ok(apply.rosterForTeam(catalog, catalog.teams[4]).some(p => p.id === 'p1'));
+});
+
+

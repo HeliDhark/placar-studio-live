@@ -429,22 +429,70 @@
 
   function coachesForTeam(team) { return window.PlacarCatalogApply.coachesForTeam(catalog(), team); }
 
+  function updateTeamRosterSummary(teamRoster, starterIds) {
+    const summary = $('#catalogTeamRosterSummary');
+    if (summary) {
+      const rosterCount = teamRoster.length;
+      const starterCount = [...starterIds].filter(id => teamRoster.some(p => p.id === id)).length;
+      summary.textContent = `${rosterCount} atleta(s) no elenco · ${starterCount} titular(es) padrão (máx. 11).`;
+    }
+  }
+
+  function renderTeamRosterAddSelect(team) {
+    const select = $('#catalogTeamAddPlayerSelect');
+    if (!select) return;
+    const currentRosterIds = new Set($$('#catalogTeamRoster .roster-member').map(input => input.value));
+    const allPlayers = catalog().players.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const available = allPlayers.filter(p => !currentRosterIds.has(p.id));
+
+    select.innerHTML = '<option value="">+ Selecionar atleta para adicionar ou transferir…</option>';
+    available.forEach(player => {
+      const currentClub = (player.memberships || [])
+        .map(m => catalog().teams.find(t => t.id === m.teamId && t.type !== 'national'))
+        .filter(Boolean)[0];
+      const opt = document.createElement('option');
+      opt.value = player.id;
+      const status = currentClub ? currentClub.name : 'Sem clube';
+      const pos = player.position || 'MF';
+      opt.textContent = `${player.name} (${status} · ${pos})`;
+      select.appendChild(opt);
+    });
+  }
+
+  function createRosterRow(player, teamId, isStarter) {
+    const row = document.createElement('div');
+    row.className = 'catalog-roster-row';
+    const membership = (player.memberships || []).find(m => m.teamId === teamId) || {};
+    const pos = membership.position || player.position || '';
+    const num = membership.number || player.number || '';
+    const numLabel = num ? ` #${num}` : '';
+    row.innerHTML = `
+      <input class="roster-member" type="checkbox" value="${esc(player.id)}" checked style="display:none;">
+      <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><strong>${esc(player.name)}</strong>${esc(numLabel)} <small style="opacity:0.75;">${esc(pos)}</small></span>
+      <label class="starter-check"><input class="roster-starter" type="checkbox" value="${esc(player.id)}"${isStarter ? ' checked' : ''}> titular</label>
+      <button type="button" class="button small ghost danger roster-remove-btn" data-player-id="${esc(player.id)}" title="Dispensar do time (fica Sem Clube)">Dispensar</button>
+    `;
+    return row;
+  }
+
   function renderTeamRoster(team) {
     const root = $('#catalogTeamRoster');
+    if (!root) return;
     root.textContent = '';
-    if (!catalog().players.length) {
-      root.innerHTML = '<div class="catalog-empty">Cadastre jogadores primeiro. Depois, vincule-os aqui ou na ficha do atleta.</div>';
-      return;
-    }
-    const rosterIds = new Set(team.playerIds || []);
+    const teamRoster = team.id ? rosterForTeam(team) : [];
     const starterIds = new Set(team.defaultStarterIds || []);
-    catalog().players.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).forEach(player => {
-      const linkedByPlayer = (player.memberships || []).some(item => item.teamId === team.id);
-      const row = document.createElement('div');
-      row.className = 'catalog-roster-row';
-      row.innerHTML = `<input class="roster-member" type="checkbox" value="${esc(player.id)}"${rosterIds.has(player.id) || linkedByPlayer ? ' checked' : ''}><span>${esc(player.name)} <small>${esc(player.position || '')}</small></span><label class="starter-check"><input class="roster-starter" type="checkbox" value="${esc(player.id)}"${starterIds.has(player.id) ? ' checked' : ''}> titular</label>`;
-      root.appendChild(row);
-    });
+
+    updateTeamRosterSummary(teamRoster, starterIds);
+
+    if (!teamRoster.length) {
+      root.innerHTML = '<div class="catalog-empty">Nenhum atleta no elenco. Adicione atletas do banco abaixo ou importe o elenco pelo link.</div>';
+    } else {
+      teamRoster.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).forEach(player => {
+        root.appendChild(createRosterRow(player, team.id, starterIds.has(player.id)));
+      });
+    }
+
+    renderTeamRosterAddSelect(team);
   }
 
   function fillTeam() {
@@ -456,7 +504,7 @@
     $('#catalogTeamAbbr').value = team.abbr || '';
     $('#catalogTeamType').value = team.type === 'national' ? 'national' : 'club';
     setOptions($('#catalogTeamCountry'), c.countries, 'Selecione o país', team.countryId || '');
-    const countryFederations = c.federations.filter(item => !team.countryId || item.countryId === team.countryId);
+    const countryFederations = (c.federations || []).filter(item => !team.countryId || item.countryId === team.countryId);
     setOptions($('#catalogTeamFederation'), countryFederations, 'Federação opcional', team.federationId || '');
     $('#catalogTeamCategory').value = team.category || 'principal';
     $('#catalogTeamFormation').value = team.formation || '4-3-3';
@@ -473,7 +521,7 @@
       renderTeamImportPreview();
     }
     renderTeamRoster(team);
-    renderChecks('#catalogTeamCoaches', c.coaches, team.coachIds || [], coach => byId('countries', coach.nationalityCountryId)?.name || 'Nacionalidade não informada');
+    renderChecks('#catalogTeamCoaches', c.coaches || [], team.coachIds || [], coach => byId('countries', coach.nationalityCountryId)?.name || 'Nacionalidade não informada');
     const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
     if (saveBtn) {
       saveBtn.textContent = selected.teams ? 'Atualizar time' : 'Salvar time';
@@ -882,6 +930,19 @@
     }));
     $('#catalogTeamCountry').addEventListener('change', () => setOptions($('#catalogTeamFederation'), catalog().federations.filter(item => item.countryId === $('#catalogTeamCountry').value), 'Federação opcional'));
     $('#catalogPlayerMemberships').addEventListener('change', async event => {
+      if (event.target.classList.contains('membership-enabled') && event.target.checked) {
+        const row = event.target.closest('.catalog-membership-row');
+        const team = byId('teams', row.dataset.teamId);
+        const isNational = Boolean(team && team.type === 'national');
+        $$('#catalogPlayerMemberships .catalog-membership-row').forEach(otherRow => {
+          if (otherRow === row) return;
+          const otherTeam = byId('teams', otherRow.dataset.teamId);
+          const otherIsNational = Boolean(otherTeam && otherTeam.type === 'national');
+          if (isNational ? otherIsNational : !otherIsNational) {
+            $('.membership-enabled', otherRow).checked = false;
+          }
+        });
+      }
       if (event.target.type !== 'file') return;
       const row = event.target.closest('.catalog-membership-row');
       try {
@@ -900,6 +961,62 @@
         return;
       }
       $('.roster-member', event.target.closest('.catalog-roster-row')).checked = true;
+      const currentInputs = $$('#catalogTeamRoster .roster-member');
+      const starters = $$('#catalogTeamRoster .roster-starter:checked');
+      const summary = $('#catalogTeamRosterSummary');
+      if (summary) summary.textContent = `${currentInputs.length} atleta(s) no elenco · ${starters.length} titular(es) padrão (máx. 11).`;
+    });
+    $('#catalogTeamRoster').addEventListener('click', event => {
+      const btn = event.target.closest('.roster-remove-btn');
+      if (!btn) return;
+      const row = btn.closest('.catalog-roster-row');
+      if (row) {
+        row.remove();
+        const currentInputs = $$('#catalogTeamRoster .roster-member');
+        const starters = $$('#catalogTeamRoster .roster-starter:checked');
+        const summary = $('#catalogTeamRosterSummary');
+        if (summary) summary.textContent = `${currentInputs.length} atleta(s) no elenco · ${starters.length} titular(es) padrão (máx. 11).`;
+        if (!currentInputs.length) {
+          $('#catalogTeamRoster').innerHTML = '<div class="catalog-empty">Nenhum atleta no elenco. Adicione atletas do banco abaixo ou importe o elenco pelo link.</div>';
+        }
+        renderTeamRosterAddSelect(entity('teams') || {});
+      }
+    });
+    $('#catalogTeamAddPlayerBtn')?.addEventListener('click', () => {
+      const select = $('#catalogTeamAddPlayerSelect');
+      const playerId = select?.value;
+      if (!playerId) {
+        control.toast('Selecione um atleta para adicionar ou transferir.', true);
+        return;
+      }
+      const player = byId('players', playerId);
+      if (!player) return;
+
+      const currentClub = (player.memberships || [])
+        .map(m => catalog().teams.find(t => t.id === m.teamId && t.type !== 'national'))
+        .filter(Boolean)[0];
+
+      const currentTeam = entity('teams') || {};
+      if (currentClub && currentClub.id !== currentTeam.id) {
+        const teamName = currentTeam.name || 'este time';
+        if (!confirm(`O atleta "${player.name}" pertence atualmente ao ${currentClub.name}.\n\nDeseja transferi-lo para ${teamName}?`)) {
+          return;
+        }
+      }
+
+      const root = $('#catalogTeamRoster');
+      const emptyNotice = root.querySelector('.catalog-empty');
+      if (emptyNotice) emptyNotice.remove();
+
+      root.appendChild(createRosterRow(player, currentTeam.id, false));
+
+      const currentInputs = $$('#catalogTeamRoster .roster-member');
+      const starters = $$('#catalogTeamRoster .roster-starter:checked');
+      const summary = $('#catalogTeamRosterSummary');
+      if (summary) summary.textContent = `${currentInputs.length} atleta(s) no elenco · ${starters.length} titular(es) padrão (máx. 11).`;
+
+      renderTeamRosterAddSelect(currentTeam);
+      control.toast(`"${player.name}" adicionado ao elenco. Clique em Salvar/Atualizar time para gravar.`);
     });
     $('#loadCatalogLineup').addEventListener('click', () => { try { applyTeam($('#lineupCatalogTeam').value, lineupSide()); } catch (error) { control.toast(error.message, true); } });
     const checkTeamMatchLive = () => {

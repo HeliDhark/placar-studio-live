@@ -48,8 +48,9 @@
 .catalog-check-row, .catalog-roster-row, .catalog-membership-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 9px; min-height: 35px; padding: 7px 9px; border-radius: 7px; background: #151a23; border: 1px solid #262d39; color: #c4cad4; }
 .catalog-check-row input[type="checkbox"], .catalog-roster-row input[type="checkbox"], .catalog-membership-row input[type="checkbox"] { width: 17px; height: 17px; margin: 0; }
 .catalog-check-row small, .catalog-roster-row small { color: #77808e; }
-.catalog-roster-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+.catalog-roster-row { grid-template-columns: minmax(0, 1fr) auto auto; }
 .catalog-roster-row .starter-check { display: flex; align-items: center; gap: 5px; color: #949cab; font-size: 11px; }
+.catalog-roster-row .roster-remove-btn { padding: 3px 8px; font-size: 11px; height: 26px; border-radius: 5px; cursor: pointer; }
 .catalog-membership-row { grid-template-columns: auto minmax(120px, 1fr) 64px 100px auto; }
 .catalog-membership-row input, .catalog-membership-row select { min-width: 0; }
 .catalog-membership-photo { position: relative; overflow: hidden; display: inline-flex; justify-content: center; align-items: center; width: 34px; height: 34px; border-radius: 7px; background: #222936; cursor: pointer; color: #a9b1be; font-size: 16px; }
