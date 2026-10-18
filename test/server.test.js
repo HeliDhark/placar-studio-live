@@ -608,6 +608,49 @@ test('salva e normaliza a hierarquia completa do banco esportivo', async () => {
   assert.deepEqual(saved.catalog.competitions[0].guestIds, []);
 });
 
+test('tabelas: servidor normaliza formato, classificação e IDs nas plataformas', async () => {
+  const logo = 'data:image/png;base64,iVBORw0KGgo=';
+  const teams = ['a', 'b', 'c'].map(id => ({ id: 'time-' + id, type: 'club', name: 'Time ' + id.toUpperCase(), abbr: id + id + id, crest: logo }));
+  teams[0].sourceProvider = 'flashscore';
+  teams[0].externalId = 'FlaX1';
+  teams[1].externalIds = { sofascore: '5981', scores365: '1234', outro: 'x' };
+  const catalog = {
+    version: 1,
+    teams,
+    competitions: [
+      { id: 'velha', name: 'Velha', logo, participantType: 'club', participantIds: ['time-a'] },
+      { id: 'liga', name: 'Liga', logo, participantType: 'club', participantIds: ['time-a', 'time-b', 'time-c'], externalIds: { flashscore: 'bra1', sofascore: '325' },
+        format: { template: 'brasileirao', points: { win: 3, draw: 1 }, tiebreakers: ['wins', 'xx', 'wins', 'goalDiff'], zones: [{ name: 'Rebaixamento', from: 20, to: 17, color: 'vermelho' }], groups: [{ id: 'g1', name: 'Grupo A' }] },
+        standings: { main: [{ teamId: 'time-a', w: -2, d: 1500, l: 1, gf: 3, ga: 2 }, { teamId: 'fantasma', w: 1 }], g1: [{ teamId: 'time-b', w: 1, d: 0, l: 0, gf: 2, ga: 0 }], g9: [{ teamId: 'time-c', w: 1 }] },
+        manualOrder: { main: ['time-b', 'fantasma', 'time-a'] } }
+    ]
+  };
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog }) });
+  const [old, liga] = saved.catalog.competitions;
+  assert.deepEqual(old.format, { template: 'blank', points: { win: 3, draw: 1 }, tiebreakers: [], zones: [], groups: [] });
+  assert.deepEqual(old.standings, {});
+  assert.deepEqual(old.manualOrder, {});
+  assert.deepEqual(old.round, { games: [] });
+  assert.deepEqual(old.externalIds, { flashscore: '', sofascore: '', scores365: '' });
+  assert.equal(liga.format.template, 'brasileirao');
+  assert.deepEqual(liga.format.tiebreakers, ['wins', 'goalDiff']);
+  assert.deepEqual(liga.format.zones, [{ name: 'Rebaixamento', from: 17, to: 20, color: '#888888' }]);
+  assert.deepEqual(liga.format.groups, [{ id: 'g1', name: 'Grupo A' }]);
+  assert.deepEqual(liga.standings.main, [{ teamId: 'time-a', w: 0, d: 999, l: 1, gf: 3, ga: 2 }]);
+  assert.deepEqual(liga.standings.g1, [{ teamId: 'time-b', w: 1, d: 0, l: 0, gf: 2, ga: 0 }]);
+  assert.equal(liga.standings.g9, undefined, 'grupo removido sai');
+  assert.deepEqual(liga.manualOrder.main, ['time-b', 'time-a']);
+  assert.deepEqual(liga.externalIds, { flashscore: 'bra1', sofascore: '325', scores365: '' });
+  assert.deepEqual(saved.catalog.teams[0].externalIds, { flashscore: 'FlaX1', sofascore: '', scores365: '' });
+  assert.deepEqual(saved.catalog.teams[1].externalIds, { flashscore: '', sofascore: '5981', scores365: '1234' });
+});
+
+test('banco: editor de formato e classificação na competição e IDs nas plataformas', async () => {
+  const html = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const id of ['catalogCompetitionTemplate', 'catalogCompetitionTemplateApply', 'catalogCompetitionPointsWin', 'catalogCompetitionPointsDraw', 'catalogCompetitionTiebreakers', 'catalogCompetitionZones', 'catalogCompetitionGroups', 'catalogStandings', 'catalogStandingsGroup', 'catalogCompetitionIdFlashscore', 'catalogCompetitionIdSofascore', 'catalogCompetitionIdScores365', 'catalogTeamIdFlashscore', 'catalogTeamIdSofascore', 'catalogTeamIdScores365']) assert.match(html, new RegExp('id="' + id + '"'), id);
+  assert.ok(html.includes('js/catalog-standings.js'));
+});
+
 test('leitor seleciona Total e extrai identidade, posições, escudo e técnico', async () => {
   const { firstRead, secondRead: team, totalSelected } = await runTeamPageReader();
   assert.equal(firstRead.ready, false);

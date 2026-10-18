@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.37
+PLACAR STUDIO LIVE 1.0.38
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -83,6 +83,20 @@ A página Banco esportivo organiza cadastros reutilizáveis em quatro etapas:
 
 Escudo do time e logo da competição são obrigatórios. Fotos de jogadores e
 técnicos são opcionais. O cadastro é incluído no backup normal do painel.
+
+Tabela de classificação (em cada competição):
+- IDs nas plataformas: o código do time e da competição no Flashscore, no
+  SofaScore e no 365Scores (usados pelos alimentadores para achar o time certo).
+- Formato da tabela: escolha um modelo (Brasileirão, Champions, Libertadores
+  com grupos, Liga simples ou Em branco) e clique em Aplicar modelo; depois
+  ajuste pontos por vitória e empate, os critérios de desempate na ordem (setas;
+  Pontos é sempre o primeiro), as faixas coloridas por posição (nome, de, até,
+  cor) e os grupos. Aplicar um modelo não apaga os números digitados.
+- Classificação: adicione os times (entre os participantes marcados) e digite
+  V, E, D, GP e GC; P, J e SG são calculados e a ordem é automática. Times
+  empatados em tudo mostram setas para você escolher quem fica na frente. Com
+  grupos, escolha o grupo antes de adicionar os times. Salve com Salvar
+  competição.
 
 Em Clubes e seleções, o bloco “Puxar do Flashscore” aceita o link principal ou
 o link da aba Elenco de um time. O programa abre um Microsoft Edge invisível,

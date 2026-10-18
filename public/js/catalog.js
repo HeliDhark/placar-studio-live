@@ -58,7 +58,9 @@
 
   function formFields(name) {
     const root = editorRoot(name);
-    return root ? $$('input, select, textarea', root).filter(element => element.type !== 'file' && !element.hasAttribute('data-catalog-select')) : [];
+    // O editor da tabela da competição guarda o próprio rascunho (os campos dele são redesenhados a partir dele).
+    return root ? $$('input, select, textarea', root).filter(element => element.type !== 'file' && !element.hasAttribute('data-catalog-select')
+      && !element.closest('#catalogStandings, #catalogCompetitionTiebreakers, #catalogCompetitionZones, #catalogCompetitionGroups')) : [];
   }
 
   function snapshotForm(name) {
@@ -68,7 +70,8 @@
       photos: new Map(root ? $$('.catalog-membership-row', root).map(row => [row.dataset.teamId, row.dataset.photo || '']) : []),
       images: (formImages[name] || []).map(([key, preview]) => [key, preview, images[key] || '']),
       participants: name === 'competitions' ? checkedValues('#catalogCompetitionParticipants input') : [],
-      guests: name === 'competitions' ? checkedValues('#catalogCompetitionGuests input') : []
+      guests: name === 'competitions' ? checkedValues('#catalogCompetitionGuests input') : [],
+      standings: name === 'competitions' && standingsEditor ? standingsEditor.value() : null
     };
   }
 
@@ -87,6 +90,7 @@
     if (name === 'competitions') {
       setOptions($('#catalogCompetitionOrganizer'), organizerItems($('#catalogCompetitionOrganizerType').value), 'Selecione a entidade', snapshot.values.get('#catalogCompetitionOrganizer'));
       renderCompetitionCandidates(snapshot.participants, snapshot.guests);
+      if (snapshot.standings && standingsEditor) standingsEditor.restore(snapshot.standings);
     }
     $$('.catalog-membership-row', editorRoot(name) || document.createElement('div')).forEach(row => {
       if (!snapshot.photos.has(row.dataset.teamId)) return;
@@ -361,6 +365,8 @@
     images.competitionLogo = competition.logo || '';
     setPreview('#catalogCompetitionLogoPreview', images.competitionLogo);
     renderCompetitionCandidates(competition.participantIds || [], competition.guestIds || []);
+    fillPlatformIds('catalogCompetitionId', competition.externalIds);
+    if (standingsEditor) standingsEditor.load(competition);
     markLoaded('competitions');
   }
 
@@ -391,6 +397,7 @@
     setOptions($('[data-catalog-select="teams"]'), c.teams, 'Novo clube ou seleção', selected.teams, item => `${item.name} · ${item.type === 'national' ? 'seleção' : 'clube'}`);
     const team = entity('teams') || {};
     $('#catalogTeamName').value = team.name || '';
+    fillPlatformIds('catalogTeamId', team.externalIds);
     $('#catalogTeamAbbr').value = team.abbr || '';
     $('#catalogTeamType').value = team.type === 'national' ? 'national' : 'club';
     setOptions($('#catalogTeamCountry'), c.countries, 'Selecione o país', team.countryId || '');
@@ -589,7 +596,8 @@
       crest: images.teamCrest, primary: $('#catalogTeamPrimary').value, secondary: $('#catalogTeamSecondary').value,
       textColor: $('#catalogTeamTextColor').value, formation: clean($('#catalogTeamFormation').value) || '4-3-3',
       playerIds: [...selectedRosterIds], defaultStarterIds, coachIds: checkedValues('#catalogTeamCoaches input'),
-      sourceProvider: previous.sourceProvider || '', sourceUrl: previous.sourceUrl || '', externalId: previous.externalId || '', importedAt: previous.importedAt || 0
+      sourceProvider: previous.sourceProvider || '', sourceUrl: previous.sourceUrl || '', externalId: previous.externalId || '', importedAt: previous.importedAt || 0,
+      externalIds: platformIds('catalogTeamId')
     };
     const links = window.PlacarCatalogApply;
     const previousPlayerIds = links.rosterForTeam(next, previous.id ? previous : null).map(player => player.id);
@@ -644,6 +652,18 @@
     teamImportPreview = null;
   }
 
+  // Formato e classificação da competição (editor próprio) e IDs nas plataformas.
+  const standingsEditor = window.PlacarCatalogStandings ? window.PlacarCatalogStandings.create({
+    getCatalog: () => catalog(),
+    getParticipants: () => [...checkedValues('#catalogCompetitionParticipants input'), ...checkedValues('#catalogCompetitionGuests input')]
+  }) : null;
+  const platformIds = prefix => ({ flashscore: clean($(`#${prefix}Flashscore`).value), sofascore: clean($(`#${prefix}Sofascore`).value), scores365: clean($(`#${prefix}Scores365`).value) });
+  const fillPlatformIds = (prefix, ids = {}) => {
+    $(`#${prefix}Flashscore`).value = ids.flashscore || '';
+    $(`#${prefix}Sofascore`).value = ids.sofascore || '';
+    $(`#${prefix}Scores365`).value = ids.scores365 || '';
+  };
+
   function save(name) {
     try {
       if (name === 'continents') return replaceEntity(name, { id: currentFormId(name), name: requireValue($('#catalogContinentName').value, 'o nome do continente') }, 'Continente salvo.');
@@ -671,7 +691,8 @@
           id: currentFormId(name), name: requireValue($('#catalogCompetitionName').value, 'o nome da competição'), logo: images.competitionLogo,
           organizerType: $('#catalogCompetitionOrganizerType').value, organizerId,
           participantType: $('#catalogCompetitionParticipantType').value,
-          participantIds: checkedValues('#catalogCompetitionParticipants input'), guestIds: checkedValues('#catalogCompetitionGuests input')
+          participantIds: checkedValues('#catalogCompetitionParticipants input'), guestIds: checkedValues('#catalogCompetitionGuests input'),
+          ...(standingsEditor ? standingsEditor.value() : {}), externalIds: platformIds('catalogCompetitionId')
         }, 'Competição salva.');
       }
       if (name === 'teams') {
@@ -727,6 +748,11 @@
     }));
     $$('[data-catalog-new]').forEach(button => button.addEventListener('click', () => newEntity(button.dataset.catalogNew)));
     $$('[data-catalog-save]').forEach(button => button.addEventListener('click', () => save(button.dataset.catalogSave)));
+    if (standingsEditor) {
+      standingsEditor.bind();
+      // Participantes marcados mudam a lista de times que podem entrar na tabela.
+      ['#catalogCompetitionParticipants', '#catalogCompetitionGuests'].forEach(selector => $(selector).addEventListener('change', () => standingsEditor.render()));
+    }
     $$('[data-catalog-delete]').forEach(button => button.addEventListener('click', () => removeEntity(button.dataset.catalogDelete)));
     bindImage('#catalogOrganizationLogo', '#catalogOrganizationLogoPreview', 'organizationLogo', '#catalogOrganizationLogoClear');
     bindImage('#catalogFederationLogo', '#catalogFederationLogoPreview', 'federationLogo', '#catalogFederationLogoClear');

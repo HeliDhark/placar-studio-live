@@ -1,0 +1,100 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const projectRoot = path.resolve(__dirname, '..');
+const window = {};
+vm.createContext({ window, Math, Number, String, Object, Array, Map, Set, JSON });
+const box = { window, Math, Number, String, Object, Array, Map, Set, JSON };
+vm.createContext(box);
+vm.runInContext(fs.readFileSync(path.join(projectRoot, 'public/js/standings.js'), 'utf8'), box, { filename: 'standings.js' });
+const S = window.PlacarStandings;
+const plain = value => JSON.parse(JSON.stringify(value));
+
+const catalogOf = ids => ({ teams: ids.map(id => ({ id, name: id.toUpperCase(), abbr: id.slice(0, 3).toUpperCase(), crest: '' })) });
+function competition(rows, format = {}, extra = {}) {
+  return { format: { template: 'blank', points: { win: 3, draw: 1 }, tiebreakers: [], zones: [], groups: [], ...format }, standings: { main: rows }, manualOrder: {}, round: { games: [] }, ...extra };
+}
+const row = (teamId, w, d, l, gf, ga) => ({ teamId, w, d, l, gf, ga });
+
+test('classificação: P, J e SG calculados; ordena por pontos', () => {
+  const comp = competition([row('a', 1, 1, 1, 3, 3), row('b', 2, 0, 1, 4, 2)]);
+  const table = plain(S.standingsTable(comp, catalogOf(['a', 'b'])));
+  assert.deepEqual(table.map(item => [item.teamId, item.position, item.p, item.j, item.sg]), [['b', 1, 6, 3, 2], ['a', 2, 4, 3, 0]]);
+  assert.equal(table[0].name, 'B');
+  assert.equal(table[0].abbr, 'B');
+});
+
+test('classificação: critérios de desempate na ordem escolhida', () => {
+  const rows = [row('a', 1, 2, 0, 2, 1), row('b', 1, 2, 0, 5, 3), row('c', 0, 5, 0, 1, 1)];
+  const ids = ['a', 'b', 'c'];
+  // Todos com 5 pontos. Vitórias: a e b (1) na frente de c (0); saldo: b (2) > a (1).
+  assert.deepEqual(plain(S.standingsTable(competition(rows, { tiebreakers: ['wins', 'goalDiff'] }), catalogOf(ids))).map(item => item.teamId), ['b', 'a', 'c']);
+  // Só gols marcados: b (5) > a (2) > c (1).
+  assert.deepEqual(plain(S.standingsTable(competition(rows, { tiebreakers: ['goalsFor'] }), catalogOf(ids))).map(item => item.teamId), ['b', 'a', 'c']);
+  // Menos gols sofridos: a e c (1) > b (3); empate a × c sem mais critérios → nome.
+  assert.deepEqual(plain(S.standingsTable(competition(rows, { tiebreakers: ['fewerAgainst'] }), catalogOf(ids))).map(item => item.teamId), ['a', 'c', 'b']);
+  const losses = [row('a', 1, 0, 2, 0, 0), row('b', 1, 0, 1, 0, 0)];
+  assert.deepEqual(plain(S.standingsTable(competition(losses, { tiebreakers: ['fewerLosses'] }), catalogOf(['a', 'b']))).map(item => item.teamId), ['b', 'a']);
+});
+
+test('classificação: empate total usa a ordem manual; sem ela, o nome; marca os empatados', () => {
+  const rows = [row('zeta', 1, 0, 0, 1, 0), row('alfa', 1, 0, 0, 1, 0), row('meio', 0, 0, 1, 0, 1)];
+  const ids = ['zeta', 'alfa', 'meio'];
+  const byName = plain(S.standingsTable(competition(rows, { tiebreakers: ['goalDiff'] }), catalogOf(ids)));
+  assert.deepEqual(byName.map(item => item.teamId), ['alfa', 'zeta', 'meio']);
+  assert.deepEqual(byName.map(item => item.tied), [true, true, false]);
+  const manual = plain(S.standingsTable(competition(rows, { tiebreakers: ['goalDiff'] }, { manualOrder: { main: ['zeta', 'alfa'] } }), catalogOf(ids)));
+  assert.deepEqual(manual.map(item => item.teamId), ['zeta', 'alfa', 'meio']);
+});
+
+test('classificação: faixa colorida pela posição; time fora do Banco some', () => {
+  const comp = competition([row('a', 3, 0, 0, 3, 0), row('b', 2, 0, 1, 2, 1), row('fantasma', 9, 0, 0, 9, 0), row('c', 0, 0, 3, 0, 3)], { zones: [{ name: 'Libertadores', from: 1, to: 1, color: '#17bc4b' }, { name: 'Rebaixamento', from: 3, to: 3, color: '#b6001b' }] });
+  const table = plain(S.standingsTable(comp, catalogOf(['a', 'b', 'c'])));
+  assert.deepEqual(table.map(item => item.teamId), ['a', 'b', 'c']);
+  assert.deepEqual(table.map(item => item.zone && item.zone.name), ['Libertadores', null, 'Rebaixamento']);
+});
+
+test('modelos: Brasileirão, Champions e Libertadores como na especificação', () => {
+  const br = plain(S.applyTemplate({}, 'brasileirao'));
+  assert.equal(br.template, 'brasileirao');
+  assert.deepEqual(br.points, { win: 3, draw: 1 });
+  assert.deepEqual(br.tiebreakers, ['wins', 'goalDiff', 'goalsFor']);
+  assert.deepEqual(br.zones.map(zone => [zone.from, zone.to, zone.color]), [[1, 4, '#17bc4b'], [5, 6, '#1cbd8f'], [7, 12, '#0c70b3'], [17, 20, '#b6001b']]);
+  assert.deepEqual(br.groups, []);
+  const ucl = plain(S.applyTemplate({}, 'champions'));
+  assert.deepEqual(ucl.zones.map(zone => [zone.from, zone.to]), [[1, 8], [9, 24], [25, 36]]);
+  const lib = plain(S.applyTemplate({}, 'libertadores'));
+  assert.equal(lib.groups.length, 8);
+  assert.equal(lib.groups[0].name, 'Grupo A');
+  assert.deepEqual(lib.zones.map(zone => [zone.from, zone.to]), [[1, 2], [3, 3]]);
+  assert.deepEqual(plain(S.applyTemplate({}, 'blank')).tiebreakers, []);
+});
+
+test('recortes: página, primeiros, times escolhidos (36 clubes: página 4 de 10 tem 6)', () => {
+  const ids = Array.from({ length: 36 }, (_, index) => `t${String(index + 1).padStart(2, '0')}`);
+  const rows = ids.map((id, index) => row(id, 36 - index, 0, 0, 0, 0));
+  const table = S.standingsTable(competition(rows), catalogOf(ids));
+  assert.equal(S.tableSlice(table, { mode: 'page', page: 4, size: 10 }).length, 6);
+  assert.equal(S.tableSlice(table, { mode: 'page', page: 2, size: 20 })[0].position, 21);
+  assert.deepEqual(plain(S.tableSlice(table, { mode: 'top', top: 4 })).map(item => item.position), [1, 2, 3, 4]);
+  assert.deepEqual(plain(S.tableSlice(table, { mode: 'teams', teamIds: ['t14', 't01'] })).map(item => item.position), [1, 14]);
+  assert.deepEqual(plain(S.tableSlice(table, { mode: 'match', teamIds: ['t14', 't01'] })).map(item => item.position), [1, 14]);
+});
+
+test('rodada ao vivo: jogo em andamento muda posições e marca a diferença; fechar rodada soma e limpa', () => {
+  const rows = [row('a', 1, 0, 0, 1, 0), row('b', 0, 1, 0, 0, 0), row('c', 0, 0, 0, 0, 0)];
+  const games = [{ id: 'j1', groupId: 'main', homeId: 'c', awayId: 'a', homeScore: 2, awayScore: 0, status: 'live' }, { id: 'j2', groupId: 'main', homeId: 'b', awayId: 'a', homeScore: 0, awayScore: 0, status: 'pending' }];
+  const comp = competition(rows, { tiebreakers: ['goalDiff'] }, { round: { games } });
+  const live = plain(S.standingsTable(comp, catalogOf(['a', 'b', 'c']), 'main', comp.round));
+  assert.deepEqual(live.map(item => [item.teamId, item.position, item.delta]), [['c', 1, 2], ['a', 2, -1], ['b', 3, -1]]);
+  games[0].status = 'finished';
+  const closed = plain(S.closeRound(comp, 'main'));
+  assert.deepEqual(closed.standings.main.find(item => item.teamId === 'c'), row('c', 1, 0, 0, 2, 0));
+  assert.deepEqual(closed.standings.main.find(item => item.teamId === 'a'), row('a', 1, 0, 1, 1, 2));
+  assert.deepEqual(closed.round.games.map(game => game.id), ['j2']);
+});

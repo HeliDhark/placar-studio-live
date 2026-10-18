@@ -210,6 +210,62 @@ function uniqueIds(values, maximum = 500) {
   return [...new Set((Array.isArray(values) ? values : []).slice(0, maximum).map(cleanId).filter(Boolean))];
 }
 
+// Tabelas (classificação) e IDs nas plataformas no Banco esportivo.
+const STANDINGS_TEMPLATES = ['brasileirao', 'champions', 'libertadores', 'liga', 'blank'];
+const STANDINGS_TIEBREAKERS = ['wins', 'goalDiff', 'goalsFor', 'fewerAgainst', 'fewerLosses'];
+const EXTERNAL_PLATFORMS = ['flashscore', 'sofascore', 'scores365'];
+function normalizeExternalIds(source, fallback = {}) {
+  const value = safeObject(source) ? source : {};
+  return Object.fromEntries(EXTERNAL_PLATFORMS.map(key => [key, cleanText(value[key], 100) || cleanText(fallback[key], 100)]));
+}
+const tableCount = value => Math.max(0, Math.min(999, Math.floor(Number(value) || 0)));
+function normalizeStandingsFormat(source) {
+  const value = safeObject(source) ? source : {};
+  const points = safeObject(value.points) ? value.points : {};
+  const pointValue = (raw, fallback) => Number.isFinite(Number(raw)) && raw !== '' && raw !== null ? Math.max(0, Math.min(10, Math.round(Number(raw)))) : fallback;
+  const tiebreakers = [...new Set((Array.isArray(value.tiebreakers) ? value.tiebreakers : []).filter(key => STANDINGS_TIEBREAKERS.includes(key)))];
+  const zones = (Array.isArray(value.zones) ? value.zones : []).filter(safeObject).slice(0, 12).map(zone => {
+    const a = Math.max(1, Math.min(64, Math.floor(Number(zone.from) || 1)));
+    const b = Math.max(1, Math.min(64, Math.floor(Number(zone.to) || a)));
+    return { name: cleanText(zone.name, 40), from: Math.min(a, b), to: Math.max(a, b), color: /^#[0-9a-f]{6}$/i.test(zone.color) ? zone.color : '#888888' };
+  });
+  const usedGroups = new Set();
+  const groups = (Array.isArray(value.groups) ? value.groups : []).filter(safeObject).slice(0, 16).map((group, index) => {
+    let id = cleanId(group.id);
+    if (!id || id === 'main' || usedGroups.has(id)) id = `grupo_${index + 1}`;
+    usedGroups.add(id);
+    return { id, name: cleanText(group.name, 40) || `Grupo ${String.fromCharCode(65 + index)}` };
+  });
+  return { template: STANDINGS_TEMPLATES.includes(value.template) ? value.template : 'blank', points: { win: pointValue(points.win, 3), draw: pointValue(points.draw, 1) }, tiebreakers, zones, groups };
+}
+function normalizeStandingsTables(source, keys) {
+  const value = safeObject(source) ? source : {};
+  const tables = {};
+  keys.forEach(key => {
+    if (!Array.isArray(value[key])) return;
+    const seen = new Set();
+    tables[key] = value[key].filter(safeObject).slice(0, 64).map(row => ({ teamId: cleanId(row.teamId), w: tableCount(row.w), d: tableCount(row.d), l: tableCount(row.l), gf: tableCount(row.gf), ga: tableCount(row.ga) }))
+      .filter(row => row.teamId && !seen.has(row.teamId) && seen.add(row.teamId));
+  });
+  return tables;
+}
+function normalizeManualOrder(source, keys) {
+  const value = safeObject(source) ? source : {};
+  const order = {};
+  keys.forEach(key => { if (Array.isArray(value[key])) order[key] = uniqueIds(value[key], 64); });
+  return order;
+}
+function normalizeRound(source) {
+  const value = safeObject(source) ? source : {};
+  return {
+    games: (Array.isArray(value.games) ? value.games : []).filter(safeObject).slice(0, 40).map((game, index) => ({
+      id: cleanId(game.id) || `jogo_${index + 1}`, groupId: cleanId(game.groupId) || 'main', homeId: cleanId(game.homeId), awayId: cleanId(game.awayId),
+      homeScore: Math.max(0, Math.min(99, Math.floor(Number(game.homeScore) || 0))), awayScore: Math.max(0, Math.min(99, Math.floor(Number(game.awayScore) || 0))),
+      status: ['pending', 'live', 'finished'].includes(game.status) ? game.status : 'pending', fromBroadcast: game.fromBroadcast === true
+    })).filter(game => game.homeId && game.awayId && game.homeId !== game.awayId)
+  };
+}
+
 function normalizeCatalog(source) {
   const value = safeObject(source) ? source : {};
   const normalizeList = (name, maximum, mapper) => {
@@ -239,7 +295,14 @@ function normalizeCatalog(source) {
     organizerType: ['organization', 'federation'].includes(item.organizerType) ? item.organizerType : 'organization',
     organizerId: cleanId(item.organizerId),
     participantType: ['club', 'national', 'both'].includes(item.participantType) ? item.participantType : 'club',
-    participantIds: uniqueIds(item.participantIds, 500), guestIds: uniqueIds(item.guestIds, 500)
+    participantIds: uniqueIds(item.participantIds, 500), guestIds: uniqueIds(item.guestIds, 500),
+    // Tabela: formato (modelo, pontos, desempate, faixas, grupos), classificação oficial, ordem manual e rodada.
+    ...(() => {
+      const format = normalizeStandingsFormat(item.format);
+      const keys = ['main', ...format.groups.map(group => group.id)];
+      return { format, standings: normalizeStandingsTables(item.standings, keys), manualOrder: normalizeManualOrder(item.manualOrder, keys), round: normalizeRound(item.round) };
+    })(),
+    externalIds: normalizeExternalIds(item.externalIds)
   }));
   catalog.teams = normalizeList('teams', 3000, (item, id) => ({
     id, type: item.type === 'national' ? 'national' : 'club', name: cleanText(item.name, 120),
@@ -247,6 +310,8 @@ function normalizeCatalog(source) {
     category: cleanText(item.category, 40) || 'principal', crest: cleanImage(item.crest),
     sourceProvider: item.sourceProvider === 'flashscore' ? 'flashscore' : '', sourceUrl: cleanText(item.sourceUrl, 2000),
     externalId: cleanText(item.externalId, 100), importedAt: Math.max(0, Math.floor(Number(item.importedAt) || 0)),
+    // IDs nas plataformas; o ID antigo do Flashscore (importação) vale como o do Flashscore.
+    externalIds: normalizeExternalIds(item.externalIds, { flashscore: item.sourceProvider === 'flashscore' ? item.externalId : '' }),
     primary: /^#[0-9a-f]{6}$/i.test(item.primary) ? item.primary : '#e33b2f',
     secondary: /^#[0-9a-f]{6}$/i.test(item.secondary) ? item.secondary : '#111111',
     textColor: /^#[0-9a-f]{6}$/i.test(item.textColor) ? item.textColor : '#ffffff',
@@ -314,6 +379,10 @@ function normalizeCatalog(source) {
     item.participantIds = item.participantIds.filter(id => accepts(teamById.get(id)));
     const participantIds = new Set(item.participantIds);
     item.guestIds = item.guestIds.filter(id => accepts(teamById.get(id)) && !participantIds.has(id));
+    // Tabela: só times que existem no Banco.
+    Object.keys(item.standings).forEach(key => { item.standings[key] = item.standings[key].filter(row => teamIds.has(row.teamId)); });
+    Object.keys(item.manualOrder).forEach(key => { item.manualOrder[key] = item.manualOrder[key].filter(id => teamIds.has(id)); });
+    item.round.games = item.round.games.filter(game => teamIds.has(game.homeId) && teamIds.has(game.awayId));
   });
   return catalog;
 }
@@ -1779,7 +1848,7 @@ server.listen(port, '0.0.0.0', () => {
   const control = `http://127.0.0.1:${port}/control.html`;
   startDiscovery();
   syncWindowsFeederProcess();
-  console.log(`Placar Studio Live 1.0.37\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
+  console.log(`Placar Studio Live 1.0.38\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
   if (process.env.NO_OPEN !== '1') {
     const command = process.platform === 'win32' ? `start "" "${control}"` : process.platform === 'darwin' ? `open "${control}"` : `xdg-open "${control}"`;
     exec(command, () => {});
