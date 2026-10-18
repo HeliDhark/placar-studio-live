@@ -157,11 +157,13 @@
       const converted = side => rounds.reduce((sum, round) => sum + (round[side] || []).filter(value => value === true).length, 0);
       const deciding = phase.legs === 2 ? leg === 'leg2' : true;
       const period = game.match.period;
+      // Cobranças guardadas só contam depois que o jogo chegou às penalidades (dados antigos ficam de fora).
+      const shootoutPeriod = ['PENALTY_WAIT', 'PENALTIES', 'FINISHED'].includes(period);
       const status = period === 'PRE_GAME' || period === 'WARMUP' ? 'pending' : period === 'FINISHED' ? 'finished' : 'live';
       return {
         phaseKey: phase.key, index, tieId: tie.id, leg, flipped,
         score: orient(goals('home'), goals('away')),
-        penalties: kicked && deciding ? orient(converted('home'), converted('away')) : null,
+        penalties: kicked && deciding && shootoutPeriod ? orient(converted('home'), converted('away')) : null,
         status
       };
     }

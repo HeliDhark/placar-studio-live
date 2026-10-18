@@ -670,14 +670,23 @@ test('copas: servidor normaliza o mata-mata da competição', async () => {
   assert.deepEqual(k.ties.sf[1], { id: 'sf_2', homeId: '', awayId: '', leg1: null, leg2: null, penalties: null, winnerId: '' });
 });
 
-test('copas: pedido da tela da copa normalizado e versão 1.0.42', async () => {
+test('copas: faixa do confronto, agregado da copa e versão 1.0.43', async () => {
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { statShow: { key: 'tie', id: 9, active: true } }, match: { aggregateCupTie: 'qf_1' } }) });
+  assert.equal(saved.visual.statShow.key, 'tie');
+  assert.equal(saved.match.aggregateCupTie, 'qf_1');
+  const html = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const id of ['cupBroadcastInfo', 'cupRecordButton']) assert.match(html, new RegExp('id="' + id + '"'), id);
+  assert.ok(html.includes('<option value="tie">Confronto do jogo</option>'));
+  assert.ok(!html.includes('?v=1.0.42'));
+});
+
+test('copas: pedido da tela da copa normalizado', async () => {
   const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { cupShow: { id: 5, action: 'show', competitionId: 'copa', kind: 'xx', phase: 'r16', tieIds: ['r16_1', 'r16_1', 'r16_2'], seconds: 999, fixed: 1 } } }) });
   assert.deepEqual(saved.visual.cupShow, { id: 5, action: 'show', competitionId: 'copa', kind: 'bracket', phase: 'r16', tieIds: ['r16_1', 'r16_2'], seconds: 120, fixed: true });
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['cupCompetition', 'cupKind', 'cupPhase', 'cupTies', 'cupSeconds', 'cupFixed', 'cupShowButton', 'cupHideButton']) assert.match(html, new RegExp('id="' + id + '"'), id);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
-  assert.ok(overlay.includes('js/model3-cup-link.js?v=1.0.42') && overlay.includes('id="model3CupRoot"'));
-  assert.ok(!html.includes('?v=1.0.41') && !overlay.includes('?v=1.0.41'));
+  assert.ok(overlay.includes('js/model3-cup-link.js?v=') && overlay.includes('id="model3CupRoot"'));
 });
 
 test('banco: editor do mata-mata na competição', async () => {

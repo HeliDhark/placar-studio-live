@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.42">
-  <link rel="stylesheet" href="css/live.css?v=1.0.42">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.42">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.42">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.42">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.43">
+  <link rel="stylesheet" href="css/live.css?v=1.0.43">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.43">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.43">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.43">
 </head>
 <body>
   <div class="app-shell">
@@ -188,9 +188,10 @@
             <p class="hint">Mata-mata das competições do Banco: a chave (quartas até a final) ou os confrontos de uma fase. O placar sai e volta no fim.</p>
             <div class="table-controls">
               <label>Competição<select id="cupCompetition"></select></label>
-              <label>Tela<select id="cupKind"><option value="bracket">Chave</option><option value="phase">Confrontos da fase</option></select></label>
+              <label>Tela<select id="cupKind"><option value="bracket">Chave</option><option value="phase">Confrontos da fase</option><option value="tie">Confronto do jogo</option></select></label>
               <label id="cupPhaseField">Fase<select id="cupPhase"></select></label>
             </div>
+            <div class="cup-broadcast"><span id="cupBroadcastInfo" class="hint"></span><button id="cupRecordButton" class="button ghost">Gravar resultado</button></div>
             <div id="cupTiesField" class="cup-ties"><b>Confrontos (nenhum marcado = todos)</b><div id="cupTies" class="cup-tie-list"></div></div>
             <div class="stat-footer"><button id="cupShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="cupSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="cupFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="cupHideButton" class="button ghost">Retirar</button></div>
           </article>
@@ -522,18 +523,18 @@
     </main>
   </div>
   <div id="toast" class="toast"></div>
-  <script src="js/common.js?v=1.0.42"></script>
-  <script src="js/standings.js?v=1.0.42"></script>
-  <script src="js/control-rules.js?v=1.0.42"></script>
-  <script src="js/catalog-apply.js?v=1.0.42"></script>
-  <script src="js/catalog-standings.js?v=1.0.42"></script>
-  <script src="js/knockout.js?v=1.0.42"></script>
-  <script src="js/catalog-knockout.js?v=1.0.42"></script>
-  <script src="js/catalog.js?v=1.0.42"></script>
-  <script src="js/control-core.js?v=1.0.42"></script>
-  <script src="js/live.js?v=1.0.42"></script>
-  <script src="js/prepare.js?v=1.0.42"></script>
-  <script src="js/scenes.js?v=1.0.42"></script>
-  <script src="js/settings.js?v=1.0.42"></script>
+  <script src="js/common.js?v=1.0.43"></script>
+  <script src="js/standings.js?v=1.0.43"></script>
+  <script src="js/control-rules.js?v=1.0.43"></script>
+  <script src="js/catalog-apply.js?v=1.0.43"></script>
+  <script src="js/catalog-standings.js?v=1.0.43"></script>
+  <script src="js/knockout.js?v=1.0.43"></script>
+  <script src="js/catalog-knockout.js?v=1.0.43"></script>
+  <script src="js/catalog.js?v=1.0.43"></script>
+  <script src="js/control-core.js?v=1.0.43"></script>
+  <script src="js/live.js?v=1.0.43"></script>
+  <script src="js/prepare.js?v=1.0.43"></script>
+  <script src="js/scenes.js?v=1.0.43"></script>
+  <script src="js/settings.js?v=1.0.43"></script>
 </body>
 </html>

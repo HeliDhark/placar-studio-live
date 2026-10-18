@@ -237,3 +237,4 @@ body[data-active-page="live"] .page-heading p{display:none}
 .live-cup-card .cup-ties{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:12px}
 .live-cup-card .cup-tie-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 10px}
 .live-cup-card .cup-tie-list label{display:flex;align-items:center;gap:6px;font-size:13px}
+.live-cup-card .cup-broadcast{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}

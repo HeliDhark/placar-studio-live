@@ -364,9 +364,51 @@
     const id = $('#cupCompetition').value || game().match.catalogCompetitionId || '';
     return competitions.find(item => item.id === id) || null;
   };
+  // Jogo da transmissão na copa: aviso, Gravar resultado e agregado com a ida (uma vez por confronto).
+  const aggregateApplied = new Set();
+  const gameCup = () => ((state().catalog || {}).competitions || []).find(item => item.id === game().match.catalogCompetitionId && item.knockout && item.knockout.enabled) || null;
+  function renderCupBroadcast() {
+    const K = window.PlacarKnockout;
+    const competition = gameCup();
+    const teams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
+    const found = competition ? K.broadcastTie(competition, game()) : null;
+    let text;
+    if (!competition) text = 'Jogo da transmissão: ligue o jogo a uma competição com mata-mata (Preparar jogo > Competição).';
+    else if (!game().teams.home.catalogTeamId || !game().teams.away.catalogTeamId) text = 'Jogo da transmissão: os dois times precisam vir do Banco (Preparar jogo > Times).';
+    else if (!found) text = 'Jogo da transmissão: os times do jogo não formam um confronto desta copa.';
+    else {
+      const phase = K.resolveKnockout(competition).phases.find(item => item.key === found.phaseKey);
+      const leg = phase.legs === 2 ? (found.leg === 'leg2' ? 'VOLTA' : 'IDA') : 'JOGO ÚNICO';
+      const abbr = id => (teams.get(id) || {}).abbr || '?';
+      const base = K.aggregateBase(competition, game());
+      text = `Jogo da transmissão: ${leg} · ${phase.name} · ${abbr(game().teams.home.catalogTeamId)} × ${abbr(game().teams.away.catalogTeamId)}`
+        + (base ? ` (ida ${base.home} × ${base.away})` : '') + (found.status === 'pending' ? ' · ainda não começou' : '');
+      // Volta com a ida gravada: o agregado do placar pega a ida sozinho (uma vez; depois vale o que o operador mudar).
+      const key = base && `${game().id}|${base.tieId}`;
+      if (base && game().match.aggregateCupTie !== base.tieId && !aggregateApplied.has(key)) {
+        aggregateApplied.add(key);
+        control.queuePatch({ match: { aggregateEnabled: true, aggregateHomeBase: base.home, aggregateAwayBase: base.away, aggregateCupTie: base.tieId } });
+        control.toast(`Agregado ligado com a ida da copa (${base.home} × ${base.away}).`);
+      }
+    }
+    $('#cupBroadcastInfo').textContent = text;
+    $('#cupRecordButton').disabled = !found || found.status === 'pending';
+  }
+
+  function recordCupResult() {
+    const K = window.PlacarKnockout;
+    const catalogData = state().catalog || {};
+    const competition = gameCup();
+    const updated = competition ? K.recordBroadcast(competition, game()) : null;
+    if (!updated) return control.toast('O jogo ainda não começou (ou não é um confronto da copa).', true);
+    control.queuePatch({ catalog: { ...catalogData, competitions: catalogData.competitions.map(item => item.id === competition.id ? updated : item) } });
+    control.toast(`Resultado gravado no Banco (${competition.name}).`);
+  }
+
   function renderCupCard() {
     const K = window.PlacarKnockout;
     if (!K) return;
+    renderCupBroadcast();
     const catalogData = state().catalog || {};
     const competitions = (catalogData.competitions || []).filter(item => item.knockout && item.knockout.enabled);
     const select = $('#cupCompetition');
@@ -405,6 +447,13 @@
 
   function showCup() {
     const K = window.PlacarKnockout;
+    // Confronto do jogo: faixa "Informações" com IDA → VOLTA → AGREGADO → PÊNALTIS (placar no ar).
+    if ($('#cupKind').value === 'tie') {
+      const seconds = Math.max(1, Math.min(120, Math.round(Number($('#cupSeconds').value) || 10)));
+      if (!window.Placar.model3StatSnapshot(game(), { key: 'tie' }, state().catalog, 0)) return control.toast('O jogo da transmissão não é um confronto de uma copa (veja o aviso no cartão).', true);
+      control.queuePatch({ visual: { statShow: { key: 'tie', id: Date.now(), seconds, fixed: $('#cupFixed').checked, active: true } } });
+      return control.toast('Confronto do jogo no ar.');
+    }
     const competition = cupCompetition();
     if (!K || !competition) return control.toast('Escolha uma competição com mata-mata (ou ligue o jogo a ela em Preparar jogo).', true);
     const kind = $('#cupKind').value === 'phase' ? 'phase' : 'bracket';
@@ -814,7 +863,11 @@
     // Copa.
     ['#cupCompetition', '#cupKind', '#cupPhase'].forEach(selector => $(selector).addEventListener('change', () => { cupToken = ''; renderCupCard(); }));
     $('#cupShowButton').addEventListener('click', showCup);
-    $('#cupHideButton').addEventListener('click', () => control.queuePatch({ visual: { cupShow: { id: Date.now(), action: 'hide', competitionId: '', kind: 'bracket', phase: '', tieIds: [], seconds: 10, fixed: false } } }));
+    $('#cupHideButton').addEventListener('click', () => {
+      if ($('#cupKind').value === 'tie') return control.queuePatch({ visual: { statShow: { id: Date.now(), active: false } } });
+      control.queuePatch({ visual: { cupShow: { id: Date.now(), action: 'hide', competitionId: '', kind: 'bracket', phase: '', tieIds: [], seconds: 10, fixed: false } } });
+    });
+    $('#cupRecordButton').addEventListener('click', recordCupResult);
     // Apresentação dos times (Modelo 3): pelo tempo ou fixa até Retirar.
     $('#introShow').addEventListener('click', () => {
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#introSeconds').value) || 8)));

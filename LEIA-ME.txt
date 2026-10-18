@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.42
+PLACAR STUDIO LIVE 1.0.43
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -137,6 +137,18 @@ Mata-mata (copas, em cada competição):
   placar do último jogo, o agregado (ida e volta) e os pênaltis. O placar sai
   quando a copa entra e volta no fim; um gol nesse meio toca na volta. Mostrar
   deixa no ar pelo Tempo ou, com Fixa, até Retirar.
+- Jogo da transmissão na copa: quando o jogo está ligado à competição (Preparar
+  jogo > Competição) e os dois times vêm do Banco formando um confronto, o
+  placar ao vivo entra sozinho na chave e nos confrontos (ida, volta ou jogo
+  único; a volta é reconhecida pelos times invertidos; os pênaltis do placar
+  entram na perna que decide). O cartão Copa mostra o aviso do confronto
+  reconhecido. Isso não grava no Banco: no fim, use "Gravar resultado".
+- Agregado automático: na volta de um confronto com a ida gravada, o agregado
+  do placar liga sozinho com a ida como base (uma vez; depois vale o que você
+  mudar em Preparar jogo).
+- Confronto do jogo: no cartão Copa, Tela "Confronto do jogo" põe a faixa
+  Informações com o placar no ar, trocando a linha a cada 3 segundos: IDA,
+  VOLTA, AGREGADO e PÊNALTIS (jogo único: PLACAR e PÊNALTIS).
 
 Em Clubes e seleções, o bloco “Puxar do Flashscore” aceita o link principal ou
 o link da aba Elenco de um time. O programa abre um Microsoft Edge invisível,

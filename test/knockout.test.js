@@ -120,6 +120,8 @@ test('broadcastTie: fase mais adiantada; pênaltis só na perna que decide', () 
   assert.deepEqual(found.penalties, { home: 1, away: 2 }, 'orientação do confronto (d é o mandante)');
   const ida = plain(K.broadcastTie(liveCup({ qf: [qfTie(0, 'a', 'b')] }), liveGame('a', 'b', 1, 1, 'PENALTIES', shootout)));
   assert.equal(ida.penalties, null, 'na ida não há disputa');
+  const early = plain(K.broadcastTie(liveCup({ qf, sf: [{ ...K.emptyTie('sf', 0), homeId: 'd', awayId: 'a' }] }), liveGame('a', 'd', 1, 1, 'SECOND_HALF', shootout)));
+  assert.equal(early.penalties, null, 'cobranças antigas não contam antes das penalidades');
 });
 
 test('liveKnockout, tieStripRows, recordBroadcast e aggregateBase', () => {
