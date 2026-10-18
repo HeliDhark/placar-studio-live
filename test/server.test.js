@@ -3145,6 +3145,86 @@ test('substituições automáticas: atualiza escalação em levas, emite subShow
   current = await json('/api/state');
   assert.ok(current.lineups.home.starters.some(p => p.name.includes('Palacios')), 'Palacios deve entrar nos titulares mesmo com subAuto desligado');
   assert.equal(current.visual.subShow.id, firstSubShowId, 'não deve disparar subShow automático com subAuto desligado');
+  await jsonPost('/api/patch', { flashscore: { sync: { subAuto: true } } });
+});
+
+test('substituições automáticas simultâneas de mandante e visitante: emite subShow com events para ambos os lados sem sobrescrita', async () => {
+  const send = await prepareFlashscoreGame('simultaneous_subs_01');
+  const initialLineups = {
+    home: {
+      formation: '4-3-3',
+      starters: [
+        { number: '16', name: 'Maignan M.', position: 'GK' },
+        { number: '2', name: 'Calabria D.', position: 'DF' },
+        { number: '23', name: 'Tomori F.', position: 'DF' },
+        { number: '31', name: 'Pavlovic S.', position: 'DF' },
+        { number: '19', name: 'Hernandez T.', position: 'DF' },
+        { number: '29', name: 'Fofana Y.', position: 'MF' },
+        { number: '14', name: 'Reijnders T.', position: 'MF' },
+        { number: '8', name: 'Loftus-Cheek R.', position: 'MF' },
+        { number: '11', name: 'Pulisic C.', position: 'FW' },
+        { number: '10', name: 'Leao R.', position: 'FW' },
+        { number: '7', name: 'Morata A.', position: 'FW' }
+      ],
+      bench: [
+        { number: '80', name: 'Musah Y.', position: 'MF' }
+      ]
+    },
+    away: {
+      formation: '3-4-2-1',
+      starters: [
+        { number: '29', name: 'Carnesecchi M.', position: 'GK' },
+        { number: '19', name: 'Djimsiti B.', position: 'DF' },
+        { number: '4', name: 'Hien I.', position: 'DF' },
+        { number: '23', name: 'Kolasinac S.', position: 'DF' },
+        { number: '16', name: 'Bellanova R.', position: 'DF' },
+        { number: '13', name: 'Ederson', position: 'MF' },
+        { number: '15', name: 'De Roon M.', position: 'MF' },
+        { number: '22', name: 'Ruggeri M.', position: 'DF' },
+        { number: '17', name: 'De Ketelaere C.', position: 'FW' },
+        { number: '11', name: 'Lookman A.', position: 'FW' },
+        { number: '32', name: 'Retegui M.', position: 'FW' }
+      ],
+      bench: [
+        { number: '9', name: 'Scamacca G.', position: 'FW' }
+      ]
+    }
+  };
+
+  await send({
+    homeName: 'AC Milan',
+    awayName: 'Atalanta',
+    period: '2º tempo',
+    clock: '70:00',
+    lineups: initialLineups,
+    substitutions: []
+  });
+
+  await send({
+    homeName: 'AC Milan',
+    awayName: 'Atalanta',
+    period: '2º tempo',
+    clock: '75:10',
+    lineups: initialLineups,
+    substitutions: [
+      { key: "home|75'|pulisic|musah", side: 'home', minute: "75'", outName: 'Pulisic C.', inName: 'Musah Y.' },
+      { key: "away|75'|de_ketelaere|scamacca", side: 'away', minute: "75'", outName: 'De Ketelaere C.', inName: 'Scamacca G.' }
+    ]
+  });
+
+  const current = await json('/api/state');
+  assert.ok(current.visual.subShow.id > 0, 'deve ter subShow.id');
+  assert.ok(Array.isArray(current.visual.subShow.events), 'deve conter array events');
+  assert.equal(current.visual.subShow.events.length, 2, 'deve conter eventos para ambos os lados');
+  assert.equal(current.visual.subShow.events[0].side, 'home');
+  assert.equal(current.visual.subShow.events[0].pairs[0].outName, 'Pulisic C.');
+  assert.equal(current.visual.subShow.events[0].pairs[0].inName, 'Musah Y.');
+  assert.equal(current.visual.subShow.events[1].side, 'away');
+  assert.equal(current.visual.subShow.events[1].pairs[0].outName, 'De Ketelaere C.');
+  assert.equal(current.visual.subShow.events[1].pairs[0].inName, 'Scamacca G.');
+
+  assert.ok(current.lineups.home.starters.some(p => p.name.includes('Musah')), 'Musah deve entrar no Milan');
+  assert.ok(current.lineups.away.starters.some(p => p.name.includes('Scamacca')), 'Scamacca deve entrar na Atalanta');
 });
 
 

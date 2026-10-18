@@ -847,15 +847,27 @@ function migrateState(value) {
     number: cleanText(varRequest.number, 4),
     name: cleanText(varRequest.name, 80)
   };
-  // Substituição (Modelo 3): lado e até 5 pares (sai/entra).
+  // Substituição (Modelo 3): lado e até 5 pares (sai/entra); suporta levas simultâneas em events.
   const sub = safeObject(value.visual.subShow) ? value.visual.subShow : {};
-  value.visual.subShow = {
-    id: Math.max(0, Math.floor(Number(sub.id) || 0)),
-    side: sub.side === 'away' ? 'away' : 'home',
-    pairs: (Array.isArray(sub.pairs) ? sub.pairs : []).filter(safeObject).slice(0, 5).map(pair => ({
+  const normalizedSubPairs = (Array.isArray(sub.pairs) ? sub.pairs : []).filter(safeObject).slice(0, 5).map(pair => ({
+    outNumber: cleanText(pair.outNumber, 4), outName: cleanText(pair.outName, 80),
+    inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80)
+  }));
+  const rawSubEvents = (Array.isArray(sub.events) ? sub.events : []).filter(safeObject).slice(0, 10).map(event => ({
+    side: event.side === 'away' ? 'away' : 'home',
+    pairs: (Array.isArray(event.pairs) ? event.pairs : []).filter(safeObject).slice(0, 5).map(pair => ({
       outNumber: cleanText(pair.outNumber, 4), outName: cleanText(pair.outName, 80),
       inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80)
     }))
+  }));
+  const normalizedSubEvents = rawSubEvents.length > 0
+    ? rawSubEvents
+    : (normalizedSubPairs.length > 0 ? [{ side: sub.side === 'away' ? 'away' : 'home', pairs: normalizedSubPairs }] : []);
+  value.visual.subShow = {
+    id: Math.max(0, Math.floor(Number(sub.id) || 0)),
+    side: sub.side === 'away' ? 'away' : 'home',
+    pairs: normalizedSubPairs,
+    events: normalizedSubEvents
   };
   // GC de cartão (Modelo 3): lado, tipo (amarelo, vermelho, segundo amarelo) e jogador.
   const card = safeObject(value.visual.cardShow) ? value.visual.cardShow : {};
@@ -1821,6 +1833,7 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
 
   const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
   let anyChanged = false;
+  const pendingSubEvents = [];
 
   for (const side of ['home', 'away']) {
     const sideSubs = newSubs.filter(sub => sub.side === side).slice(0, 5);
@@ -1890,14 +1903,21 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
       lineup.subLog = [...lineup.subLog, { pairs: logPairs }].slice(-10);
       anyChanged = true;
       if (!isFirstReading && sync.subAuto !== false && showPairs.length) {
-        state.visual.subShow = {
-          id: nextEventId(),
-          side,
-          pairs: showPairs
-        };
+        pendingSubEvents.push({ side, pairs: showPairs });
       }
     }
   }
+
+  if (pendingSubEvents.length) {
+    const firstEvent = pendingSubEvents[0];
+    state.visual.subShow = {
+      id: nextEventId(),
+      side: firstEvent.side,
+      pairs: firstEvent.pairs,
+      events: pendingSubEvents
+    };
+  }
+
   return anyChanged;
 }
 
@@ -1907,7 +1927,7 @@ function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada')
   clearPendingGoalsForGame(game.id);
   // Um jogo novo volta a receber os dados da partida; só a escolha de fonte dos times e da competição é mantida.
   if (safeObject(game.flashscore.sync)) {
-    for (const group of ['score', 'redCards', 'clock', 'period', 'additionalTime']) game.flashscore.sync[group] = true;
+    for (const group of ['score', 'redCards', 'clock', 'period', 'additionalTime', 'scorerAuto', 'subAuto']) game.flashscore.sync[group] = true;
   }
   const displayMode = normalizeClockDisplayMode(game.match && game.match.clock);
   game.match.scoreHome = 0;

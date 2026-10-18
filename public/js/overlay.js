@@ -741,7 +741,12 @@
       if (lastSubShowId === null) lastSubShowId = subShow.id || 0;
       else if (subShow.id && subShow.id !== lastSubShowId && window.PlacarModel3) {
         lastSubShowId = subShow.id;
-        window.PlacarModel3.playSubstitution(subShow.side === 'away' ? 'away' : 'home', subShow.pairs || []);
+        const events = Array.isArray(subShow.events) && subShow.events.length
+          ? subShow.events
+          : (subShow.pairs && subShow.pairs.length ? [{ side: subShow.side, pairs: subShow.pairs }] : []);
+        events.forEach(ev => {
+          window.PlacarModel3.playSubstitution(ev.side === 'away' ? 'away' : 'home', ev.pairs || []);
+        });
       }
       renderModel3(game, scoreboardModule, shown);
       if (varResume && window.PlacarModel3) window.PlacarModel3.varCheck({ side: varSide, kind: varShow.kind, motive: varShow.motive }, { instant: true });

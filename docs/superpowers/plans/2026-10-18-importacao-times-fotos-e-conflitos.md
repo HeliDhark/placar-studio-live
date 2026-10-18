@@ -82,9 +82,31 @@ Ao registrar um gol do Arsenal (visitante), embora o servidor tenha emitido o go
 No projeto original de referência do Alight Motion para o GC de gol do time de fora (`GC de Gol (JG + FOR) - Pacote Gráfico Globo 2025.xml`), a camada de texto do jogador continha `"10 LUIS FELIPE"` como texto de exemplo fixo (em vez de `"00 NOME"` como estava no time da casa).
 No código de renderização do Modelo 3 (`overlay-model3.js`), a substituição do texto do autor do gol (`text()`, `fitWidth()` e `shiftX()`) verificava estritamente `content === '00 NOME'`. Por não coincidir, o renderizador manteve o texto estático do template.
 
-### 4.3. Solução Aplicada
-1. **`overlay-model3.js`**: Atualizados os métodos `text()`, `fitWidth()` e `shiftX()` para reconhecer tanto `'00 NOME'` quanto `'10 LUIS FELIPE'`.
-2. **`model3-timelines.js`**: O placeholder em `golJogadorFora` foi alterado de `"10 LUIS FELIPE"` para `"00 NOME"`, alinhando perfeitamente a estrutura de ambos os lados.
-3. **`scripts/alight-para-timeline.js`**: Inserida normalização automática de `'10 LUIS FELIPE'` para `'00 NOME'`.
-4. **Testes**: Adicionado teste automatizado em `test/model3-timeline.test.js` garantindo que nenhuma timeline possua o texto fixo de referência.
+---
+
+## 5. Correção Concluída: Substituições Simultâneas de Mandante e Visitante (Milan x Atalanta)
+
+### 5.1. Sintoma Relatado
+No jogo AC Milan x Atalanta, ao carregar a partida com substituições para ambas as equipes, apenas as substituições da Atalanta (visitante) foram exibidas no placar / GC de substituição, ignorando as substituições do Milan.
+
+### 5.2. Causa Raiz Identificada
+No arquivo `server.js`, a rotina `applyAutomaticSubstitutions(game, payload, isFirstReading)` iterava sequencialmente por `for (const side of ['home', 'away'])`.
+Quando ambas as equipes tinham substituições na mesma rodada de leitura:
+1. No primeiro passo (`side: 'home'`), o servidor calculava os pares do Milan e definia `state.visual.subShow = { id, side: 'home', pairs: showPairs }`.
+2. No segundo passo (`side: 'away'`), imediatamente no mesmo ciclo antes do envio aos clientes, o servidor definia `state.visual.subShow = { id, side: 'away', pairs: showPairs }`, sobrescrevendo o evento do Milan.
+3. Como as chaves de substituição do Milan já haviam sido registradas em `seenSubKeys`, o evento do Milan nunca mais era retransmitido.
+
+### 5.3. Solução Aplicada
+1. **`server.js` (`applyAutomaticSubstitutions`)**:
+   - Acumula os eventos de ambos os lados no array `pendingSubEvents = [{ side, pairs }]`.
+   - Define `state.visual.subShow` com o array completo `events: pendingSubEvents`, mantendo também `side` e `pairs` no primeiro nível para retrocompatibilidade.
+2. **`server.js` (`migrateState` & `resetFlashscoreMatch`)**:
+   - Normaliza `events` (até 10 eventos simultâneos com até 5 pares cada).
+   - Ao trocar de partida no Flashscore, restaura automaticamente `subAuto` e `scorerAuto` para `true`.
+3. **`public/js/overlay.js`**:
+   - Executa `window.PlacarModel3.playSubstitution(side, pairs)` para cada item em `subShow.events`. O `goalQueue` do Modelo 3 enfileira e exibe sequencialmente as substituições do Milan (com as cores e escudo do Milan) seguidas das substituições da Atalanta (com as cores e escudo da Atalanta).
+4. **Testes Automatizados**:
+   - Adicionado teste `substituições automáticas simultâneas de mandante e visitante: emite subShow com events para ambos os lados sem sobrescrita` em `test/server.test.js`.
+   - Todos os 334 testes unitários passando.
+
 
