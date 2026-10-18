@@ -217,6 +217,7 @@
     renderSubRow();
     renderVarRow();
     renderTableCard();
+    renderCupCard();
   }
 
   // Tabelas (Modelo 3): competição (a do jogo ou outra do Banco), grupo, mini/completa e recorte.
@@ -353,6 +354,68 @@
     const nextCatalog = { ...catalogData, competitions: catalogData.competitions.map(item => item.id === id ? competition : item) };
     control.queuePatch({ catalog: nextCatalog, visual: { liveRounds: { [id]: { games: remaining, closedGameId: broadcastClosed ? game().id : (live.closedGameId || '') } } } });
     control.toast(`Rodada fechada: ${finished.length} jogo(s) na tabela oficial.`);
+  }
+
+  // Copa (Modelo 3): competição com mata-mata (a do jogo ou outra), chave ou confrontos de uma fase.
+  let cupToken = '';
+  const cupChecked = new Set();
+  const cupCompetition = () => {
+    const competitions = ((state().catalog || {}).competitions || []).filter(item => item.knockout && item.knockout.enabled);
+    const id = $('#cupCompetition').value || game().match.catalogCompetitionId || '';
+    return competitions.find(item => item.id === id) || null;
+  };
+  function renderCupCard() {
+    const K = window.PlacarKnockout;
+    if (!K) return;
+    const catalogData = state().catalog || {};
+    const competitions = (catalogData.competitions || []).filter(item => item.knockout && item.knockout.enabled);
+    const select = $('#cupCompetition');
+    const kind = $('#cupKind').value;
+    const competition = cupCompetition();
+    const phases = competition ? K.phaseList(competition.knockout) : [];
+    const phaseSelect = $('#cupPhase');
+    const phaseKey = phases.some(phase => phase.key === phaseSelect.value) ? phaseSelect.value : (phases[0] || {}).key || '';
+    const resolved = competition ? K.resolveKnockout(competition).phases.find(phase => phase.key === phaseKey) : null;
+    const teams = new Map((catalogData.teams || []).map(team => [team.id, team]));
+    const abbr = id => (teams.get(id) || {}).abbr || 'a definir';
+    $('#cupPhaseField').style.display = kind === 'phase' ? '' : 'none';
+    $('#cupTiesField').style.display = kind === 'phase' ? '' : 'none';
+    const token = JSON.stringify([competitions.map(item => [item.id, item.name]), select.value, kind, phases.map(phase => phase.key), phaseKey, resolved && resolved.ties.map(tie => [tie.id, tie.homeId, tie.awayId])]);
+    if (token === cupToken || select.closest('.live-cup-card').contains(document.activeElement)) return;
+    cupToken = token;
+    const previous = select.value;
+    select.textContent = '';
+    select.appendChild(new Option('Do jogo (Preparar jogo)', ''));
+    competitions.forEach(item => select.appendChild(new Option(item.name, item.id)));
+    select.value = [...select.options].some(option => option.value === previous) ? previous : '';
+    phaseSelect.textContent = '';
+    phases.forEach(phase => phaseSelect.appendChild(new Option(phase.name, phase.key)));
+    phaseSelect.value = phaseKey;
+    const box = $('#cupTies');
+    box.textContent = '';
+    if (!competition) box.appendChild(Object.assign(document.createElement('span'), { className: 'hint', textContent: 'Escolha uma competição com mata-mata (Banco esportivo > competição > Mata-mata).' }));
+    (resolved ? resolved.ties : []).forEach((tie, index) => {
+      const input = Object.assign(document.createElement('input'), { type: 'checkbox', checked: cupChecked.has(tie.id) });
+      input.addEventListener('change', () => { if (input.checked) cupChecked.add(tie.id); else cupChecked.delete(tie.id); });
+      const label = document.createElement('label');
+      label.append(input, document.createTextNode(`Jogo ${index + 1}: ${abbr(tie.homeId)} × ${abbr(tie.awayId)}`));
+      box.appendChild(label);
+    });
+  }
+
+  function showCup() {
+    const K = window.PlacarKnockout;
+    const competition = cupCompetition();
+    if (!K || !competition) return control.toast('Escolha uma competição com mata-mata (ou ligue o jogo a ela em Preparar jogo).', true);
+    const kind = $('#cupKind').value === 'phase' ? 'phase' : 'bracket';
+    const phase = kind === 'phase' ? $('#cupPhase').value : '';
+    const valid = new Set(((K.resolveKnockout(competition).phases.find(item => item.key === phase)) || { ties: [] }).ties.map(tie => tie.id));
+    const tieIds = [...cupChecked].filter(id => valid.has(id));
+    const seconds = Math.max(1, Math.min(120, Math.round(Number($('#cupSeconds').value) || 10)));
+    const snapshot = kind === 'phase' ? K.phaseSnapshot(competition, state().catalog, phase, tieIds) : K.bracketSnapshot(competition, state().catalog);
+    if (!snapshot) return control.toast('Essa copa não tem o que mostrar.', true);
+    control.queuePatch({ visual: { cupShow: { id: Date.now(), action: 'show', competitionId: competition.id, kind, phase, tieIds, seconds, fixed: $('#cupFixed').checked } } });
+    control.toast(kind === 'phase' ? 'Confrontos da fase no ar.' : 'Chave da copa no ar.');
   }
 
   function showTable() {
@@ -748,6 +811,10 @@
     $('#tableAuto').addEventListener('change', saveAuto);
     $('#tableAutoSeconds').addEventListener('change', saveAuto);
     $('#tableHide').addEventListener('click', () => control.queuePatch({ visual: { tableShow: { id: Date.now(), action: 'hide', competitionId: '', groupId: '', kind: tableKind, mode: 'page', page: 1, top: 4, teamIds: [], seconds: 8, fixed: false } } }));
+    // Copa.
+    ['#cupCompetition', '#cupKind', '#cupPhase'].forEach(selector => $(selector).addEventListener('change', () => { cupToken = ''; renderCupCard(); }));
+    $('#cupShowButton').addEventListener('click', showCup);
+    $('#cupHideButton').addEventListener('click', () => control.queuePatch({ visual: { cupShow: { id: Date.now(), action: 'hide', competitionId: '', kind: 'bracket', phase: '', tieIds: [], seconds: 10, fixed: false } } }));
     // Apresentação dos times (Modelo 3): pelo tempo ou fixa até Retirar.
     $('#introShow').addEventListener('click', () => {
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#introSeconds').value) || 8)));

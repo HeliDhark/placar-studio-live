@@ -781,6 +781,19 @@ function migrateState(value) {
     fixed: Boolean(table.fixed),
     live: Boolean(table.live)
   };
+  // Copa (Modelo 3): chave ou confrontos de uma fase (todos ou os escolhidos), tempo ou fixa.
+  const cup = safeObject(value.visual.cupShow) ? value.visual.cupShow : {};
+  const cupSeconds = Math.round(Number(cup.seconds) || 0);
+  value.visual.cupShow = {
+    id: Math.max(0, Math.floor(Number(cup.id) || 0)),
+    action: cup.action === 'show' ? 'show' : 'hide',
+    competitionId: cleanId(cup.competitionId),
+    kind: cup.kind === 'phase' ? 'phase' : 'bracket',
+    phase: ['r64', 'r32', 'r16', 'qf', 'sf', 'final', 'third'].includes(cup.phase) ? cup.phase : '',
+    tieIds: uniqueIds(cup.tieIds, 32),
+    seconds: cupSeconds ? Math.max(1, Math.min(120, cupSeconds)) : 10,
+    fixed: Boolean(cup.fixed)
+  };
   // Classificação ao vivo: jogos da rodada por competição (estado ao vivo, fora do Banco) e aviso automático.
   const rounds = safeObject(value.visual.liveRounds) ? value.visual.liveRounds : {};
   value.visual.liveRounds = Object.fromEntries(Object.entries(rounds).filter(([id, round]) => cleanId(id) && safeObject(round)).slice(0, 30)

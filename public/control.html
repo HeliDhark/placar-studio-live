@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.41">
-  <link rel="stylesheet" href="css/live.css?v=1.0.41">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.41">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.41">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.41">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.42">
+  <link rel="stylesheet" href="css/live.css?v=1.0.42">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.42">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.42">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.42">
 </head>
 <body>
   <div class="app-shell">
@@ -182,6 +182,17 @@
             <span class="eyebrow">MODELO 3</span><h2>Apresentação dos times</h2>
             <p class="hint">Quadro do pré-jogo em tela cheia: escudos, nomes, campeonato, rodada, estádio e cidade (Preparar jogo &gt; Competição). O placar sai e volta no fim.</p>
             <div class="stat-footer"><button id="introShow" class="button success">Mostrar</button><label>Tempo (s)<input id="introSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="introFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="introHide" class="button ghost">Retirar</button></div>
+          </article>
+          <article class="card live-cup-card">
+            <span class="eyebrow">MODELO 3</span><h2>Copa</h2>
+            <p class="hint">Mata-mata das competições do Banco: a chave (quartas até a final) ou os confrontos de uma fase. O placar sai e volta no fim.</p>
+            <div class="table-controls">
+              <label>Competição<select id="cupCompetition"></select></label>
+              <label>Tela<select id="cupKind"><option value="bracket">Chave</option><option value="phase">Confrontos da fase</option></select></label>
+              <label id="cupPhaseField">Fase<select id="cupPhase"></select></label>
+            </div>
+            <div id="cupTiesField" class="cup-ties"><b>Confrontos (nenhum marcado = todos)</b><div id="cupTies" class="cup-tie-list"></div></div>
+            <div class="stat-footer"><button id="cupShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="cupSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="cupFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="cupHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-stats-card">
             <div class="live-board-head"><span class="eyebrow">ESTATÍSTICAS</span></div>
@@ -511,18 +522,18 @@
     </main>
   </div>
   <div id="toast" class="toast"></div>
-  <script src="js/common.js?v=1.0.41"></script>
-  <script src="js/standings.js?v=1.0.41"></script>
-  <script src="js/control-rules.js?v=1.0.41"></script>
-  <script src="js/catalog-apply.js?v=1.0.41"></script>
-  <script src="js/catalog-standings.js?v=1.0.41"></script>
-  <script src="js/knockout.js?v=1.0.41"></script>
-  <script src="js/catalog-knockout.js?v=1.0.41"></script>
-  <script src="js/catalog.js?v=1.0.41"></script>
-  <script src="js/control-core.js?v=1.0.41"></script>
-  <script src="js/live.js?v=1.0.41"></script>
-  <script src="js/prepare.js?v=1.0.41"></script>
-  <script src="js/scenes.js?v=1.0.41"></script>
-  <script src="js/settings.js?v=1.0.41"></script>
+  <script src="js/common.js?v=1.0.42"></script>
+  <script src="js/standings.js?v=1.0.42"></script>
+  <script src="js/control-rules.js?v=1.0.42"></script>
+  <script src="js/catalog-apply.js?v=1.0.42"></script>
+  <script src="js/catalog-standings.js?v=1.0.42"></script>
+  <script src="js/knockout.js?v=1.0.42"></script>
+  <script src="js/catalog-knockout.js?v=1.0.42"></script>
+  <script src="js/catalog.js?v=1.0.42"></script>
+  <script src="js/control-core.js?v=1.0.42"></script>
+  <script src="js/live.js?v=1.0.42"></script>
+  <script src="js/prepare.js?v=1.0.42"></script>
+  <script src="js/scenes.js?v=1.0.42"></script>
+  <script src="js/settings.js?v=1.0.42"></script>
 </body>
 </html>

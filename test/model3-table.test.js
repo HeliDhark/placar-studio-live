@@ -172,3 +172,20 @@ test('ligação: aviso automático mostra a mini sem mexer no pedido do painel',
   link.update(request({ id: 4, action: 'show' }), game, 'tv', { catalog });
   assert.deepEqual(calls, ['start:mini:1:6:false:false'], 'o pedido antigo do painel não volta');
 });
+
+test('completa parada: todas as linhas aparecem no tempo de parada (camadas do pacote acabam em 2048 ms)', () => {
+  const { table, texts } = loadTable();
+  const snap = snapshot('full', [[line(1, 'FLA', 'Flamengo'), line(2, 'PAL', 'Palmeiras')]]);
+  table.drawAt(snap, table.timing(snap).inEnd);
+  for (const text of ['BRASILEIRÃO', 'FLAMENGO', 'PALMEIRAS', '29']) assert.ok(texts.includes(text), `${text}: ${texts.join('|')}`);
+});
+
+test('completa: entrada com o título primeiro e as linhas uma a uma', () => {
+  const { table, texts } = loadTable();
+  const snap = snapshot('full', [[line(1, 'FLA', 'Flamengo'), line(2, 'PAL', 'Palmeiras')]]);
+  table.drawAt(snap, 100);
+  assert.ok(texts.includes('BRASILEIRÃO') && !texts.includes('FLAMENGO'), texts.join('|'));
+  texts.length = 0;
+  table.drawAt(snap, 330);
+  assert.ok(texts.includes('FLAMENGO') && !texts.includes('PALMEIRAS'), texts.join('|'));
+});

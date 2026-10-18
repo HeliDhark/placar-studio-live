@@ -631,9 +631,12 @@
   const model3IntroLink = window.PlacarModel3IntroLink ? window.PlacarModel3IntroLink.create({ onDone: () => renderScoreboard() }) : null;
   const model3TableLink = window.PlacarModel3TableLink ? window.PlacarModel3TableLink.create({ onDone: () => renderScoreboard() }) : null;
   if (window.PlacarModel3Table && $('#model3TableRoot')) window.PlacarModel3Table.mount($('#model3TableRoot'));
-  // Escalação, apresentação dos times ou tabela completa no ar: o placar espera.
+  // Copa (chave ou confrontos da fase): canvas próprio; o placar sai e volta.
+  const model3CupLink = window.PlacarModel3CupLink ? window.PlacarModel3CupLink.create({ onDone: () => renderScoreboard() }) : null;
+  if (window.PlacarModel3Cup && $('#model3CupRoot')) window.PlacarModel3Cup.mount($('#model3CupRoot'));
+  // Escalação, apresentação dos times, tabela completa ou copa no ar: o placar espera.
   const model3LineupBusy = () => Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy())
-    || Boolean(model3TableLink && model3TableLink.busy());
+    || Boolean(model3TableLink && model3TableLink.busy()) || Boolean(model3CupLink && model3CupLink.busy());
   let model3RevealTimer = 0;
   function renderModel3(game, module, shouldShow) {
     const model3 = window.PlacarModel3;
@@ -666,8 +669,10 @@
     // Apresentação dos times (Modelo 3): pedido do painel; a escalação tocando tem a vez.
     if (model3IntroLink) model3IntroLink.update(visual.introShow || {}, game, scoreboardModule.template, { blocked: Boolean(model3LineupLink && model3LineupLink.busy()) });
     // Tabelas (Modelo 3): mini com o placar no ar; completa tira o placar.
-    const tableState = { catalog: state.catalog, liveRounds: visual.liveRounds || {}, blocked: Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy()) };
+    const tableState = { catalog: state.catalog, liveRounds: visual.liveRounds || {}, blocked: Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy()) || Boolean(model3CupLink && model3CupLink.busy()) };
     if (model3TableLink) model3TableLink.update(visual.tableShow || {}, game, scoreboardModule.template, tableState);
+    // Copa (Modelo 3): espera escalação, apresentação e tabela completa.
+    if (model3CupLink) model3CupLink.update(visual.cupShow || {}, game, scoreboardModule.template, { catalog: state.catalog, blocked: Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy()) || Boolean(model3TableLink && model3TableLink.busy()) });
     // Aviso automático: um time do jogo mudou de posição na classificação ao vivo → mini "Times do jogo" ao vivo.
     const auto = visual.tableAuto || {};
     if (model3TableLink && scoreboardModule.template === 'tv' && auto.enabled && window.PlacarStandings) {
@@ -746,7 +751,8 @@
           }
           const held = (model3LineupLink && model3LineupLink.goal(side, previous[side], scoreSnapshot[side]))
             || (model3IntroLink && model3IntroLink.goal(side, previous[side], scoreSnapshot[side]))
-            || (model3TableLink && model3TableLink.goal(side, previous[side], scoreSnapshot[side]));
+            || (model3TableLink && model3TableLink.goal(side, previous[side], scoreSnapshot[side]))
+            || (model3CupLink && model3CupLink.goal(side, previous[side], scoreSnapshot[side]));
           if (!held) model3.playGoal(side, previous[side], scoreSnapshot[side]);
         });
         const goalTest = scoreboardModule.goalTest || {};

@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.41
+PLACAR STUDIO LIVE 1.0.42
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -130,6 +130,13 @@ Mata-mata (copas, em cada competição):
   para os pênaltis (não existe gol fora de casa). Os perdedores das semifinais
   vão para o 3º lugar. Para trocar, escolha outro time no confronto ou use
   "Quem passa". Salve com Salvar competição.
+- Na tela (Modelo 3): no Ao vivo, o cartão Copa mostra a Chave (quartas até
+  a final, igual ao pacote) ou os Confrontos da fase (escolha a fase; marque
+  os jogos que quer mostrar ou deixe todos desmarcados para mostrar todos; até
+  16 por tela, mais que isso vira páginas). Cada time mostra escudo, sigla, o
+  placar do último jogo, o agregado (ida e volta) e os pênaltis. O placar sai
+  quando a copa entra e volta no fim; um gol nesse meio toca na volta. Mostrar
+  deixa no ar pelo Tempo ou, com Fixa, até Retirar.
 
 Em Clubes e seleções, o bloco “Puxar do Flashscore” aceita o link principal ou
 o link da aba Elenco de um time. O programa abre um Microsoft Edge invisível,

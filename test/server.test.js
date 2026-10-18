@@ -670,14 +670,21 @@ test('copas: servidor normaliza o mata-mata da competição', async () => {
   assert.deepEqual(k.ties.sf[1], { id: 'sf_2', homeId: '', awayId: '', leg1: null, leg2: null, penalties: null, winnerId: '' });
 });
 
-test('banco: editor do mata-mata na competição e versão 1.0.41', async () => {
+test('copas: pedido da tela da copa normalizado e versão 1.0.42', async () => {
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { cupShow: { id: 5, action: 'show', competitionId: 'copa', kind: 'xx', phase: 'r16', tieIds: ['r16_1', 'r16_1', 'r16_2'], seconds: 999, fixed: 1 } } }) });
+  assert.deepEqual(saved.visual.cupShow, { id: 5, action: 'show', competitionId: 'copa', kind: 'bracket', phase: 'r16', tieIds: ['r16_1', 'r16_2'], seconds: 120, fixed: true });
+  const html = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const id of ['cupCompetition', 'cupKind', 'cupPhase', 'cupTies', 'cupSeconds', 'cupFixed', 'cupShowButton', 'cupHideButton']) assert.match(html, new RegExp('id="' + id + '"'), id);
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.ok(overlay.includes('js/model3-cup-link.js?v=1.0.42') && overlay.includes('id="model3CupRoot"'));
+  assert.ok(!html.includes('?v=1.0.41') && !overlay.includes('?v=1.0.41'));
+});
+
+test('banco: editor do mata-mata na competição', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogKnockout', 'catalogKnockoutEnabled', 'catalogKnockoutStart', 'catalogKnockoutThird', 'catalogKnockoutLegs', 'catalogKnockoutTabs', 'catalogKnockoutTies']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/knockout.js?v=1.0.41'));
-  assert.ok(html.includes('js/catalog-knockout.js?v=1.0.41'));
-  assert.ok(!html.includes('?v=1.0.40'), 'control.html sem versão antiga');
-  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
-  assert.ok(!overlay.includes('?v=1.0.40'), 'overlay.html sem versão antiga');
+  assert.ok(html.includes('js/knockout.js?v='));
+  assert.ok(html.includes('js/catalog-knockout.js?v='));
 });
 
 test('banco: editor de formato e classificação na competição e IDs nas plataformas', async () => {

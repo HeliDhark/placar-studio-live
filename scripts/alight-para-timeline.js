@@ -162,7 +162,8 @@ const projects = {
   apresentacao: 'Apresentação dos times - Pacote Gráfico Globo 2025.xml',
   soma: 'Soma dos Placares - Pacote Gráfico Globo 2025.xml',
   miniTabela: 'Mini tabela de classificação (de 1 a 10) - Pacote Gráfico Globo 2025.xml',
-  tabela: 'Tabela (Campeonato + PNG) - Pacote Gráfico Globo 2025.xml'
+  tabela: 'Tabela (Campeonato + PNG) - Pacote Gráfico Globo 2025.xml',
+  mataMata: 'Tabela do mata mata (Quartas + PNG) - Pacote Gráfico Globo 2025.xml'
 };
 
 function main(packageDir) {

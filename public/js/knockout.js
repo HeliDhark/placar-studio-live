@@ -88,5 +88,49 @@
     return { phases: phases.map(phase => resolved[phase.key]) };
   }
 
-  window.PlacarKnockout = { PHASES, THIRD, START_PHASES, DEFAULT_LEGS, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout };
+  // Telas (Modelo 3): o que cada bloco de time mostra. Número branco = gols no último jogo do confronto; agregado só
+  // em ida e volta, depois da volta; pênaltis só se houve.
+  const PAGE_SIZE = 16;
+  function slotView(tie, side, legs, catalog) {
+    const teamId = side === 'home' ? tie.homeId : tie.awayId;
+    const team = teamId && ((catalog && catalog.teams) || []).find(item => item.id === teamId);
+    if (!team) return null;
+    const last = legs === 2 && tie.leg2 ? tie.leg2 : tie.leg1;
+    const result = tie.result || tieResult(tie, legs);
+    return {
+      teamId, abbr: team.abbr || team.name || '', crest: team.crest || '', primary: team.primary || '',
+      score: last ? String(last[side]) : '',
+      aggregate: legs === 2 && tie.leg2 && result.aggregate ? String(result.aggregate[side]) : '',
+      penalties: tie.penalties ? String(tie.penalties[side]) : ''
+    };
+  }
+
+  const titleOf = competition => String((competition && competition.name) || '').toLocaleUpperCase('pt-BR');
+  const pairsOf = (phase, catalog) => phase.ties.map(tie => ({ id: tie.id, home: slotView(tie, 'home', phase.legs, catalog), away: slotView(tie, 'away', phase.legs, catalog) }));
+
+  // Chave do pacote: quartas, semis e final; o título da direita é a fase mais adiantada que já tem time.
+  function bracketSnapshot(competition, catalog) {
+    if (!competition || !competition.knockout || !competition.knockout.enabled) return null;
+    const phases = resolveKnockout(competition).phases;
+    const ties = {};
+    ['qf', 'sf', 'final'].forEach(key => { ties[key] = pairsOf(phases.find(phase => phase.key === key), catalog); });
+    const any = key => ties[key].some(pair => pair.home || pair.away);
+    const phaseTitle = any('final') ? 'FINAL' : any('sf') ? 'SEMIFINAL' : 'QUARTAS DE FINAL';
+    return { kind: 'bracket', title: titleOf(competition), phaseTitle, ties };
+  }
+
+  // Lista de confrontos de uma fase (todos ou os escolhidos), em páginas de 16.
+  function phaseSnapshot(competition, catalog, phaseKey, tieIds = []) {
+    if (!competition || !competition.knockout || !competition.knockout.enabled) return null;
+    const phase = resolveKnockout(competition).phases.find(item => item.key === phaseKey);
+    if (!phase) return null;
+    const wanted = (tieIds || []).length ? new Set(tieIds) : null;
+    const pairs = pairsOf(phase, catalog).filter(pair => !wanted || wanted.has(pair.id));
+    if (!pairs.length) return null;
+    const pages = [];
+    for (let index = 0; index < pairs.length; index += PAGE_SIZE) pages.push(pairs.slice(index, index + PAGE_SIZE));
+    return { kind: 'phase', title: titleOf(competition), phaseTitle: phase.title, pages };
+  }
+
+  window.PlacarKnockout = { PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout, slotView, bracketSnapshot, phaseSnapshot };
 })();
