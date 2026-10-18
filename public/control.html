@@ -158,6 +158,20 @@
               </div>
             </details>
           </article>
+          <article class="card live-table-card">
+            <span class="eyebrow">MODELO 3</span><h2>Tabelas</h2>
+            <p class="hint">Classificação das competições do Banco esportivo. A mini entra com o placar no ar; a completa tira o placar e devolve no fim.</p>
+            <div class="table-controls">
+              <label>Competição<select id="tableCompetition"></select></label>
+              <label id="tableGroupField">Grupo<select id="tableGroup"></select></label>
+              <div class="table-kind"><button class="chip is-current" data-table-kind="mini">Mini</button><button class="chip" data-table-kind="full">Completa</button></div>
+              <label>Mostrar<select id="tableMode"><option value="page">Página</option><option value="top">Primeiros</option><option value="match">Times do jogo</option><option value="teams">Escolher times</option><option value="all">Todas em sequência</option></select></label>
+              <label id="tablePageField">Página<input id="tablePage" type="number" min="1" max="10" value="1"></label>
+              <label id="tableTopField">Quantos<input id="tableTop" type="number" min="1" max="20" value="4"></label>
+              <label id="tableTeamsField">Times (Ctrl para vários)<select id="tableTeams" multiple size="5"></select></label>
+            </div>
+            <div class="stat-footer"><button id="tableShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="tableSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="tableFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="tableHide" class="button ghost">Retirar</button></div>
+          </article>
           <article class="card live-intro-card">
             <span class="eyebrow">MODELO 3</span><h2>Apresentação dos times</h2>
             <p class="hint">Quadro do pré-jogo em tela cheia: escudos, nomes, campeonato, rodada, estádio e cidade (Preparar jogo &gt; Competição). O placar sai e volta no fim.</p>

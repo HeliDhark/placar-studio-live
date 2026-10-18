@@ -660,6 +660,14 @@ test('tabelas: pedido da tela normalizado e vaga garantida guardada', async () =
   assert.equal(saved.catalog.competitions[0].standings.main[0].guaranteed, 'G4');
 });
 
+test('tabelas: cartão no Ao vivo e scripts no overlay', async () => {
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const id of ['tableCompetition', 'tableGroup', 'tableMode', 'tablePage', 'tableTop', 'tableTeams', 'tableSeconds', 'tableFixed', 'tableShowButton', 'tableHide']) assert.ok(control.includes('id="' + id + '"'), id);
+  assert.ok(control.includes('data-table-kind="full"'));
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.ok(overlay.includes('js/model3-table-link.js'));
+});
+
 test('leitor seleciona Total e extrai identidade, posições, escudo e técnico', async () => {
   const { firstRead, secondRead: team, totalSelected } = await runTeamPageReader();
   assert.equal(firstRead.ready, false);
