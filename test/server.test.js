@@ -2679,4 +2679,111 @@ test('alimentadores leem o novo layout wcl-* de Formações (com substituídos e
   assert.equal(secondPayload.lineups.home.bench[0].externalId, 'WzQQSSfc');
 });
 
+test('escalação automática do Flashscore casa time, titulares, reservas e técnico com o Banco esportivo', async () => {
+  await jsonPost('/api/patch', {
+    catalog: {
+      teams: [{
+        id: 'leverkusen',
+        name: 'Bayer Leverkusen',
+        abbr: 'LEV',
+        externalIds: { flashscore: '4jcj2zMd' },
+        playerIds: ['p_hrad', 'p_grim', 'p_wirtz', 'p_schick'],
+        coachIds: ['c_alonso']
+      }],
+      players: [
+        {
+          id: 'p_hrad',
+          name: 'Lukas Hradecky',
+          externalId: 'HradId01',
+          number: '1',
+          position: 'GK',
+          photo: 'https://example.com/hrad.png',
+          memberships: [{ teamId: 'leverkusen', number: '1', position: 'GK', photo: 'https://example.com/hrad-lev.png' }]
+        },
+        {
+          id: 'p_grim',
+          name: 'Alejandro Grimaldo',
+          number: '20',
+          position: 'DF',
+          photo: 'https://example.com/grim.png',
+          memberships: [{ teamId: 'leverkusen', number: '20', position: 'DF' }]
+        },
+        {
+          id: 'p_wirtz',
+          name: 'Florian Wirtz',
+          number: '10',
+          position: 'MF',
+          photo: 'https://example.com/wirtz.png',
+          memberships: [{ teamId: 'leverkusen', number: '10', position: 'MF' }]
+        },
+        {
+          id: 'p_schick',
+          name: 'Patrik Schick',
+          externalId: 'WzQQSSfc',
+          number: '14',
+          position: 'FW',
+          photo: 'https://example.com/schick.png',
+          memberships: [{ teamId: 'leverkusen', number: '14', position: 'FW' }]
+        }
+      ],
+      coaches: [{
+        id: 'c_alonso',
+        name: 'Xabi Alonso',
+        photo: 'https://example.com/alonso.png',
+        teamIds: ['leverkusen']
+      }]
+    }
+  });
+
+  const send = await prepareFlashscoreGame('lev001');
+  await send({
+    homeName: 'Leverkusen',
+    awayName: 'Freiburg',
+    homeExternalId: '4jcj2zMd',
+    awayExternalId: 'fiEQZ7C7',
+    period: '1º tempo',
+    clock: '12:30',
+    lineups: {
+      home: {
+        formation: '4-2-3-1',
+        coach: 'Alonso X.',
+        starters: [
+          { number: '1', name: 'Hradecky L.', position: 'GK', externalId: 'HradId01' },
+          { number: '20', name: 'Grimaldo', position: 'DF' },
+          { number: '4', name: 'Tah J.', position: 'DF' },
+          { number: '12', name: 'Tapsoba E.', position: 'DF' },
+          { number: '30', name: 'Frimpong J.', position: 'DF' },
+          { number: '34', name: 'Xhaka G.', position: 'MF' },
+          { number: '8', name: 'Andrich R.', position: 'MF' },
+          { number: '', name: 'Wirtz F.', position: 'MF' },
+          { number: '7', name: 'Hofmann J.', position: 'MF' },
+          { number: '19', name: 'Tella N.', position: 'MF' },
+          { number: '22', name: 'Boniface V.', position: 'FW' }
+        ],
+        bench: [
+          { number: '', name: 'Schick P.', position: '', externalId: 'WzQQSSfc' }
+        ]
+      }
+    }
+  });
+
+  const current = await json('/api/state');
+  const homeLineup = current.lineups.home;
+  assert.equal(homeLineup.catalogTeamId, 'leverkusen');
+  assert.equal(homeLineup.coachId, 'c_alonso');
+  assert.equal(homeLineup.coachPhoto, 'https://example.com/alonso.png');
+  assert.equal(homeLineup.starters[0].catalogPlayerId, 'p_hrad');
+  assert.equal(homeLineup.starters[0].photo, 'https://example.com/hrad-lev.png');
+  assert.equal(homeLineup.starters[1].catalogPlayerId, 'p_grim');
+  assert.equal(homeLineup.starters[1].photo, 'https://example.com/grim.png');
+  assert.equal(homeLineup.starters[7].catalogPlayerId, 'p_wirtz');
+  assert.equal(homeLineup.starters[7].number, '10');
+  assert.equal(homeLineup.starters[7].photo, 'https://example.com/wirtz.png');
+  assert.equal(homeLineup.bench[0].catalogPlayerId, 'p_schick');
+  assert.equal(homeLineup.bench[0].number, '14');
+  assert.equal(homeLineup.bench[0].position, 'FW');
+  assert.equal(homeLineup.bench[0].photo, 'https://example.com/schick.png');
+});
+
+
 

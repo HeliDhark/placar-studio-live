@@ -1416,9 +1416,156 @@ function sameFlashscoreMatch(first, second) {
   return Boolean(left.pathname && left.pathname === right.pathname);
 }
 
-function applyAutomaticLineupTeam(target, source) {
+function normalizeSearchName(value) {
+  return cleanText(value, 120)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function namesCompatible(flashscoreName, catalogName) {
+  const left = normalizeSearchName(flashscoreName);
+  const right = normalizeSearchName(catalogName);
+  if (!left || !right) return false;
+  if (left === right) return true;
+  const leftTokens = left.split(' ').filter(Boolean);
+  const rightTokens = right.split(' ').filter(Boolean);
+  const matchesDirectional = (shortTokens, fullTokens) => {
+    const words = shortTokens.filter(token => token.length >= 2);
+    const initials = shortTokens.filter(token => token.length === 1);
+    if (!words.length) return false;
+    const used = new Set();
+    for (const word of words) {
+      const idx = fullTokens.findIndex((token, index) => !used.has(index) && token === word);
+      if (idx === -1) return false;
+      used.add(idx);
+    }
+    for (const initial of initials) {
+      const idx = fullTokens.findIndex((token, index) => !used.has(index) && token.startsWith(initial));
+      if (idx === -1) return false;
+      used.add(idx);
+    }
+    return true;
+  };
+  return matchesDirectional(leftTokens, rightTokens) || matchesDirectional(rightTokens, leftTokens);
+}
+
+function resolveCatalogTeam(game, side, payload = {}, sourceTeam = {}) {
+  const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
+  const teams = Array.isArray(catalog.teams) ? catalog.teams : [];
+  if (!teams.length) return null;
+  const existingId = cleanId(
+    (game && game.lineups && game.lineups[side] && game.lineups[side].catalogTeamId)
+    || (game && game.teams && game.teams[side] && game.teams[side].catalogTeamId)
+  );
+  if (existingId) {
+    const byId = teams.find(team => team.id === existingId);
+    if (byId) return byId;
+  }
+  const extId = cleanText((safeObject(sourceTeam) && sourceTeam.externalId) || (safeObject(payload) && payload[`${side}ExternalId`]), 100).toLowerCase();
+  if (extId) {
+    const byExt = teams.find(team => (cleanText(team.externalIds && team.externalIds.flashscore, 100) || cleanText(team.externalId, 100)).toLowerCase() === extId);
+    if (byExt) return byExt;
+  }
+  const rawName = normalizeSearchName((safeObject(payload) && payload[`${side}Name`]) || (game && game.teams && game.teams[side] && game.teams[side].name));
+  if (rawName && !['time da casa', 'time visitante'].includes(rawName)) {
+    const exact = teams.find(team => normalizeSearchName(team.name) === rawName);
+    if (exact) return exact;
+    const partial = teams.filter(team => namesCompatible(rawName, team.name));
+    if (partial.length === 1) return partial[0];
+  }
+  return null;
+}
+
+function teamCatalogRoster(catalogTeam, catalog) {
+  if (!catalogTeam || !safeObject(catalog)) return [];
+  const playerIds = new Set(Array.isArray(catalogTeam.playerIds) ? catalogTeam.playerIds : []);
+  return (Array.isArray(catalog.players) ? catalog.players : []).filter(player =>
+    playerIds.has(player.id) || (Array.isArray(player.memberships) && player.memberships.some(link => link.teamId === catalogTeam.id))
+  );
+}
+
+function enrichLineupPlayerWithCatalog(rawPlayer, fallback = {}, catalogTeam = null, catalog = null) {
+  const base = normalizeLineupPlayer(rawPlayer, fallback);
+  const extId = cleanText(safeObject(rawPlayer) && rawPlayer.externalId, 100).toLowerCase();
+  if (!base.name && !base.catalogPlayerId && !extId) return base;
+  const activeCatalog = safeObject(catalog) ? catalog : (safeObject(state && state.catalog) ? state.catalog : defaultCatalog());
+  const allPlayers = Array.isArray(activeCatalog.players) ? activeCatalog.players : [];
+  const roster = teamCatalogRoster(catalogTeam, activeCatalog);
+  const playerNumberForTeam = player => {
+    const membership = catalogTeam && Array.isArray(player.memberships)
+      ? player.memberships.find(link => link.teamId === catalogTeam.id)
+      : null;
+    return cleanText((membership && membership.number) || player.number, 4);
+  };
+  let matched = null;
+  if (base.catalogPlayerId) {
+    matched = roster.find(player => player.id === base.catalogPlayerId)
+      || allPlayers.find(player => player.id === base.catalogPlayerId)
+      || null;
+  }
+  if (!matched && extId) {
+    matched = roster.find(player => cleanText(player.externalId, 100).toLowerCase() === extId)
+      || allPlayers.find(player => cleanText(player.externalId, 100).toLowerCase() === extId)
+      || null;
+  }
+  if (!matched && roster.length) {
+    const nameMatches = base.name ? roster.filter(player => namesCompatible(base.name, player.name)) : [];
+    if (nameMatches.length === 1) matched = nameMatches[0];
+    else if (nameMatches.length > 1 && base.number) {
+      matched = nameMatches.find(player => playerNumberForTeam(player) === base.number) || nameMatches[0];
+    } else if (!nameMatches.length && base.number) {
+      const numMatches = roster.filter(player => playerNumberForTeam(player) === base.number);
+      if (numMatches.length === 1) matched = numMatches[0];
+    }
+  }
+  if (matched) {
+    const membership = catalogTeam && Array.isArray(matched.memberships)
+      ? matched.memberships.find(link => link.teamId === catalogTeam.id)
+      : null;
+    base.catalogPlayerId = matched.id;
+    if (!base.number) base.number = cleanText((membership && membership.number) || matched.number, 4);
+    if (!base.position) base.position = normalizePlayerPosition((membership && membership.position) || matched.position, fallback.position);
+    if (!base.photo) base.photo = cleanImage((membership && membership.photo) || matched.photo);
+  }
+  return base;
+}
+
+function matchCatalogCoach(coachName, coachExternalId, catalogTeam = null, catalog = null) {
+  const activeCatalog = safeObject(catalog) ? catalog : (safeObject(state && state.catalog) ? state.catalog : defaultCatalog());
+  const allCoaches = Array.isArray(activeCatalog.coaches) ? activeCatalog.coaches : [];
+  if (!allCoaches.length) return null;
+  const teamCoaches = catalogTeam
+    ? allCoaches.filter(coach =>
+        (Array.isArray(catalogTeam.coachIds) && catalogTeam.coachIds.includes(coach.id))
+        || (Array.isArray(coach.teamIds) && coach.teamIds.includes(catalogTeam.id))
+      )
+    : [];
+  const extId = cleanText(coachExternalId, 100).toLowerCase();
+  if (extId) {
+    const byExt = teamCoaches.find(coach => cleanText(coach.externalId, 100).toLowerCase() === extId)
+      || allCoaches.find(coach => cleanText(coach.externalId, 100).toLowerCase() === extId);
+    if (byExt) return byExt;
+  }
+  if (coachName) {
+    const byTeamName = teamCoaches.find(coach => namesCompatible(coachName, coach.name));
+    if (byTeamName) return byTeamName;
+    const byGlobalName = allCoaches.filter(coach => namesCompatible(coachName, coach.name));
+    if (byGlobalName.length === 1) return byGlobalName[0];
+  }
+  return null;
+}
+
+function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = null) {
   if (!safeObject(target) || !safeObject(source)) return false;
   let changed = false;
+  if (catalogTeam && target.catalogTeamId !== catalogTeam.id) {
+    target.catalogTeamId = catalogTeam.id;
+    changed = true;
+  }
   const formation = cleanText(source.formation, 20);
   const coach = cleanText(source.coach, 100);
   if (formation) {
@@ -1427,19 +1574,26 @@ function applyAutomaticLineupTeam(target, source) {
   }
   if (coach) {
     target.coach = coach;
+    const matchedCoach = matchCatalogCoach(coach, source.coachExternalId, catalogTeam, catalog);
+    if (matchedCoach) {
+      target.coachId = matchedCoach.id;
+      if (matchedCoach.photo) target.coachPhoto = cleanImage(matchedCoach.photo);
+    }
     changed = true;
   }
-  const starters = Array.isArray(source.starters)
-    ? source.starters.slice(0, 11).map((player, index) => normalizeLineupPlayer(player, defaultLineupStarters()[index])).filter(player => player.name)
-    : [];
+  const defaults = defaultLineupStarters();
+  const rawStarters = Array.isArray(source.starters) ? source.starters.slice(0, 11) : [];
+  const starters = rawStarters
+    .map((player, index) => enrichLineupPlayerWithCatalog(player, defaults[index], catalogTeam, catalog))
+    .filter(player => player.name);
   if (starters.length >= 7) {
-    const defaults = defaultLineupStarters();
-    target.starters = defaults.map((fallback, index) => normalizeLineupPlayer(starters[index], fallback));
+    target.starters = defaults.map((fallback, index) => starters[index] ? normalizeLineupPlayer(starters[index], fallback) : normalizeLineupPlayer({}, fallback));
     changed = true;
   }
-  const bench = Array.isArray(source.bench)
-    ? source.bench.slice(0, 24).map(player => normalizeLineupPlayer(player)).filter(player => player.name)
-    : [];
+  const rawBench = Array.isArray(source.bench) ? source.bench.slice(0, 24) : [];
+  const bench = rawBench
+    .map(player => enrichLineupPlayerWithCatalog(player, {}, catalogTeam, catalog))
+    .filter(player => player.name);
   if (bench.length) {
     target.bench = bench;
     changed = true;
@@ -1447,11 +1601,14 @@ function applyAutomaticLineupTeam(target, source) {
   return changed;
 }
 
-function applyAutomaticLineups(game, source) {
+function applyAutomaticLineups(game, source, payload = {}) {
   if (!game || !safeObject(source) || !game.lineups) return false;
+  const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
   const fromFlashscore = side => game.lineups[side] && game.lineups[side].source === 'flashscore';
-  const homeChanged = fromFlashscore('home') && applyAutomaticLineupTeam(game.lineups.home, source.home);
-  const awayChanged = fromFlashscore('away') && applyAutomaticLineupTeam(game.lineups.away, source.away);
+  const homeCatalogTeam = fromFlashscore('home') ? resolveCatalogTeam(game, 'home', payload, source.home) : null;
+  const awayCatalogTeam = fromFlashscore('away') ? resolveCatalogTeam(game, 'away', payload, source.away) : null;
+  const homeChanged = fromFlashscore('home') && applyAutomaticLineupTeam(game.lineups.home, source.home, homeCatalogTeam, catalog);
+  const awayChanged = fromFlashscore('away') && applyAutomaticLineupTeam(game.lineups.away, source.away, awayCatalogTeam, catalog);
   if (!homeChanged && !awayChanged) return false;
   game.lineups.lastUpdate = Date.now();
   const homeCount = game.lineups.home.starters.filter(player => player.name).length;
@@ -1646,7 +1803,7 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
       else if (!timedPeriod) match.additionalTime = 0;
     }
   }
-  applyAutomaticLineups(game, payload.lineups);
+  applyAutomaticLineups(game, payload.lineups, payload);
   return { accepted: true, applied: true, gameId: game.id };
 }
 
