@@ -2449,7 +2449,10 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/flashscore') {
       const payload = JSON.parse(await readBody(req, 1024 * 1024) || '{}');
-      const source = payload.sourceType === 'windows' ? feederSource('windows', 'windows') : feederSource('browser', 'local');
+      const source = feederSource(
+        payload.sourceType || 'browser',
+        payload.sourceId || payload.feederDeviceId || (payload.sourceType === 'windows' ? 'windows' : 'local')
+      );
       const result = applyFlashscore(payload, payload.targetGameId || payload.gameId, source);
       if (result.accepted) commit();
       return sendJson(res, 200, { ok: true, ...result, revision: state.revision });
