@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.40">
-  <link rel="stylesheet" href="css/live.css?v=1.0.40">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.40">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.40">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.40">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.41">
+  <link rel="stylesheet" href="css/live.css?v=1.0.41">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.41">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.41">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.41">
 </head>
 <body>
   <div class="app-shell">
@@ -337,6 +337,16 @@
               <label style="display:none">Grupo<select id="catalogStandingsGroup"></select></label>
               <div id="catalogStandings" class="standings-table"></div>
             </details>
+            <div id="catalogKnockout"><details class="catalog-standings" open><summary>Mata-mata</summary>
+              <label class="switch"><input id="catalogKnockoutEnabled" type="checkbox"><span></span>Esta competição tem mata-mata</label>
+              <div id="catalogKnockoutBody">
+                <div class="standings-line"><label>Fase de início<select id="catalogKnockoutStart"><option value="r64">32 avos de final</option><option value="r32">16 avos de final</option><option value="r16">Oitavas de final</option><option value="qf">Quartas de final</option></select></label><label class="switch"><input id="catalogKnockoutThird" type="checkbox"><span></span>Disputa de 3º lugar</label></div>
+                <div class="standings-block"><b>Ida e volta ou jogo único</b><div id="catalogKnockoutLegs" class="standings-line"></div></div>
+                <p class="hint">Escolha os times da fase de início. Nas fases seguintes, quem passa entra sozinho (agregado, depois pênaltis); dá para trocar à mão.</p>
+                <div id="catalogKnockoutTabs" class="standings-line knockout-tabs"></div>
+                <div id="catalogKnockoutTies" class="knockout-table"></div>
+              </div>
+            </details></div>
             <div class="button-row"><button class="button primary" data-catalog-save="competitions">Salvar competição</button><button class="button danger ghost" data-catalog-delete="competitions">Excluir</button></div>
           </article>
         </div>
@@ -501,16 +511,18 @@
     </main>
   </div>
   <div id="toast" class="toast"></div>
-  <script src="js/common.js?v=1.0.40"></script>
-  <script src="js/standings.js?v=1.0.40"></script>
-  <script src="js/control-rules.js?v=1.0.40"></script>
-  <script src="js/catalog-apply.js?v=1.0.40"></script>
-  <script src="js/catalog-standings.js?v=1.0.40"></script>
-  <script src="js/catalog.js?v=1.0.40"></script>
-  <script src="js/control-core.js?v=1.0.40"></script>
-  <script src="js/live.js?v=1.0.40"></script>
-  <script src="js/prepare.js?v=1.0.40"></script>
-  <script src="js/scenes.js?v=1.0.40"></script>
-  <script src="js/settings.js?v=1.0.40"></script>
+  <script src="js/common.js?v=1.0.41"></script>
+  <script src="js/standings.js?v=1.0.41"></script>
+  <script src="js/control-rules.js?v=1.0.41"></script>
+  <script src="js/catalog-apply.js?v=1.0.41"></script>
+  <script src="js/catalog-standings.js?v=1.0.41"></script>
+  <script src="js/knockout.js?v=1.0.41"></script>
+  <script src="js/catalog-knockout.js?v=1.0.41"></script>
+  <script src="js/catalog.js?v=1.0.41"></script>
+  <script src="js/control-core.js?v=1.0.41"></script>
+  <script src="js/live.js?v=1.0.41"></script>
+  <script src="js/prepare.js?v=1.0.41"></script>
+  <script src="js/scenes.js?v=1.0.41"></script>
+  <script src="js/settings.js?v=1.0.41"></script>
 </body>
 </html>

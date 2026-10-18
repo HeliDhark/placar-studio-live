@@ -255,6 +255,36 @@ function normalizeManualOrder(source, keys) {
   keys.forEach(key => { if (Array.isArray(value[key])) order[key] = uniqueIds(value[key], 64); });
   return order;
 }
+// Mata-mata da copa: fases da fase de início até a final (3º lugar opcional, antes da final) e confrontos.
+const KNOCKOUT_PHASES = [['r64', 32], ['r32', 16], ['r16', 8], ['qf', 4], ['sf', 2], ['final', 1]];
+const KNOCKOUT_START = ['r64', 'r32', 'r16', 'qf'];
+const KNOCKOUT_LEGS = { r64: 1, r32: 1, r16: 2, qf: 2, sf: 2, final: 1, third: 1 };
+function normalizeKnockout(source) {
+  const value = safeObject(source) ? source : {};
+  const legs = safeObject(value.legs) ? value.legs : {};
+  const startPhase = KNOCKOUT_START.includes(value.startPhase) ? value.startPhase : 'r16';
+  const thirdPlace = Boolean(value.thirdPlace);
+  const knockout = {
+    enabled: Boolean(value.enabled), startPhase,
+    legs: Object.fromEntries(Object.entries(KNOCKOUT_LEGS).map(([key, fallback]) => [key, [1, 2].includes(Number(legs[key])) ? Number(legs[key]) : fallback])),
+    thirdPlace, ties: {}
+  };
+  if (!knockout.enabled) return knockout;
+  const phases = KNOCKOUT_PHASES.slice(KNOCKOUT_PHASES.findIndex(([key]) => key === startPhase));
+  if (thirdPlace) phases.splice(phases.length - 1, 0, ['third', 1]);
+  const ties = safeObject(value.ties) ? value.ties : {};
+  const goals = raw => Math.max(0, Math.min(99, Math.floor(Number(raw))));
+  const score = raw => (safeObject(raw) && Number.isFinite(Number(raw.home)) && Number.isFinite(Number(raw.away)) && raw.home !== '' && raw.away !== '' && raw.home !== null && raw.away !== null
+    ? { home: goals(raw.home), away: goals(raw.away) } : null);
+  phases.forEach(([key, count]) => {
+    const list = Array.isArray(ties[key]) ? ties[key] : [];
+    knockout.ties[key] = Array.from({ length: count }, (_, index) => {
+      const tie = safeObject(list[index]) ? list[index] : {};
+      return { id: `${key}_${index + 1}`, homeId: cleanId(tie.homeId), awayId: cleanId(tie.awayId), leg1: score(tie.leg1), leg2: score(tie.leg2), penalties: score(tie.penalties), winnerId: cleanId(tie.winnerId) };
+    });
+  });
+  return knockout;
+}
 function normalizeRound(source) {
   const value = safeObject(source) ? source : {};
   return {
@@ -300,7 +330,7 @@ function normalizeCatalog(source) {
     ...(() => {
       const format = normalizeStandingsFormat(item.format);
       const keys = ['main', ...format.groups.map(group => group.id)];
-      return { format, standings: normalizeStandingsTables(item.standings, keys), manualOrder: normalizeManualOrder(item.manualOrder, keys), round: normalizeRound(item.round) };
+      return { format, standings: normalizeStandingsTables(item.standings, keys), manualOrder: normalizeManualOrder(item.manualOrder, keys), round: normalizeRound(item.round), knockout: normalizeKnockout(item.knockout) };
     })(),
     externalIds: normalizeExternalIds(item.externalIds)
   }));
@@ -383,6 +413,7 @@ function normalizeCatalog(source) {
     Object.keys(item.standings).forEach(key => { item.standings[key] = item.standings[key].filter(row => teamIds.has(row.teamId)); });
     Object.keys(item.manualOrder).forEach(key => { item.manualOrder[key] = item.manualOrder[key].filter(id => teamIds.has(id)); });
     item.round.games = item.round.games.filter(game => teamIds.has(game.homeId) && teamIds.has(game.awayId));
+    Object.values(item.knockout.ties).forEach(list => list.forEach(tie => ['homeId', 'awayId', 'winnerId'].forEach(key => { if (!teamIds.has(tie[key])) tie[key] = ''; })));
   });
   return catalog;
 }

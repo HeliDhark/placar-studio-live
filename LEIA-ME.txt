@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.40
+PLACAR STUDIO LIVE 1.0.41
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -116,6 +116,20 @@ Tabela de classificação (em cada competição):
   time do jogo mudar de posição" põe a mini com os times do jogo no ar sozinha
   depois de um gol que mude a posição. "Fechar rodada" passa os jogos
   encerrados para a tabela oficial do Banco e limpa a lista.
+
+Mata-mata (copas, em cada competição):
+- Ligue "Esta competição tem mata-mata" e escolha a fase de início (32 avos,
+  16 avos, oitavas ou quartas), se tem disputa de 3º lugar e, em cada fase, Ida
+  e volta ou Jogo único (a final costuma ser jogo único).
+- Em cada fase (botões com o nome da fase), cada confronto tem mandante e
+  visitante, o placar da ida, o da volta (com ida e volta) e os pênaltis.
+  Campo vazio = jogo ainda não disputado. Na volta os times trocam de mando,
+  mas os gols são digitados na mesma ordem (mandante da ida à esquerda).
+- Na fase de início você escolhe os times (também depois da fase de grupos).
+  Nas fases seguintes, quem passa entra sozinho: maior agregado; empate vai
+  para os pênaltis (não existe gol fora de casa). Os perdedores das semifinais
+  vão para o 3º lugar. Para trocar, escolha outro time no confronto ou use
+  "Quem passa". Salve com Salvar competição.
 
 Em Clubes e seleções, o bloco “Puxar do Flashscore” aceita o link principal ou
 o link da aba Elenco de um time. O programa abre um Microsoft Edge invisível,
