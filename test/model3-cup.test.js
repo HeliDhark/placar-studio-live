@@ -90,3 +90,32 @@ test('ciclo: entra, para, esmaece e chama onDone; Fixa fica parada', async () =>
   cup.stop(false);
   assert.equal(cup.active(), false);
 });
+
+function loadCupLink() {
+  const calls = [];
+  const win = { PlacarModel3: { hide: done => { calls.push('hide'); done(); }, suspend: value => calls.push('suspend:' + value), playGoal: side => calls.push('goal:' + side) } };
+  const { cup } = loadCup(['public/js/knockout.js', 'public/js/model3-cup-link.js'], win);
+  cup.start = (snapshot, options, onDone) => { calls.push(`start:${snapshot.kind}:${Boolean(options.instant)}`); win.cupDone = onDone; };
+  cup.stop = () => calls.push('stop');
+  const catalog = { teams: [], competitions: [{ id: 'copa', name: 'Copa', knockout: { enabled: true, startPhase: 'qf', legs: {}, thirdPlace: false, ties: {} } }] };
+  return { link: win.PlacarModel3CupLink.create({}), calls, catalog, game: { id: 'g1' }, win };
+}
+
+test('ligação: primeira leitura só anota; Fixa volta parada; bloqueio e gol guardado', () => {
+  const { link, calls, catalog, game, win } = loadCupLink();
+  const req = extra => ({ id: 7, action: 'show', competitionId: 'copa', kind: 'bracket', phase: '', tieIds: [], seconds: 8, fixed: false, ...extra });
+  link.update(req(), game, 'tv', { catalog });
+  assert.deepEqual(plain(calls), [], 'primeira leitura');
+  link.update(req({ id: 8 }), game, 'tv', { catalog, blocked: true });
+  assert.deepEqual(plain(calls), [], 'bloqueada');
+  link.update(req({ id: 9 }), game, 'tv', { catalog });
+  assert.deepEqual(plain(calls), ['hide', 'suspend:true', 'start:bracket:false']);
+  assert.equal(link.busy(), true);
+  assert.equal(link.goal('home', 0, 1), true, 'gol guardado com a copa no ar');
+  win.cupDone();
+  assert.deepEqual(plain(calls).slice(3), ['suspend:false', 'goal:home'], 'placar volta e o gol toca');
+  assert.equal(link.busy(), false);
+  const fresh = loadCupLink();
+  fresh.link.update(req({ id: 3, fixed: true }), fresh.game, 'tv', { catalog: fresh.catalog });
+  assert.deepEqual(plain(fresh.calls), ['suspend:true', 'start:bracket:true'], 'Fixa volta parada, sem tocar a saída do placar');
+});
