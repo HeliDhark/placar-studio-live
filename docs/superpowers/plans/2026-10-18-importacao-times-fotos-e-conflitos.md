@@ -151,4 +151,46 @@ Quando ambas as equipes tinham substituições na mesma rodada de leitura:
 - `.\runtime\node.exe --test test/catalog-apply.test.js`: 13 testes aprovados (100%).
 - `.\runtime\node.exe --test`: 336 testes unitários no suite geral aprovados (336 pass, 0 fail).
 
+---
+
+## 7. Correção de Substituições Retroativas e Ajuste de Minuto (Málaga x Real Sociedad)
+
+### 7.1. Problema Relatado
+Ao conectar o link de um jogo em andamento nos acréscimos (Málaga 2-5 Real Sociedad):
+1. O placar disparou animações sucessivas de substituições do Málaga.
+2. Em seguida, exibiu apenas uma animação para a Real Sociedad e apenas o nome do jogador que entrou.
+
+### 7.2. Diagnóstico de Causa Raiz
+1. **Corrida de Leituras na Conexão Inicial:**
+   - O alimentador abre o link no resumo (onde escalações completas ainda não estão em cache).
+   - A 1ª leitura marca `config.lastPage` e consome `isFirstReading = true`.
+   - O alimentador clica na aba `Formações` e retorna para `Resumo`.
+   - Na 2ª/3ª leitura, as escalações chegam junto com todas as 10 substituições ocorridas nos 90 minutos anteriores.
+   - Como `isFirstReading` já era `false`, o servidor tratava todas as substituições passadas como *novas substituições ao vivo*, enfileirando mais de 75 segundos de animações em tela.
+2. **Interferência de Gol com Autor Antigo:**
+   - O 5º gol da Real Sociedad foi marcado por Guedes G. aos 73'.
+   - O mesmo Guedes G. havia entrado como substituto aos 61'.
+   - Na leitura inicial do placar, uma corrida de leitura de gols acionou `scorerShow` (`withGoal: false`) com a faixa de autor: "11 GUEDES G.".
+   - Por ter apenas um nome e coincidir com o jogador que entrou como reserva, essa faixa de autor foi interpretada como uma substituição incompleta.
+3. **Mudança de Minuto de Incidentes no Flashscore:**
+   - O Flashscore por vezes corrige o minuto de um incidente (ex: de 69' para 68' no caso Muñoz/Larrubia).
+   - Como a chave incluía o minuto, a correção gerava uma nova chave, reativando a checagem.
+
+### 7.3. Solução Implementada
+1. **Sincronização Inicial Silenciosa (`initialSubsSynced` e `initialGoalsSynced`):**
+   - Ao conectar um jogo novo ou em andamento, as substituições e gols pré-existentes são assimilados silenciosamente:
+     - `game.lineups.starters`, `bench`, `subbedOff` e `subLog` são atualizados.
+     - As chaves são salvas em `seenSubKeys` e `seenGoalKeys`.
+     - Nenhum evento visual (`subShow` ou `scorerShow`) é gerado durante essa reconciliação inicial.
+   - Uma vez concluída a sincronização dos titulares (`initialSubsSynced = true`), qualquer substituição que ocorrer em tempo real durante a transmissão disparará normalmente seu GC visual.
+2. **Prevenção de Re-Disparo por Ajuste de Minuto (`isSubAlreadyApplied`):**
+   - Antes de processar uma substituição com chave nova, o sistema verifica se o jogador que sai (`outExternalId` ou nome compatível) já consta em `lineup.subbedOff` ou `lineup.subLog`.
+   - Como no futebol um atleta substituído não pode retornar ao campo para ser substituído de novo, qualquer repetição é identificada como ajuste de minuto e ignorada visualmente.
+3. **Fallbacks Defensivos de Nome e Número:**
+   - Em `showPairs`, caso o atleta no slot inicial não tenha nome populado, utiliza-se diretamente `sub.outName` e `sub.inName`, garantindo que ambos os nomes estejam sempre presentes no GC.
+4. **Testes Unitários:**
+   - Novo teste `substituições retroativas e correção de minutos: suprime animações na conexão inicial e ignora mudança de minuto do Flashscore` adicionado a `test/server.test.js`.
+   - 341 testes unitários aprovados no suite geral (341 pass, 0 fail).
+
+
 

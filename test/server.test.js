@@ -3227,6 +3227,125 @@ test('substituições automáticas simultâneas de mandante e visitante: emite s
   assert.ok(current.lineups.away.starters.some(p => p.name.includes('Scamacca')), 'Scamacca deve entrar na Atalanta');
 });
 
+test('substituições retroativas e correção de minutos: suprime animações na conexão inicial e ignora mudança de minuto do Flashscore', async () => {
+  const send = await prepareFlashscoreGame('retroactive_subs_01');
+  const initialLineups = {
+    home: {
+      formation: '4-3-3',
+      starters: [
+        { number: '1', name: 'Alisson', position: 'GK' },
+        { number: '66', name: 'Alexander-Arnold T.', position: 'DF' },
+        { number: '5', name: 'Konate I.', position: 'DF' },
+        { number: '4', name: 'Van Dijk V.', position: 'DF' },
+        { number: '26', name: 'Robertson A.', position: 'DF' },
+        { number: '38', name: 'Gravenberch R.', position: 'MF' },
+        { number: '10', name: 'Mac Allister A.', position: 'MF' },
+        { number: '8', name: 'Szoboszlai D.', position: 'MF' },
+        { number: '11', name: 'Salah M.', position: 'FW' },
+        { number: '9', name: 'Nunez D.', position: 'FW' },
+        { number: '7', name: 'Diaz L.', position: 'FW' }
+      ],
+      bench: [
+        { number: '18', name: 'Gakpo C.', position: 'FW' },
+        { number: '17', name: 'Jones C.', position: 'MF' },
+        { number: '20', name: 'Jota D.', position: 'FW' }
+      ]
+    },
+    away: {
+      formation: '4-2-3-1',
+      starters: Array.from({ length: 11 }, (_, i) => ({ number: String(i + 1), name: `Visitante ${i + 1}`, position: 'MF' })),
+      bench: []
+    }
+  };
+
+  const initialState = await json('/api/state');
+  const initialSubShowId = initialState.visual.subShow ? initialState.visual.subShow.id : 0;
+  const initialScorerShowId = initialState.visual.scorerShow ? initialState.visual.scorerShow.id : 0;
+
+  // 1ª leitura conectando no jogo já em andamento aos 70' (placar 2x0 com 2 substituições já realizadas)
+  await send({
+    homeName: 'Liverpool',
+    awayName: 'Chelsea',
+    scoreHome: 2,
+    scoreAway: 0,
+    period: '2º tempo',
+    clock: '70:00',
+    lineups: initialLineups,
+    goals: [
+      { key: "home|12'|1 - 0", side: 'home', minute: "12'", playerName: 'Salah M.', scoreText: '1 - 0' },
+      { key: "home|55'|2 - 0", side: 'home', minute: "55'", playerName: 'Nunez D.', scoreText: '2 - 0' }
+    ],
+    substitutions: [
+      { key: "home|60'|diaz|gakpo", side: 'home', minute: "60'", outName: 'Diaz L.', inName: 'Gakpo C.' },
+      { key: "home|65'|mac_allister|jones", side: 'home', minute: "65'", outName: 'Mac Allister A.', inName: 'Jones C.' }
+    ]
+  });
+
+  let state = await json('/api/state');
+  assert.ok(state.lineups.home.starters.some(p => p.name.includes('Gakpo')), 'Gakpo deve estar entre os titulares');
+  assert.ok(state.lineups.home.starters.some(p => p.name.includes('Jones')), 'Jones deve estar entre os titulares');
+  assert.ok(!state.lineups.home.starters.some(p => p.name.includes('Diaz')), 'Diaz não deve mais ser titular');
+  assert.ok(!state.lineups.home.starters.some(p => p.name.includes('Mac Allister')), 'Mac Allister não deve mais ser titular');
+  assert.equal(state.lineups.home.subbedOff.length, 2);
+
+  // SUPRESSÃO VISUAL: Não deve ter emitido subShow nem scorerShow para eventos retroativos!
+  assert.equal(state.visual.subShow ? state.visual.subShow.id : 0, initialSubShowId, 'NÃO deve disparar subShow para substituições retroativas');
+  assert.equal(state.visual.scorerShow ? state.visual.scorerShow.id : 0, initialScorerShowId, 'NÃO deve disparar scorerShow para gols retroativos');
+
+  // 2ª leitura: Substituição AO VIVO aos 78' (Jota D. entra no lugar de Nunez D.)
+  await send({
+    homeName: 'Liverpool',
+    awayName: 'Chelsea',
+    scoreHome: 2,
+    scoreAway: 0,
+    period: '2º tempo',
+    clock: '78:30',
+    lineups: initialLineups,
+    goals: [
+      { key: "home|12'|1 - 0", side: 'home', minute: "12'", playerName: 'Salah M.', scoreText: '1 - 0' },
+      { key: "home|55'|2 - 0", side: 'home', minute: "55'", playerName: 'Nunez D.', scoreText: '2 - 0' }
+    ],
+    substitutions: [
+      { key: "home|60'|diaz|gakpo", side: 'home', minute: "60'", outName: 'Diaz L.', inName: 'Gakpo C.' },
+      { key: "home|65'|mac_allister|jones", side: 'home', minute: "65'", outName: 'Mac Allister A.', inName: 'Jones C.' },
+      { key: "home|78'|nunez|jota", side: 'home', minute: "78'", outName: 'Nunez D.', inName: 'Jota D.' }
+    ]
+  });
+
+  state = await json('/api/state');
+  assert.ok(state.lineups.home.starters.some(p => p.name.includes('Jota')), 'Jota deve entrar nos titulares');
+  assert.ok(state.visual.subShow.id > initialSubShowId, 'DEVE disparar subShow para substituição ao vivo');
+  assert.equal(state.visual.subShow.side, 'home');
+  assert.equal(state.visual.subShow.pairs.length, 1);
+  assert.equal(state.visual.subShow.pairs[0].outName, 'Nunez D.');
+  assert.equal(state.visual.subShow.pairs[0].inName, 'Jota D.');
+  const liveSubShowId = state.visual.subShow.id;
+
+  // 3ª leitura: Flashscore corrige o minuto da substituição do Jota para 77'
+  await send({
+    homeName: 'Liverpool',
+    awayName: 'Chelsea',
+    scoreHome: 2,
+    scoreAway: 0,
+    period: '2º tempo',
+    clock: '79:10',
+    lineups: initialLineups,
+    goals: [
+      { key: "home|12'|1 - 0", side: 'home', minute: "12'", playerName: 'Salah M.', scoreText: '1 - 0' },
+      { key: "home|55'|2 - 0", side: 'home', minute: "55'", playerName: 'Nunez D.', scoreText: '2 - 0' }
+    ],
+    substitutions: [
+      { key: "home|60'|diaz|gakpo", side: 'home', minute: "60'", outName: 'Diaz L.', inName: 'Gakpo C.' },
+      { key: "home|65'|mac_allister|jones", side: 'home', minute: "65'", outName: 'Mac Allister A.', inName: 'Jones C.' },
+      { key: "home|77'|nunez|jota", side: 'home', minute: "77'", outName: 'Nunez D.', inName: 'Jota D.' }
+    ]
+  });
+
+  state = await json('/api/state');
+  assert.equal(state.lineups.home.subbedOff.length, 3, 'não deve duplicar jogador substituído');
+  assert.equal(state.visual.subShow.id, liveSubShowId, 'correção de minuto NÃO deve re-disparar subShow');
+});
+
 
 
 

@@ -425,7 +425,7 @@ function defaultFlashscore() {
     enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
     urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
     penaltyShootoutDetected: false, penaltyScoreHome: 0, penaltyScoreAway: 0,
-    seenGoalKeys: [], seenSubKeys: [], lastScorer: null,
+    seenGoalKeys: [], seenSubKeys: [], initialSubsSynced: false, initialGoalsSynced: false, lastScorer: null,
     sync: {
       teams: true, abbreviations: false, crests: true, competition: false, score: true, redCards: true, clock: true, period: true,
       additionalTime: true, homeTeam: true, awayTeam: true, scorerAuto: true, subAuto: true
@@ -619,6 +619,8 @@ function migrateSourceFields(game, original) {
   game.flashscore.seenSubKeys = Array.isArray(game.flashscore.seenSubKeys)
     ? game.flashscore.seenSubKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
     : [];
+  game.flashscore.initialSubsSynced = Boolean(game.flashscore.initialSubsSynced);
+  game.flashscore.initialGoalsSynced = Boolean(game.flashscore.initialGoalsSynced);
   const rawScorer = safeObject(game.flashscore.lastScorer) ? game.flashscore.lastScorer : null;
   game.flashscore.lastScorer = rawScorer && rawScorer.name ? {
     side: rawScorer.side === 'away' ? 'away' : 'home',
@@ -1731,7 +1733,7 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
     }
   }
 
-  if (isFirstReading || !hasGoalsArray) {
+  if (isFirstReading || !config.initialGoalsSynced || !hasGoalsArray) {
     rawGoals.forEach(rememberGoal);
     const latest = rawGoals[rawGoals.length - 1];
     if (latest && cleanText(latest.playerName, 80) && (latest.side === 'home' || latest.side === 'away')) {
@@ -1744,6 +1746,7 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
       if (home !== null) match.scoreHome = Math.max(0, Math.floor(home));
       if (away !== null) match.scoreAway = Math.max(0, Math.floor(away));
     }
+    if (hasGoalsArray) config.initialGoalsSynced = true;
     return;
   }
 
@@ -1833,6 +1836,36 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
   }
 }
 
+function isSubAlreadyApplied(lineup, sub) {
+  if (!lineup || !sub) return false;
+  const outName = cleanText(sub.outName, 80);
+  const outExtId = cleanText(sub.outExternalId, 100);
+  const inName = cleanText(sub.inName, 80);
+  const inExtId = cleanText(sub.inExternalId, 100);
+
+  const playerMatches = (candidate, extId, name) => {
+    if (!candidate) return false;
+    if (extId && candidate.externalId && candidate.externalId === extId) return true;
+    if (name && candidate.name && namesCompatible(name, candidate.name)) return true;
+    return false;
+  };
+
+  const subbedOff = Array.isArray(lineup.subbedOff) ? lineup.subbedOff : [];
+  if (subbedOff.some(p => playerMatches(p, outExtId, outName))) return true;
+
+  const subLog = Array.isArray(lineup.subLog) ? lineup.subLog : [];
+  for (const entry of subLog) {
+    if (Array.isArray(entry.pairs)) {
+      for (const pair of entry.pairs) {
+        if (playerMatches(pair.out, outExtId, outName) || playerMatches(pair.in, inExtId, inName)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 function applyAutomaticSubstitutions(game, payload, isFirstReading) {
   if (!game || !game.lineups || !Array.isArray(payload.substitutions)) return false;
   const config = game.flashscore || {};
@@ -1844,11 +1877,23 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
     const key = cleanText(sub.key, 160);
     return key && !seenSet.has(key) && (sub.side === 'home' || sub.side === 'away') && cleanText(sub.outName, 80) && cleanText(sub.inName, 80);
   });
-  if (!newSubs.length) return false;
+
+  const hasLineupStarters = side => Boolean(
+    game.lineups[side] && Array.isArray(game.lineups[side].starters) && game.lineups[side].starters.some(p => p && p.name)
+  );
+  const anyStartersLoaded = hasLineupStarters('home') || hasLineupStarters('away');
+
+  if (!newSubs.length) {
+    if (!config.initialSubsSynced && anyStartersLoaded) {
+      config.initialSubsSynced = true;
+    }
+    return false;
+  }
 
   const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
   let anyChanged = false;
   const pendingSubEvents = [];
+  const isInitialSync = isFirstReading || !config.initialSubsSynced;
 
   for (const side of ['home', 'away']) {
     const sideSubs = newSubs.filter(sub => sub.side === side).slice(0, 5);
@@ -1871,6 +1916,8 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
     const showPairs = [];
 
     for (const sub of sideSubs) {
+      if (isSubAlreadyApplied(lineup, sub)) continue;
+
       const outResolved = enrichLineupPlayerWithCatalog({ name: sub.outName, externalId: sub.outExternalId }, {}, catalogTeam, catalog);
       const slot = lineup.starters.findIndex((starter, index) => {
         if (usedSlots.has(index) || !starter || !starter.name) return false;
@@ -1903,10 +1950,10 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
       lineup.subbedOff.push(outPlayer);
       logPairs.push({ slot, benchIndex, out: outPlayer, in: inPlayer });
       showPairs.push({
-        outNumber: outPlayer.number,
-        outName: outPlayer.name,
-        inNumber: inPlayer.number,
-        inName: inPlayer.name
+        outNumber: outPlayer.number || sub.outNumber || '',
+        outName: outPlayer.name || sub.outName || '',
+        inNumber: inPlayer.number || sub.inNumber || '',
+        inName: inPlayer.name || sub.inName || ''
       });
     }
 
@@ -1917,10 +1964,14 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
       if (!Array.isArray(lineup.subLog)) lineup.subLog = [];
       lineup.subLog = [...lineup.subLog, { pairs: logPairs }].slice(-10);
       anyChanged = true;
-      if (!isFirstReading && sync.subAuto !== false && showPairs.length) {
+      if (!isInitialSync && sync.subAuto !== false && showPairs.length) {
         pendingSubEvents.push({ side, pairs: showPairs });
       }
     }
+  }
+
+  if (anyStartersLoaded) {
+    config.initialSubsSynced = true;
   }
 
   if (pendingSubEvents.length) {
@@ -1963,6 +2014,8 @@ function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada')
   game.flashscore.penaltyScoreAway = 0;
   game.flashscore.seenGoalKeys = [];
   game.flashscore.seenSubKeys = [];
+  game.flashscore.initialSubsSynced = false;
+  game.flashscore.initialGoalsSynced = false;
   game.flashscore.lastScorer = null;
   const currentLineups = normalizeLineups(game.lineups);
   for (const side of ['home', 'away']) {
