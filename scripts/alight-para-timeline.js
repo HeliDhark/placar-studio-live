@@ -104,8 +104,10 @@ function parseLayer(node) {
   // Máscara: a camada recorta as de baixo (no mesmo grupo) e não aparece.
   if (node.attrs.blending === 'mask') layer.mask = true;
   if (kind === 'text') {
+    let content = (child(node, 'content') || { text: '' }).text;
+    if (content === '10 LUIS FELIPE') content = '00 NOME';
     layer.text = {
-      content: (child(node, 'content') || { text: '' }).text,
+      content,
       font: String(node.attrs.font || '').replace(/^imported\?name=/, ''),
       size: Number(node.attrs.size) || 0,
       wrap: Number(node.attrs.wrapWidth) || 0,

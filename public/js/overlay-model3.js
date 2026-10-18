@@ -274,7 +274,7 @@
         // Acréscimo como na transmissão: "+3" (ou só "+" antes do anúncio) e o tempo corrido na caixa verde.
         if (content === '+') return data.added > 0 ? `+${data.added}` : '+';
         if (content === 'AGG') return data.stoppage ? data.stoppage.elapsed : String(data.added);
-        if (content === '00 NOME') return scorer ? [scorer.number, scorer.name].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR') : original;
+        if (content === '00 NOME' || content === '10 LUIS FELIPE') return scorer ? [scorer.number, scorer.name].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR') : original;
         if (!/^\d+$/.test(content)) return original;
         if (key === 'penaltis') {
           const side = context.getTransform().f < 138 ? 'home' : 'away';
@@ -424,7 +424,7 @@
         if (original === 'NOME DO CAMPEONATO') return 480 / scale;
         if (original === 'TEMPO' || original === 'AGG') return CLOCK_MAX_WIDTH / scale;
         if (original === '+') return STOPPAGE_SIGN_WIDTH / scale;
-        if (original === '00 NOME') return (SCORER_NAME_RIGHT - SCORER_NAME_LEFT) / scale;
+        if (original === '00 NOME' || original === '10 LUIS FELIPE') return (SCORER_NAME_RIGHT - SCORER_NAME_LEFT) / scale;
         const side = nameSide(original);
         if (!side) return 0;
         const { block, score } = boxes[side];
@@ -455,7 +455,7 @@
           return (PENALTY_IN_START_X - right) * (1 - enter(130, 300)) / (Math.abs(context.getTransform().a) || 1);
         }
         // Nome do autor começa logo depois do escudo e cresce para a direita, como no vídeo de demonstração.
-        if (original === '00 NOME') {
+        if (original === '00 NOME' || original === '10 LUIS FELIPE') {
           const scale = Math.abs(context.getTransform().a) || 1;
           return (SCORER_NAME_LEFT - (deviceX(context, layer.text.wrap / 2) - width * scale)) / scale;
         }

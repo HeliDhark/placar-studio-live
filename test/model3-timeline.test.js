@@ -546,3 +546,25 @@ test('projeto do mata-mata convertido nas linhas do tempo', () => {
   const scene = box.window.PlacarModel3Timelines.mataMata;
   assert.ok(scene && scene.layers.length === 21);
 });
+
+test('golJogadorFora usa 00 NOME como placeholder e não deixa texto fixo de referência (10 LUIS FELIPE)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const box = { window: {} };
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public/js/model3-timelines.js'), 'utf8'), box);
+  const timelines = box.window.PlacarModel3Timelines;
+  const awayGoal = timelines.golJogadorFora;
+  assert.ok(awayGoal, 'linha do tempo golJogadorFora deve existir');
+  const texts = [];
+  const collect = obj => {
+    if (!obj) return;
+    if (obj.text && obj.text.content) texts.push(obj.text.content);
+    if (obj.layers) obj.layers.forEach(collect);
+    if (obj.scene) collect(obj.scene);
+  };
+  collect(awayGoal);
+  assert.ok(texts.includes('00 NOME'), 'golJogadorFora deve ter a camada de texto "00 NOME"');
+  assert.ok(!texts.includes('10 LUIS FELIPE'), 'golJogadorFora não deve ter o texto de exemplo "10 LUIS FELIPE"');
+});
