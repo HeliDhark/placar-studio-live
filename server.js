@@ -1918,7 +1918,7 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
     for (const sub of sideSubs) {
       if (isSubAlreadyApplied(lineup, sub)) continue;
 
-      const outResolved = enrichLineupPlayerWithCatalog({ name: sub.outName, externalId: sub.outExternalId }, {}, catalogTeam, catalog);
+      const outResolved = enrichLineupPlayerWithCatalog({ number: sub.outNumber, name: sub.outName, externalId: sub.outExternalId }, {}, catalogTeam, catalog);
       const slot = lineup.starters.findIndex((starter, index) => {
         if (usedSlots.has(index) || !starter || !starter.name) return false;
         if (outResolved.catalogPlayerId && starter.catalogPlayerId === outResolved.catalogPlayerId) return true;
@@ -1928,7 +1928,7 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
       usedSlots.add(slot);
 
       const inResolved = enrichLineupPlayerWithCatalog(
-        { name: sub.inName, externalId: sub.inExternalId },
+        { number: sub.inNumber, name: sub.inName, externalId: sub.inExternalId },
         { position: lineup.starters[slot].position },
         catalogTeam,
         catalog

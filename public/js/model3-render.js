@@ -59,9 +59,17 @@
 
   function fitFontSize(ctx, text, family, size, maxWidth, weight = '') {
     ctx.font = `${weight}${size}px ${family}`;
-    const width = ctx.measureText(text).width;
+    let width = ctx.measureText(text).width;
     if (!maxWidth || width <= maxWidth) return size;
-    return Math.max(1, Math.floor(size * maxWidth / width * 10) / 10);
+    let fitted = Math.max(1, Math.floor(size * maxWidth / width * 10) / 10);
+    ctx.font = `${weight}${fitted}px ${family}`;
+    width = ctx.measureText(text).width;
+    while (width > maxWidth && fitted > 1) {
+      fitted = Math.max(1, Math.round((fitted - 0.2) * 10) / 10);
+      ctx.font = `${weight}${fitted}px ${family}`;
+      width = ctx.measureText(text).width;
+    }
+    return fitted;
   }
 
   function applyTransform(ctx, layer, ms, scene) {
