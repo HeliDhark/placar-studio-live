@@ -670,6 +670,16 @@ test('copas: servidor normaliza o mata-mata da competição', async () => {
   assert.deepEqual(k.ties.sf[1], { id: 'sf_2', homeId: '', awayId: '', leg1: null, leg2: null, penalties: null, winnerId: '' });
 });
 
+test('banco: editor do mata-mata na competição e versão 1.0.41', async () => {
+  const html = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const id of ['catalogKnockout', 'catalogKnockoutEnabled', 'catalogKnockoutStart', 'catalogKnockoutThird', 'catalogKnockoutLegs', 'catalogKnockoutTabs', 'catalogKnockoutTies']) assert.match(html, new RegExp('id="' + id + '"'), id);
+  assert.ok(html.includes('js/knockout.js?v=1.0.41'));
+  assert.ok(html.includes('js/catalog-knockout.js?v=1.0.41'));
+  assert.ok(!html.includes('?v=1.0.40'), 'control.html sem versão antiga');
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.ok(!overlay.includes('?v=1.0.40'), 'overlay.html sem versão antiga');
+});
+
 test('banco: editor de formato e classificação na competição e IDs nas plataformas', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogCompetitionTemplate', 'catalogCompetitionTemplateApply', 'catalogCompetitionPointsWin', 'catalogCompetitionPointsDraw', 'catalogCompetitionTiebreakers', 'catalogCompetitionZones', 'catalogCompetitionGroups', 'catalogStandings', 'catalogStandingsGroup', 'catalogCompetitionIdFlashscore', 'catalogCompetitionIdSofascore', 'catalogCompetitionIdScores365', 'catalogTeamIdFlashscore', 'catalogTeamIdSofascore', 'catalogTeamIdScores365']) assert.match(html, new RegExp('id="' + id + '"'), id);

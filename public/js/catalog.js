@@ -60,7 +60,7 @@
     const root = editorRoot(name);
     // O editor da tabela da competição guarda o próprio rascunho (os campos dele são redesenhados a partir dele).
     return root ? $$('input, select, textarea', root).filter(element => element.type !== 'file' && !element.hasAttribute('data-catalog-select')
-      && !element.closest('#catalogStandings, #catalogCompetitionTiebreakers, #catalogCompetitionZones, #catalogCompetitionGroups')) : [];
+      && !element.closest('#catalogStandings, #catalogCompetitionTiebreakers, #catalogCompetitionZones, #catalogCompetitionGroups, #catalogKnockout')) : [];
   }
 
   function snapshotForm(name) {
@@ -71,7 +71,8 @@
       images: (formImages[name] || []).map(([key, preview]) => [key, preview, images[key] || '']),
       participants: name === 'competitions' ? checkedValues('#catalogCompetitionParticipants input') : [],
       guests: name === 'competitions' ? checkedValues('#catalogCompetitionGuests input') : [],
-      standings: name === 'competitions' && standingsEditor ? standingsEditor.value() : null
+      standings: name === 'competitions' && standingsEditor ? standingsEditor.value() : null,
+      knockout: name === 'competitions' && knockoutEditor ? knockoutEditor.value() : null
     };
   }
 
@@ -91,6 +92,7 @@
       setOptions($('#catalogCompetitionOrganizer'), organizerItems($('#catalogCompetitionOrganizerType').value), 'Selecione a entidade', snapshot.values.get('#catalogCompetitionOrganizer'));
       renderCompetitionCandidates(snapshot.participants, snapshot.guests);
       if (snapshot.standings && standingsEditor) standingsEditor.restore(snapshot.standings);
+      if (snapshot.knockout && knockoutEditor) knockoutEditor.restore(snapshot.knockout);
     }
     $$('.catalog-membership-row', editorRoot(name) || document.createElement('div')).forEach(row => {
       if (!snapshot.photos.has(row.dataset.teamId)) return;
@@ -367,6 +369,7 @@
     renderCompetitionCandidates(competition.participantIds || [], competition.guestIds || []);
     fillPlatformIds('catalogCompetitionId', competition.externalIds);
     if (standingsEditor) standingsEditor.load(competition);
+    if (knockoutEditor) knockoutEditor.load(competition);
     markLoaded('competitions');
   }
 
@@ -657,6 +660,11 @@
     getCatalog: () => catalog(),
     getParticipants: () => [...checkedValues('#catalogCompetitionParticipants input'), ...checkedValues('#catalogCompetitionGuests input')]
   }) : null;
+  // Mata-mata da competição (editor próprio).
+  const knockoutEditor = window.PlacarCatalogKnockout ? window.PlacarCatalogKnockout.create({
+    getCatalog: () => catalog(),
+    getParticipants: () => [...checkedValues('#catalogCompetitionParticipants input'), ...checkedValues('#catalogCompetitionGuests input')]
+  }) : null;
   const platformIds = prefix => ({ flashscore: clean($(`#${prefix}Flashscore`).value), sofascore: clean($(`#${prefix}Sofascore`).value), scores365: clean($(`#${prefix}Scores365`).value) });
   const fillPlatformIds = (prefix, ids = {}) => {
     $(`#${prefix}Flashscore`).value = ids.flashscore || '';
@@ -692,7 +700,7 @@
           organizerType: $('#catalogCompetitionOrganizerType').value, organizerId,
           participantType: $('#catalogCompetitionParticipantType').value,
           participantIds: checkedValues('#catalogCompetitionParticipants input'), guestIds: checkedValues('#catalogCompetitionGuests input'),
-          ...(standingsEditor ? standingsEditor.value() : {}), externalIds: platformIds('catalogCompetitionId')
+          ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor ? knockoutEditor.value() : {}), externalIds: platformIds('catalogCompetitionId')
         }, 'Competição salva.');
       }
       if (name === 'teams') {
@@ -752,6 +760,10 @@
       standingsEditor.bind();
       // Participantes marcados mudam a lista de times que podem entrar na tabela.
       ['#catalogCompetitionParticipants', '#catalogCompetitionGuests'].forEach(selector => $(selector).addEventListener('change', () => standingsEditor.render()));
+    }
+    if (knockoutEditor) {
+      knockoutEditor.bind();
+      ['#catalogCompetitionParticipants', '#catalogCompetitionGuests'].forEach(selector => $(selector).addEventListener('change', () => knockoutEditor.render()));
     }
     $$('[data-catalog-delete]').forEach(button => button.addEventListener('click', () => removeEntity(button.dataset.catalogDelete)));
     bindImage('#catalogOrganizationLogo', '#catalogOrganizationLogoPreview', 'organizationLogo', '#catalogOrganizationLogoClear');

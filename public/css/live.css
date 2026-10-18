@@ -221,3 +221,14 @@ body[data-active-page="live"] .page-heading p{display:none}
 .live-table-card .table-live-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .live-table-card .table-auto-seconds{display:flex;flex-direction:row;align-items:center;gap:4px}
 .live-table-card .table-auto-seconds input{width:60px;min-height:30px}
+.knockout-tabs .chip.active{background:var(--accent,#2f6df6);color:#fff}
+.knockout-table{display:flex;flex-direction:column;gap:4px;overflow-x:auto;max-width:100%}
+.knockout-table .knockout-row{min-width:900px}
+.knockout-row{display:grid;grid-template-columns:28px minmax(150px,1fr) minmax(150px,1fr) 118px 118px 118px 110px minmax(150px,1fr);gap:6px;align-items:center}
+.knockout-table.single-leg .knockout-row{grid-template-columns:28px minmax(150px,1fr) minmax(150px,1fr) 118px 118px 110px minmax(150px,1fr)}
+.knockout-head{font-size:12px;opacity:.75}
+.knockout-row select{min-width:0}
+.knockout-score{display:flex;align-items:center;gap:3px}
+.knockout-score .standings-number{width:50px;min-width:0}
+.knockout-number{text-align:center;font-weight:800}
+.knockout-result{font-size:12px}
