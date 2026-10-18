@@ -148,3 +148,14 @@ test('ligação: abrir o overlay com tabela fixa no ar volta parada; sem tabela 
   empty.link.update(request({ id: 3, action: 'show', competitionId: 'nada' }), empty.game, 'tv', { catalog: empty.catalog });
   assert.deepEqual(empty.calls, []);
 });
+
+test('classificação ao vivo: ▲ e ▼ com quantas posições ao lado da posição; sem mudança, nada', () => {
+  const { table, texts } = loadTable();
+  table.drawAt(snapshot('mini', [[line(1, 'FLA', 'Flamengo', { delta: 2 }), line(2, 'PAL', 'Palmeiras', { delta: -1 }), line(3, 'COR', 'Corinthians', { delta: 0 })]]), 6000);
+  assert.ok(texts.includes('▲2'), texts.join('|'));
+  assert.ok(texts.includes('▼1'));
+  assert.equal(texts.filter(text => /[▲▼]/.test(text)).length, 2);
+  texts.length = 0;
+  table.drawAt(snapshot('full', [[line(1, 'FLA', 'Flamengo', { delta: 3 })]]), 1900);
+  assert.ok(texts.includes('▲3'), texts.join('|'));
+});
