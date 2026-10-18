@@ -535,3 +535,14 @@ test('a ligação pode dar um tempo próprio a uma camada (selo do VAR parado)',
   drawScene(ctx, { width: 1920, height: 1080, duration: 5000, layers: [layer('Escudo'), layer('Faixa')] }, 1500, { layerTime: (item, ms) => item.label === 'Escudo' ? 0 : ms });
   assert.deepEqual(seen, [0, 100], 'posição de cada camada (primeira translação depois do save)');
 });
+
+test('projeto do mata-mata convertido nas linhas do tempo', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const box = { window: {} };
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public/js/model3-timelines.js'), 'utf8'), box);
+  const scene = box.window.PlacarModel3Timelines.mataMata;
+  assert.ok(scene && scene.layers.length === 21);
+});
