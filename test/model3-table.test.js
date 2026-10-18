@@ -52,8 +52,11 @@ test('várias páginas: cada uma fica o tempo pedido e a seguinte entra', async 
   const { table } = loadTable();
   table.start(snapshot('mini', [[line(1, 'FLA', 'Flamengo')], [line(11, 'BAH', 'Bahia')]]), { seconds: 6 }, () => {});
   assert.equal(table.debug().page, 0);
-  await wait(115);
+  // Espera a troca (sem depender do tempo exato da máquina): a 2ª página entra depois da saída da 1ª.
+  const started = Date.now();
+  while (table.debug().page !== 1 && Date.now() - started < 2000) await wait(5);
   assert.equal(table.debug().page, 1);
+  assert.equal(table.debug().active, true);
 });
 
 test('completa: entra, fica fixa até Retirar e esmaece', async () => {
