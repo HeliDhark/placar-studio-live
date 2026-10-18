@@ -91,3 +91,50 @@ test('phaseSnapshot: ordem, recorte por confronto e páginas de 16', () => {
   assert.deepEqual(big.pages.map(page => page.length), [16, 16]);
   assert.equal(K.phaseSnapshot(cup({}), cat, 'r16'), null, 'fase fora da copa');
 });
+
+const liveGame = (homeId, awayId, scoreHome, scoreAway, period = 'SECOND_HALF', penalties = null) => ({
+  id: 'g1', match: { catalogCompetitionId: 'copa', period, scoreHome, scoreAway },
+  teams: { home: { catalogTeamId: homeId }, away: { catalogTeamId: awayId } },
+  penalties: penalties || { rounds: [{ id: 'round_1', home: [null], away: [null] }] }
+});
+const liveCup = (ties, legs = { qf: 2, sf: 2, final: 1 }) => ({ id: 'copa', name: 'Copa do Brasil', knockout: { enabled: true, startPhase: 'qf', thirdPlace: false, legs, ties } });
+
+test('broadcastTie: ida, volta invertida, jogo único invertido, pendente e fora da copa', () => {
+  const cupData = liveCup({ qf: [qfTie(0, 'a', 'b', { leg1: { home: 1, away: 2 } })] });
+  const ida = plain(K.broadcastTie(cupData, liveGame('a', 'b', 3, 0)));
+  assert.deepEqual([ida.tieId, ida.leg, ida.flipped, ida.score, ida.status], ['qf_1', 'leg1', false, { home: 3, away: 0 }, 'live']);
+  const volta = plain(K.broadcastTie(cupData, liveGame('b', 'a', 2, 1, 'FINISHED')));
+  assert.deepEqual([volta.leg, volta.flipped, volta.score, volta.status], ['leg2', true, { home: 1, away: 2 }, 'finished']);
+  const single = plain(K.broadcastTie(liveCup({ qf: [qfTie(0, 'a', 'b')] }, { qf: 1, sf: 1, final: 1 }), liveGame('b', 'a', 2, 0)));
+  assert.deepEqual([single.leg, single.flipped, single.score], ['leg1', true, { home: 0, away: 2 }]);
+  assert.equal(K.broadcastTie(cupData, liveGame('a', 'b', 0, 0, 'PRE_GAME')).status, 'pending');
+  assert.equal(K.broadcastTie(cupData, liveGame('a', 'z', 0, 0)), null);
+  assert.equal(K.broadcastTie({ ...cupData, id: 'outra' }, liveGame('a', 'b', 0, 0)), null);
+});
+
+test('broadcastTie: fase mais adiantada; pênaltis só na perna que decide', () => {
+  const qf = [qfTie(0, 'a', 'b', { leg1: { home: 1, away: 0 }, leg2: { home: 0, away: 0 } }), qfTie(1, 'c', 'd', { leg1: { home: 0, away: 1 }, leg2: { home: 0, away: 0 } })];
+  const shootout = { rounds: [{ id: 'round_1', home: [true, true, false], away: [true, false, false] }] };
+  const found = plain(K.broadcastTie(liveCup({ qf, sf: [{ ...K.emptyTie('sf', 0), homeId: 'd', awayId: 'a' }] }), liveGame('a', 'd', 1, 1, 'PENALTIES', shootout)));
+  assert.equal(found.phaseKey, 'sf');
+  assert.deepEqual(found.penalties, { home: 1, away: 2 }, 'orientação do confronto (d é o mandante)');
+  const ida = plain(K.broadcastTie(liveCup({ qf: [qfTie(0, 'a', 'b')] }), liveGame('a', 'b', 1, 1, 'PENALTIES', shootout)));
+  assert.equal(ida.penalties, null, 'na ida não há disputa');
+});
+
+test('liveKnockout, tieStripRows, recordBroadcast e aggregateBase', () => {
+  const cupData = liveCup({ qf: [qfTie(0, 'a', 'b', { leg1: { home: 1, away: 2 } })] });
+  const game = liveGame('b', 'a', 2, 0);
+  const live = K.liveKnockout(cupData, game);
+  assert.deepEqual(plain(live.knockout.ties.qf[0].leg2), { home: 0, away: 2 });
+  assert.equal(cupData.knockout.ties.qf[0].leg2, null, 'não mexe no original');
+  const strip = plain(K.tieStripRows(cupData, game));
+  assert.equal(strip.title, 'COPA DO BRASIL · QUARTAS DE FINAL');
+  assert.deepEqual(strip.rows, [{ label: 'IDA', home: '2', away: '1' }, { label: 'VOLTA', home: '2', away: '0' }, { label: 'AGREGADO', home: '4', away: '1' }], 'casa do placar (b) à esquerda');
+  assert.deepEqual(plain(K.aggregateBase(cupData, game)), { tieId: 'qf_1', home: 2, away: 1 });
+  assert.equal(K.aggregateBase(cupData, liveGame('a', 'b', 0, 0)), null, 'na ida não há base');
+  assert.deepEqual(plain(K.recordBroadcast(cupData, game).knockout.ties.qf[0].leg2), { home: 0, away: 2 });
+  assert.equal(K.recordBroadcast(cupData, liveGame('b', 'a', 0, 0, 'WARMUP')), null);
+  const single = plain(K.tieStripRows(liveCup({ qf: [qfTie(0, 'a', 'b')] }, { qf: 1, sf: 1, final: 1 }), liveGame('a', 'b', 1, 0)));
+  assert.deepEqual(single.rows, [{ label: 'PLACAR', home: '1', away: '0' }]);
+});
