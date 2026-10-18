@@ -16,6 +16,15 @@
   const ARROW_DOWN = '#e8141c';
   const BADGE_GAP = 6;
   const MINI_TITLE_WIDTH = 136;
+  // Completa: o projeto do pacote é parado (camadas de 16 a 2048 ms). A cena fica num instante fixo e a entrada é uma
+  // cortina: título e cabeçalho primeiro, depois as linhas uma a uma (como a chave da copa).
+  const FULL_SCENE_MS = 1000;
+  const FULL_IN = { background: 500, first: 300, step: 60, row: 450 };
+  const FULL_X = [140, 770];
+  const FULL_ROW_HALF = 24;
+  const ease = t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+  const fullInEnd = count => (count ? FULL_IN.first + (count - 1) * FULL_IN.step + FULL_IN.row : FULL_IN.background);
+  const inEndOf = (kind, rows) => (kind === 'full' ? fullInEnd((rows || []).length) : TIMES.mini.inEnd);
 
   let element = null;
   let scale = 1;
@@ -136,6 +145,35 @@
     };
   }
 
+  // Completa: cada parte (fundo, linha 1, linha 2…) com a sua cortina; as outras camadas ficam escondidas nessa passada.
+  function paintFull(ctx, map, data, rows, ms, marks) {
+    const base = makeBind('full', data, rows, marks);
+    const parts = [{ row: -1, start: 0, duration: FULL_IN.background }, ...rows.map((_, row) => ({ row, start: FULL_IN.first + row * FULL_IN.step, duration: FULL_IN.row }))];
+    parts.forEach(part => {
+      const progress = ease((ms - part.start) / part.duration);
+      if (progress <= 0) return;
+      ctx.save();
+      if (progress < 1) {
+        ctx.beginPath();
+        if (part.row < 0) ctx.rect(0, 0, 1920 * progress, 1080);
+        else {
+          const y = map.rows[part.row];
+          ctx.rect(FULL_X[0], y - FULL_ROW_HALF, (FULL_X[1] - FULL_X[0]) * progress, FULL_ROW_HALF * 2);
+        }
+        ctx.clip();
+      }
+      const bind = { ...base, hidden: layer => (part.row < 0 ? map.rowOf.has(layer) : map.rowOf.get(layer) !== part.row) || base.hidden(layer) };
+      drawScene(ctx, map.scene, FULL_SCENE_MS, bind);
+      ctx.restore();
+    });
+  }
+
+  function paint(ctx, kind, data, rows, ms, marks) {
+    const map = layout(kind);
+    if (kind === 'full') paintFull(ctx, map, data, rows, ms, marks);
+    else drawScene(ctx, map.scene, ms, makeBind(kind, data, rows, marks));
+  }
+
   function currentMs() {
     if (!run) return 0;
     const segment = run.segment;
@@ -155,7 +193,7 @@
     if (run.fade) ctx.globalAlpha = Math.max(0, 1 - (performance.now() - run.fade.startedAt) / (FADE_MS * scale));
     const rows = run.snapshot.pages[run.page] || [];
     const marks = {};
-    drawScene(ctx, map.scene, currentMs(), makeBind(run.kind, run.snapshot, rows, marks));
+    paint(ctx, run.kind, run.snapshot, rows, currentMs(), marks);
     if (run.phase === 'hold') drawBadges(ctx, marks, rows);
     ctx.restore();
   }
@@ -229,7 +267,7 @@
   function atHold() {
     if (!run) return;
     run.phase = 'hold';
-    run.ms = TIMES[run.kind].inEnd;
+    run.ms = inEndOf(run.kind, run.snapshot.pages[run.page]);
     if (run.stopping) return leave();
     draw();
     const lastPage = run.page >= run.snapshot.pages.length - 1;
@@ -238,7 +276,7 @@
     timer = setTimeout(() => { if (run && run.phase === 'hold') leave(); }, run.seconds * 1000 * scale);
   }
 
-  function enter() { play(0, TIMES[run.kind].inEnd, 'in', atHold); }
+  function enter() { play(0, inEndOf(run.kind, run.snapshot.pages[run.page]), 'in', atHold); }
 
   function start(snapshot, options = {}, onDone) {
     if (run) finish();
@@ -266,6 +304,7 @@
       root.appendChild(element);
     },
     start, stop,
+    timing: (snapshot, pageIndex = 0) => ({ inEnd: inEndOf(snapshot.kind, (snapshot.pages || [])[pageIndex]) }),
     active: () => Boolean(run),
     setTimeScale(value) { scale = Number(value) > 0 ? Number(value) : 1; },
     drawAt(snapshot, ms, pageIndex = 0) {
@@ -275,7 +314,7 @@
       ctx.clearRect(0, 0, element.width || 1920, element.height || 1080);
       const rows = snapshot.pages[pageIndex] || [];
       const marks = {};
-      drawScene(ctx, layout(snapshot.kind).scene, ms, makeBind(snapshot.kind, snapshot, rows, marks));
+      paint(ctx, snapshot.kind, snapshot, rows, ms, marks);
       drawBadges(ctx, marks, rows);
       return true;
     },
