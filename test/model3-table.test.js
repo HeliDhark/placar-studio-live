@@ -75,7 +75,9 @@ test('textos da mini (linhas do tempo reais): sigla, P, J e posição; linhas a 
   const { table, texts } = loadTable();
   table.drawAt(snapshot('mini', [[line(1, 'FLA', 'Flamengo'), line(2, 'PAL', 'Palmeiras'), line(14, 'BOT', 'Botafogo', { guaranteed: true, color: '#0c70b3' })]]), 6000);
   for (const text of ['FLA', 'PAL', 'BOT', 'BRASILEIRÃO', '1', '2', '29', '28', '16', '10']) assert.ok(texts.includes(text), `${text}: ${texts.join('|')}`);
-  assert.ok(texts.includes('14•'), 'vaga garantida marcada junto da posição');
+  assert.ok(texts.includes('14'), 'número da vaga garantida sozinho (centralizado)');
+  assert.ok(texts.includes('•'), 'bolinha desenhada à direita do número');
+  assert.equal(texts.includes('14•'), false);
   assert.equal(texts.includes('CLU'), false);
   assert.equal(texts.includes('00'), false);
   assert.equal(texts.includes('4'), false, 'a linha 4 do pacote não aparece');

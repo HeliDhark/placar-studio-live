@@ -89,7 +89,7 @@
         if (!entry) return original;
         if (content === 'CLU') return entry.abbr;
         if (content === 'NOME DO TIME') return String(entry.name || '').toLocaleUpperCase('pt-BR');
-        if (/^\d+$/.test(content) && content !== '00') return `${entry.position}${entry.guaranteed ? '•' : ''}`;
+        if (/^\d+$/.test(content) && content !== '00') return String(entry.position);
         if (content === '00') {
           if (kind === 'mini') return String(x(layer) < 410 ? entry.p : entry.j);
           if (parentColor(layer) === '#ff000000') return String(entry.p);
@@ -110,6 +110,19 @@
         }
         if (entry && ZONE_COLORS.includes(color)) return entry.color ? hex(entry.color) : NEUTRAL;
         return original;
+      },
+      // Vaga garantida: o número continua centralizado na caixa e a bolinha fica à direita dele.
+      drawn(layer, content, context, x, width) {
+        const original = String(layer.text && layer.text.content || '').trim();
+        const entry = item(layer);
+        if (!entry || !entry.guaranteed || !/^\d+$/.test(original) || original === '00') return;
+        context.save();
+        context.textAlign = 'left';
+        const match = String(context.font).match(/(\d+(?:\.\d+)?)px/);
+        // Mesma linha de base do número (o render centraliza pela altura das maiúsculas).
+        const capHeight = context.measureText('H').actualBoundingBoxAscent || (match ? Number(match[1]) : 20) * 0.7;
+        context.fillText('•', x + width / 2 + (match ? Number(match[1]) : 20) * 0.08, capHeight / 2);
+        context.restore();
       },
       fitWidth(layer, content, context) {
         const original = String(layer.text && layer.text.content || '').trim();

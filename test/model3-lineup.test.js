@@ -361,3 +361,15 @@ test('quadro final: número do campo centrado no quadradinho e "RESERVAS" na mar
   const title = texts.find(([text]) => text === 'RESERVAS');
   assert.ok(Math.abs(title[1] - (-100 + 26)) < 0.01, String(title[1]));
 });
+
+test('quadro final: coluna dos reservas na mesma altura das outras (no pacote ela entra 5,3 px abaixo e vai subindo)', () => {
+  const lines = lineupLines(team('4-3-3'));
+  const { scene } = buildLineupScene(base, { lines });
+  const panel = scene.layers.find(layer => layer.lineupRole === 'benchPanel');
+  assert.deepEqual(plain(panel.liftKeys).map(key => key[1]), [-5.3, -0.9]);
+  assert.equal(window.PlacarModel3LineupScene.liftAt(panel.liftKeys, panel.liftKeys[0][0] - 500), -5.3);
+  assert.equal(window.PlacarModel3LineupScene.liftAt(panel.liftKeys, panel.liftKeys[1][0] + 500), -0.9);
+  const lifted = scene.layers.filter(layer => layer.liftY);
+  assert.deepEqual([...lifted].map(layer => layer.lineupRole || layer.label).sort(), ['Retângulo 2 Copy 3', 'benchTitle'].sort());
+  lifted.forEach(layer => assert.ok(Math.abs(layer.liftY - -1.2) < 0.05, String(layer.liftY)));
+});
