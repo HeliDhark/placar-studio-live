@@ -645,6 +645,31 @@ test('tabelas: servidor normaliza formato, classificação e IDs nas plataformas
   assert.deepEqual(saved.catalog.teams[1].externalIds, { flashscore: '', sofascore: '5981', scores365: '1234' });
 });
 
+test('copas: servidor normaliza o mata-mata da competição', async () => {
+  const logo = 'data:image/png;base64,iVBORw0KGgo=';
+  const teams = ['a', 'b', 'c'].map(id => ({ id: 'time-' + id, type: 'club', name: 'Time ' + id, abbr: id + id + id, crest: logo }));
+  const catalog = { version: 1, teams, competitions: [
+    { id: 'velha', name: 'Velha', logo, participantType: 'club' },
+    { id: 'copa', name: 'Copa', logo, participantType: 'club', knockout: {
+      enabled: true, startPhase: 'qf', thirdPlace: true, legs: { qf: 2, sf: 7, final: 1 },
+      ties: {
+        r16: [{ homeId: 'time-a' }],
+        qf: [{ id: 'x', homeId: 'time-a', awayId: 'fantasma', leg1: { home: 2, away: 150 }, leg2: { home: 1 }, penalties: { home: -1, away: 3 }, winnerId: 'time-a' }],
+        sf: 'lixo'
+      } } }
+  ] };
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog }) });
+  const [velha, copa] = saved.catalog.competitions;
+  assert.deepEqual(velha.knockout, { enabled: false, startPhase: 'r16', legs: { r64: 1, r32: 1, r16: 2, qf: 2, sf: 2, final: 1, third: 1 }, thirdPlace: false, ties: {} });
+  const k = copa.knockout;
+  assert.equal(k.startPhase, 'qf');
+  assert.equal(k.legs.sf, 2, 'pernas inválidas voltam ao padrão');
+  assert.deepEqual(Object.keys(k.ties).sort(), ['final', 'qf', 'sf', 'third'], 'fase fora da lista sai');
+  assert.deepEqual(Object.values(k.ties).map(list => list.length).sort(), [1, 1, 2, 4]);
+  assert.deepEqual(k.ties.qf[0], { id: 'qf_1', homeId: 'time-a', awayId: '', leg1: { home: 2, away: 99 }, leg2: null, penalties: { home: 0, away: 3 }, winnerId: 'time-a' }, 'time inexistente fica vazio');
+  assert.deepEqual(k.ties.sf[1], { id: 'sf_2', homeId: '', awayId: '', leg1: null, leg2: null, penalties: null, winnerId: '' });
+});
+
 test('banco: editor de formato e classificação na competição e IDs nas plataformas', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogCompetitionTemplate', 'catalogCompetitionTemplateApply', 'catalogCompetitionPointsWin', 'catalogCompetitionPointsDraw', 'catalogCompetitionTiebreakers', 'catalogCompetitionZones', 'catalogCompetitionGroups', 'catalogStandings', 'catalogStandingsGroup', 'catalogCompetitionIdFlashscore', 'catalogCompetitionIdSofascore', 'catalogCompetitionIdScores365', 'catalogTeamIdFlashscore', 'catalogTeamIdSofascore', 'catalogTeamIdScores365']) assert.match(html, new RegExp('id="' + id + '"'), id);
