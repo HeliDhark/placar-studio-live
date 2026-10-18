@@ -24,6 +24,9 @@ function edgeCandidates(env = process.env) {
   append(env['PROGRAMFILES(X86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe');
   append(env.PROGRAMFILES, 'Microsoft', 'Edge', 'Application', 'msedge.exe');
   append(env.LOCALAPPDATA, 'Microsoft', 'Edge', 'Application', 'msedge.exe');
+  append(env.PROGRAMFILES, 'Google', 'Chrome', 'Application', 'chrome.exe');
+  append(env['PROGRAMFILES(X86)'], 'Google', 'Chrome', 'Application', 'chrome.exe');
+  append(env.LOCALAPPDATA, 'Google', 'Chrome', 'Application', 'chrome.exe');
   return [...new Set(values)];
 }
 
