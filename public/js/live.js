@@ -680,8 +680,18 @@
   // Autor do gol (Modelo 3): escolhe o lado e o jogador (escalação + elenco do Banco) e pede a faixa.
   let scorerSide = 'home';
   let scorerToken = '';
+  let lastAutoScorerKey = '';
   let scorerChoices = new Map();
   function renderScorerRow() {
+    const autoScorer = game().flashscore && game().flashscore.lastScorer || {};
+    const autoKey = [autoScorer.key, autoScorer.side, autoScorer.name].filter(Boolean).join('|');
+    let autoTargetName = '';
+    if (autoKey && autoKey !== lastAutoScorerKey && (autoScorer.side === 'home' || autoScorer.side === 'away')) {
+      lastAutoScorerKey = autoKey;
+      scorerSide = autoScorer.side;
+      scorerToken = '';
+      autoTargetName = String(autoScorer.name || '').trim().toLowerCase();
+    }
     $$('[data-scorer-side]').forEach(button => button.classList.toggle('is-current', button.dataset.scorerSide === scorerSide));
     const select = $('#scorerPlayer');
     if (document.activeElement === select) return;
@@ -695,16 +705,18 @@
     const groups = [['Titulares', options.starters], ['Reservas', options.bench], ['Elenco do Banco', options.roster]].filter(([, items]) => items.length);
     if (!groups.length) select.appendChild(new Option('Sem jogadores na escalação', ''));
     else select.appendChild(new Option('Escolha o jogador', ''));
+    let matchedKey = '';
     groups.forEach(([label, items]) => {
       const group = document.createElement('optgroup');
       group.label = label;
       items.forEach(item => {
         scorerChoices.set(item.key, item);
+        if (!matchedKey && autoTargetName && String(item.name || '').trim().toLowerCase() === autoTargetName) matchedKey = item.key;
         group.appendChild(new Option([item.number, item.name].filter(Boolean).join(' '), item.key));
       });
       select.appendChild(group);
     });
-    select.value = scorerChoices.has(previous) ? previous : '';
+    select.value = matchedKey || (scorerChoices.has(previous) ? previous : '');
   }
 
   // Nome no placar: um toque mostra o nome por alguns segundos; travado, fica até destravar.

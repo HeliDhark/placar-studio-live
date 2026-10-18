@@ -425,9 +425,10 @@ function defaultFlashscore() {
     enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
     urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
     penaltyShootoutDetected: false, penaltyScoreHome: 0, penaltyScoreAway: 0,
+    seenGoalKeys: [], seenSubKeys: [], lastScorer: null,
     sync: {
       teams: true, abbreviations: false, crests: true, competition: false, score: true, redCards: true, clock: true, period: true,
-      additionalTime: true, homeTeam: true, awayTeam: true
+      additionalTime: true, homeTeam: true, awayTeam: true, scorerAuto: true, subAuto: true
     }
   };
 }
@@ -610,6 +611,22 @@ function migrateSourceFields(game, original) {
   sync.homeTeam = typeof rawSync.homeTeam === 'boolean' ? rawSync.homeTeam : rawSync.teams !== false;
   sync.awayTeam = typeof rawSync.awayTeam === 'boolean' ? rawSync.awayTeam : rawSync.teams !== false;
   sync.additionalTime = typeof rawSync.additionalTime === 'boolean' ? rawSync.additionalTime : rawSync.clock !== false;
+  sync.scorerAuto = typeof rawSync.scorerAuto === 'boolean' ? rawSync.scorerAuto : true;
+  sync.subAuto = typeof rawSync.subAuto === 'boolean' ? rawSync.subAuto : true;
+  game.flashscore.seenGoalKeys = Array.isArray(game.flashscore.seenGoalKeys)
+    ? game.flashscore.seenGoalKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
+    : [];
+  game.flashscore.seenSubKeys = Array.isArray(game.flashscore.seenSubKeys)
+    ? game.flashscore.seenSubKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
+    : [];
+  const rawScorer = safeObject(game.flashscore.lastScorer) ? game.flashscore.lastScorer : null;
+  game.flashscore.lastScorer = rawScorer && rawScorer.name ? {
+    side: rawScorer.side === 'away' ? 'away' : 'home',
+    catalogPlayerId: cleanId(rawScorer.catalogPlayerId),
+    number: cleanText(rawScorer.number, 4),
+    name: cleanText(rawScorer.name, 80),
+    minute: cleanText(rawScorer.minute, 20)
+  } : null;
   const rawTeams = safeObject(original.teams) ? original.teams : {};
   for (const side of ['home', 'away']) {
     const raw = safeObject(rawTeams[side]) ? rawTeams[side] : {};
@@ -1581,12 +1598,13 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
     }
     changed = true;
   }
+  const hasActiveSubs = Array.isArray(target.subLog) && target.subLog.length > 0;
   const defaults = defaultLineupStarters();
   const rawStarters = Array.isArray(source.starters) ? source.starters.slice(0, 11) : [];
   const starters = rawStarters
     .map((player, index) => enrichLineupPlayerWithCatalog(player, defaults[index], catalogTeam, catalog))
     .filter(player => player.name);
-  if (starters.length >= 7) {
+  if (starters.length >= 7 && !hasActiveSubs) {
     target.starters = defaults.map((fallback, index) => starters[index] ? normalizeLineupPlayer(starters[index], fallback) : normalizeLineupPlayer({}, fallback));
     changed = true;
   }
@@ -1594,7 +1612,7 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
   const bench = rawBench
     .map(player => enrichLineupPlayerWithCatalog(player, {}, catalogTeam, catalog))
     .filter(player => player.name);
-  if (bench.length) {
+  if (bench.length && !hasActiveSubs) {
     target.bench = bench;
     changed = true;
   }
@@ -1617,9 +1635,276 @@ function applyAutomaticLineups(game, source, payload = {}) {
   return true;
 }
 
+const pendingFlashscoreGoals = new Map();
+let lastGeneratedEventId = 0;
+
+function nextEventId() {
+  const now = Date.now();
+  lastGeneratedEventId = now > lastGeneratedEventId ? now : lastGeneratedEventId + 1;
+  return lastGeneratedEventId;
+}
+
+function clearPendingGoal(gameId, side) {
+  const key = `${gameId}:${side}`;
+  const pending = pendingFlashscoreGoals.get(key);
+  if (pending && pending.timer) clearTimeout(pending.timer);
+  pendingFlashscoreGoals.delete(key);
+}
+
+function clearPendingGoalsForGame(gameId) {
+  clearPendingGoal(gameId, 'home');
+  clearPendingGoal(gameId, 'away');
+}
+
+function resolveGoalScorer(game, side, rawGoal, payload = {}) {
+  const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
+  const catalogTeam = resolveCatalogTeam(game, side, payload);
+  const enriched = enrichLineupPlayerWithCatalog(
+    { name: cleanText(rawGoal && rawGoal.playerName, 80), externalId: cleanText(rawGoal && rawGoal.playerExternalId, 100) },
+    {},
+    catalogTeam,
+    catalog
+  );
+  const lineup = game && game.lineups && game.lineups[side];
+  const lineupPool = lineup ? [...(Array.isArray(lineup.starters) ? lineup.starters : []), ...(Array.isArray(lineup.bench) ? lineup.bench : [])] : [];
+  const fromLineup = lineupPool.find(player =>
+    (enriched.catalogPlayerId && player.catalogPlayerId === enriched.catalogPlayerId)
+    || (player.name && namesCompatible(rawGoal && rawGoal.playerName, player.name))
+  );
+  return {
+    catalogPlayerId: (fromLineup && fromLineup.catalogPlayerId) || enriched.catalogPlayerId || '',
+    number: (fromLineup && fromLineup.number) || enriched.number || '',
+    name: cleanText((fromLineup && fromLineup.name) || enriched.name || (rawGoal && rawGoal.playerName), 80)
+  };
+}
+
+function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
+  const { match } = game;
+  const config = game.flashscore || {};
+  const sync = config.sync || {};
+  if (!Array.isArray(config.seenGoalKeys)) config.seenGoalKeys = [];
+  const seenSet = new Set(config.seenGoalKeys);
+  const hasGoalsArray = Array.isArray(payload.goals);
+  const rawGoals = hasGoalsArray ? payload.goals.filter(safeObject) : [];
+  const rememberGoal = goal => {
+    const key = cleanText(goal && goal.key, 160);
+    if (key && !seenSet.has(key)) {
+      seenSet.add(key);
+      config.seenGoalKeys.push(key);
+      if (config.seenGoalKeys.length > 60) config.seenGoalKeys = config.seenGoalKeys.slice(-60);
+    }
+  };
+
+  if (sync.score !== false) {
+    const aggregateHome = finiteNumber(payload.aggregateHomeBase);
+    const aggregateAway = finiteNumber(payload.aggregateAwayBase);
+    if (aggregateHome !== null && aggregateAway !== null) {
+      match.aggregateHomeBase = Math.max(0, Math.floor(aggregateHome));
+      match.aggregateAwayBase = Math.max(0, Math.floor(aggregateAway));
+    }
+  }
+
+  if (isFirstReading || !hasGoalsArray) {
+    rawGoals.forEach(rememberGoal);
+    const latest = rawGoals[rawGoals.length - 1];
+    if (latest && cleanText(latest.playerName, 80) && (latest.side === 'home' || latest.side === 'away')) {
+      const scorer = resolveGoalScorer(game, latest.side, latest, payload);
+      config.lastScorer = { side: latest.side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latest.minute, 20) };
+    }
+    if (sync.score !== false) {
+      const home = finiteNumber(payload.scoreHome);
+      const away = finiteNumber(payload.scoreAway);
+      if (home !== null) match.scoreHome = Math.max(0, Math.floor(home));
+      if (away !== null) match.scoreAway = Math.max(0, Math.floor(away));
+    }
+    return;
+  }
+
+  for (const side of ['home', 'away']) {
+    const scoreField = side === 'home' ? 'scoreHome' : 'scoreAway';
+    const rawScore = finiteNumber(payload[scoreField]);
+    const nextScore = rawScore !== null ? Math.max(0, Math.floor(rawScore)) : null;
+    const currentScore = Number(match[scoreField]) || 0;
+    const newSideGoals = rawGoals.filter(goal =>
+      goal.side === side
+      && cleanText(goal.key, 160)
+      && !seenSet.has(cleanText(goal.key, 160))
+      && cleanText(goal.playerName, 80)
+    );
+
+    if (sync.score === false) {
+      newSideGoals.forEach(rememberGoal);
+      continue;
+    }
+    if (nextScore === null) continue;
+
+    if (nextScore < currentScore) {
+      clearPendingGoal(game.id, side);
+      match[scoreField] = nextScore;
+      newSideGoals.forEach(rememberGoal);
+      continue;
+    }
+
+    if (nextScore > currentScore) {
+      if (newSideGoals.length > 0) {
+        clearPendingGoal(game.id, side);
+        match[scoreField] = nextScore;
+        newSideGoals.forEach(rememberGoal);
+        const latestGoal = newSideGoals[newSideGoals.length - 1];
+        const scorer = resolveGoalScorer(game, side, latestGoal, payload);
+        config.lastScorer = { side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latestGoal.minute, 20) };
+        if (sync.scorerAuto !== false && scorer.name) {
+          state.visual.scorerShow = {
+            id: nextEventId(),
+            side,
+            catalogPlayerId: scorer.catalogPlayerId,
+            number: scorer.number,
+            name: scorer.name,
+            withGoal: true
+          };
+        }
+      } else if (sync.scorerAuto === false) {
+        clearPendingGoal(game.id, side);
+        match[scoreField] = nextScore;
+      } else {
+        const pendingKey = `${game.id}:${side}`;
+        const existing = pendingFlashscoreGoals.get(pendingKey);
+        if (!existing || existing.targetScore !== nextScore) {
+          clearPendingGoal(game.id, side);
+          const timer = setTimeout(() => {
+            pendingFlashscoreGoals.delete(pendingKey);
+            if (game.flashscore && game.flashscore.sync && game.flashscore.sync.score !== false) {
+              game.match[scoreField] = nextScore;
+              syncLegacyPrimary(state);
+              atomicWrite();
+            }
+          }, 5000);
+          if (timer && typeof timer.unref === 'function') timer.unref();
+          pendingFlashscoreGoals.set(pendingKey, { targetScore: nextScore, timer, createdAt: Date.now() });
+        }
+      }
+      continue;
+    }
+
+    // nextScore === currentScore: se o nome do autor chegou depois do timeout (ou com placar já atualizado)
+    if (newSideGoals.length > 0) {
+      newSideGoals.forEach(rememberGoal);
+      const latestGoal = newSideGoals[newSideGoals.length - 1];
+      const scorer = resolveGoalScorer(game, side, latestGoal, payload);
+      config.lastScorer = { side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latestGoal.minute, 20) };
+      if (sync.scorerAuto !== false && scorer.name) {
+        state.visual.scorerShow = {
+          id: nextEventId(),
+          side,
+          catalogPlayerId: scorer.catalogPlayerId,
+          number: scorer.number,
+          name: scorer.name,
+          withGoal: false
+        };
+      }
+    }
+  }
+}
+
+function applyAutomaticSubstitutions(game, payload, isFirstReading) {
+  if (!game || !game.lineups || !Array.isArray(payload.substitutions)) return false;
+  const config = game.flashscore || {};
+  const sync = config.sync || {};
+  if (!Array.isArray(config.seenSubKeys)) config.seenSubKeys = [];
+  const seenSet = new Set(config.seenSubKeys);
+  const rawSubs = payload.substitutions.filter(safeObject);
+  const newSubs = rawSubs.filter(sub => {
+    const key = cleanText(sub.key, 160);
+    return key && !seenSet.has(key) && (sub.side === 'home' || sub.side === 'away') && cleanText(sub.outName, 80) && cleanText(sub.inName, 80);
+  });
+  if (!newSubs.length) return false;
+
+  const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
+  let anyChanged = false;
+
+  for (const side of ['home', 'away']) {
+    const sideSubs = newSubs.filter(sub => sub.side === side).slice(0, 5);
+    if (!sideSubs.length) continue;
+    sideSubs.forEach(sub => {
+      const key = cleanText(sub.key, 160);
+      if (key && !seenSet.has(key)) {
+        seenSet.add(key);
+        config.seenSubKeys.push(key);
+        if (config.seenSubKeys.length > 60) config.seenSubKeys = config.seenSubKeys.slice(-60);
+      }
+    });
+
+    const lineup = game.lineups[side];
+    if (!lineup || !Array.isArray(lineup.starters)) continue;
+    const catalogTeam = resolveCatalogTeam(game, side, payload);
+    const usedSlots = new Set();
+    const usedBench = new Set();
+    const logPairs = [];
+    const showPairs = [];
+
+    for (const sub of sideSubs) {
+      const outResolved = enrichLineupPlayerWithCatalog({ name: sub.outName, externalId: sub.outExternalId }, {}, catalogTeam, catalog);
+      const slot = lineup.starters.findIndex((starter, index) => {
+        if (usedSlots.has(index) || !starter || !starter.name) return false;
+        if (outResolved.catalogPlayerId && starter.catalogPlayerId === outResolved.catalogPlayerId) return true;
+        return namesCompatible(sub.outName, starter.name);
+      });
+      if (slot === -1) continue;
+      usedSlots.add(slot);
+
+      const inResolved = enrichLineupPlayerWithCatalog(
+        { name: sub.inName, externalId: sub.inExternalId },
+        { position: lineup.starters[slot].position },
+        catalogTeam,
+        catalog
+      );
+      const benchIndex = Array.isArray(lineup.bench)
+        ? lineup.bench.findIndex((candidate, idx) => {
+            if (usedBench.has(idx) || !candidate || !candidate.name) return false;
+            if (inResolved.catalogPlayerId && candidate.catalogPlayerId === inResolved.catalogPlayerId) return true;
+            return namesCompatible(sub.inName, candidate.name);
+          })
+        : -1;
+      if (benchIndex >= 0) usedBench.add(benchIndex);
+
+      const outPlayer = normalizeLineupPlayer(lineup.starters[slot], defaultLineupStarters()[slot]);
+      const sourceIn = benchIndex >= 0 ? lineup.bench[benchIndex] : inResolved;
+      const inPlayer = normalizeLineupPlayer({ ...sourceIn, position: outPlayer.position || sourceIn.position }, outPlayer);
+      lineup.starters[slot] = inPlayer;
+      if (!Array.isArray(lineup.subbedOff)) lineup.subbedOff = [];
+      lineup.subbedOff.push(outPlayer);
+      logPairs.push({ slot, benchIndex, out: outPlayer, in: inPlayer });
+      showPairs.push({
+        outNumber: outPlayer.number,
+        outName: outPlayer.name,
+        inNumber: inPlayer.number,
+        inName: inPlayer.name
+      });
+    }
+
+    if (logPairs.length) {
+      if (usedBench.size && Array.isArray(lineup.bench)) {
+        lineup.bench = lineup.bench.filter((_, index) => !usedBench.has(index));
+      }
+      if (!Array.isArray(lineup.subLog)) lineup.subLog = [];
+      lineup.subLog = [...lineup.subLog, { pairs: logPairs }].slice(-10);
+      anyChanged = true;
+      if (!isFirstReading && sync.subAuto !== false && showPairs.length) {
+        state.visual.subShow = {
+          id: nextEventId(),
+          side,
+          pairs: showPairs
+        };
+      }
+    }
+  }
+  return anyChanged;
+}
+
 function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada') {
   if (!game || !safeObject(game.flashscore)) return;
   missingClockReadings.delete(game.id);
+  clearPendingGoalsForGame(game.id);
   // Um jogo novo volta a receber os dados da partida; só a escolha de fonte dos times e da competição é mantida.
   if (safeObject(game.flashscore.sync)) {
     for (const group of ['score', 'redCards', 'clock', 'period', 'additionalTime']) game.flashscore.sync[group] = true;
@@ -1641,6 +1926,9 @@ function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada')
   game.flashscore.penaltyShootoutDetected = false;
   game.flashscore.penaltyScoreHome = 0;
   game.flashscore.penaltyScoreAway = 0;
+  game.flashscore.seenGoalKeys = [];
+  game.flashscore.seenSubKeys = [];
+  game.flashscore.lastScorer = null;
   const currentLineups = normalizeLineups(game.lineups);
   for (const side of ['home', 'away']) {
     if (currentLineups[side].source === 'flashscore') currentLineups[side] = defaultLineupTeam();
@@ -1669,8 +1957,10 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
   const config = game.flashscore || {};
   const sync = config.sync || {};
 
+  const hadLastPage = Boolean(config.lastPage && sameFlashscoreMatch(config.lastPage, incomingUrl));
   const changedPage = config.lastPage && !sameFlashscoreMatch(config.lastPage, incomingUrl);
   if (changedPage) resetFlashscoreMatch(game);
+  const isFirstReading = !hadLastPage;
   config.lastUpdate = Date.now();
   config.lastPage = incomingUrl;
   config.lastStatus = cleanText(payload.status || payload.periodLabel || 'Página conectada', 100);
@@ -1735,18 +2025,6 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
     const competition = cleanText(payload.competition, 120);
     if (competition) match.competition = competition;
   }
-  if (sync.score !== false) {
-    const home = finiteNumber(payload.scoreHome);
-    const away = finiteNumber(payload.scoreAway);
-    if (home !== null) match.scoreHome = Math.max(0, Math.floor(home));
-    if (away !== null) match.scoreAway = Math.max(0, Math.floor(away));
-    const aggregateHome = finiteNumber(payload.aggregateHomeBase);
-    const aggregateAway = finiteNumber(payload.aggregateAwayBase);
-    if (aggregateHome !== null && aggregateAway !== null) {
-      match.aggregateHomeBase = Math.max(0, Math.floor(aggregateHome));
-      match.aggregateAwayBase = Math.max(0, Math.floor(aggregateAway));
-    }
-  }
   if (sync.redCards !== false) {
     const homeRedCards = finiteNumber(payload.redCardsHome ?? payload.homeRedCards);
     const awayRedCards = finiteNumber(payload.redCardsAway ?? payload.awayRedCards);
@@ -1804,6 +2082,8 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
     }
   }
   applyAutomaticLineups(game, payload.lineups, payload);
+  applyAutomaticSubstitutions(game, payload, isFirstReading);
+  applyAutomaticGoalsAndScore(game, payload, isFirstReading);
   return { accepted: true, applied: true, gameId: game.id };
 }
 

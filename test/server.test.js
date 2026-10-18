@@ -2939,6 +2939,215 @@ test('alimentadores extraem gols com autor e substituições da aba Resumo ignor
   assert.equal(winPayload.substitutions[0].outExternalId, 'BonId01');
 });
 
+test('gols automáticos com autor: toca gol com autor imediato, espera até 5 s quando o nome atrasa e respeita o botão Automático', async () => {
+  await jsonPost('/api/patch', {
+    catalog: {
+      teams: [{
+        id: 'leverkusen',
+        name: 'Bayer Leverkusen',
+        abbr: 'LEV',
+        externalIds: { flashscore: '4jcj2zMd' },
+        playerIds: ['p_wirtz', 'p_schick']
+      }],
+      players: [
+        {
+          id: 'p_wirtz',
+          name: 'Florian Wirtz',
+          number: '10',
+          position: 'MF',
+          photo: 'https://example.com/wirtz.png',
+          memberships: [{ teamId: 'leverkusen', number: '10', position: 'MF' }]
+        },
+        {
+          id: 'p_schick',
+          name: 'Patrik Schick',
+          externalId: 'WzQQSSfc',
+          number: '14',
+          position: 'FW',
+          photo: 'https://example.com/schick.png',
+          memberships: [{ teamId: 'leverkusen', number: '14', position: 'FW' }]
+        }
+      ]
+    }
+  });
+
+  const send = await prepareFlashscoreGame('lev_goals_01');
+  // Leitura inicial 0x0
+  await send({
+    homeName: 'Leverkusen',
+    awayName: 'Freiburg',
+    homeExternalId: '4jcj2zMd',
+    scoreHome: 0,
+    scoreAway: 0,
+    period: '1º tempo',
+    clock: '10:00',
+    goals: []
+  });
+
+  // Caso 1: placar sobe para 1x0 já com o autor (Wirtz F.) e scorerAuto ligado (padrão)
+  await send({
+    homeName: 'Leverkusen',
+    awayName: 'Freiburg',
+    homeExternalId: '4jcj2zMd',
+    scoreHome: 1,
+    scoreAway: 0,
+    period: '1º tempo',
+    clock: '14:05',
+    goals: [{ key: "home|14'|1 - 0", side: 'home', minute: "14'", playerName: 'Wirtz F.', scoreText: '1 - 0' }]
+  });
+  let current = await json('/api/state');
+  assert.equal(current.match.scoreHome, 1);
+  assert.equal(current.visual.scorerShow.side, 'home');
+  assert.equal(current.visual.scorerShow.withGoal, true);
+  assert.equal(current.visual.scorerShow.catalogPlayerId, 'p_wirtz');
+  assert.equal(current.visual.scorerShow.number, '10');
+  const firstScorerShowId = current.visual.scorerShow.id;
+  assert.ok(firstScorerShowId > 0);
+
+  // Caso 2: placar sobe para 2x0 mas o nome do autor ainda não veio na lista de gols -> aguarda (até 5 s)
+  await send({
+    homeName: 'Leverkusen',
+    awayName: 'Freiburg',
+    homeExternalId: '4jcj2zMd',
+    scoreHome: 2,
+    scoreAway: 0,
+    period: '2º tempo',
+    clock: '76:00',
+    goals: [{ key: "home|14'|1 - 0", side: 'home', minute: "14'", playerName: 'Wirtz F.', scoreText: '1 - 0' }]
+  });
+  current = await json('/api/state');
+  assert.equal(current.match.scoreHome, 1, 'deve segurar o placar enquanto aguarda o nome do autor (até 5 s)');
+
+  // Leitura seguinte (dentro dos 5 s) traz o autor do 2º gol (Schick P.)
+  await send({
+    homeName: 'Leverkusen',
+    awayName: 'Freiburg',
+    homeExternalId: '4jcj2zMd',
+    scoreHome: 2,
+    scoreAway: 0,
+    period: '2º tempo',
+    clock: '76:02',
+    goals: [
+      { key: "home|14'|1 - 0", side: 'home', minute: "14'", playerName: 'Wirtz F.', scoreText: '1 - 0' },
+      { key: "home|76'|2 - 0", side: 'home', minute: "76'", playerName: 'Schick P.', playerExternalId: 'WzQQSSfc', scoreText: '2 - 0' }
+    ]
+  });
+  current = await json('/api/state');
+  assert.equal(current.match.scoreHome, 2, 'deve liberar o placar assim que o autor chega');
+  assert.ok(current.visual.scorerShow.id > firstScorerShowId);
+  assert.equal(current.visual.scorerShow.withGoal, true);
+  assert.equal(current.visual.scorerShow.catalogPlayerId, 'p_schick');
+  assert.equal(current.visual.scorerShow.number, '14');
+  const secondScorerShowId = current.visual.scorerShow.id;
+
+  // Caso 3: com scorerAuto desligado, o placar sobe na hora sem disparar scorerShow automático, mas guarda lastScorer
+  await jsonPost('/api/patch', { flashscore: { sync: { scorerAuto: false } } });
+  await send({
+    homeName: 'Leverkusen',
+    awayName: 'Freiburg',
+    homeExternalId: '4jcj2zMd',
+    scoreHome: 2,
+    scoreAway: 1,
+    period: '2º tempo',
+    clock: '80:00',
+    goals: [
+      { key: "home|14'|1 - 0", side: 'home', minute: "14'", playerName: 'Wirtz F.', scoreText: '1 - 0' },
+      { key: "home|76'|2 - 0", side: 'home', minute: "76'", playerName: 'Schick P.', playerExternalId: 'WzQQSSfc', scoreText: '2 - 0' },
+      { key: "away|80'|2 - 1", side: 'away', minute: "80'", playerName: 'Grifo V.', scoreText: '2 - 1' }
+    ]
+  });
+  current = await json('/api/state');
+  assert.equal(current.match.scoreAway, 1);
+  assert.equal(current.visual.scorerShow.id, secondScorerShowId, 'não deve disparar GC automático com scorerAuto desligado');
+  assert.equal(current.flashscore.lastScorer.side, 'away');
+  assert.equal(current.flashscore.lastScorer.name, 'Grifo V.');
+});
+
+test('substituições automáticas: atualiza escalação em levas, emite subShow quando Automático está ligado e painel tem os botões Automático', async () => {
+  const html = await (await fetch(`${origin}/control.html`)).text();
+  assert.match(html, /id="scorerAuto"/, 'painel deve ter o botão Automático na linha de Autor do gol');
+  assert.match(html, /id="subAuto"/, 'painel deve ter o botão Automático na linha de Substituição');
+
+  const send = await prepareFlashscoreGame('lev_subs_01');
+  const initialLineups = {
+    home: {
+      formation: '4-2-3-1',
+      coach: 'Alonso X.',
+      starters: [
+        { number: '1', name: 'Hradecky L.', position: 'GK' },
+        { number: '20', name: 'Grimaldo', position: 'DF' },
+        { number: '4', name: 'Tah J.', position: 'DF' },
+        { number: '12', name: 'Tapsoba E.', position: 'DF' },
+        { number: '30', name: 'Frimpong J.', position: 'DF' },
+        { number: '34', name: 'Xhaka G.', position: 'MF' },
+        { number: '8', name: 'Andrich R.', position: 'MF' },
+        { number: '10', name: 'Wirtz F.', position: 'MF' },
+        { number: '7', name: 'Hofmann J.', position: 'MF' },
+        { number: '21', name: 'Adli A.', position: 'MF' },
+        { number: '22', name: 'Boniface V.', position: 'FW' }
+      ],
+      bench: [
+        { number: '14', name: 'Schick P.', position: 'FW', externalId: 'WzQQSSfc' },
+        { number: '19', name: 'Tella N.', position: 'MF' },
+        { number: '25', name: 'Palacios E.', position: 'MF' }
+      ]
+    }
+  };
+
+  await send({
+    homeName: 'Leverkusen',
+    awayName: 'Freiburg',
+    period: '2º tempo',
+    clock: '70:00',
+    lineups: initialLineups,
+    substitutions: []
+  });
+
+  // Troca dupla aos 75' com subAuto ligado (padrão)
+  await send({
+    homeName: 'Leverkusen',
+    awayName: 'Freiburg',
+    period: '2º tempo',
+    clock: '75:10',
+    lineups: initialLineups,
+    substitutions: [
+      { key: "home|75'|boniface|schick", side: 'home', minute: "75'", outName: 'Boniface V.', inName: 'Schick P.', inExternalId: 'WzQQSSfc' },
+      { key: "home|75'|hofmann|tella", side: 'home', minute: "75'", outName: 'Hofmann J.', inName: 'Tella N.' }
+    ]
+  });
+
+  let current = await json('/api/state');
+  const starters = current.lineups.home.starters;
+  assert.ok(starters.some(p => p.name.includes('Schick')), 'Schick deve entrar nos titulares');
+  assert.ok(starters.some(p => p.name.includes('Tella')), 'Tella deve entrar nos titulares');
+  assert.ok(!starters.some(p => p.name.includes('Boniface')), 'Boniface deve sair dos titulares');
+  assert.ok(!starters.some(p => p.name.includes('Hofmann')), 'Hofmann deve sair dos titulares');
+  assert.equal(current.lineups.home.subbedOff.length, 2);
+  assert.equal(current.visual.subShow.side, 'home');
+  assert.equal(current.visual.subShow.pairs.length, 2);
+  const firstSubShowId = current.visual.subShow.id;
+  assert.ok(firstSubShowId > 0);
+
+  // Com subAuto desligado: atualiza escalação mas não dispara subShow
+  await jsonPost('/api/patch', { flashscore: { sync: { subAuto: false } } });
+  await send({
+    homeName: 'Leverkusen',
+    awayName: 'Freiburg',
+    period: '2º tempo',
+    clock: '82:00',
+    lineups: initialLineups,
+    substitutions: [
+      { key: "home|75'|boniface|schick", side: 'home', minute: "75'", outName: 'Boniface V.', inName: 'Schick P.', inExternalId: 'WzQQSSfc' },
+      { key: "home|75'|hofmann|tella", side: 'home', minute: "75'", outName: 'Hofmann J.', inName: 'Tella N.' },
+      { key: "home|82'|andrich|palacios", side: 'home', minute: "82'", outName: 'Andrich R.', inName: 'Palacios E.' }
+    ]
+  });
+  current = await json('/api/state');
+  assert.ok(current.lineups.home.starters.some(p => p.name.includes('Palacios')), 'Palacios deve entrar nos titulares mesmo com subAuto desligado');
+  assert.equal(current.visual.subShow.id, firstSubShowId, 'não deve disparar subShow automático com subAuto desligado');
+});
+
+
 
 
 
