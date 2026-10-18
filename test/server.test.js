@@ -2510,3 +2510,173 @@ test('alimentadores combinam .eventTime e .addedTime nos acréscimos com segundo
   }
 });
 
+test('alimentadores leem o novo layout wcl-* de Formações (com substituídos e IDs) e voltam para a aba Resumo mantendo o cache', () => {
+  const textElement = textContent => ({ textContent });
+  const teamBlock = (name, slug, id) => ({
+    querySelector(selector) {
+      if (selector.includes('participantName')) return textElement(name);
+      if (selector.includes('/equipe/') || selector.includes('/team/')) {
+        return { href: `/equipe/${slug}/${id}/`, getAttribute(attr) { return attr === 'href' ? this.href : ''; } };
+      }
+      return null;
+    }
+  });
+  const scoreWrapper = { children: [textElement('2'), textElement('1')], textContent: '2 - 1' };
+  const duel = {
+    textContent: 'Leverkusen 2 - 1 Freiburg 2º Tempo 88:32',
+    querySelector(selector) {
+      if (selector === '.duelParticipant__home') return teamBlock('Leverkusen', 'leverkusen', '4jcj2zMd');
+      if (selector === '.duelParticipant__away') return teamBlock('Freiburg', 'freiburg', 'fiEQZ7C7');
+      if (selector === '.duelParticipant__score .detailScore__wrapper') return scoreWrapper;
+      if (selector.includes('fixedHeaderDuel__detailStatus')) return textElement('2º Tempo');
+      if (selector.includes('.eventTime')) return textElement('88:32');
+      return null;
+    }
+  };
+  const makeWclPlayer = (side, number, name, slug, id) => {
+    const anchor = {
+      href: `/jogador/${slug}/${id}/`,
+      textContent: `${number} ${name}`,
+      getAttribute(attr) { return attr === 'href' ? this.href : ''; }
+    };
+    return {
+      className: `wcl-lineupsParticipantGeneral_${side}`,
+      parentElement: null,
+      textContent: `${number} ${name}`,
+      getAttribute(attr) { return attr === 'data-testid' ? `wcl-lineupsParticipantGeneral-${side}` : ''; },
+      querySelector(selector) {
+        if (selector.includes('wcl-name_') || selector.includes('nameWrapper') || selector.includes('participantName')) return textElement(name);
+        if (selector.includes('wcl-number_') || selector.includes('participantNumber') || selector.includes('number')) return textElement(number);
+        if (selector.includes('/jogador/') || selector.includes('/player/')) return anchor;
+        return null;
+      }
+    };
+  };
+  const makeWclSection = (title, homePlayers, awayPlayers) => {
+    const makeSide = players => ({
+      className: 'wcl-side_w220s',
+      querySelectorAll(selector) {
+        return selector.includes('wcl-lineupsParticipantGeneral') || selector.includes('participantNew') ? players : [];
+      }
+    });
+    const sides = [makeSide(homePlayers), makeSide(awayPlayers)];
+    const sidesBox = {
+      className: 'wcl-sidesBox_s0e5g',
+      querySelectorAll(selector) {
+        return selector.includes('wcl-side_') || selector.includes('lf__side') ? sides : [];
+      }
+    };
+    const headerText = {
+      textContent: title,
+      parentElement: { nextElementSibling: sidesBox },
+      nextElementSibling: sidesBox
+    };
+    return { headerText, sidesBox };
+  };
+
+  // Casa fez 2 substituições (4 elementos em JOGADORES SUBSTITUÍDOS + 9 em TITULARES = 11 titulares)
+  const homeSubbed = [
+    makeWclPlayer('left', '24', 'Grimaldo', 'grimaldo-alejandro', 'GrimId01'),
+    makeWclPlayer('left', '20', 'Sub Casa 1', 'sub-casa-1', 'SubC0001'),
+    makeWclPlayer('left', '34', 'Xhaka G.', 'xhaka-granit', 'XhakId02'),
+    makeWclPlayer('left', '25', 'Sub Casa 2', 'sub-casa-2', 'SubC0002')
+  ];
+  const homeRemainingStarters = [
+    makeWclPlayer('left', '1', 'Hradecky L. (G) (C)', 'hradecky-lukas', 'HradId01'),
+    ...Array.from({ length: 8 }, (_, idx) => makeWclPlayer('left', String(idx + 2), `Titular Casa ${idx + 2}`, `titular-casa-${idx + 2}`, `HomeSt0${idx + 2}`))
+  ];
+  const awayStarters = [
+    makeWclPlayer('right', '1', 'Atubolu N. (G)', 'atubolu-noah', 'AtubId01'),
+    ...Array.from({ length: 10 }, (_, idx) => makeWclPlayer('right', String(idx + 2), `Titular Fora ${idx + 2}`, `titular-fora-${idx + 2}`, `AwaySt0${idx + 2}`))
+  ];
+  const homeBench = [makeWclPlayer('left', '14', 'Schick P.', 'schick-patrik', 'WzQQSSfc')];
+  const awayBench = [makeWclPlayer('right', '9', 'Holer L.', 'holer-lucas', 'HoleId09')];
+  const homeCoach = [makeWclPlayer('left', '', 'Alonso X.', 'alonso-xabi', 'AlonId01')];
+  const awayCoach = [makeWclPlayer('right', '', 'Schuster J.', 'schuster-julian', 'SchuId01')];
+
+  const wclSections = [
+    makeWclSection('JOGADORES SUBSTITUÍDOS', homeSubbed, []),
+    makeWclSection('TITULARES', homeRemainingStarters, awayStarters),
+    makeWclSection('RESERVAS', homeBench, awayBench),
+    makeWclSection('TÉCNICOS', homeCoach, awayCoach)
+  ];
+  const formationHeader = {
+    className: 'fp-headerFormation_vNhzH',
+    textContent: '4 - 2 - 3 - 1\nFORMAÇÕES\n4 - 4 - 2',
+    querySelector() { return null; },
+    querySelectorAll() { return []; }
+  };
+
+  let activeTab = 'equipes';
+  let summaryClicks = 0;
+  const summaryTab = {
+    textContent: 'Resumo',
+    getAttribute(attr) { return attr === 'href' ? '/jogo/futebol/freiburg-fiEQZ7C7/leverkusen-4jcj2zMd/resumo/resumo-de-jogo/?mid=r7ZNv3no' : ''; },
+    click() {
+      summaryClicks += 1;
+      activeTab = 'resumo';
+    }
+  };
+
+  const location = {
+    get href() {
+      return activeTab === 'equipes'
+        ? 'https://www.flashscore.com.br/jogo/futebol/freiburg-fiEQZ7C7/leverkusen-4jcj2zMd/resumo/equipes/?mid=r7ZNv3no'
+        : 'https://www.flashscore.com.br/jogo/futebol/freiburg-fiEQZ7C7/leverkusen-4jcj2zMd/resumo/resumo-de-jogo/?mid=r7ZNv3no';
+    }
+  };
+
+  const document = {
+    title: 'LEV 2-1 FRE',
+    hidden: false,
+    documentElement: {},
+    body: { innerText: duel.textContent, textContent: duel.textContent },
+    querySelector(selector) {
+      if (selector === '.duelParticipant') return duel;
+      if (activeTab === 'equipes' && (selector.includes('headerFormation') || selector.includes('wcl-headerSection-custom'))) return formationHeader;
+      if (activeTab === 'resumo' && selector.includes('smv__verticalSections')) return {};
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (selector === 'a,button,[role="tab"]') return [summaryTab];
+      if (activeTab === 'equipes' && selector.includes('wcl-headerSection-text')) return wclSections.map(s => s.headerText);
+      return [];
+    },
+    addEventListener() {}
+  };
+
+  const window = { addEventListener() {} };
+  const context = {
+    document, window, location,
+    MutationObserver: class { observe() {} },
+    setInterval() { return 1; }, setTimeout() { return 1; }, clearTimeout() {}, Date
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(projectRoot, 'windows-feeder/reader.js'), 'utf8'), context);
+
+  // 1ª leitura na aba Formações: lê os 11 titulares (9 + 2 substituídos), extrai externalId e clica em Resumo
+  const firstPayload = window.PlacarStudioWindowsReader();
+  assert.equal(firstPayload.homeExternalId, '4jcj2zMd');
+  assert.equal(firstPayload.awayExternalId, 'fiEQZ7C7');
+  assert.ok(firstPayload.lineups, 'deve ler as escalações no layout wcl-*');
+  assert.equal(firstPayload.lineups.home.formation, '4-2-3-1');
+  assert.equal(firstPayload.lineups.away.formation, '4-4-2');
+  assert.equal(firstPayload.lineups.home.starters.length, 11);
+  assert.equal(firstPayload.lineups.away.starters.length, 11);
+  assert.equal(firstPayload.lineups.home.starters[0].name, 'Hradecky L.');
+  assert.equal(firstPayload.lineups.home.starters[0].externalId, 'HradId01');
+  assert.equal(firstPayload.lineups.home.starters[0].position, 'GK');
+  assert.ok(firstPayload.lineups.home.starters.some(p => p.name === 'Grimaldo' && p.externalId === 'GrimId01'));
+  assert.ok(firstPayload.lineups.home.bench.some(p => p.name === 'Schick P.' && p.externalId === 'WzQQSSfc'));
+  assert.equal(firstPayload.lineups.home.coach, 'Alonso X.');
+  assert.equal(firstPayload.lineups.away.coach, 'Schuster J.');
+  assert.equal(summaryClicks, 1, 'deve clicar de volta na aba Resumo após capturar a escalação');
+  assert.equal(activeTab, 'resumo');
+
+  // 2ª leitura já na aba Resumo (sem DOM de escalação): mantém a escalação em cache!
+  const secondPayload = window.PlacarStudioWindowsReader();
+  assert.ok(secondPayload.lineups, 'deve manter a escalação em cache na aba Resumo');
+  assert.equal(secondPayload.lineups.home.starters.length, 11);
+  assert.equal(secondPayload.lineups.home.bench[0].externalId, 'WzQQSSfc');
+});
+
+

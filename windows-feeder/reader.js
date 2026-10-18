@@ -10,16 +10,23 @@
     }
     return '';
   };
+  const extractEntityId = (href, pattern) => {
+    const match = clean(href).match(pattern);
+    return match ? match[1] : '';
+  };
   const teamData = (duel, side) => {
     const block = duel && duel.querySelector(`.duelParticipant__${side}`);
-    if (!block) return { name: '', crest: '' };
+    if (!block) return { name: '', crest: '', externalId: '' };
     const name = firstText(block, [
       '.participant__participantNameWrapper .participant__participantName a',
       '.participant__participantNameWrapper a',
       '.participant__participantName'
     ]);
     const image = block.querySelector('img.participant__image, img');
-    return { name, crest: image ? clean(image.currentSrc || image.src) : '' };
+    const link = block.querySelector('a[href*="/equipe/" i], a[href*="/team/" i]');
+    const href = link && (link.getAttribute && link.getAttribute('href') || link.href);
+    const externalId = extractEntityId(href, /\/(?:equipe|team)\/[^/?#]+\/([a-z0-9]+)\/?/i);
+    return { name, crest: image ? clean(image.currentSrc || image.src) : '', externalId };
   };
   const scoreData = duel => {
     const wrapper = duel && duel.querySelector('.duelParticipant__score .detailScore__wrapper');
@@ -130,8 +137,10 @@
     return positions.slice(0, playerCount);
   };
   const currentLineupPlayer = element => {
+    if (!element || !element.querySelector) return null;
     const identity = element.querySelector('[data-testid="wcl-lineupsParticipantName"]') || element;
-    let name = firstText(identity, [
+    const rawName = firstText(identity, [
+      '[class*="wcl-name_" i]',
       '[class*="nameWrapper" i] [data-testid*="scores-simple-text" i]',
       '[class*="nameWrapper" i] > span',
       '[class*="nameWrapper" i] a',
@@ -139,50 +148,85 @@
       'a[href*="/jogador/" i]',
       'a[href*="/player/" i]'
     ]);
-    name = name.replace(/\s*\((?:G|GK|C)\)\s*$/i, '').trim();
+    const isGoalkeeper = /\((?:G|GK)\)/i.test(rawName);
+    const name = rawName.replace(/(?:\s*\((?:G|GK|C)\))+\s*$/i, '').trim();
     const numberText = firstText(element, [
+      '[class*="wcl-number_" i]',
       '[class*="participantNumber" i]',
       '[class*="number_" i]',
       '[class*="number" i]'
     ]);
     const numberMatch = numberText.match(/\d{1,3}/);
     if (!name || name.length < 2) return null;
-    return { number: numberMatch ? numberMatch[0] : '', name: name.slice(0, 80), position: lineupPosition(element) };
+    const link = element.querySelector('a[href*="/jogador/" i], a[href*="/player/" i]');
+    const href = link && (link.getAttribute && link.getAttribute('href') || link.href);
+    const externalId = extractEntityId(href, /\/(?:jogador|player)\/[^/?#]+\/([a-z0-9]+)\/?/i);
+    const position = lineupPosition(element) || (isGoalkeeper ? 'GK' : '');
+    return {
+      number: numberMatch ? numberMatch[0] : '',
+      name: name.slice(0, 80),
+      position,
+      ...(externalId ? { externalId } : {})
+    };
   };
   const currentLineupData = () => {
-    const root = document.querySelector('.tabContent__lineups, [data-analytics-context="tab-lineups"], .lf__lineUp');
-    if (!root) return null;
+    const legacyRoot = document.querySelector('.tabContent__lineups, [data-analytics-context="tab-lineups"], .lf__lineUp');
+    const headerNodes = [...(document.querySelectorAll ? document.querySelectorAll('[data-testid="wcl-headerSection-text"], [class*="headerSection" i]') : [])];
+    if (!legacyRoot && !headerNodes.length) return null;
+    const root = legacyRoot || document;
 
     const result = { home: { formation: '', coach: '', starters: [], bench: [] }, away: { formation: '', coach: '', starters: [], bench: [] } };
-    const header = root.querySelector('.lf__formationHeader') || document.querySelector('.lf__formationHeader');
+    const header = (root.querySelector && root.querySelector('.lf__formationHeader'))
+      || document.querySelector('.lf__formationHeader, [class*="headerFormation" i], [data-testid="wcl-headerSection-custom"]');
     if (header) {
-      const awayFormation = header.querySelector('.lf__formationHeader--away');
-      result.away.formation = formationValue(awayFormation && awayFormation.textContent);
-      const homeFormation = [...header.querySelectorAll('span')].find(element => {
-        const identity = clean(typeof element.className === 'string' ? element.className : element.getAttribute && element.getAttribute('class'));
-        return !/lf__formationHeader--(?:away|label)/.test(identity) && formationValue(element.textContent);
-      });
-      result.home.formation = formationValue(homeFormation && homeFormation.textContent);
+      const awayFormation = header.querySelector && header.querySelector('.lf__formationHeader--away');
+      if (awayFormation) {
+        result.away.formation = formationValue(awayFormation.textContent);
+        const homeFormation = [...(header.querySelectorAll ? header.querySelectorAll('span') : [])].find(element => {
+          const identity = clean(typeof element.className === 'string' ? element.className : element.getAttribute && element.getAttribute('class'));
+          return !/lf__formationHeader--(?:away|label)/.test(identity) && formationValue(element.textContent);
+        });
+        result.home.formation = formationValue(homeFormation && homeFormation.textContent);
+      } else {
+        const matches = clean(header.textContent).match(/\b\d(?:\s*-\s*\d){1,4}\b/g) || [];
+        if (matches[0]) result.home.formation = matches[0].replace(/\s/g, '');
+        if (matches[1]) result.away.formation = matches[1].replace(/\s/g, '');
+      }
     }
 
-    const sections = [...root.querySelectorAll('.lf__lineUp .section, .lf__lineUp > .section, .section')];
+    const sections = [...(root.querySelectorAll ? root.querySelectorAll('.lf__lineUp .section, .lf__lineUp > .section, .section') : [])];
     const sectionLabel = section => normalizedLabel(firstText(section, ['[data-testid="wcl-headerSection-text"]', '[class*="headerSection" i]']));
-    const findSection = pattern => sections.find(section => pattern.test(sectionLabel(section)));
+    const sectionSides = box => {
+      if (!box || !box.querySelectorAll) return [];
+      return [...box.querySelectorAll('.lf__sides > .lf__side, .lf__side, [class*="wcl-sides_" i] > [class*="wcl-side_" i], [class*="wcl-side_" i]')].slice(0, 2);
+    };
+    const findSection = pattern => {
+      const legacy = sections.find(section => pattern.test(sectionLabel(section)));
+      if (legacy && sectionSides(legacy).length) return legacy;
+      const headerNode = headerNodes.find(node => pattern.test(normalizedLabel(node.textContent)));
+      if (!headerNode) return legacy || null;
+      const parent = headerNode.parentElement;
+      if (parent && parent.nextElementSibling) return parent.nextElementSibling;
+      if (headerNode.nextElementSibling) return headerNode.nextElementSibling;
+      return parent || legacy || null;
+    };
+    const subbedSection = findSection(/^(?:jogadores substituidos|substituted players|substituicoes)$/);
     const startersSection = findSection(/^(?:titulares|starting lineup|starters|onze inicial|alineacion titular)$/);
     const benchSection = findSection(/^(?:reservas|substitutos|substitutes|bench|suplentes)$/);
     const coachesSection = findSection(/^(?:tecnicos?|tecnicas?|treinadores?|coaches?|managers?|entrenadores?)$/);
+    const participantSelector = '.lf__participantNew, [class*="participantNew" i], [data-testid^="wcl-lineupsParticipantGeneral"]';
     const readSides = (section, target) => {
       if (!section) return;
-      const sides = [...section.querySelectorAll('.lf__sides > .lf__side, .lf__side')].slice(0, 2);
+      const sides = sectionSides(section);
       ['home', 'away'].forEach((side, index) => {
         const sideRoot = sides[index];
-        if (!sideRoot) return;
+        if (!sideRoot || !sideRoot.querySelectorAll) return;
         const seen = new Set();
-        result[side][target] = [...sideRoot.querySelectorAll('.lf__participantNew, [class*="participantNew" i]')]
+        result[side][target] = [...sideRoot.querySelectorAll(participantSelector)]
           .map(currentLineupPlayer)
           .filter(player => {
             if (!player) return false;
-            const key = normalizedLabel(player.name);
+            const key = player.externalId || normalizedLabel(player.name);
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
@@ -191,11 +235,55 @@
     };
     readSides(startersSection, 'starters');
     readSides(benchSection, 'bench');
-    if (coachesSection) {
-      const sides = [...coachesSection.querySelectorAll('.lf__sides > .lf__side, .lf__side')].slice(0, 2);
+    if (subbedSection) {
+      const subbedSides = sectionSides(subbedSection);
       ['home', 'away'].forEach((side, index) => {
-        const coach = sides[index] && currentLineupPlayer(sides[index]);
-        if (coach) result[side].coach = coach.name.slice(0, 100);
+        if (result[side].starters.length >= 11) return;
+        const subbedRoot = subbedSides[index];
+        if (!subbedRoot || !subbedRoot.querySelectorAll) return;
+        const needed = 11 - result[side].starters.length;
+        const rawSubbed = [...subbedRoot.querySelectorAll(participantSelector)].map(currentLineupPlayer).filter(Boolean);
+        if (!rawSubbed.length) return;
+        const subbedStarters = rawSubbed.length >= needed * 2
+          ? rawSubbed.filter((_, idx) => idx % 2 === 0).slice(0, needed)
+          : rawSubbed.slice(0, needed);
+        const extraBench = rawSubbed.length >= needed * 2
+          ? rawSubbed.filter((_, idx) => idx % 2 === 1)
+          : [];
+        const combined = [...subbedStarters, ...result[side].starters];
+        const gkIndex = combined.findIndex(player => player.position === 'GK');
+        if (gkIndex > 0) {
+          const [gk] = combined.splice(gkIndex, 1);
+          combined.unshift(gk);
+        }
+        const seen = new Set();
+        result[side].starters = combined.filter(player => {
+          const key = player.externalId || normalizedLabel(player.name);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, 11);
+        extraBench.forEach(player => {
+          const key = player.externalId || normalizedLabel(player.name);
+          if (!seen.has(key) && !result[side].bench.some(item => (item.externalId || normalizedLabel(item.name)) === key)) {
+            result[side].bench.push(player);
+          }
+        });
+      });
+    }
+    if (coachesSection) {
+      const sides = sectionSides(coachesSection);
+      ['home', 'away'].forEach((side, index) => {
+        const sideRoot = sides[index];
+        if (!sideRoot) return;
+        const candidate = (sideRoot.querySelectorAll && sideRoot.querySelectorAll(participantSelector)[0])
+          || (sideRoot.querySelector && sideRoot.querySelector(participantSelector))
+          || sideRoot;
+        const coach = currentLineupPlayer(candidate);
+        if (coach) {
+          result[side].coach = coach.name.slice(0, 100);
+          if (coach.externalId) result[side].coachExternalId = coach.externalId;
+        }
       });
     }
     ['home', 'away'].forEach(side => {
@@ -207,7 +295,17 @@
     const total = result.home.starters.length + result.away.starters.length + result.home.bench.length + result.away.bench.length;
     return total ? result : null;
   };
-  const lineupData = () => {
+  let lineupTabRequestedAt = 0;
+  let summaryTabRequestedAt = 0;
+  let cachedLineupsKey = '';
+  let cachedLineups = null;
+  const currentMatchKey = () => {
+    const href = String(location && location.href || '');
+    const midMatch = href.match(/[?&]mid=([^&#]+)/i);
+    if (midMatch) return midMatch[1].toLowerCase();
+    return href.split(/[?#]/)[0].replace(/\/resumo\/.*$/i, '').replace(/\/+$/, '').toLowerCase();
+  };
+  const readFreshLineupData = () => {
     const current = currentLineupData();
     if (current) return current;
     const result = { home: { formation: '', coach: '', starters: [], bench: [] }, away: { formation: '', coach: '', starters: [], bench: [] } };
@@ -264,9 +362,43 @@
     const total = result.home.starters.length + result.away.starters.length + result.home.bench.length + result.away.bench.length;
     return total ? result : null;
   };
-  let lineupTabRequestedAt = 0;
+  const lineupData = () => {
+    const matchKey = currentMatchKey();
+    if (matchKey && matchKey !== cachedLineupsKey) {
+      cachedLineupsKey = matchKey;
+      cachedLineups = null;
+    }
+    const fresh = readFreshLineupData();
+    if (fresh) {
+      cachedLineupsKey = matchKey;
+      cachedLineups = fresh;
+      return fresh;
+    }
+    return cachedLineups;
+  };
+  const returnToSummaryTab = () => {
+    const onLineupsUrl = /\/resumo\/equipes/i.test(String(location && location.href || ''));
+    const summaryMounted = Boolean(document.querySelector('.smv__verticalSections, .smv__incidentsHeader, [class*="verticalSections"]'));
+    if ((!onLineupsUrl && summaryMounted) || Date.now() - summaryTabRequestedAt < 3000) return false;
+    const summaryTab = [...document.querySelectorAll('a,button,[role="tab"]')].find(element => {
+      const label = normalizedLabel(element.textContent);
+      const href = clean(element.getAttribute && element.getAttribute('href'));
+      const analytics = normalizedLabel(element.getAttribute && (element.getAttribute('data-analytics-alias') || element.getAttribute('data-testid')));
+      return /^(?:resumo|resumo de jogo|sumario|summary|match|jogo)$/.test(label)
+        || /\/resumo\/resumo-de-jogo(?:\/|$|[?#])/i.test(href)
+        || /(?:match-summary|resumo-de-jogo)/.test(analytics);
+    });
+    if (!summaryTab) return false;
+    summaryTabRequestedAt = Date.now();
+    summaryTab.click();
+    return true;
+  };
   const ensureLineupsLoaded = () => {
-    if (lineupData() || Date.now() - lineupTabRequestedAt < 5000) return false;
+    if (lineupData()) {
+      returnToSummaryTab();
+      return false;
+    }
+    if (Date.now() - lineupTabRequestedAt < 5000) return false;
     const tab = [...document.querySelectorAll('a,button,[role="tab"]')].find(element => {
       const label = normalizedLabel(element.textContent);
       const href = clean(element.getAttribute && element.getAttribute('href'));
@@ -319,6 +451,7 @@
   };
 
   window.PlacarStudioWindowsReader = () => {
+    const lineups = lineupData();
     ensureLineupsLoaded();
     const duel = document.querySelector('.duelParticipant');
     if (!duel) return null;
@@ -329,7 +462,6 @@
     const aggregate = aggregateData(duel);
     const redCards = redCardData(home.name, away.name);
     const penaltyShootout = penaltyShootoutData(duel);
-    const lineups = lineupData();
     const periodLabel = firstText(duel, [
       '.duelParticipant__score .fixedHeaderDuel__detailStatus',
       '.duelParticipant__score .detailScore__status',
@@ -345,6 +477,7 @@
     return {
       source: 'windows-background-feeder', url: location.href, title: document.title,
       homeName: home.name, awayName: away.name, homeCrest: home.crest, awayCrest: away.crest,
+      homeExternalId: home.externalId, awayExternalId: away.externalId,
       scoreHome: score.home, scoreAway: score.away,
       aggregateHomeBase: aggregate.home, aggregateAwayBase: aggregate.away, aggregateSourceText: aggregate.source,
       redCardsHome: redCards.home, redCardsAway: redCards.away, competition: competitionName(),
