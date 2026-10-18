@@ -22,7 +22,8 @@ Decisões do usuário:
 - Recortes no Ao vivo: qualquer competição do Banco; página; primeiros N; times do jogo; times escolhidos (posições
   reais, tabela mais curta). Grupos: escolher o grupo (título "COMPETIÇÃO · GRUPO A").
 - Entregas:
-  - **A1** — formato da competição e tabela oficial no Banco.
+  - **A1** — formato da competição e tabela oficial no Banco; IDs nas plataformas (Flashscore, SofaScore, 365Scores…)
+    para times e competições.
   - **A2** — mini e completa na tela com todos os recortes.
   - **A3** — classificação ao vivo: jogos da rodada (o da transmissão entra sozinho; outros com placar manual e
     situação Não começou / Ao vivo / Encerrado), tabela ao vivo = oficial + jogos ao vivo/encerrados, título "· AO
@@ -37,6 +38,7 @@ do Banco; salvo na competição.
 ## 3. Alimentadores (fontes de dados)
 
 - Estrutura única de fontes por jogo (Manual, Banco, Flashscore, SofaScore…), todas preenchendo os mesmos dados.
+- Casamento pelos IDs nas plataformas guardados no Banco (times, competições e, depois, jogadores); sem ID, pelo nome.
 - Flashscore, novas leituras: autor de cada gol (gol com autor automático, esperando até ~5 s pelo nome; precisa de
   um link de jogo com gols para testar), classificação da competição, placares dos outros jogos da rodada.
 - SofaScore: nova fonte pela extensão do navegador, lendo só o que aparece na página aberta (como o Flashscore).
