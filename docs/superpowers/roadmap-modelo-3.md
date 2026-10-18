@@ -24,7 +24,9 @@ Decisões do usuário:
 - Entregas:
   - **A1** — formato da competição e tabela oficial no Banco; IDs nas plataformas (Flashscore, SofaScore, 365Scores…)
     para times e competições.
-  - **A2** — mini e completa na tela com todos os recortes.
+  - **A2** — mini e completa na tela com todos os recortes; "Vaga garantida" por time (ex.: campeão da Copa do Brasil
+    na Libertadores): escolhe a faixa/vaga, o time aparece com essa cor em qualquer posição e com uma marca; a "vaga
+    que desce" é ajustada no fim da faixa (manual).
   - **A3** — classificação ao vivo: jogos da rodada (o da transmissão entra sozinho; outros com placar manual e
     situação Não começou / Ao vivo / Encerrado), tabela ao vivo = oficial + jogos ao vivo/encerrados, título "· AO
     VIVO", setas ▲▼ (diferença para a oficial), opção "Mostrar quando mudar de posição", botão "Fechar rodada"
@@ -32,8 +34,9 @@ Decisões do usuário:
 
 ## 2. Tabelas — Parte B: chaveamento de copa
 
-Projeto "Tabela do mata mata (Quartas + PNG)" do pacote; fases até a final; jogos de ida e volta; escudos e siglas
-do Banco; salvo na competição.
+Projeto "Tabela do mata mata (Quartas + PNG)" do pacote; fases até a final; jogos de ida e volta, placar agregado e
+pênaltis; escudos e siglas do Banco; salvo na competição. Copas com fase de grupos (Libertadores, Copa do Mundo):
+grupos da Parte A + chaveamento da Parte B.
 
 ## 3. Alimentadores (fontes de dados)
 
