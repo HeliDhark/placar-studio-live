@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.38
+PLACAR STUDIO LIVE 1.0.39
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -97,6 +97,15 @@ Tabela de classificação (em cada competição):
   empatados em tudo mostram setas para você escolher quem fica na frente. Com
   grupos, escolha o grupo antes de adicionar os times. Salve com Salvar
   competição.
+- Vaga garantida: em cada time da classificação, escolha uma faixa (ex.:
+  Libertadores para o campeão da Copa do Brasil). O time aparece com a cor
+  dessa faixa em qualquer posição e com "•" ao lado da posição. A vaga que
+  "desce" (G6 vira G7) é ajustada no fim da faixa, no Formato.
+- Na tela (Modelo 3): no Ao vivo, o cartão Tabelas mostra a classificação.
+  Escolha a competição (a do jogo ou outra do Banco), o grupo, Mini (10 linhas,
+  com o placar no ar) ou Completa (20 linhas; o placar sai e volta no fim) e o
+  que mostrar: Página, Primeiros (ex.: 4), Times do jogo, Escolher times ou
+  Todas em sequência. Mostrar deixa no ar pelo Tempo ou, com Fixa, até Retirar.
 
 Em Clubes e seleções, o bloco “Puxar do Flashscore” aceita o link principal ou
 o link da aba Elenco de um time. O programa abre um Microsoft Edge invisível,
