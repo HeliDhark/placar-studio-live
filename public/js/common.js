@@ -413,6 +413,24 @@
   // linhas de y -88 a -555 e jogadores espaçados como no pacote.
   const PITCH_4231 = [[0, 0], [-220, -91], [-99, -85], [72, -85], [189, -91], [-99, -266], [72, -266], [-208, -442], [-17, -411], [179, -442], [-17, -555]];
   const PITCH_STEP = { 1: 0, 2: 171, 3: 193, 4: 136, 5: 102 };
+  // Nome curto para a TV: o sobrenome, com partículas (VAN DIJK, DE LA CRUZ) e sufixos (CENI FILHO).
+  // Nome de duas palavras com sufixo (VINÍCIUS JÚNIOR) fica inteiro.
+  const NAME_SUFFIXES = ['JUNIOR', 'JR', 'JR.', 'FILHO', 'NETO', 'SOBRINHO'];
+  const NAME_PARTICLES = ['VAN', 'VON', 'DE', 'DA', 'DO', 'DOS', 'DAS', 'DI', 'DEL', 'LA', 'LE', 'DU', 'TEN', 'TER'];
+  function shortPlayerName(name) {
+    const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length <= 1) return words.join(' ');
+    const plain = word => word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    let start = words.length - 1;
+    if (NAME_SUFFIXES.includes(plain(words[start]))) {
+      if (words.length === 2) return words.join(' ');
+      start -= 1;
+    }
+    while (start > 1 && NAME_PARTICLES.includes(plain(words[start - 1]))) start -= 1;
+    if (start === 1 && NAME_PARTICLES.includes(plain(words[0]))) start = 0;
+    return words.slice(start).join(' ');
+  }
+
   function lineupPitch(lines) {
     const counts = lines.map(line => line.length);
     if (counts.join('-') === '1-4-2-3-1') return PITCH_4231.map(([x, y]) => ({ x, y }));
@@ -517,7 +535,7 @@
   window.Placar = {
     CARD_LABELS, CARD_PROJECTS, VAR_KINDS, VAR_MOTIVES, VAR_DECISIONS,
     STAT_KEYS, STAT_LABELS, possessionPair, model3StatSnapshot,
-    lineupLines, lineupPitch, benchLayout, model3LineupSnapshot,
+    lineupLines, lineupPitch, benchLayout, model3LineupSnapshot, shortPlayerName,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,

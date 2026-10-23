@@ -6,6 +6,8 @@
   // camada com recorte usa a última camada sem recorte como máscara; camadas "lift" só servem de máscara.
 
   const TEXT_DENSITY = 3;
+  // Abaixo de 85% do corpo, o texto troca pela forma curta oferecida pela ligação.
+  const SHORT_TEXT_RATIO = 0.85;
   const EMPTY_CLIP = 'empty';
 
   function cubicBezier(x1, y1, x2, y2) {
@@ -158,7 +160,7 @@
 
   function paintText(ctx, layer, ms, bind, tint) {
     const text = layer.text;
-    const content = bind.text ? bind.text(layer, text.content, ctx) : text.content;
+    let content = bind.text ? bind.text(layer, text.content, ctx) : text.content;
     if (!content) return;
     const family = bind.font ? bind.font(layer) : '"Segoe UI", Arial, sans-serif';
     const maxWidth = bind.fitWidth ? bind.fitWidth(layer, content, ctx) : 0;
@@ -173,7 +175,15 @@
       const measured = ctx.measureText('H').actualBoundingBoxAscent || base * 0.7;
       base = base * targetCap / measured;
     }
-    const size = fitFontSize(ctx, content, family, base, maxWidth, weight);
+    let size = fitFontSize(ctx, content, family, base, maxWidth, weight);
+    // Nome que só caberia encolhendo demais: a ligação pode oferecer uma forma curta (ex.: o sobrenome).
+    if (bind.shortText && maxWidth && size < base * SHORT_TEXT_RATIO) {
+      const short = bind.shortText(layer, content);
+      if (short && short !== content) {
+        content = short;
+        size = fitFontSize(ctx, content, family, base, maxWidth, weight);
+      }
+    }
     ctx.font = `${weight}${size}px ${family}`;
     ctx.textAlign = text.align === 'left' || text.align === 'right' ? text.align : 'center';
     // Centraliza pela altura das maiúsculas (números e siglas não têm perna para baixo).

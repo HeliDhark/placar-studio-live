@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const { applySofaScore, newGame } = require('../server');
+const { applySofaScore, newGame, normalizeLineups } = require('../server');
 const { readSofaScoreData } = require('../windows-feeder/sofascore-reader');
 
 const url = 'https://www.sofascore.com/pt/football/match/time-a-time-b/abcDef#id:123456';
@@ -132,6 +132,10 @@ test('escalação chega depois de uma substituição: preenche o time e reaplica
   item.lineups.home.subLog = [{ pairs: [{ slot: -1, benchIndex: -1,
     out: { catalogPlayerId: '', externalId: '794937', number: '10', name: 'Carles Aleñá', position: '', photo: '', captain: false, yellowCards: 0 },
     in: { catalogPlayerId: '', externalId: '1001967', number: '12', name: 'Hugo Novoa', position: '', photo: '', captain: false, yellowCards: 0 } }] }];
+  item.lineups.home.subbedOff = [item.lineups.home.subLog[0].pairs[0].out];
+  // Como no programa: o estado passa pela limpeza a cada salvamento (a troca pendente não pode sumir).
+  item.lineups = normalizeLineups(item.lineups);
+  assert.equal(item.lineups.home.subLog[0].pairs[0].slot, -1, 'troca pendente continua registrada');
   const names = ['Antonio Sivera', 'Ángel Pérez', 'Nahuel Tenaglia', 'Ville Koski', 'Nicolás Valentini', 'Abderrahman Rebbach', 'Pablo Ibáñez', 'Antonio Blanco', 'Carles Aleñá', 'Lucas Boyé', 'Mariano Díaz'];
   const numbers = ['1', '7', '14', '16', '2', '21', '19', '8', '10', '15', '9'];
   const positions = ['GK', 'DF', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW'];

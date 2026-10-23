@@ -11,6 +11,10 @@
   // Medidas em pixels de tela.
   const NAME_WIDTH_LINE = 150;
   const NAME_WIDTH_PITCH = 110;
+  // Folga entre nomes vizinhos no campo (px de tela).
+  const NAME_GAP_PITCH = 8;
+  // Sozinho na linha (goleiro, centroavante único): mais espaço, dentro da largura da área.
+  const NAME_WIDTH_PITCH_ALONE = 180;
   const TEAM_NAME_WIDTH = 420;
   const BENCH_ROW = 44;
   const BENCH_TOP = 90;
@@ -345,7 +349,9 @@
         if (layer.lineupRole === 'name') {
           // Na apresentação do goleiro (tela individual), há espaço amplo (500 px), ao contrário de 4 jogadores dividindo 150 px cada
           const isGk = !layer.pitchSlotName && layer.player && layer.player.position === 'GK';
-          let maxWidth = layer.pitchSlotName ? NAME_WIDTH_PITCH : (isGk ? 500 : NAME_WIDTH_LINE);
+          let maxWidth = layer.pitchSlotName
+            ? (layer.slotSpan ? Math.min(NAME_WIDTH_PITCH, layer.slotSpan - NAME_GAP_PITCH) : NAME_WIDTH_PITCH_ALONE)
+            : (isGk ? 500 : NAME_WIDTH_LINE);
           if (!layer.pitchSlotName && layer.player) {
             const cards = Math.max(0, Math.min(3, parseInt(layer.player.yellowCards, 10) || 0));
             const hasCap = Boolean(layer.player.captain);
@@ -357,6 +363,8 @@
         if (layer.lineupRole === 'teamName' || layer.lineupRole === 'coachName') return TEAM_NAME_WIDTH / scaleX;
         return 0;
       },
+      // Nome que não cabe sem encolher demais: só o sobrenome (como nos gráficos da TV).
+      shortText: (layer, content) => (layer.lineupRole === 'name' && window.Placar && window.Placar.shortPlayerName ? window.Placar.shortPlayerName(content) : ''),
       font: fonts.font,
       weight: fonts.weight
     };

@@ -169,7 +169,8 @@ function normalizeLineupTeam(source, fallbackSource = 'flashscore') {
     subbedOff: (Array.isArray(value.subbedOff) ? value.subbedOff : []).slice(-24).map(player => normalizeLineupPlayer(player)),
     subLog: (Array.isArray(value.subLog) ? value.subLog : []).slice(-10).filter(safeObject).map(entry => ({
       pairs: (Array.isArray(entry.pairs) ? entry.pairs : []).filter(safeObject)
-        .filter(pair => Number.isInteger(pair.slot) && pair.slot >= 0 && pair.slot <= 10 && Number.isInteger(pair.benchIndex) && pair.benchIndex >= -1 && pair.benchIndex <= 23)
+        // slot -1: troca registrada antes de a escalação chegar (é reaplicada quando o time for preenchido).
+        .filter(pair => Number.isInteger(pair.slot) && pair.slot >= -1 && pair.slot <= 10 && Number.isInteger(pair.benchIndex) && pair.benchIndex >= -1 && pair.benchIndex <= 23)
         .slice(0, 5)
         .map(pair => ({ slot: pair.slot, benchIndex: pair.benchIndex, out: normalizeLineupPlayer(pair.out), in: normalizeLineupPlayer(pair.in) }))
     })).filter(entry => entry.pairs.length)
@@ -3787,7 +3788,7 @@ module.exports = {
   normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge, flashscoreIdentity,
   sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl,
   normalizeFlashscoreTeamUrl, sanitizeTeamImport, normalizeFlashscoreCompetitionUrl, sanitizeCompetitionImport,
-  runCompetitionImporter, sameFlashscoreMatch, migrateState, newGame, defaultFeedSources, shouldFeedModule,
+  runCompetitionImporter, sameFlashscoreMatch, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups,
   namesCompatible, findBestPlayerMatch, applyAutomaticCards, applyAutomaticStats, restoreGameStats, applyTeamIdentities,
   applyFlashscore, applySofaScore, resetSofaScoreMatch, buildPenaltyRounds, applyPenaltyShootout
 };

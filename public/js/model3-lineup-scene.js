@@ -91,6 +91,13 @@
         // Campo: um marcador por jogador, na posição do esquema (o "Grupo 3" original é o goleiro, em 960,540).
         const markers = (layer.scene ? layer.scene.layers : []).filter(item => item.kind === 'group' && /^Grupo 3/.test(item.label));
         const kept = markers.slice(0, players.length);
+        const groupScale = Math.abs(((layer.tracks.scale || []).slice(-1)[0] || { v: [1] }).v[0]) || 1;
+        // Distância ao vizinho mais perto da mesma linha (o nome não pode passar dela).
+        const spanOf = index => {
+          const spot = pitchSpots[index];
+          const gaps = pitchSpots.slice(0, kept.length).filter((other, j) => j !== index && Math.abs(other.y - spot.y) < 20).map(other => Math.abs(other.x - spot.x));
+          return gaps.length ? Math.min(...gaps) * groupScale : null;
+        };
         kept.forEach((marker, index) => {
           const spot = pitchSpots[index];
           marker.pitchSlot = index;
@@ -108,7 +115,7 @@
               Object.assign(item, { lineupRole: 'number', player: players[index] });
               if (square) Object.assign(item, { squareDx: firstX(square) - firstX(item), textScale: ((item.tracks.scale || [])[0] || { v: [1] }).v[0] || 1 });
             }
-            else if (String(item.text.content).trim() === 'NOME') Object.assign(item, { lineupRole: 'name', player: players[index], pitchSlotName: true });
+            else if (String(item.text.content).trim() === 'NOME') Object.assign(item, { lineupRole: 'name', player: players[index], pitchSlotName: true, slotSpan: spanOf(index) });
           });
         });
         layer.scene.layers = layer.scene.layers.filter(item => !markers.includes(item) || kept.includes(item));
