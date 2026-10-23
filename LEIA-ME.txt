@@ -42,6 +42,11 @@ placar, cartões vermelhos, relógio (iniciar, pausar, ±1 min, ±1 s e definir)
 período (setas ◀ ▶), acréscimo (− / + e atalhos de +1 a +7), escalação e
 pênaltis. No celular, a mesma tela vira uma coluna com abas embaixo.
 
+Definir o tempo segue o formato do relógio do placar. No formato de 90 minutos,
+o valor é o tempo total do jogo (90:00 = fim do 2º tempo). No formato de 45
+minutos, o valor vale dentro do tempo atual: no 2º tempo, 10:00 são 10 minutos
+do 2º tempo e 45:00 é o fim dele; na prorrogação, de 00:00 a 15:00.
+
 Os campos que o Flashscore está atualizando mostram a etiqueta AUTO. Se você
 mexer à mão num deles, só aquele grupo passa para MANUAL e o Flashscore deixa
 de sobrescrevê-lo. Clique em “MANUAL · voltar ao automático” para que a próxima

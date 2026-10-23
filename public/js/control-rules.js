@@ -201,6 +201,19 @@
     };
   }
 
+  // "Definir" tempo: no formato de 45 minutos o valor digitado vale dentro do tempo atual (2º tempo soma 45:00,
+  // prorrogação soma 90:00/105:00); no de 90 minutos e na contagem regressiva, é o tempo total como sempre.
+  const CLOCK_INPUT_OFFSETS = {
+    SECOND_HALF: 45 * 60, FINISHED: 45 * 60,
+    EXTRA_FIRST: 90 * 60, EXTRA_INTERVAL: 90 * 60,
+    EXTRA_SECOND: 105 * 60, PENALTY_WAIT: 105 * 60, PENALTIES: 105 * 60
+  };
+  function clockInputSeconds(period, clock, typedSeconds) {
+    const seconds = Math.max(0, Math.floor(Number(typedSeconds) || 0));
+    if (!clock || clock.mode === 'countdown' || clock.displayMode !== 'period') return seconds;
+    return seconds + (CLOCK_INPUT_OFFSETS[period] || 0);
+  }
+
   function clockAdjustPatch(clock, deltaSeconds, now) {
     return {
       ...clock,
@@ -217,6 +230,6 @@
 
   window.PlacarRules = {
     PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, varDecisionEffect, varChainedCard, manualOverride, restoreAuto, syncBadge,
-    mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, normalizeName
+    mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, clockInputSeconds, normalizeName
   };
 })();

@@ -1060,9 +1060,12 @@
       setClock(rules.clockAdjustPatch(game().match.clock, Number(button.dataset.clockDelta), Date.now()));
     }));
     $('#clockSet').addEventListener('click', () => {
-      const seconds = parseClock($('#clockSetValue').value);
-      if (seconds == null) return control.toast('Informe o tempo no formato MM:SS.', true);
-      setClock({ ...game().match.clock, seconds, running: false, startedAt: null, precision: 'seconds' });
+      const typed = parseClock($('#clockSetValue').value);
+      if (typed == null) return control.toast('Informe o tempo no formato MM:SS.', true);
+      // No formato de 45 minutos, o valor vale dentro do tempo atual (ex.: 45:00 no 2º tempo = fim do 2º tempo).
+      const { period, clock } = game().match;
+      const seconds = rules.clockInputSeconds(period, clock, typed);
+      setClock({ ...clock, seconds, running: false, startedAt: null, precision: 'seconds' });
     });
     $$('[data-added-delta]').forEach(button => button.addEventListener('click', () => {
       setAdditionalTime((Number(game().match.additionalTime) || 0) + Number(button.dataset.addedDelta));

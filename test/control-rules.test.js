@@ -209,3 +209,21 @@ test('VAR: GC de cartão encadeado', () => {
   assert.equal(rules.varChainedCard({ decision: 'identity', cardType: 'x' }), 'yellow');
   assert.equal(rules.varChainedCard({ decision: 'cardCancelled', cardType: 'red' }), null);
 });
+
+test('Definir tempo segue o formato do placar: no de 45 minutos o valor vale dentro do tempo atual', () => {
+  const period = { mode: 'countup', displayMode: 'period' };
+  const continuous = { mode: 'countup', displayMode: 'continuous' };
+  const min = value => value * 60;
+  // Formato de 45 minutos
+  assert.equal(rules.clockInputSeconds('FIRST_HALF', period, min(30)), min(30));
+  assert.equal(rules.clockInputSeconds('SECOND_HALF', period, min(45)), min(90), '45:00 no 2º tempo = fim do 2º tempo');
+  assert.equal(rules.clockInputSeconds('SECOND_HALF', period, min(10)), min(55));
+  assert.equal(rules.clockInputSeconds('EXTRA_FIRST', period, min(15)), min(105));
+  assert.equal(rules.clockInputSeconds('EXTRA_SECOND', period, min(5)), min(110));
+  assert.equal(rules.clockInputSeconds('HALF_TIME', period, min(45)), min(45), 'intervalo: tempo do 1º tempo');
+  assert.equal(rules.clockInputSeconds('EXTRA_INTERVAL', period, min(15)), min(105), 'intervalo da prorrogação: 1º tempo da prorrogação');
+  assert.equal(rules.clockInputSeconds('FINISHED', period, min(49)), min(94), 'fim de jogo: 2º tempo');
+  // Formato de 90 minutos e contagem regressiva: como hoje
+  assert.equal(rules.clockInputSeconds('SECOND_HALF', continuous, min(90)), min(90));
+  assert.equal(rules.clockInputSeconds('SECOND_HALF', { mode: 'countdown', displayMode: 'period' }, min(10)), min(10));
+});
