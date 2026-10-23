@@ -639,9 +639,147 @@
     return substitutions;
   }
 
+  function cardIncidentsData() {
+    const rows = [...document.querySelectorAll('.smv__participantRow, [class*="participantRow"]')];
+    const cardSelector = [
+      '.yellowCard-ico', '.redCard-ico', '.yellowRedCard-ico',
+      '[class*="yellowCard" i]', '[class*="yellow-card" i]', '[data-testid*="yellowCard" i]', '[data-testid*="yellow-card" i]',
+      '[class*="redCard" i]', '[class*="red-card" i]', '[data-testid*="redCard" i]', '[data-testid*="red-card" i]',
+      '[class*="yellowRed" i]', '[class*="yellow-red" i]', '[data-testid*="yellowRed" i]', '[data-testid*="yellow-red" i]',
+      '[aria-label*="cartão" i]', '[aria-label*="card" i]', '[title*="cartão" i]', '[title*="card" i]'
+    ].join(',');
+
+    const cards = [];
+    const seen = new Set();
+    rows.forEach((row, index) => {
+      if (!row || !row.querySelector) return;
+      const cardNode = row.querySelector(cardSelector);
+      if (!cardNode) return;
+      if (row.querySelector('.smv__subDown, [class*="subDown" i], [data-testid="wcl-icon-incidents-substitution"], .substitution-ico')) return;
+
+      const cardIdentity = `${clean(typeof cardNode.className === 'string' ? cardNode.className : cardNode.getAttribute && cardNode.getAttribute('class'))} ${clean(cardNode.getAttribute && cardNode.getAttribute('data-testid'))} ${clean(cardNode.getAttribute && cardNode.getAttribute('aria-label'))} ${clean(cardNode.getAttribute && cardNode.getAttribute('title'))}`;
+
+      let cardType = '';
+      if (/yellowRed|yellow-red|segundo\s+cart[aã]o|second\s+yellow/i.test(cardIdentity)) {
+        cardType = 'secondYellow';
+      } else if (/redCard|red-card|cart[aã]o\s+vermelho|\bred\s+card\b/i.test(cardIdentity)) {
+        cardType = 'red';
+      } else if (/yellowCard|yellow-card|cart[aã]o\s+amarelo|\byellow\s+card\b|yellow/i.test(cardIdentity)) {
+        cardType = 'yellow';
+      }
+
+      if (!cardType) {
+        if (row.querySelector('.yellowRedCard-ico, [class*="yellowRed" i], [class*="yellow-red" i]')) cardType = 'secondYellow';
+        else if (row.querySelector('.redCard-ico, [class*="redCard" i], [class*="red-card" i]')) cardType = 'red';
+        else if (row.querySelector('.yellowCard-ico, [class*="yellowCard" i], [class*="yellow-card" i]')) cardType = 'yellow';
+      }
+      if (!cardType) return;
+
+      const side = incidentRowSide(row);
+      if (!side) return;
+
+      const rawText = clean(row.textContent);
+      const minuteText = firstText(row, ['.smv__timeBox', '[class*="timeBox" i]', '[class*="incidentTime" i]'])
+        || ((rawText.match(/(?:^|\s)(\d{1,3}(?:\+\d{1,2})?\s*['’′])/) || [])[1] || '');
+      const minute = clean(minuteText);
+
+      const links = row.querySelectorAll
+        ? [...row.querySelectorAll('a.smv__playerName, .smv__playerName, a[href*="/jogador/" i], a[href*="/player/" i], [data-testid*="participantName" i]')]
+        : [];
+      const playerNode = links[0] || null;
+      const rawPlayerName = playerNode ? clean(playerNode.textContent) : '';
+      const playerName = rawPlayerName.replace(/^\(|\)$/g, '').replace(/(?:\s*\((?:G|GK|C)\))+\s*$/i, '').trim();
+      const playerHref = playerNode
+        ? (clean(playerNode.getAttribute && playerNode.getAttribute('href')) || clean(playerNode.href))
+        : '';
+      const playerExternalId = extractEntityId(playerHref, /\/(?:jogador|player)\/[^/?#]+\/([a-z0-9]+)\/?/i);
+
+      const key = `${side}|${minute}|${cardType}|${playerExternalId || normalizedLabel(playerName) || index}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+
+      cards.push({
+        key,
+        side,
+        minute,
+        cardType,
+        type: cardType,
+        playerName: playerName.slice(0, 80),
+        playerExternalId
+      });
+    });
+    return cards;
+  }
+
+  const parseStatNumber = value => {
+    if (value === null || value === undefined) return 0;
+    const cleanNum = String(value).replace(/%/g, '').replace(/,/g, '.').trim();
+    const num = Math.round(Number(cleanNum));
+    return Number.isFinite(num) ? Math.max(0, num) : 0;
+  };
+
+  const normalizeStatCategory = label => {
+    const norm = normalizedLabel(label);
+    if (!norm) return null;
+    if (norm.includes('posse') || norm.includes('possession')) return 'possession';
+    if (norm.includes('total de finaliz') || norm.includes('goal attempt') || norm.includes('total shot') || norm === 'finalizacoes') return 'shots';
+    if ((norm.includes('finalizac') && (norm.includes('alvo') || norm.includes('certa'))) || (norm.includes('shot') && (norm.includes('goal') || norm.includes('target')))) return 'shotsOnTarget';
+    if (norm.includes('escanteio') || norm.includes('corner')) return 'corners';
+    if (norm.includes('falta') || norm.includes('foul')) return 'fouls';
+    if (norm.includes('impedimento') || norm.includes('offside')) return 'offsides';
+    if ((norm.includes('cart') && norm.includes('amarel')) || norm.includes('yellow card')) return 'yellowCards';
+    if (norm.includes('defesa') || norm.includes('save')) return 'saves';
+    return null;
+  };
+
+  let cachedStatistics = null;
+
+  function matchStatisticsData() {
+    const stats = {};
+    const elements = [
+      ...(document.querySelectorAll ? document.querySelectorAll('[data-testid="wcl-statistics"], .wcl-statistics_vZTGP, .stat__row') : [])
+    ];
+
+    elements.forEach(element => {
+      const labelRow = element.querySelector ? element.querySelector('[class*="labelRow"]') : null;
+      let homeText = '';
+      let categoryText = '';
+      let awayText = '';
+
+      if (labelRow && labelRow.children && labelRow.children.length >= 3) {
+        homeText = clean(labelRow.children[0].textContent);
+        categoryText = clean(labelRow.children[1].textContent);
+        awayText = clean(labelRow.children[2].textContent);
+      } else {
+        const homeEl = element.querySelector ? element.querySelector('.stat__homeValue, [class*="homeValue"], [class*="value_"]:first-child') : null;
+        const catEl = element.querySelector ? element.querySelector('.stat__categoryName, [data-testid="wcl-simple-text-01"], [class*="category"]') : null;
+        const awayEl = element.querySelector ? element.querySelector('.stat__awayValue, [class*="awayValue"] [class*="value_"], [class*="value_"]:last-child') : null;
+        homeText = homeEl ? clean(homeEl.textContent) : '';
+        categoryText = catEl ? clean(catEl.textContent) : '';
+        awayText = awayEl ? clean(awayEl.textContent) : '';
+      }
+
+      const key = normalizeStatCategory(categoryText);
+      if (!key) return;
+      if (stats[key]) return;
+
+      stats[key] = {
+        home: parseStatNumber(homeText),
+        away: parseStatNumber(awayText)
+      };
+    });
+
+    if (Object.keys(stats).length > 0) {
+      cachedStatistics = { ...(cachedStatistics || {}), ...stats };
+      return cachedStatistics;
+    }
+    return cachedStatistics;
+  }
+
   function payload() {
     const lineups = lineupData();
     if (document.hidden || lineups) ensureLineupsLoaded();
+    const stats = matchStatisticsData();
     const duel = document.querySelector('.duelParticipant');
     if (!duel) return null;
     const home = teamData(duel, 'home');
@@ -654,6 +792,7 @@
     const penaltyShootout = penaltyShootoutData(duel);
     const goals = goalIncidentsData();
     const substitutions = substitutionIncidentsData();
+    const cards = cardIncidentsData();
     const periodLabel = firstText(duel, [
       '.duelParticipant__score .fixedHeaderDuel__detailStatus',
       '.duelParticipant__score .detailScore__status',
@@ -666,17 +805,24 @@
       '.duelParticipant__score .eventTime'
     ]);
     const addedText = firstText(duel, ['.duelParticipant__score .addedTime']);
-    const addedPart = (addedText.match(/\+\s*\d{1,2}(?::[0-5]\d)?\s*['’′]?/) || [''])[0].replace(/\s+/g, '');
-    const clock = rawClock && addedPart && !rawClock.includes('+') ? `${rawClock}${addedPart}` : (rawClock || addedPart);
-    const addedMatch = addedText.match(/\+(\d+)/);
+    const addedSeconds = (addedText.match(/\+\s*\d{1,2}:[0-5]\d\s*['’′]?/) || [''])[0].replace(/\s+/g, '');
+    const clock = rawClock && addedSeconds && !rawClock.includes('+') ? `${rawClock}${addedSeconds}` : (rawClock || addedSeconds);
+    const addedMatch = (addedText || rawClock || '').match(/\+(\d+)/);
     const clockPrecision = /:\d{2}/.test(clock) ? 'seconds' : (clock ? 'minutes' : '');
+
+    const pageTitle = document.title || '';
+    const titleAbbrMatch = pageTitle.match(/^([A-Z0-9]{2,5})\s+(?:\d+\s*[-–—:]\s*\d+|[-–—])\s+([A-Z0-9]{2,5})\b/i);
+    const homeAbbr = titleAbbrMatch ? titleAbbrMatch[1].toUpperCase() : '';
+    const awayAbbr = titleAbbrMatch ? titleAbbrMatch[2].toUpperCase() : '';
 
     return {
       source: 'flashscore-extension',
       url: location.href,
-      title: document.title,
+      title: pageTitle,
       homeName: home.name,
       awayName: away.name,
+      homeAbbr,
+      awayAbbr,
       homeCrest: home.crest,
       awayCrest: away.crest,
       homeExternalId: home.externalId,
@@ -694,8 +840,10 @@
       penaltyScoreHome: penaltyShootout.home,
       penaltyScoreAway: penaltyShootout.away,
       lineups,
+      stats,
       goals,
       substitutions,
+      cards,
       competition: competitionName(),
       period: periodLabel,
       periodLabel,

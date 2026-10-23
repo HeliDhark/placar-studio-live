@@ -180,5 +180,11 @@
     };
   }
 
-  window.PlacarStandings = { TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, tableSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
+  function liveStandingsTable(competition, catalog, game, groupId = 'main') {
+    if (!competition) return [];
+    const round = game ? liveRound(competition, [], game) : null;
+    return standingsTable(competition, catalog, groupId, round);
+  }
+
+  window.PlacarStandings = { TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
 })();

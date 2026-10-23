@@ -1,6 +1,9 @@
 {
   "version": 15,
   "revision": 1,
+  "settings": {
+    "supersampling": false
+  },
   "match": {
     "competition": "CAMPEONATO",
     "competitionLogo": "",
@@ -138,7 +141,7 @@
     "feederDeviceId": "",
     "sync": {
       "teams": true,
-      "abbreviations": false,
+      "abbreviations": true,
       "crests": true,
       "competition": false,
       "score": true,

@@ -59,9 +59,20 @@ try { state = readJson(statePath); }
 catch { state = readJson(defaultStatePath); }
 
 function atomicWrite() {
-  const temporary = `${statePath}.tmp`;
+  const temporary = `${statePath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(temporary, JSON.stringify(state, null, 2));
-  fs.renameSync(temporary, statePath);
+  try {
+    fs.renameSync(temporary, statePath);
+  } catch (err) {
+    if (['EPERM', 'EBUSY'].includes(err.code)) {
+      try {
+        fs.copyFileSync(temporary, statePath);
+        fs.unlinkSync(temporary);
+      } catch {}
+    } else {
+      throw err;
+    }
+  }
 }
 
 function clone(value) {
@@ -100,10 +111,10 @@ function defaultPenalties() {
 
 function defaultLineupStarters() {
   return ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW']
-    .map(position => ({ number: '', name: '', position }));
+    .map(position => ({ number: '', name: '', position, captain: false, yellowCards: 0 }));
 }
 
-const lineupSources = ['flashscore', 'catalog', 'manual'];
+const lineupSources = ['flashscore', 'sofascore', 'catalog', 'manual'];
 
 function defaultLineupTeam() {
   return { source: 'flashscore', formation: '4-3-3', coach: '', coachId: '', coachPhoto: '', catalogTeamId: '', starters: defaultLineupStarters(), bench: [] };
@@ -128,11 +139,14 @@ function normalizePlayerPosition(value, fallback = '') {
 function normalizeLineupPlayer(source, fallback = {}) {
   const value = safeObject(source) ? source : {};
   return {
-    catalogPlayerId: cleanId(value.catalogPlayerId),
-    number: cleanText(value.number, 4),
-    name: cleanText(value.name, 80),
+    catalogPlayerId: cleanId(value.catalogPlayerId || fallback.catalogPlayerId),
+    externalId: cleanText(value.externalId || fallback.externalId, 100),
+    number: cleanText(value.number !== undefined ? value.number : fallback.number, 4),
+    name: cleanText(value.name || fallback.name, 80),
     position: normalizePlayerPosition(value.position, fallback.position),
-    photo: cleanImage(value.photo)
+    photo: cleanImage(value.photo || fallback.photo),
+    captain: Boolean(value.captain !== undefined ? value.captain : fallback.captain),
+    yellowCards: Math.max(0, Math.min(3, parseInt(value.yellowCards !== undefined ? value.yellowCards : fallback.yellowCards, 10) || 0))
   };
 }
 
@@ -324,7 +338,7 @@ function normalizeCatalog(source) {
   }));
   catalog.competitions = normalizeList('competitions', 1000, (item, id) => ({
     id, name: cleanText(item.name, 120), logo: cleanImage(item.logo),
-    organizerType: ['organization', 'federation'].includes(item.organizerType) ? item.organizerType : 'organization',
+    organizerType: ['organization', 'country', 'federation'].includes(item.organizerType) ? item.organizerType : 'organization',
     organizerId: cleanId(item.organizerId),
     participantType: ['club', 'national', 'both'].includes(item.participantType) ? item.participantType : 'club',
     participantIds: uniqueIds(item.participantIds, 500), guestIds: uniqueIds(item.guestIds, 500),
@@ -405,7 +419,9 @@ function normalizeCatalog(source) {
     item.coachIds = item.coachIds.filter(id => coachIds.has(id));
   });
   catalog.competitions.forEach(item => {
-    const organizerExists = item.organizerType === 'federation' ? federationIds.has(item.organizerId) : organizationIds.has(item.organizerId);
+    const organizerExists = item.organizerType === 'country'
+      ? countryIds.has(item.organizerId)
+      : (item.organizerType === 'federation' ? federationIds.has(item.organizerId) : organizationIds.has(item.organizerId));
     if (!organizerExists) item.organizerId = '';
     const accepts = team => team && (item.participantType === 'both' || team.type === item.participantType);
     item.participantIds = item.participantIds.filter(id => accepts(teamById.get(id)));
@@ -425,12 +441,62 @@ function defaultFlashscore() {
     enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
     urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
     penaltyShootoutDetected: false, penaltyScoreHome: 0, penaltyScoreAway: 0,
-    seenGoalKeys: [], seenSubKeys: [], initialSubsSynced: false, initialGoalsSynced: false, lastScorer: null,
+    seenGoalKeys: [], seenSubKeys: [], seenCardKeys: [],
+    initialSubsSynced: false, initialGoalsSynced: false, initialCardsSynced: false, lastScorer: null,
+    lastStats: null,
     sync: {
-      teams: true, abbreviations: false, crests: true, competition: false, score: true, redCards: true, clock: true, period: true,
-      additionalTime: true, homeTeam: true, awayTeam: true, scorerAuto: true, subAuto: true
+      teams: true, abbreviations: true, crests: true, competition: false, score: true, redCards: true, clock: true, period: true,
+      additionalTime: true, homeTeam: true, awayTeam: true, scorerAuto: true, subAuto: true, cardAuto: true, stats: true
     }
   };
+}
+
+function defaultSofaScore() {
+  return {
+    enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
+    urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
+    penaltyShootoutDetected: false, penaltyScoreHome: 0, penaltyScoreAway: 0,
+    seenGoalKeys: [], seenSubKeys: [], seenCardKeys: [],
+    initialSubsSynced: false, initialGoalsSynced: false, initialCardsSynced: false, lastScorer: null,
+    lastStats: null,
+    sync: {
+      teams: true, abbreviations: true, crests: true, competition: true, score: true, redCards: true, clock: true, period: true,
+      additionalTime: true, homeTeam: true, awayTeam: true, scorerAuto: true, subAuto: true, cardAuto: true, stats: true,
+      colors: true, presentation: true
+    }
+  };
+}
+
+function defaultFeedSources() {
+  return {
+    score: 'flashscore',       // flashscore | sofascore | manual
+    clock: 'flashscore',       // flashscore | sofascore | manual
+    incidents: 'flashscore',   // flashscore | sofascore | manual
+    lineup: 'sofascore',       // sofascore | flashscore | catalog | manual
+    presentation: 'sofascore', // sofascore | flashscore | manual
+    teamColors: 'sofascore',   // sofascore | catalog | manual
+    stats: 'flashscore'        // flashscore | sofascore | manual
+  };
+}
+
+function shouldFeedModule(game, provider, module) {
+  if (!game) return false;
+  const feedSources = game.feedSources || defaultFeedSources();
+  const choice = feedSources[module];
+
+  // Se o operador definiu 'manual' ou 'catalog', desativa alimentação deste módulo pelo provedor externo
+  if (choice === 'manual' || choice === 'catalog') return false;
+
+  // Se estiver configurado explicitamente para outro provedor, verifica se esse outro provedor tem link ativo
+  if (choice && choice !== provider) {
+    const otherConfig = choice === 'sofascore' ? game.sofascore : game.flashscore;
+    const otherUrl = otherConfig && otherConfig.url;
+    const hasOtherProvider = otherConfig && otherConfig.enabled !== false && (choice === 'sofascore' ? sofascoreIdentity(otherUrl) : flashscoreIdentity(otherUrl));
+    // Se a outra fonte estiver configurada e ativa, ela é prioritária para este módulo
+    if (hasOtherProvider) return false;
+  }
+
+  return true;
 }
 
 function defaultRemote() {
@@ -473,7 +539,10 @@ function newGame(id, name, source = {}) {
     penalties: deepMerge(defaultPenalties(), clone(source.penalties || {})),
     lineups: normalizeLineups(source.lineups),
     stats: normalizeStats(source.stats),
-    flashscore: deepMerge(defaultFlashscore(), clone(source.flashscore || {}))
+    statsLocks: safeObject(source.statsLocks) ? { ...source.statsLocks } : {},
+    flashscore: deepMerge(defaultFlashscore(), clone(source.flashscore || {})),
+    sofascore: deepMerge(defaultSofaScore(), clone(source.sofascore || {})),
+    feedSources: deepMerge(defaultFeedSources(), clone(source.feedSources || {}))
   };
 }
 
@@ -600,12 +669,18 @@ function syncLegacyPrimary(value = state) {
   value.penalties = game.penalties;
   value.lineups = game.lineups;
   value.flashscore = game.flashscore;
+  value.sofascore = game.sofascore;
+  value.stats = game.stats;
+  value.statsLocks = game.statsLocks;
 }
 
-const dataSources = ['flashscore', 'catalog', 'manual'];
+const dataSources = ['flashscore', 'sofascore', 'catalog', 'manual'];
 
 // Os padrões do newGame mascaram campos ausentes, por isso a migração lê o objeto original.
 function migrateSourceFields(game, original) {
+  if (!safeObject(game.sofascore)) game.sofascore = defaultSofaScore();
+  if (!safeObject(game.feedSources)) game.feedSources = defaultFeedSources();
+  else game.feedSources = deepMerge(defaultFeedSources(), game.feedSources);
   const rawSync = safeObject(original.flashscore) && safeObject(original.flashscore.sync) ? original.flashscore.sync : {};
   const sync = game.flashscore.sync;
   sync.homeTeam = typeof rawSync.homeTeam === 'boolean' ? rawSync.homeTeam : rawSync.teams !== false;
@@ -613,14 +688,19 @@ function migrateSourceFields(game, original) {
   sync.additionalTime = typeof rawSync.additionalTime === 'boolean' ? rawSync.additionalTime : rawSync.clock !== false;
   sync.scorerAuto = typeof rawSync.scorerAuto === 'boolean' ? rawSync.scorerAuto : true;
   sync.subAuto = typeof rawSync.subAuto === 'boolean' ? rawSync.subAuto : true;
+  sync.cardAuto = typeof rawSync.cardAuto === 'boolean' ? rawSync.cardAuto : true;
   game.flashscore.seenGoalKeys = Array.isArray(game.flashscore.seenGoalKeys)
     ? game.flashscore.seenGoalKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
     : [];
   game.flashscore.seenSubKeys = Array.isArray(game.flashscore.seenSubKeys)
     ? game.flashscore.seenSubKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
     : [];
+  game.flashscore.seenCardKeys = Array.isArray(game.flashscore.seenCardKeys)
+    ? game.flashscore.seenCardKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
+    : [];
   game.flashscore.initialSubsSynced = Boolean(game.flashscore.initialSubsSynced);
   game.flashscore.initialGoalsSynced = Boolean(game.flashscore.initialGoalsSynced);
+  game.flashscore.initialCardsSynced = Boolean(game.flashscore.initialCardsSynced);
   const rawScorer = safeObject(game.flashscore.lastScorer) ? game.flashscore.lastScorer : null;
   game.flashscore.lastScorer = rawScorer && rawScorer.name ? {
     side: rawScorer.side === 'away' ? 'away' : 'home',
@@ -629,6 +709,27 @@ function migrateSourceFields(game, original) {
     name: cleanText(rawScorer.name, 80),
     minute: cleanText(rawScorer.minute, 20)
   } : null;
+
+  const rawSofaSync = safeObject(original.sofascore) && safeObject(original.sofascore.sync) ? original.sofascore.sync : {};
+  const sofaSync = game.sofascore.sync;
+  sofaSync.homeTeam = typeof rawSofaSync.homeTeam === 'boolean' ? rawSofaSync.homeTeam : rawSofaSync.teams !== false;
+  sofaSync.awayTeam = typeof rawSofaSync.awayTeam === 'boolean' ? rawSofaSync.awayTeam : rawSofaSync.teams !== false;
+  sofaSync.additionalTime = typeof rawSofaSync.additionalTime === 'boolean' ? rawSofaSync.additionalTime : rawSofaSync.clock !== false;
+  sofaSync.scorerAuto = typeof rawSofaSync.scorerAuto === 'boolean' ? rawSofaSync.scorerAuto : true;
+  sofaSync.subAuto = typeof rawSofaSync.subAuto === 'boolean' ? rawSofaSync.subAuto : true;
+  sofaSync.cardAuto = typeof rawSofaSync.cardAuto === 'boolean' ? rawSofaSync.cardAuto : true;
+  game.sofascore.seenGoalKeys = Array.isArray(game.sofascore.seenGoalKeys)
+    ? game.sofascore.seenGoalKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
+    : [];
+  game.sofascore.seenSubKeys = Array.isArray(game.sofascore.seenSubKeys)
+    ? game.sofascore.seenSubKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
+    : [];
+  game.sofascore.seenCardKeys = Array.isArray(game.sofascore.seenCardKeys)
+    ? game.sofascore.seenCardKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
+    : [];
+  game.sofascore.initialSubsSynced = Boolean(game.sofascore.initialSubsSynced);
+  game.sofascore.initialGoalsSynced = Boolean(game.sofascore.initialGoalsSynced);
+  game.sofascore.initialCardsSynced = Boolean(game.sofascore.initialCardsSynced);
   const rawTeams = safeObject(original.teams) ? original.teams : {};
   for (const side of ['home', 'away']) {
     const raw = safeObject(rawTeams[side]) ? rawTeams[side] : {};
@@ -921,6 +1022,14 @@ function migrateState(value) {
   const normalizedCatalog = normalizeCatalog(value.catalog);
   if (JSON.stringify(value.catalog || {}) !== JSON.stringify(normalizedCatalog)) changed = true;
   value.catalog = normalizedCatalog;
+  if (!safeObject(value.settings)) {
+    value.settings = {};
+    changed = true;
+  }
+  if (typeof value.settings.supersampling !== 'boolean') {
+    value.settings.supersampling = false;
+    changed = true;
+  }
   if (Number(value.version) < 15) changed = true;
   value.version = 15;
   syncLegacyPrimary(value);
@@ -1115,7 +1224,7 @@ function remoteDevicesSnapshot() {
 }
 
 function remotePublicPath(pathname) {
-  return ['/api/remote/request', '/api/remote/status', '/api/remote/heartbeat', '/api/remote/link', '/api/remote/flashscore'].includes(pathname);
+  return ['/api/remote/request', '/api/remote/status', '/api/remote/heartbeat', '/api/remote/link', '/api/remote/flashscore', '/api/image-proxy'].includes(pathname);
 }
 
 function feederSource(type, id = '') {
@@ -1125,7 +1234,7 @@ function feederSource(type, id = '') {
 }
 
 function feederModeAllows(game, source) {
-  const config = game && game.flashscore || {};
+  const config = (game && game.sofascore && sofascoreIdentity(game.sofascore.url)) ? game.sofascore : (game && game.flashscore || {});
   if (config.feederMode === 'off') return false;
   if (config.feederMode === 'windows') return source.type === 'windows';
   if (config.feederMode === 'device') return source.type === 'device' && source.id === config.feederDeviceId;
@@ -1134,7 +1243,8 @@ function feederModeAllows(game, source) {
 
 function claimFeeder(game, source, claim = true) {
   if (!game || !feederModeAllows(game, source)) return false;
-  if (game.flashscore.feederMode !== 'auto') return true;
+  const config = (game && game.sofascore && sofascoreIdentity(game.sofascore.url)) ? game.sofascore : (game && game.flashscore || {});
+  if (config.feederMode !== 'auto') return true;
   const now = Date.now();
   const lease = feederLeases.get(game.id);
   if (lease && lease.key !== source.key && now - lease.lastSeen < 15000) return false;
@@ -1153,36 +1263,77 @@ function gameDirectory() {
   return gameItems().map(game => ({ id: game.id, name: game.name }));
 }
 
+function assignmentsForGame(game, source, claim = true) {
+  if (!game) return [];
+  const assignments = [];
+  const active = claimFeeder(game, source, claim);
+
+  // Flashscore
+  if (game.flashscore && flashscoreIdentity(game.flashscore.url)) {
+    assignments.push({
+      id: `${game.id}:flashscore`,
+      gameId: game.id,
+      name: game.name,
+      url: cleanText(game.flashscore.url, 2000),
+      provider: 'flashscore',
+      urlRevision: Math.max(0, Number(game.flashscore.urlRevision) || 0),
+      urlUpdatedAt: Math.max(0, Number(game.flashscore.urlUpdatedAt) || 0),
+      urlUpdatedBy: cleanText(game.flashscore.urlUpdatedBy, 120),
+      feederMode: game.flashscore.feederMode || 'auto',
+      feederDeviceId: cleanText(game.flashscore.feederDeviceId, 120),
+      active
+    });
+  }
+
+  // SofaScore
+  const sofaUrl = (game.sofascore && game.sofascore.url) || (sofascoreIdentity(game.flashscore && game.flashscore.url) ? game.flashscore.url : '');
+  if (sofaUrl && sofascoreIdentity(sofaUrl)) {
+    const config = (game.sofascore && sofascoreIdentity(game.sofascore.url)) ? game.sofascore : (game.flashscore || {});
+    assignments.push({
+      id: `${game.id}:sofascore`,
+      gameId: game.id,
+      name: game.name,
+      url: cleanText(sofaUrl, 2000),
+      provider: 'sofascore',
+      urlRevision: Math.max(0, Number(config.urlRevision) || 0),
+      urlUpdatedAt: Math.max(0, Number(config.urlUpdatedAt) || 0),
+      urlUpdatedBy: cleanText(config.urlUpdatedBy, 120),
+      feederMode: config.feederMode || 'auto',
+      feederDeviceId: cleanText(config.feederDeviceId, 120),
+      active
+    });
+  }
+
+  return assignments;
+}
+
 function assignmentFor(gameId, source, claim = true) {
   const game = gameItems().find(item => item.id === cleanText(gameId, 50)) || primaryGame();
   if (!game) return null;
-  const active = claimFeeder(game, source, claim);
-  const config = game.flashscore || {};
-  return {
-    gameId: game.id,
-    name: game.name,
-    url: cleanText(config.url, 2000),
-    urlRevision: Math.max(0, Number(config.urlRevision) || 0),
-    urlUpdatedAt: Math.max(0, Number(config.urlUpdatedAt) || 0),
-    urlUpdatedBy: cleanText(config.urlUpdatedBy, 120),
-    feederMode: config.feederMode || 'auto',
-    feederDeviceId: cleanText(config.feederDeviceId, 120),
-    active
-  };
+  const list = assignmentsForGame(game, source, claim);
+  return list[0] || null;
 }
 
 function updateGameUrl(game, nextUrl, updatedBy) {
   if (!game) return false;
   const cleanUrl = cleanText(nextUrl, 2000);
-  if (cleanUrl && !flashscoreIdentity(cleanUrl)) throw new Error('Use um link válido de jogo do Flashscore.');
-  const previousUrl = cleanText(game.flashscore && game.flashscore.url, 2000);
+  if (cleanUrl && !flashscoreIdentity(cleanUrl) && !sofascoreIdentity(cleanUrl)) {
+    throw new Error('Use um link válido de jogo do Flashscore ou SofaScore.');
+  }
+  const provider = detectFeederProvider(cleanUrl) || 'flashscore';
+  const targetConfig = (provider === 'sofascore' && game.sofascore) ? game.sofascore : game.flashscore;
+  const previousUrl = cleanText(targetConfig && targetConfig.url, 2000);
   if (previousUrl === cleanUrl) return false;
-  game.flashscore.url = cleanUrl;
-  game.flashscore.urlRevision = Math.max(0, Number(game.flashscore.urlRevision) || 0) + 1;
-  game.flashscore.urlUpdatedAt = Date.now();
-  game.flashscore.urlUpdatedBy = cleanText(updatedBy, 120);
+  targetConfig.url = cleanUrl;
+  targetConfig.urlRevision = Math.max(0, Number(targetConfig.urlRevision) || 0) + 1;
+  targetConfig.urlUpdatedAt = Date.now();
+  targetConfig.urlUpdatedBy = cleanText(updatedBy, 120);
   feederLeases.delete(game.id);
-  resetFlashscoreMatch(game, flashscoreIdentity(cleanUrl) ? 'Aguardando a página selecionada' : 'Selecione o link do jogo');
+  if (provider === 'sofascore') {
+    resetSofaScoreMatch(game, sofascoreIdentity(cleanUrl) ? 'Aguardando o jogo selecionado' : 'Selecione o link do jogo');
+  } else {
+    resetFlashscoreMatch(game, flashscoreIdentity(cleanUrl) ? 'Aguardando a página selecionada' : 'Selecione o link do jogo');
+  }
   return true;
 }
 
@@ -1225,7 +1376,7 @@ function normalizePeriod(value, clockSeconds = null) {
   const normalized = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (/apos.*penalt|after.*penalt/.test(normalized)) return 'FINISHED';
   if (/penalt/.test(normalized)) return 'PENALTIES';
-  if (/intervalo.*prorrog|intervalo.*extra/.test(normalized)) return 'EXTRA_INTERVAL';
+  if (/int.*prorrog|intervalo.*prorrog|intervalo.*extra/.test(normalized)) return 'EXTRA_INTERVAL';
   if (/(2|segundo).*(prorrog|extra)/.test(normalized)) return 'EXTRA_SECOND';
   if (/(1|primeiro).*(prorrog|extra)/.test(normalized)) return 'EXTRA_FIRST';
   if (/intervalo|half.?time/.test(normalized) && Number.isFinite(clockSeconds) && clockSeconds >= 105 * 60) return 'EXTRA_INTERVAL';
@@ -1241,7 +1392,7 @@ function normalizePeriod(value, clockSeconds = null) {
     if (clockSeconds <= 119 * 60) return 'EXTRA_FIRST';
     return 'EXTRA_SECOND';
   }
-  if (/encerr|finaliz|fim de jogo|finished/.test(normalized)) return 'FINISHED';
+  if (/\b(fim|ft|final|ended|finished|encerrad[oa]|finalizad[oa]|terminad[oa]|termino|full.?time|aet|ap|concluid[oa])\b|encerr|finaliz|finished|ended|termin/.test(normalized)) return 'FINISHED';
   if (/aquec|warm/.test(normalized)) return 'WARMUP';
   if (/agend|nao inici|pre.?jogo|scheduled/.test(normalized)) return 'PRE_GAME';
   return '';
@@ -1250,18 +1401,30 @@ function normalizePeriod(value, clockSeconds = null) {
 function parseClockReading(value, precisionHint = '') {
   const raw = cleanText(value, 30);
   if (!raw) return null;
-  const fullWithStoppage = raw.match(/^(\d{1,3}):([0-5]\d)\s*\+\s*(\d{1,2})(?::([0-5]\d))?\s*(?:['’′])?$/);
+  const fullWithStoppage = raw.match(/^(\d{1,3}):([0-5]\d)\s*\+\s*(\d{1,2}):([0-5]\d)\s*(?:['’′])?$/);
   if (fullWithStoppage) {
     const baseMinutes = Number(fullWithStoppage[1]);
     const baseSeconds = Number(fullWithStoppage[2]);
     const addedMinutes = Number(fullWithStoppage[3]);
-    const addedSeconds = fullWithStoppage[4] !== undefined ? Number(fullWithStoppage[4]) : 0;
+    const addedSeconds = Number(fullWithStoppage[4]);
     const stoppageSeconds = addedMinutes * 60 + addedSeconds;
     return {
       seconds: Math.max(0, baseMinutes * 60 + baseSeconds + stoppageSeconds),
       precision: 'seconds',
       baseMinutes,
       stoppageSeconds
+    };
+  }
+  const fullWithBoard = raw.match(/^(\d{1,3}):([0-5]\d)\s*\+\s*(\d{1,2})\s*(?:['’′])?$/);
+  if (fullWithBoard) {
+    const baseMinutes = Number(fullWithBoard[1]);
+    const baseSeconds = Number(fullWithBoard[2]);
+    return {
+      seconds: Math.max(0, baseMinutes * 60 + baseSeconds),
+      precision: 'seconds',
+      baseMinutes,
+      stoppageSeconds: 0,
+      announcedStoppageMinutes: Number(fullWithBoard[3])
     };
   }
   const stoppageWithSeconds = raw.match(/^(\d{1,3})\s*(?:['’′])?\s*\+\s*(\d{1,2}):([0-5]\d)$/);
@@ -1274,7 +1437,8 @@ function parseClockReading(value, precisionHint = '') {
       seconds: Math.max(0, baseMinutes * 60 + stoppageSeconds),
       precision: 'seconds',
       baseMinutes,
-      stoppageSeconds
+      stoppageSeconds,
+      announcedStoppageMinutes: 0
     };
   }
   const withSeconds = raw.match(/^(\d{1,3}):([0-5]\d)$/);
@@ -1284,7 +1448,8 @@ function parseClockReading(value, precisionHint = '') {
       seconds: Math.max(0, baseMinutes * 60 + Number(withSeconds[2])),
       precision: 'seconds',
       baseMinutes,
-      stoppageSeconds: 0
+      stoppageSeconds: 0,
+      announcedStoppageMinutes: 0
     };
   }
   const stoppageMinutes = raw.match(/^(\d{1,3})\s*(?:['’′])?\s*\+\s*(\d{1,2})\s*(?:['’′]|min(?:uto)?s?\.?)?$/i);
@@ -1293,10 +1458,11 @@ function parseClockReading(value, precisionHint = '') {
     const baseMinutes = Number(stoppageMinutes[1]);
     const addedMinutes = Number(stoppageMinutes[2]);
     return {
-      seconds: Math.max(0, (baseMinutes + addedMinutes) * 60),
+      seconds: Math.max(0, baseMinutes * 60),
       precision: 'minutes',
       baseMinutes,
-      stoppageSeconds: addedMinutes * 60
+      stoppageSeconds: 0,
+      announcedStoppageMinutes: addedMinutes
     };
   }
   const minutesOnly = raw.match(/^(\d{1,3})\s*(?:['’′]|min(?:uto)?s?\.?)?$/i);
@@ -1332,19 +1498,209 @@ function penaltyShootoutState(payload) {
   };
 }
 
+function buildPenaltyRounds(homeKicks = [], awayKicks = []) {
+  const safeHome = Array.isArray(homeKicks) ? homeKicks : [];
+  const safeAway = Array.isArray(awayKicks) ? awayKicks : [];
+  const maxKicks = Math.max(5, safeHome.length, safeAway.length);
+  const roundCount = Math.max(1, Math.ceil(maxKicks / 5));
+  const rounds = [];
+
+  for (let r = 0; r < roundCount; r++) {
+    const roundHome = [];
+    const roundAway = [];
+    for (let i = 0; i < 5; i++) {
+      const idx = r * 5 + i;
+      roundHome.push(idx < safeHome.length ? safeHome[idx] : null);
+      roundAway.push(idx < safeAway.length ? safeAway[idx] : null);
+    }
+    rounds.push({
+      id: `round_${r + 1}`,
+      name: `Rodada ${r + 1}`,
+      home: roundHome,
+      away: roundAway
+    });
+  }
+
+  let activeRoundId = 'round_1';
+  if (rounds.length > 1) {
+    const lastRound = rounds[rounds.length - 1];
+    const hasAnyInLast = lastRound.home.some(v => v !== null) || lastRound.away.some(v => v !== null);
+    activeRoundId = hasAnyInLast ? lastRound.id : rounds[rounds.length - 2].id;
+  }
+
+  return { rounds, activeRoundId };
+}
+
+function applyPenaltyShootout(game, payload, config, provider) {
+  const shootout = penaltyShootoutState(payload);
+  const rawPeriod = cleanText(payload.period || payload.periodLabel || payload.status, 80);
+  const normalizedObservedPeriod = normalizePeriod(rawPeriod);
+  const isPeriodPenalties = normalizedObservedPeriod === 'PENALTIES';
+  const isPeriodFinished = normalizedObservedPeriod === 'FINISHED' || /apos.*penalt|after.*penalt/i.test(rawPeriod);
+
+  const shootoutDetected = Boolean(shootout || payload.penaltyShootoutDetected || isPeriodPenalties || (payload.penaltyKicks && (payload.penaltyKicks.home?.length || payload.penaltyKicks.away?.length)));
+  if (!shootoutDetected) return null;
+
+  const penaltyAutomation = game.penalties || {};
+  const shootoutFinished = Boolean((shootout && shootout.finished) || payload.penaltyShootoutFinished === true || isPeriodFinished);
+
+  let observedPeriod = normalizedObservedPeriod;
+  const isActive = (shootout && shootout.active) || payload.penaltyShootoutActive === true || isPeriodPenalties;
+
+  if (shootoutFinished) {
+    observedPeriod = penaltyAutomation.autoExit !== false ? 'FINISHED' : '';
+  } else {
+    observedPeriod = penaltyAutomation.autoEnter !== false ? (isActive ? 'PENALTIES' : 'PENALTY_WAIT') : '';
+  }
+
+  const homeScore = shootout ? shootout.home : (finiteNumber(payload.penaltyScoreHome) ?? 0);
+  const awayScore = shootout ? shootout.away : (finiteNumber(payload.penaltyScoreAway) ?? 0);
+
+  config.penaltyShootoutDetected = true;
+  config.penaltyScoreHome = homeScore;
+  config.penaltyScoreAway = awayScore;
+  config.lastStatus = shootoutFinished
+    ? penaltyAutomation.autoExit !== false
+      ? `Encerrado após pênaltis · ${homeScore} × ${awayScore}`
+      : `Pênaltis encerrados · ${homeScore} × ${awayScore} · aguardando comando manual`
+    : isActive
+      ? penaltyAutomation.autoEnter !== false
+        ? `Pênaltis em andamento · ${homeScore} × ${awayScore}`
+        : `Pênaltis detectados · ${homeScore} × ${awayScore} · aguardando exibição manual`
+      : penaltyAutomation.autoEnter !== false
+        ? 'Penalidades · aguardando a primeira cobrança'
+        : 'Penalidades detectadas · aguardando exibição manual';
+
+  // Sincronização dos rounds de pênaltis
+  const sync = config.sync || {};
+  const scoreAllowed = (sync.score !== false) && shouldFeedModule(game, provider, 'score');
+  if (scoreAllowed) {
+    let homeKicks = Array.isArray(payload.penaltyKicks && payload.penaltyKicks.home) ? payload.penaltyKicks.home : null;
+    let awayKicks = Array.isArray(payload.penaltyKicks && payload.penaltyKicks.away) ? payload.penaltyKicks.away : null;
+
+    if (!homeKicks && !awayKicks && (homeScore > 0 || awayScore > 0)) {
+      const currentRounds = Array.isArray(game.penalties && game.penalties.rounds) ? game.penalties.rounds : [];
+      const currentHomeScored = currentRounds.reduce((sum, r) => sum + (r.home || []).filter(v => v === true).length, 0);
+      const currentAwayScored = currentRounds.reduce((sum, r) => sum + (r.away || []).filter(v => v === true).length, 0);
+      if (currentHomeScored !== homeScore || currentAwayScored !== awayScore) {
+        homeKicks = Array.from({ length: homeScore }, () => true);
+        awayKicks = Array.from({ length: awayScore }, () => true);
+      }
+    }
+
+    if (homeKicks !== null || awayKicks !== null) {
+      const { rounds, activeRoundId } = buildPenaltyRounds(homeKicks || [], awayKicks || []);
+      if (!safeObject(game.penalties)) game.penalties = defaultPenalties();
+      game.penalties.rounds = rounds;
+      game.penalties.activeRoundId = activeRoundId;
+    }
+  }
+
+  return { shootout, observedPeriod, shootoutFinished };
+}
+
 function flashscoreIdentity(value) {
   try {
-    const url = new URL(String(value || '').trim());
-    if (!/(^|\.)flashscore\.com\.br$/i.test(url.hostname)) return null;
+    const raw = String(value || '').trim();
+    if (!raw) return null;
+    const url = new URL(raw);
+    if (!/(^|\.)flashscore(\.com)?(\.[a-z]{2})?$/i.test(url.hostname)) return null;
     const pathname = url.pathname.replace(/\/+$/, '').toLowerCase();
-    if (!pathname.startsWith('/jogo/')) return null;
+    if (!pathname.startsWith('/jogo/') && !pathname.startsWith('/match/')) return null;
+    const parts = pathname.split('/').filter(Boolean);
+    const midFromQuery = cleanText(url.searchParams.get('mid'), 80).toLowerCase();
+    const midFromPath = (parts.find(p => /^[a-z0-9]{8}$/i.test(p)) || '').toLowerCase();
+    const basePathname = pathname.replace(/\/(resumo|estatisticas|escalacoes|h2h|equipes|classificacao|sorteio|odds|comentarios)(\/.*)?$/i, '');
     return {
-      mid: cleanText(url.searchParams.get('mid'), 80).toLowerCase(),
+      mid: midFromQuery || midFromPath,
+      pathname,
+      basePathname
+    };
+  } catch {
+    return null;
+  }
+}
+
+function sofascoreIdentity(value) {
+  try {
+    const raw = String(value || '').trim();
+    if (!raw) return null;
+    const url = new URL(raw);
+    if (!/(^|\.)sofascore\.com$/i.test(url.hostname)) return null;
+    const pathname = url.pathname.replace(/\/+$/, '');
+    const parts = pathname.split('/').filter(Boolean);
+
+    // Deve ser uma rota de jogo/evento (ex: /pt/football/match/..., /match/..., /football/match/...)
+    // Rejeitar rotas de times (/team/...), torneios (/tournament/...), jogadores (/player/...)
+    const invalidTop = ['team', 'tournament', 'player', 'manager', 'news', 'category'];
+    const filteredParts = parts.filter(p => !/^[a-z]{2}(-[a-z]{2})?$/i.test(p)); // remove prefixo de idioma como 'pt'
+    if (filteredParts.length === 0 || invalidTop.includes(filteredParts[0].toLowerCase())) {
+      return null;
+    }
+    const hasMatchKeyword = filteredParts.some(p => ['match', 'event'].includes(p.toLowerCase()));
+    if (!hasMatchKeyword && filteredParts.length < 2) {
+      return null;
+    }
+
+    // Tentar extrair eventId do hash (#id:16348620)
+    let eventId = '';
+    const hash = url.hash || '';
+    const hashMatch = hash.match(/id:([0-9a-zA-Z_-]+)/i);
+    if (hashMatch) {
+      eventId = hashMatch[1];
+    }
+
+    // Tentar extrair de query (?id=16348620 ou ?eventId=16348620)
+    if (!eventId) {
+      eventId = cleanText(url.searchParams.get('id') || url.searchParams.get('eventId'), 80);
+    }
+
+    // Extrair slug e shortCode do path
+    const matchIndex = filteredParts.findIndex(p => ['match', 'event'].includes(p.toLowerCase()));
+    let slug = '';
+    let shortCode = '';
+    if (matchIndex !== -1 && matchIndex + 1 < filteredParts.length) {
+      slug = cleanText(filteredParts[matchIndex + 1], 120);
+      if (matchIndex + 2 < filteredParts.length) {
+        shortCode = cleanText(filteredParts[matchIndex + 2], 80);
+      }
+    } else if (filteredParts.length > 0) {
+      slug = cleanText(filteredParts[filteredParts.length - 1], 120);
+    }
+
+    if (!eventId && shortCode && /^\d+$/.test(shortCode)) {
+      eventId = shortCode;
+    }
+    if (!eventId && slug && /^\d+$/.test(slug)) {
+      eventId = slug;
+    }
+
+    const id = eventId || shortCode || slug;
+    if (!id) return null;
+
+    return {
+      id,
+      eventId: eventId || '',
+      slug,
+      shortCode,
       pathname
     };
   } catch {
     return null;
   }
+}
+
+function detectFeederProvider(value) {
+  if (flashscoreIdentity(value)) return 'flashscore';
+  if (sofascoreIdentity(value)) return 'sofascore';
+  return null;
+}
+
+function normalizeFeederMatchUrl(value) {
+  const text = cleanText(value, 2000);
+  if (!text) return '';
+  if (flashscoreIdentity(text) || sofascoreIdentity(text)) return text;
+  return '';
 }
 
 function normalizeFlashscoreTeamUrl(value) {
@@ -1454,12 +1810,177 @@ function runTeamImporter(sourceUrl) {
   });
 }
 
+function normalizeFlashscoreCompetitionUrl(value) {
+  try {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    const url = new URL(raw);
+    if (!/^https?:$/i.test(url.protocol)) return '';
+    if (!/(^|\.)flashscore\.(com|com\.br|es|fr|it|de|pt)$/i.test(url.hostname)) return '';
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (parts.length >= 2 && /^futebol$/i.test(parts[0])) {
+      const country = parts[1];
+      const tournament = parts[2];
+      if (tournament) {
+        return `https://www.flashscore.com.br/futebol/${country}/${tournament}/classificacao/`;
+      }
+      return `https://www.flashscore.com.br/futebol/${country}/`;
+    }
+    if (parts.length >= 2) {
+      const last = parts[parts.length - 1];
+      if (/^(classificacao|standings|tabela)$/i.test(last)) {
+        return `https://www.flashscore.com.br/${parts.join('/')}/`;
+      }
+      return `https://www.flashscore.com.br/${parts.join('/')}/classificacao/`;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+function sanitizeCompetitionImport(source, sourceUrl) {
+  if (!safeObject(source)) throw new Error('O leitor não retornou dados válidos de competição.');
+  const name = cleanText(source.name, 120);
+  if (!name) throw new Error('O nome da competição não foi encontrado.');
+  const country = cleanText(source.country, 100);
+  const logo = cleanImage(source.logo);
+  const hasGroups = Boolean(source.hasGroups);
+  const groups = Array.isArray(source.groups) ? source.groups.map(g => ({
+    id: cleanText(g.id, 50),
+    name: cleanText(g.name, 100)
+  })).filter(g => g.id && g.name) : [];
+
+  const tables = {};
+  const rawTables = safeObject(source.tables) ? source.tables : {};
+  for (const [key, rows] of Object.entries(rawTables)) {
+    if (!Array.isArray(rows)) continue;
+    tables[key] = rows.map(r => ({
+      position: Math.max(1, Math.min(999, Math.floor(Number(r.position) || 0))),
+      name: cleanText(r.name, 120),
+      externalId: cleanText(r.externalId, 100),
+      link: cleanText(r.link, 500),
+      crest: cleanImage(r.crest),
+      j: Math.max(0, Math.floor(Number(r.j) || 0)),
+      w: Math.max(0, Math.floor(Number(r.w) || 0)),
+      d: Math.max(0, Math.floor(Number(r.d) || 0)),
+      l: Math.max(0, Math.floor(Number(r.l) || 0)),
+      gf: Math.max(0, Math.floor(Number(r.gf) || 0)),
+      ga: Math.max(0, Math.floor(Number(r.ga) || 0)),
+      sg: Math.floor(Number(r.sg) || 0),
+      pts: Math.max(0, Math.floor(Number(r.pts) || 0)),
+      zone: cleanText(r.zone, 100)
+    })).filter(r => r.name);
+  }
+
+  const allTeamsCount = Object.values(tables).reduce((sum, list) => sum + list.length, 0);
+  if (allTeamsCount === 0) throw new Error('Nenhum clube participante foi encontrado na tabela.');
+
+  return {
+    ready: true,
+    sourceProvider: 'flashscore',
+    sourceUrl,
+    importedAt: Date.now(),
+    name,
+    country,
+    logo,
+    hasGroups,
+    groups,
+    tables
+  };
+}
+
+function runCompetitionImporter(sourceUrl) {
+  return new Promise((resolve, reject) => {
+    const script = path.join(root, 'windows-feeder', 'competition-importer.js');
+    if (!fs.existsSync(script)) return reject(new Error('O leitor de competições não foi encontrado na instalação.'));
+    const child = spawn(process.execPath, [script, sourceUrl], {
+      cwd: root,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, NO_WINDOWS_FEEDER: '1' }
+    });
+    let output = '';
+    let errorOutput = '';
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error); else resolve(value);
+    };
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch {}
+      finish(new Error('A leitura excedeu o tempo máximo. A tabela do Flashscore pode não ter terminado de carregar a tempo.'));
+    }, 65000);
+    child.stdout.on('data', chunk => {
+      output += chunk.toString('utf8');
+      if (output.length > 6 * 1024 * 1024) {
+        try { child.kill(); } catch {}
+        finish(new Error('A página retornou dados demais para a importação.'));
+      }
+    });
+    child.stderr.on('data', chunk => { errorOutput = `${errorOutput}${chunk.toString('utf8')}`.slice(-3000); });
+    child.once('error', error => finish(error));
+    child.once('exit', code => {
+      if (settled) return;
+      if (code !== 0) return finish(new Error(cleanText(errorOutput, 600) || 'Não foi possível ler a tabela da competição.'));
+      try { finish(null, JSON.parse(output)); }
+      catch { finish(new Error('O leitor recebeu uma resposta inválida do navegador.')); }
+    });
+  });
+}
+
 function sameFlashscoreMatch(first, second) {
   const left = flashscoreIdentity(first);
   const right = flashscoreIdentity(second);
   if (!left || !right) return false;
   if (left.mid && right.mid) return left.mid === right.mid;
+  const leftBase = left.basePathname || left.pathname;
+  const rightBase = right.basePathname || right.pathname;
+  if (leftBase && rightBase && leftBase === rightBase) return true;
   return Boolean(left.pathname && left.pathname === right.pathname);
+}
+
+function sameSofaScoreMatch(first, second) {
+  const left = sofascoreIdentity(first);
+  const right = sofascoreIdentity(second);
+  if (!left || !right) return false;
+
+  // 1. Se ambos tiverem shortCode (código alfanumérico único da rota SofaScore, ex: 'COsxZub')
+  if (left.shortCode && right.shortCode) {
+    return left.shortCode.toLowerCase() === right.shortCode.toLowerCase();
+  }
+
+  // 2. Se ambos tiverem eventId
+  if (left.eventId && right.eventId) {
+    return String(left.eventId).toLowerCase() === String(right.eventId).toLowerCase();
+  }
+
+  // 3. Se ambos tiverem id direto e forem iguais
+  if (left.id && right.id && String(left.id).toLowerCase() === String(right.id).toLowerCase()) {
+    return true;
+  }
+
+  // 4. Se um tem eventId e o outro tem id correspondente
+  if (left.eventId && right.id && String(left.eventId).toLowerCase() === String(right.id).toLowerCase()) {
+    return true;
+  }
+  if (right.eventId && left.id && String(right.eventId).toLowerCase() === String(left.id).toLowerCase()) {
+    return true;
+  }
+
+  // 5. Normalização de pathname (removendo idioma /pt/, /en/ e barra final)
+  const normPath = (p) => String(p || '')
+    .toLowerCase()
+    .replace(/\/+$/, '')
+    .replace(/^\/[a-z]{2}(-[a-z]{2})?\//i, '/');
+
+  if (left.pathname && right.pathname) {
+    return normPath(left.pathname) === normPath(right.pathname);
+  }
+
+  return false;
 }
 
 function normalizeSearchName(value) {
@@ -1479,10 +2000,16 @@ function namesCompatible(flashscoreName, catalogName) {
   if (left === right) return true;
   const leftTokens = left.split(' ').filter(Boolean);
   const rightTokens = right.split(' ').filter(Boolean);
+  if (!leftTokens.length || !rightTokens.length) return false;
+
+  // Monônimos de uma única palavra (ex: "Gabriel", "Pedro") nunca devem casar com nomes compostos diferentes
+  if (leftTokens.length === 1 && rightTokens.length > 1) return false;
+  if (rightTokens.length === 1 && leftTokens.length > 1) return false;
+
   const matchesDirectional = (shortTokens, fullTokens) => {
     const words = shortTokens.filter(token => token.length >= 2);
     const initials = shortTokens.filter(token => token.length === 1);
-    if (!words.length) return false;
+    if (!words.length && !initials.length) return false;
     const used = new Set();
     for (const word of words) {
       const idx = fullTokens.findIndex((token, index) => !used.has(index) && token === word);
@@ -1499,24 +2026,96 @@ function namesCompatible(flashscoreName, catalogName) {
   return matchesDirectional(leftTokens, rightTokens) || matchesDirectional(rightTokens, leftTokens);
 }
 
+function findBestPlayerMatch(searchName, searchExternalId = '', searchCatalogPlayerId = '', playerPool = [], options = {}) {
+  if (!Array.isArray(playerPool) || !playerPool.length) return null;
+
+  const targetExtId = cleanText(searchExternalId, 100).toLowerCase();
+  const targetCatId = cleanId(searchCatalogPlayerId);
+  const targetNormName = normalizeSearchName(searchName);
+  const targetNumber = cleanText(options.number, 4);
+
+  const getPlayerExtId = player => {
+    if (!player) return '';
+    return cleanText(
+      player.externalId
+      || (player.externalIds && player.externalIds.flashscore)
+      || '',
+      100
+    ).toLowerCase();
+  };
+
+  const getPlayerId = player => {
+    if (!player) return '';
+    return cleanId(player.id || player.catalogPlayerId || '');
+  };
+
+  // 1. Prioridade 1: Match por externalId (Flashscore ID)
+  if (targetExtId) {
+    const byExt = playerPool.find(p => getPlayerExtId(p) === targetExtId);
+    if (byExt) return byExt;
+  }
+
+  // 2. Prioridade 2: Match por ID do catálogo
+  if (targetCatId) {
+    const byCat = playerPool.find(p => getPlayerId(p) === targetCatId);
+    if (byCat) return byCat;
+  }
+
+  // 3. Prioridade 3: Match exato de nome (normalizado)
+  if (targetNormName) {
+    const exactMatches = playerPool.filter(p => normalizeSearchName(p && p.name) === targetNormName);
+    if (exactMatches.length === 1) return exactMatches[0];
+    if (exactMatches.length > 1) {
+      if (targetNumber) {
+        const byNum = exactMatches.find(p => cleanText(p.number, 4) === targetNumber);
+        if (byNum) return byNum;
+      }
+      return exactMatches[0];
+    }
+  }
+
+  // 4. Prioridade 4: Compatibilidade de nomes (abreviações, iniciais, compostos)
+  if (targetNormName) {
+    const compatible = playerPool.filter(p => p && p.name && namesCompatible(searchName, p.name));
+    if (compatible.length === 1) return compatible[0];
+    if (compatible.length > 1) {
+      if (targetNumber) {
+        const byNum = compatible.find(p => cleanText(p.number, 4) === targetNumber);
+        if (byNum) return byNum;
+      }
+      return null;
+    }
+  }
+
+  return null;
+}
+
+
 function resolveCatalogTeam(game, side, payload = {}, sourceTeam = {}) {
   const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
   const teams = Array.isArray(catalog.teams) ? catalog.teams : [];
   if (!teams.length) return null;
+  const currentTeamName = (safeObject(payload) && payload[`${side}Name`])
+    || (sourceTeam && sourceTeam.name)
+    || (game && game.teams && game.teams[side] && game.teams[side].name);
   const existingId = cleanId(
     (game && game.lineups && game.lineups[side] && game.lineups[side].catalogTeamId)
     || (game && game.teams && game.teams[side] && game.teams[side].catalogTeamId)
   );
   if (existingId) {
     const byId = teams.find(team => team.id === existingId);
-    if (byId) return byId;
+    if (byId) {
+      if (!currentTeamName || namesCompatible(currentTeamName, byId.name) || ['time da casa', 'time visitante'].includes(normalizeSearchName(currentTeamName))) {
+        return byId;
+      }
+    }
   }
   const extId = cleanText((safeObject(sourceTeam) && sourceTeam.externalId) || (safeObject(payload) && payload[`${side}ExternalId`]), 100).toLowerCase();
   if (extId) {
     const byExt = teams.find(team => (cleanText(team.externalIds && team.externalIds.flashscore, 100) || cleanText(team.externalId, 100)).toLowerCase() === extId);
     if (byExt) return byExt;
   }
-  const rawName = normalizeSearchName((safeObject(payload) && payload[`${side}Name`]) || (game && game.teams && game.teams[side] && game.teams[side].name));
+  const rawName = normalizeSearchName(currentTeamName);
   if (rawName && !['time da casa', 'time visitante'].includes(rawName)) {
     const exact = teams.find(team => normalizeSearchName(team.name) === rawName);
     if (exact) return exact;
@@ -1547,26 +2146,13 @@ function enrichLineupPlayerWithCatalog(rawPlayer, fallback = {}, catalogTeam = n
       : null;
     return cleanText((membership && membership.number) || player.number, 4);
   };
-  let matched = null;
-  if (base.catalogPlayerId) {
-    matched = roster.find(player => player.id === base.catalogPlayerId)
-      || allPlayers.find(player => player.id === base.catalogPlayerId)
-      || null;
+  let matched = findBestPlayerMatch(base.name, extId, base.catalogPlayerId, roster, { number: base.number });
+  if (!matched && !roster.some(p => p.id === base.catalogPlayerId)) {
+    matched = findBestPlayerMatch(base.name, extId, base.catalogPlayerId, allPlayers, { number: base.number });
   }
-  if (!matched && extId) {
-    matched = roster.find(player => cleanText(player.externalId, 100).toLowerCase() === extId)
-      || allPlayers.find(player => cleanText(player.externalId, 100).toLowerCase() === extId)
-      || null;
-  }
-  if (!matched && roster.length) {
-    const nameMatches = base.name ? roster.filter(player => namesCompatible(base.name, player.name)) : [];
-    if (nameMatches.length === 1) matched = nameMatches[0];
-    else if (nameMatches.length > 1 && base.number) {
-      matched = nameMatches.find(player => playerNumberForTeam(player) === base.number) || nameMatches[0];
-    } else if (!nameMatches.length && base.number) {
-      const numMatches = roster.filter(player => playerNumberForTeam(player) === base.number);
-      if (numMatches.length === 1) matched = numMatches[0];
-    }
+  if (!matched && base.number && roster.length) {
+    const numMatches = roster.filter(player => playerNumberForTeam(player) === base.number);
+    if (numMatches.length === 1) matched = numMatches[0];
   }
   if (matched) {
     const membership = catalogTeam && Array.isArray(matched.memberships)
@@ -1634,7 +2220,14 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
     .map((player, index) => enrichLineupPlayerWithCatalog(player, defaults[index], catalogTeam, catalog))
     .filter(player => player.name);
   if (starters.length >= 7 && !hasActiveSubs) {
-    target.starters = defaults.map((fallback, index) => starters[index] ? normalizeLineupPlayer(starters[index], fallback) : normalizeLineupPlayer({}, fallback));
+    target.starters = defaults.map((fallback, index) => {
+      const existing = (Array.isArray(target.starters) && target.starters[index]) || {};
+      const currentCards = Number(existing.yellowCards) || 0;
+      if (starters[index]) {
+        return normalizeLineupPlayer({ ...starters[index], yellowCards: starters[index].yellowCards || currentCards }, fallback);
+      }
+      return normalizeLineupPlayer({}, fallback);
+    });
     changed = true;
   }
   const rawBench = Array.isArray(source.bench) ? source.bench.slice(0, 24) : [];
@@ -1642,7 +2235,11 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
     .map(player => enrichLineupPlayerWithCatalog(player, {}, catalogTeam, catalog))
     .filter(player => player.name);
   if (bench.length && !hasActiveSubs) {
-    target.bench = bench;
+    target.bench = bench.map((b, i) => {
+      const existing = (Array.isArray(target.bench) && target.bench[i]) || {};
+      const currentCards = Number(existing.yellowCards) || 0;
+      return normalizeLineupPlayer({ ...b, yellowCards: b.yellowCards || currentCards });
+    });
     changed = true;
   }
   return changed;
@@ -1650,12 +2247,25 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
 
 function applyAutomaticLineups(game, source, payload = {}) {
   if (!game || !safeObject(source) || !game.lineups) return false;
+  const isSofa = payload && payload.provider === 'sofascore';
+  const provider = isSofa ? 'sofascore' : 'flashscore';
+  if (!shouldFeedModule(game, provider, 'lineup')) return false;
+
   const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
-  const fromFlashscore = side => game.lineups[side] && game.lineups[side].source === 'flashscore';
-  const homeCatalogTeam = fromFlashscore('home') ? resolveCatalogTeam(game, 'home', payload, source.home) : null;
-  const awayCatalogTeam = fromFlashscore('away') ? resolveCatalogTeam(game, 'away', payload, source.away) : null;
-  const homeChanged = fromFlashscore('home') && applyAutomaticLineupTeam(game.lineups.home, source.home, homeCatalogTeam, catalog);
-  const awayChanged = fromFlashscore('away') && applyAutomaticLineupTeam(game.lineups.away, source.away, awayCatalogTeam, catalog);
+  const allowsProvider = side => {
+    if (!game.lineups[side]) return false;
+    const teamSource = game.lineups[side].source;
+    if (teamSource === 'manual' || teamSource === 'catalog') return false;
+    if (teamSource === provider) return true;
+    const configuredSource = game.feedSources && game.feedSources.lineup;
+    return configuredSource === provider || (!teamSource && configuredSource !== 'manual' && configuredSource !== 'catalog');
+  };
+  const homeAllowed = allowsProvider('home');
+  const awayAllowed = allowsProvider('away');
+  const homeCatalogTeam = homeAllowed ? resolveCatalogTeam(game, 'home', payload, source.home) : null;
+  const awayCatalogTeam = awayAllowed ? resolveCatalogTeam(game, 'away', payload, source.away) : null;
+  const homeChanged = homeAllowed && applyAutomaticLineupTeam(game.lineups.home, source.home, homeCatalogTeam, catalog);
+  const awayChanged = awayAllowed && applyAutomaticLineupTeam(game.lineups.away, source.away, awayCatalogTeam, catalog);
   if (!homeChanged && !awayChanged) return false;
   game.lineups.lastUpdate = Date.now();
   const homeCount = game.lineups.home.starters.filter(player => player.name).length;
@@ -1696,9 +2306,12 @@ function resolveGoalScorer(game, side, rawGoal, payload = {}) {
   );
   const lineup = game && game.lineups && game.lineups[side];
   const lineupPool = lineup ? [...(Array.isArray(lineup.starters) ? lineup.starters : []), ...(Array.isArray(lineup.bench) ? lineup.bench : [])] : [];
-  const fromLineup = lineupPool.find(player =>
-    (enriched.catalogPlayerId && player.catalogPlayerId === enriched.catalogPlayerId)
-    || (player.name && namesCompatible(rawGoal && rawGoal.playerName, player.name))
+  const fromLineup = findBestPlayerMatch(
+    rawGoal && rawGoal.playerName,
+    rawGoal && (rawGoal.playerExternalId || rawGoal.externalId || rawGoal.playerId),
+    enriched.catalogPlayerId,
+    lineupPool,
+    { number: enriched.number }
   );
   return {
     catalogPlayerId: (fromLineup && fromLineup.catalogPlayerId) || enriched.catalogPlayerId || '',
@@ -1709,7 +2322,9 @@ function resolveGoalScorer(game, side, rawGoal, payload = {}) {
 
 function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
   const { match } = game;
-  const config = game.flashscore || {};
+  const isSofa = payload && payload.provider === 'sofascore';
+  const provider = isSofa ? 'sofascore' : 'flashscore';
+  const config = (isSofa ? (game.sofascore || game.flashscore) : (game.flashscore || game.sofascore)) || {};
   const sync = config.sync || {};
   if (!Array.isArray(config.seenGoalKeys)) config.seenGoalKeys = [];
   const seenSet = new Set(config.seenGoalKeys);
@@ -1724,12 +2339,20 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
     }
   };
 
+  if (!shouldFeedModule(game, provider, 'score')) {
+    rawGoals.forEach(rememberGoal);
+    return;
+  }
+
   if (sync.score !== false) {
     const aggregateHome = finiteNumber(payload.aggregateHomeBase);
     const aggregateAway = finiteNumber(payload.aggregateAwayBase);
     if (aggregateHome !== null && aggregateAway !== null) {
       match.aggregateHomeBase = Math.max(0, Math.floor(aggregateHome));
       match.aggregateAwayBase = Math.max(0, Math.floor(aggregateAway));
+    }
+    if (payload.aggregateEnabled !== undefined) {
+      match.aggregateEnabled = Boolean(payload.aggregateEnabled);
     }
   }
 
@@ -1868,7 +2491,10 @@ function isSubAlreadyApplied(lineup, sub) {
 
 function applyAutomaticSubstitutions(game, payload, isFirstReading) {
   if (!game || !game.lineups || !Array.isArray(payload.substitutions)) return false;
-  const config = game.flashscore || {};
+  const isSofa = payload && payload.provider === 'sofascore';
+  const provider = isSofa ? 'sofascore' : 'flashscore';
+  if (!shouldFeedModule(game, provider, 'incidents')) return false;
+  const config = (isSofa ? (game.sofascore || game.flashscore) : (game.flashscore || game.sofascore)) || {};
   const sync = config.sync || {};
   if (!Array.isArray(config.seenSubKeys)) config.seenSubKeys = [];
   const seenSet = new Set(config.seenSubKeys);
@@ -1884,7 +2510,7 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
   const anyStartersLoaded = hasLineupStarters('home') || hasLineupStarters('away');
 
   if (!newSubs.length) {
-    if (!config.initialSubsSynced && anyStartersLoaded) {
+    if (!config.initialSubsSynced && (isFirstReading || anyStartersLoaded)) {
       config.initialSubsSynced = true;
     }
     return false;
@@ -1907,8 +2533,9 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
       }
     });
 
+    if (!game.lineups[side]) game.lineups[side] = defaultLineupTeam();
     const lineup = game.lineups[side];
-    if (!lineup || !Array.isArray(lineup.starters)) continue;
+    if (!Array.isArray(lineup.starters)) lineup.starters = defaultLineupStarters();
     const catalogTeam = resolveCatalogTeam(game, side, payload);
     const usedSlots = new Set();
     const usedBench = new Set();
@@ -1919,35 +2546,45 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
       if (isSubAlreadyApplied(lineup, sub)) continue;
 
       const outResolved = enrichLineupPlayerWithCatalog({ number: sub.outNumber, name: sub.outName, externalId: sub.outExternalId }, {}, catalogTeam, catalog);
-      const slot = lineup.starters.findIndex((starter, index) => {
-        if (usedSlots.has(index) || !starter || !starter.name) return false;
-        if (outResolved.catalogPlayerId && starter.catalogPlayerId === outResolved.catalogPlayerId) return true;
-        return namesCompatible(sub.outName, starter.name);
-      });
-      if (slot === -1) continue;
-      usedSlots.add(slot);
+      const availableStarters = lineup.starters.filter((starter, index) => !usedSlots.has(index) && starter && starter.name);
+      const matchedOut = findBestPlayerMatch(sub.outName, sub.outExternalId, outResolved.catalogPlayerId, availableStarters, { number: sub.outNumber });
+      const slot = matchedOut ? lineup.starters.findIndex((starter, index) => !usedSlots.has(index) && starter === matchedOut) : -1;
 
       const inResolved = enrichLineupPlayerWithCatalog(
         { number: sub.inNumber, name: sub.inName, externalId: sub.inExternalId },
-        { position: lineup.starters[slot].position },
+        slot >= 0 && lineup.starters[slot] ? { position: lineup.starters[slot].position } : {},
         catalogTeam,
         catalog
       );
-      const benchIndex = Array.isArray(lineup.bench)
-        ? lineup.bench.findIndex((candidate, idx) => {
-            if (usedBench.has(idx) || !candidate || !candidate.name) return false;
-            if (inResolved.catalogPlayerId && candidate.catalogPlayerId === inResolved.catalogPlayerId) return true;
-            return namesCompatible(sub.inName, candidate.name);
-          })
-        : -1;
-      if (benchIndex >= 0) usedBench.add(benchIndex);
+      const availableBench = Array.isArray(lineup.bench)
+        ? lineup.bench.filter((candidate, idx) => !usedBench.has(idx) && candidate && candidate.name)
+        : [];
+      const matchedIn = findBestPlayerMatch(sub.inName, sub.inExternalId, inResolved.catalogPlayerId, availableBench, { number: sub.inNumber });
+      const benchIndex = matchedIn ? lineup.bench.findIndex((candidate, idx) => !usedBench.has(idx) && candidate === matchedIn) : -1;
 
-      const outPlayer = normalizeLineupPlayer(lineup.starters[slot], defaultLineupStarters()[slot]);
-      const sourceIn = benchIndex >= 0 ? lineup.bench[benchIndex] : inResolved;
-      const inPlayer = normalizeLineupPlayer({ ...sourceIn, position: outPlayer.position || sourceIn.position }, outPlayer);
-      lineup.starters[slot] = inPlayer;
-      if (!Array.isArray(lineup.subbedOff)) lineup.subbedOff = [];
-      lineup.subbedOff.push(outPlayer);
+      let outPlayer;
+      let inPlayer;
+
+      if (slot !== -1) {
+        usedSlots.add(slot);
+        if (benchIndex >= 0) usedBench.add(benchIndex);
+        outPlayer = normalizeLineupPlayer(lineup.starters[slot], defaultLineupStarters()[slot]);
+        const sourceIn = benchIndex >= 0 ? lineup.bench[benchIndex] : inResolved;
+        inPlayer = normalizeLineupPlayer({ ...sourceIn, position: outPlayer.position || sourceIn.position }, outPlayer);
+        lineup.starters[slot] = inPlayer;
+        if (!Array.isArray(lineup.subbedOff)) lineup.subbedOff = [];
+        lineup.subbedOff.push(outPlayer);
+      } else {
+        // Fallback: mesmo se o titular não estiver na prancheta tática, a transmissão de TV (subShow)
+        // e o registro da substituição NÃO podem ser descartados!
+        if (benchIndex >= 0) usedBench.add(benchIndex);
+        outPlayer = normalizeLineupPlayer(outResolved, { number: sub.outNumber, name: sub.outName, externalId: sub.outExternalId });
+        const sourceIn = benchIndex >= 0 ? lineup.bench[benchIndex] : inResolved;
+        inPlayer = normalizeLineupPlayer(sourceIn, { number: sub.inNumber, name: sub.inName, externalId: sub.inExternalId });
+        if (!Array.isArray(lineup.subbedOff)) lineup.subbedOff = [];
+        lineup.subbedOff.push(outPlayer);
+      }
+
       logPairs.push({ slot, benchIndex, out: outPlayer, in: inPlayer });
       showPairs.push({
         outNumber: outPlayer.number || sub.outNumber || '',
@@ -1970,9 +2607,7 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
     }
   }
 
-  if (anyStartersLoaded) {
-    config.initialSubsSynced = true;
-  }
+  config.initialSubsSynced = true;
 
   if (pendingSubEvents.length) {
     const firstEvent = pendingSubEvents[0];
@@ -1987,13 +2622,101 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
   return anyChanged;
 }
 
+function applyAutomaticCards(game, payload, isFirstReading) {
+  if (!game || !Array.isArray(payload.cards)) return false;
+  const isSofa = payload && payload.provider === 'sofascore';
+  const provider = isSofa ? 'sofascore' : 'flashscore';
+  if (!shouldFeedModule(game, provider, 'incidents')) return false;
+  const config = (isSofa ? (game.sofascore || game.flashscore) : (game.flashscore || game.sofascore)) || {};
+  const sync = config.sync || {};
+  if (!Array.isArray(config.seenCardKeys)) config.seenCardKeys = [];
+  const seenSet = new Set(config.seenCardKeys);
+  const rawCards = payload.cards.filter(safeObject);
+  const rememberCard = card => {
+    const key = cleanText(card && card.key, 160);
+    if (key && !seenSet.has(key)) {
+      seenSet.add(key);
+      config.seenCardKeys.push(key);
+      if (config.seenCardKeys.length > 60) config.seenCardKeys = config.seenCardKeys.slice(-60);
+    }
+  };
+
+  if (isFirstReading || !config.initialCardsSynced) {
+    rawCards.forEach(rememberCard);
+    config.initialCardsSynced = true;
+    return false;
+  }
+
+  const newCards = rawCards.filter(card => {
+    const key = cleanText(card.key, 160);
+    return key && !seenSet.has(key) && (card.side === 'home' || card.side === 'away') && cleanText(card.playerName, 80);
+  });
+
+  if (!newCards.length) return false;
+
+  let anyChanged = false;
+  const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
+
+  for (const card of newCards) {
+    rememberCard(card);
+    const side = card.side === 'away' ? 'away' : 'home';
+    const rawType = card.cardType || card.type;
+    const cardType = (rawType === 'yellowRed' || rawType === 'secondYellow')
+      ? 'secondYellow'
+      : (rawType === 'red' ? 'red' : 'yellow');
+
+    if (sync.redCards !== false && (cardType === 'red' || cardType === 'secondYellow')) {
+      if (game.teams && game.teams[side] && finiteNumber(payload.redCardsHome ?? payload.homeRedCards) === null) {
+        game.teams[side].redCards = Math.min(9, (Number(game.teams[side].redCards) || 0) + 1);
+      }
+    }
+
+    if (sync.cardAuto !== false) {
+      const catalogTeam = resolveCatalogTeam(game, side, payload);
+      const lineup = game.lineups && game.lineups[side];
+      const lineupPool = lineup
+        ? [...(Array.isArray(lineup.starters) ? lineup.starters : []), ...(Array.isArray(lineup.bench) ? lineup.bench : [])]
+        : [];
+      const roster = teamCatalogRoster(catalogTeam, catalog);
+      const allPlayers = Array.isArray(catalog.players) ? catalog.players : [];
+
+      const extId = card.playerExternalId || card.externalId || card.playerId || '';
+      const matched = findBestPlayerMatch(card.playerName, extId, '', lineupPool)
+        || findBestPlayerMatch(card.playerName, extId, '', roster)
+        || findBestPlayerMatch(card.playerName, extId, '', allPlayers);
+
+      if (matched && cardType === 'yellow') {
+        matched.yellowCards = Math.min(3, (Number(matched.yellowCards) || 0) + 1);
+      }
+
+      const resolvedPlayer = matched || {
+        catalogPlayerId: '',
+        number: cleanText(card.number || card.jerseyNumber, 4),
+        name: cleanText(card.playerName, 80)
+      };
+
+      state.visual.cardShow = {
+        id: nextEventId(),
+        side,
+        type: cardType,
+        catalogPlayerId: resolvedPlayer.catalogPlayerId || resolvedPlayer.id || '',
+        number: cleanText(resolvedPlayer.number || card.number || card.jerseyNumber, 4),
+        name: cleanText(resolvedPlayer.name || card.playerName, 80)
+      };
+      anyChanged = true;
+    }
+  }
+
+  return anyChanged;
+}
+
 function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada') {
   if (!game || !safeObject(game.flashscore)) return;
   missingClockReadings.delete(game.id);
   clearPendingGoalsForGame(game.id);
-  // Um jogo novo volta a receber os dados da partida; só a escolha de fonte dos times e da competição é mantida.
+  // Um jogo novo volta a receber os dados do jogo; só a escolha de fonte dos times e da competição é mantida.
   if (safeObject(game.flashscore.sync)) {
-    for (const group of ['score', 'redCards', 'clock', 'period', 'additionalTime', 'scorerAuto', 'subAuto']) game.flashscore.sync[group] = true;
+    for (const group of ['score', 'redCards', 'clock', 'period', 'additionalTime', 'scorerAuto', 'subAuto', 'cardAuto']) game.flashscore.sync[group] = true;
   }
   const displayMode = normalizeClockDisplayMode(game.match && game.match.clock);
   game.match.scoreHome = 0;
@@ -2014,9 +2737,12 @@ function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada')
   game.flashscore.penaltyScoreAway = 0;
   game.flashscore.seenGoalKeys = [];
   game.flashscore.seenSubKeys = [];
+  game.flashscore.seenCardKeys = [];
   game.flashscore.initialSubsSynced = false;
   game.flashscore.initialGoalsSynced = false;
+  game.flashscore.initialCardsSynced = false;
   game.flashscore.lastScorer = null;
+  game.flashscore.lastStats = null;
   const currentLineups = normalizeLineups(game.lineups);
   for (const side of ['home', 'away']) {
     if (currentLineups[side].source === 'flashscore') currentLineups[side] = defaultLineupTeam();
@@ -2028,18 +2754,168 @@ function resetFlashscoreMatch(game, status = 'Aguardando a página selecionada')
   game.lineups = currentLineups;
 }
 
+function resetSofaScoreMatch(game, status = 'Aguardando o jogo selecionado') {
+  if (!game || !safeObject(game.sofascore)) return;
+  missingClockReadings.delete(game.id);
+  clearPendingGoalsForGame(game.id);
+  if (safeObject(game.sofascore.sync)) {
+    for (const group of ['score', 'redCards', 'clock', 'period', 'additionalTime', 'scorerAuto', 'subAuto', 'cardAuto']) {
+      game.sofascore.sync[group] = true;
+    }
+  }
+  const displayMode = normalizeClockDisplayMode(game.match && game.match.clock);
+  game.match.scoreHome = 0;
+  game.match.scoreAway = 0;
+  game.match.aggregateHomeBase = 0;
+  game.match.aggregateAwayBase = 0;
+  game.match.aggregateCupTie = '';
+  game.match.additionalTime = 0;
+  game.match.period = 'PRE_GAME';
+  game.match.clock = { seconds: 0, running: false, startedAt: null, mode: 'manual', precision: 'seconds', displayMode };
+  game.teams.home.redCards = 0;
+  game.teams.away.redCards = 0;
+  game.sofascore.lastUpdate = 0;
+  game.sofascore.lastPage = '';
+  game.sofascore.lastStatus = status;
+  game.sofascore.penaltyShootoutDetected = false;
+  game.sofascore.penaltyScoreHome = 0;
+  game.sofascore.penaltyScoreAway = 0;
+  game.sofascore.seenGoalKeys = [];
+  game.sofascore.seenSubKeys = [];
+  game.sofascore.seenCardKeys = [];
+  game.sofascore.initialSubsSynced = false;
+  game.sofascore.initialGoalsSynced = false;
+  game.sofascore.initialCardsSynced = false;
+  game.sofascore.lastScorer = null;
+  game.sofascore.lastStats = null;
+}
+
+function applyAutomaticStats(game, incomingStats, isFirstReading = false, sourceConfig = null, payload = null) {
+  if (!game || !safeObject(incomingStats)) return false;
+  const isSofa = (payload && payload.provider === 'sofascore') || (sourceConfig && sourceConfig === game.sofascore);
+  const provider = isSofa ? 'sofascore' : 'flashscore';
+  const config = sourceConfig || (isSofa ? game.sofascore : game.flashscore) || (game.sofascore && game.sofascore.lastPage ? game.sofascore : (game.flashscore || {}));
+  const sync = config.sync || {};
+  if (sync.stats === false) return false;
+
+  const previousLastStats = safeObject(config.lastStats) ? config.lastStats : {};
+  config.lastStats = { ...previousLastStats, ...clone(incomingStats) };
+
+  if (!shouldFeedModule(game, provider, 'stats')) {
+    return false;
+  }
+  if (!safeObject(game.statsLocks)) game.statsLocks = {};
+  if (!safeObject(game.stats)) game.stats = normalizeStats({});
+
+  let changed = false;
+  STAT_KEYS.forEach(key => {
+    if (key === 'custom') return;
+    const pair = incomingStats[key];
+    if (!pair || !safeObject(pair)) return;
+    if (game.statsLocks[key]) return;
+
+    const max = key === 'possession' ? 100 : 999;
+    const count = val => Math.max(0, Math.min(max, Math.round(Number(val) || 0)));
+    const home = count(pair.home);
+    const away = count(pair.away);
+
+    if (!game.stats[key] || game.stats[key].home !== home || game.stats[key].away !== away) {
+      game.stats[key] = { home, away };
+      changed = true;
+    }
+  });
+
+  return changed;
+}
+
+function restoreGameStats(game, key = 'all') {
+  if (!game) return false;
+  if (!safeObject(game.statsLocks)) game.statsLocks = {};
+  if (!safeObject(game.stats)) game.stats = normalizeStats({});
+  const lastStats = (game.sofascore && game.sofascore.lastStats) || (game.flashscore && game.flashscore.lastStats) || {};
+
+  const restoreKey = k => {
+    delete game.statsLocks[k];
+    const pair = lastStats[k];
+    if (pair && safeObject(pair)) {
+      const max = k === 'possession' ? 100 : 999;
+      const count = val => Math.max(0, Math.min(max, Math.round(Number(val) || 0)));
+      game.stats[k] = { home: count(pair.home), away: count(pair.away) };
+      return true;
+    }
+    return false;
+  };
+
+  if (key === 'all') {
+    game.statsLocks = {};
+    let any = false;
+    STAT_KEYS.forEach(k => {
+      if (k === 'custom') return;
+      if (restoreKey(k)) any = true;
+    });
+    return true;
+  }
+
+  if (STAT_KEYS.includes(key) && key !== 'custom') {
+    return restoreKey(key);
+  }
+
+  return false;
+}
+
+function applyTeamIdentities(game, payload) {
+  if (!game || !game.teams || !safeObject(payload)) return;
+  const { teams } = game;
+  const isSofa = payload.provider === 'sofascore';
+  const provider = isSofa ? 'sofascore' : 'flashscore';
+  const config = (isSofa ? (game.sofascore || game.flashscore) : (game.flashscore || game.sofascore)) || {};
+  const sync = config.sync || {};
+
+  for (const side of ['home', 'away']) {
+    if (sync[`${side}Team`] === false) continue;
+    const name = cleanText(payload[`${side}Name`], 100);
+    const rawCrest = cleanText(payload[`${side}Crest`], 2000);
+    const crest = rawCrest.replace('api.sofascore.app', 'img.sofascore.com');
+    const feedAbbr = cleanText(payload[`${side}Abbr`] || payload[side === 'home' ? 'homeAbbr' : 'awayAbbr'], 10);
+    if (name) teams[side].name = name;
+    if (crest && sync.crests !== false) teams[side].crest = crest;
+
+    const colors = payload[`${side}Colors`];
+    if (colors && safeObject(colors) && sync.colors !== false && shouldFeedModule(game, provider, 'teamColors')) {
+      if (/^#[0-9a-f]{6}$/i.test(colors.primary)) teams[side].primary = colors.primary;
+      if (/^#[0-9a-f]{6}$/i.test(colors.secondary)) teams[side].secondary = colors.secondary;
+      if (/^#[0-9a-f]{6}$/i.test(colors.text)) teams[side].textColor = colors.text;
+    }
+
+    const currentAbbr = teams[side].abbr;
+    const isPlaceholder = !currentAbbr || currentAbbr === 'CAS' || currentAbbr === 'FOR';
+    if (sync.abbreviations !== false || isPlaceholder) {
+      const fallbackAbbr = name ? abbreviation(name, side === 'home' ? 'CAS' : 'FOR') : '';
+      const targetAbbr = feedAbbr || fallbackAbbr;
+      if (targetAbbr && targetAbbr !== 'CAS' && targetAbbr !== 'FOR') {
+        teams[side].abbr = targetAbbr;
+      }
+    }
+  }
+}
+
 function applyFlashscore(payload, requestedGameId = '', source = feederSource('browser', 'local')) {
   if (!safeObject(payload)) throw new Error('Dados do Flashscore inválidos.');
   const incomingUrl = cleanText(payload.url, 2000);
-  const configuredGames = gameItems().filter(game => flashscoreIdentity(game.flashscore && game.flashscore.url));
-  const targetId = cleanText(requestedGameId || payload.targetGameId || payload.gameId, 40);
-  const targetedGame = targetId ? gameItems().find(item => item.id === targetId) : null;
+  const targetId = (typeof requestedGameId === 'object' && requestedGameId !== null)
+    ? requestedGameId.id
+    : cleanText(requestedGameId || payload.targetGameId || payload.gameId, 40);
+  const targetedGame = (typeof requestedGameId === 'object' && requestedGameId !== null)
+    ? requestedGameId
+    : (targetId ? gameItems().find(item => item.id === targetId) : null);
+  const configuredGames = targetedGame ? [targetedGame] : gameItems().filter(game => flashscoreIdentity(game.flashscore && game.flashscore.url));
   const game = targetedGame || configuredGames.find(item => sameFlashscoreMatch(item.flashscore.url, incomingUrl));
-  if (!configuredGames.length) return { accepted: false, reason: 'missing_selected_match' };
+  if (!configuredGames.length && !targetedGame) return { accepted: false, reason: 'missing_selected_match' };
   if (targetId && !targetedGame) return { accepted: false, reason: 'invalid_game_slot' };
   if (!game) return { accepted: false, reason: 'different_match' };
-  if (!flashscoreIdentity(game.flashscore && game.flashscore.url)) return { accepted: false, reason: 'missing_selected_match', gameId: targetId };
-  if (!sameFlashscoreMatch(game.flashscore.url, incomingUrl)) return { accepted: false, reason: 'different_match', gameId: game.id };
+  const configuredUrl = game.flashscore && game.flashscore.url;
+  if (!flashscoreIdentity(configuredUrl)) return { accepted: false, reason: 'missing_selected_match', gameId: targetId || game.id };
+  if (!sameFlashscoreMatch(configuredUrl, incomingUrl)) return { accepted: false, reason: 'different_match', gameId: game.id };
   if (!claimFeeder(game, source)) return { accepted: false, reason: 'standby_feeder', gameId: game.id };
   const { match, teams } = game;
   const config = game.flashscore || {};
@@ -2065,35 +2941,14 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
     else if (observedClock.baseMinutes <= 105) normalizedObservedPeriod = 'EXTRA_FIRST';
     else normalizedObservedPeriod = 'EXTRA_SECOND';
   }
-  const shootout = penaltyShootoutState(payload);
-  const penaltyAutomation = game.penalties || {};
-  const shootoutFinished = Boolean(shootout && (shootout.finished || normalizedObservedPeriod === 'FINISHED'));
-  let observedPeriod = normalizedObservedPeriod;
-  if (shootout) {
-    if (shootoutFinished) observedPeriod = penaltyAutomation.autoExit !== false ? 'FINISHED' : '';
-    else observedPeriod = penaltyAutomation.autoEnter !== false ? (shootout.active ? 'PENALTIES' : 'PENALTY_WAIT') : '';
-  }
-  if (shootout) {
-    config.penaltyShootoutDetected = true;
-    config.penaltyScoreHome = shootout.home;
-    config.penaltyScoreAway = shootout.away;
-    config.lastStatus = shootoutFinished
-      ? penaltyAutomation.autoExit !== false
-        ? `Encerrado após pênaltis · ${shootout.home} × ${shootout.away}`
-        : `Pênaltis encerrados · ${shootout.home} × ${shootout.away} · aguardando comando manual`
-      : shootout.active
-        ? penaltyAutomation.autoEnter !== false
-          ? `Pênaltis em andamento · ${shootout.home} × ${shootout.away}`
-          : `Pênaltis detectados · ${shootout.home} × ${shootout.away} · aguardando exibição manual`
-        : penaltyAutomation.autoEnter !== false
-          ? 'Penalidades · aguardando a primeira cobrança'
-          : 'Penalidades detectadas · aguardando exibição manual';
-  }
+  const shootoutResult = applyPenaltyShootout(game, payload, config, 'flashscore');
+  const shootout = shootoutResult ? shootoutResult.shootout : null;
+  let observedPeriod = shootoutResult ? shootoutResult.observedPeriod : normalizedObservedPeriod;
   // Uma leitura falha não pode jogar o placar no ar para zero: só reseta após leituras vazias seguidas.
   if (!observedPeriod && observedClock === null && !shootout) {
     const missing = (missingClockReadings.get(game.id) || 0) + 1;
     missingClockReadings.set(game.id, missing);
-    if (missing >= MISSING_CLOCK_READINGS_TO_RESET) {
+    if (missing >= MISSING_CLOCK_READINGS_TO_RESET && shouldFeedModule(game, 'flashscore', 'clock')) {
       const displayMode = normalizeClockDisplayMode(match.clock);
       if (sync.period !== false) match.period = 'PRE_GAME';
       if (sync.additionalTime !== false) match.additionalTime = 0;
@@ -2101,19 +2956,18 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
     }
   } else missingClockReadings.delete(game.id);
 
-  for (const side of ['home', 'away']) {
-    if (sync[`${side}Team`] === false) continue;
-    const name = cleanText(payload[`${side}Name`], 100);
-    const crest = cleanText(payload[`${side}Crest`], 2000);
-    if (name) teams[side].name = name;
-    if (name && sync.abbreviations) teams[side].abbr = abbreviation(name, teams[side].abbr || (side === 'home' ? 'CAS' : 'FOR'));
-    if (crest && sync.crests !== false) teams[side].crest = crest;
-  }
-  if (sync.competition !== false) {
+  applyTeamIdentities(game, payload);
+  if (sync.competition === true) {
     const competition = cleanText(payload.competition, 120);
     if (competition) match.competition = competition;
   }
-  if (sync.redCards !== false) {
+  if (sync.presentation !== false && shouldFeedModule(game, 'flashscore', 'presentation')) {
+    if (payload.stadium) match.stadium = cleanText(payload.stadium, 60);
+    if (payload.city) match.city = cleanText(payload.city, 60);
+    if (payload.roundName || payload.round) match.round = cleanText(payload.roundName || (payload.round ? `${payload.round}ª rodada` : ''), 60);
+    if (payload.referee) match.referee = cleanText(payload.referee, 80);
+  }
+  if (sync.redCards !== false && shouldFeedModule(game, 'flashscore', 'incidents')) {
     const homeRedCards = finiteNumber(payload.redCardsHome ?? payload.homeRedCards);
     const awayRedCards = finiteNumber(payload.redCardsAway ?? payload.awayRedCards);
     if (homeRedCards !== null && awayRedCards !== null) {
@@ -2121,57 +2975,263 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
       teams.away.redCards = Math.max(0, Math.min(9, Math.floor(awayRedCards)));
     }
   }
-  if (sync.period !== false && observedPeriod) {
+  if (sync.period !== false && observedPeriod && shouldFeedModule(game, 'flashscore', 'clock')) {
     match.period = observedPeriod;
   }
   const timedPeriod = ['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST', 'EXTRA_SECOND'].includes(match.period);
-  if (sync.clock !== false) {
-    if (observedClock !== null) {
-      const displayMode = normalizeClockDisplayMode(match.clock);
-      if (timedPeriod) {
-        const now = Date.now();
-        const current = match.clock || {};
-        const currentElapsed = current.running && current.startedAt && current.mode === 'countup'
-          ? Math.max(0, Math.floor((now - Number(current.startedAt)) / 1000))
-          : 0;
-        const currentTotal = (Number(current.seconds) || 0) + currentElapsed;
+  if (sync.clock !== false && shouldFeedModule(game, 'flashscore', 'clock')) {
+    const displayMode = normalizeClockDisplayMode(match.clock);
+    const now = Date.now();
+    const current = match.clock || {};
+    const currentElapsed = current.running && current.startedAt && current.mode === 'countup'
+      ? Math.max(0, Math.floor((now - Number(current.startedAt)) / 1000))
+      : 0;
+    const currentTotal = (Number(current.seconds) || 0) + currentElapsed;
+
+    if (timedPeriod) {
+      if (observedClock !== null) {
+        const regulationThreshold = match.period === 'FIRST_HALF' ? 45 * 60
+          : match.period === 'SECOND_HALF' ? 90 * 60
+          : match.period === 'EXTRA_FIRST' ? 105 * 60
+          : 120 * 60;
+        const inStoppageTime = currentTotal >= regulationThreshold && observedClock.seconds >= regulationThreshold && observedClock.stoppageSeconds === 0;
         const sameMinuteReading = observedClock.precision === 'minutes'
           && current.running
           && current.startedAt
           && current.mode === 'countup'
           && Math.floor(currentTotal / 60) === Math.floor(observedClock.seconds / 60);
+        const keepRunning = current.running && current.startedAt && current.mode === 'countup' && (sameMinuteReading || inStoppageTime);
         match.clock = {
-          seconds: sameMinuteReading ? current.seconds : observedClock.seconds,
+          seconds: keepRunning ? current.seconds : observedClock.seconds,
           running: true,
-          startedAt: sameMinuteReading ? current.startedAt : now,
+          startedAt: keepRunning ? current.startedAt : now,
           mode: 'countup',
           precision: 'seconds',
           displayMode
         };
-      } else {
-        match.clock = {
-          seconds: observedClock.seconds,
-          running: false,
-          startedAt: null,
-          mode: 'manual',
-          precision: observedClock.precision,
-          displayMode
-        };
       }
-    } else if (!timedPeriod && match.clock && match.clock.running) {
-      match.clock = { ...match.clock, running: false, startedAt: null };
+    } else {
+      let finalSeconds = currentTotal;
+      if (match.period === 'HALF_TIME') {
+        finalSeconds = Math.max(finalSeconds, 45 * 60);
+      } else if (match.period === 'EXTRA_INTERVAL') {
+        finalSeconds = Math.max(finalSeconds, 105 * 60);
+      } else if (match.period === 'FINISHED') {
+        const extraTime = finalSeconds >= 105 * 60;
+        finalSeconds = extraTime ? 120 * 60 : 90 * 60;
+      }
+      if (observedClock !== null && observedClock.seconds > 0 && match.period !== 'FINISHED') {
+        finalSeconds = Math.max(finalSeconds, observedClock.seconds);
+      }
+      match.clock = {
+        seconds: finalSeconds,
+        running: false,
+        startedAt: null,
+        mode: 'manual',
+        precision: observedClock ? observedClock.precision : 'seconds',
+        displayMode
+      };
     }
   }
-  if (sync.additionalTime !== false) {
+  if (sync.additionalTime !== false && shouldFeedModule(game, 'flashscore', 'clock')) {
     const additional = finiteNumber(payload.additionalTime);
-    if (additional !== null) {
-      if (additional > 0) match.additionalTime = Math.max(0, Math.floor(additional));
-      else if (!timedPeriod) match.additionalTime = 0;
+    if (additional !== null && additional > 0) {
+      match.additionalTime = Math.max(0, Math.floor(additional));
+    } else if (observedClock && observedClock.announcedStoppageMinutes > 0) {
+      match.additionalTime = Math.max(0, Math.floor(observedClock.announcedStoppageMinutes));
+    } else if (!timedPeriod) {
+      match.additionalTime = 0;
     }
   }
   applyAutomaticLineups(game, payload.lineups, payload);
   applyAutomaticSubstitutions(game, payload, isFirstReading);
   applyAutomaticGoalsAndScore(game, payload, isFirstReading);
+  applyAutomaticCards(game, payload, isFirstReading);
+  applyAutomaticStats(game, payload.stats, isFirstReading, config, payload);
+  return { accepted: true, applied: true, gameId: game.id };
+}
+
+function applySofaScore(payload, requestedGameId = '', source = feederSource('browser', 'local')) {
+  if (!safeObject(payload)) throw new Error('Dados do SofaScore inválidos.');
+  payload.provider = 'sofascore';
+  const targetId = (typeof requestedGameId === 'object' && requestedGameId !== null)
+    ? requestedGameId.id
+    : cleanText(requestedGameId || payload.targetGameId || payload.gameId, 40);
+  const targetedGame = (typeof requestedGameId === 'object' && requestedGameId !== null)
+    ? requestedGameId
+    : (targetId ? gameItems().find(item => item.id === targetId) : null);
+  const configuredGames = targetedGame ? [targetedGame] : gameItems().filter(game =>
+    sofascoreIdentity(game.sofascore && game.sofascore.url) ||
+    sofascoreIdentity(game.flashscore && game.flashscore.url)
+  );
+  const incomingRawUrl = cleanText(payload.url, 2000);
+  const game = targetedGame || configuredGames.find(item => {
+    const sUrl = item.sofascore && item.sofascore.url;
+    const fUrl = item.flashscore && item.flashscore.url;
+    return sameSofaScoreMatch(sUrl, incomingRawUrl) ||
+           sameSofaScoreMatch(fUrl, incomingRawUrl) ||
+           (payload.eventId && (
+             (sofascoreIdentity(sUrl)?.eventId === String(payload.eventId)) ||
+             (sofascoreIdentity(fUrl)?.eventId === String(payload.eventId))
+           ));
+  });
+
+  if (!configuredGames.length && !targetedGame) return { accepted: false, reason: 'missing_selected_match' };
+  if (targetId && !targetedGame) return { accepted: false, reason: 'invalid_game_slot' };
+  if (!game) return { accepted: false, reason: 'different_match' };
+
+  const configuredUrl = (game.sofascore && game.sofascore.url) || (game.flashscore && game.flashscore.url);
+  const incomingUrl = incomingRawUrl || (targetedGame ? configuredUrl : '');
+  if (!sofascoreIdentity(configuredUrl)) return { accepted: false, reason: 'missing_selected_match', gameId: targetId || game.id };
+  if (!sameSofaScoreMatch(configuredUrl, incomingUrl)) {
+    const conf = sofascoreIdentity(configuredUrl);
+    const hasEventMatch = Boolean(conf && payload.eventId && String(conf.eventId || conf.id).toLowerCase() === String(payload.eventId).toLowerCase());
+    if (!hasEventMatch) {
+      return { accepted: false, reason: 'different_match', gameId: game.id };
+    }
+  }
+
+  if (!claimFeeder(game, source)) return { accepted: false, reason: 'standby_feeder', gameId: game.id };
+
+  const { match, teams } = game;
+  const config = (game.sofascore && sofascoreIdentity(game.sofascore.url)) ? game.sofascore : (game.flashscore || {});
+  const sync = config.sync || {};
+
+  const hadLastPage = Boolean(config.lastPage && sameSofaScoreMatch(config.lastPage, incomingUrl));
+  const changedPage = config.lastPage && !sameSofaScoreMatch(config.lastPage, incomingUrl);
+  if (changedPage) resetSofaScoreMatch(game);
+  const isFirstReading = !hadLastPage;
+
+  config.lastUpdate = Date.now();
+  config.lastPage = incomingUrl;
+  config.lastStatus = cleanText(payload.status || payload.periodLabel || 'Página conectada', 100);
+  if (game.sofascore) game.sofascore = config;
+
+  if (!config.enabled) return { accepted: true, applied: false, gameId: game.id };
+
+  // Identidades dos times (nome, escudo, sigla e cores oficiais)
+  applyTeamIdentities(game, payload);
+
+  // Apresentação: Estádio, Cidade, Rodada e Árbitro
+  if (sync.presentation !== false && shouldFeedModule(game, 'sofascore', 'presentation')) {
+    if (payload.stadium) match.stadium = cleanText(payload.stadium, 60);
+    if (payload.city) match.city = cleanText(payload.city, 60);
+    if (payload.roundName || payload.round) match.round = cleanText(payload.roundName || (payload.round ? `${payload.round}ª rodada` : ''), 60);
+    if (payload.referee) match.referee = cleanText(payload.referee, 80);
+  }
+
+  // Competição
+  const competitionAllowed = (sync.competition === true) ||
+    ((sync.competition !== false || match.competition === 'CAMPEONATO') && shouldFeedModule(game, 'sofascore', 'presentation')) ||
+    (!match.competition || match.competition === 'CAMPEONATO');
+
+  if (competitionAllowed && payload.competition) {
+    match.competition = cleanText(payload.competition, 120);
+  }
+
+  // Cartões vermelhos
+  if (sync.redCards !== false && shouldFeedModule(game, 'sofascore', 'incidents')) {
+    const homeRedCards = finiteNumber(payload.redCardsHome ?? payload.homeRedCards);
+    const awayRedCards = finiteNumber(payload.redCardsAway ?? payload.awayRedCards);
+    if (homeRedCards !== null && awayRedCards !== null) {
+      teams.home.redCards = Math.max(0, Math.min(9, Math.floor(homeRedCards)));
+      teams.away.redCards = Math.max(0, Math.min(9, Math.floor(awayRedCards)));
+    }
+  }
+
+  // Período e Pênaltis
+  const observedClock = parseClockReading(payload.clock, cleanText(payload.clockPrecision, 20));
+  const observedClockSeconds = observedClock ? observedClock.seconds : null;
+  let normalizedObservedPeriod = normalizePeriod(payload.period || payload.periodLabel || payload.status, observedClockSeconds);
+  const shootoutResult = applyPenaltyShootout(game, payload, config, 'sofascore');
+  if (shootoutResult) {
+    normalizedObservedPeriod = shootoutResult.observedPeriod;
+  }
+  if (sync.period !== false && normalizedObservedPeriod && shouldFeedModule(game, 'sofascore', 'clock')) {
+    if (match.period !== normalizedObservedPeriod) match.additionalTime = 0;
+    match.period = normalizedObservedPeriod;
+  }
+
+  // Cronômetro
+  const timedPeriod = ['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST', 'EXTRA_SECOND'].includes(match.period);
+  if (sync.clock !== false && shouldFeedModule(game, 'sofascore', 'clock')) {
+    const displayMode = normalizeClockDisplayMode(match.clock);
+    const now = Date.now();
+    const current = match.clock || {};
+    const currentElapsed = current.running && current.startedAt && current.mode === 'countup'
+      ? Math.max(0, Math.floor((now - Number(current.startedAt)) / 1000))
+      : 0;
+    const currentTotal = (Number(current.seconds) || 0) + currentElapsed;
+
+    if (timedPeriod) {
+      if (observedClock !== null) {
+        const regulationThreshold = match.period === 'FIRST_HALF' ? 45 * 60
+          : match.period === 'SECOND_HALF' ? 90 * 60
+          : match.period === 'EXTRA_FIRST' ? 105 * 60
+          : 120 * 60;
+        const inStoppageTime = currentTotal >= regulationThreshold && observedClock.seconds >= regulationThreshold && observedClock.stoppageSeconds === 0;
+        const sameMinuteReading = observedClock.precision === 'minutes'
+          && current.running
+          && current.startedAt
+          && current.mode === 'countup'
+          && Math.floor(currentTotal / 60) === Math.floor(observedClock.seconds / 60);
+        const keepRunning = current.running && current.startedAt && current.mode === 'countup' && (sameMinuteReading || inStoppageTime);
+        match.clock = {
+          seconds: keepRunning ? current.seconds : observedClock.seconds,
+          running: true,
+          startedAt: keepRunning ? current.startedAt : now,
+          mode: 'countup',
+          precision: 'seconds',
+          displayMode
+        };
+      }
+    } else {
+      let finalSeconds = currentTotal;
+      if (match.period === 'HALF_TIME') finalSeconds = Math.max(finalSeconds, 45 * 60);
+      else if (match.period === 'EXTRA_INTERVAL') finalSeconds = Math.max(finalSeconds, 105 * 60);
+      else if (match.period === 'FINISHED') {
+        const extraTime = finalSeconds >= 105 * 60;
+        finalSeconds = extraTime ? 120 * 60 : 90 * 60;
+      }
+      if (observedClock !== null && observedClock.seconds > 0 && match.period !== 'FINISHED') {
+        finalSeconds = Math.max(finalSeconds, observedClock.seconds);
+      }
+      match.clock = {
+        seconds: finalSeconds,
+        running: false,
+        startedAt: null,
+        mode: 'manual',
+        precision: observedClock ? observedClock.precision : 'seconds',
+        displayMode
+      };
+    }
+  }
+
+  // Acréscimos
+  if (sync.additionalTime !== false && shouldFeedModule(game, 'sofascore', 'clock')) {
+    const additional = finiteNumber(payload.additionalTime);
+    if (additional !== null && additional > 0) {
+      match.additionalTime = Math.max(0, Math.floor(additional));
+    } else if (observedClock && observedClock.announcedStoppageMinutes > 0) {
+      match.additionalTime = Math.max(0, Math.floor(observedClock.announcedStoppageMinutes));
+    } else if (!timedPeriod) {
+      match.additionalTime = 0;
+    }
+  }
+
+  // Gols e Placar
+  applyAutomaticGoalsAndScore(game, payload, isFirstReading);
+
+  // Substituições
+  applyAutomaticSubstitutions(game, payload, isFirstReading);
+
+  // Cartões
+  applyAutomaticCards(game, payload, isFirstReading);
+
+  // Estatísticas e Escalações se presentes
+  if (payload.lineups) applyAutomaticLineups(game, payload.lineups, payload);
+  if (payload.stats) applyAutomaticStats(game, payload.stats, isFirstReading, config, payload);
+
   return { accepted: true, applied: true, gameId: game.id };
 }
 
@@ -2259,6 +3319,47 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, ...result, revision: state.revision });
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/image-proxy') {
+      const target = url.searchParams.get('url');
+      if (!target) return send(res, 400, 'URL ausente.');
+      let parsedTarget;
+      try {
+        parsedTarget = new URL(target);
+        if (!['http:', 'https:'].includes(parsedTarget.protocol)) throw new Error('Protocolo inválido');
+      } catch {
+        return send(res, 400, 'URL inválida.');
+      }
+      try {
+        const fetchHeaders = {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+          'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
+        };
+        if (parsedTarget.hostname.includes('sofascore.')) {
+          fetchHeaders['Referer'] = 'https://www.sofascore.com/';
+        } else if (parsedTarget.hostname.includes('flashscore.')) {
+          fetchHeaders['Referer'] = 'https://www.flashscore.com/';
+        }
+        const upstream = await fetch(parsedTarget.href, {
+          headers: fetchHeaders,
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!upstream.ok) {
+          return send(res, upstream.status, `Erro ao carregar imagem externa: ${upstream.statusText}`);
+        }
+        const contentType = upstream.headers.get('content-type') || 'image/png';
+        const buffer = Buffer.from(await upstream.arrayBuffer());
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Length': buffer.length,
+          'Cache-Control': 'public, max-age=86400',
+          'Access-Control-Allow-Origin': '*'
+        });
+        return res.end(buffer);
+      } catch (proxyErr) {
+        return send(res, 502, `Falha ao buscar imagem: ${proxyErr && proxyErr.message}`);
+      }
+    }
+
     if (!localRequest) return send(res, 403, 'Este recurso só pode ser aberto no computador principal.');
     const access = localAccess(req, url.pathname);
     if (!access) return send(res, 403, 'Origem da requisição não autorizada.');
@@ -2331,12 +3432,15 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/windows-feeder/assignments') {
       const source = feederSource('windows', 'windows');
       const maximum = state.windowsFeeder && state.windowsFeeder.maxConcurrent || 6;
-      const assignments = gameItems()
-        .filter(game => ['auto', 'windows'].includes(game.flashscore.feederMode) && flashscoreIdentity(game.flashscore.url))
-        .map(game => assignmentFor(game.id, source, false))
-        .filter(assignment => assignment && assignment.active)
-        .slice(0, maximum);
-      return sendJson(res, 200, { ok: true, enabled: Boolean(state.windowsFeeder && state.windowsFeeder.enabled), revision: state.revision, assignments });
+      const hasValidFeederUrl = game => (game.flashscore && (flashscoreIdentity(game.flashscore.url) || sofascoreIdentity(game.flashscore.url))) ||
+        (game.sofascore && sofascoreIdentity(game.sofascore.url));
+      const assignments = [];
+      // O modo do alimentador vem do provedor ativo do jogo (SofaScore quando há link dele), não sempre do Flashscore.
+      const activeFeederMode = g => ((g.sofascore && sofascoreIdentity(g.sofascore.url)) ? g.sofascore : (g.flashscore || {})).feederMode || 'auto';
+      for (const game of gameItems().filter(g => ['auto', 'windows'].includes(activeFeederMode(g)) && hasValidFeederUrl(g))) {
+        assignments.push(...assignmentsForGame(game, source, false));
+      }
+      return sendJson(res, 200, { ok: true, enabled: Boolean(state.windowsFeeder && state.windowsFeeder.enabled), revision: state.revision, assignments: assignments.slice(0, maximum) });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/windows-feeder/report') {
@@ -2370,6 +3474,15 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, team: sanitizeTeamImport(imported, sourceUrl) });
     }
 
+    if (req.method === 'POST' && url.pathname === '/api/catalog/flashscore-competition-preview') {
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const sourceUrl = normalizeFlashscoreCompetitionUrl(body.url);
+      if (!sourceUrl) return sendJson(res, 400, { ok: false, message: 'Cole um link válido da página de classificação de um campeonato no Flashscore.' });
+      if (process.platform !== 'win32') return sendJson(res, 501, { ok: false, message: 'A importação automática usa o Microsoft Edge ou Chrome e está disponível no pacote para Windows.' });
+      const imported = await runCompetitionImporter(sourceUrl);
+      return sendJson(res, 200, { ok: true, competition: sanitizeCompetitionImport(imported, sourceUrl) });
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/state') return sendJson(res, 200, state);
     if (req.method === 'GET' && url.pathname === '/api/fonts') {
       const fonts = fs.readdirSync(fontsRoot).filter(name => safeFontName(name) && fs.statSync(path.join(fontsRoot, name)).isFile()).sort((a, b) => a.localeCompare(b));
@@ -2391,6 +3504,45 @@ const server = http.createServer(async (req, res) => {
         url: cleanText(game.flashscore && game.flashscore.url, 2000),
         revision: Math.max(0, Number(game.flashscore && game.flashscore.urlRevision) || 0)
       }]));
+      const previousSofaUrls = new Map(gameItems().map(game => [game.id, {
+        url: cleanText(game.sofascore && game.sofascore.url, 2000),
+        revision: Math.max(0, Number(game.sofascore && game.sofascore.urlRevision) || 0)
+      }]));
+      const patchGameItems = Array.isArray(patch.games) ? patch.games
+        : (safeObject(patch.games) && Array.isArray(patch.games.items) ? patch.games.items : []);
+      patchGameItems.forEach(g => {
+        if (!g || !g.id) return;
+        const target = gameItems().find(item => item.id === g.id);
+        if (!target) return;
+        if (!safeObject(target.statsLocks)) target.statsLocks = {};
+        if (safeObject(g.statsLocks)) {
+          Object.assign(target.statsLocks, g.statsLocks);
+        }
+        if (safeObject(g.stats)) {
+          Object.keys(g.stats).forEach(k => {
+            if (STAT_KEYS.includes(k) && k !== 'custom') {
+              const current = target.stats && target.stats[k];
+              const incoming = g.stats[k];
+              if (incoming && (!current || Number(current.home) !== Number(incoming.home) || Number(current.away) !== Number(incoming.away))) {
+                target.statsLocks[k] = true;
+              }
+            }
+          });
+        }
+      });
+      if (safeObject(patch.stats)) {
+        const prim = primaryGame();
+        if (prim) {
+          if (!safeObject(prim.statsLocks)) prim.statsLocks = {};
+          if (!safeObject(prim.stats)) prim.stats = normalizeStats({});
+          Object.keys(patch.stats).forEach(k => {
+            if (STAT_KEYS.includes(k) && k !== 'custom') {
+              prim.statsLocks[k] = true;
+            }
+          });
+          deepMerge(prim.stats, patch.stats);
+        }
+      }
       deepMerge(state, patch);
       migrateState(state);
       if (remoteWasEnabled && !state.remote.enabled) {
@@ -2408,12 +3560,28 @@ const server = http.createServer(async (req, res) => {
           feederLeases.delete(game.id);
           resetFlashscoreMatch(game, flashscoreIdentity(nextUrl) ? 'Aguardando a página selecionada' : 'Selecione o link do jogo');
         }
+
+        const previousSofa = previousSofaUrls.get(game.id);
+        const previousSofaUrl = previousSofa && previousSofa.url || '';
+        const nextSofaUrl = cleanText(game.sofascore && game.sofascore.url, 2000);
+        if ((!previousSofa && nextSofaUrl) || (previousSofa && previousSofaUrl !== nextSofaUrl)) {
+          game.sofascore.urlRevision = (previousSofa ? previousSofa.revision : 0) + 1;
+          game.sofascore.urlUpdatedAt = Date.now();
+          game.sofascore.urlUpdatedBy = 'panel';
+          feederLeases.delete(game.id);
+          resetSofaScoreMatch(game, sofascoreIdentity(nextSofaUrl) ? 'Aguardando a página selecionada' : 'Selecione o link do jogo');
+        }
       }
       const primary = primaryGame();
       if (safeObject(patch.match)) deepMerge(primary.match, patch.match);
       if (safeObject(patch.teams)) deepMerge(primary.teams, patch.teams);
       if (safeObject(patch.penalties)) deepMerge(primary.penalties, patch.penalties);
       if (safeObject(patch.lineups)) primary.lineups = normalizeLineups(deepMerge(primary.lineups, clone(patch.lineups)));
+      if (safeObject(patch.stats)) deepMerge(primary.stats, patch.stats);
+      if (safeObject(patch.statsLocks)) deepMerge(primary.statsLocks, patch.statsLocks);
+      if (safeObject(patch.flashscore)) deepMerge(primary.flashscore, patch.flashscore);
+      if (safeObject(patch.sofascore)) deepMerge(primary.sofascore, patch.sofascore);
+      if (safeObject(patch.feedSources)) deepMerge(primary.feedSources, patch.feedSources);
       commit();
       syncWindowsFeederProcess();
       return sendJson(res, 200, state);
@@ -2456,6 +3624,28 @@ const server = http.createServer(async (req, res) => {
       const result = applyFlashscore(payload, payload.targetGameId || payload.gameId, source);
       if (result.accepted) commit();
       return sendJson(res, 200, { ok: true, ...result, revision: state.revision });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/sofascore') {
+      const payload = JSON.parse(await readBody(req, 1024 * 1024) || '{}');
+      const source = feederSource(
+        payload.sourceType || 'browser',
+        payload.sourceId || payload.feederDeviceId || (payload.sourceType === 'windows' ? 'windows' : 'local')
+      );
+      const result = applySofaScore(payload, payload.targetGameId || payload.gameId, source);
+      if (result.accepted) commit();
+      return sendJson(res, 200, { ok: true, ...result, revision: state.revision });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/game/stats/restore') {
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const gameId = cleanText(body.gameId, 40);
+      const key = cleanText(body.key, 40) || 'all';
+      const game = (gameId ? gameItems().find(item => item.id === gameId) : null) || primaryGame();
+      if (!game) return sendJson(res, 404, { ok: false, message: 'Jogo não encontrado.' });
+      const restored = restoreGameStats(game, key);
+      if (restored) commit();
+      return sendJson(res, 200, { ok: true, stats: game.stats, statsLocks: game.statsLocks });
     }
 
     if (url.pathname.startsWith('/api/')) return send(res, 404, 'Rota não encontrada.');
@@ -2533,36 +3723,42 @@ function startDiscovery() {
   });
 }
 
-server.listen(port, '0.0.0.0', () => {
-  fs.writeFileSync(pidPath, String(process.pid));
-  const control = `http://127.0.0.1:${port}/control.html`;
-  startDiscovery();
-  syncWindowsFeederProcess();
-  console.log(`Placar Studio Live 1.0.40\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
-  if (process.env.NO_OPEN !== '1') {
-    const command = process.platform === 'win32' ? `start "" "${control}"` : process.platform === 'darwin' ? `open "${control}"` : `xdg-open "${control}"`;
-    exec(command, () => {});
-  }
-});
+if (require.main === module) {
+  server.listen(port, '0.0.0.0', () => {
+    fs.writeFileSync(pidPath, String(process.pid));
+    const control = `http://127.0.0.1:${port}/control.html`;
+    startDiscovery();
+    syncWindowsFeederProcess();
+    console.log(`Placar Studio Live 1.0.40\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
+    if (process.env.NO_OPEN !== '1') {
+      const command = process.platform === 'win32' ? `start "" "${control}"` : process.platform === 'darwin' ? `open "${control}"` : `xdg-open "${control}"`;
+      exec(command, () => {});
+    }
+  });
 
-server.on('error', error => {
-  if (error.code === 'EADDRINUSE') console.error(`A porta ${port} já está sendo usada.`);
-  else console.error(error);
-  cleanup();
-  process.exitCode = 1;
-});
+  server.on('error', error => {
+    if (error.code === 'EADDRINUSE') console.error(`A porta ${port} já está sendo usada.`);
+    else console.error(error);
+    cleanup();
+    process.exitCode = 1;
+  });
 
-process.on('exit', cleanup);
-process.on('SIGINT', async () => {
-  await remotePanelTunnel.stop({ emit: false });
-  server.close(() => process.exit(0));
-});
-process.on('SIGTERM', async () => {
-  await remotePanelTunnel.stop({ emit: false });
-  server.close(() => process.exit(0));
-});
+  process.on('exit', cleanup);
+  process.on('SIGINT', async () => {
+    await remotePanelTunnel.stop({ emit: false });
+    server.close(() => process.exit(0));
+  });
+  process.on('SIGTERM', async () => {
+    await remotePanelTunnel.stop({ emit: false });
+    server.close(() => process.exit(0));
+  });
+}
 
 module.exports = {
   normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge, flashscoreIdentity,
-  normalizeFlashscoreTeamUrl, sanitizeTeamImport, sameFlashscoreMatch, migrateState, newGame
+  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl,
+  normalizeFlashscoreTeamUrl, sanitizeTeamImport, normalizeFlashscoreCompetitionUrl, sanitizeCompetitionImport,
+  runCompetitionImporter, sameFlashscoreMatch, migrateState, newGame, defaultFeedSources, shouldFeedModule,
+  namesCompatible, findBestPlayerMatch, applyAutomaticCards, applyAutomaticStats, restoreGameStats, applyTeamIdentities,
+  applyFlashscore, applySofaScore, resetSofaScoreMatch, buildPenaltyRounds, applyPenaltyShootout
 };

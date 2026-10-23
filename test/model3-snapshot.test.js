@@ -43,8 +43,8 @@ function game(overrides = {}) {
 
 test('rótulos curtos de período do modelo 3', () => {
   const expected = {
-    FIRST_HALF: '1T', SECOND_HALF: '2T', HALF_TIME: 'INT', EXTRA_FIRST: '1P', EXTRA_INTERVAL: 'INT', EXTRA_SECOND: '2P',
-    PENALTY_WAIT: 'PEN', PENALTIES: 'PEN', FINISHED: 'FIM', PRE_GAME: 'PRÉ', WARMUP: 'PRÉ', QUALQUER: 'PRÉ'
+    FIRST_HALF: '1T', SECOND_HALF: '2T', HALF_TIME: 'INTERVALO', EXTRA_FIRST: '1P', EXTRA_INTERVAL: 'INT PRORROGAÇÃO', EXTRA_SECOND: '2P',
+    PENALTY_WAIT: 'PEN', PENALTIES: 'PEN', FINISHED: 'FINAL', PRE_GAME: 'PRÉ', WARMUP: 'PRÉ', QUALQUER: 'PRÉ'
   };
   for (const [period, label] of Object.entries(expected)) assert.equal(model3PeriodLabel(period), label, period);
 });
@@ -181,7 +181,7 @@ test('acréscimo como na transmissão: relógio para no fim do tempo e o tempo c
   assert.deepEqual(snap('SECOND_HALF', 90 * 60 + 43, 'period', 3), ['45:00', true, '00:43', 3]);
   assert.deepEqual(snap('SECOND_HALF', 90 * 60 + 43, 'continuous'), ['90:00', true, '00:43', 0]);
   assert.deepEqual(snap('EXTRA_FIRST', 105 * 60 + 5, 'period'), ['15:00', true, '00:05', 0]);
-  assert.deepEqual(snap('HALF_TIME', 47 * 60), [model3Snapshot(game({ match: { period: 'HALF_TIME', clock: clock(47 * 60, 'period') } })).clock, false, '00:00', 0]);
+  assert.deepEqual(snap('HALF_TIME', 47 * 60), ['', false, '00:00', 0]);
 });
 
 test('pênaltis: modo ligado só no período PENALTIES; série normal com 5 marcadores', () => {

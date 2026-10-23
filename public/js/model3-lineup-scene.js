@@ -97,6 +97,11 @@
           marker.tracks.location = [{ t: (marker.tracks.location || [{ t: 0 }])[0].t, v: [960 + spot.x, 540 + spot.y, 0], e: null }];
           // Número centrado no quadradinho (no pacote o texto fica 1 px à direita dele): guarda a distância e a escala.
           const square = (marker.scene ? marker.scene.layers : []).find(item => item.kind === 'shape');
+          if (square) {
+            square.lineupRole = 'pitchSquare';
+            square.playerIndex = index;
+            square.player = players[index];
+          }
           (marker.scene ? marker.scene.layers : []).forEach(item => {
             if (item.kind !== 'text') return;
             if (/^\d+$/.test(String(item.text.content).trim())) {
@@ -119,9 +124,17 @@
       const pitchY = pitchPanel.tracks.location[0].v[1];
       const round = value => Math.round(value * 10) / 10;
       benchPanel.liftKeys = benchKeys.map(key => [key.t, round(pitchY - key.v[1])]);
-      const holdLift = liftAt(benchPanel.liftKeys, BOARD_HOLD + delta);
-      const benchBar = others.find(layer => layer.kind === 'shape' && layer.start < BOARD_FROM && firstX(layer) > 1300 && String(layer.fill && (layer.fill.color || layer.fill.from)).toLowerCase() === '#ff11113b');
-      [benchBar, others.find(layer => layer.lineupRole === 'benchTitle')].filter(Boolean).forEach(layer => { layer.liftY = round(holdLift); });
+      const benchBar = others.find(layer => layer.kind === 'shape' && firstX(layer) > 1300 && String(layer.fill && (layer.fill.color || layer.fill.from)).toLowerCase() === '#ff11113b');
+      if (benchBar) {
+        benchBar.lineupRole = 'benchBar';
+        // Alinha o topo da barra colorida dos reservas (Y = 245.02) exatamente com o topo do painel do campo (Y = 239.68)
+        benchBar.liftY = -5.3;
+      }
+      const benchTitle = others.find(layer => layer.lineupRole === 'benchTitle');
+      if (benchTitle) {
+        // Encosta o título "RESERVAS" logo abaixo da barra colorida, eliminando o vão vazio de quase 50 px
+        benchTitle.liftY = -20;
+      }
     }
     // Mantém a ordem original das camadas (o desenho depende dela).
     scene.layers = orderLike(base, [...others, ...chosen], chosen);

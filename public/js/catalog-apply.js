@@ -115,6 +115,66 @@
     return counts;
   }
 
+  function countriesInScope(catalog, organizerType, organizerId) {
+    if (!catalog || !organizerType || !organizerId) return [];
+    const countries = list(catalog, 'countries');
+    if (organizerType === 'country') {
+      return countries.filter(c => c.id === organizerId);
+    }
+    if (organizerType === 'federation') {
+      const federation = findById(catalog, 'federations', organizerId);
+      if (!federation || !federation.countryId) return [];
+      return countries.filter(c => c.id === federation.countryId);
+    }
+    if (organizerType === 'organization') {
+      const organization = findById(catalog, 'organizations', organizerId);
+      if (!organization) return [];
+      if (organization.kind !== 'confederation') {
+        return countries;
+      }
+      return countries.filter(c => {
+        const hasExplicitConfed = Array.isArray(c.confederationIds) && c.confederationIds.includes(organization.id);
+        const matchesContinent = Boolean(organization.continentId && c.continentId === organization.continentId);
+        return hasExplicitConfed || matchesContinent;
+      });
+    }
+    return [];
+  }
+
+  function eligibleTeamsForScope(catalog, { organizerType, organizerId, participantType = 'club' } = {}) {
+    if (!catalog) return [];
+    let teams = list(catalog, 'teams');
+    if (participantType && participantType !== 'both') {
+      teams = teams.filter(team => team.type === participantType);
+    }
+    if (!organizerType || !organizerId) {
+      return teams;
+    }
+
+    if (organizerType === 'country') {
+      return teams.filter(team => team.countryId === organizerId);
+    }
+
+    if (organizerType === 'federation') {
+      const federation = findById(catalog, 'federations', organizerId);
+      if (!federation) return [];
+      return teams.filter(team => team.countryId === federation.countryId);
+    }
+
+    if (organizerType === 'organization') {
+      const organization = findById(catalog, 'organizations', organizerId);
+      if (!organization) return [];
+      if (organization.kind === 'confederation') {
+        const matchedCountries = countriesInScope(catalog, 'organization', organizerId);
+        const countryIds = new Set(matchedCountries.map(c => c.id));
+        return teams.filter(team => countryIds.has(team.countryId));
+      }
+      return teams;
+    }
+
+    return teams;
+  }
+
   function playerSnapshot(player, team) {
     const membership = (player.memberships || []).find(item => item.teamId === team.id) || {};
     return {
@@ -122,7 +182,9 @@
       number: membership.number || player.number || '',
       name: player.name,
       position: membership.position || player.position || 'MF',
-      photo: membership.photo || player.photo || ''
+      photo: membership.photo || player.photo || '',
+      captain: Boolean(player.captain || membership.captain),
+      yellowCards: Math.max(0, Math.min(3, parseInt(player.yellowCards !== undefined ? player.yellowCards : membership.yellowCards, 10) || 0))
     };
   }
 
@@ -132,7 +194,7 @@
     const orderedIds = [...defaultIds, ...roster.map(player => player.id).filter(id => !defaultIds.includes(id))];
     const chosen = orderedIds.slice(0, 11).map(id => roster.find(player => player.id === id)).filter(Boolean);
     chosen.sort((a, b) => (positionOrder[playerSnapshot(a, team).position] ?? 9) - (positionOrder[playerSnapshot(b, team).position] ?? 9));
-    const starters = fallbackPositions.map((position, index) => chosen[index] ? playerSnapshot(chosen[index], team) : { catalogPlayerId: '', number: '', name: '', position, photo: '' });
+    const starters = fallbackPositions.map((position, index) => chosen[index] ? playerSnapshot(chosen[index], team) : { catalogPlayerId: '', number: '', name: '', position, photo: '', captain: false, yellowCards: 0 });
     const chosenIds = new Set(chosen.map(player => player.id));
     const bench = roster.filter(player => !chosenIds.has(player.id)).map(player => playerSnapshot(player, team));
     const coach = coachesForTeam(catalog, team)[0] || null;
@@ -386,9 +448,218 @@
     };
   }
 
+  function integrateCompetitionImport(catalog, importedData, options = {}) {
+    if (!catalog || !importedData) return null;
+    if (!Array.isArray(catalog.teams)) catalog.teams = [];
+    if (!Array.isArray(catalog.countries)) catalog.countries = [];
+    if (!Array.isArray(catalog.competitions)) catalog.competitions = [];
+
+    const countryName = String(importedData.country || '').trim();
+    const normCountry = normalizeName(countryName);
+
+    // 1. Resolução do País / Organizador no escopo PES
+    let organizerType = 'country';
+    let organizerId = '';
+    let matchedCountry = catalog.countries.find(c => {
+      const cNorm = normalizeName(c.name);
+      return cNorm === normCountry || c.id === `country_${normCountry}` || c.id === normCountry;
+    });
+
+    if (!matchedCountry && normCountry) {
+      const aliases = {
+        brasil: 'country_bra', brazil: 'country_bra',
+        espanha: 'country_esp', spain: 'country_esp',
+        inglaterra: 'country_eng', england: 'country_eng',
+        argentina: 'country_arg', uruguai: 'country_uru', uruguay: 'country_uru',
+        italia: 'country_ita', italy: 'country_ita',
+        alemanha: 'country_ger', germany: 'country_ger',
+        franca: 'country_fra', france: 'country_fra',
+        portugal: 'country_por'
+      };
+      if (aliases[normCountry]) {
+        matchedCountry = catalog.countries.find(c => c.id === aliases[normCountry]);
+      }
+    }
+
+    let matchedOrg = null;
+    if (!matchedCountry && Array.isArray(catalog.organizations)) {
+      matchedOrg = catalog.organizations.find(o => {
+        const oNorm = normalizeName(o.name);
+        return oNorm === normCountry || o.id === `org_${normCountry}` || o.id === normCountry;
+      });
+      if (!matchedOrg && Array.isArray(catalog.continents)) {
+        const matchedCont = catalog.continents.find(cont => normalizeName(cont.name) === normCountry);
+        if (matchedCont) {
+          matchedOrg = catalog.organizations.find(o => o.continentId === matchedCont.id && o.kind === 'confederation');
+        }
+      }
+    }
+
+    if (matchedCountry) {
+      organizerType = 'country';
+      organizerId = matchedCountry.id;
+    } else if (matchedOrg) {
+      organizerType = 'organization';
+      organizerId = matchedOrg.id;
+    } else if (countryName) {
+      const cId = `country_${normCountry.slice(0, 3) || Date.now().toString(36)}`;
+      matchedCountry = { id: cId, name: countryName, continentId: 'cont_sa', confederationIds: [] };
+      catalog.countries.push(matchedCountry);
+      organizerType = 'country';
+      organizerId = cId;
+    }
+
+    const federation = organizerType === 'country' && Array.isArray(catalog.federations)
+      ? catalog.federations.find(f => f.countryId === organizerId)
+      : null;
+
+    // 2. Processa cada clube das tabelas importadas
+    const rawTables = importedData.tables || {};
+    const participantIds = new Set();
+    const standings = {};
+    let createdTeamsCount = 0;
+    let updatedTeamsCount = 0;
+
+    for (const [groupKey, rows] of Object.entries(rawTables)) {
+      if (!Array.isArray(rows)) continue;
+      const groupStandings = [];
+
+      for (const r of rows) {
+        if (!r.name) continue;
+        const normTeamName = normalizeName(r.name);
+
+        let team = catalog.teams.find(t => (r.externalId && t.externalId === r.externalId) || normalizeName(t.name) === normTeamName);
+
+        if (!team) {
+          const slug = normTeamName.replace(/[^a-z0-9]/g, '').slice(0, 8);
+          const ext = r.externalId ? `_${r.externalId}` : `_${Date.now().toString(36)}`;
+          const teamId = `team_${slug}${ext}`;
+          const abbr = (r.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'TIM').toUpperCase();
+
+          team = {
+            id: teamId,
+            name: r.name,
+            abbr,
+            type: 'club',
+            crest: r.crest || '',
+            externalId: r.externalId || '',
+            countryId: organizerType === 'country' ? organizerId : '',
+            federationId: federation ? federation.id : '',
+            playerIds: [],
+            defaultStarterIds: [],
+            colors: { dark: '#111111', light: '#ffffff' }
+          };
+          catalog.teams.push(team);
+          createdTeamsCount += 1;
+        } else {
+          if (!team.crest && r.crest) team.crest = r.crest;
+          if (!team.externalId && r.externalId) team.externalId = r.externalId;
+          if (!team.countryId && organizerType === 'country') team.countryId = organizerId;
+          if (!team.federationId && federation) team.federationId = federation.id;
+          updatedTeamsCount += 1;
+        }
+
+        participantIds.add(team.id);
+        groupStandings.push({
+          teamId: team.id,
+          w: Math.max(0, Math.floor(Number(r.w) || 0)),
+          d: Math.max(0, Math.floor(Number(r.d) || 0)),
+          l: Math.max(0, Math.floor(Number(r.l) || 0)),
+          gf: Math.max(0, Math.floor(Number(r.gf) || 0)),
+          ga: Math.max(0, Math.floor(Number(r.ga) || 0))
+        });
+      }
+
+      standings[groupKey] = groupStandings;
+    }
+
+    const groups = importedData.hasGroups && Array.isArray(importedData.groups) ? importedData.groups : [];
+    const zones = [];
+    const allRows = Object.values(rawTables).flat();
+    const zoneMap = new Map();
+    allRows.forEach(r => {
+      if (r.zone && r.position) {
+        if (!zoneMap.has(r.zone)) zoneMap.set(r.zone, { from: r.position, to: r.position });
+        else {
+          const z = zoneMap.get(r.zone);
+          z.from = Math.min(z.from, r.position);
+          z.to = Math.max(z.to, r.position);
+        }
+      }
+    });
+
+    const defaultColors = ['#17bc4b', '#2575fc', '#f59e0b', '#ef4444', '#8b5cf6'];
+    let cIdx = 0;
+    zoneMap.forEach((range, zName) => {
+      zones.push({
+        name: zName,
+        from: range.from,
+        to: range.to,
+        color: defaultColors[cIdx % defaultColors.length]
+      });
+      cIdx += 1;
+    });
+
+    const format = {
+      template: 'blank',
+      points: { win: 3, draw: 1 },
+      tiebreakers: ['wins', 'goal_diff', 'goals_for', 'head_to_head'],
+      zones,
+      groups
+    };
+
+    let competition = null;
+    const targetId = options && options.targetCompetitionId;
+    if (targetId && Array.isArray(catalog.competitions)) {
+      competition = catalog.competitions.find(c => c.id === targetId);
+    }
+    if (!competition && importedData.name && Array.isArray(catalog.competitions)) {
+      const normComp = normalizeName(importedData.name);
+      competition = catalog.competitions.find(c => (importedData.sourceUrl && c.sourceUrl === importedData.sourceUrl) || normalizeName(c.name) === normComp);
+    }
+
+    if (competition) {
+      competition.name = importedData.name || competition.name;
+      competition.organizerType = organizerType;
+      competition.organizerId = organizerId;
+      competition.participantType = 'club';
+      competition.participantIds = [...participantIds];
+      competition.format = format;
+      competition.standings = standings;
+      if (importedData.logo) competition.logo = importedData.logo;
+      if (importedData.sourceUrl) competition.sourceUrl = importedData.sourceUrl;
+    } else {
+      const compSlug = (normalizeName(importedData.name || 'comp')).replace(/[^a-z0-9]/g, '').slice(0, 10);
+      competition = {
+        id: `comp_${compSlug || Date.now().toString(36)}`,
+        name: importedData.name || 'Nova Competição',
+        organizerType,
+        organizerId,
+        participantType: 'club',
+        participantIds: [...participantIds],
+        format,
+        standings,
+        manualOrder: {},
+        round: { games: [] },
+        logo: importedData.logo || '',
+        sourceUrl: importedData.sourceUrl || ''
+      };
+      if (Array.isArray(catalog.competitions)) {
+        catalog.competitions.push(competition);
+      }
+    }
+
+    return {
+      competition,
+      createdTeamsCount,
+      updatedTeamsCount
+    };
+  }
+
   window.PlacarCatalogApply = {
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
+    countriesInScope, eligibleTeamsForScope,
     playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName,
-    findTeamMatch, saveTeamFromGame
+    findTeamMatch, saveTeamFromGame, integrateCompetitionImport
   };
 })();

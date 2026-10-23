@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate, model3Snapshot, scorerPhoto, model3StatSnapshot } = window.Placar;
+  const { api, clockSeconds, formatClock, isTimedPeriod, displayClockSeconds, showPeriodLabel, periods, visualItems, resolveGame, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate, model3Snapshot, scorerPhoto, model3StatSnapshot } = window.Placar;
   const $ = selector => document.querySelector(selector);
   const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
   const measureContext = document.createElement('canvas').getContext('2d');
@@ -193,8 +193,17 @@
   function setImage(selector, source) {
     const image = $(selector);
     if (!image) return;
-    image.onerror = () => { image.style.display = 'none'; };
+    image.referrerPolicy = 'no-referrer';
+    image.onerror = () => {
+      if (source && !image.dataset.proxyRetried && /^https?:\/\//i.test(source)) {
+        image.dataset.proxyRetried = 'true';
+        image.src = `/api/image-proxy?url=${encodeURIComponent(source)}`;
+        return;
+      }
+      image.style.display = 'none';
+    };
     if (source) {
+      delete image.dataset.proxyRetried;
       if (image.src !== source) image.src = source;
       image.style.display = 'block';
     } else {
@@ -329,13 +338,22 @@
   function renderClock(match) {
     const shortPeriods = {
       PRE_GAME: 'PRÉ-JOGO', WARMUP: 'AQUECIMENTO', FIRST_HALF: '1º T', HALF_TIME: 'INTERVALO',
-      SECOND_HALF: '2º T', EXTRA_FIRST: '1º T PRO', EXTRA_INTERVAL: 'INTERVALO PRO', EXTRA_SECOND: '2º T PRO',
-      PENALTY_WAIT: 'PENALIDADES', PENALTIES: 'PÊNALTIS', FINISHED: 'ENCERRADO'
+      SECOND_HALF: '2º T', EXTRA_FIRST: '1º T PRO', EXTRA_INTERVAL: 'INT PRORROGAÇÃO', EXTRA_SECOND: '2º T PRO',
+      PENALTY_WAIT: 'PENALIDADES', PENALTIES: 'PÊNALTIS', FINISHED: 'FINAL'
     };
     const timedPeriod = isTimedPeriod(match.period);
-    const contextOnly = !timedPeriod;
+    const contextOnly = ['PRE_GAME', 'WARMUP', 'HALF_TIME', 'EXTRA_INTERVAL', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED'].includes(match.period);
     const showPeriod = showPeriodLabel(match.period, match.clock);
     const additional = timedPeriod ? Math.max(0, Number(match.additionalTime) || 0) : 0;
+    const totalClockSec = clockSeconds(match.clock);
+    const isStoppage = timedPeriod && (
+      match.period === 'FIRST_HALF' ? totalClockSec >= 45 * 60 :
+      match.period === 'SECOND_HALF' ? totalClockSec >= 90 * 60 :
+      match.period === 'EXTRA_FIRST' ? totalClockSec >= 105 * 60 :
+      match.period === 'EXTRA_SECOND' ? totalClockSec >= 120 * 60 : false
+    );
+    const hasAddedBar = timedPeriod && (additional > 0 || isStoppage);
+    const addedTextValue = additional > 0 ? `+${additional}` : (isStoppage ? '+' : '');
     const capsule = $('#clockCapsule');
     const periodLabel = $('#periodLabel');
     const clock = $('#clockText');
@@ -345,10 +363,10 @@
     const clockValue = formatClock(displayedSeconds, match.clock);
     text('#periodLabel', shortPeriods[match.period] || periods[match.period] || match.period);
     text('#clockText', clockValue);
-    text('#additionalText', additional ? `+${additional}` : '');
+    text('#additionalText', addedTextValue);
     text('#simplePeriodLabel', shortPeriods[match.period] || periods[match.period] || match.period);
     text('#simpleClockText', clockValue);
-    text('#simpleAdditionalText', additional ? `+${additional}` : '');
+    text('#simpleAdditionalText', addedTextValue);
     const minutesOnly = match.clock && match.clock.precision === 'minutes';
     const threeDigitMinutes = Math.floor(displayedSeconds / 60) >= 100;
     periodLabel.hidden = !showPeriod;
@@ -359,17 +377,17 @@
     clock.hidden = contextOnly;
     clock.setAttribute('aria-hidden', String(contextOnly));
     capsule.classList.toggle('context-only', contextOnly);
-    capsule.classList.toggle('has-added', timedPeriod && additional > 0);
+    capsule.classList.toggle('has-added', hasAddedBar);
     const simpleCapsule = $('#simpleClockCapsule');
     simpleCapsule.style.setProperty('--simple-clock-text-width', minutesOnly ? 'auto' : threeDigitMinutes ? '6.2ch' : '5.2ch');
     simpleClock.hidden = contextOnly;
     simpleClock.setAttribute('aria-hidden', String(contextOnly));
     simpleCapsule.classList.toggle('context-only', contextOnly);
-    simpleCapsule.classList.toggle('has-added', timedPeriod && additional > 0);
+    simpleCapsule.classList.toggle('has-added', hasAddedBar);
 
     const labelWidth = showPeriod ? measuredTextWidth(periodLabel) : 0;
     const clockWidth = contextOnly ? 0 : measuredClockWidth(clock);
-    const addedWidth = timedPeriod && additional ? measuredTextWidth($('#additionalText')) : 0;
+    const addedWidth = hasAddedBar ? measuredTextWidth($('#additionalText')) : 0;
     const mainWidth = contextOnly
       ? bounded(Math.ceil(labelWidth + 105), 300, 650, 430)
       : showPeriod
@@ -381,7 +399,7 @@
 
     const simpleLabelWidth = showPeriod ? measuredTextWidth(simplePeriodLabel) : 0;
     const simpleClockWidth = contextOnly ? 0 : measuredClockWidth(simpleClock);
-    const simpleAddedWidth = timedPeriod && additional ? measuredTextWidth($('#simpleAdditionalText')) : 0;
+    const simpleAddedWidth = hasAddedBar ? measuredTextWidth($('#simpleAdditionalText')) : 0;
     const simpleMainWidth = contextOnly
       ? bounded(Math.ceil(simpleLabelWidth + 64), 250, 390, 250)
       : showPeriod
@@ -391,7 +409,7 @@
     simpleCapsule.style.setProperty('--simple-main-width', `${simpleMainWidth}px`);
     simpleCapsule.style.setProperty('--simple-added-width', `${simpleExtraWidth}px`);
 
-    const token = `${contextOnly}:${showPeriod}:${additional > 0}:${Math.round(mainWidth)}:${Math.round(extraWidth)}:${Math.round(simpleMainWidth)}:${Math.round(simpleExtraWidth)}:${match.period}:${minutesOnly}:${threeDigitMinutes}`;
+    const token = `${contextOnly}:${showPeriod}:${hasAddedBar}:${Math.round(mainWidth)}:${Math.round(extraWidth)}:${Math.round(simpleMainWidth)}:${Math.round(simpleExtraWidth)}:${match.period}:${minutesOnly}:${threeDigitMinutes}`;
     if (lastClockLayoutToken && token !== lastClockLayoutToken) {
       capsule.classList.remove('layout-pulse');
       void capsule.offsetWidth;
@@ -653,6 +671,9 @@
     const model3 = window.PlacarModel3;
     if (!model3) return;
     model3.mount($('#model3Root'));
+    if (model3.setSupersampling) {
+      model3.setSupersampling(Boolean(state && state.settings && state.settings.supersampling));
+    }
     model3.render(model3Snapshot(game), module);
     // Durante a escalação quem manda no canvas é ela; o placar volta quando ela termina.
     if (model3LineupBusy()) return;
@@ -1273,11 +1294,17 @@
       } else {
         const { game, module } = selectedOutput();
         if (game) renderClock(game.match);
-        if (game && module.template === 'tv' && window.PlacarModel3) window.PlacarModel3.render(model3Snapshot(game), module);
+        if (game && module.template === 'tv' && window.PlacarModel3) {
+          if (window.PlacarModel3.setSupersampling) {
+            window.PlacarModel3.setSupersampling(Boolean(state && state.settings && state.settings.supersampling));
+          }
+          window.PlacarModel3.render(model3Snapshot(game), module);
+        }
         if (pendingTextFit) fitScoreText(state.visual);
       }
-    } catch {}
-    finally { polling = false; }
+    } catch (err) {
+      console.error('[OVERLAY POLL ERROR]', err && (err.stack || err.message || String(err)));
+    } finally { polling = false; }
   }
 
   poll();

@@ -189,16 +189,19 @@ test('cartão pedido com o placar retirado não toca; entra depois da entrada', 
   assert.deepEqual(await sequence(model3, 150), ['entrando', 'rcEntrando']);
 });
 
-test('caixa do acréscimo entra no fim do tempo mesmo sem minutos anunciados e sai no intervalo', async () => {
+test('caixa do acréscimo entra de imediato ao iniciar o acréscimo mesmo sem minutos anunciados e sai ao zerar ou no intervalo', async () => {
   const model3 = loadController();
   model3.show();
   await wait(60);
-  model3.update({ stoppage: true });
+  model3.update({ stoppage: true, added: 0 });
   assert.deepEqual(await sequence(model3, 120), ['acrescimoEntrando']);
+  assert.equal(model3.debug().steady, 'acrescimo');
   model3.update({ stoppage: true, added: 3 });
   assert.equal(model3.debug().playing, null);
+  assert.equal(model3.debug().steady, 'acrescimo');
   model3.update({});
   assert.deepEqual(await sequence(model3, 120), ['acrescimoSaindo']);
+  assert.equal(model3.debug().steady, 'placar');
 });
 
 test('pênaltis: o placar parado vira o quadro de pênaltis (com entrada), sem cartão nem acréscimo, e volta depois', async () => {

@@ -62,14 +62,14 @@
   function blankLineupTeam() {
     return {
       formation: '4-3-3', coach: '', coachId: '', coachPhoto: '', catalogTeamId: '',
-      starters: ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'].map(position => ({ catalogPlayerId: '', number: '', name: '', position, photo: '' })),
+      starters: ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'].map(position => ({ catalogPlayerId: '', number: '', name: '', position, photo: '', captain: false, yellowCards: 0 })),
       bench: []
     };
   }
 
   // Fonte da escalação de um lado; estados antigos sem fonte por lado usam o modo do jogo.
   function lineupSource(lineups, side = lineupEditorSide) {
-    const sources = ['flashscore', 'catalog', 'manual'];
+    const sources = ['flashscore', 'sofascore', 'catalog', 'manual'];
     const team = lineups && lineups[side] || {};
     if (sources.includes(team.source)) return team.source;
     if (lineups && sources.includes(lineups.sourceMode)) return lineups.sourceMode;
@@ -133,17 +133,59 @@
       position.dataset.lineupList = list;
       position.dataset.lineupIndex = index;
       position.dataset.lineupPlayerField = 'position';
+
+      const capBtn = document.createElement('button');
+      capBtn.type = 'button';
+      capBtn.className = `button lineup-badge-btn lineup-cap-btn${player.captain ? ' active' : ''}`;
+      capBtn.textContent = 'C';
+      capBtn.title = player.captain ? 'Capitão da equipe (clique para remover)' : 'Definir como capitão';
+      capBtn.dataset.lineupAction = 'toggleCaptain';
+      capBtn.dataset.lineupList = list;
+      capBtn.dataset.lineupIndex = index;
+
+      const cardsBtn = document.createElement('button');
+      cardsBtn.type = 'button';
+      const cards = Math.max(0, Math.min(3, parseInt(player.yellowCards, 10) || 0));
+      cardsBtn.className = `button lineup-badge-btn lineup-cards-btn${cards > 0 ? ' active' : ''}`;
+      cardsBtn.textContent = cards > 0 ? '🟨'.repeat(cards) : '—';
+      cardsBtn.title = `Cartões amarelos: ${cards} (clique para alternar 0-3)`;
+      cardsBtn.dataset.lineupAction = 'cycleCards';
+      cardsBtn.dataset.lineupList = list;
+      cardsBtn.dataset.lineupIndex = index;
+
       const slot = document.createElement('span');
       slot.className = 'starter-index';
       slot.textContent = String(index + 1);
-      row.append(number, name, position, slot);
+      row.append(number, name, position, capBtn, cardsBtn, slot);
     } else {
+      const position = document.createElement('select');
+      [['', 'Linha'], ['GK', 'Goleiro']].forEach(([value, label]) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        position.appendChild(option);
+      });
+      position.value = player.position === 'GK' ? 'GK' : '';
+      position.dataset.lineupList = list;
+      position.dataset.lineupIndex = index;
+      position.dataset.lineupPlayerField = 'position';
+
+      const cardsBtn = document.createElement('button');
+      cardsBtn.type = 'button';
+      const cards = Math.max(0, Math.min(3, parseInt(player.yellowCards, 10) || 0));
+      cardsBtn.className = `button lineup-badge-btn lineup-cards-btn${cards > 0 ? ' active' : ''}`;
+      cardsBtn.textContent = cards > 0 ? '🟨'.repeat(cards) : '—';
+      cardsBtn.title = `Cartões amarelos: ${cards} (clique para alternar 0-3)`;
+      cardsBtn.dataset.lineupAction = 'cycleCards';
+      cardsBtn.dataset.lineupList = list;
+      cardsBtn.dataset.lineupIndex = index;
+
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.textContent = '×';
       remove.title = 'Remover reserva';
       remove.dataset.removeLineupBench = index;
-      row.append(number, name, remove);
+      row.append(number, name, position, cardsBtn, remove);
     }
     return row;
   }
@@ -224,6 +266,7 @@
     if (!state()) return;
     const config = activeGame().flashscore;
     const panel = $('#flashscoreConnection');
+    if (!panel) return;
     const title = $('strong', panel);
     const detail = $('small', panel);
     const age = Date.now() - Number(config.lastUpdate || 0);
@@ -244,7 +287,36 @@
       detail.textContent = `${config.lastStatus || 'Última leitura'} · mantenha a página aberta e ativa`;
     } else {
       title.textContent = 'Aguardando conexão';
-      detail.textContent = 'Abra a página do jogo com a extensão instalada.';
+      detail.textContent = 'Abra a página do jogo com o alimentador do Windows.';
+    }
+  }
+
+  function renderSofaScore() {
+    if (!state()) return;
+    const config = activeGame().sofascore || {};
+    const panel = $('#sofascoreConnection');
+    if (!panel) return;
+    const title = $('strong', panel);
+    const detail = $('small', panel);
+    const age = Date.now() - Number(config.lastUpdate || 0);
+    panel.classList.remove('connected', 'stale');
+    if (!config.enabled) {
+      title.textContent = 'Automação SofaScore pausada';
+      detail.textContent = 'Os controles manuais continuam funcionando.';
+    } else if (!String(config.url || '').trim()) {
+      title.textContent = 'Selecione um jogo do SofaScore';
+      detail.textContent = 'Cole o link exato do jogo no SofaScore para sincronizar.';
+    } else if (config.lastUpdate && age < 20000) {
+      panel.classList.add('connected');
+      title.textContent = 'SofaScore conectado';
+      detail.textContent = `${config.lastStatus || 'Página conectada'} · atualizado agora`;
+    } else if (config.lastUpdate) {
+      panel.classList.add('stale');
+      title.textContent = 'Conexão interrompida';
+      detail.textContent = `${config.lastStatus || 'Última leitura'} · alimentador reiniciará a leitura`;
+    } else {
+      title.textContent = 'Aguardando conexão';
+      detail.textContent = 'O alimentador do Windows conectará nesta URL em segundo plano.';
     }
   }
 
@@ -269,7 +341,7 @@
         autoEnter: true, autoExit: true
       },
       lineups: {
-        sourceMode: 'flashscore', sync: true, lastUpdate: 0, lastStatus: 'Aguardando escalações do Flashscore',
+        sourceMode: 'sofascore', sync: true, lastUpdate: 0, lastStatus: 'Aguardando escalações do SofaScore',
         home: {
           formation: '4-3-3', coach: '',
           starters: ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'].map(position => ({ number: '', name: '', position })),
@@ -284,7 +356,21 @@
       flashscore: {
         enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
         urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
-        sync: { teams: true, abbreviations: false, crests: true, competition: false, score: true, redCards: true, clock: true, period: true }
+        sync: { teams: true, abbreviations: true, crests: true, competition: false, score: true, redCards: true, clock: true, period: true }
+      },
+      sofascore: {
+        enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
+        urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
+        sync: { teams: true, abbreviations: true, crests: true, colors: true, presentation: true, competition: false, score: true, redCards: true, clock: true, period: true, stats: true }
+      },
+      feedSources: {
+        score: 'flashscore',
+        clock: 'flashscore',
+        incidents: 'flashscore',
+        lineup: 'sofascore',
+        presentation: 'sofascore',
+        teamColors: 'sofascore',
+        stats: 'flashscore'
       }
     };
   }
@@ -299,6 +385,7 @@
     renderFeederOptions();
     renderLineups();
     renderFlashscore();
+    renderSofaScore();
   }
 
   function bindGameData() {
@@ -319,9 +406,16 @@
       const game = cloneValue(activeGame());
       game.id = `game_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
       game.name = `${String(game.name || 'Jogo').slice(0, 50)} — cópia`;
-      game.flashscore.lastUpdate = 0;
-      game.flashscore.lastPage = '';
-      game.flashscore.urlRevision = 0;
+      if (game.flashscore) {
+        game.flashscore.lastUpdate = 0;
+        game.flashscore.lastPage = '';
+        game.flashscore.urlRevision = 0;
+      }
+      if (game.sofascore) {
+        game.sofascore.lastUpdate = 0;
+        game.sofascore.lastPage = '';
+        game.sofascore.urlRevision = 0;
+      }
       items.push(game);
       queuePatch({ games: { activeId: game.id, items } });
     });
@@ -347,14 +441,16 @@
       if (window.PlacarCatalog) window.PlacarCatalog.render(true);
     });
     $('#lineupSourceMode').addEventListener('change', event => {
-      const sourceMode = ['flashscore', 'catalog', 'manual'].includes(event.target.value) ? event.target.value : 'manual';
+      const sourceMode = ['flashscore', 'sofascore', 'catalog', 'manual'].includes(event.target.value) ? event.target.value : 'manual';
       const lineups = editableLineups();
       lineups[lineupEditorSide].source = sourceMode;
       lineups.lastStatus = sourceMode === 'flashscore'
         ? 'Aguardando escalações do Flashscore'
-        : sourceMode === 'catalog'
-          ? 'Selecione uma equipe do banco esportivo'
-          : 'Edição manual ativa';
+        : sourceMode === 'sofascore'
+          ? 'Aguardando escalações do SofaScore'
+          : sourceMode === 'catalog'
+            ? 'Selecione uma equipe do banco esportivo'
+            : 'Edição manual ativa';
       lastLineupRender = '';
       queuePatch({ lineups });
       if (window.PlacarCatalog) window.PlacarCatalog.render(true);
@@ -378,8 +474,10 @@
         const fallbackPosition = lineupTeam[list][index] && lineupTeam[list][index].position || '';
         lineupTeam[list][index] = player ? {
           catalogPlayerId: player.id, number: membership.number || player.number || '', name: player.name,
-          position: membership.position || player.position || fallbackPosition, photo: membership.photo || player.photo || ''
-        } : { catalogPlayerId: '', number: '', name: '', position: fallbackPosition, photo: '' };
+          position: membership.position || player.position || fallbackPosition, photo: membership.photo || player.photo || '',
+          captain: Boolean(player.captain || membership.captain),
+          yellowCards: Math.max(0, Math.min(3, parseInt(player.yellowCards !== undefined ? player.yellowCards : membership.yellowCards, 10) || 0))
+        } : { catalogPlayerId: '', number: '', name: '', position: fallbackPosition, photo: '', captain: false, yellowCards: 0 };
         lineupTeam.source = 'catalog';
         lineups.lastStatus = 'Escalação escolhida no banco esportivo';
         lastLineupRender = '';
@@ -396,13 +494,40 @@
         team[list][index][input.dataset.lineupPlayerField] = String(input.value || '').slice(0, 80);
       }, event.type === 'input' ? 120 : 0);
     }
+    function handleLineupBadgeClick(event) {
+      const btn = event.target.closest('[data-lineup-action]');
+      if (!btn) return;
+      const action = btn.dataset.lineupAction;
+      const list = btn.dataset.lineupList;
+      const index = Number(btn.dataset.lineupIndex);
+      patchLineup(lineups => {
+        const team = lineups[lineupEditorSide];
+        if (!team || !Array.isArray(team[list]) || !team[list][index]) return;
+        const player = team[list][index];
+        if (action === 'toggleCaptain') {
+          const next = !player.captain;
+          if (next) {
+            (team.starters || []).forEach(p => { if (p) p.captain = false; });
+            (team.bench || []).forEach(p => { if (p) p.captain = false; });
+          }
+          player.captain = next;
+        } else if (action === 'cycleCards') {
+          const cur = Math.max(0, Math.min(3, parseInt(player.yellowCards, 10) || 0));
+          player.yellowCards = (cur + 1) % 4;
+        }
+        lastLineupRender = '';
+      });
+    }
     $('#lineupStarterList').addEventListener('input', editLineupPlayer);
     $('#lineupStarterList').addEventListener('change', editLineupPlayer);
+    $('#lineupStarterList').addEventListener('click', handleLineupBadgeClick);
     $('#lineupBenchList').addEventListener('input', editLineupPlayer);
+    $('#lineupBenchList').addEventListener('change', editLineupPlayer);
+    $('#lineupBenchList').addEventListener('click', handleLineupBadgeClick);
     $('#addLineupBench').addEventListener('click', () => patchLineup(lineups => {
       const bench = lineups[lineupEditorSide].bench;
       if (bench.length >= 24) return;
-      bench.push({ number: '', name: '', position: '' });
+      bench.push({ number: '', name: '', position: '', captain: false, yellowCards: 0 });
       lastLineupRender = '';
     }));
     $('#lineupBenchList').addEventListener('click', event => {
@@ -428,6 +553,61 @@
         if (!url.hostname.endsWith('flashscore.com.br')) throw new Error();
         window.open(url.href, '_blank', 'noopener');
       } catch { toast('Cole um link válido de jogo do Flashscore.', true); }
+    });
+
+    $('#openSofaScore')?.addEventListener('click', () => {
+      const sofa = activeGame().sofascore || {};
+      const value = String(sofa.url || '').trim();
+      try {
+        const url = new URL(value);
+        if (!url.hostname.includes('sofascore.com')) throw new Error();
+        window.open(url.href, '_blank', 'noopener');
+      } catch { toast('Cole um link válido de jogo do SofaScore.', true); }
+    });
+
+    $('#feedPresetHybrid')?.addEventListener('click', () => {
+      queuePatch({
+        feedSources: {
+          score: 'flashscore',
+          clock: 'flashscore',
+          incidents: 'flashscore',
+          presentation: 'sofascore',
+          teamColors: 'sofascore',
+          lineup: 'sofascore',
+          stats: 'flashscore'
+        }
+      });
+      toast('Predefinição "Híbrido Recomendado" aplicada.');
+    });
+
+    $('#feedPresetFlashscore')?.addEventListener('click', () => {
+      queuePatch({
+        feedSources: {
+          score: 'flashscore',
+          clock: 'flashscore',
+          incidents: 'flashscore',
+          presentation: 'flashscore',
+          teamColors: 'catalog',
+          lineup: 'flashscore',
+          stats: 'flashscore'
+        }
+      });
+      toast('Predefinição "Tudo Flashscore" aplicada.');
+    });
+
+    $('#feedPresetSofascore')?.addEventListener('click', () => {
+      queuePatch({
+        feedSources: {
+          score: 'sofascore',
+          clock: 'sofascore',
+          incidents: 'sofascore',
+          presentation: 'sofascore',
+          teamColors: 'sofascore',
+          lineup: 'sofascore',
+          stats: 'sofascore'
+        }
+      });
+      toast('Predefinição "Tudo SofaScore" aplicada.');
     });
 
   }

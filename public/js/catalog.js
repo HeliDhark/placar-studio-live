@@ -336,6 +336,74 @@
     }
   }
 
+  let competitionImportBusy = false;
+
+  function setCompetitionImportStatus(message = '', type = '') {
+    const root = $('#catalogCompetitionFlashscoreStatus');
+    if (!root) return;
+    if (!message) {
+      root.style.display = 'none';
+      root.textContent = '';
+      return;
+    }
+    root.style.display = 'block';
+    root.textContent = message;
+    root.style.color = type === 'error' ? '#ef4444' : type === 'success' ? '#22c55e' : 'rgba(255, 255, 255, 0.7)';
+  }
+
+  async function pullCompetitionImport() {
+    if (competitionImportBusy) return;
+    const input = $('#catalogCompetitionFlashscoreUrl');
+    const url = clean(input ? input.value : '');
+    if (!url) {
+      control.toast('Cole o link da classificação no Flashscore.', true);
+      return;
+    }
+
+    competitionImportBusy = true;
+    const button = $('#catalogCompetitionFlashscoreImport');
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Importando competição…';
+    }
+    setCompetitionImportStatus('Conectando ao Flashscore e lendo tabela de classificação…');
+
+    try {
+      const response = await window.Placar.api.request('/api/catalog/flashscore-competition-preview', {
+        method: 'POST',
+        body: { url }
+      });
+      const imported = response && response.competition;
+      if (!imported || !imported.tables || !Object.keys(imported.tables).length) {
+        throw new Error('Nenhuma tabela de classificação foi encontrada no link fornecido.');
+      }
+
+      const currentCompId = selected.competitions;
+      const result = window.PlacarCatalogApply.integrateCompetitionImport(catalog(), imported, {
+        targetCompetitionId: currentCompId
+      });
+
+      const comp = result.competition;
+      selected.competitions = comp.id;
+
+      await window.Placar.api.patch({ catalog: catalog() });
+
+      refreshForms(['competitions']);
+
+      setCompetitionImportStatus(`Competição "${comp.name}" importada com sucesso! ${result.createdTeamsCount} clube(s) cadastrado(s) e tabela preenchida.`, 'success');
+      control.toast(`Competição "${comp.name}" importada com sucesso!`);
+    } catch (err) {
+      setCompetitionImportStatus(err.message || 'Erro ao importar competição do Flashscore.', 'error');
+      control.toast(err.message || 'Erro ao importar competição.', true);
+    } finally {
+      competitionImportBusy = false;
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Importar Competição';
+      }
+    }
+  }
+
   function fillStructure() {
     const c = catalog();
     setOptions($('[data-catalog-select="continents"]'), c.continents, 'Novo continente', selected.continents);
@@ -378,18 +446,27 @@
     });
   }
 
-  function organizerItems(type) { return type === 'federation' ? catalog().federations : catalog().organizations; }
+  function organizerItems(type) {
+    if (type === 'country') return catalog().countries;
+    if (type === 'federation') return catalog().federations;
+    return catalog().organizations;
+  }
 
   function eligibleTeams(organizerType, organizerId, participantType) {
+    if (window.PlacarCatalogApply?.eligibleTeamsForScope) {
+      return window.PlacarCatalogApply.eligibleTeamsForScope(catalog(), { organizerType, organizerId, participantType });
+    }
     const c = catalog();
     let teams = c.teams.filter(team => participantType === 'both' || team.type === participantType);
-    if (organizerType === 'federation') {
+    if (organizerType === 'country') {
+      teams = teams.filter(team => team.countryId === organizerId);
+    } else if (organizerType === 'federation') {
       const federation = byId('federations', organizerId);
       if (federation) teams = teams.filter(team => team.countryId === federation.countryId);
     } else {
       const organization = byId('organizations', organizerId);
       if (organization && organization.kind === 'confederation') {
-        const countryIds = new Set(c.countries.filter(country => (country.confederationIds || []).includes(organization.id)).map(country => country.id));
+        const countryIds = new Set(c.countries.filter(country => (country.confederationIds || []).includes(organization.id) || (organization.continentId && country.continentId === organization.continentId)).map(country => country.id));
         teams = teams.filter(team => countryIds.has(team.countryId));
       }
     }
@@ -420,6 +497,14 @@
     setPreview('#catalogCompetitionLogoPreview', images.competitionLogo);
     renderCompetitionCandidates(competition.participantIds || [], competition.guestIds || []);
     fillPlatformIds('catalogCompetitionId', competition.externalIds);
+    if ($('#catalogCompetitionFlashscoreUrl')) {
+      $('#catalogCompetitionFlashscoreUrl').value = competition.sourceUrl || '';
+    }
+    if (competition.sourceUrl) {
+      setCompetitionImportStatus('Competição vinculada ao Flashscore.');
+    } else {
+      setCompetitionImportStatus();
+    }
     if (standingsEditor) standingsEditor.load(competition);
     if (knockoutEditor) knockoutEditor.load(competition);
     markLoaded('competitions');
@@ -635,7 +720,7 @@
     const checks = {
       continents: () => c.organizations.some(item => item.continentId === id) || c.countries.some(item => item.continentId === id) ? 'Esse continente ainda está ligado a organizações ou países.' : '',
       organizations: () => c.countries.some(item => (item.confederationIds || []).includes(id)) || c.competitions.some(item => item.organizerType === 'organization' && item.organizerId === id) ? 'Essa organização ainda está ligada a países ou competições.' : '',
-      countries: () => c.federations.some(item => item.countryId === id) || c.teams.some(item => item.countryId === id) || c.players.some(item => item.nationalityCountryId === id) || c.coaches.some(item => item.nationalityCountryId === id) ? 'Esse país ainda está ligado a federações, equipes ou pessoas.' : '',
+      countries: () => c.federations.some(item => item.countryId === id) || c.teams.some(item => item.countryId === id) || c.players.some(item => item.nationalityCountryId === id) || c.coaches.some(item => item.nationalityCountryId === id) || c.competitions.some(item => item.organizerType === 'country' && item.organizerId === id) ? 'Esse país ainda está ligado a federações, equipes, atletas, técnicos ou competições.' : '',
       federations: () => c.teams.some(item => item.federationId === id) || c.competitions.some(item => item.organizerType === 'federation' && item.organizerId === id) ? 'Essa federação ainda está ligada a equipes ou competições.' : '',
       players: () => c.teams.some(item => (item.playerIds || []).includes(id)) ? 'Esse jogador ainda está no elenco de uma equipe.' : '',
       coaches: () => c.teams.some(item => (item.coachIds || []).includes(id)) ? 'Esse técnico ainda está ligado a uma equipe.' : '',
@@ -839,6 +924,7 @@
           organizerType: $('#catalogCompetitionOrganizerType').value, organizerId,
           participantType: $('#catalogCompetitionParticipantType').value,
           participantIds: checkedValues('#catalogCompetitionParticipants input'), guestIds: checkedValues('#catalogCompetitionGuests input'),
+          sourceUrl: clean($('#catalogCompetitionFlashscoreUrl')?.value) || entity('competitions')?.sourceUrl || '',
           ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor ? knockoutEditor.value() : {}), externalIds: platformIds('catalogCompetitionId')
         }, 'Competição salva.');
       }
@@ -916,6 +1002,12 @@
       if (event.key !== 'Enter') return;
       event.preventDefault();
       pullTeamImport();
+    });
+    $('#catalogCompetitionFlashscoreImport')?.addEventListener('click', pullCompetitionImport);
+    $('#catalogCompetitionFlashscoreUrl')?.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      pullCompetitionImport();
     });
     $('#catalogCompetitionOrganizerType').addEventListener('change', () => {
       const participants = checkedValues('#catalogCompetitionParticipants input');

@@ -84,7 +84,14 @@
     if (!src) return null;
     if (!images.has(src)) {
       const image = new Image();
+      image.referrerPolicy = 'no-referrer';
       image.onload = () => draw();
+      image.onerror = () => {
+        if (/^https?:\/\//i.test(src) && !image.datasetProxyRetried && !src.includes('/api/image-proxy')) {
+          image.datasetProxyRetried = true;
+          image.src = `/api/image-proxy?url=${encodeURIComponent(src)}`;
+        }
+      };
       image.src = src;
       images.set(src, image);
     }
@@ -197,11 +204,20 @@
     if (row) drawScene(ctx, row.scene, row.ms, makeBind(row.key));
   }
 
-  function makeBind(key, goal, scorer, entrance = null, stoppageRow = false, combined = false) {
+  function makeBind(key, goal, scorer, entrance = null, stoppageRow = false, combined = false, periodTransition = null) {
     const data = snapshot;
+    const isSingleBar = p => ['INTERVALO', 'FINAL', 'INT PRORROGAÇÃO'].includes(p) || /INT.*PRORROG/i.test(p);
+    const isExtraInt = p => p === 'INT PRORROGAÇÃO' || /INT.*PRORROG/i.test(p);
+    const singleBarHalfWidth = p => isExtraInt(p) ? 123 : 73.4;
     const penaltyBoxRight = {};
     // Progresso (0–1, com a curva do pacote) de um trecho da entrada dos pênaltis.
     const enter = (from, to) => entrance == null ? 1 : markGrow(Math.max(0, Math.min(1, (entrance - from) / (to - from))));
+    const transProgress = () => {
+      if (!periodTransition) return null;
+      const elapsed = performance.now() - periodTransition.startedAt;
+      const p = Math.min(1, Math.max(0, elapsed / periodTransition.duration));
+      return { p, ease: markGrow(p), from: periodTransition.from, to: periodTransition.to };
+    };
     const centers = { home: 239, away: 399 };
     const sideByX = context => {
       const x = context.getTransform().e;
@@ -268,12 +284,19 @@
         if (content === 'FOR') return data.away.abbr;
         if (content === 'CASA') return data.home.name;
         if (content === 'FORA') return data.away.name;
-        if (content === '1T') return data.period;
+        if (content === '1T') {
+          const trans = transProgress();
+          if (trans) {
+            if (isSingleBar(trans.to)) return trans.p < 0.35 ? trans.from : trans.to;
+            if (isSingleBar(trans.from)) return trans.p < 0.35 ? trans.from : (data.period || trans.to);
+          }
+          return data.period;
+        }
         if (content === 'TEMPO') return data.clock;
         if (content === 'NOME DO CAMPEONATO') return data.competition;
-        // Acréscimo como na transmissão: "+3" (ou só "+" antes do anúncio) e o tempo corrido na caixa verde.
+        // Acréscimo como na transmissão: "+3" e o tempo corrido na caixa verde.
         if (content === '+') return data.added > 0 ? `+${data.added}` : '+';
-        if (content === 'AGG') return data.stoppage ? data.stoppage.elapsed : String(data.added);
+        if (content === 'AGG') return data.stoppage && data.stoppage.active ? data.stoppage.elapsed : (data.added > 0 ? '00:00' : '');
         if (content === '00 NOME' || content === '10 LUIS FELIPE') return scorer ? [scorer.number, scorer.name].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR') : original;
         if (!/^\d+$/.test(content)) return original;
         if (key === 'penaltis') {
@@ -308,7 +331,7 @@
         if (color === '#ff6a8cd2' || color === '#ff5dbbec') return stripPaint(sideByX(context), context);
         if (color === '#fffa1600' && !data[sideByX(context)].redCards) return '#00000000';
         if (color === '#ff4c4c4c') return CLOCK_PERIOD_BOX;
-        if (color === '#ff161616') return CLOCK_TIME_BOX;
+        if (color === '#ff161616') return isSingleBar(data.period) ? CLOCK_PERIOD_BOX : CLOCK_TIME_BOX;
         // Caixa verde do acréscimo e seu texto como na transmissão de 2026 (#D1F69D e preto).
         if (color === '#ffd5ff91') return '#ffd1f69d';
         // Marca de gol dos pênaltis no verde da transmissão.
@@ -325,6 +348,10 @@
         if (color === '#ff9fa6be') return hex(data[side].colors.strip);
         return own;
       },
+      clip(layer) {
+        if (isSingleBar(data.period) && layer.kind === 'text' && String(layer.text && layer.text.content || '').trim() === '1T') return false;
+        return layer.clip;
+      },
       hidden(layer) {
         if (stoppageRow && goalClockLayers.has(key) && goalClockLayers.get(key).has(layer)) return true;
         const marker = key === 'penaltis' && penaltyMarkers.get(layer);
@@ -335,7 +362,16 @@
           if (/^\d+$/.test(content)) return entrance < 680;
         }
         // Faixa do autor: as letras do GOOOOL ficam de fora (no gol com autor elas aparecem).
-        return Boolean(scorer) && !combined && layer.label === 'Grupo 1 Copy 2';
+        if (Boolean(scorer) && !combined && layer.label === 'Grupo 1 Copy 2') return true;
+        const trans = transProgress();
+        if (trans && isSingleBar(trans.to)) {
+          if (trans.p >= 0.4 && layer.kind === 'shape' && String(layer.fill && layer.fill.color).toLowerCase() === '#ff161616' && /retângulo 3$/i.test(layer.label || '') && (layer.tracks?.location?.[0]?.v?.[1] < 100)) return true;
+        } else if (isSingleBar(data.period) && !trans && layer.kind === 'shape' && String(layer.fill && layer.fill.color).toLowerCase() === '#ff161616' && /retângulo 3$/i.test(layer.label || '') && (layer.tracks?.location?.[0]?.v?.[1] < 100)) {
+          return true;
+        }
+        // No intervalo ou final, esconde a máscara estreita de 2 letras (47 px) para evitar recorte durante animações.
+        if (isSingleBar(data.period) && layer.kind === 'shape' && String(layer.fill && layer.fill.color).toLowerCase() === '#ff979b9d') return true;
+        return false;
       },
       // Linha do relógio (período, tempo, "+N" e tempo corrido): caixas de 40 px como na transmissão de 2026
       // (o pacote tem 43): 1 px a menos em cima e 2 embaixo.
@@ -347,14 +383,55 @@
         const top = m.f - Math.abs(d) * h;
         const bottom = m.f + Math.abs(d) * h;
         if (m.f < CLOCK_ROW_Y[0] || m.f > CLOCK_ROW_Y[1] || bottom - top < 41) return null;
-        return [(top + CLOCK_TRIM_TOP - m.f) / d, (bottom - CLOCK_TRIM_BOTTOM - m.f) / d];
+        const trimTop = CLOCK_TRIM_TOP;
+        const trimBottom = CLOCK_TRIM_BOTTOM;
+        return [(top + trimTop - m.f) / d, (bottom - trimBottom - m.f) / d];
       },
       // Alternadas: a caixa escura de cada linha vira um quadrado em volta da única marca (como na transmissão).
-      extent(layer, context) {
+      extent(layer, context, ms) {
         if (key !== 'penaltis' && periodBoxes.has(layer)) {
-          const textLayer = periodBoxes.get(layer);
           const a = Math.abs(context.getTransform().a) || 1;
           const w = (layer.size || [100])[0];
+          const trans = transProgress();
+          if (trans) {
+            const m = context.getTransform();
+            const center = (centers.home && centers.away) ? (centers.home + centers.away) / 2 : 319;
+            if (isSingleBar(trans.to)) {
+              const toHW = singleBarHalfWidth(trans.to);
+              const toLeft = center - toHW;
+              const toRight = center + toHW;
+              const curLeft = 332.58 + (toLeft - 332.58) * trans.ease;
+              const curRight = 379.56 + (toRight - 379.56) * trans.ease;
+              return [(curLeft - m.e) / a, (curRight - m.e) / a];
+            } else if (isSingleBar(trans.from)) {
+              const fromHW = singleBarHalfWidth(trans.from);
+              const fromLeft = center - fromHW;
+              const fromRight = center + fromHW;
+              const curLeft = fromLeft + (332.58 - fromLeft) * trans.ease;
+              const curRight = fromRight + (379.56 - fromRight) * trans.ease;
+              return [(curLeft - m.e) / a, (curRight - m.e) / a];
+            }
+          }
+          if (isSingleBar(data.period)) {
+            const m = context.getTransform();
+            const center = (centers.home && centers.away) ? (centers.home + centers.away) / 2 : 319;
+            const HALF_WIDTH = singleBarHalfWidth(data.period);
+            let s = 1;
+            if (key === 'entrando') {
+              const trackScale = window.PlacarModel3Render?.valueAt?.(layer.tracks?.scale, ms)?.[0] ?? 0.2693;
+              s = ms < 2483 ? 0 : Math.max(0, trackScale / 0.269301);
+            } else if (key === 'fechando') {
+              const trackScale = window.PlacarModel3Render?.valueAt?.(layer.tracks?.scale, ms)?.[0] ?? 0.2693;
+              s = ms > 567 ? 0 : Math.max(0, trackScale / 0.269301);
+            }
+            const curHalfW = HALF_WIDTH * s;
+            const devLeft = center - curHalfW;
+            const devRight = center + curHalfW;
+            const localLeft = (devLeft - m.e) / a;
+            const localRight = (devRight - m.e) / a;
+            return [localLeft, localRight];
+          }
+          const textLayer = periodBoxes.get(layer);
           const label = periodWidth(String(data.period || ''), textLayer, context);
           const design = periodWidth('1T', textLayer, context);
           if (label == null || design == null || !periodTextScale) return null;
@@ -389,13 +466,73 @@
         if (!STOPPAGE_KEYS.includes(key) || !/^Grupo (1|1 Copy|2)$/.test(layer.label || '')) return null;
         return [STOPPAGE_ROW_SHIFT, 0];
       },
-      scale(layer) {
+      opacity(layer, at) {
+        const trans = transProgress();
+        const is1T = layer.kind === 'text' && String(layer.text && layer.text.content || '').trim() === '1T';
+        const isTempo = layer.kind === 'text' && String(layer.text && layer.text.content || '').trim() === 'TEMPO';
+        const isBlackBox = layer.kind === 'shape' && String(layer.fill && layer.fill.color).toLowerCase() === '#ff161616';
+        const isGreyBox = periodBoxes.has(layer);
+
+        if (trans) {
+          if (isSingleBar(trans.to)) {
+            if (isTempo) return Math.max(0, 1 - trans.p / 0.35);
+            if (isBlackBox) return Math.max(0, 1 - trans.p / 0.4);
+            if (is1T) return trans.p < 0.35 ? Math.max(0, 1 - trans.p / 0.35) : markGrow((trans.p - 0.35) / 0.65);
+          } else if (isSingleBar(trans.from)) {
+            if (isTempo) return trans.p < 0.6 ? 0 : markGrow((trans.p - 0.6) / 0.4);
+            if (isBlackBox) return trans.p < 0.6 ? 0 : markGrow((trans.p - 0.6) / 0.4);
+            if (is1T) return trans.p < 0.35 ? Math.max(0, 1 - trans.p / 0.35) : markGrow((trans.p - 0.35) / 0.65);
+          }
+        }
+
+        if (isSingleBar(data.period)) {
+          if (is1T) {
+            if (key === 'entrando') {
+              if (at < 2520) return 0;
+              return markGrow(Math.max(0, Math.min(1, (at - 2520) / 400)));
+            }
+            if (key === 'fechando') {
+              if (at > 250) return 0;
+              return Math.max(0, 1 - at / 250);
+            }
+          }
+          if (isGreyBox) {
+            if (key === 'entrando' && at < 2483) return 0;
+            if (key === 'fechando' && at > 567) return 0;
+          }
+        }
+        return null;
+      },
+      scale(layer, at) {
         const marker = key === 'penaltis' && penaltyMarkers.get(layer);
-        if (!marker) return 1;
-        const opening = entrance == null ? 1 : Math.max(0.05, enter(550, 750));
-        if (marker.kind === 'Nulo') return opening;
-        const elapsed = performance.now() - (markSince[`${marker.side}${marker.index}`] || -Infinity);
-        return opening * (elapsed >= MARK_GROW_MS ? 1 : 0.3 + 0.7 * markGrow(elapsed / MARK_GROW_MS));
+        if (marker) {
+          const opening = entrance == null ? 1 : Math.max(0.05, enter(550, 750));
+          if (marker.kind === 'Nulo') return opening;
+          const elapsed = performance.now() - (markSince[`${marker.side}${marker.index}`] || -Infinity);
+          return opening * (elapsed >= MARK_GROW_MS ? 1 : 0.3 + 0.7 * markGrow(elapsed / MARK_GROW_MS));
+        }
+        const trans = transProgress();
+        const is1T = layer.kind === 'text' && String(layer.text && layer.text.content || '').trim() === '1T';
+        if (is1T) {
+          if (trans) {
+            if (trans.p >= 0.35) {
+              const p = (trans.p - 0.35) / 0.65;
+              return 0.88 + 0.12 * markGrow(p);
+            }
+            return 1;
+          }
+          if (isSingleBar(data.period)) {
+            if (key === 'entrando') {
+              if (at < 2520) return 0.8;
+              return 0.8 + 0.2 * markGrow(Math.max(0, Math.min(1, (at - 2520) / 400)));
+            }
+            if (key === 'fechando') {
+              const p = Math.max(0, Math.min(1, at / 250));
+              return 1 - 0.2 * p;
+            }
+          }
+        }
+        return 1;
       },
       image(layer) {
         if (/foto do jogador/i.test(layer.label)) return scorer ? crestImage(scorer.photo) : null;
@@ -424,6 +561,10 @@
         if (original === 'NOME DO CAMPEONATO') return 480 / scale;
         if (original === 'TEMPO' || original === 'AGG') return CLOCK_MAX_WIDTH / scale;
         if (original === '+') return STOPPAGE_SIGN_WIDTH / scale;
+        if (original === '1T' && isSingleBar(content)) {
+          const barW = singleBarHalfWidth(content) * 2;
+          return (barW - (isExtraInt(content) ? 24 : 20.8)) / scale;
+        }
         if (original === '00 NOME' || original === '10 LUIS FELIPE') return (SCORER_NAME_RIGHT - SCORER_NAME_LEFT) / scale;
         const side = nameSide(original);
         if (!side) return 0;
@@ -446,8 +587,16 @@
       },
       shiftX(layer, content, context, width) {
         const original = String(layer.text.content || '').trim();
-        // Rótulo do período: no meio da caixa que cresceu para a esquerda.
-        if (original === '1T') return periodGrow ? -periodGrow / 2 / (Math.abs(context.getTransform().a) || 1) : 0;
+        // Rótulo do período: no meio da caixa que cresceu para a esquerda; no INTERVALO/FINAL, centralizado sobre toda a barra.
+        if (original === '1T') {
+          if (isSingleBar(content)) {
+            const center = (centers.home + centers.away) / 2;
+            const currentX = deviceX(context, 0);
+            const scale = Math.abs(context.getTransform().a) || 1;
+            return (center - currentX) / scale;
+          }
+          return periodGrow ? -periodGrow / 2 / (Math.abs(context.getTransform().a) || 1) : 0;
+        }
         if (key === 'penaltis') {
           if (entrance == null || (original !== 'CAS' && original !== 'FOR')) return 0;
           const right = penaltyBoxRight[context.getTransform().f < 138 ? 'home' : 'away'];
@@ -929,9 +1078,10 @@
     if (!scene) return;
     const elapsed = playing ? performance.now() - playing.startedAt : 0;
     // Último quadro = um quadro (30 fps) antes do fim: no instante final várias camadas do pacote já saíram de cena.
-    const ms = !playing ? Math.min(current.ms, scene.duration - LAST_FRAME)
-      : playing.segments ? segmentTime(playing.segments, elapsed)
-        : Math.min(playing.to, playing.from + elapsed);
+    const ms = current.periodTransition ? scene.duration - LAST_FRAME
+      : !playing ? Math.min(current.ms, scene.duration - LAST_FRAME)
+        : playing.segments ? segmentTime(playing.segments, elapsed)
+          : Math.min(playing.to, playing.from + elapsed);
     const entrance = current.entrance ? (current.reverse ? PENALTY_IN_MS - ms : ms) : null;
     const stoppageRow = Boolean(playing && /^gol/.test(current.key) && extras.added);
     // Linha do relógio por baixo: as letras do GOOOOL passam por cima dela, como no pacote.
@@ -940,7 +1090,7 @@
       drawClosedUnder();
       if (playing.var) drawVar(scene, ms, playing.var);
       else drawScene(ctx, scene, ms, playing.card ? cardBind(playing.card) : subBind(playing.sub));
-    } else drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow, Boolean(current.combined)));
+    } else drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow, Boolean(current.combined), current.periodTransition));
     drawStat();
   }
 
@@ -968,12 +1118,88 @@
     if (!scene) return;
     const segments = options.segments || null;
     const length = segments ? segments.reduce((sum, [start, end]) => sum + end - start, 0) : null;
-    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, card: options.card, sub: options.sub, var: options.var, combined: options.combined, entrance: options.entrance, reverse: options.reverse, onEnd: options.onEnd };
+    const entry = { key, from: segments ? 0 : options.from || 0, to: segments ? length : options.to === undefined ? scene.duration : options.to, segments, startedAt: performance.now(), goal: options.goal, scorer: options.scorer, card: options.card, sub: options.sub, var: options.var, combined: options.combined, entrance: options.entrance, reverse: options.reverse, periodTransition: options.periodTransition, onEnd: options.onEnd };
     playing = entry;
     clearTimeout(playTimer);
     playTimer = setTimeout(() => { if (playing === entry) finish(); }, entry.to - entry.from + 80);
     draw();
     if (!frame) frame = requestAnimationFrame(loop);
+  }
+
+  let supersamplingEnabled = false;
+  let currentDpr = 1;
+  let rawGetTransform = null;
+  let rawSetTransform = null;
+
+  function applySupersampling(enabled) {
+    supersamplingEnabled = Boolean(enabled);
+    if (!canvas || !ctx) return;
+    const targetDpr = supersamplingEnabled ? 2 : 1;
+    if (targetDpr === currentDpr) return;
+    currentDpr = targetDpr;
+
+    canvas.width = 1920 * currentDpr;
+    canvas.height = 1080 * currentDpr;
+    canvas.style.width = '1920px';
+    canvas.style.height = '1080px';
+
+    if (!rawGetTransform) {
+      rawGetTransform = ctx.getTransform;
+      rawSetTransform = ctx.setTransform;
+    }
+
+    if (currentDpr === 1) {
+      ctx.getTransform = rawGetTransform;
+      ctx.setTransform = rawSetTransform;
+      delete ctx.resetTransform;
+      rawSetTransform.call(ctx, 1, 0, 0, 1, 0, 0);
+    } else {
+      ctx.getTransform = function () {
+        const m = rawGetTransform.call(this);
+        return new DOMMatrix([
+          m.a / currentDpr,
+          m.b / currentDpr,
+          m.c / currentDpr,
+          m.d / currentDpr,
+          m.e / currentDpr,
+          m.f / currentDpr
+        ]);
+      };
+      ctx.setTransform = function (a, b, c1, d, e, f) {
+        if (arguments.length === 6) {
+          return rawSetTransform.call(
+            this,
+            a * currentDpr,
+            b * currentDpr,
+            c1 * currentDpr,
+            d * currentDpr,
+            e * currentDpr,
+            f * currentDpr
+          );
+        }
+        if (arguments.length === 1 && arguments[0] && typeof arguments[0] === 'object') {
+          const m = arguments[0];
+          return rawSetTransform.call(
+            this,
+            (m.a != null ? m.a : 1) * currentDpr,
+            (m.b != null ? m.b : 0) * currentDpr,
+            (m.c != null ? m.c : 0) * currentDpr,
+            (m.d != null ? m.d : 1) * currentDpr,
+            (m.e != null ? m.e : 0) * currentDpr,
+            (m.f != null ? m.f : 0) * currentDpr
+          );
+        }
+        if (arguments.length === 0) {
+          return rawSetTransform.call(this, currentDpr, 0, 0, currentDpr, 0, 0);
+        }
+        return rawSetTransform.apply(this, arguments);
+      };
+      ctx.resetTransform = function () {
+        rawSetTransform.call(this, currentDpr, 0, 0, currentDpr, 0, 0);
+      };
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    if (visible || playing) draw();
   }
 
   function mount(element) {
@@ -985,12 +1211,47 @@
     canvas.className = 'model3-canvas';
     root.appendChild(canvas);
     ctx = canvas.getContext('2d');
+    if (supersamplingEnabled) {
+      currentDpr = 1;
+      applySupersampling(true);
+    }
+  }
+
+  let lastPeriod = null;
+  const PERIOD_TRANSITION_MS = 550;
+  function playPeriodTransition(fromPeriod, toPeriod, onEnd) {
+    const scene = timelines.placar;
+    if (!scene) {
+      if (onEnd) onEnd();
+      return;
+    }
+    const transition = {
+      from: fromPeriod,
+      to: toPeriod,
+      startedAt: performance.now(),
+      duration: PERIOD_TRANSITION_MS
+    };
+    play('placar', {
+      from: 0,
+      to: PERIOD_TRANSITION_MS,
+      periodTransition: transition,
+      onEnd: () => {
+        steady = closedSteady();
+        if (onEnd) onEnd();
+        else settle();
+      }
+    });
   }
 
   function render(nextSnapshot, nextModule = {}) {
     active = true;
+    const oldPeriod = lastPeriod || (snapshot && snapshot.period);
+    lastPeriod = nextSnapshot.period;
     snapshot = nextSnapshot;
     module = nextModule;
+    if (typeof module.supersampling === 'boolean') {
+      applySupersampling(module.supersampling);
+    }
     root.hidden = false;
     // Escudos já carregados antes de qualquer entrada ou gol precisar deles.
     crestImage(snapshot.home.crest);
@@ -999,6 +1260,19 @@
     applyFont('number', module.numberFont);
     applyFont('clock', module.clockFont);
     applyPlacement();
+    // No intervalo ou fim de jogo, cancela acréscimos imediatamente para evitar conflitos visuais
+    if (['INTERVALO', 'FINAL', 'INT PRORROGAÇÃO'].includes(nextSnapshot.period)) {
+      extras.added = false;
+      if (playing && /^acrescimo/.test(playing.key)) {
+        playing = null;
+        clearTimeout(playTimer);
+      }
+    }
+    const singlePeriods = ['INTERVALO', 'FINAL', 'INT PRORROGAÇÃO'];
+    const periodChanged = oldPeriod && oldPeriod !== nextSnapshot.period;
+    if (visible && phase === 'closed' && !playing && periodChanged && (singlePeriods.includes(oldPeriod) || singlePeriods.includes(nextSnapshot.period))) {
+      playPeriodTransition(oldPeriod, nextSnapshot.period);
+    }
     // Entrou nos pênaltis com o placar fechado parado: toca a entrada do quadro; ao sair, volta ao placar na hora.
     if (!playing && phase === 'closed' && (steady.key === 'penaltis') !== (closedSteady().key === 'penaltis')) {
       if (visible && closedSteady().key === 'penaltis') playPenaltiesIn();
@@ -1038,7 +1312,10 @@
   // Um passo por vez até o placar mostrar o que o jogo pede, só com projetos do pacote:
   // acréscimo chegando com cartão na tela → cartão sai, acréscimo entra, cartão volta (com o projeto "RC entrando").
   function stepExtras() {
-    const want = { rc: Boolean(snapshot.home.redCards || snapshot.away.redCards), added: Number(snapshot.added) > 0 || Boolean(snapshot.stoppage && snapshot.stoppage.active) };
+    const want = {
+      rc: Boolean(snapshot.home.redCards || snapshot.away.redCards),
+      added: Boolean(Number(snapshot.added) > 0 || (snapshot.stoppage && snapshot.stoppage.active))
+    };
     let key = null;
     let next = null;
     if (extras.added && (!want.added || (extras.rc && !want.rc))) { key = extras.rc ? 'acrescimoRcSaindo' : 'acrescimoSaindo'; next = { rc: false, added: false }; }
@@ -1273,6 +1550,7 @@
     active = false;
     visible = false;
     extras = { rc: false, added: false };
+    lastPeriod = null;
     // Gol ou autor pedido antes de sair do modelo não toca quando a cena voltar.
     goalQueue.length = 0;
     varHold = null;
@@ -1301,7 +1579,8 @@
         if (!item) return null;
         return { mode: item.var.mode, phase: playing && playing.var ? 'playing' : 'hold', ...(item.side ? { side: item.side } : {}) };
       })(), goal: playing && playing.goal, segments: playing && playing.segments, goals: goalQueue.length, steady: steady.key, frame: Boolean(frame), suspended, transform: root && root.style.transform,
-      stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed, project: stripProject(stat.data) } : null; })() }),
+      stat: (() => { const state = statState(); return state ? { key: stat.data.key, phase: state.phase, fixed: stat.fixed, project: stripProject(stat.data) } : null; })(),
+      snapshot: snapshot ? { clock: snapshot.clock, period: snapshot.period } : null }),
     showStat, hideStat, updateStat,
     setStatTimeScale(value) { statScale = Number(value) > 0 ? Number(value) : 1; },
     suspend(on) { suspended = Boolean(on); applyPlacement(); if (!suspended) draw(); },
@@ -1331,6 +1610,8 @@
       return true;
     },
     canvas: () => canvas,
+    setSupersampling: applySupersampling,
+    supersampling: () => supersamplingEnabled,
     // Mesmas fontes (data/fonts) e pesos do placar, para a escalação do Modelo 3.
     fontHooks: {
       font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,

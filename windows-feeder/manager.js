@@ -9,6 +9,7 @@ const WebSocket = require('ws');
 const root = path.resolve(__dirname, '..');
 const serverUrl = String(process.env.PLACAR_SERVER_URL || 'http://127.0.0.1:4567').replace(/\/+$/, '');
 const readerSource = fs.readFileSync(path.join(__dirname, 'reader.js'), 'utf8');
+const sofascoreReaderSource = fs.readFileSync(path.join(__dirname, 'sofascore-reader.js'), 'utf8');
 const profilePath = path.join(root, 'data', 'windows-feeder-profile');
 const READ_INTERVAL_MS = 400;
 const SYNC_INTERVAL_MS = 2000;
@@ -114,6 +115,25 @@ async function waitForEdge() {
   throw lastError || new Error('O Microsoft Edge não iniciou.');
 }
 
+// Versão instalada do navegador (nome da pasta ao lado do executável, ex.: 130.0.2849.68).
+function browserVersion(executable, readdir = fs.readdirSync) {
+  try {
+    const versions = readdir(path.dirname(executable)).filter(name => /^\d+\.\d+\.\d+\.\d+$/.test(name));
+    versions.sort((a, b) => Number(b.split('.')[0]) - Number(a.split('.')[0]));
+    if (versions[0]) return versions[0];
+  } catch {}
+  return '130.0.0.0';
+}
+
+// O modo invisível se apresenta como "HeadlessChrome", e o SofaScore bloqueia esse navegador
+// ("Access denied. Verification failed"). Usamos a identificação de um Edge/Chrome comum.
+function desktopUserAgent(executable) {
+  const version = browserVersion(executable);
+  const major = version.split('.')[0];
+  const base = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+  return /chrome\.exe$/i.test(executable) ? base : `${base} Edg/${version}`;
+}
+
 async function ensureEdge() {
   if (edgeProcess && edgeProcess.exitCode === null) return;
   const executable = findEdgeExecutable();
@@ -121,7 +141,8 @@ async function ensureEdge() {
   fs.mkdirSync(profilePath, { recursive: true });
   debugPort = await freePort();
   edgeProcess = spawn(executable, [
-    '--headless=new', `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profilePath}`,
+    '--headless=new', `--user-agent=${desktopUserAgent(executable)}`,
+    `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profilePath}`,
     '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows', '--disable-blink-features=AutomationControlled',
     '--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling',
@@ -131,6 +152,18 @@ async function ensureEdge() {
   await waitForEdge();
 }
 
+function isSofaScore(assignmentOrTab) {
+  if (!assignmentOrTab) return false;
+  if (assignmentOrTab.provider === 'sofascore') return true;
+  const url = String(assignmentOrTab.url || '').toLowerCase();
+  return url.includes('sofascore.com');
+}
+
+function assignmentKey(assignment) {
+  if (!assignment) return '';
+  return assignment.id || `${assignment.gameId}:${assignment.provider || (isSofaScore(assignment) ? 'sofascore' : 'flashscore')}`;
+}
+
 async function createTab(assignment) {
   await ensureEdge();
   const target = await jsonRequest(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(assignment.url)}`, { method: 'PUT' });
@@ -138,27 +171,47 @@ async function createTab(assignment) {
   await client.connect();
   await client.call('Runtime.enable');
   await client.call('Page.enable');
-  await client.call('Page.addScriptToEvaluateOnNewDocument', { source: readerSource });
-  await client.call('Runtime.evaluate', { expression: readerSource });
-  const tab = { gameId: assignment.gameId, targetId: target.id, client, url: assignment.url, urlRevision: assignment.urlRevision, status: 'loading', message: '', lastSent: '', lastSentAt: 0 };
-  tabs.set(assignment.gameId, tab);
+  const isSofa = isSofaScore(assignment);
+  const primaryScript = isSofa ? sofascoreReaderSource : readerSource;
+  const secondaryScript = isSofa ? readerSource : sofascoreReaderSource;
+  await client.call('Page.addScriptToEvaluateOnNewDocument', { source: primaryScript });
+  await client.call('Runtime.evaluate', { expression: primaryScript });
+  await client.call('Page.addScriptToEvaluateOnNewDocument', { source: secondaryScript });
+  await client.call('Runtime.evaluate', { expression: secondaryScript });
+  const key = assignmentKey(assignment);
+  const tab = {
+    key,
+    gameId: assignment.gameId,
+    targetId: target.id,
+    client,
+    url: assignment.url,
+    urlRevision: assignment.urlRevision,
+    provider: assignment.provider || (isSofa ? 'sofascore' : 'flashscore'),
+    status: 'loading',
+    message: '',
+    lastSent: '',
+    lastSentAt: 0
+  };
+  tabs.set(key, tab);
   return tab;
 }
 
 async function closeTab(tab) {
   if (!tab) return;
   tab.client.close();
-  tabs.delete(tab.gameId);
+  tabs.delete(tab.key || tab.gameId);
   try { await jsonRequest(`http://127.0.0.1:${debugPort}/json/close/${tab.targetId}`); } catch {}
 }
 
 async function synchronizeTabs(assignments) {
-  const wanted = new Map(assignments.map(assignment => [assignment.gameId, assignment]));
+  const wanted = new Map(assignments.map(assignment => [assignmentKey(assignment), assignment]));
   for (const tab of [...tabs.values()]) {
-    if (!wanted.has(tab.gameId)) await closeTab(tab);
+    const key = tab.key || assignmentKey(tab);
+    if (!wanted.has(key)) await closeTab(tab);
   }
   for (const assignment of assignments) {
-    let tab = tabs.get(assignment.gameId);
+    const key = assignmentKey(assignment);
+    let tab = tabs.get(key);
     if (tab && (!tab.client || !tab.client.isOpen())) {
       await closeTab(tab);
       tab = null;
@@ -166,12 +219,13 @@ async function synchronizeTabs(assignments) {
     if (!tab) {
       try { tab = await createTab(assignment); }
       catch (error) {
-        tabs.set(assignment.gameId, { gameId: assignment.gameId, url: assignment.url, urlRevision: assignment.urlRevision, status: 'error', message: error.message, client: null, targetId: '' });
+        tabs.set(key, { key, gameId: assignment.gameId, url: assignment.url, urlRevision: assignment.urlRevision, provider: assignment.provider || (isSofaScore(assignment) ? 'sofascore' : 'flashscore'), status: 'error', message: error.message, client: null, targetId: '' });
         continue;
       }
     }
     if (tab.client && (tab.urlRevision !== assignment.urlRevision || tab.url !== assignment.url)) {
       tab.url = assignment.url;
+      tab.provider = assignment.provider || (isSofaScore(assignment) ? 'sofascore' : 'flashscore');
       tab.urlRevision = assignment.urlRevision;
       tab.status = 'loading';
       tab.message = '';
@@ -180,31 +234,60 @@ async function synchronizeTabs(assignments) {
   }
 }
 
+const CHALLENGE_RETRY_MS = 15000;
+
+// Página de verificação do SofaScore ("Verifying you are human" / "Access denied"): se ficar presa,
+// abre o link do jogo de novo para passar pela verificação outra vez.
+async function recoverSofaScoreChallenge(tab, now = Date.now()) {
+  const probe = await tab.client.call('Runtime.evaluate', {
+    expression: '({ href: location.href, text: (document.body && document.body.innerText || "").slice(0, 200) })',
+    returnByValue: true
+  });
+  const page = (probe.result && probe.result.value) || {};
+  if (!/\/captcha/i.test(page.href || '') && !/access denied|verification failed/i.test(page.text || '')) {
+    tab.challengeSince = 0;
+    return false;
+  }
+  tab.message = 'Passando pela verificação do SofaScore';
+  if (!tab.challengeSince) { tab.challengeSince = now; return false; }
+  if (now - tab.challengeSince < CHALLENGE_RETRY_MS) return false;
+  tab.challengeSince = now;
+  await tab.client.call('Page.navigate', { url: tab.url });
+  return true;
+}
+
 async function readTab(tab) {
   if (!tab.client) return;
   try {
+    const isSofa = isSofaScore(tab);
+    const expression = isSofa
+      ? 'window.PlacarStudioSofaScoreReader ? window.PlacarStudioSofaScoreReader() : null'
+      : 'window.PlacarStudioWindowsReader ? window.PlacarStudioWindowsReader() : null';
     const result = await tab.client.call('Runtime.evaluate', {
-      expression: 'window.PlacarStudioWindowsReader ? window.PlacarStudioWindowsReader() : null',
+      expression,
       returnByValue: true, awaitPromise: true
     });
     const payload = result.result && result.result.value;
     if (!payload) {
       tab.status = 'loading';
-      tab.message = 'Aguardando os dados da partida';
+      tab.message = 'Aguardando os dados do jogo';
+      if (isSofa) await recoverSofaScoreChallenge(tab);
       return;
     }
+    tab.challengeSince = 0;
     payload.targetGameId = tab.gameId;
     payload.sourceType = 'windows';
     const token = JSON.stringify({ ...payload, readAt: 0 });
     if (token !== tab.lastSent || Date.now() - tab.lastSentAt >= 5000) {
-      const response = await jsonRequest(`${serverUrl}/api/flashscore`, { method: 'POST', body: JSON.stringify(payload) });
+      const endpoint = isSofa ? `${serverUrl}/api/sofascore` : `${serverUrl}/api/flashscore`;
+      const response = await jsonRequest(endpoint, { method: 'POST', body: JSON.stringify(payload) });
       tab.status = response.accepted ? 'feeding' : response.reason === 'standby_feeder' ? 'standby' : 'waiting';
-      tab.message = response.accepted ? 'Partida atualizada' : String(response.reason || 'Aguardando');
+      tab.message = response.accepted ? 'Jogo atualizado' : String(response.reason || 'Aguardando');
       tab.lastSent = token;
       tab.lastSentAt = Date.now();
     } else {
       tab.status = 'feeding';
-      tab.message = 'Monitorando a partida';
+      tab.message = 'Monitorando o jogo';
     }
   } catch (error) {
     tab.status = 'error';
@@ -261,5 +344,6 @@ if (require.main === module) {
 
 module.exports = {
   CdpClient, edgeCandidates, findEdgeExecutable, freePort, jsonRequest, wait,
+  isSofaScore, assignmentKey, browserVersion, desktopUserAgent, recoverSofaScoreChallenge,
   READ_INTERVAL_MS, SYNC_INTERVAL_MS, REPORT_INTERVAL_MS
 };

@@ -1,0 +1,872 @@
+'use strict';
+
+/**
+ * Extrator em segundo plano para páginas do SofaScore no Placar Studio Live.
+ * Lê dados estruturados de __NEXT_DATA__ e fallbacks da página no Edge.
+ */
+(() => {
+  const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+
+  function safeJsonParse(text) {
+    if (!text || typeof text !== 'string') return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }
+
+  function extractNextData(doc, win) {
+    if (win && win.__NEXT_DATA__ && typeof win.__NEXT_DATA__ === 'object') {
+      return win.__NEXT_DATA__;
+    }
+    if (doc) {
+      const script = (doc.getElementById && doc.getElementById('__NEXT_DATA__'))
+        || (doc.querySelector && doc.querySelector('script#__NEXT_DATA__, script[id="__NEXT_DATA__"]'));
+      if (script && script.textContent) {
+        return safeJsonParse(script.textContent);
+      }
+    }
+    return null;
+  }
+
+  function normalizePeriod(description, statusCode) {
+    const raw = clean(description).toLowerCase();
+    if (!raw) {
+      if (statusCode === 6) return '1º tempo';
+      if (statusCode === 7) return '2º tempo';
+      if (statusCode === 31) return 'Intervalo';
+      if (statusCode === 100) return 'Encerrado';
+      if (statusCode === 0) return 'Não iniciado';
+      return '';
+    }
+    if (raw.includes('1st half') || raw.includes('1º tempo') || raw === '1t') return '1º tempo';
+    if (raw.includes('2nd half') || raw.includes('2º tempo') || raw === '2t') return '2º tempo';
+    if (raw.includes('halftime') || raw.includes('half-time') || raw.includes('intervalo')) return 'Intervalo';
+    if (raw.includes('ended') || raw.includes('finished') || raw.includes('encerrado') || raw.includes('ft') || raw.includes('fim') || raw.includes('final') || raw.includes('terminado')) return 'Encerrado';
+    if (raw.includes('extra time') || raw.includes('prorrogação') || raw === 'ot') return 'Prorrogação';
+    if (raw.includes('penalties') || raw.includes('pênaltis') || raw.includes('penal')) return 'Pênaltis';
+    if (raw.includes('not started') || raw.includes('não iniciado')) return 'Não iniciado';
+    if (raw.includes('postponed') || raw.includes('adiado')) return 'Adiado';
+    if (raw.includes('cancelled') || raw.includes('cancelado')) return 'Cancelado';
+    if (raw.includes('interrupted') || raw.includes('interrompido')) return 'Interrompido';
+    return clean(description);
+  }
+
+  function calculateClock(event, doc) {
+    const statusType = clean(event && event.status && event.status.type).toLowerCase();
+    const description = clean(event && event.status && event.status.description);
+    const normalizedPeriod = normalizePeriod(description, event && event.status && event.status.code);
+
+    if (normalizedPeriod === 'Intervalo') return { clock: '45:00', precision: 'seconds' };
+    if (normalizedPeriod === 'Encerrado') return { clock: '90:00', precision: 'seconds' };
+    if (normalizedPeriod === 'Não iniciado') return { clock: '00:00', precision: 'seconds' };
+
+    // Tenta ler elemento visual no DOM se existir
+    if (doc && doc.querySelector) {
+      const clockEl = doc.querySelector('[data-testid*="timer" i], [class*="matchHeader"] [class*="time" i], [class*="Clock_"]');
+      const text = clean(clockEl && clockEl.textContent);
+      if (text && (/\d{1,3}:\d{2}/.test(text) || /\d{1,3}['’]/.test(text))) {
+        return { clock: text, precision: /:\d{2}/.test(text) ? 'seconds' : 'minutes' };
+      }
+    }
+
+    const time = (event && event.time) || {};
+    if (statusType === 'inprogress' && time.currentPeriodStartTimestamp) {
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      const elapsed = Math.max(0, nowSeconds - time.currentPeriodStartTimestamp + (Number(time.initial) || 0));
+      const mins = Math.floor(elapsed / 60);
+      const secs = elapsed % 60;
+      const formatted = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+      return { clock: formatted, precision: 'seconds' };
+    }
+
+    if (time.initial) {
+      const mins = Math.floor(Number(time.initial) / 60);
+      return { clock: `${mins}'`, precision: 'minutes' };
+    }
+
+    return { clock: '', precision: '' };
+  }
+
+  function extractGoals(incidents) {
+    if (!Array.isArray(incidents)) return [];
+    return incidents
+      .filter(inc => inc && inc.incidentType === 'goal')
+      .map(inc => {
+        const player = inc.player || {};
+        const side = inc.isHome ? 'home' : 'away';
+        const minute = Number(inc.time || 0);
+        const playerName = clean(player.name || inc.playerName);
+        const id = String(inc.id || `${minute}_${player.id || 'goal'}`);
+        const key = `sofa_goal_${id}_${side}_${minute}`;
+        const playerId = player.id ? String(player.id) : '';
+        return {
+          id,
+          key,
+          side,
+          isHome: Boolean(inc.isHome),
+          minute,
+          extraMinute: Number(inc.addedTime || 0),
+          period: minute > 45 ? 2 : 1,
+          homeScore: inc.homeScore !== undefined ? Number(inc.homeScore) : null,
+          awayScore: inc.awayScore !== undefined ? Number(inc.awayScore) : null,
+          playerName,
+          name: playerName,
+          playerShortName: clean(player.shortName),
+          playerId,
+          externalId: playerId,
+          playerExternalId: playerId,
+          number: clean(player.jerseyNumber),
+          jerseyNumber: clean(player.jerseyNumber),
+          type: clean(inc.incidentClass || 'regular'),
+          assist: inc.assist1 ? {
+            name: clean(inc.assist1.name),
+            id: inc.assist1.id ? String(inc.assist1.id) : ''
+          } : null
+        };
+      });
+  }
+
+  function extractCards(incidents) {
+    if (!Array.isArray(incidents)) return [];
+    return incidents
+      .filter(inc => inc && inc.incidentType === 'card')
+      .map(inc => {
+        const player = inc.player || {};
+        const side = inc.isHome ? 'home' : 'away';
+        const minute = Number(inc.time || 0);
+        const playerName = clean(player.name || inc.playerName);
+        const id = String(inc.id || `${minute}_${player.id || 'card'}`);
+        const key = `sofa_card_${id}_${side}_${minute}`;
+        const rawClass = clean(inc.incidentClass || 'yellow');
+        const cardType = (rawClass === 'yellowRed' || rawClass === 'secondYellow') ? 'secondYellow' : (rawClass === 'red' ? 'red' : 'yellow');
+        const playerId = player.id ? String(player.id) : '';
+        return {
+          id,
+          key,
+          side,
+          isHome: Boolean(inc.isHome),
+          minute,
+          extraMinute: Number(inc.addedTime || 0),
+          period: minute > 45 ? 2 : 1,
+          playerName,
+          name: playerName,
+          playerShortName: clean(player.shortName),
+          playerId,
+          externalId: playerId,
+          playerExternalId: playerId,
+          number: clean(player.jerseyNumber),
+          jerseyNumber: clean(player.jerseyNumber),
+          cardType,
+          reason: clean(inc.reason)
+        };
+      });
+  }
+
+  function extractSubstitutions(incidents) {
+    if (!Array.isArray(incidents)) return [];
+    return incidents
+      .filter(inc => inc && inc.incidentType === 'substitution')
+      .map(inc => {
+        const playerIn = inc.playerIn || {};
+        const playerOut = inc.playerOut || {};
+        const side = inc.isHome ? 'home' : 'away';
+        const minute = Number(inc.time || 0);
+        const inName = clean(playerIn.name);
+        const outName = clean(playerOut.name);
+        const id = String(inc.id || `${minute}_${playerIn.id || 'sub'}`);
+        const key = `sofa_sub_${id}_${side}_${minute}`;
+        return {
+          id,
+          key,
+          side,
+          isHome: Boolean(inc.isHome),
+          minute,
+          extraMinute: Number(inc.addedTime || 0),
+          period: minute > 45 ? 2 : 1,
+          inName,
+          outName,
+          inNumber: clean(playerIn.jerseyNumber),
+          outNumber: clean(playerOut.jerseyNumber),
+          inExternalId: playerIn.id ? String(playerIn.id) : '',
+          outExternalId: playerOut.id ? String(playerOut.id) : '',
+          playerIn: {
+            name: inName,
+            shortName: clean(playerIn.shortName),
+            id: playerIn.id ? String(playerIn.id) : '',
+            jerseyNumber: clean(playerIn.jerseyNumber)
+          },
+          playerOut: {
+            name: outName,
+            shortName: clean(playerOut.shortName),
+            id: playerOut.id ? String(playerOut.id) : '',
+            jerseyNumber: clean(playerOut.jerseyNumber)
+          },
+          injury: Boolean(inc.injury)
+        };
+      });
+  }
+
+  function extractPenaltyShootout(nextData, event, incidents, doc) {
+    const pageProps = (nextData && nextData.props && nextData.props.pageProps) || {};
+    const ev = event || pageProps.event || (nextData && nextData.event) || null;
+    const incs = Array.isArray(incidents) ? incidents : (pageProps.incidents || (nextData && nextData.incidents) || []);
+
+    const homeScore = ev && ev.homeScore;
+    const awayScore = ev && ev.awayScore;
+    const status = (ev && ev.status) || {};
+    const statusCode = status.code;
+    const statusDesc = clean(status.description).toLowerCase();
+    const statusType = clean(status.type).toLowerCase();
+
+    // 1. Processa incidentes de disputa de pênaltis
+    const shootoutIncidents = incs.filter(inc => inc && (inc.incidentType === 'penaltyShootout' || inc.incidentClass === 'penaltyShootout'));
+    shootoutIncidents.sort((a, b) => (Number(a.sequence || a.order || a.id) || 0) - (Number(b.sequence || b.order || b.id) || 0));
+
+    const homeKicks = [];
+    const awayKicks = [];
+    let lastIncidentHomeScore = null;
+    let lastIncidentAwayScore = null;
+
+    for (const inc of shootoutIncidents) {
+      const ic = clean(inc.incidentClass).toLowerCase();
+      const scored = ic === 'scored' || ic === 'goal' || ic === 'regular';
+      if (inc.isHome) {
+        homeKicks.push(scored);
+      } else {
+        awayKicks.push(scored);
+      }
+      if (typeof inc.homeScore === 'number') lastIncidentHomeScore = inc.homeScore;
+      if (typeof inc.awayScore === 'number') lastIncidentAwayScore = inc.awayScore;
+    }
+
+    // 2. Pontuação dos pênaltis
+    let penaltyScoreHome = null;
+    let penaltyScoreAway = null;
+
+    if (homeScore && typeof homeScore.penalties === 'number') {
+      penaltyScoreHome = homeScore.penalties;
+    } else if (lastIncidentHomeScore !== null) {
+      penaltyScoreHome = lastIncidentHomeScore;
+    } else if (homeKicks.length > 0) {
+      penaltyScoreHome = homeKicks.filter(Boolean).length;
+    }
+
+    if (awayScore && typeof awayScore.penalties === 'number') {
+      penaltyScoreAway = awayScore.penalties;
+    } else if (lastIncidentAwayScore !== null) {
+      penaltyScoreAway = lastIncidentAwayScore;
+    } else if (awayKicks.length > 0) {
+      penaltyScoreAway = awayKicks.filter(Boolean).length;
+    }
+
+    // 3. Fallback no DOM se doc estiver presente
+    if (doc) {
+      const sources = [
+        doc.title || '',
+        doc.body ? clean(doc.body.innerText || doc.body.textContent || '') : ''
+      ];
+      for (const src of sources) {
+        const m = String(src).match(/(?:^|[\s([])(?:P[ÊE]N(?:ALTIS)?|PENALTIES)\s*[:.]?\s*(\d+)\s*[-–—:]\s*(\d+)/i);
+        if (m) {
+          if (penaltyScoreHome === null) penaltyScoreHome = Number(m[1]);
+          if (penaltyScoreAway === null) penaltyScoreAway = Number(m[2]);
+          break;
+        }
+      }
+    }
+
+    const hasPenaltiesScore = (penaltyScoreHome !== null && penaltyScoreHome >= 0) || (penaltyScoreAway !== null && penaltyScoreAway >= 0);
+    const hasShootoutIncidents = shootoutIncidents.length > 0;
+    const isPenaltiesStatus = statusDesc.includes('penal') || statusCode === 33 || statusCode === 34 || statusCode === 120;
+
+    const penaltyShootoutDetected = hasPenaltiesScore || hasShootoutIncidents || isPenaltiesStatus;
+    if (!penaltyShootoutDetected) {
+      return {
+        penaltyShootoutDetected: false,
+        penaltyShootoutActive: false,
+        penaltyShootoutFinished: false,
+        penaltyScoreHome: null,
+        penaltyScoreAway: null,
+        penaltyKicks: null
+      };
+    }
+
+    const isFinished = statusType === 'finished' || statusCode === 100 || statusCode === 120 ||
+      statusDesc.includes('ended') || statusDesc.includes('finished') || statusDesc.includes('encerrado') || statusDesc.includes('terminado');
+
+    const penaltyShootoutFinished = isFinished;
+    const penaltyShootoutActive = !isFinished && (isPenaltiesStatus || hasShootoutIncidents || ((penaltyScoreHome || 0) + (penaltyScoreAway || 0) > 0));
+
+    return {
+      penaltyShootoutDetected: true,
+      penaltyShootoutActive,
+      penaltyShootoutFinished,
+      penaltyScoreHome: penaltyScoreHome !== null ? penaltyScoreHome : 0,
+      penaltyScoreAway: penaltyScoreAway !== null ? penaltyScoreAway : 0,
+      penaltyKicks: (homeKicks.length > 0 || awayKicks.length > 0) ? { home: homeKicks, away: awayKicks } : null
+    };
+  }
+
+  function normalizePlayerPosition(value, fallback = '') {
+    const raw = clean(value).toUpperCase();
+    if (/^(G|GK|GOL|GOALKEEPER)$/.test(raw)) return 'GK';
+    if (/^(D|DF|DEF|DEFENDER|CB|LB|RB|RWB|LWB)$/.test(raw)) return 'DF';
+    if (/^(M|MF|MID|MIDFIELDER|DM|CM|AM|LM|RM)$/.test(raw)) return 'MF';
+    if (/^(F|FW|FWD|FORWARD|ST|CF|RW|LW)$/.test(raw)) return 'FW';
+    return ['GK', 'DF', 'MF', 'FW'].includes(fallback) ? fallback : '';
+  }
+
+  function parseStatNumber(value) {
+    if (value === null || value === undefined) return 0;
+    const cleanNum = String(value).replace(/%/g, '').replace(/,/g, '.').trim();
+    const num = Math.round(Number(cleanNum));
+    return Number.isFinite(num) ? Math.max(0, num) : 0;
+  }
+
+  function normalizeStatCategory(label) {
+    const norm = clean(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (!norm) return null;
+    if (norm.includes('posse') || norm.includes('possession')) return 'possession';
+    if (norm.includes('total de finaliz') || norm.includes('goal attempt') || norm.includes('total shot') || norm === 'finalizacoes' || norm === 'shots') return 'shots';
+    if ((norm.includes('finalizac') && (norm.includes('alvo') || norm.includes('certa'))) || (norm.includes('shot') && (norm.includes('goal') || norm.includes('target')))) return 'shotsOnTarget';
+    if (norm.includes('escanteio') || norm.includes('corner')) return 'corners';
+    if (norm.includes('falta') || norm.includes('foul')) return 'fouls';
+    if (norm.includes('impedimento') || norm.includes('offside')) return 'offsides';
+    if ((norm.includes('cart') && norm.includes('amarel')) || norm.includes('yellow card')) return 'yellowCards';
+    if (norm.includes('defesa') || norm.includes('save')) return 'saves';
+    return null;
+  }
+
+  function extractStats(nextData, doc) {
+    const stats = {};
+    const pageProps = (nextData && nextData.props && nextData.props.pageProps) || {};
+    const statsData = pageProps.statistics || (nextData && nextData.statistics) || [];
+
+    if (Array.isArray(statsData)) {
+      const allPeriod = statsData.find(s => s && s.period === 'ALL') || statsData[0];
+      const groups = (allPeriod && allPeriod.groups) || [];
+      groups.forEach(group => {
+        const items = group.statisticsItems || group.items || [];
+        items.forEach(item => {
+          const key = normalizeStatCategory(item.name || item.title);
+          if (key && !stats[key]) {
+            stats[key] = {
+              home: parseStatNumber(item.home),
+              away: parseStatNumber(item.away)
+            };
+          }
+        });
+      });
+    }
+
+    if (Object.keys(stats).length === 0 && doc && doc.querySelectorAll) {
+      const rows = [...doc.querySelectorAll('[data-testid*="statistic" i], [class*="statItem"], [class*="statisticsRow"]')];
+      rows.forEach(row => {
+        const texts = [...row.children].map(c => clean(c.textContent)).filter(Boolean);
+        if (texts.length >= 3) {
+          const key = normalizeStatCategory(texts[1]);
+          if (key && !stats[key]) {
+            stats[key] = {
+              home: parseStatNumber(texts[0]),
+              away: parseStatNumber(texts[2])
+            };
+          }
+        }
+      });
+    }
+
+    return Object.keys(stats).length > 0 ? stats : null;
+  }
+
+  function extractLineupsFromDoc(doc, homeCoach = '', awayCoach = '') {
+    if (!doc || !doc.body) return null;
+    const text = doc.body.innerText || '';
+    const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+    function parsePlayerLine(line) {
+      const isCaptain = /\(c\)/i.test(line);
+      const cleanLine = line.replace(/\(c\)/ig, '').trim();
+      const m = cleanLine.match(/^(\d{1,2})\s*([A-Za-zÀ-ÖØ-öø-ÿ\s.'-]+)$/);
+      if (!m) return null;
+      if (/^[\d\s:-]+$/.test(cleanLine) || cleanLine.includes('/')) return null;
+      return {
+        number: m[1],
+        name: m[2].trim(),
+        captain: isCaptain,
+        position: '',
+        yellowCards: 0
+      };
+    }
+
+    const formIdx = lines.findIndex(l => /^\d-\d-\d(?:-\d)?$/.test(l));
+    const subIdx = lines.findIndex(l => l === 'Substituições' || l === 'Substitutes');
+    if (formIdx === -1 && subIdx === -1) return null;
+
+    const starterLines = (formIdx !== -1 && subIdx !== -1)
+      ? lines.slice(formIdx + 1, subIdx)
+      : [];
+    const starters = starterLines.map(parsePlayerLine).filter(Boolean);
+
+    const homeFormation = (formIdx !== -1 && lines[formIdx]) || '4-3-3';
+    const awayFormMatch = lines.slice(formIdx + 1, subIdx).find(l => /^\d-\d-\d(?:-\d)?$/.test(l));
+    const awayFormation = awayFormMatch || '4-2-3-1';
+
+    const assignPositions = (players, formation) => {
+      const parts = formation.split('-').map(Number);
+      return players.map((p, idx) => {
+        let pos = 'MF';
+        if (idx === 0) pos = 'GK';
+        else if (idx <= (parts[0] || 4)) pos = 'DF';
+        else if (idx >= 11 - (parts[parts.length - 1] || 2)) pos = 'FW';
+        return { ...p, position: pos };
+      });
+    };
+
+    const homeStarters = assignPositions(starters.slice(0, 11), homeFormation);
+    const awayStarters = assignPositions(starters.slice(11, 22), awayFormation);
+
+    let allBench = [];
+    const subTitle = Array.from(doc.querySelectorAll ? doc.querySelectorAll('*') : []).find(e => e.children && e.children.length === 0 && (e.textContent.trim() === 'Substituições' || e.textContent.trim() === 'Substitutes'));
+    if (subTitle) {
+      let cur = subTitle;
+      while (cur && cur !== doc.body) {
+        const parent = cur.parentElement;
+        if (parent && parent.querySelectorAll) {
+          const links = Array.from(parent.querySelectorAll('a[href*="/player/"], a[href*="/jogador/"]'));
+          const valid = links.map(a => {
+            const t = a.textContent.trim();
+            const m = t.match(/^(\d+)\s*(.+)$/);
+            if (!m) return null;
+            const id = a.href.split('/').filter(Boolean).pop();
+            return {
+              number: m[1],
+              name: m[2].trim(),
+              externalId: id || '',
+              position: 'BENCH',
+              captain: /\(c\)/i.test(t),
+              yellowCards: 0
+            };
+          }).filter(Boolean);
+          if (valid.length >= 10) {
+            allBench = valid;
+            break;
+          }
+        }
+        cur = cur.parentElement;
+      }
+    }
+
+    if (!allBench.length && subIdx !== -1) {
+      const benchLines = lines.slice(subIdx + 1, subIdx + 35);
+      const parsed = benchLines.map(parsePlayerLine).filter(Boolean);
+      allBench = parsed.map(p => ({ ...p, position: 'BENCH' }));
+    }
+
+    const half = Math.floor(allBench.length / 2);
+    const homeBench = allBench.slice(0, half);
+    const awayBench = allBench.slice(half);
+
+    if (homeStarters.length < 7 && awayStarters.length < 7 && !homeBench.length && !awayBench.length) {
+      return null;
+    }
+
+    return {
+      source: 'sofascore',
+      home: {
+        source: 'sofascore',
+        formation: homeFormation,
+        coach: homeCoach,
+        coachId: '',
+        coachPhoto: '',
+        starters: homeStarters,
+        bench: homeBench
+      },
+      away: {
+        source: 'sofascore',
+        formation: awayFormation,
+        coach: awayCoach,
+        coachId: '',
+        coachPhoto: '',
+        starters: awayStarters,
+        bench: awayBench
+      }
+    };
+  }
+
+  function extractLineups(nextData, doc, event) {
+    const pageProps = (nextData && nextData.props && nextData.props.pageProps) || {};
+    const lineupsData = pageProps.lineups || (nextData && nextData.lineups) || null;
+
+    const defaultStarters = () => ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW']
+      .map(position => ({ number: '', name: '', position, captain: false, yellowCards: 0 }));
+
+    const homeCoach = clean((event && event.homeTeam && event.homeTeam.manager && event.homeTeam.manager.name) ||
+      (lineupsData && lineupsData.home && lineupsData.home.manager && lineupsData.home.manager.name) || '');
+    const awayCoach = clean((event && event.awayTeam && event.awayTeam.manager && event.awayTeam.manager.name) ||
+      (lineupsData && lineupsData.away && lineupsData.away.manager && lineupsData.away.manager.name) || '');
+
+    if (!lineupsData || (!lineupsData.home && !lineupsData.away)) {
+      const domLineups = extractLineupsFromDoc(doc, homeCoach, awayCoach);
+      if (domLineups) return domLineups;
+
+      if (homeCoach || awayCoach) {
+        return {
+          source: 'sofascore',
+          home: { source: 'sofascore', formation: '', coach: homeCoach, coachId: '', coachPhoto: '', starters: defaultStarters(), bench: [] },
+          away: { source: 'sofascore', formation: '', coach: awayCoach, coachId: '', coachPhoto: '', starters: defaultStarters(), bench: [] }
+        };
+      }
+      return null;
+    }
+
+    const parsePlayers = (list, substitute = false) => {
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter(p => p && Boolean(p.substitute) === substitute)
+        .map(p => {
+          const pl = p.player || p;
+          return {
+            number: clean(pl.jerseyNumber || pl.shirtNumber || p.jerseyNumber || ''),
+            name: clean(pl.name || pl.shortName || ''),
+            position: normalizePlayerPosition(p.position || pl.position),
+            captain: Boolean(p.captain || pl.captain),
+            yellowCards: 0,
+            externalId: pl.id ? String(pl.id) : ''
+          };
+        });
+    };
+
+    const homeStarters = parsePlayers(lineupsData.home && lineupsData.home.players, false);
+    const homeBench = parsePlayers(lineupsData.home && lineupsData.home.players, true);
+    const awayStarters = parsePlayers(lineupsData.away && lineupsData.away.players, false);
+    const awayBench = parsePlayers(lineupsData.away && lineupsData.away.players, true);
+
+    return {
+      source: 'sofascore',
+      home: {
+        source: 'sofascore',
+        formation: clean(lineupsData.home && lineupsData.home.formation),
+        coach: homeCoach,
+        coachId: '',
+        coachPhoto: '',
+        starters: homeStarters.length >= 11 ? homeStarters.slice(0, 11) : (homeStarters.concat(defaultStarters().slice(homeStarters.length))),
+        bench: homeBench
+      },
+      away: {
+        source: 'sofascore',
+        formation: clean(lineupsData.away && lineupsData.away.formation),
+        coach: awayCoach,
+        coachId: '',
+        coachPhoto: '',
+        starters: awayStarters.length >= 11 ? awayStarters.slice(0, 11) : (awayStarters.concat(defaultStarters().slice(awayStarters.length))),
+        bench: awayBench
+      }
+    };
+  }
+
+  function extractAggregate(event, doc) {
+    const homeScore = (event && event.homeScore) || {};
+    const awayScore = (event && event.awayScore) || {};
+
+    if (typeof homeScore.aggregated === 'number' && typeof awayScore.aggregated === 'number') {
+      const currentHome = typeof homeScore.current === 'number' ? homeScore.current : (typeof homeScore.display === 'number' ? homeScore.display : 0);
+      const currentAway = typeof awayScore.current === 'number' ? awayScore.current : (typeof awayScore.display === 'number' ? awayScore.display : 0);
+      const aggregateHomeBase = Math.max(0, homeScore.aggregated - currentHome);
+      const aggregateAwayBase = Math.max(0, awayScore.aggregated - currentAway);
+      const hasPreviousLeg = Boolean(event && event.previousLegEventId);
+      if (hasPreviousLeg || aggregateHomeBase > 0 || aggregateAwayBase > 0) {
+        return {
+          aggregateEnabled: true,
+          aggregateHomeBase,
+          aggregateAwayBase,
+          aggregateSourceText: `Agregado: ${homeScore.aggregated} - ${awayScore.aggregated}`
+        };
+      }
+    }
+
+    if (doc) {
+      const text = clean((doc.body && doc.body.innerText) || doc.textContent || '');
+      const mAgg = text.match(/(?:agregado|aggregate|agg)\s*:?\s*(\d+)\s*[-–—:]\s*(\d+)/i);
+      if (mAgg) {
+        const currentHome = typeof homeScore.current === 'number' ? homeScore.current : 0;
+        const currentAway = typeof awayScore.current === 'number' ? awayScore.current : 0;
+        const aggHomeTotal = Number(mAgg[1]);
+        const aggAwayTotal = Number(mAgg[2]);
+        return {
+          aggregateEnabled: true,
+          aggregateHomeBase: Math.max(0, aggHomeTotal - currentHome),
+          aggregateAwayBase: Math.max(0, aggAwayTotal - currentAway),
+          aggregateSourceText: clean(mAgg[0])
+        };
+      }
+    }
+
+    return {
+      aggregateEnabled: false,
+      aggregateHomeBase: null,
+      aggregateAwayBase: null,
+      aggregateSourceText: ''
+    };
+  }
+
+  function readSofaScoreData(doc = (typeof document !== 'undefined' ? document : null), win = (typeof window !== 'undefined' ? window : null), explicitNextData = null) {
+    const nextData = explicitNextData || extractNextData(doc, win);
+    const pageProps = (nextData && nextData.props && nextData.props.pageProps) || {};
+    const event = pageProps.event || (nextData && nextData.event) || null;
+    const incidents = pageProps.incidents || (nextData && nextData.incidents) || [];
+
+    if (!event) return null;
+
+    const homeTeam = event.homeTeam || {};
+    const awayTeam = event.awayTeam || {};
+    const homeScore = event.homeScore || {};
+    const awayScore = event.awayScore || {};
+    const status = event.status || {};
+    const time = event.time || {};
+    const venue = event.venue || {};
+    const stadium = (venue.stadium && venue.stadium.name) || venue.name || '';
+    const city = (venue.city && venue.city.name) || '';
+    const referee = (event.referee && event.referee.name) || '';
+    const round = (event.roundInfo && event.roundInfo.round) || null;
+    const roundName = (event.roundInfo && event.roundInfo.name) || (round ? `${round}ª rodada` : '');
+    const tournament = event.tournament || {};
+    const competition = (tournament.uniqueTournament && tournament.uniqueTournament.name) || tournament.name || '';
+
+    const homeName = clean(homeTeam.name);
+    const awayName = clean(awayTeam.name);
+    if (!homeName && !awayName) return null;
+
+    const homeAbbr = clean(homeTeam.nameCode || homeTeam.shortName || homeName.slice(0, 3)).toUpperCase();
+    const awayAbbr = clean(awayTeam.nameCode || awayTeam.shortName || awayName.slice(0, 3)).toUpperCase();
+
+    const homeExternalId = homeTeam.id ? String(homeTeam.id) : '';
+    const awayExternalId = awayTeam.id ? String(awayTeam.id) : '';
+
+    const homeCrest = homeExternalId ? `https://img.sofascore.com/api/v1/team/${homeExternalId}/image` : '';
+    const awayCrest = awayExternalId ? `https://img.sofascore.com/api/v1/team/${awayExternalId}/image` : '';
+
+    const homeColors = homeTeam.teamColors ? {
+      primary: clean(homeTeam.teamColors.primary),
+      secondary: clean(homeTeam.teamColors.secondary),
+      text: clean(homeTeam.teamColors.text)
+    } : null;
+
+    const awayColors = awayTeam.teamColors ? {
+      primary: clean(awayTeam.teamColors.primary),
+      secondary: clean(awayTeam.teamColors.secondary),
+      text: clean(awayTeam.teamColors.text)
+    } : null;
+
+    const scoreHome = typeof homeScore.current === 'number' ? homeScore.current : (typeof homeScore.display === 'number' ? homeScore.display : null);
+    const scoreAway = typeof awayScore.current === 'number' ? awayScore.current : (typeof awayScore.display === 'number' ? awayScore.display : null);
+
+    const period = normalizePeriod(status.description, status.code);
+    const { clock, precision: clockPrecision } = calculateClock(event, doc);
+
+    // Acréscimos
+    let additionalTime = 0;
+    if (period === '1º tempo') additionalTime = Number(time.injuryTime1) || 0;
+    else if (period === '2º tempo') additionalTime = Number(time.injuryTime2) || 0;
+    else additionalTime = 0;
+
+    const goals = extractGoals(incidents);
+    const cards = extractCards(incidents);
+    const substitutions = extractSubstitutions(incidents);
+    const lineups = extractLineups(nextData, doc, event);
+    const stats = extractStats(nextData, doc);
+    const aggregate = extractAggregate(event, doc);
+    const shootout = extractPenaltyShootout(nextData, event, incidents, doc);
+
+    const redCardsHome = cards.filter(c => c.isHome && (c.cardType === 'red' || c.cardType === 'secondYellow' || c.cardType === 'yellowRed')).length;
+    const redCardsAway = cards.filter(c => !c.isHome && (c.cardType === 'red' || c.cardType === 'secondYellow' || c.cardType === 'yellowRed')).length;
+
+    let currentUrl = (win && win.location && win.location.href) || '';
+    if (event.id && currentUrl && !currentUrl.includes('#id:')) {
+      currentUrl = `${currentUrl}#id:${event.id}`;
+    }
+    const currentTitle = (doc && doc.title) || '';
+
+    return {
+      source: 'windows-background-feeder',
+      provider: 'sofascore',
+      url: currentUrl,
+      title: currentTitle,
+      eventId: event.id ? String(event.id) : '',
+      homeName,
+      awayName,
+      homeAbbr,
+      awayAbbr,
+      homeCrest,
+      awayCrest,
+      homeExternalId,
+      awayExternalId,
+      homeColors,
+      awayColors,
+      scoreHome,
+      scoreAway,
+      scoreHomeP1: typeof homeScore.period1 === 'number' ? homeScore.period1 : null,
+      scoreAwayP1: typeof awayScore.period1 === 'number' ? awayScore.period1 : null,
+      scoreHomeP2: typeof homeScore.period2 === 'number' ? homeScore.period2 : null,
+      scoreAwayP2: typeof awayScore.period2 === 'number' ? awayScore.period2 : null,
+      period,
+      periodLabel: period,
+      status: period || clean(status.description),
+      statusCode: status.code ?? null,
+      statusType: clean(status.type),
+      clock,
+      clockPrecision,
+      additionalTime,
+      aggregateEnabled: aggregate.aggregateEnabled,
+      aggregateHomeBase: aggregate.aggregateHomeBase,
+      aggregateAwayBase: aggregate.aggregateAwayBase,
+      aggregateSourceText: aggregate.aggregateSourceText,
+      penaltyShootoutDetected: shootout.penaltyShootoutDetected,
+      penaltyShootoutActive: shootout.penaltyShootoutActive,
+      penaltyShootoutFinished: shootout.penaltyShootoutFinished,
+      penaltyScoreHome: shootout.penaltyScoreHome,
+      penaltyScoreAway: shootout.penaltyScoreAway,
+      penaltyKicks: shootout.penaltyKicks,
+      stadium,
+      city,
+      venue: { stadium, city },
+      referee,
+      round,
+      roundName,
+      competition,
+      redCardsHome,
+      redCardsAway,
+      goals,
+      cards,
+      substitutions,
+      lineups,
+      stats,
+      provider: 'sofascore',
+      readAt: Date.now()
+    };
+  }
+
+  // Cache e sincronização de dados ao vivo do SofaScore dentro do Edge
+  let liveDataCache = {
+    eventId: '',
+    event: null,
+    incidents: null,
+    lineups: null,
+    stats: null,
+    lastFetchedAt: 0,
+    lastLineupsAt: 0,
+    lastStatsAt: 0
+  };
+
+  async function fetchLiveSofaScore(eventId, win) {
+    if (!eventId || !win || typeof win.fetch !== 'function') return null;
+    const now = Date.now();
+    // Limite de 5 segundos para respeitar taxa do Cloudflare
+    if (liveDataCache.eventId === eventId && now - liveDataCache.lastFetchedAt < 5000) {
+      return liveDataCache;
+    }
+    try {
+      const shouldFetchLineups = !liveDataCache.lineups;
+      const shouldFetchStats = !liveDataCache.stats || now - liveDataCache.lastStatsAt > 10000;
+
+      const fetchEndpoint = async path => {
+        try {
+          const direct = await win.fetch(path);
+          if (direct && direct.ok) return direct;
+        } catch {}
+        try {
+          const apiHost = await win.fetch(`https://api.sofascore.com${path}`);
+          if (apiHost && apiHost.ok) return apiHost;
+        } catch {}
+        return null;
+      };
+
+      const evPromise = fetchEndpoint(`/api/v1/event/${eventId}`);
+      const incPromise = fetchEndpoint(`/api/v1/event/${eventId}/incidents`);
+      const statPromise = shouldFetchStats ? fetchEndpoint(`/api/v1/event/${eventId}/statistics`) : null;
+      const linPromise = shouldFetchLineups ? fetchEndpoint(`/api/v1/event/${eventId}/lineups`) : null;
+
+      const [evRes, incRes, statRes, linRes] = await Promise.all([evPromise, incPromise, statPromise, linPromise]);
+
+      const eventJson = evRes && evRes.ok ? await evRes.json().catch(() => null) : null;
+      const incJson = incRes && incRes.ok ? await incRes.json().catch(() => null) : null;
+      const statJson = statRes && statRes.ok ? await statRes.json().catch(() => null) : null;
+      const linJson = linRes && linRes.ok ? await linRes.json().catch(() => null) : null;
+
+      liveDataCache.eventId = eventId;
+      if (eventJson && eventJson.event) liveDataCache.event = eventJson.event;
+      if (incJson && Array.isArray(incJson.incidents)) liveDataCache.incidents = incJson.incidents;
+      if (statJson && Array.isArray(statJson.statistics)) {
+        liveDataCache.stats = statJson.statistics;
+        liveDataCache.lastStatsAt = now;
+      }
+      if (linJson) {
+        liveDataCache.lineups = linJson;
+        liveDataCache.lastLineupsAt = now;
+      }
+      liveDataCache.lastFetchedAt = now;
+      return liveDataCache;
+    } catch {
+      return liveDataCache.event ? liveDataCache : null;
+    }
+  }
+
+  // Registra no objeto window para execução dentro do Edge via CDP
+  if (typeof window !== 'undefined') {
+    window.PlacarStudioSofaScoreReader = (doc = (typeof document !== 'undefined' ? document : null), win = (typeof window !== 'undefined' ? window : null)) => {
+      const currentDoc = doc || (typeof document !== 'undefined' ? document : null);
+      const currentWin = win || (typeof window !== 'undefined' ? window : null);
+      const nextData = extractNextData(currentDoc, currentWin);
+      const pageProps = (nextData && nextData.props && nextData.props.pageProps) || {};
+      const baseEvent = pageProps.event || (nextData && nextData.event) || null;
+
+      let eventId = (baseEvent && baseEvent.id ? String(baseEvent.id) : '');
+      if (!eventId && currentWin && currentWin.location && currentWin.location.hash) {
+        const m = currentWin.location.hash.match(/#id:(\d+)/);
+        if (m) eventId = m[1];
+      }
+
+      if (eventId && currentWin && typeof currentWin.fetch === 'function') {
+        fetchLiveSofaScore(eventId, currentWin);
+      }
+
+      let syntheticNextData = null;
+      if (liveDataCache && (liveDataCache.event || liveDataCache.incidents || liveDataCache.lineups || liveDataCache.stats)) {
+        syntheticNextData = {
+          props: {
+            pageProps: {
+              ...(pageProps || {}),
+              event: liveDataCache.event || pageProps.event || (nextData && nextData.event),
+              incidents: liveDataCache.incidents || pageProps.incidents || (nextData && nextData.incidents) || [],
+              lineups: liveDataCache.lineups || pageProps.lineups || (nextData && nextData.lineups),
+              statistics: liveDataCache.stats || pageProps.statistics || (nextData && nextData.statistics) || []
+            }
+          }
+        };
+      }
+
+      return readSofaScoreData(currentDoc, currentWin, syntheticNextData || nextData);
+    };
+  }
+
+  // Exporta para uso em testes unitários em Node
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      readSofaScoreData,
+      extractNextData,
+      normalizePeriod,
+      calculateClock,
+      extractGoals,
+      extractCards,
+      extractSubstitutions,
+      normalizePlayerPosition,
+      normalizeStatCategory,
+      parseStatNumber,
+      extractStats,
+      extractLineups,
+      extractAggregate,
+      extractPenaltyShootout
+    };
+  }
+})();

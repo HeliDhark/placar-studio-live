@@ -370,6 +370,9 @@ test('quadro final: coluna dos reservas na mesma altura das outras (no pacote el
   assert.equal(window.PlacarModel3LineupScene.liftAt(panel.liftKeys, panel.liftKeys[0][0] - 500), -5.3);
   assert.equal(window.PlacarModel3LineupScene.liftAt(panel.liftKeys, panel.liftKeys[1][0] + 500), -0.9);
   const lifted = scene.layers.filter(layer => layer.liftY);
-  assert.deepEqual([...lifted].map(layer => layer.lineupRole || layer.label).sort(), ['Retângulo 2 Copy 3', 'benchTitle'].sort());
-  lifted.forEach(layer => assert.ok(Math.abs(layer.liftY - -1.2) < 0.05, String(layer.liftY)));
+  assert.deepEqual([...lifted].map(layer => layer.lineupRole || layer.label).sort(), ['benchBar', 'benchTitle'].sort());
+  const bar = lifted.find(layer => layer.lineupRole === 'benchBar');
+  const title = lifted.find(layer => layer.lineupRole === 'benchTitle');
+  assert.equal(bar.liftY, -5.3);
+  assert.equal(title.liftY, -20);
 });

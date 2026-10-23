@@ -10,8 +10,10 @@
   ];
   const SYNC_GROUPS = ['score', 'redCards', 'clock', 'period', 'additionalTime', 'homeTeam', 'awayTeam', 'competition'];
   const flashscoreMatchUrl = /flashscore\.com\.br\/jogo\//i;
+  const sofascoreMatchUrl = /sofascore\.com/i;
 
   function stepPeriod(period, direction) {
+    if (typeof direction === 'string' && PERIOD_ORDER.includes(direction)) return direction;
     const index = Math.max(0, PERIOD_ORDER.indexOf(period));
     const next = Math.min(PERIOD_ORDER.length - 1, Math.max(0, index + (direction < 0 ? -1 : 1)));
     return PERIOD_ORDER[next];
@@ -115,14 +117,41 @@
   }
 
   // Troca de período pelo painel: o acréscimo do tempo anterior não passa para o próximo.
-  function periodStepPatch(match, direction) {
-    const period = stepPeriod(match && match.period, direction);
-    return period === (match && match.period) ? { period } : { period, additionalTime: 0 };
+  function periodStepPatch(match, direction, now = Date.now()) {
+    const currentPeriod = match && match.period;
+    const period = stepPeriod(currentPeriod, direction);
+    if (period === currentPeriod) return { period };
+    const patch = { period, additionalTime: 0 };
+    const clock = match && match.clock;
+    const nonTimed = !['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST', 'EXTRA_SECOND'].includes(period);
+    if (nonTimed && clock && clock.running) {
+      const currentElapsed = clock.startedAt && clock.mode === 'countup'
+        ? Math.max(0, Math.floor((now - Number(clock.startedAt)) / 1000))
+        : 0;
+      let totalSeconds = (Number(clock.seconds) || 0) + currentElapsed;
+      if (period === 'HALF_TIME') totalSeconds = Math.max(totalSeconds, 45 * 60);
+      else if (period === 'EXTRA_INTERVAL') totalSeconds = Math.max(totalSeconds, 105 * 60);
+      else if (period === 'FINISHED') {
+        const extraTime = currentPeriod === 'EXTRA_SECOND' || totalSeconds >= 105 * 60;
+        totalSeconds = Math.max(totalSeconds, extraTime ? 120 * 60 : 90 * 60);
+      }
+      patch.clock = {
+        ...clock,
+        seconds: totalSeconds,
+        running: false,
+        startedAt: null,
+        mode: 'manual'
+      };
+    }
+    return patch;
   }
 
   function syncPatch(group, automatic) {
     if (!SYNC_GROUPS.includes(group)) throw new Error(`Grupo de sincronização desconhecido: ${group}`);
-    const patch = { flashscore: { sync: { [group]: automatic } } };
+    const patch = {
+      flashscore: { sync: { [group]: automatic } },
+      sofascore: { sync: { [group]: automatic } }
+    };
     const source = automatic ? 'flashscore' : 'manual';
     if (group === 'homeTeam') patch.teams = { home: { source } };
     if (group === 'awayTeam') patch.teams = { away: { source } };
@@ -139,9 +168,15 @@
   }
 
   function syncBadge(game, group) {
-    const config = game && game.flashscore || {};
-    if (!flashscoreMatchUrl.test(String(config.url || '')) || config.feederMode === 'off' || config.enabled === false) return 'none';
-    return config.sync && config.sync[group] === false ? 'manual' : 'auto';
+    if (!game) return 'none';
+    const config = game.flashscore || {};
+    const sofaConfig = game.sofascore || {};
+    const hasFs = flashscoreMatchUrl.test(String(config.url || '')) && config.feederMode !== 'off' && config.enabled !== false;
+    const hasSs = sofascoreMatchUrl.test(String(sofaConfig.url || '')) && sofaConfig.feederMode !== 'off' && sofaConfig.enabled !== false;
+    if (!hasFs && !hasSs) return 'none';
+    const fsManual = hasFs && config.sync && config.sync[group] === false;
+    const ssManual = hasSs && sofaConfig.sync && sofaConfig.sync[group] === false;
+    return (fsManual || ssManual) ? 'manual' : 'auto';
   }
 
   function mainVisual(state) {

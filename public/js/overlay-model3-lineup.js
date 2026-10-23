@@ -13,7 +13,7 @@
   const NAME_WIDTH_PITCH = 110;
   const TEAM_NAME_WIDTH = 420;
   const BENCH_ROW = 44;
-  const BENCH_TOP = 210;
+  const BENCH_TOP = 90;
   const BENCH_PAD = 26;
   const FORMATION_GAP = 16;
 
@@ -105,6 +105,80 @@
     return element;
   }
 
+  // Desenha a luva de goleiro (traçado geométrico idêntico ao GC da transmissão).
+  function drawGoalkeeperGlove(ctx, x, y, w, h, strokeColor = '#ffffff', lineWidth = 1.5) {
+    ctx.save();
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + 0.15 * w, y + h);
+    ctx.lineTo(x + 0.85 * w, y + h);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x + 0.20 * w, y + 0.85 * h);
+    ctx.lineTo(x + 0.02 * w, y + 0.65 * h);
+    ctx.lineTo(x + 0.05 * w, y + 0.48 * h);
+    ctx.lineTo(x + 0.25 * w, y + 0.50 * h);
+    ctx.lineTo(x + 0.25 * w, y + 0.05 * h);
+    ctx.lineTo(x + 0.38 * w, y + 0.05 * h);
+    ctx.lineTo(x + 0.38 * w, y + 0.32 * h);
+    ctx.lineTo(x + 0.44 * w, y + 0.32 * h);
+    ctx.lineTo(x + 0.44 * w, y);
+    ctx.lineTo(x + 0.58 * w, y);
+    ctx.lineTo(x + 0.58 * w, y + 0.32 * h);
+    ctx.lineTo(x + 0.64 * w, y + 0.32 * h);
+    ctx.lineTo(x + 0.64 * w, y + 0.06 * h);
+    ctx.lineTo(x + 0.77 * w, y + 0.06 * h);
+    ctx.lineTo(x + 0.77 * w, y + 0.35 * h);
+    ctx.lineTo(x + 0.82 * w, y + 0.35 * h);
+    ctx.lineTo(x + 0.82 * w, y + 0.16 * h);
+    ctx.lineTo(x + 0.95 * w, y + 0.16 * h);
+    ctx.lineTo(x + 0.95 * w, y + 0.85 * h);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Desenha os mini-cartões amarelos verticais acumulados (pendurados).
+  function drawYellowCards(ctx, x, y, count, cardWidth, cardHeight, gap = 2.5) {
+    if (!count || count <= 0) return;
+    ctx.save();
+    ctx.fillStyle = '#ffe600';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < count; i++) {
+      const cx = x + i * (cardWidth + gap);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(cx, y, cardWidth, cardHeight, 1);
+      else ctx.rect(cx, y, cardWidth, cardHeight);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Desenha a insígnia de capitão [C].
+  function drawCaptainBadge(ctx, x, y, width, height, fontSize = 8) {
+    ctx.save();
+    ctx.fillStyle = '#161616';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, width, height, 2);
+    else ctx.rect(x, y, width, height);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${fontSize}px "Segoe UI", Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('c', x + width / 2, y + height / 2 + 0.5);
+    ctx.restore();
+  }
+
   function makeBind(team, state) {
     const data = team.snapshot;
     const fonts = (window.PlacarModel3 && window.PlacarModel3.fontHooks) || {};
@@ -133,6 +207,23 @@
         return false;
       },
       fill(layer, original, context) {
+        if (layer.lineupRole === 'pitchSquare') {
+          const m = context.getTransform();
+          const radX = Math.abs(m.a) * (layer.size ? layer.size[0] : 100);
+          const radY = Math.abs(m.d) * (layer.size ? layer.size[1] : 100);
+          if (!state.pitchSquares) state.pitchSquares = {};
+          state.pitchSquares[layer.playerIndex] = {
+            centerX: m.e,
+            centerY: m.f,
+            left: m.e - radX,
+            right: m.e + radX,
+            top: m.f - radY,
+            bottom: m.f + radY,
+            width: 2 * radX,
+            height: 2 * radY,
+            player: layer.player
+          };
+        }
         if (layer.lineupRole === 'benchPanel') {
           const m = context.getTransform();
           const [w, h] = layer.size || [100, 100];
@@ -140,14 +231,84 @@
         }
         // Barras azul-escuras do pacote ficam na cor do time (vermelho no vídeo do Flamengo).
         if (String(original || '').toLowerCase() === '#ff11113b') return hex(data.colors.light);
+        // Barras de transição/entrada da escalação (no pacote são amareladas #fff4fed2): na cor do time (vinho no Fluminense, cinza escuro no Santos).
+        if (String(original || '').toLowerCase() === '#fff4fed2') return hex(data.colors.dark);
         return original;
       },
       // O esquema vem logo depois do nome do time (no vídeo: "FLAMENGO 4-2-3-1"), não na posição fixa do pacote.
       drawn(layer, content, context, x, width) {
-        if (layer.lineupRole !== 'teamName') return;
-        const m = context.getTransform();
-        const right = layer.text.align === 'left' ? x + width : layer.text.align === 'right' ? x : x + width / 2;
-        state.nameRight = m.e + m.a * right;
+        if (layer.lineupRole === 'teamName') {
+          const m = context.getTransform();
+          const right = layer.text.align === 'left' ? x + width : layer.text.align === 'right' ? x : x + width / 2;
+          state.nameRight = m.e + m.a * right;
+          return;
+        }
+        const player = layer.player;
+        if (!player) return;
+
+        // 1. Apresentação por linhas (fora do campinho):
+        // A luva do goleiro, o capitão e os cartões acompanham a altura das letras do nome (≈24px em coordenadas locais)
+        if (layer.lineupRole === 'name' && !layer.pitchSlotName) {
+          const right = layer.text.align === 'left' ? x + width : layer.text.align === 'right' ? x : x + width / 2;
+          let badgeX = right + 10;
+          const badgeH = 24;
+          const badgeY = -badgeH / 2;
+          if (player.position === 'GK') {
+            const gloveW = 18;
+            drawGoalkeeperGlove(context, badgeX, badgeY, gloveW, badgeH, '#ffffff', 1.5);
+            badgeX += gloveW + 8;
+          }
+          if (player.captain) {
+            drawCaptainBadge(context, badgeX, badgeY, 26, badgeH, 15);
+            badgeX += 26 + 6;
+          }
+          const cards = Math.max(0, Math.min(3, parseInt(player.yellowCards, 10) || 0));
+          if (cards > 0) {
+            drawYellowCards(context, badgeX, badgeY, cards, 13, badgeH, 4);
+          }
+          return;
+        }
+
+        // 2. Marcador dos 11 titulares no Campinho Tático:
+        // Executa apenas nos marcadores do campo (que possuem squareDx definido)
+        if (layer.lineupRole === 'number' && layer.squareDx != null) {
+          const sq = state.pitchSquares && Object.values(state.pitchSquares).find(s => s.player === player);
+          const m = context.getTransform();
+          context.save();
+          context.setTransform(1, 0, 0, 1, 0, 0);
+          const sqCenterX = sq ? sq.centerX : (m.e + layer.squareDx);
+          const sqCenterY = sq ? sq.centerY : m.f;
+          const sqRight = sq ? sq.right : (sqCenterX + 21);
+          const sqTop = sq ? sq.top : (sqCenterY - 21);
+          const sqHeight = sq ? sq.height : 42;
+
+          if (player.position === 'GK') {
+            // Goleiro: luva na mesma altura do quadro (42 px), alinhada ao topo/base do quadro
+            // e posicionada 4 px à direita do quadrado verde (sem qualquer sobreposição, mesmo com 2 dígitos!)
+            const gloveH = 38;
+            const gloveW = 24;
+            const gloveY = sqTop + (sqHeight - gloveH) / 2;
+            drawGoalkeeperGlove(context, sqRight + 4, gloveY, gloveW, gloveH, '#ffffff', 1.8);
+          } else {
+            const cards = Math.max(0, Math.min(3, parseInt(player.yellowCards, 10) || 0));
+            const hasCap = Boolean(player.captain);
+            const cardW = 9;
+            const cardH = 16;
+            const cardGap = 2.5;
+            // No CG da Globo, os cartões ficam alinhados ao topo do quadrado (iniciando 2 px abaixo do topo da curva, sem ultrapassar o topo)
+            const cardsY = sqTop + 2;
+
+            if (cards > 0 && hasCap) {
+              drawYellowCards(context, sqRight + 3, cardsY, cards, cardW, cardH, cardGap);
+              drawCaptainBadge(context, sqRight + 3, sqCenterY + 2, 18, 13, 10);
+            } else if (cards > 0) {
+              drawYellowCards(context, sqRight + 3, cardsY, cards, cardW, cardH, cardGap);
+            } else if (hasCap) {
+              drawCaptainBadge(context, sqRight + 3, sqCenterY - 6.5, 18, 13, 10);
+            }
+          }
+          context.restore();
+        }
       },
       shiftX(layer, content, context, width) {
         // Número do campo: centro da tinta dos algarismos no centro do quadradinho.
@@ -168,6 +329,11 @@
         const left = layer.text.align === 'left' ? -layer.text.wrap / 2 : layer.text.align === 'right' ? layer.text.wrap / 2 - width : -width / 2;
         return (state.nameRight + FORMATION_GAP - (m.e + m.a * left)) / (m.a || 1);
       },
+      opacity(layer, at) {
+        // Coluna de reservas translúcida (vidro escuro fumê), idêntico ao CG da Globo
+        if (layer.lineupRole === 'benchPanel') return 0.82;
+        return null;
+      },
       // Barras em degradê (#11113B → #1D2964 no pacote): na cor do time, do escuro para o claro.
       gradient(layer, from, to) {
         if (String(from).toLowerCase() === '#ff11113b') return [hex(data.colors.dark), hex(data.colors.light)];
@@ -176,7 +342,18 @@
       offset: layer => (layer.liftKeys ? [0, liftAt(layer.liftKeys, state.ms)] : layer.liftY ? [0, layer.liftY] : null),
       fitWidth(layer, content, context) {
         const scaleX = Math.abs(context.getTransform().a) || 1;
-        if (layer.lineupRole === 'name') return (layer.pitchSlotName ? NAME_WIDTH_PITCH : NAME_WIDTH_LINE) / scaleX;
+        if (layer.lineupRole === 'name') {
+          // Na apresentação do goleiro (tela individual), há espaço amplo (500 px), ao contrário de 4 jogadores dividindo 150 px cada
+          const isGk = !layer.pitchSlotName && layer.player && layer.player.position === 'GK';
+          let maxWidth = layer.pitchSlotName ? NAME_WIDTH_PITCH : (isGk ? 500 : NAME_WIDTH_LINE);
+          if (!layer.pitchSlotName && layer.player) {
+            const cards = Math.max(0, Math.min(3, parseInt(layer.player.yellowCards, 10) || 0));
+            const hasCap = Boolean(layer.player.captain);
+            const extra = (isGk ? 26 : 0) + (hasCap ? 34 : 0) + (cards > 0 ? cards * 17 + 8 : 0);
+            maxWidth = Math.max(80, maxWidth - extra);
+          }
+          return maxWidth / scaleX;
+        }
         if (layer.lineupRole === 'teamName' || layer.lineupRole === 'coachName') return TEAM_NAME_WIDTH / scaleX;
         return 0;
       },
@@ -210,10 +387,31 @@
       ctx.font = 'bold 22px "Segoe UI", Arial, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(String(player.number || ''), x + 34, y);
+
+      const cards = Math.max(0, Math.min(3, parseInt(player.yellowCards, 10) || 0));
+      const isGk = player.position === 'GK';
+      const cardWidth = 12.5;
+      const cardHeight = 22;
+      const cardGap = 3;
+      const totalCardsWidth = cards > 0 ? cards * cardWidth + (cards - 1) * cardGap : 0;
+      const gloveWidth = 16;
+      const gloveHeight = 22;
+      const badgeSpace = (cards > 0 ? totalCardsWidth + 8 : 0) + (isGk ? gloveWidth + 8 : 0);
+
+      const rightEdge = x + columnWidth - 10;
+      if (cards > 0) {
+        const cardsX = rightEdge - totalCardsWidth;
+        drawYellowCards(ctx, cardsX, y - cardHeight / 2, cards, cardWidth, cardHeight, cardGap);
+      }
+      if (isGk) {
+        const gloveX = cards > 0 ? rightEdge - totalCardsWidth - 8 - gloveWidth : rightEdge - gloveWidth;
+        drawGoalkeeperGlove(ctx, gloveX, y - gloveHeight / 2, gloveWidth, gloveHeight, '#ffffff', 1.5);
+      }
+
       const name = String(player.name || '').toLocaleUpperCase('pt-BR');
       let size = 20;
       ctx.font = `${size}px "Segoe UI", Arial, sans-serif`;
-      const room = columnWidth - 52;
+      const room = columnWidth - 52 - badgeSpace;
       const width = ctx.measureText(name).width;
       if (width > room) size = Math.max(10, Math.floor(size * room / width));
       ctx.font = `${size}px "Segoe UI", Arial, sans-serif`;

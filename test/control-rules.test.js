@@ -36,7 +36,7 @@ test('stepPeriod anda uma posição e para nas pontas', () => {
 });
 
 test('manualOverride desliga só o grupo e marca a fonte manual', () => {
-  assert.deepEqual(plain(rules.manualOverride('score')), { flashscore: { sync: { score: false } } });
+  assert.deepEqual(plain(rules.manualOverride('score')), { flashscore: { sync: { score: false } }, sofascore: { sync: { score: false } } });
   assert.equal(rules.manualOverride('homeTeam').teams.home.source, 'manual');
   assert.equal(rules.manualOverride('competition').match.competitionSource, 'manual');
   assert.throws(() => rules.manualOverride('xpto'));

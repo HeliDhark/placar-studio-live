@@ -257,7 +257,7 @@ test('serve painel, overlay e estado inicial', async () => {
   assert.equal(state.lineups.sync, true);
   assert.equal(state.lineups.home.starters.length, 11);
   assert.equal(state.lineups.away.starters.length, 11);
-  assert.equal(state.flashscore.sync.abbreviations, false);
+  assert.equal(state.flashscore.sync.abbreviations, true);
   assert.equal(state.flashscore.sync.competition, false);
   assert.equal(state.flashscore.sync.redCards, true);
   assert.equal(state.penalties.rounds.length, 1);
@@ -818,7 +818,7 @@ test('recebe e normaliza dados visíveis do Flashscore', async () => {
   const state = await json('/api/state');
   assert.equal(state.teams.home.name, 'Kairat Almaty (KAZ)');
   assert.equal(state.teams.away.name, 'Levski (BUL)');
-  assert.equal(state.teams.home.abbr, 'CAS');
+  assert.equal(state.teams.home.abbr, 'KA');
   assert.equal(state.match.competition, 'CAMPEONATO');
   assert.equal(state.match.scoreHome, 0);
   assert.equal(state.match.scoreAway, 1);
@@ -1653,7 +1653,7 @@ test('localiza o Edge e mantém o gerente Windows independente do número de jog
   const { edgeCandidates, findEdgeExecutable, READ_INTERVAL_MS, SYNC_INTERVAL_MS, REPORT_INTERVAL_MS } = require('../windows-feeder/manager');
   const env = { PROGRAMFILES: 'C:\\Program Files', 'PROGRAMFILES(X86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\Teste\\AppData\\Local' };
   const candidates = edgeCandidates(env);
-  assert.equal(candidates.length, 3);
+  assert.equal(candidates.length, 6);
   assert.match(candidates[0], /Microsoft[\\/]Edge[\\/]Application[\\/]msedge\.exe$/i);
   assert.equal(findEdgeExecutable(env, candidate => candidate === candidates[1]), candidates[1]);
   assert.ok(READ_INTERVAL_MS < 1000, 'o cronômetro precisa ser lido mais de uma vez por segundo');
@@ -2508,6 +2508,86 @@ test('alimentadores combinam .eventTime e .addedTime nos acréscimos com segundo
     assert.equal(payload.clock, '90:00+3:15', `${type} não combinou eventTime + addedTime`);
     assert.equal(payload.clockPrecision, 'seconds', `${type} não marcou precisão de segundos`);
   }
+});
+
+test('alimentadores leem placa de acréscimo (+9) sem somar minutos ao relógio base (90:00)', async () => {
+  const textElement = textContent => ({ textContent });
+  const teamBlock = name => ({
+    querySelector(selector) {
+      if (selector.includes('participantName')) return textElement(name);
+      return null;
+    }
+  });
+  const fixture = () => {
+    const scoreWrapper = { children: [textElement('1'), textElement('0')], textContent: '1 - 0' };
+    const duel = {
+      textContent: 'Fluminense 1 - 0 Santos 2º Tempo 90:00 +9',
+      querySelector(selector) {
+        if (selector === '.duelParticipant__home') return teamBlock('Fluminense');
+        if (selector === '.duelParticipant__away') return teamBlock('Santos');
+        if (selector === '.duelParticipant__score .detailScore__wrapper') return scoreWrapper;
+        if (selector.includes('fixedHeaderDuel__detailStatus')) return textElement('2º Tempo');
+        if (selector.includes('.eventTime')) return textElement('90:00');
+        if (selector.includes('.addedTime')) return textElement('+9');
+        return null;
+      }
+    };
+    return {
+      title: 'FLU 1-0 SAN',
+      hidden: false,
+      documentElement: {},
+      body: { innerText: duel.textContent, textContent: duel.textContent },
+      querySelector(selector) {
+        if (selector === '.duelParticipant') return duel;
+        return null;
+      },
+      querySelectorAll() { return []; },
+      addEventListener() {}
+    };
+  };
+  for (const [file, type] of [
+    ['flashscore-extension/content.js', 'extension'],
+    ['windows-feeder/reader.js', 'windows'],
+    ['android-app/app/src/main/assets/flashscore-reader.js', 'android']
+  ]) {
+    const messages = [];
+    const androidPayloads = [];
+    const window = { addEventListener() {}, PlacarStudioAndroid: { send(v) { androidPayloads.push(JSON.parse(v)); } } };
+    const context = {
+      document: fixture(), window,
+      location: { href: 'https://www.flashscore.com.br/jogo/futebol/fluminense/santos/?mid=flu-san' },
+      chrome: { runtime: { lastError: null, sendMessage(m, cb) { messages.push(m); if (cb) cb(); } } },
+      MutationObserver: class { observe() {} },
+      setInterval() { return 1; }, setTimeout() { return 1; }, clearTimeout() {}, Date
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), context);
+    const payload = type === 'windows' ? window.PlacarStudioWindowsReader() : type === 'android' ? androidPayloads[0] : messages[0].payload;
+    assert.equal(payload.clock, '90:00', `${type} não deve concatenar placa de acréscimo sem segundos ao relógio`);
+    assert.equal(payload.additionalTime, 9, `${type} deve extrair 9 minutos de acréscimo`);
+  }
+
+  const matchUrl = 'https://www.flashscore.com.br/jogo/futebol/fluminense/santos/?mid=flu-san';
+  await json('/api/patch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flashscore: { url: matchUrl } })
+  });
+  await json('/api/flashscore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: matchUrl,
+      period: '2º Tempo',
+      clock: '90:00',
+      clockPrecision: 'seconds',
+      additionalTime: 9,
+      scoreHome: 1,
+      scoreAway: 0
+    })
+  });
+  const state = await json('/api/state');
+  assert.equal(state.match.additionalTime, 9);
+  assert.equal(state.match.clock.seconds, 5400);
 });
 
 test('alimentadores leem o novo layout wcl-* de Formações (com substituídos e IDs) e voltam para a aba Resumo mantendo o cache', () => {

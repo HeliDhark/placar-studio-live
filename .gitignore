@@ -6,3 +6,21 @@ data/windows-feeder-profile/
 runtime/
 tools/
 .superpowers/
+
+# Ruflo local secrets and runtime data
+.env
+.env.local
+.env.*.local
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/
+
+# Testes locais e perfis de navegador criados durante as verificações
+scratch/
+data/screenshot-profile/
+data/test-edge-profile/
+data/probe-ua-*/
+data/prof-check-*/
+data/shot-prof-*/
+.swarm/
+.claude-flow/

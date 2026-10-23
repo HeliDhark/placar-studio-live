@@ -51,7 +51,7 @@
   }
 
   function routeGamePatch(patch) {
-    const keys = ['match', 'teams', 'penalties', 'lineups', 'stats', 'flashscore'];
+    const keys = ['match', 'teams', 'penalties', 'lineups', 'stats', 'statsLocks', 'flashscore'];
     if (!keys.some(key => Object.prototype.hasOwnProperty.call(patch, key))) return patch;
     const routed = clone(patch);
     const items = clone(gameItems(state));
@@ -127,7 +127,18 @@
   }
 
   function displayImage(image, source) {
+    if (!image) return;
+    image.referrerPolicy = 'no-referrer';
+    image.onerror = () => {
+      if (source && !image.dataset.proxyRetried && /^https?:\/\//i.test(source)) {
+        image.dataset.proxyRetried = 'true';
+        image.src = `/api/image-proxy?url=${encodeURIComponent(source)}`;
+        return;
+      }
+      image.style.visibility = 'hidden';
+    };
     if (source) {
+      delete image.dataset.proxyRetried;
       if (image.src !== source) image.src = source;
       image.style.visibility = 'visible';
     } else {
@@ -187,7 +198,7 @@
     if (!state) return;
     $$('[data-bind]').forEach(input => {
       const scope = input.dataset.bind.split('.')[0];
-      const value = ['match', 'teams', 'penalties', 'lineups', 'stats', 'flashscore'].includes(scope)
+      const value = ['match', 'teams', 'penalties', 'lineups', 'stats', 'flashscore', 'sofascore', 'feedSources'].includes(scope)
         ? readPath(activeGame(), input.dataset.bind)
         : readPath(state, input.dataset.bind);
       if (document.activeElement !== input) {

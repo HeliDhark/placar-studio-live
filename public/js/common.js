@@ -80,10 +80,32 @@
 
   function displayClockSeconds(period, clock, now = Date.now()) {
     const total = clockSeconds(clock, now);
-    if (clockDisplayMode(clock) !== 'period' || !isTimedPeriod(period) || (clock && clock.mode === 'countdown')) return total;
-    const offsets = { SECOND_HALF: 45 * 60, EXTRA_FIRST: 90 * 60, EXTRA_SECOND: 105 * 60 };
-    const offset = offsets[period] || 0;
-    return offset > 0 && total >= offset ? total - offset : total;
+    if (clock && clock.mode === 'countdown') return total;
+    const mode = clockDisplayMode(clock);
+    if (isTimedPeriod(period)) {
+      if (mode !== 'period') return total;
+      const offsets = { FIRST_HALF: 0, SECOND_HALF: 45 * 60, EXTRA_FIRST: 90 * 60, EXTRA_SECOND: 105 * 60 };
+      const offset = offsets[period] || 0;
+      return offset > 0 && total >= offset ? total - offset : total;
+    }
+    if (period === 'HALF_TIME') {
+      return total >= 45 * 60 ? 45 * 60 : total;
+    }
+    if (period === 'EXTRA_INTERVAL') {
+      if (mode === 'period') return total >= 105 * 60 ? 15 * 60 : (total >= 90 * 60 ? total - 90 * 60 : total);
+      return total >= 105 * 60 ? 105 * 60 : total;
+    }
+    if (period === 'FINISHED') {
+      if (mode === 'period') {
+        if (total >= 105 * 60) return 15 * 60;
+        if (total >= 45 * 60) return 45 * 60;
+        return total;
+      }
+      if (total >= 105 * 60) return 120 * 60;
+      if (total >= 45 * 60) return 90 * 60;
+      return total;
+    }
+    return total;
   }
 
   function showPeriodLabel(period, clock) {
@@ -97,8 +119,8 @@
 
   const periods = {
     PRE_GAME: 'PRÉ-JOGO', WARMUP: 'AQUECIMENTO', FIRST_HALF: '1º TEMPO', HALF_TIME: 'INTERVALO',
-    SECOND_HALF: '2º TEMPO', EXTRA_FIRST: '1º TEMPO DA PRORROGAÇÃO', EXTRA_INTERVAL: 'INTERVALO DA PRORROGAÇÃO',
-    EXTRA_SECOND: '2º TEMPO DA PRORROGAÇÃO', PENALTY_WAIT: 'PENALIDADES', PENALTIES: 'PÊNALTIS', FINISHED: 'ENCERRADO'
+    SECOND_HALF: '2º TEMPO', EXTRA_FIRST: '1º TEMPO DA PRORROGAÇÃO', EXTRA_INTERVAL: 'INT PRORROGAÇÃO',
+    EXTRA_SECOND: '2º TEMPO DA PRORROGAÇÃO', PENALTY_WAIT: 'PENALIDADES', PENALTIES: 'PÊNALTIS', FINISHED: 'FINAL'
   };
 
   function gameItems(state) {
@@ -185,8 +207,8 @@
 
   // Modelo 3 (TV): rótulos curtos, cores derivadas do time e o "retrato" do jogo que o overlay desenha.
   const model3Periods = {
-    FIRST_HALF: '1T', SECOND_HALF: '2T', HALF_TIME: 'INT', EXTRA_FIRST: '1P', EXTRA_INTERVAL: 'INT', EXTRA_SECOND: '2P',
-    PENALTY_WAIT: 'PEN', PENALTIES: 'PEN', FINISHED: 'FIM'
+    FIRST_HALF: '1T', SECOND_HALF: '2T', HALF_TIME: 'INTERVALO', EXTRA_FIRST: '1P', EXTRA_INTERVAL: 'INT PRORROGAÇÃO', EXTRA_SECOND: '2P',
+    PENALTY_WAIT: 'PEN', PENALTIES: 'PEN', FINISHED: 'FINAL'
   };
   function model3PeriodLabel(period) {
     return model3Periods[period] || 'PRÉ';
@@ -214,6 +236,9 @@
   // Acréscimo como na transmissão: no fim do tempo regulamentar o relógio para (45:00, ou 90:00 no modo contínuo)
   // e o tempo corrido do acréscimo vai para a caixa verde.
   function model3Clock(match, now) {
+    if (['HALF_TIME', 'EXTRA_INTERVAL', 'FINISHED'].includes(match.period)) {
+      return { clock: '', stoppage: { active: false, elapsed: '00:00' } };
+    }
     const clock = match.clock || {};
     const normal = { clock: formatClock(displayClockSeconds(match.period, clock, now), clock), stoppage: { active: false, elapsed: '00:00' } };
     if (!isTimedPeriod(match.period) || clock.mode === 'countdown') return normal;
@@ -402,7 +427,7 @@
 
   // Reservas: 1 coluna até 12 (como no pacote); 13–24 em 2 colunas; acima de 24, páginas de 24.
   function benchLayout(count) {
-    const total = Math.max(0, Number(count) || 0);
+    const total = Math.max(0, Array.isArray(count) ? count.length : Number(count) || 0);
     const pages = [];
     for (let start = 0; start < total; start += 24) pages.push([start, Math.min(total, start + 24)]);
     return { columns: total > 12 ? 2 : 1, pages };
@@ -495,6 +520,6 @@
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,
-    model3PeriodLabel, model3TeamColors, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot, model3Aggregate
+    model3PeriodLabel, model3TeamColors, model3Clock, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot, model3Aggregate
   };
 })();

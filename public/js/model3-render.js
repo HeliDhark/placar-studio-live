@@ -91,7 +91,7 @@
   // Contorno do Alight: espessura medida na transmissão (≈2 px de tela para o traço 1,5 do pacote).
   const STROKE_PX = 4 / 3;
 
-  function shapePath(ctx, layer, bind = {}) {
+  function shapePath(ctx, layer, bind = {}, ms = 0) {
     const [w, h] = layer.size || [100, 100];
     ctx.beginPath();
     if (layer.shape === 'circle') return ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
@@ -101,8 +101,8 @@
       return ctx.closePath();
     }
     // A ligação pode pedir outra extensão horizontal (x local da esquerda e da direita).
-    const [left, right] = (bind.extent && bind.extent(layer, ctx)) || [-w, w];
-    const [top, bottom] = (bind.extentY && bind.extentY(layer, ctx)) || [-h, h];
+    const [left, right] = (bind.extent && bind.extent(layer, ctx, ms)) || [-w, w];
+    const [top, bottom] = (bind.extentY && bind.extentY(layer, ctx, ms)) || [-h, h];
     ctx.rect(left, top, right - left, bottom - top);
   }
 
@@ -126,10 +126,10 @@
       return;
     }
     if (fill.type === 'none') {
-      if (layer.stroke) { shapePath(ctx, layer); strokeShape(ctx, layer); }
+      if (layer.stroke) { shapePath(ctx, layer, bind, ms); strokeShape(ctx, layer); }
       return;
     }
-    shapePath(ctx, layer, bind);
+    shapePath(ctx, layer, bind, ms);
     if (fill.type === 'gradient') {
       const [from, to] = bind.gradient ? bind.gradient(layer, fill.from, fill.to, ctx) : [fill.from, fill.to];
       const gradient = ctx.createLinearGradient(-w + fill.start[0] * 2 * w, -h + fill.start[1] * 2 * h, -w + fill.end[0] * 2 * w, -h + fill.end[1] * 2 * h);
@@ -146,8 +146,8 @@
     // entre retângulos vizinhos sem engrossar para baixo (senão a borda escapa por baixo da faixa do gol).
     if (ctx.fillStyle && ctx.fillStyle.seal && !['circle', 'polygon'].includes(layer.shape)) {
       const [w, h] = layer.size || [100, 100];
-      const [left, right] = (bind.extent && bind.extent(layer, ctx)) || [-w, w];
-      const [top, bottom] = (bind.extentY && bind.extentY(layer, ctx)) || [-h, h];
+      const [left, right] = (bind.extent && bind.extent(layer, ctx, ms)) || [-w, w];
+      const [top, bottom] = (bind.extentY && bind.extentY(layer, ctx, ms)) || [-h, h];
       const half = 0.5 / (Math.abs(ctx.getTransform().a) || 1);
       ctx.beginPath();
       ctx.rect(left - half, top, right - left + 2 * half, bottom - top);
@@ -224,27 +224,33 @@
       if (mask && position === mask.index) continue;
       // A ligação pode dar um tempo próprio à camada (ex.: selo do VAR parado enquanto a faixa fecha e reabre).
       const at = bind.layerTime ? bind.layerTime(layer, ms) : ms;
+      // A ligação pode ignorar o recorte de uma camada (ex.: texto longo como INTERVALO que não cabe na máscara de 2 letras).
+      const shouldClip = bind.clip ? bind.clip(layer) : layer.clip;
       if (at < layer.start || at > layer.end) {
         // Camada de baixo fora de cena: quem é recortado por ela não aparece.
         if (!layer.clip) clipBase = EMPTY_CLIP;
         continue;
       }
-      if (layer.clip && clipBase === EMPTY_CLIP) continue;
+      if (shouldClip && clipBase === EMPTY_CLIP) continue;
       if (bind.hidden && bind.hidden(layer)) continue;
       ctx.save();
       if (mask && position < mask.index) mask.clip(ctx);
       if (layer.cut) ctx.globalCompositeOperation = 'destination-out';
-      if (layer.clip && clipBase) {
+      if (shouldClip && clipBase) {
         clipBase(ctx);
         ctx.clip();
       }
       const opacity = valueAt(layer.tracks.opacity, at);
       if (opacity) ctx.globalAlpha *= Math.max(0, Math.min(1, opacity[0]));
+      if (bind.opacity) {
+        const extraOpacity = bind.opacity(layer, at);
+        if (extraOpacity != null) ctx.globalAlpha *= Math.max(0, Math.min(1, extraOpacity));
+      }
       applyTransform(ctx, layer, at, scene);
       // A ligação pode deslocar a camada em pixels de tela (ex.: linha do relógio com acréscimo centralizada).
       const offset = bind.offset ? bind.offset(layer) : null;
       if (offset) { const t = ctx.getTransform(); ctx.translate(offset[0] / (t.a || 1), offset[1] / (t.d || 1)); }
-      const extra = bind.scale ? bind.scale(layer) : 1;
+      const extra = bind.scale ? bind.scale(layer, at) : 1;
       if (extra !== 1) ctx.scale(extra, extra);
       if (layer.kind === 'group') {
         // O grupo tem cena própria (pode ser mais larga que a tela): centraliza pelo tamanho dela.
