@@ -1,0 +1,65 @@
+(function () {
+  'use strict';
+
+  // Jogos da rodada vindos do SofaScore (regras puras, usadas no servidor e no painel): reconhece os times no Banco
+  // pelo ID do SofaScore e, se não houver, pelo nome único (o ID aprendido é gravado depois); separa os desconhecidos.
+  const NAME_STOPWORDS = new Set(['fc', 'cf', 'sc', 'ac', 'cd', 'ud', 'rc', 'sd', 'cp', 'ec', 'fk', 'sk', 'afc', 'club', 'clube', 'deportivo']);
+  const nameKey = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(word => word && !NAME_STOPWORDS.has(word)).join(' ');
+  const sofascoreId = team => String((team && team.externalIds && team.externalIds.sofascore) || '');
+
+  function matchFeedTeam(catalog, side = {}) {
+    const teams = (catalog && Array.isArray(catalog.teams)) ? catalog.teams : [];
+    const externalId = String(side.externalId || '');
+    if (externalId) {
+      const byId = teams.find(team => sofascoreId(team) === externalId);
+      if (byId) return { teamId: byId.id, learned: false };
+    }
+    const key = nameKey(side.name);
+    if (!key) return null;
+    // Time do Banco com outro ID do SofaScore é outro time (ex.: sub-20 com o mesmo nome).
+    const byName = teams.filter(team => nameKey(team.name) === key && (!sofascoreId(team) || sofascoreId(team) === externalId));
+    if (byName.length !== 1) return null;
+    return { teamId: byName[0].id, learned: Boolean(externalId) && !sofascoreId(byName[0]) };
+  }
+
+  function buildRoundFeed(catalog, competition, feed, broadcastEventId = '') {
+    const result = { games: [], unknownTeams: [], learnedIds: [] };
+    if (!feed || !Array.isArray(feed.games)) return result;
+    const groups = (competition && competition.format && competition.format.groups) || [];
+    const keys = groups.length ? groups.map(group => group.id) : ['main'];
+    const standings = (competition && competition.standings) || {};
+    const inTable = (key, id) => (standings[key] || []).some(row => row.teamId === id);
+    const unknownIds = new Set();
+    const learned = new Set();
+    feed.games.forEach(item => {
+      if (!item || !item.eventId || String(item.eventId) === String(broadcastEventId || '')) return;
+      const sides = ['home', 'away'].map(side => {
+        const data = { externalId: item[`${side}ExternalId`], name: item[`${side}Name`] };
+        const match = matchFeedTeam(catalog, data);
+        if (match && match.learned && !learned.has(match.teamId)) {
+          learned.add(match.teamId);
+          result.learnedIds.push({ teamId: match.teamId, sofascore: String(data.externalId) });
+        }
+        if (!match && !unknownIds.has(String(data.externalId || data.name))) {
+          unknownIds.add(String(data.externalId || data.name));
+          result.unknownTeams.push({ externalId: String(data.externalId || ''), name: item[`${side}Name`] || '', abbr: item[`${side}Abbr`] || '', colors: item[`${side}Colors`] || null });
+        }
+        return match ? match.teamId : '';
+      });
+      const [homeId, awayId] = sides;
+      const groupId = homeId && awayId ? (keys.find(key => inTable(key, homeId) && inTable(key, awayId)) || keys[0]) : keys[0];
+      result.games.push({
+        id: `sofa_${item.eventId}`, eventId: String(item.eventId), groupId, homeId, awayId,
+        homeName: item.homeName || '', awayName: item.awayName || '', homeAbbr: item.homeAbbr || '', awayAbbr: item.awayAbbr || '',
+        homeScore: item.homeScore || 0, awayScore: item.awayScore || 0, status: item.status, minute: item.minute ?? null,
+        unknown: !(homeId && awayId)
+      });
+    });
+    return result;
+  }
+
+  const api = { matchFeedTeam, buildRoundFeed, nameKey };
+  if (typeof window !== 'undefined') window.PlacarRoundFeed = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})();
