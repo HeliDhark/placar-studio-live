@@ -323,7 +323,17 @@
     const games = competition ? roundGames(competition.id) : [];
     const live = competition ? (state().visual.liveRounds || {})[competition.id] || {} : {};
     const broadcast = competition && window.PlacarStandings.liveRound(competition, [], game(), live.closedGameId || '').games[0];
-    const token = JSON.stringify([competition && competition.id, groupId, tableTeams, games, broadcast]);
+    // Jogos da rodada pelo SofaScore: chave, rodada, quando atualizou e os times que faltam no Banco.
+    const feed = live.feed || null;
+    if (document.activeElement !== $('#tableFeedToggle')) $('#tableFeedToggle').checked = Boolean(feed && feed.enabled !== false);
+    $('#tableFeedToggle').disabled = !feed;
+    $('#tableFeedInfo').textContent = feed
+      ? `Rodada ${feed.round || '?'} · atualizado há ${Math.max(0, Math.round((Date.now() - (feed.updatedAt || 0)) / 1000))} s`
+      : 'Sem jogos do SofaScore: o jogo precisa ter link do SofaScore e estar ligado a esta competição.';
+    $('#tableFeedRegister').hidden = !(feed && feed.enabled !== false && (feed.unknownTeams || []).length);
+    const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => item.unknown || (item.groupId || 'main') === groupId) : [];
+    const closedEvents = new Set(live.closedEventIds || []);
+    const token = JSON.stringify([competition && competition.id, groupId, tableTeams, games, broadcast, feedGames, [...closedEvents]]);
     if (token === roundToken) return;
     roundToken = token;
     box.textContent = '';
@@ -334,6 +344,14 @@
     } else if (game().match.catalogCompetitionId === competition.id) {
       box.appendChild(Object.assign(document.createElement('div'), { className: 'hint', textContent: 'O jogo da transmissão entra sozinho quando os dois times vierem do Banco (Preparar jogo > Times).' }));
     }
+    feedGames.forEach(item => {
+      const minute = item.status === 'live' && item.minute != null ? ` ${item.minute}'` : '';
+      const closed = closedEvents.has(String(item.eventId)) ? ' · já na tabela' : '';
+      box.appendChild(Object.assign(document.createElement('div'), {
+        className: `round-feed${item.unknown ? ' is-unknown' : ''}`,
+        textContent: `${item.homeAbbr || item.homeName} ${item.homeScore} × ${item.awayScore} ${item.awayAbbr || item.awayName} · ${STATUS_LABELS[item.status]}${minute} · SofaScore${item.unknown ? ' · time não está no Banco' : closed}`
+      }));
+    });
     const all = roundGames(competition.id);
     all.forEach((item, index) => {
       if ((item.groupId || 'main') !== groupId) return;
@@ -973,6 +991,20 @@
     $('#tableShowButton').addEventListener('click', showTable);
     $('#tableAddGame').addEventListener('click', addRoundGame);
     $('#tableCloseRound').addEventListener('click', closeRoundNow);
+    // Jogos da rodada pelo SofaScore: liga/desliga e cadastra os times que faltam.
+    const feedCompetitionId = () => $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    $('#tableFeedToggle').addEventListener('change', () => {
+      const id = feedCompetitionId();
+      if (id) control.queuePatch({ visual: { liveRounds: { [id]: { feed: { enabled: $('#tableFeedToggle').checked } } } } });
+    });
+    $('#tableFeedRegister').addEventListener('click', () => {
+      const id = feedCompetitionId();
+      const feed = (((state().visual.liveRounds || {})[id]) || {}).feed;
+      if (!feed || !(feed.unknownTeams || []).length) return;
+      const next = window.PlacarCatalogApply.teamsFromRoundFeed(state().catalog, id, feed.unknownTeams);
+      control.queuePatch({ catalog: next });
+      control.toast(`${feed.unknownTeams.length} time(s) cadastrado(s) no Banco. Os jogos entram na tabela na próxima leitura.`);
+    });
     const saveAuto = () => {
       const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
       control.queuePatch({ visual: { tableAuto: { enabled: $('#tableAuto').checked, competitionId, groupId: $('#tableGroup').value || '', seconds: Math.max(1, Math.min(60, Math.round(Number($('#tableAutoSeconds').value) || 6))) } } });

@@ -115,3 +115,27 @@ test('liveRound: transmissão > alimentador > digitado; desconhecidos, desligado
   assert.deepEqual(ids(S.liveRound(competition, typed, null, '', feedState, ['3'])), ['j2', 'sofa_1'], 'jogo já fechado não conta de novo');
   assert.deepEqual(ids(S.liveRound(competition, typed, null, '', { ...feedState, enabled: false }, [])), ['j1', 'j2'], 'desligado: só os digitados');
 });
+
+// Painel: cadastrar os times que faltam (sem duplicar, ligados à competição).
+const applyWindow = {};
+const applyBox = vm.createContext({ window: applyWindow, Math, Number, String, Object, Array, Map, Set, JSON, Date });
+for (const file of ['public/js/common.js', 'public/js/control-rules.js', 'public/js/catalog-apply.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), applyBox);
+const Apply = applyWindow.PlacarCatalogApply;
+
+test('cadastro dos times que faltam: cria com ID, sigla, cores e escudo; não duplica; liga à competição', () => {
+  const catalog = { teams: [{ id: 'sev', name: 'Sevilla', abbr: 'SEV', externalIds: { flashscore: '', sofascore: '', scores365: '' } }],
+    competitions: [{ id: 'laliga', name: 'LaLiga', participantIds: ['sev'], guestIds: [], format: { groups: [] }, standings: { main: [] } }] };
+  const unknown = [
+    { externalId: '2833', name: 'Sevilla', abbr: 'SEV', colors: { primary: '#ffffff', secondary: '#ff0000', text: '#000000' } },
+    { externalId: '2824', name: 'Osasuna', abbr: 'OSA', colors: { primary: '#d91a21', secondary: '#0a346f', text: '#ffffff' } }
+  ];
+  const next = plain(Apply.teamsFromRoundFeed(catalog, 'laliga', unknown));
+  assert.equal(next.teams.length, 2, 'Sevilla já existia: não duplica');
+  assert.equal(next.teams[0].externalIds.sofascore, '2833', 'ganha o ID do SofaScore');
+  const osasuna = next.teams.find(team => team.name === 'Osasuna');
+  assert.deepEqual([osasuna.abbr, osasuna.primary, osasuna.secondary, osasuna.externalIds.sofascore, osasuna.type], ['OSA', '#d91a21', '#0a346f', '2824', 'club']);
+  assert.match(osasuna.crest, /\/api\/image-proxy\?url=.*team%2F2824%2Fimage/);
+  assert.deepEqual(next.competitions[0].participantIds.sort(), [osasuna.id, 'sev'].sort());
+  assert.deepEqual(next.competitions[0].standings.main.map(row => row.teamId).sort(), [osasuna.id, 'sev'].sort(), 'liga sem grupos: entram na tabela com zero');
+  assert.equal(catalog.teams.length, 1, 'não mexe no original');
+});

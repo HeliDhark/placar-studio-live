@@ -656,10 +656,54 @@
     };
   }
 
+  // Jogos da rodada do SofaScore: cadastra os times que faltam (sem duplicar, com ID, sigla, cores e escudo pelo
+  // proxy de imagens) como participantes da competição; numa liga sem grupos, entram na tabela com zero.
+  function teamsFromRoundFeed(catalog, competitionId, unknownTeams = []) {
+    const next = JSON.parse(JSON.stringify(catalog || {}));
+    next.teams = Array.isArray(next.teams) ? next.teams : [];
+    const hex = value => (/^#[0-9a-f]{6}$/i.test(value || '') ? value.toLowerCase() : '');
+    const usedIds = new Set(next.teams.map(team => team.id));
+    const ids = [];
+    (unknownTeams || []).forEach((item, index) => {
+      if (!item || !item.name) return;
+      const externalId = String(item.externalId || '');
+      let team = findTeamMatch(next, { sofascoreId: externalId, name: item.name });
+      if (!team) {
+        const colors = item.colors || {};
+        let id = `team_sofa_${externalId || Date.now().toString(36) + index}`;
+        while (usedIds.has(id)) id += '_';
+        usedIds.add(id);
+        team = {
+          id, type: 'club', name: item.name, abbr: String(item.abbr || item.name.slice(0, 3)).toUpperCase().slice(0, 8),
+          crest: externalId ? `/api/image-proxy?url=${encodeURIComponent(`https://img.sofascore.com/api/v1/team/${externalId}/image`)}` : '',
+          primary: hex(colors.primary) || '#e33b2f', secondary: hex(colors.secondary) || '#111111', textColor: hex(colors.text) || '#ffffff',
+          category: 'principal', playerIds: [], externalIds: { flashscore: '', sofascore: externalId, scores365: '' }
+        };
+        next.teams.push(team);
+      }
+      if (!team.externalIds) team.externalIds = { flashscore: '', sofascore: '', scores365: '' };
+      if (!team.externalIds.sofascore && externalId) team.externalIds.sofascore = externalId;
+      ids.push(team.id);
+    });
+    const competition = (next.competitions || []).find(item => item.id === competitionId);
+    if (competition) {
+      const participants = new Set(competition.participantIds || []);
+      ids.forEach(id => participants.add(id));
+      competition.participantIds = [...participants];
+      const groups = (competition.format && competition.format.groups) || [];
+      if (!groups.length) {
+        if (!competition.standings) competition.standings = {};
+        const rows = competition.standings.main || (competition.standings.main = []);
+        ids.forEach(id => { if (!rows.some(row => row.teamId === id)) rows.push({ teamId: id, w: 0, d: 0, l: 0, gf: 0, ga: 0 }); });
+      }
+    }
+    return next;
+  }
+
   window.PlacarCatalogApply = {
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
     countriesInScope, eligibleTeamsForScope,
     playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName,
-    findTeamMatch, saveTeamFromGame, integrateCompetitionImport
+    findTeamMatch, saveTeamFromGame, integrateCompetitionImport, teamsFromRoundFeed
   };
 })();

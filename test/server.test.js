@@ -3430,3 +3430,11 @@ test('substituições retroativas e correção de minutos: suprime animações n
 
 
 
+
+test('alimentadores: cartão Tabelas com a chave e o cadastro dos jogos da rodada do SofaScore (v1.0.46)', async () => {
+  const html = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister']) assert.match(html, new RegExp('id="' + id + '"'), id);
+  assert.ok(html.includes('js/round-feed.js?v=1.0.46'));
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.ok(!html.includes('?v=1.0.45') && !overlay.includes('?v=1.0.45'));
+});
