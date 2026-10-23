@@ -377,7 +377,7 @@
     const original = (catalogData.competitions || []).find(item => item.id === id);
     if (!original) return control.toast('Escolha uma competição com tabela.', true);
     const live = (state().visual.liveRounds || {})[id] || {};
-    const round = window.PlacarStandings.liveRound(original, live.games || [], game(), live.closedGameId || '');
+    const round = window.PlacarStandings.liveRound(original, live.games || [], game(), live.closedGameId || '', live.feed || null, live.closedEventIds || []);
     const finished = round.games.filter(item => item.status === 'finished');
     if (!finished.length) return control.toast('Nenhum jogo encerrado para fechar.', true);
     if (!window.confirm(`Fechar a rodada? ${finished.length} jogo(s) encerrado(s) entram na tabela oficial de ${original.name}.`)) return;
@@ -388,7 +388,9 @@
     const remaining = competition.round.games.filter(item => !item.fromBroadcast);
     competition.round = { games: [] };
     const nextCatalog = { ...catalogData, competitions: catalogData.competitions.map(item => item.id === id ? competition : item) };
-    control.queuePatch({ catalog: nextCatalog, visual: { liveRounds: { [id]: { games: remaining, closedGameId: broadcastClosed ? game().id : (live.closedGameId || '') } } } });
+    // Jogos do SofaScore encerrados ficam marcados como fechados (não contam de novo nas próximas leituras).
+    const closedEventIds = [...(live.closedEventIds || []), ...finished.filter(item => item.fromFeed).map(item => String(item.eventId))].slice(-60);
+    control.queuePatch({ catalog: nextCatalog, visual: { liveRounds: { [id]: { games: remaining.filter(item => !item.fromFeed), closedGameId: broadcastClosed ? game().id : (live.closedGameId || ''), closedEventIds } } } });
     control.toast(`Rodada fechada: ${finished.length} jogo(s) na tabela oficial.`);
   }
 

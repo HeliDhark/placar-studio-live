@@ -54,3 +54,64 @@ test('rodada com grupos: cada jogo vai para o grupo dos seus times', () => {
   const classico = plain(buildRoundFeed(catalog, competition, feed(), '')).games.find(game => game.homeAbbr === 'BAR');
   assert.equal(classico.groupId, 'g2');
 });
+
+// Servidor: guarda os jogos na competição certa, grava IDs aprendidos e respeita a chave desligada.
+const { applyRoundFeed, normalizeLiveRounds } = require('../server');
+
+function serverState() {
+  return {
+    catalog: { teams: [
+      { id: 'bar', name: 'Barcelona', externalIds: { sofascore: idOf('FC Barcelona') } },
+      { id: 'rma', name: 'Real Madrid', externalIds: { flashscore: '', sofascore: '', scores365: '' } }
+    ], competitions: [{ id: 'laliga', name: 'LaLiga', externalIds: { flashscore: '', sofascore: '', scores365: '' }, format: { groups: [] }, standings: { main: [{ teamId: 'bar' }, { teamId: 'rma' }] } }] },
+    visual: { liveRounds: {} }
+  };
+}
+const gameLinked = (competitionId = 'laliga') => ({ id: 'g1', match: { catalogCompetitionId: competitionId } });
+const payload = () => ({ eventId: '16421077', roundFeed: feed() });
+
+test('servidor: competição ligada ao jogo recebe a rodada e grava o ID do torneio e os IDs aprendidos', () => {
+  const target = serverState();
+  assert.equal(applyRoundFeed(gameLinked(), payload(), target), true);
+  const round = target.visual.liveRounds.laliga;
+  assert.equal(round.feed.games.length, 9);
+  assert.deepEqual([round.feed.enabled, round.feed.round, round.feed.tournamentId], [true, 10, '8']);
+  assert.equal(target.catalog.competitions[0].externalIds.sofascore, '8');
+  assert.equal(target.catalog.teams[1].externalIds.sofascore, idOf('Real Madrid'));
+  // Próxima vez: reconhecida pelo ID do torneio, mesmo sem estar ligada ao jogo.
+  assert.equal(applyRoundFeed(gameLinked(''), payload(), target), true);
+});
+
+test('servidor: sem competição não aplica; chave desligada preserva a lista; normalização corta o inválido', () => {
+  const target = serverState();
+  assert.equal(applyRoundFeed(gameLinked(''), payload(), target), false, 'nenhuma competição com o ID nem ligada ao jogo');
+  applyRoundFeed(gameLinked(), payload(), target);
+  target.visual.liveRounds.laliga.feed.enabled = false;
+  target.visual.liveRounds.laliga.feed.games = [];
+  assert.equal(applyRoundFeed(gameLinked(), payload(), target), false);
+  assert.equal(target.visual.liveRounds.laliga.feed.games.length, 0, 'desligado: não substitui');
+  const normalized = plain(normalizeLiveRounds({ laliga: { games: [], closedGameId: '', closedEventIds: ['1', '1', '2'],
+    feed: { enabled: true, round: 10, games: [{ id: 'sofa_1', eventId: '1', homeId: 'bar', awayId: 'rma', homeScore: 150, status: 'xx', homeName: 'B' }] } } }));
+  assert.deepEqual(normalized.laliga.closedEventIds, ['1', '2']);
+  assert.deepEqual([normalized.laliga.feed.games[0].homeScore, normalized.laliga.feed.games[0].status], [99, 'pending']);
+});
+
+// Classificação ao vivo: prioridade dos pares e jogos já fechados.
+const vm = require('node:vm');
+const standingsWindow = {};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'public/js/standings.js'), 'utf8'), { window: standingsWindow, Math, Number, String, Object, Array, Map, Set, JSON });
+const S = standingsWindow.PlacarStandings;
+
+test('liveRound: transmissão > alimentador > digitado; desconhecidos, desligado e já fechados ficam fora', () => {
+  const competition = { id: 'laliga', format: { groups: [] }, standings: { main: [] } };
+  const feedState = { enabled: true, games: [
+    { id: 'sofa_1', eventId: '1', groupId: 'main', homeId: 'bar', awayId: 'rma', homeScore: 2, awayScore: 1, status: 'live', unknown: false },
+    { id: 'sofa_2', eventId: '2', groupId: 'main', homeId: 'sev', awayId: '', homeScore: 0, awayScore: 0, status: 'live', unknown: true },
+    { id: 'sofa_3', eventId: '3', groupId: 'main', homeId: 'val', awayId: 'vil', homeScore: 1, awayScore: 0, status: 'finished', unknown: false }
+  ] };
+  const typed = [{ id: 'j1', groupId: 'main', homeId: 'rma', awayId: 'bar', homeScore: 0, awayScore: 0, status: 'live' }, { id: 'j2', groupId: 'main', homeId: 'ath', awayId: 'get', homeScore: 1, awayScore: 1, status: 'live' }];
+  const ids = round => plain(round.games).map(game => game.id).sort();
+  assert.deepEqual(ids(S.liveRound(competition, typed, null, '', feedState, [])), ['j2', 'sofa_1', 'sofa_3'], 'mesmo par: alimentador no lugar do digitado');
+  assert.deepEqual(ids(S.liveRound(competition, typed, null, '', feedState, ['3'])), ['j2', 'sofa_1'], 'jogo já fechado não conta de novo');
+  assert.deepEqual(ids(S.liveRound(competition, typed, null, '', { ...feedState, enabled: false }, [])), ['j1', 'j2'], 'desligado: só os digitados');
+});

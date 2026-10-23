@@ -135,12 +135,22 @@
 
   // Rodada ao vivo: jogos digitados + o da transmissão (o mesmo par digitado à mão é trocado pelo da transmissão).
   // closedGameId: o jogo da transmissão já entrou na tabela oficial ("Fechar rodada") e não conta de novo.
-  function liveRound(competition, games, game, closedGameId = '') {
+  // Jogos do alimentador (SofaScore): só os com os dois times no Banco, com a chave ligada e ainda não fechados.
+  // Mesmo par: transmissão > alimentador > digitado.
+  function liveRound(competition, games, game, closedGameId = '', feed = null, closedEventIds = []) {
     const closed = closedGameId && game && game.id === closedGameId;
     const broadcast = closed ? null : broadcastGame(competition, game);
     const pair = item => [item.homeId, item.awayId].sort().join('|');
-    const typed = (games || []).filter(item => !broadcast || pair(item) !== pair(broadcast));
-    return { games: broadcast ? [...typed, broadcast] : typed };
+    const closedEvents = new Set((closedEventIds || []).map(String));
+    const fed = feed && feed.enabled !== false && Array.isArray(feed.games)
+      ? feed.games.filter(item => item && !item.unknown && item.homeId && item.awayId && !closedEvents.has(String(item.eventId)))
+        .map(item => ({ id: item.id, eventId: item.eventId, groupId: item.groupId || 'main', homeId: item.homeId, awayId: item.awayId, homeScore: number(item.homeScore), awayScore: number(item.awayScore), status: item.status, fromFeed: true }))
+      : [];
+    const taken = new Set(broadcast ? [pair(broadcast)] : []);
+    const feedGames = fed.filter(item => !taken.has(pair(item)));
+    feedGames.forEach(item => taken.add(pair(item)));
+    const typed = (games || []).filter(item => !taken.has(pair(item)));
+    return { games: [...typed, ...feedGames, ...(broadcast ? [broadcast] : [])] };
   }
 
   // Posições dos times do jogo mudaram (a primeira leitura não conta).
@@ -159,7 +169,7 @@
     const groups = ((competition.format || {}).groups) || [];
     const group = groups.find(item => item.id === request.groupId) || groups[0] || null;
     const live = (liveRounds || {})[competition.id] || {};
-    const round = request.live ? liveRound(competition, live.games || [], game, live.closedGameId || '') : null;
+    const round = request.live ? liveRound(competition, live.games || [], game, live.closedGameId || '', live.feed || null, live.closedEventIds || []) : null;
     const rows = standingsTable(competition, catalog, group ? group.id : 'main', round);
     if (!rows.length) return null;
     const size = request.kind === 'full' ? 20 : 10;

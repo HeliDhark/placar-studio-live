@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const dgram = require('dgram');
 const { exec, spawn } = require('child_process');
 const { RemotePanelTunnel } = require('./remote-panel-tunnel');
+const RoundFeed = require('./public/js/round-feed');
 
 const root = __dirname;
 const publicRoot = path.join(root, 'public');
@@ -311,6 +312,80 @@ function normalizeRound(source) {
       status: ['pending', 'live', 'finished'].includes(game.status) ? game.status : 'pending', fromBroadcast: game.fromBroadcast === true
     })).filter(game => game.homeId && game.awayId && game.homeId !== game.awayId)
   };
+}
+
+// Jogos da rodada vindos do SofaScore (lista do alimentador), com limites.
+function normalizeRoundFeed(source) {
+  if (!safeObject(source)) return undefined;
+  const score = value => Math.max(0, Math.min(99, Math.floor(Number(value) || 0)));
+  const color = value => (safeObject(value) ? { primary: cleanText(value.primary, 20), secondary: cleanText(value.secondary, 20), text: cleanText(value.text, 20) } : null);
+  return {
+    enabled: source.enabled !== false,
+    source: 'sofascore',
+    tournamentId: cleanText(source.tournamentId, 20),
+    seasonId: cleanText(source.seasonId, 20),
+    round: Math.max(0, Math.floor(Number(source.round) || 0)),
+    updatedAt: Math.max(0, Math.floor(Number(source.updatedAt) || 0)),
+    games: (Array.isArray(source.games) ? source.games : []).filter(safeObject).slice(0, 40).map(game => ({
+      id: cleanId(game.id), eventId: cleanText(game.eventId, 20), groupId: cleanId(game.groupId) || 'main',
+      homeId: cleanId(game.homeId), awayId: cleanId(game.awayId),
+      homeName: cleanText(game.homeName, 80), awayName: cleanText(game.awayName, 80),
+      homeAbbr: cleanText(game.homeAbbr, 8), awayAbbr: cleanText(game.awayAbbr, 8),
+      homeScore: score(game.homeScore), awayScore: score(game.awayScore),
+      status: ['pending', 'live', 'finished'].includes(game.status) ? game.status : 'pending',
+      minute: Number.isFinite(Number(game.minute)) && game.minute !== null && game.minute !== '' ? Math.max(0, Math.floor(Number(game.minute))) : null,
+      unknown: game.unknown === true || !cleanId(game.homeId) || !cleanId(game.awayId)
+    })).filter(game => game.id && game.eventId),
+    unknownTeams: (Array.isArray(source.unknownTeams) ? source.unknownTeams : []).filter(safeObject).slice(0, 40).map(team => ({
+      externalId: cleanText(team.externalId, 20), name: cleanText(team.name, 80), abbr: cleanText(team.abbr, 8), colors: color(team.colors)
+    })).filter(team => team.name)
+  };
+}
+
+function normalizeLiveRounds(source) {
+  const rounds = safeObject(source) ? source : {};
+  return Object.fromEntries(Object.entries(rounds).filter(([id, round]) => cleanId(id) && safeObject(round)).slice(0, 30)
+    .map(([id, round]) => {
+      const feed = normalizeRoundFeed(round.feed);
+      return [cleanId(id), {
+        games: normalizeRound(round).games.map(({ fromBroadcast, ...game }) => game),
+        closedGameId: cleanId(round.closedGameId),
+        closedEventIds: [...new Set((Array.isArray(round.closedEventIds) ? round.closedEventIds : []).map(item => cleanText(item, 20)).filter(Boolean))].slice(-60),
+        ...(feed ? { feed } : {})
+      }];
+    }));
+}
+
+// Jogos da rodada do SofaScore: vão para a competição do Banco com o ID do torneio (ou a ligada ao jogo, que passa a
+// guardar o ID); times reconhecidos pelo nome ganham o ID do SofaScore. Chave desligada: não substitui a lista.
+function applyRoundFeed(game, payload, target = state) {
+  const feed = payload && payload.roundFeed;
+  if (!game || !safeObject(feed) || !Array.isArray(feed.games) || !target || !safeObject(target.catalog)) return false;
+  const competitions = Array.isArray(target.catalog.competitions) ? target.catalog.competitions : [];
+  const tournamentId = cleanText(feed.tournamentId, 20);
+  const linkedId = game.match && game.match.catalogCompetitionId;
+  const competition = competitions.find(item => tournamentId && item.externalIds && String(item.externalIds.sofascore || '') === tournamentId)
+    || competitions.find(item => linkedId && item.id === linkedId);
+  if (!competition) return false;
+  if (!safeObject(competition.externalIds)) competition.externalIds = { flashscore: '', sofascore: '', scores365: '' };
+  if (!competition.externalIds.sofascore && tournamentId) competition.externalIds.sofascore = tournamentId;
+  if (!safeObject(target.visual)) target.visual = {};
+  if (!safeObject(target.visual.liveRounds)) target.visual.liveRounds = {};
+  const current = target.visual.liveRounds[competition.id] || { games: [], closedGameId: '', closedEventIds: [] };
+  if (current.feed && current.feed.enabled === false) return false;
+  const built = RoundFeed.buildRoundFeed(target.catalog, competition, feed, payload.eventId);
+  const teams = Array.isArray(target.catalog.teams) ? target.catalog.teams : [];
+  built.learnedIds.forEach(({ teamId, sofascore }) => {
+    const team = teams.find(item => item.id === teamId);
+    if (!team) return;
+    if (!safeObject(team.externalIds)) team.externalIds = { flashscore: '', sofascore: '', scores365: '' };
+    if (!team.externalIds.sofascore) team.externalIds.sofascore = sofascore;
+  });
+  target.visual.liveRounds[competition.id] = {
+    ...current,
+    feed: { enabled: true, source: 'sofascore', tournamentId, seasonId: cleanText(feed.seasonId, 20), round: Number(feed.round) || 0, updatedAt: Date.now(), games: built.games, unknownTeams: built.unknownTeams }
+  };
+  return true;
 }
 
 function normalizeCatalog(source) {
@@ -919,8 +994,7 @@ function migrateState(value) {
   };
   // Classificação ao vivo: jogos da rodada por competição (estado ao vivo, fora do Banco) e aviso automático.
   const rounds = safeObject(value.visual.liveRounds) ? value.visual.liveRounds : {};
-  value.visual.liveRounds = Object.fromEntries(Object.entries(rounds).filter(([id, round]) => cleanId(id) && safeObject(round)).slice(0, 30)
-    .map(([id, round]) => [cleanId(id), { games: normalizeRound(round).games.map(({ fromBroadcast, ...game }) => game), closedGameId: cleanId(round.closedGameId) }]));
+  value.visual.liveRounds = normalizeLiveRounds(rounds);
   const auto = safeObject(value.visual.tableAuto) ? value.visual.tableAuto : {};
   value.visual.tableAuto = {
     enabled: Boolean(auto.enabled), competitionId: cleanId(auto.competitionId), groupId: cleanId(auto.groupId),
@@ -3262,6 +3336,9 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
   if (payload.lineups) applyAutomaticLineups(game, payload.lineups, payload);
   if (payload.stats) applyAutomaticStats(game, payload.stats, isFirstReading, config, payload);
 
+  // Outros jogos da rodada (classificação ao vivo)
+  if (payload.roundFeed) applyRoundFeed(game, payload);
+
   return { accepted: true, applied: true, gameId: game.id };
 }
 
@@ -3788,7 +3865,7 @@ module.exports = {
   normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge, flashscoreIdentity,
   sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl,
   normalizeFlashscoreTeamUrl, sanitizeTeamImport, normalizeFlashscoreCompetitionUrl, sanitizeCompetitionImport,
-  runCompetitionImporter, sameFlashscoreMatch, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups,
+  runCompetitionImporter, sameFlashscoreMatch, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, applyRoundFeed, normalizeLiveRounds,
   namesCompatible, findBestPlayerMatch, applyAutomaticCards, applyAutomaticStats, restoreGameStats, applyTeamIdentities,
   applyFlashscore, applySofaScore, resetSofaScoreMatch, buildPenaltyRounds, applyPenaltyShootout
 };

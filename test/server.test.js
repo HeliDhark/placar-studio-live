@@ -725,7 +725,7 @@ test('classificação ao vivo: rodada, pedido ao vivo e aviso automático normal
     tableShow: { id: 8, action: 'show', live: 1 },
     tableAuto: { enabled: 1, competitionId: 'liga', groupId: '', seconds: 500 }
   } }) });
-  assert.deepEqual(saved.visual.liveRounds, { liga: { games: [{ id: 'j1', groupId: 'main', homeId: 'a', awayId: 'b', homeScore: 99, awayScore: 0, status: 'pending' }], closedGameId: '' } });
+  assert.deepEqual(saved.visual.liveRounds, { liga: { games: [{ id: 'j1', groupId: 'main', homeId: 'a', awayId: 'b', homeScore: 99, awayScore: 0, status: 'pending' }], closedGameId: '', closedEventIds: [] } });
   assert.equal(saved.visual.tableShow.live, true);
   assert.deepEqual(saved.visual.tableAuto, { enabled: true, competitionId: 'liga', groupId: '', seconds: 60 });
 });
