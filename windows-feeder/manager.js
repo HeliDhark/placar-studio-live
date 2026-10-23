@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const net = require('net');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const WebSocket = require('ws');
 
 const root = path.resolve(__dirname, '..');
@@ -134,11 +134,39 @@ function desktopUserAgent(executable) {
   return /chrome\.exe$/i.test(executable) ? base : `${base} Edg/${version}`;
 }
 
+// Edge órfão: um gerente anterior morreu (ex.: servidor reiniciado) sem fechar o navegador invisível. Ele continua
+// segurando a pasta de perfil, e o Edge novo com a mesma pasta não abre a porta de depuração ("fetch failed").
+// Só o processo principal que usa a pasta do alimentador conta; o Edge comum do usuário fica de fora.
+function orphanEdgePids(processes, profile = profilePath) {
+  const folder = String(profile || '').toLowerCase();
+  return (Array.isArray(processes) ? processes : [])
+    .filter(item => {
+      const command = String((item && item.CommandLine) || '').toLowerCase();
+      return command.includes(folder) && command.includes('--remote-debugging-port') && !command.includes('--type=');
+    })
+    .map(item => Number(item.ProcessId))
+    .filter(Number.isFinite);
+}
+
+function closeOrphanEdges() {
+  if (process.platform !== 'win32') return;
+  try {
+    const query = spawnSync('powershell.exe', ['-NoProfile', '-Command',
+      "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress"],
+    { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+    const parsed = JSON.parse(query.stdout || '[]');
+    for (const pid of orphanEdgePids(Array.isArray(parsed) ? parsed : [parsed])) {
+      spawnSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 15000 });
+    }
+  } catch {}
+}
+
 async function ensureEdge() {
   if (edgeProcess && edgeProcess.exitCode === null) return;
   const executable = findEdgeExecutable();
   if (!executable) throw new Error('Microsoft Edge não encontrado neste Windows.');
   fs.mkdirSync(profilePath, { recursive: true });
+  closeOrphanEdges();
   debugPort = await freePort();
   edgeProcess = spawn(executable, [
     '--headless=new', `--user-agent=${desktopUserAgent(executable)}`,
@@ -198,8 +226,10 @@ async function createTab(assignment) {
 
 async function closeTab(tab) {
   if (!tab) return;
-  tab.client.close();
+  // Aba que falhou ao abrir fica registrada sem conexão: só sai da lista (para ser aberta de novo).
+  if (tab.client) tab.client.close();
   tabs.delete(tab.key || tab.gameId);
+  if (!tab.targetId) return;
   try { await jsonRequest(`http://127.0.0.1:${debugPort}/json/close/${tab.targetId}`); } catch {}
 }
 
@@ -344,6 +374,6 @@ if (require.main === module) {
 
 module.exports = {
   CdpClient, edgeCandidates, findEdgeExecutable, freePort, jsonRequest, wait,
-  isSofaScore, assignmentKey, browserVersion, desktopUserAgent, recoverSofaScoreChallenge,
+  isSofaScore, assignmentKey, browserVersion, desktopUserAgent, recoverSofaScoreChallenge, closeTab, orphanEdgePids,
   READ_INTERVAL_MS, SYNC_INTERVAL_MS, REPORT_INTERVAL_MS
 };

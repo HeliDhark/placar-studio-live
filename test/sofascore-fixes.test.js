@@ -125,3 +125,25 @@ test('escalação provável é buscada de novo até a oficial ser confirmada', a
   await flush();
   assert.equal(lineupCalls, 3, 'oficial confirmada: não busca mais');
 });
+
+test('escalação chega depois de uma substituição: preenche o time e reaplica a troca (Aleñá → Hugo Novoa)', () => {
+  const item = game('SECOND_HALF', 60);
+  item.lineups.home.source = 'sofascore';
+  item.lineups.home.subLog = [{ pairs: [{ slot: -1, benchIndex: -1,
+    out: { catalogPlayerId: '', externalId: '794937', number: '10', name: 'Carles Aleñá', position: '', photo: '', captain: false, yellowCards: 0 },
+    in: { catalogPlayerId: '', externalId: '1001967', number: '12', name: 'Hugo Novoa', position: '', photo: '', captain: false, yellowCards: 0 } }] }];
+  const names = ['Antonio Sivera', 'Ángel Pérez', 'Nahuel Tenaglia', 'Ville Koski', 'Nicolás Valentini', 'Abderrahman Rebbach', 'Pablo Ibáñez', 'Antonio Blanco', 'Carles Aleñá', 'Lucas Boyé', 'Mariano Díaz'];
+  const numbers = ['1', '7', '14', '16', '2', '21', '19', '8', '10', '15', '9'];
+  const positions = ['GK', 'DF', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW'];
+  const starters = names.map((name, i) => ({ number: numbers[i], name, position: positions[i], captain: false, yellowCards: 0, externalId: i === 8 ? '794937' : `h${i}` }));
+  const bench = [{ number: '12', name: 'Hugo Novoa', position: 'BENCH', externalId: '1001967' }, { number: '13', name: 'Goleiro Reserva', position: 'BENCH', externalId: 'b2' }];
+  const payload = { ...read(event({ code: 7, description: '2nd half', type: 'inprogress' })), targetGameId: item.id,
+    lineups: { source: 'sofascore', home: { source: 'sofascore', formation: '5-3-2', coach: 'Quique Sánchez Flores', starters, bench }, away: null } };
+  applySofaScore(payload, item);
+  const lineup = item.lineups.home;
+  assert.equal(lineup.starters.filter(player => player.name).length, 11, 'o time do mandante é preenchido');
+  assert.equal(lineup.starters[8].name, 'Hugo Novoa', 'quem entrou ocupa o lugar de quem saiu');
+  assert.ok(!lineup.starters.some(player => player.name === 'Carles Aleñá'));
+  assert.ok(!lineup.bench.some(player => player.name === 'Hugo Novoa'), 'quem entrou sai do banco');
+  assert.equal(lineup.subLog[0].pairs[0].slot, 8, 'a troca fica registrada como aplicada');
+});

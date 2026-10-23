@@ -2191,6 +2191,27 @@ function matchCatalogCoach(coachName, coachExternalId, catalogTeam = null, catal
   return null;
 }
 
+// Substituições registradas antes de a escalação chegar (sem lugar no time, slot -1): depois que o time é preenchido,
+// quem entrou ocupa o lugar de quem saiu e deixa o banco.
+function replayPendingSubstitutions(target, pairs) {
+  for (const pair of pairs) {
+    const out = pair.out || {};
+    const incoming = pair.in || {};
+    const starters = target.starters.filter(player => player && player.name);
+    const matchedOut = findBestPlayerMatch(out.name, out.externalId, out.catalogPlayerId, starters, { number: out.number });
+    const slot = matchedOut ? target.starters.indexOf(matchedOut) : -1;
+    if (slot < 0) continue;
+    const bench = Array.isArray(target.bench) ? target.bench : [];
+    const matchedIn = findBestPlayerMatch(incoming.name, incoming.externalId, incoming.catalogPlayerId, bench.filter(player => player && player.name), { number: incoming.number });
+    const benchIndex = matchedIn ? bench.indexOf(matchedIn) : -1;
+    const outPlayer = target.starters[slot];
+    target.starters[slot] = normalizeLineupPlayer({ ...(matchedIn || incoming), position: outPlayer.position }, outPlayer);
+    if (benchIndex >= 0) target.bench = bench.filter((_, index) => index !== benchIndex);
+    pair.slot = slot;
+    pair.benchIndex = benchIndex;
+  }
+}
+
 function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = null) {
   if (!safeObject(target) || !safeObject(source)) return false;
   let changed = false;
@@ -2213,7 +2234,11 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
     }
     changed = true;
   }
-  const hasActiveSubs = Array.isArray(target.subLog) && target.subLog.length > 0;
+  // Só uma substituição que já trocou alguém no time (slot >= 0) protege a escalação de ser sobrescrita.
+  const subPairs = Array.isArray(target.subLog) ? target.subLog.flatMap(entry => (entry && Array.isArray(entry.pairs) ? entry.pairs : [])) : [];
+  const hasActiveSubs = subPairs.some(pair => Number(pair.slot) >= 0);
+  const pendingSubs = subPairs.filter(pair => !(Number(pair.slot) >= 0));
+  let filledStarters = false;
   const defaults = defaultLineupStarters();
   const rawStarters = Array.isArray(source.starters) ? source.starters.slice(0, 11) : [];
   const starters = rawStarters
@@ -2228,6 +2253,7 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
       }
       return normalizeLineupPlayer({}, fallback);
     });
+    filledStarters = true;
     changed = true;
   }
   const rawBench = Array.isArray(source.bench) ? source.bench.slice(0, 24) : [];
@@ -2242,6 +2268,7 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
     });
     changed = true;
   }
+  if (filledStarters && pendingSubs.length) replayPendingSubstitutions(target, pendingSubs);
   return changed;
 }
 
