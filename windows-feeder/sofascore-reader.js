@@ -32,6 +32,10 @@
 
   function normalizePeriod(description, statusCode) {
     const raw = clean(description).toLowerCase();
+    // Códigos do SofaScore: 32 = aguardando prorrogação (pausa depois dos 90), 33 = intervalo da prorrogação.
+    if (statusCode === 33 || /extra.?time.?half.?time|intervalo da prorroga/.test(raw)) return 'Intervalo da prorrogação';
+    if (statusCode === 32 || raw.includes('awaiting extra time') || raw.includes('aguardando prorroga')) return 'Intervalo';
+    if (statusCode === 50 && !raw) return 'Pênaltis';
     if (!raw) {
       if (statusCode === 6) return '1º tempo';
       if (statusCode === 7) return '2º tempo';
@@ -58,7 +62,8 @@
     const description = clean(event && event.status && event.status.description);
     const normalizedPeriod = normalizePeriod(description, event && event.status && event.status.code);
 
-    if (normalizedPeriod === 'Intervalo') return { clock: '45:00', precision: 'seconds' };
+    if (normalizedPeriod === 'Intervalo da prorrogação') return { clock: '105:00', precision: 'seconds' };
+    if (normalizedPeriod === 'Intervalo') return { clock: event && event.status && event.status.code === 32 ? '90:00' : '45:00', precision: 'seconds' };
     if (normalizedPeriod === 'Encerrado') return { clock: '90:00', precision: 'seconds' };
     if (normalizedPeriod === 'Não iniciado') return { clock: '00:00', precision: 'seconds' };
 
@@ -159,6 +164,8 @@
           number: clean(player.jerseyNumber),
           jerseyNumber: clean(player.jerseyNumber),
           cardType,
+          // Cartão para técnico/comissão vem sem "player": não conta como expulsão no placar.
+          hasPlayer: Boolean(inc.player),
           reason: clean(inc.reason)
         };
       });
@@ -279,7 +286,7 @@
 
     const hasPenaltiesScore = (penaltyScoreHome !== null && penaltyScoreHome >= 0) || (penaltyScoreAway !== null && penaltyScoreAway >= 0);
     const hasShootoutIncidents = shootoutIncidents.length > 0;
-    const isPenaltiesStatus = statusDesc.includes('penal') || statusCode === 33 || statusCode === 34 || statusCode === 120;
+    const isPenaltiesStatus = statusDesc.includes('penal') || statusCode === 34 || statusCode === 50 || statusCode === 120;
 
     const penaltyShootoutDetected = hasPenaltiesScore || hasShootoutIncidents || isPenaltiesStatus;
     if (!penaltyShootoutDetected) {
@@ -679,8 +686,9 @@
     const aggregate = extractAggregate(event, doc);
     const shootout = extractPenaltyShootout(nextData, event, incidents, doc);
 
-    const redCardsHome = cards.filter(c => c.isHome && (c.cardType === 'red' || c.cardType === 'secondYellow' || c.cardType === 'yellowRed')).length;
-    const redCardsAway = cards.filter(c => !c.isHome && (c.cardType === 'red' || c.cardType === 'secondYellow' || c.cardType === 'yellowRed')).length;
+    const sentOff = c => c.hasPlayer !== false && (c.cardType === 'red' || c.cardType === 'secondYellow' || c.cardType === 'yellowRed');
+    const redCardsHome = cards.filter(c => c.isHome && sentOff(c)).length;
+    const redCardsAway = cards.filter(c => !c.isHome && sentOff(c)).length;
 
     let currentUrl = (win && win.location && win.location.href) || '';
     if (event.id && currentUrl && !currentUrl.includes('#id:')) {
@@ -767,7 +775,8 @@
       return liveDataCache;
     }
     try {
-      const shouldFetchLineups = !liveDataCache.lineups;
+      const shouldFetchLineups = !liveDataCache.lineups
+        || (liveDataCache.lineups.confirmed !== true && now - liveDataCache.lastLineupsAt > 60000);
       const shouldFetchStats = !liveDataCache.stats || now - liveDataCache.lastStatsAt > 10000;
 
       const fetchEndpoint = async path => {

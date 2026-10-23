@@ -20,33 +20,36 @@ function loadEnvironment() {
   };
 }
 
-test('displayClockSeconds respeita modo period e continuous no término e intervalos', () => {
+test('displayClockSeconds respeita modo period e continuous no término (tempo real) e intervalos', () => {
   const { common } = loadEnvironment();
 
-  // Modo período (0-45 min por tempo)
+  // Modo período (0-45 min por tempo): fim aos 96:30 mostra o tempo real do 2º tempo (51:30)
   const clockPeriodMode = { seconds: 5790, running: false, startedAt: null, mode: 'manual', displayMode: 'period' };
-  assert.equal(common.displayClockSeconds('FINISHED', clockPeriodMode), 45 * 60);
-  assert.equal(common.formatClock(common.displayClockSeconds('FINISHED', clockPeriodMode), clockPeriodMode), '45:00');
+  assert.equal(common.displayClockSeconds('FINISHED', clockPeriodMode), 5790 - 45 * 60);
+  assert.equal(common.formatClock(common.displayClockSeconds('FINISHED', clockPeriodMode), clockPeriodMode), '51:30');
+  // Mínimo de 45:00 no modo período
+  assert.equal(common.displayClockSeconds('FINISHED', { ...clockPeriodMode, seconds: 85 * 60 }), 45 * 60);
 
   // Modo período no intervalo
   const clockHalfTime = { seconds: 2850, running: false, startedAt: null, mode: 'manual', displayMode: 'period' };
   assert.equal(common.displayClockSeconds('HALF_TIME', clockHalfTime), 45 * 60);
   assert.equal(common.formatClock(common.displayClockSeconds('HALF_TIME', clockHalfTime), clockHalfTime), '45:00');
 
-  // Modo contínuo (0-90 min)
+  // Modo contínuo (0-90 min): tempo real, mínimo 90:00
   const clockContinuousMode = { seconds: 5790, running: false, startedAt: null, mode: 'manual', displayMode: 'continuous' };
-  assert.equal(common.displayClockSeconds('FINISHED', clockContinuousMode), 90 * 60);
-  assert.equal(common.formatClock(common.displayClockSeconds('FINISHED', clockContinuousMode), clockContinuousMode), '90:00');
+  assert.equal(common.displayClockSeconds('FINISHED', clockContinuousMode), 5790);
+  assert.equal(common.formatClock(common.displayClockSeconds('FINISHED', clockContinuousMode), clockContinuousMode), '96:30');
+  assert.equal(common.displayClockSeconds('FINISHED', { ...clockContinuousMode, seconds: 85 * 60 }), 90 * 60);
 
-  // Prorrogação no modo período (0-15 min no 2P / fim)
+  // Prorrogação no modo período (0-15 min no 2P): tempo real do 2º tempo da prorrogação
   const clockExtraPeriod = { seconds: 7300, running: false, startedAt: null, mode: 'manual', displayMode: 'period' };
-  assert.equal(common.displayClockSeconds('FINISHED', clockExtraPeriod), 15 * 60);
-  assert.equal(common.formatClock(common.displayClockSeconds('FINISHED', clockExtraPeriod), clockExtraPeriod), '15:00');
+  assert.equal(common.displayClockSeconds('FINISHED', clockExtraPeriod), 7300 - 105 * 60);
+  assert.equal(common.formatClock(common.displayClockSeconds('FINISHED', clockExtraPeriod), clockExtraPeriod), '16:40');
 
-  // Prorrogação no modo contínuo (120 min no fim)
+  // Prorrogação no modo contínuo: tempo real, mínimo 120:00
   const clockExtraContinuous = { seconds: 7300, running: false, startedAt: null, mode: 'manual', displayMode: 'continuous' };
-  assert.equal(common.displayClockSeconds('FINISHED', clockExtraContinuous), 120 * 60);
-  assert.equal(common.formatClock(common.displayClockSeconds('FINISHED', clockExtraContinuous), clockExtraContinuous), '120:00');
+  assert.equal(common.displayClockSeconds('FINISHED', clockExtraContinuous), 7300);
+  assert.equal(common.formatClock(common.displayClockSeconds('FINISHED', clockExtraContinuous), clockExtraContinuous), '121:40');
 });
 
 test('rótulo de período para FINISHED é FINAL em todas as definições', () => {
@@ -166,7 +169,7 @@ test('normalizePeriod mapeia todas as variações de término de jogo para FINIS
   assert.equal(normalizePeriod('Pré-jogo'), 'PRE_GAME');
 });
 
-test('applyFlashscore encerra jogo com status FIM, para relógio em 90:00 e zera acréscimos', () => {
+test('applyFlashscore encerra jogo com status FIM, para o relógio no tempo real (95:00, mínimo 90:00) e zera acréscimos', () => {
   const { applyFlashscore, newGame } = require('../server.js');
   const game = newGame('test_game_1', 'Teste');
   game.flashscore = {
@@ -203,11 +206,11 @@ test('applyFlashscore encerra jogo com status FIM, para relógio em 90:00 e zera
   assert.equal(game.match.period, 'FINISHED');
   assert.equal(game.match.clock.running, false);
   assert.equal(game.match.clock.startedAt, null);
-  assert.equal(game.match.clock.seconds, 90 * 60);
+  assert.equal(game.match.clock.seconds, 95 * 60, 'tempo real: 90:00 + 5 min de acréscimo');
   assert.equal(game.match.additionalTime, 0);
 });
 
-test('applySofaScore encerra jogo com status Ended/Encerrado, para relógio em 90:00 e zera acréscimos', () => {
+test('applySofaScore encerra jogo com status Ended/Encerrado, para o relógio no tempo real (93:20, mínimo 90:00) e zera acréscimos', () => {
   const { applySofaScore, newGame } = require('../server.js');
   const game = newGame('test_game_2', 'Teste Sofa');
   game.sofascore = {
@@ -244,7 +247,7 @@ test('applySofaScore encerra jogo com status Ended/Encerrado, para relógio em 9
   assert.equal(game.match.period, 'FINISHED');
   assert.equal(game.match.clock.running, false);
   assert.equal(game.match.clock.startedAt, null);
-  assert.equal(game.match.clock.seconds, 90 * 60);
+  assert.equal(game.match.clock.seconds, 90 * 60 + 200, 'tempo real: 90:00 + 3 min 20 s de acréscimo');
   assert.equal(game.match.additionalTime, 0);
 });
 

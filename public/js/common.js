@@ -95,14 +95,15 @@
       if (mode === 'period') return total >= 105 * 60 ? 15 * 60 : (total >= 90 * 60 ? total - 90 * 60 : total);
       return total >= 105 * 60 ? 105 * 60 : total;
     }
+    // Fim de jogo: tempo real (com acréscimo), com o fim do tempo regulamentar como mínimo.
     if (period === 'FINISHED') {
       if (mode === 'period') {
-        if (total >= 105 * 60) return 15 * 60;
-        if (total >= 45 * 60) return 45 * 60;
+        if (total >= 105 * 60) return Math.max(total - 105 * 60, 15 * 60);
+        if (total >= 45 * 60) return Math.max(total - 45 * 60, 45 * 60);
         return total;
       }
-      if (total >= 105 * 60) return 120 * 60;
-      if (total >= 45 * 60) return 90 * 60;
+      if (total >= 105 * 60) return Math.max(total, 120 * 60);
+      if (total >= 45 * 60) return Math.max(total, 90 * 60);
       return total;
     }
     return total;

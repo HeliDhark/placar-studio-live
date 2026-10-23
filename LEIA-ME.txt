@@ -253,6 +253,9 @@ cores dos times.
   relógio contínuo) e entra a caixa do acréscimo: "+N" com os minutos lançados
   (ou só "+" antes do anúncio) e o tempo corrido do acréscimo. Trocar de
   período zera o acréscimo.
+- Fim de jogo: o relógio para no tempo real do jogo, com o acréscimo (ex.:
+  96:30 no relógio contínuo, ou 51:30 no formato de 45 minutos), nunca abaixo
+  de 90:00 (120:00 depois da prorrogação).
 - Pênaltis: em Entrar nos pênaltis, o placar vira o quadro de pênaltis
   (verde = gol, X = erro, anel vazio = falta bater). Nas alternadas (rodada 2
   em diante), cada time mostra só a cobrança da vez.

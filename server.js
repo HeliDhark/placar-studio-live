@@ -3017,8 +3017,9 @@ function applyFlashscore(payload, requestedGameId = '', source = feederSource('b
       } else if (match.period === 'EXTRA_INTERVAL') {
         finalSeconds = Math.max(finalSeconds, 105 * 60);
       } else if (match.period === 'FINISHED') {
+        // Tempo real do jogo, com 90:00 (ou 120:00 depois da prorrogação) como mínimo.
         const extraTime = finalSeconds >= 105 * 60;
-        finalSeconds = extraTime ? 120 * 60 : 90 * 60;
+        finalSeconds = Math.max(finalSeconds, extraTime ? 120 * 60 : 90 * 60);
       }
       if (observedClock !== null && observedClock.seconds > 0 && match.period !== 'FINISHED') {
         finalSeconds = Math.max(finalSeconds, observedClock.seconds);
@@ -3190,8 +3191,9 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
       if (match.period === 'HALF_TIME') finalSeconds = Math.max(finalSeconds, 45 * 60);
       else if (match.period === 'EXTRA_INTERVAL') finalSeconds = Math.max(finalSeconds, 105 * 60);
       else if (match.period === 'FINISHED') {
-        const extraTime = finalSeconds >= 105 * 60;
-        finalSeconds = extraTime ? 120 * 60 : 90 * 60;
+        // Tempo real do jogo, com 90:00 (ou 120:00 depois da prorrogação: AET/pênaltis) como mínimo.
+        const extraTime = finalSeconds >= 105 * 60 || [110, 120].includes(Number(payload.statusCode));
+        finalSeconds = Math.max(finalSeconds, extraTime ? 120 * 60 : 90 * 60);
       }
       if (observedClock !== null && observedClock.seconds > 0 && match.period !== 'FINISHED') {
         finalSeconds = Math.max(finalSeconds, observedClock.seconds);
