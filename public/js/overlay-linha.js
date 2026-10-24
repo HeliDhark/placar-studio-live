@@ -186,13 +186,19 @@
     shown = true;
     el.stage.style.visibility = 'visible';
     const spot = layout;
+    // Cada peça fica invisível até a vez dela; então aparece já escondida atrás da vizinha e desliza para fora.
+    const slide = (node, from, duration, delay) => run(node, [
+      { transform: `translateX(${from}px)`, opacity: 0, offset: 0 },
+      { transform: `translateX(${from}px)`, opacity: 1, offset: 0.001 },
+      { transform: 'translateX(0)', opacity: 1 }
+    ], duration, delay);
     run(el.score, [{ clipPath: 'inset(-60px 50% -60px 50%)' }, { clipPath: 'inset(-60px 0 -60px 0)' }], 600);
-    run(el.home, [{ transform: `translateX(${TEAM_W}px)` }, { transform: 'translateX(0)' }], 1150, 600);
-    run(el.away, [{ transform: `translateX(${-TEAM_W}px)` }, { transform: 'translateX(0)' }], 1150, 600);
+    slide(el.home, TEAM_W, 1150, 600);
+    slide(el.away, -TEAM_W, 1150, 600);
     const periodOn = el.period.dataset.on === '1';
-    if (periodOn) run(el.period, [{ transform: `translateX(${-spot.periodW - TUCK}px)` }, { transform: 'translateX(0)' }], 450, 1750);
-    run(el.clock, [{ transform: `translateX(${-spot.clockW - TUCK - (periodOn ? spot.periodW : 0)}px)` }, { transform: 'translateX(0)' }], 550, periodOn ? 1950 : 1750);
-    if (el.added.dataset.on === '1') run(el.added, [{ transform: `translateX(${-spot.addedW - TUCK - 40}px)` }, { transform: 'translateX(0)' }], 600, 2300);
+    if (periodOn) slide(el.period, -spot.periodW - TUCK, 450, 1750);
+    slide(el.clock, -spot.clockW - TUCK - (periodOn ? spot.periodW : 0), 550, periodOn ? 1950 : 1750);
+    if (el.added.dataset.on === '1') slide(el.added, -spot.addedW - TUCK - 40, 600, 2300);
   }
 
   // Saída: o inverso, em ~900 ms.
