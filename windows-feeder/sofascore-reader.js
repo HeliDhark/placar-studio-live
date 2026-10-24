@@ -653,6 +653,27 @@
     return { tournamentId: String(tournamentId), seasonId: String(seasonId), round, games };
   }
 
+  // Classificação oficial da competição do jogo (tabela única: a primeira; `tables` diz quantas vieram).
+  function extractStandingsFeed(event, standingsJson) {
+    const tournamentId = event && event.tournament && event.tournament.uniqueTournament && event.tournament.uniqueTournament.id;
+    const seasonId = event && event.season && event.season.id;
+    const tables = standingsJson && Array.isArray(standingsJson.standings) ? standingsJson.standings : [];
+    if (!tournamentId || !seasonId || !tables.length || !Array.isArray(tables[0].rows)) return null;
+    const count = value => Math.max(0, Math.floor(Number(value) || 0));
+    const rows = tables[0].rows.map(row => {
+      const team = (row && row.team) || {};
+      if (!team.id || !team.name) return null;
+      const colors = team.teamColors ? { primary: clean(team.teamColors.primary), secondary: clean(team.teamColors.secondary), text: clean(team.teamColors.text) } : null;
+      return {
+        position: count(row.position), externalId: String(team.id), name: clean(team.name),
+        abbr: clean(team.nameCode || team.shortName || team.name).toUpperCase().slice(0, 8), colors,
+        matches: count(row.matches), wins: count(row.wins), draws: count(row.draws), losses: count(row.losses),
+        scoresFor: count(row.scoresFor), scoresAgainst: count(row.scoresAgainst)
+      };
+    }).filter(Boolean);
+    return rows.length ? { tournamentId: String(tournamentId), seasonId: String(seasonId), tables: tables.length, rows } : null;
+  }
+
   function readSofaScoreData(doc = (typeof document !== 'undefined' ? document : null), win = (typeof window !== 'undefined' ? window : null), explicitNextData = null) {
     const nextData = explicitNextData || extractNextData(doc, win);
     const pageProps = (nextData && nextData.props && nextData.props.pageProps) || {};
@@ -721,6 +742,7 @@
     const aggregate = extractAggregate(event, doc);
     const shootout = extractPenaltyShootout(nextData, event, incidents, doc);
     const roundFeed = pageProps.roundEvents ? extractRoundFeed(event, pageProps.roundEvents) : null;
+    const standingsFeed = pageProps.standingsTotal ? extractStandingsFeed(event, pageProps.standingsTotal) : null;
 
     const sentOff = c => c.hasPlayer !== false && (c.cardType === 'red' || c.cardType === 'secondYellow' || c.cardType === 'yellowRed');
     const redCardsHome = cards.filter(c => c.isHome && sentOff(c)).length;
@@ -787,6 +809,7 @@
       lineups,
       stats,
       roundFeed,
+      standingsFeed,
       provider: 'sofascore',
       readAt: Date.now()
     };
@@ -803,7 +826,9 @@
     lastLineupsAt: 0,
     lastStatsAt: 0,
     roundEvents: null,
-    lastRoundAt: 0
+    lastRoundAt: 0,
+    standings: null,
+    lastStandingsAt: 0
   };
 
   async function fetchLiveSofaScore(eventId, win) {
@@ -842,8 +867,16 @@
       const roundNumber = known && known.roundInfo && known.roundInfo.round;
       const shouldFetchRound = Boolean(ut && season && roundNumber) && now - liveDataCache.lastRoundAt > 30000;
       const roundPromise = shouldFetchRound ? fetchEndpoint(`/api/v1/unique-tournament/${ut}/season/${season}/events/round/${roundNumber}`) : null;
+      // Classificação oficial (a cada 2 min).
+      const shouldFetchStandings = Boolean(ut && season) && now - liveDataCache.lastStandingsAt > 120000;
+      const standingsPromise = shouldFetchStandings ? fetchEndpoint(`/api/v1/unique-tournament/${ut}/season/${season}/standings/total`) : null;
 
-      const [evRes, incRes, statRes, linRes, roundRes] = await Promise.all([evPromise, incPromise, statPromise, linPromise, roundPromise]);
+      const [evRes, incRes, statRes, linRes, roundRes, standingsRes] = await Promise.all([evPromise, incPromise, statPromise, linPromise, roundPromise, standingsPromise]);
+      const standingsJson = standingsRes && standingsRes.ok ? await standingsRes.json().catch(() => null) : null;
+      if (standingsJson && Array.isArray(standingsJson.standings)) {
+        liveDataCache.standings = standingsJson;
+        liveDataCache.lastStandingsAt = now;
+      }
       const roundJson = roundRes && roundRes.ok ? await roundRes.json().catch(() => null) : null;
       if (roundJson && Array.isArray(roundJson.events)) {
         liveDataCache.roundEvents = roundJson;
@@ -902,7 +935,8 @@
               incidents: liveDataCache.incidents || pageProps.incidents || (nextData && nextData.incidents) || [],
               lineups: liveDataCache.lineups || pageProps.lineups || (nextData && nextData.lineups),
               statistics: liveDataCache.stats || pageProps.statistics || (nextData && nextData.statistics) || [],
-              roundEvents: liveDataCache.roundEvents || null
+              roundEvents: liveDataCache.roundEvents || null,
+              standingsTotal: liveDataCache.standings || null
             }
           }
         };
@@ -929,7 +963,8 @@
       extractLineups,
       extractAggregate,
       extractPenaltyShootout,
-      extractRoundFeed
+      extractRoundFeed,
+      extractStandingsFeed
     };
   }
 })();
