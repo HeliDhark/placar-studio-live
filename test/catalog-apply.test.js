@@ -127,19 +127,18 @@ test('ligar e desligar técnico mexe em coachIds e teamIds juntos', () => {
 
 test('unlinkTeam solta jogadores, técnicos e competições e conta o que soltou', () => {
   const { catalog } = fixture();
-  catalog.competitions = [{ id: 'br', participantIds: ['flamengo', 'sao-paulo'], guestIds: ['flamengo'] }];
+  catalog.competitions = [{ id: 'br', participantIds: ['flamengo', 'sao-paulo'] }];
   const counts = apply.unlinkTeam(catalog, 'flamengo');
   assert.deepEqual(plain(counts), { players: 14, coaches: 1, competitions: 1 });
   assert.ok(catalog.players.every(player => player.memberships.length === 0));
   assert.deepEqual(plain(catalog.coaches[0].teamIds), []);
   assert.deepEqual(plain(catalog.competitions[0].participantIds), ['sao-paulo']);
-  assert.deepEqual(plain(catalog.competitions[0].guestIds), []);
   assert.equal(catalog.players.length, 14);
 });
 
 test('linkCounts conta vínculos de um time sem alterar nada', () => {
   const { catalog } = fixture();
-  catalog.competitions = [{ id: 'br', participantIds: ['flamengo'], guestIds: [] }];
+  catalog.competitions = [{ id: 'br', participantIds: ['flamengo'] }];
   assert.deepEqual(plain(apply.linkCounts(catalog, 'flamengo')), { players: 14, coaches: 1, competitions: 1 });
   assert.equal(catalog.players[0].memberships.length, 1);
 });

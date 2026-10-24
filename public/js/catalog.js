@@ -3,7 +3,7 @@
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const collections = ['continents', 'organizations', 'countries', 'federations', 'competitions', 'teams', 'players', 'coaches'];
+  const collections = ['competitions', 'teams', 'players', 'coaches'];
   const selected = Object.fromEntries(collections.map(name => [name, '']));
   const images = {};
   let control = null;
@@ -13,9 +13,11 @@
   let teamImportPreview = null;
   let teamImportBusy = false;
   const loaded = {};
+  // Editor aberto a partir da árvore: em que lugar (país/continente/Mundo/Outros) e, no "+ time" da competição,
+  // em qual competição o time novo entra.
+  const editing = { competition: false, competitionPlace: 'world', team: false, teamPlace: 'other', teamType: 'club', addToCompetition: '' };
+  let tree = null;
   const formImages = {
-    organizations: [['organizationLogo', '#catalogOrganizationLogoPreview']],
-    federations: [['federationLogo', '#catalogFederationLogoPreview']],
     competitions: [['competitionLogo', '#catalogCompetitionLogoPreview']],
     teams: [['teamCrest', '#catalogTeamCrestPreview']],
     players: [['playerPhoto', '#catalogPlayerPhotoPreview']],
@@ -25,7 +27,7 @@
   function state() { return control && control.getState(); }
   function catalog() {
     const source = state() && state().catalog || {};
-    collections.forEach(name => { if (!Array.isArray(source[name])) source[name] = []; });
+    [...collections, 'places'].forEach(name => { if (!Array.isArray(source[name])) source[name] = []; });
     return source;
   }
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
@@ -70,7 +72,6 @@
       photos: new Map(root ? $$('.catalog-membership-row', root).map(row => [row.dataset.teamId, row.dataset.photo || '']) : []),
       images: (formImages[name] || []).map(([key, preview]) => [key, preview, images[key] || '']),
       participants: name === 'competitions' ? checkedValues('#catalogCompetitionParticipants input') : [],
-      guests: name === 'competitions' ? checkedValues('#catalogCompetitionGuests input') : [],
       standings: name === 'competitions' && standingsEditor ? standingsEditor.value() : null,
       knockout: name === 'competitions' && knockoutEditor ? knockoutEditor.value() : null
     };
@@ -85,12 +86,8 @@
       if (element.type === 'checkbox') element.checked = value;
       else if (element.tagName !== 'SELECT' || [...element.options].some(option => option.value === value)) element.value = value;
     });
-    if (name === 'teams') {
-      setOptions($('#catalogTeamFederation'), c.federations.filter(item => item.countryId === $('#catalogTeamCountry').value), 'Federação opcional', snapshot.values.get('#catalogTeamFederation'));
-    }
     if (name === 'competitions') {
-      setOptions($('#catalogCompetitionOrganizer'), organizerItems($('#catalogCompetitionOrganizerType').value), 'Selecione a entidade', snapshot.values.get('#catalogCompetitionOrganizer'));
-      renderCompetitionCandidates(snapshot.participants, snapshot.guests);
+      renderCompetitionCandidates(snapshot.participants);
       if (snapshot.standings && standingsEditor) standingsEditor.restore(snapshot.standings);
       if (snapshot.knockout && knockoutEditor) knockoutEditor.restore(snapshot.knockout);
     }
@@ -157,7 +154,7 @@
   }
 
   function persist(next, message) {
-    next.version = 1;
+    next.version = 2;
     catalogToken = '';
     control.queuePatch({ catalog: next });
     if (message) control.toast(message);
@@ -251,10 +248,7 @@
       const sofaName = rawSlug ? rawSlug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '';
       const sofaCrest = `https://api.sofascore.app/api/v1/team/${sofaId}/image`;
 
-      const duplicate = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
-        sofascoreId: sofaId,
-        name: sofaName
-      }) : null;
+      const duplicate = existingTeam(sofaName, sofaId);
 
       if (duplicate && selected.teams !== duplicate.id) {
         selected.teams = duplicate.id;
@@ -285,32 +279,6 @@
     control.toast('Cole o link da página do time no SofaScore (ex.: sofascore.com/pt/team/football/flamengo/5981).', true);
   }
 
-  function fillStructure() {
-    const c = catalog();
-    setOptions($('[data-catalog-select="continents"]'), c.continents, 'Novo continente', selected.continents);
-    setOptions($('[data-catalog-select="organizations"]'), c.organizations, 'Nova organização', selected.organizations);
-    setOptions($('[data-catalog-select="countries"]'), c.countries, 'Novo país', selected.countries);
-    setOptions($('[data-catalog-select="federations"]'), c.federations, 'Nova federação', selected.federations);
-    const continent = entity('continents') || {};
-    $('#catalogContinentName').value = continent.name || '';
-    const organization = entity('organizations') || {};
-    $('#catalogOrganizationName').value = organization.name || '';
-    $('#catalogOrganizationKind').value = organization.kind === 'confederation' ? 'confederation' : 'global';
-    setOptions($('#catalogOrganizationContinent'), c.continents, 'Sem continente (global)', organization.continentId || '');
-    images.organizationLogo = organization.logo || '';
-    setPreview('#catalogOrganizationLogoPreview', images.organizationLogo);
-    const country = entity('countries') || {};
-    $('#catalogCountryName').value = country.name || '';
-    setOptions($('#catalogCountryContinent'), c.continents, 'Selecione o continente', country.continentId || '');
-    renderChecks('#catalogCountryConfederations', c.organizations.filter(item => item.kind === 'confederation'), country.confederationIds || []);
-    const federation = entity('federations') || {};
-    $('#catalogFederationName').value = federation.name || '';
-    setOptions($('#catalogFederationCountry'), c.countries, 'Selecione o país', federation.countryId || '');
-    images.federationLogo = federation.logo || '';
-    setPreview('#catalogFederationLogoPreview', images.federationLogo);
-    markLoaded('continents', 'organizations', 'countries', 'federations');
-  }
-
   function renderChecks(selector, items, values, detail = null) {
     const root = $(selector);
     root.textContent = '';
@@ -327,56 +295,55 @@
     });
   }
 
-  function organizerItems(type) {
-    if (type === 'country') return catalog().countries;
-    if (type === 'federation') return catalog().federations;
-    return catalog().organizations;
-  }
+  const placeName = id => (window.PlacarCatalogApply.findPlace(catalog(), id) || {}).name || '';
+  const countryName = id => { const place = window.PlacarCatalogApply.findPlace(catalog(), id); return place && place.kind === 'country' ? place.name : ''; };
+  const countries = () => catalog().places.filter(place => place.kind === 'country');
 
-  function eligibleTeams(organizerType, organizerId, participantType) {
-    if (window.PlacarCatalogApply?.eligibleTeamsForScope) {
-      return window.PlacarCatalogApply.eligibleTeamsForScope(catalog(), { organizerType, organizerId, participantType });
-    }
-    const c = catalog();
-    let teams = c.teams.filter(team => participantType === 'both' || team.type === participantType);
-    if (organizerType === 'country') {
-      teams = teams.filter(team => team.countryId === organizerId);
-    } else if (organizerType === 'federation') {
-      const federation = byId('federations', organizerId);
-      if (federation) teams = teams.filter(team => team.countryId === federation.countryId);
-    } else {
-      const organization = byId('organizations', organizerId);
-      if (organization && organization.kind === 'confederation') {
-        const countryIds = new Set(c.countries.filter(country => (country.confederationIds || []).includes(organization.id) || (organization.continentId && country.continentId === organization.continentId)).map(country => country.id));
-        teams = teams.filter(team => countryIds.has(team.countryId));
-      }
-    }
-    return teams;
-  }
-
-  function renderCompetitionCandidates(participantIds, guestIds) {
-    const type = $('#catalogCompetitionOrganizerType').value;
-    const organizerId = $('#catalogCompetitionOrganizer').value;
+  // Times que a competição pode escolher: os do lugar (com tipo e categoria), os de outros lugares no avançado, e
+  // sempre os que já estão marcados.
+  function renderCompetitionCandidates(participantIds) {
+    const picked = new Set(participantIds || []);
     const participantType = $('#catalogCompetitionParticipantType').value;
-    const eligible = eligibleTeams(type, organizerId, participantType);
-    const eligibleIds = new Set(eligible.map(team => team.id));
-    const allMatching = catalog().teams.filter(team => participantType === 'both' || team.type === participantType);
-    const guests = allMatching.filter(team => !eligibleIds.has(team.id));
-    renderChecks('#catalogCompetitionParticipants', eligible, participantIds, team => byId('countries', team.countryId)?.name || 'País não informado');
-    renderChecks('#catalogCompetitionGuests', guests, guestIds, team => byId('countries', team.countryId)?.name || 'País não informado');
+    const category = $('#catalogCompetitionCategory').value;
+    const outside = $('#catalogCompetitionOutside').checked;
+    const placeId = editing.competitionPlace;
+    const eligible = window.PlacarCatalogApply.teamsForPlace(catalog(), placeId, { participantType, category: participantType === 'club' ? '' : category, outside });
+    const ids = new Set(eligible.map(team => team.id));
+    const extra = catalog().teams.filter(team => picked.has(team.id) && !ids.has(team.id));
+    renderChecks('#catalogCompetitionParticipants', [...eligible, ...extra], [...picked], team => countryName(team.placeId) || 'Outros');
+    filterCompetitionTeams();
+    updateCompetitionHint();
+    $('#catalogCompetitionNewTeam').hidden = !(placeId === 'other' || (window.PlacarCatalogApply.findPlace(catalog(), placeId) || {}).kind === 'country');
   }
 
-  function fillCompetition() {
+  function updateCompetitionHint() {
+    const placeId = editing.competitionPlace;
+    const scope = placeId === 'world' ? 'de todos os países' : placeId === 'other' ? 'de qualquer lugar' : `de ${placeName(placeId)}`;
+    const outside = $('#catalogCompetitionOutside').checked ? ' e de outros lugares' : '';
+    $('#catalogCompetitionTeamsHint').textContent = `${checkedValues('#catalogCompetitionParticipants input').length} marcado(s). A lista mostra os times ${scope}${outside}.`;
+  }
+
+  function filterCompetitionTeams() {
+    const term = normalized($('#catalogCompetitionTeamSearch').value);
+    $$('#catalogCompetitionParticipants .catalog-check-row').forEach(row => { row.hidden = Boolean(term) && !normalized(row.textContent).includes(term); });
+  }
+
+    function fillCompetition() {
     const c = catalog();
-    setOptions($('[data-catalog-select="competitions"]'), c.competitions, 'Nova competição', selected.competitions);
     const competition = entity('competitions') || {};
+    if (competition.placeId) editing.competitionPlace = competition.placeId;
+    editorRoot('competitions').hidden = !editing.competition;
+    $('#catalogCompetitionPlace').textContent = `COMPETIÇÃO · ${placeName(editing.competitionPlace)}`;
+    $('#catalogCompetitionHeading').textContent = competition.name || 'Nova competição';
     $('#catalogCompetitionName').value = competition.name || '';
-    $('#catalogCompetitionParticipantType').value = competition.participantType || 'club';
-    $('#catalogCompetitionOrganizerType').value = competition.organizerType || 'organization';
-    setOptions($('#catalogCompetitionOrganizer'), organizerItems($('#catalogCompetitionOrganizerType').value), 'Selecione a entidade', competition.organizerId || '');
+    $('#catalogCompetitionParticipantType').value = competition.participantType || (editing.competitionPlace === 'world' ? 'national' : 'club');
+    $('#catalogCompetitionCategory').value = competition.category || '';
+    $('#catalogCompetitionOutside').checked = false;
+    $('#catalogCompetitionTeamSearch').value = '';
     images.competitionLogo = competition.logo || '';
     setPreview('#catalogCompetitionLogoPreview', images.competitionLogo);
-    renderCompetitionCandidates(competition.participantIds || [], competition.guestIds || []);
+    setOptions($('#catalogCompetitionCopyFrom'), window.PlacarCatalogApply.competitionsForPlace(c, editing.competitionPlace).filter(item => item.id !== competition.id), 'Escolha uma competição', '');
+    renderCompetitionCandidates(competition.participantIds || []);
     fillPlatformIds('catalogCompetitionId', competition.externalIds);
     if (standingsEditor) standingsEditor.load(competition);
     if (knockoutEditor) knockoutEditor.load(competition);
@@ -455,15 +422,15 @@
 
   function fillTeam() {
     const c = catalog();
-    setOptions($('[data-catalog-select="teams"]'), c.teams, 'Novo clube ou seleção', selected.teams, item => `${item.name} · ${item.type === 'national' ? 'seleção' : 'clube'}`);
     const team = entity('teams') || {};
+    if (team.id) editing.teamPlace = team.placeId || 'other';
+    editorRoot('teams').hidden = !editing.team;
+    $('#catalogTeamPlace').textContent = `${(team.type || editing.teamType) === 'national' ? 'SELEÇÃO' : 'TIME'} · ${placeName(editing.teamPlace)}`;
+    $('#catalogTeamHeading').textContent = team.name || ((team.type || editing.teamType) === 'national' ? 'Nova seleção' : 'Novo time');
     $('#catalogTeamName').value = team.name || '';
     fillPlatformIds('catalogTeamId', team.externalIds);
     $('#catalogTeamAbbr').value = team.abbr || '';
-    $('#catalogTeamType').value = team.type === 'national' ? 'national' : 'club';
-    setOptions($('#catalogTeamCountry'), c.countries, 'Selecione o país', team.countryId || '');
-    const countryFederations = (c.federations || []).filter(item => !team.countryId || item.countryId === team.countryId);
-    setOptions($('#catalogTeamFederation'), countryFederations, 'Federação opcional', team.federationId || '');
+    $('#catalogTeamType').value = (team.type || editing.teamType) === 'national' ? 'national' : 'club';
     $('#catalogTeamCategory').value = team.category || 'principal';
     $('#catalogTeamFormation').value = team.formation || '4-3-3';
     $('#catalogTeamPrimary').value = color(team.primary, '#e33b2f');
@@ -477,7 +444,7 @@
       renderTeamImportPreview();
     }
     renderTeamRoster(team);
-    renderChecks('#catalogTeamCoaches', c.coaches || [], team.coachIds || [], coach => byId('countries', coach.nationalityCountryId)?.name || 'Nacionalidade não informada');
+    renderChecks('#catalogTeamCoaches', c.coaches || [], team.coachIds || [], coach => countryName(coach.nationalityCountryId) || 'Nacionalidade não informada');
     const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
     if (saveBtn) {
       saveBtn.textContent = selected.teams ? 'Atualizar time' : 'Salvar time';
@@ -510,7 +477,7 @@
     setOptions($('[data-catalog-select="players"]'), c.players, 'Novo jogador', selected.players);
     const player = entity('players') || {};
     $('#catalogPlayerName').value = player.name || '';
-    setOptions($('#catalogPlayerNationality'), c.countries, 'Nacionalidade opcional', player.nationalityCountryId || '');
+    setOptions($('#catalogPlayerNationality'), countries(), 'Nacionalidade opcional', player.nationalityCountryId || '');
     $('#catalogPlayerNumber').value = player.number || '';
     $('#catalogPlayerPosition').value = player.position || 'MF';
     images.playerPhoto = player.photo || '';
@@ -519,10 +486,10 @@
     setOptions($('[data-catalog-select="coaches"]'), c.coaches, 'Novo técnico', selected.coaches);
     const coach = entity('coaches') || {};
     $('#catalogCoachName').value = coach.name || '';
-    setOptions($('#catalogCoachNationality'), c.countries, 'Nacionalidade opcional', coach.nationalityCountryId || '');
+    setOptions($('#catalogCoachNationality'), countries(), 'Nacionalidade opcional', coach.nationalityCountryId || '');
     images.coachPhoto = coach.photo || '';
     setPreview('#catalogCoachPhotoPreview', images.coachPhoto);
-    renderChecks('#catalogCoachTeams', c.teams, coach.teamIds || [], team => byId('countries', team.countryId)?.name || 'País não informado');
+    renderChecks('#catalogCoachTeams', c.teams, coach.teamIds || [], team => countryName(team.placeId) || 'Outros');
     markLoaded('players', 'coaches');
   }
 
@@ -532,7 +499,7 @@
       .filter(name => !reload.includes(name) && loaded[name] !== undefined && loaded[name] === entityToken(name))
       .map(name => [name, snapshotForm(name)]);
     renderSummary();
-    fillStructure();
+    if (tree) tree.render();
     fillCompetition();
     fillTeam();
     fillPeople();
@@ -589,10 +556,6 @@
   function dependencyMessage(name, id) {
     const c = catalog();
     const checks = {
-      continents: () => c.organizations.some(item => item.continentId === id) || c.countries.some(item => item.continentId === id) ? 'Esse continente ainda está ligado a organizações ou países.' : '',
-      organizations: () => c.countries.some(item => (item.confederationIds || []).includes(id)) || c.competitions.some(item => item.organizerType === 'organization' && item.organizerId === id) ? 'Essa organização ainda está ligada a países ou competições.' : '',
-      countries: () => c.federations.some(item => item.countryId === id) || c.teams.some(item => item.countryId === id) || c.players.some(item => item.nationalityCountryId === id) || c.coaches.some(item => item.nationalityCountryId === id) || c.competitions.some(item => item.organizerType === 'country' && item.organizerId === id) ? 'Esse país ainda está ligado a federações, equipes, atletas, técnicos ou competições.' : '',
-      federations: () => c.teams.some(item => item.federationId === id) || c.competitions.some(item => item.organizerType === 'federation' && item.organizerId === id) ? 'Essa federação ainda está ligada a equipes ou competições.' : '',
       players: () => c.teams.some(item => (item.playerIds || []).includes(id)) ? 'Esse jogador ainda está no elenco de uma equipe.' : '',
       coaches: () => c.teams.some(item => (item.coachIds || []).includes(id)) ? 'Esse técnico ainda está ligado a uma equipe.' : '',
       competitions: () => ''
@@ -611,6 +574,7 @@
     const next = clone(catalog());
     next[name] = next[name].filter(value => value.id !== id);
     selected[name] = '';
+    if (name === 'competitions') editing.competition = false;
     persist(next, 'Cadastro excluído. Jogos já carregados mantêm sua cópia.');
   }
 
@@ -629,23 +593,31 @@
     links.unlinkTeam(next, id);
     next.teams = next.teams.filter(value => value.id !== id);
     selected.teams = '';
+    editing.team = false;
     persist(next, 'Time excluído. Jogos já carregados mantêm sua cópia.');
   }
 
+  // Cadastro já existente: pelo ID do SofaScore em qualquer lugar; pelo nome, só no mesmo país (o Liverpool do
+  // Uruguai não é o da Inglaterra).
+  function existingTeam(name, sofascoreId) {
+    if (sofascoreId) {
+      const byId = window.PlacarCatalogApply.findTeamMatch(catalog(), { sofascoreId });
+      if (byId) return byId;
+    }
+    const key = normalized(name);
+    if (!key) return null;
+    const same = catalog().teams.filter(team => (team.placeId || 'other') === editing.teamPlace && normalized(team.name) === key);
+    return same.length === 1 ? same[0] : null;
+  }
+
   function saveTeam() {
-    const countryId = $('#catalogTeamCountry').value;
-    if (!countryId) throw new Error('Selecione o país do time ou seleção.');
-    if (!images.teamCrest) throw new Error('Carregue o escudo obrigatório do time ou seleção.');
     const nameVal = requireValue($('#catalogTeamName').value, 'o nome do time');
     const pIds = platformIds('catalogTeamId');
     let id = currentFormId('teams');
     let previous = entity('teams') || {};
 
     if (!selected.teams) {
-      const match = window.PlacarCatalogApply?.findTeamMatch?.(catalog(), {
-        name: nameVal,
-        sofascoreId: pIds.sofascore
-      });
+      const match = existingTeam(nameVal, pIds.sofascore);
       if (match) {
         id = match.id;
         previous = match;
@@ -663,8 +635,8 @@
     const team = {
       id, name: nameVal,
       abbr: requireValue($('#catalogTeamAbbr').value, 'a sigla').slice(0, 8).toUpperCase(), type: $('#catalogTeamType').value,
-      countryId, federationId: $('#catalogTeamFederation').value, category: clean($('#catalogTeamCategory').value) || 'principal',
-      crest: images.teamCrest, primary: $('#catalogTeamPrimary').value, secondary: $('#catalogTeamSecondary').value,
+      placeId: previous.placeId || editing.teamPlace || 'other', category: $('#catalogTeamCategory').value || 'principal',
+      crest: images.teamCrest || '', primary: $('#catalogTeamPrimary').value, secondary: $('#catalogTeamSecondary').value,
       textColor: $('#catalogTeamTextColor').value, formation: clean($('#catalogTeamFormation').value) || '4-3-3',
       playerIds: wasExistingTeam && !selected.teams
         ? [...new Set([...(previous.playerIds || []), ...selectedRosterIds])]
@@ -693,50 +665,40 @@
     }
     chosenCoachIds.forEach(coachId => links.setCoachLink(next, id, coachId, true));
     selected.teams = id;
+    const target = editing.addToCompetition && next.competitions.find(item => item.id === editing.addToCompetition);
+    if (target) {
+      target.participantIds = [...new Set([...(target.participantIds || []), id])];
+      editing.addToCompetition = '';
+      editing.team = false;
+      editing.competition = true;
+      selected.competitions = target.id;
+      persist(next, `${nameVal} salvo e incluído em ${target.name}.`);
+      return;
+    }
     persist(next, wasExistingTeam ? 'Time atualizado no banco.' : 'Time salvo no banco.');
   }
 
   // Formato e classificação da competição (editor próprio) e IDs nas plataformas.
   const standingsEditor = window.PlacarCatalogStandings ? window.PlacarCatalogStandings.create({
     getCatalog: () => catalog(),
-    getParticipants: () => [...checkedValues('#catalogCompetitionParticipants input'), ...checkedValues('#catalogCompetitionGuests input')]
+    getParticipants: () => checkedValues('#catalogCompetitionParticipants input')
   }) : null;
   // Mata-mata da competição (editor próprio).
   const knockoutEditor = window.PlacarCatalogKnockout ? window.PlacarCatalogKnockout.create({
     getCatalog: () => catalog(),
-    getParticipants: () => [...checkedValues('#catalogCompetitionParticipants input'), ...checkedValues('#catalogCompetitionGuests input')]
+    getParticipants: () => checkedValues('#catalogCompetitionParticipants input')
   }) : null;
   const platformIds = prefix => ({ sofascore: clean($(`#${prefix}Sofascore`).value) });
   const fillPlatformIds = (prefix, ids = {}) => { $(`#${prefix}Sofascore`).value = ids.sofascore || ''; };
 
   function save(name) {
     try {
-      if (name === 'continents') return replaceEntity(name, { id: currentFormId(name), name: requireValue($('#catalogContinentName').value, 'o nome do continente') }, 'Continente salvo.');
-      if (name === 'organizations') {
-        const kind = $('#catalogOrganizationKind').value;
-        const continentId = $('#catalogOrganizationContinent').value;
-        if (kind === 'confederation' && !continentId) throw new Error('Selecione o continente da confederação.');
-        return replaceEntity(name, { id: currentFormId(name), name: requireValue($('#catalogOrganizationName').value, 'o nome da organização'), kind, continentId: kind === 'confederation' ? continentId : '', logo: images.organizationLogo || '' }, 'Organização salva.');
-      }
-      if (name === 'countries') {
-        const continentId = $('#catalogCountryContinent').value;
-        if (!continentId) throw new Error('Selecione o continente do país.');
-        return replaceEntity(name, { id: currentFormId(name), name: requireValue($('#catalogCountryName').value, 'o nome do país'), continentId, confederationIds: checkedValues('#catalogCountryConfederations input') }, 'País salvo.');
-      }
-      if (name === 'federations') {
-        const countryId = $('#catalogFederationCountry').value;
-        if (!countryId) throw new Error('Selecione o país da federação.');
-        return replaceEntity(name, { id: currentFormId(name), name: requireValue($('#catalogFederationName').value, 'o nome da federação'), countryId, logo: images.federationLogo || '' }, 'Federação salva.');
-      }
       if (name === 'competitions') {
-        const organizerId = $('#catalogCompetitionOrganizer').value;
-        if (!organizerId) throw new Error('Selecione a entidade organizadora.');
-        if (!images.competitionLogo) throw new Error('Carregue o logo obrigatório da competição.');
         return replaceEntity(name, {
-          id: currentFormId(name), name: requireValue($('#catalogCompetitionName').value, 'o nome da competição'), logo: images.competitionLogo,
-          organizerType: $('#catalogCompetitionOrganizerType').value, organizerId,
-          participantType: $('#catalogCompetitionParticipantType').value,
-          participantIds: checkedValues('#catalogCompetitionParticipants input'), guestIds: checkedValues('#catalogCompetitionGuests input'),
+          id: currentFormId(name), name: requireValue($('#catalogCompetitionName').value, 'o nome da competição'), logo: images.competitionLogo || '',
+          placeId: entity('competitions')?.placeId || editing.competitionPlace,
+          participantType: $('#catalogCompetitionParticipantType').value, category: $('#catalogCompetitionCategory').value,
+          participantIds: checkedValues('#catalogCompetitionParticipants input'),
           sourceUrl: entity('competitions')?.sourceUrl || '',
           ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor ? knockoutEditor.value() : {}), externalIds: platformIds('catalogCompetitionId')
         }, 'Competição salva.');
@@ -781,6 +743,27 @@
     refreshForms([name]);
   }
 
+  // Árvore → editores.
+  function openCompetition(id, placeId = '') {
+    selected.competitions = id;
+    editing.competition = true;
+    editing.team = false;
+    if (placeId) editing.competitionPlace = placeId;
+    refreshForms(['competitions', 'teams']);
+    editorRoot('competitions').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function openTeam(id, placeId = '', type = 'club') {
+    selected.teams = id;
+    editing.team = true;
+    editing.competition = Boolean(editing.addToCompetition);
+    if (placeId) editing.teamPlace = placeId;
+    editing.teamType = type;
+    resetTeamImport();
+    refreshForms(['teams']);
+    editorRoot('teams').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function bind() {
     $$('[data-catalog-tab]').forEach(button => button.addEventListener('click', () => {
       $$('[data-catalog-tab]').forEach(item => item.classList.toggle('active', item === button));
@@ -793,19 +776,50 @@
       refreshForms([name]);
     }));
     $$('[data-catalog-new]').forEach(button => button.addEventListener('click', () => newEntity(button.dataset.catalogNew)));
+    tree = window.PlacarCatalogTree.create({
+      getCatalog: () => catalog(), clone, optimizedImage, persist,
+      toast: (message, error) => control.toast(message, error),
+      onPlaceChange: () => { editing.competition = false; editing.team = false; editing.addToCompetition = ''; refreshForms(['competitions', 'teams']); },
+      onOpenCompetition: id => openCompetition(id),
+      onNewCompetition: placeId => openCompetition('', placeId),
+      onOpenTeam: id => { editing.addToCompetition = ''; openTeam(id); },
+      onNewTeam: (placeId, type) => { editing.addToCompetition = ''; openTeam('', placeId, type); }
+    });
+    tree.bind();
+    $('#catalogCompetitionClose').addEventListener('click', () => { editing.competition = false; refreshForms(['competitions']); });
+    $('#catalogTeamClose').addEventListener('click', () => { editing.team = false; editing.addToCompetition = ''; refreshForms(['teams']); });
+    $('#catalogCompetitionTeamSearch').addEventListener('input', filterCompetitionTeams);
+    ['#catalogCompetitionParticipantType', '#catalogCompetitionCategory', '#catalogCompetitionOutside'].forEach(selector => $(selector).addEventListener('change', () => {
+      renderCompetitionCandidates(checkedValues('#catalogCompetitionParticipants input'));
+      if (standingsEditor) standingsEditor.render();
+      if (knockoutEditor) knockoutEditor.render();
+    }));
+    $('#catalogCompetitionCopyFrom').addEventListener('change', event => {
+      const source = byId('competitions', event.target.value);
+      if (!source) return;
+      renderCompetitionCandidates([...new Set([...checkedValues('#catalogCompetitionParticipants input'), ...(source.participantIds || [])])]);
+      if (standingsEditor) standingsEditor.render();
+      if (knockoutEditor) knockoutEditor.render();
+      event.target.value = '';
+      control.toast(`Times de ${source.name} marcados. Tire ou acrescente à mão e salve.`);
+    });
+    $('#catalogCompetitionNewTeam').addEventListener('click', () => {
+      if (!selected.competitions) return control.toast('Salve a competição antes de criar um time nela.', true);
+      editing.addToCompetition = selected.competitions;
+      openTeam('', editing.competitionPlace, $('#catalogCompetitionParticipantType').value === 'national' ? 'national' : 'club');
+    });
+    $('#catalogCompetitionParticipants').addEventListener('change', updateCompetitionHint);
     $$('[data-catalog-save]').forEach(button => button.addEventListener('click', () => save(button.dataset.catalogSave)));
     if (standingsEditor) {
       standingsEditor.bind();
       // Participantes marcados mudam a lista de times que podem entrar na tabela.
-      ['#catalogCompetitionParticipants', '#catalogCompetitionGuests'].forEach(selector => $(selector).addEventListener('change', () => standingsEditor.render()));
+      $('#catalogCompetitionParticipants').addEventListener('change', () => standingsEditor.render());
     }
     if (knockoutEditor) {
       knockoutEditor.bind();
-      ['#catalogCompetitionParticipants', '#catalogCompetitionGuests'].forEach(selector => $(selector).addEventListener('change', () => knockoutEditor.render()));
+      $('#catalogCompetitionParticipants').addEventListener('change', () => knockoutEditor.render());
     }
     $$('[data-catalog-delete]').forEach(button => button.addEventListener('click', () => removeEntity(button.dataset.catalogDelete)));
-    bindImage('#catalogOrganizationLogo', '#catalogOrganizationLogoPreview', 'organizationLogo', '#catalogOrganizationLogoClear');
-    bindImage('#catalogFederationLogo', '#catalogFederationLogoPreview', 'federationLogo', '#catalogFederationLogoClear');
     bindImage('#catalogCompetitionLogo', '#catalogCompetitionLogoPreview', 'competitionLogo', '#catalogCompetitionLogoClear');
     bindImage('#catalogTeamCrest', '#catalogTeamCrestPreview', 'teamCrest', '#catalogTeamCrestClear');
     bindImage('#catalogPlayerPhoto', '#catalogPlayerPhotoPreview', 'playerPhoto', '#catalogPlayerPhotoClear');
@@ -816,18 +830,6 @@
       event.preventDefault();
       pullTeamImport();
     });
-    $('#catalogCompetitionOrganizerType').addEventListener('change', () => {
-      const participants = checkedValues('#catalogCompetitionParticipants input');
-      const guests = checkedValues('#catalogCompetitionGuests input');
-      setOptions($('#catalogCompetitionOrganizer'), organizerItems($('#catalogCompetitionOrganizerType').value), 'Selecione a entidade');
-      renderCompetitionCandidates(participants, guests);
-    });
-    ['#catalogCompetitionOrganizer', '#catalogCompetitionParticipantType'].forEach(selector => $(selector).addEventListener('change', () => {
-      const selectedIds = checkedValues('#catalogCompetitionParticipants input');
-      const guests = checkedValues('#catalogCompetitionGuests input');
-      renderCompetitionCandidates(selectedIds, guests);
-    }));
-    $('#catalogTeamCountry').addEventListener('change', () => setOptions($('#catalogTeamFederation'), catalog().federations.filter(item => item.countryId === $('#catalogTeamCountry').value), 'Federação opcional'));
     $('#catalogPlayerMemberships').addEventListener('change', async event => {
       if (event.target.classList.contains('membership-enabled') && event.target.checked) {
         const row = event.target.closest('.catalog-membership-row');
@@ -922,7 +924,7 @@
       if (selected.teams) return;
       const name = $('#catalogTeamName')?.value;
       const sofascoreId = $('#catalogTeamIdSofascore')?.value;
-      const match = window.PlacarCatalogApply?.findTeamMatch?.(catalog(), { name, sofascoreId });
+      const match = existingTeam(name, sofascoreId);
       const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
       if (saveBtn) {
         saveBtn.textContent = match ? 'Atualizar time' : 'Salvar time';

@@ -144,17 +144,6 @@
     "autoStart": true,
     "maxConcurrent": 6
   },
-  "catalog": {
-    "version": 1,
-    "continents": [],
-    "organizations": [],
-    "countries": [],
-    "federations": [],
-    "competitions": [],
-    "teams": [],
-    "players": [],
-    "coaches": []
-  },
   "games": {
     "activeId": "game_1",
     "items": []

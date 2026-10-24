@@ -129,15 +129,17 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
     }
     assert.ok(versionOk, 'Chrome CDP ativo');
 
-    // 2. Inicializa catálogo com países para permitir salvar clubes ANTES de carregar o painel
+    // 2. Banco em árvore com Inglaterra (Europa) e Brasil (América do Sul) ANTES de carregar o painel
     await fetch(`${origin}/api/patch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         catalog: {
-          countries: [
-            { id: 'country_eng', name: 'Inglaterra' },
-            { id: 'country_bra', name: 'Brasil' }
+          places: [
+            { id: 'continent_europa', kind: 'continent', name: 'Europa', parentId: 'world' },
+            { id: 'continent_america_sul', kind: 'continent', name: 'América do Sul', parentId: 'world' },
+            { id: 'country_eng', kind: 'country', name: 'Inglaterra', parentId: 'continent_europa' },
+            { id: 'country_bra', kind: 'country', name: 'Brasil', parentId: 'continent_america_sul' }
           ]
         }
       })
@@ -175,17 +177,15 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
     }
     assert.ok(panelReady, 'Painel de controle carregado no Chrome');
 
-    // 4. Executa interação real no painel: navega para Banco Esportivo -> Times
+    // 4. Executa interação real no painel: Banco esportivo → Europa → Inglaterra → + time
     const setupUi = await client.call('Runtime.evaluate', {
       expression: `
         (() => {
-          // Clica no menu lateral: Banco esportivo
           const navBtn = document.querySelector('[data-page-target="library"]');
           if (navBtn) navBtn.click();
-
-          // Clica na aba: 3. Times e seleções
-          const tabBtn = document.querySelector('[data-catalog-tab="teams"]');
-          if (tabBtn) tabBtn.click();
+          document.querySelector('[data-place="continent_europa"]').click();
+          document.querySelector('[data-place="country_eng"]').click();
+          document.getElementById('catalogPlaceNewClub').click();
 
           // Insere o link do SofaScore do Arsenal no campo de importação
           const inputUrl = document.getElementById('catalogTeamImportUrl');
@@ -200,7 +200,7 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
 
           return {
             pageActive: document.querySelector('.page[data-page="library"]')?.classList.contains('active'),
-            tabActive: document.querySelector('[data-catalog-tab="teams"]')?.classList.contains('active'),
+            teamEditorOpen: !document.querySelector('[data-catalog-editor="teams"]').hidden,
             urlFilled: inputUrl?.value,
             saveBtnText: document.getElementById('catalogTeamSaveBtn')?.textContent
           };
@@ -210,7 +210,7 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
     });
 
     assert.equal(setupUi.result.value.pageActive, true, 'Página do Banco Esportivo ativada');
-    assert.equal(setupUi.result.value.tabActive, true, 'Aba de Times e seleções ativada');
+    assert.equal(setupUi.result.value.teamEditorOpen, true, 'Editor de time aberto na Inglaterra');
 
     // Aguarda o processamento de pullTeamImport no Chrome
     await new Promise(r => setTimeout(r, 500));
@@ -219,18 +219,10 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
     const sofaState = await client.call('Runtime.evaluate', {
       expression: `
         (() => {
-          // Garante país selecionado
-          const countrySelect = document.getElementById('catalogTeamCountry');
-          if (countrySelect) {
-            countrySelect.value = 'country_eng';
-            countrySelect.dispatchEvent(new Event('change', { bubbles: true }));
-          }
-
           return {
             teamName: document.getElementById('catalogTeamName')?.value,
             sofaId: document.getElementById('catalogTeamIdSofascore')?.value,
-            countryVal: countrySelect?.value,
-            optionsCount: countrySelect?.options?.length,
+            placeLabel: document.getElementById('catalogTeamPlace')?.textContent,
             saveBtnText: document.getElementById('catalogTeamSaveBtn')?.textContent
           };
         })()
@@ -240,7 +232,7 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
 
     assert.equal(sofaState.result.value.teamName, 'Arsenal', 'Nome preenchido como Arsenal');
     assert.equal(sofaState.result.value.sofaId, '42', 'ID do SofaScore preenchido como 42');
-    assert.equal(sofaState.result.value.countryVal, 'country_eng', 'País selecionado como Inglaterra');
+    assert.match(sofaState.result.value.placeLabel, /Inglaterra/, 'O time nasce na Inglaterra (lugar da árvore)');
     assert.equal(sofaState.result.value.saveBtnText, 'Salvar time', 'Botão está como Salvar time para novo clube');
 
     // 6. Clica em "Salvar time" para gravar no Banco Esportivo
@@ -265,9 +257,8 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
     const updateCheck = await client.call('Runtime.evaluate', {
       expression: `
         (() => {
-          // Clica em "Novo time" para desmarcar o clube atual
-          const newBtn = document.querySelector('[data-catalog-new="teams"]');
-          if (newBtn) newBtn.click();
+          // "+ time" de novo na Inglaterra para um cadastro novo
+          document.getElementById('catalogPlaceNewClub').click();
 
           // Digita o nome Arsenal
           const nameInput = document.getElementById('catalogTeamName');
@@ -305,7 +296,7 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
     const controlScreenshot = await client.call('Page.captureScreenshot', { format: 'png' });
     assert.ok(controlScreenshot.data, 'Screenshot do painel capturado');
 
-    const controlArtifactPath = path.join('C:\\Users\\Hugo\\.gemini\\antigravity\\brain\\c3948e25-9f42-402f-a7b4-28a411eb45d1', 'chrome-control-panel-update-team.png');
+    const controlArtifactPath = path.join(os.tmpdir(), 'chrome-control-panel-update-team.png');
     fs.writeFileSync(controlArtifactPath, Buffer.from(controlScreenshot.data, 'base64'));
     assert.ok(fs.existsSync(controlArtifactPath), 'Screenshot do painel gravado');
 
@@ -385,7 +376,7 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
     const overlayScreenshot = await client.call('Page.captureScreenshot', { format: 'png' });
     assert.ok(overlayScreenshot.data, 'Screenshot do overlay capturado');
 
-    const overlayArtifactPath = path.join('C:\\Users\\Hugo\\.gemini\\antigravity\\brain\\c3948e25-9f42-402f-a7b4-28a411eb45d1', 'chrome-model3-final-match.png');
+    const overlayArtifactPath = path.join(os.tmpdir(), 'chrome-model3-final-match.png');
     fs.writeFileSync(overlayArtifactPath, Buffer.from(overlayScreenshot.data, 'base64'));
     assert.ok(fs.existsSync(overlayArtifactPath), 'Screenshot do overlay gravado');
 

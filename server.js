@@ -201,18 +201,39 @@ function normalizeLineups(source) {
   };
 }
 
+// Banco em árvore: Mundo (fixo) → continentes → países, mais Outros (fixo). Times e seleções moram no país;
+// competições, no lugar a que pertencem. O Banco novo nasce com os continentes.
+const PLACE_ROOTS = ['world', 'other'];
+const TEAM_CATEGORIES = ['principal', 'feminino', 'sub-23', 'sub-20', 'sub-17', 'sub-15'];
+const DEFAULT_CONTINENTS = [
+  ['continent_africa', 'África'], ['continent_america_norte', 'América do Norte e Central'], ['continent_america_sul', 'América do Sul'],
+  ['continent_asia', 'Ásia'], ['continent_europa', 'Europa'], ['continent_oceania', 'Oceania']
+];
+
 function defaultCatalog() {
   return {
-    version: 1,
-    continents: [],
-    organizations: [],
-    countries: [],
-    federations: [],
+    version: 2,
+    places: DEFAULT_CONTINENTS.map(([id, name]) => ({ id, kind: 'continent', name, flag: '', parentId: 'world' })),
     competitions: [],
     teams: [],
     players: [],
     coaches: []
   };
+}
+
+// Banco de antes da árvore (continentes, entidades, países e federações em listas): vai para um arquivo de backup
+// e o novo começa vazio. Dispara pela falta da lista de lugares, nunca pela versão (patch antigo não apaga nada).
+function migrateOldCatalog(value) {
+  if (safeObject(value.catalog) && Array.isArray(value.catalog.places)) return false;
+  const old = safeObject(value.catalog) ? value.catalog : null;
+  const hasContent = old && ['continents', 'organizations', 'countries', 'federations', 'competitions', 'teams', 'players', 'coaches']
+    .some(key => Array.isArray(old[key]) && old[key].length);
+  if (hasContent && (isMain || process.env.PLACAR_DATA_ROOT)) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    try { fs.writeFileSync(path.join(dataRoot, `catalog-antes-da-arvore-${stamp}.json`), JSON.stringify(old, null, 2)); } catch {}
+  }
+  value.catalog = defaultCatalog();
+  return true;
 }
 
 function cleanId(value) {
@@ -449,25 +470,22 @@ function normalizeCatalog(source) {
       return mapper(item, id);
     });
   };
-  const catalog = defaultCatalog();
-  catalog.continents = normalizeList('continents', 32, (item, id) => ({ id, name: cleanText(item.name, 80) }));
-  catalog.organizations = normalizeList('organizations', 128, (item, id) => ({
-    id, name: cleanText(item.name, 100), kind: item.kind === 'confederation' ? 'confederation' : 'global',
-    continentId: cleanId(item.continentId), logo: cleanImage(item.logo)
-  }));
-  catalog.countries = normalizeList('countries', 320, (item, id) => ({
-    id, name: cleanText(item.name, 100), continentId: cleanId(item.continentId),
-    confederationIds: uniqueIds(item.confederationIds, 12)
-  }));
-  catalog.federations = normalizeList('federations', 512, (item, id) => ({
-    id, name: cleanText(item.name, 120), countryId: cleanId(item.countryId), logo: cleanImage(item.logo)
-  }));
+  const catalog = { version: 2, places: [], competitions: [], teams: [], players: [], coaches: [] };
+  catalog.places = normalizeList('places', 500, (item, id) => ({
+    id, kind: item.kind === 'country' ? 'country' : 'continent', name: cleanText(item.name, 100),
+    flag: cleanImage(item.flag), parentId: cleanId(item.parentId)
+  })).filter(item => !PLACE_ROOTS.includes(item.id));
+  const continentIds = new Set(catalog.places.filter(item => item.kind === 'continent').map(item => item.id));
+  catalog.places.forEach(item => { item.parentId = item.kind === 'continent' ? 'world' : (continentIds.has(item.parentId) ? item.parentId : ''); });
+  const countryIds = new Set(catalog.places.filter(item => item.kind === 'country').map(item => item.id));
+  const placeIds = new Set(['world', 'other', ...catalog.places.map(item => item.id)]);
+  const category = value => (TEAM_CATEGORIES.includes(value) ? value : '');
   catalog.competitions = normalizeList('competitions', 1000, (item, id) => ({
     id, name: cleanText(item.name, 120), logo: cleanImage(item.logo),
-    organizerType: ['organization', 'country', 'federation'].includes(item.organizerType) ? item.organizerType : 'organization',
-    organizerId: cleanId(item.organizerId),
+    placeId: placeIds.has(cleanId(item.placeId)) ? cleanId(item.placeId) : 'other',
     participantType: ['club', 'national', 'both'].includes(item.participantType) ? item.participantType : 'club',
-    participantIds: uniqueIds(item.participantIds, 500), guestIds: uniqueIds(item.guestIds, 500),
+    category: category(item.category),
+    participantIds: uniqueIds(item.participantIds, 500),
     // Tabela: formato (modelo, pontos, desempate, faixas, grupos), classificação oficial, ordem manual e rodada.
     ...(() => {
       const format = normalizeStandingsFormat(item.format);
@@ -478,8 +496,8 @@ function normalizeCatalog(source) {
   }));
   catalog.teams = normalizeList('teams', 3000, (item, id) => ({
     id, type: item.type === 'national' ? 'national' : 'club', name: cleanText(item.name, 120),
-    abbr: cleanText(item.abbr, 8).toUpperCase(), countryId: cleanId(item.countryId), federationId: cleanId(item.federationId),
-    category: cleanText(item.category, 40) || 'principal', crest: cleanImage(item.crest),
+    abbr: cleanText(item.abbr, 8).toUpperCase(), placeId: countryIds.has(cleanId(item.placeId)) ? cleanId(item.placeId) : 'other',
+    category: category(item.category) || 'principal', crest: cleanImage(item.crest),
     sourceProvider: item.sourceProvider === 'sofascore' ? 'sofascore' : '', sourceUrl: cleanText(item.sourceUrl, 2000),
     externalId: cleanText(item.externalId, 100), importedAt: Math.max(0, Math.floor(Number(item.importedAt) || 0)),
     externalIds: normalizeExternalIds(item.externalIds),
@@ -505,21 +523,10 @@ function normalizeCatalog(source) {
     externalId: cleanText(item.externalId, 100), importedAt: Math.max(0, Math.floor(Number(item.importedAt) || 0)),
     photo: cleanImage(item.photo), teamIds: uniqueIds(item.teamIds, 32)
   }));
-  const continentIds = new Set(catalog.continents.map(item => item.id));
-  const organizationIds = new Set(catalog.organizations.map(item => item.id));
-  const confederationIds = new Set(catalog.organizations.filter(item => item.kind === 'confederation').map(item => item.id));
-  const countryIds = new Set(catalog.countries.map(item => item.id));
-  const federationIds = new Set(catalog.federations.map(item => item.id));
   const teamIds = new Set(catalog.teams.map(item => item.id));
   const teamById = new Map(catalog.teams.map(item => [item.id, item]));
   const playerIds = new Set(catalog.players.map(item => item.id));
   const coachIds = new Set(catalog.coaches.map(item => item.id));
-  catalog.organizations.forEach(item => { if (!continentIds.has(item.continentId)) item.continentId = ''; });
-  catalog.countries.forEach(item => {
-    if (!continentIds.has(item.continentId)) item.continentId = '';
-    item.confederationIds = item.confederationIds.filter(id => confederationIds.has(id));
-  });
-  catalog.federations.forEach(item => { if (!countryIds.has(item.countryId)) item.countryId = ''; });
   catalog.players.forEach(item => {
     if (!countryIds.has(item.nationalityCountryId)) item.nationalityCountryId = '';
     const seenTeams = new Set();
@@ -535,23 +542,15 @@ function normalizeCatalog(source) {
     membershipRoster.get(link.teamId).push(player.id);
   }));
   catalog.teams.forEach(item => {
-    if (!countryIds.has(item.countryId)) item.countryId = '';
-    const federation = catalog.federations.find(value => value.id === item.federationId);
-    if (!federation || (item.countryId && federation.countryId !== item.countryId)) item.federationId = '';
     item.playerIds = item.playerIds.filter(id => playerIds.has(id));
     const rosterIds = new Set([...item.playerIds, ...(membershipRoster.get(item.id) || [])]);
     item.defaultStarterIds = item.defaultStarterIds.filter(id => rosterIds.has(id)).slice(0, 11);
     item.coachIds = item.coachIds.filter(id => coachIds.has(id));
   });
   catalog.competitions.forEach(item => {
-    const organizerExists = item.organizerType === 'country'
-      ? countryIds.has(item.organizerId)
-      : (item.organizerType === 'federation' ? federationIds.has(item.organizerId) : organizationIds.has(item.organizerId));
-    if (!organizerExists) item.organizerId = '';
+    // Participantes podem vir de qualquer lugar ("times de outros lugares"); só o tipo (clube/seleção) é conferido.
     const accepts = team => team && (item.participantType === 'both' || team.type === item.participantType);
     item.participantIds = item.participantIds.filter(id => accepts(teamById.get(id)));
-    const participantIds = new Set(item.participantIds);
-    item.guestIds = item.guestIds.filter(id => accepts(teamById.get(id)) && !participantIds.has(id));
     // Tabela: só times que existem no Banco.
     Object.keys(item.standings).forEach(key => { item.standings[key] = item.standings[key].filter(row => teamIds.has(row.teamId)); });
     Object.keys(item.manualOrder).forEach(key => { item.manualOrder[key] = item.manualOrder[key].filter(id => teamIds.has(id)); });
@@ -1113,6 +1112,7 @@ function migrateState(value) {
   normalizedWindowsFeeder.maxConcurrent = Math.max(1, Math.min(24, Math.floor(Number(normalizedWindowsFeeder.maxConcurrent) || 6)));
   if (JSON.stringify(value.windowsFeeder || {}) !== JSON.stringify(normalizedWindowsFeeder)) changed = true;
   value.windowsFeeder = normalizedWindowsFeeder;
+  if (migrateOldCatalog(value)) changed = true;
   const normalizedCatalog = normalizeCatalog(value.catalog);
   if (JSON.stringify(value.catalog || {}) !== JSON.stringify(normalizedCatalog)) changed = true;
   value.catalog = normalizedCatalog;
@@ -3342,7 +3342,7 @@ if (require.main === module) {
 
 module.exports = {
   normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge,
-  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, applyRoundFeed, applyStandingsFeed, normalizeLiveRounds,
+  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, normalizeLiveRounds,
   namesCompatible, findBestPlayerMatch, applyAutomaticCards, applyAutomaticStats, restoreGameStats, applyTeamIdentities,
   applySofaScore, resetSofaScoreMatch, buildPenaltyRounds, applyPenaltyShootout
 };

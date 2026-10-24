@@ -601,7 +601,7 @@
     const root = $(`#teamResults${capital(side)}`);
     const data = catalog();
     const query = $(`#teamSearch${capital(side)}`).value;
-    const countries = new Map((data.countries || []).map(country => [country.id, country.name]));
+    const countries = new Map((data.places || []).filter(place => place.kind === 'country').map(country => [country.id, country.name]));
     const teams = apply.searchTeams(data, query, 8);
     root.textContent = '';
     if (!(data.teams || []).length) {
@@ -616,7 +616,7 @@
       id: team.id,
       image: team.crest,
       name: team.name,
-      meta: [team.abbr, countries.get(team.countryId), `${apply.rosterForTeam(data, team).length} jogadores`].filter(Boolean).join(' · '),
+      meta: [team.abbr, countries.get(team.placeId), `${apply.rosterForTeam(data, team).length} jogadores`].filter(Boolean).join(' · '),
       attribute: `teamPick${capital(side)}`
     })));
   }

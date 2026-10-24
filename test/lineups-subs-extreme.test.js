@@ -676,7 +676,7 @@ test('Bateria 2 - Cenário 5: Verificação visual e renderização real no Goog
     const screenshot = await client.call('Page.captureScreenshot', { format: 'png' });
     assert.ok(screenshot.data, 'Screenshot capturado pelo Chrome');
 
-    const artifactPath = path.join('C:\\Users\\Hugo\\.gemini\\antigravity\\brain\\c3948e25-9f42-402f-a7b4-28a411eb45d1', 'chrome-model3-subs-extreme.png');
+    const artifactPath = path.join(os.tmpdir(), 'chrome-model3-subs-extreme.png');
     fs.writeFileSync(artifactPath, Buffer.from(screenshot.data, 'base64'));
     assert.ok(fs.existsSync(artifactPath), 'Arquivo do screenshot gravado no diretório de artefatos');
 

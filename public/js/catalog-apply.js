@@ -91,7 +91,7 @@
   }
 
   function linkedCompetitions(catalog, teamId) {
-    return list(catalog, 'competitions').filter(item => [...(item.participantIds || []), ...(item.guestIds || [])].includes(teamId));
+    return list(catalog, 'competitions').filter(item => (item.participantIds || []).includes(teamId));
   }
 
   function linkCounts(catalog, teamId) {
@@ -110,69 +110,69 @@
     coachesForTeam(catalog, team).forEach(coach => setCoachLink(catalog, teamId, coach.id, false));
     linkedCompetitions(catalog, teamId).forEach(item => {
       item.participantIds = (item.participantIds || []).filter(id => id !== teamId);
-      item.guestIds = (item.guestIds || []).filter(id => id !== teamId);
     });
     return counts;
   }
 
-  function countriesInScope(catalog, organizerType, organizerId) {
-    if (!catalog || !organizerType || !organizerId) return [];
-    const countries = list(catalog, 'countries');
-    if (organizerType === 'country') {
-      return countries.filter(c => c.id === organizerId);
-    }
-    if (organizerType === 'federation') {
-      const federation = findById(catalog, 'federations', organizerId);
-      if (!federation || !federation.countryId) return [];
-      return countries.filter(c => c.id === federation.countryId);
-    }
-    if (organizerType === 'organization') {
-      const organization = findById(catalog, 'organizations', organizerId);
-      if (!organization) return [];
-      if (organization.kind !== 'confederation') {
-        return countries;
-      }
-      return countries.filter(c => {
-        const hasExplicitConfed = Array.isArray(c.confederationIds) && c.confederationIds.includes(organization.id);
-        const matchesContinent = Boolean(organization.continentId && c.continentId === organization.continentId);
-        return hasExplicitConfed || matchesContinent;
-      });
-    }
-    return [];
+  // Árvore do Banco: Mundo e Outros são fixos; continentes ficam no Mundo e países no continente.
+  const ROOT_PLACES = {
+    world: { id: 'world', kind: 'world', name: 'Mundo', parentId: '' },
+    other: { id: 'other', kind: 'other', name: 'Outros', parentId: '' }
+  };
+  const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR');
+
+  function findPlace(catalog, id) {
+    return ROOT_PLACES[id] || list(catalog, 'places').find(item => item.id === id) || null;
   }
 
-  function eligibleTeamsForScope(catalog, { organizerType, organizerId, participantType = 'club' } = {}) {
-    if (!catalog) return [];
+  function placeChildren(catalog, parentId) {
+    return list(catalog, 'places').filter(item => item.parentId === parentId).sort(byName);
+  }
+
+  // Caminho do Mundo até o lugar (para o título: Mundo › América do Sul › Brasil).
+  function placePath(catalog, id) {
+    const path = [];
+    let place = findPlace(catalog, id);
+    while (place && path.length < 4) {
+      path.unshift(place);
+      place = place.parentId ? findPlace(catalog, place.parentId) : (place.kind === 'continent' ? ROOT_PLACES.world : null);
+    }
+    return path;
+  }
+
+  function countriesUnder(catalog, placeId) {
+    const countries = list(catalog, 'places').filter(item => item.kind === 'country');
+    if (placeId === 'world') return countries;
+    const place = findPlace(catalog, placeId);
+    if (!place) return [];
+    if (place.kind === 'continent') return countries.filter(item => item.parentId === place.id);
+    return place.kind === 'country' ? [place] : [];
+  }
+
+  // Times que uma competição do lugar pode escolher: país → os do país; continente → os dos países dele;
+  // Mundo → todos; Outros ou "times de outros lugares" → todos. Tipo e categoria filtram.
+  function teamsForPlace(catalog, placeId, { participantType = 'both', category = '', outside = false } = {}) {
     let teams = list(catalog, 'teams');
-    if (participantType && participantType !== 'both') {
-      teams = teams.filter(team => team.type === participantType);
+    if (!outside && placeId !== 'world' && placeId !== 'other') {
+      const ids = new Set(countriesUnder(catalog, placeId).map(item => item.id));
+      teams = teams.filter(team => ids.has(team.placeId));
     }
-    if (!organizerType || !organizerId) {
-      return teams;
-    }
+    if (participantType && participantType !== 'both') teams = teams.filter(team => (team.type || 'club') === participantType);
+    if (category) teams = teams.filter(team => (team.category || 'principal') === category);
+    return [...teams].sort(byName);
+  }
 
-    if (organizerType === 'country') {
-      return teams.filter(team => team.countryId === organizerId);
-    }
+  function competitionsForPlace(catalog, placeId) {
+    return list(catalog, 'competitions').filter(item => (item.placeId || 'other') === placeId).sort(byName);
+  }
 
-    if (organizerType === 'federation') {
-      const federation = findById(catalog, 'federations', organizerId);
-      if (!federation) return [];
-      return teams.filter(team => team.countryId === federation.countryId);
-    }
-
-    if (organizerType === 'organization') {
-      const organization = findById(catalog, 'organizations', organizerId);
-      if (!organization) return [];
-      if (organization.kind === 'confederation') {
-        const matchedCountries = countriesInScope(catalog, 'organization', organizerId);
-        const countryIds = new Set(matchedCountries.map(c => c.id));
-        return teams.filter(team => countryIds.has(team.countryId));
-      }
-      return teams;
-    }
-
-    return teams;
+  // Lugar só pode ser excluído vazio (sem países, times e competições).
+  function placeUsage(catalog, placeId) {
+    return {
+      children: placeChildren(catalog, placeId).length,
+      teams: list(catalog, 'teams').filter(team => team.placeId === placeId).length,
+      competitions: competitionsForPlace(catalog, placeId).length
+    };
   }
 
   function playerSnapshot(player, team) {
@@ -295,8 +295,7 @@
         name: teamName,
         abbr: String(teamData.abbr || teamName.slice(0, 3)).trim().toUpperCase(),
         type: 'club',
-        countryId: '',
-        federationId: '',
+        placeId: 'other',
         category: 'principal',
         crest: teamData.crest || '',
         primary: teamData.primary || '#e33b2f',
@@ -441,6 +440,9 @@
     const hex = value => (/^#[0-9a-f]{6}$/i.test(value || '') ? value.toLowerCase() : '');
     const usedIds = new Set(next.teams.map(team => team.id));
     const ids = [];
+    const target = (next.competitions || []).find(item => item.id === competitionId);
+    const targetPlace = target && findPlace(next, target.placeId);
+    const homePlaceId = targetPlace && targetPlace.kind === 'country' ? targetPlace.id : 'other';
     (unknownTeams || []).forEach((item, index) => {
       if (!item || !item.name) return;
       const externalId = String(item.externalId || '');
@@ -454,7 +456,7 @@
           id, type: 'club', name: item.name, abbr: String(item.abbr || item.name.slice(0, 3)).toUpperCase().slice(0, 8),
           crest: externalId ? `/api/image-proxy?url=${encodeURIComponent(`https://img.sofascore.com/api/v1/team/${externalId}/image`)}` : '',
           primary: hex(colors.primary) || '#e33b2f', secondary: hex(colors.secondary) || '#111111', textColor: hex(colors.text) || '#ffffff',
-          category: 'principal', playerIds: [], externalIds: { sofascore: externalId }
+          category: 'principal', placeId: homePlaceId, playerIds: [], externalIds: { sofascore: externalId }
         };
         next.teams.push(team);
       }
@@ -479,7 +481,7 @@
 
   window.PlacarCatalogApply = {
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
-    countriesInScope, eligibleTeamsForScope,
+    findPlace, placeChildren, placePath, countriesUnder, teamsForPlace, competitionsForPlace, placeUsage,
     playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName,
     findTeamMatch, saveTeamFromGame, teamsFromRoundFeed
   };
