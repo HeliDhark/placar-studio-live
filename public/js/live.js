@@ -396,7 +396,7 @@
     const original = (catalogData.competitions || []).find(item => item.id === id);
     if (!original) return control.toast('Escolha uma competição com tabela.', true);
     const live = (state().visual.liveRounds || {})[id] || {};
-    const round = window.PlacarStandings.liveRound(original, live.games || [], game(), live.closedGameId || '', live.feed || null, live.closedEventIds || []);
+    const round = window.PlacarStandings.liveRound(original, live.games || [], game(), live.closedGameId || '', live.feed || null, live.closedEventIds || [], live.official || null);
     const finished = round.games.filter(item => item.status === 'finished');
     if (!finished.length) return control.toast('Nenhum jogo encerrado para fechar.', true);
     if (!window.confirm(`Fechar a rodada? ${finished.length} jogo(s) encerrado(s) entram na tabela oficial de ${original.name}.`)) return;

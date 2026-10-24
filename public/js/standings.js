@@ -137,14 +137,26 @@
   // closedGameId: o jogo da transmissão já entrou na tabela oficial ("Fechar rodada") e não conta de novo.
   // Jogos do alimentador (SofaScore): só os com os dois times no Banco, com a chave ligada e ainda não fechados.
   // Mesmo par: transmissão > alimentador > digitado.
-  function liveRound(competition, games, game, closedGameId = '', feed = null, closedEventIds = []) {
+  // Tabela oficial ligada (official.enabled): o jogo que a tabela já contou (passou da base, ou sem base) fica fora,
+  // inclusive o da transmissão (pelas bases do mesmo jogo na lista do SofaScore).
+  function liveRound(competition, games, game, closedGameId = '', feed = null, closedEventIds = [], official = null) {
     const closed = closedGameId && game && game.id === closedGameId;
     const linked = broadcastGame(competition, game);
-    const broadcast = closed ? null : linked;
     const pair = item => [item.homeId, item.awayId].sort().join('|');
     const closedEvents = new Set((closedEventIds || []).map(String));
-    const fed = feed && feed.enabled !== false && Array.isArray(feed.games)
-      ? feed.games.filter(item => item && !item.unknown && item.homeId && item.awayId && !closedEvents.has(String(item.eventId)))
+    const keys = (((competition || {}).format || {}).groups || []).map(group => group.id);
+    const played = id => {
+      const row = (keys.length ? keys : ['main']).map(key => (((competition || {}).standings || {})[key] || []).find(item => item.teamId === id)).find(Boolean);
+      return row ? number(row.w) + number(row.d) + number(row.l) : null;
+    };
+    const counted = item => item.homeBase != null && item.awayBase != null && played(item.homeId) !== null && played(item.awayId) !== null
+      && played(item.homeId) <= item.homeBase && played(item.awayId) <= item.awayBase;
+    const inOfficial = item => Boolean(official && official.enabled) && !counted(item);
+    const feedList = feed && feed.enabled !== false && Array.isArray(feed.games) ? feed.games.filter(Boolean) : [];
+    const twin = linked && feedList.find(item => item.homeId && item.awayId && pair(item) === pair(linked));
+    const broadcast = closed || (twin && inOfficial(twin)) ? null : linked;
+    const fed = feedList.length
+      ? feedList.filter(item => !item.unknown && item.homeId && item.awayId && !closedEvents.has(String(item.eventId)) && !inOfficial(item))
         .map(item => ({ id: item.id, eventId: item.eventId, groupId: item.groupId || 'main', homeId: item.homeId, awayId: item.awayId, homeScore: number(item.homeScore), awayScore: number(item.awayScore), status: item.status, fromFeed: true }))
       : [];
     // Transmissão fechada: a cópia do SofaScore do mesmo jogo também fica fora.
@@ -171,7 +183,7 @@
     const groups = ((competition.format || {}).groups) || [];
     const group = groups.find(item => item.id === request.groupId) || groups[0] || null;
     const live = (liveRounds || {})[competition.id] || {};
-    const round = request.live ? liveRound(competition, live.games || [], game, live.closedGameId || '', live.feed || null, live.closedEventIds || []) : null;
+    const round = request.live ? liveRound(competition, live.games || [], game, live.closedGameId || '', live.feed || null, live.closedEventIds || [], live.official || null) : null;
     const rows = standingsTable(competition, catalog, group ? group.id : 'main', round);
     if (!rows.length) return null;
     const size = request.kind === 'full' ? 20 : 10;

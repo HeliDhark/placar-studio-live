@@ -25,13 +25,27 @@
 
   // Inclui o jogo da transmissão: sem os times ligados em Preparar jogo, vale o placar do SofaScore (e os times
   // entram no cadastro); ligados, o placar da transmissão tem prioridade (liveRound).
-  function buildRoundFeed(catalog, competition, feed) {
+  // Bases (jogos de cada time na tabela do Banco, para a tabela oficial não contar o jogo duas vezes): "Não começou"
+  // acompanha a tabela; depois fica a base de antes (visto pela primeira vez ao vivo: a atual; já encerrado: sem base).
+  function buildRoundFeed(catalog, competition, feed, previousGames = []) {
     const result = { games: [], unknownTeams: [], learnedIds: [] };
     if (!feed || !Array.isArray(feed.games)) return result;
     const groups = (competition && competition.format && competition.format.groups) || [];
     const keys = groups.length ? groups.map(group => group.id) : ['main'];
     const standings = (competition && competition.standings) || {};
     const inTable = (key, id) => (standings[key] || []).some(row => row.teamId === id);
+    const played = id => {
+      const row = id && keys.map(key => (standings[key] || []).find(item => item.teamId === id)).find(Boolean);
+      return row ? (Number(row.w) || 0) + (Number(row.d) || 0) + (Number(row.l) || 0) : null;
+    };
+    const previous = new Map((previousGames || []).filter(Boolean).map(item => [String(item.eventId), item]));
+    const baseOf = (item, side, teamId) => {
+      if (!teamId) return null;
+      if (item.status === 'pending') return played(teamId);
+      const before = previous.get(String(item.eventId));
+      if (before && before[side + 'Base'] != null) return before[side + 'Base'];
+      return item.status === 'live' ? played(teamId) : null;
+    };
     const unknownIds = new Set();
     const learned = new Set();
     feed.games.forEach(item => {
@@ -55,13 +69,32 @@
         id: `sofa_${item.eventId}`, eventId: String(item.eventId), groupId, homeId, awayId,
         homeName: item.homeName || '', awayName: item.awayName || '', homeAbbr: item.homeAbbr || '', awayAbbr: item.awayAbbr || '',
         homeScore: item.homeScore || 0, awayScore: item.awayScore || 0, status: item.status, minute: item.minute ?? null,
-        unknown: !(homeId && awayId)
+        unknown: !(homeId && awayId),
+        homeBase: baseOf(item, 'home', homeId), awayBase: baseOf(item, 'away', awayId)
       });
     });
     return result;
   }
 
-  const api = { matchFeedTeam, buildRoundFeed, nameKey };
+  // Tabela oficial do SofaScore: linhas dos times reconhecidos, na ordem do SofaScore; os outros vão para o cadastro.
+  function buildOfficialTable(catalog, feed) {
+    const result = { rows: [], order: [], unknownTeams: [], learnedIds: [] };
+    if (!feed || !Array.isArray(feed.rows)) return result;
+    [...feed.rows].sort((a, b) => (a.position || 0) - (b.position || 0)).forEach(row => {
+      const match = matchFeedTeam(catalog, { externalId: row.externalId, name: row.name });
+      if (!match) {
+        result.unknownTeams.push({ externalId: String(row.externalId || ''), name: row.name || '', abbr: row.abbr || '', colors: row.colors || null });
+        return;
+      }
+      if (result.order.includes(match.teamId)) return;
+      if (match.learned) result.learnedIds.push({ teamId: match.teamId, sofascore: String(row.externalId) });
+      result.order.push(match.teamId);
+      result.rows.push({ teamId: match.teamId, w: row.wins || 0, d: row.draws || 0, l: row.losses || 0, gf: row.scoresFor || 0, ga: row.scoresAgainst || 0 });
+    });
+    return result;
+  }
+
+  const api = { matchFeedTeam, buildRoundFeed, buildOfficialTable, nameKey };
   if (typeof window !== 'undefined') window.PlacarRoundFeed = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
