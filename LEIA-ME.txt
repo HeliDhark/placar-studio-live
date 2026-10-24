@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.54
+PLACAR STUDIO LIVE 1.0.55
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -101,6 +101,17 @@ continente da competição), com elenco, e a classificação oficial numa tabela
 única. Nada é duplicado: o time é reconhecido pelo ID do SofaScore ou pelo nome
 no mesmo país. Importar de novo na temporada seguinte tira da competição quem
 saiu (o time continua no país) e mantém os times incluídos à mão.
+
+1.0.55: o placar Padrão e o Simplificado foram retirados; o OBS mostra o
+Modelo 3 (TV). Cenas antigas passam para ele com a posição e a escala dele
+(0/0 e 1). Os botões Titulares e Reservas da escalação saíram (no Modelo 3 eles
+eram iguais a Completa e Quadro).
+
+Arbitragem (1.0.55, Preparar jogo > Competição > Arbitragem): Árbitro,
+Assistente 1, Assistente 2, 4º árbitro, VAR e AVAR, por jogo. O árbitro vem do
+SofaScore (com país, jogos apitados e média de cartões); se você digitar outro,
+o SofaScore não troca (apague o nome para voltar a receber). Os nomes já usados
+aparecem como sugestão ao digitar.
 
 Grupos pelo SofaScore (1.0.54): em competições com grupos no SofaScore
 (Libertadores, Sul-Americana), "Importar times" também monta os grupos no Banco

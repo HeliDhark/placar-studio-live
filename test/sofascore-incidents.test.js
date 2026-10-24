@@ -43,7 +43,7 @@ test('sofascore-incidents: aplica gols, placar, apresentação e cores da fixtur
   assert.equal(game.match.stadium, 'Saitama Stadium 2002');
   assert.equal(game.match.city, 'Saitama');
   assert.equal(game.match.round, '11ª rodada');
-  assert.equal(game.match.referee, 'Koji Takasaki');
+  assert.equal(game.match.officials.referee, 'Koji Takasaki');
 
   // Nomes e Siglas
   assert.equal(game.teams.home.name, 'Urawa Red Diamonds');

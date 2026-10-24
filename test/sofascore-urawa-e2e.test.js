@@ -66,7 +66,7 @@ test('sofascore-urawa-e2e: ciclo de vida completo com fixture real Urawa Red Dia
   assert.equal(game.match.stadium, 'Saitama Stadium 2002');
   assert.equal(game.match.city, 'Saitama');
   assert.equal(game.match.round, '11ª rodada');
-  assert.equal(game.match.referee, 'Koji Takasaki');
+  assert.equal(game.match.officials.referee, 'Koji Takasaki');
 
   // 2. Placar e Cronômetro
   assert.equal(game.match.scoreHome, 2);

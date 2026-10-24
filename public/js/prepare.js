@@ -832,10 +832,39 @@
     }
   }
 
+  // Arbitragem: nomes já usados viram sugestão; a linha conta de onde veio o árbitro.
+  let officialNamesToken = '';
+  function renderOfficials() {
+    if (!state()) return;
+    const names = state().officialNames || [];
+    const token = names.join('|');
+    if (token !== officialNamesToken) {
+      officialNamesToken = token;
+      const list = $('#officialNamesList');
+      list.textContent = '';
+      names.forEach(name => list.appendChild(new Option(name)));
+    }
+    const officials = (game().match || {}).officials || {};
+    let country = officials.refereeCountry || '';
+    try { if (country) country = new Intl.DisplayNames(['pt-BR'], { type: 'region' }).of(country) || country; } catch {}
+    const games = officials.refereeGames || 0;
+    const perGame = (value, digits) => (games ? (value / games).toFixed(digits).replace('.', ',') : '0');
+    $('#officialsRefereeInfo').textContent = !officials.referee
+      ? 'O árbitro chega pelo SofaScore quando o jogo tem link; os outros nomes são digitados (os já usados aparecem como sugestão).'
+      : officials.refereeSource === 'manual'
+        ? 'Árbitro digitado à mão: o SofaScore não troca. Apague o nome para voltar a receber do SofaScore.'
+        : `Árbitro do SofaScore${country ? ` · ${country}` : ''}${games ? ` · ${games} jogos · ${perGame(officials.refereeYellow, 1)} amarelos e ${perGame(officials.refereeRed, 2)} vermelhos por jogo` : ''}.`;
+  }
+
+  function bindOfficials() {
+    // Digitar o árbitro trava o nome (o SofaScore não troca); apagar devolve para o SofaScore.
+    $('#officialReferee').addEventListener('input', event => patchPath('match.officials.refereeSource', String(event.target.value || '').trim() ? 'manual' : '', 90));
+  }
+
   control.registerArea('prepare', {
-    render: () => { renderGameData(); render(false); renderStrip(); },
+    render: () => { renderGameData(); render(false); renderStrip(); renderOfficials(); },
     tick: renderSofaScore,
-    bind: () => { bindGameData(); bind(); bindStrip(); },
+    bind: () => { bindGameData(); bind(); bindStrip(); bindOfficials(); },
     onOpen: () => { renderLineups(true); render(true); }
   });
 })();

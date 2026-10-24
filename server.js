@@ -651,7 +651,55 @@ function normalizeMatchTimes(match) {
   match.stadium = cleanText(match.stadium, 60);
   match.city = cleanText(match.city, 60);
   match.round = cleanText(match.round, 60);
+  normalizeOfficials(match);
   return match;
+}
+
+// Arbitragem do jogo: árbitro (com país, jogos e cartões do SofaScore), assistentes, 4º árbitro, VAR e AVAR.
+// refereeSource diz quem pôs o árbitro: 'sofascore' (pode ser trocado na próxima leitura) ou 'manual' (fica).
+const OFFICIAL_ROLES = ['assistant1', 'assistant2', 'fourth', 'var', 'avar'];
+function normalizeOfficials(match) {
+  const source = safeObject(match.officials) ? match.officials : {};
+  const typed = cleanText(source.referee, 80);
+  const referee = typed || cleanText(match.referee, 80);
+  const count = value => Math.max(0, Math.floor(Number(value) || 0));
+  const origin = ['sofascore', 'manual'].includes(source.refereeSource) ? source.refereeSource : typed ? 'manual' : 'sofascore';
+  match.officials = {
+    referee, refereeSource: referee ? origin : '',
+    refereeCountry: cleanText(source.refereeCountry, 2).toUpperCase(),
+    refereeGames: count(source.refereeGames), refereeYellow: count(source.refereeYellow), refereeRed: count(source.refereeRed),
+    ...Object.fromEntries(OFFICIAL_ROLES.map(role => [role, cleanText(source[role], 80)]))
+  };
+  delete match.referee;
+}
+
+// Árbitro lido do SofaScore: entra se o campo está vazio ou veio do próprio SofaScore.
+function applyOfficials(game, payload) {
+  const info = safeObject(payload && payload.refereeInfo) ? payload.refereeInfo : (payload && payload.referee ? { name: payload.referee } : null);
+  const name = info ? cleanText(info.name, 80) : '';
+  if (!game || !name) return false;
+  const officials = game.match.officials || {};
+  if (officials.refereeSource === 'manual' && officials.referee) return false;
+  const count = value => Math.max(0, Math.floor(Number(value) || 0));
+  const next = {
+    ...officials, referee: name, refereeSource: 'sofascore', refereeCountry: cleanText(info.country, 2).toUpperCase(),
+    refereeGames: count(info.games), refereeYellow: count(info.yellowCards), refereeRed: count(info.redCards)
+  };
+  if (JSON.stringify(next) === JSON.stringify(officials)) return false;
+  game.match.officials = next;
+  return true;
+}
+
+// Memória dos nomes da arbitragem: todos os nomes usados nos jogos (sem repetir, ignorando maiúsculas), até 300.
+function officialNamesFor(value) {
+  const known = new Map();
+  const add = name => { const clean = cleanText(name, 80); if (clean && !known.has(clean.toLocaleLowerCase('pt-BR'))) known.set(clean.toLocaleLowerCase('pt-BR'), clean); };
+  (Array.isArray(value.officialNames) ? value.officialNames : []).forEach(add);
+  gameItems(value).forEach(game => {
+    const officials = (game.match && game.match.officials) || {};
+    ['referee', ...OFFICIAL_ROLES].forEach(role => add(officials[role]));
+  });
+  return [...known.values()].sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, 300);
 }
 
 // Estatísticas do jogo (Modelo 3): par casa/visitante por estatística; posse em %, personalizada com nome.
@@ -1142,6 +1190,9 @@ function migrateState(value) {
   normalizedWindowsFeeder.maxConcurrent = Math.max(1, Math.min(24, Math.floor(Number(normalizedWindowsFeeder.maxConcurrent) || 6)));
   if (JSON.stringify(value.windowsFeeder || {}) !== JSON.stringify(normalizedWindowsFeeder)) changed = true;
   value.windowsFeeder = normalizedWindowsFeeder;
+  const officialNames = officialNamesFor(value);
+  if (JSON.stringify(value.officialNames || []) !== JSON.stringify(officialNames)) changed = true;
+  value.officialNames = officialNames;
   if (migrateOldCatalog(value)) changed = true;
   const normalizedCatalog = normalizeCatalog(value.catalog);
   if (JSON.stringify(value.catalog || {}) !== JSON.stringify(normalizedCatalog)) changed = true;
@@ -2823,7 +2874,7 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
     if (payload.stadium) match.stadium = cleanText(payload.stadium, 60);
     if (payload.city) match.city = cleanText(payload.city, 60);
     if (payload.roundName || payload.round) match.round = cleanText(payload.roundName || (payload.round ? `${payload.round}ª rodada` : ''), 60);
-    if (payload.referee) match.referee = cleanText(payload.referee, 80);
+    applyOfficials(game, payload);
   }
 
   // Competição
@@ -3472,7 +3523,7 @@ if (require.main === module) {
 
 module.exports = {
   normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge,
-  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, applyCupFeed, cupTournamentForGame, normalizeLiveRounds,
+  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, applyCupFeed, applyOfficials, cupTournamentForGame, normalizeLiveRounds,
   namesCompatible, findBestPlayerMatch, applyAutomaticCards, applyAutomaticStats, restoreGameStats, applyTeamIdentities,
   applySofaScore, resetSofaScoreMatch, linkGameToCatalog, buildPenaltyRounds, applyPenaltyShootout
 };

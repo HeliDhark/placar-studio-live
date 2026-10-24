@@ -654,6 +654,17 @@
   }
 
   // Classificação oficial da competição do jogo (tabela única: a primeira; `tables` diz quantas vieram).
+  // Árbitro do jogo: nome, país (código), jogos apitados e cartões na carreira (vermelho direto + segundo amarelo).
+  function extractReferee(event) {
+    const referee = event && event.referee;
+    if (!referee || !referee.name) return null;
+    const count = value => Math.max(0, Math.floor(Number(value) || 0));
+    return {
+      name: clean(referee.name), country: clean(referee.country && referee.country.alpha2).toUpperCase().slice(0, 2),
+      games: count(referee.games), yellowCards: count(referee.yellowCards), redCards: count(referee.redCards) + count(referee.yellowRedCards)
+    };
+  }
+
   function extractStandingsFeed(event, standingsJson) {
     const tournamentId = event && event.tournament && event.tournament.uniqueTournament && event.tournament.uniqueTournament.id;
     const seasonId = event && event.season && event.season.id;
@@ -694,7 +705,8 @@
     const venue = event.venue || {};
     const stadium = (venue.stadium && venue.stadium.name) || venue.name || '';
     const city = (venue.city && venue.city.name) || '';
-    const referee = (event.referee && event.referee.name) || '';
+    const refereeInfo = extractReferee(event);
+    const referee = refereeInfo ? refereeInfo.name : '';
     const round = (event.roundInfo && event.roundInfo.round) || null;
     const roundName = (event.roundInfo && event.roundInfo.name) || (round ? `${round}ª rodada` : '');
     const tournament = event.tournament || {};
@@ -802,6 +814,7 @@
       city,
       venue: { stadium, city },
       referee,
+      refereeInfo,
       round,
       roundName,
       competition,
@@ -969,7 +982,8 @@
       extractAggregate,
       extractPenaltyShootout,
       extractRoundFeed,
-      extractStandingsFeed
+      extractStandingsFeed,
+      extractReferee
     };
   }
 })();
