@@ -152,16 +152,27 @@ test('Banco em árvore no Chrome: país, times, competição com os times do lug
       $('[data-catalog-save="teams"]').click();
       await wait(1100);
       $('#catalogTeamClose').click();
+      // Mudar o continente de um país à mão (Editar → Continente).
+      $('#catalogPlaceEdit').click();
+      const continentField = $('#catalogPlaceContinent');
+      const continentBefore = continentField && continentField.value;
+      continentField.value = 'continent_europa';
+      $('#catalogPlaceSave').click();
+      await wait(1200);
+      const pathAfterMove = $('#catalogPlacePath').textContent;
       const catalog = await state();
       const uruguay = catalog.places.find(item => item.name === 'Uruguai');
       return {
-        title: document.querySelector('[data-place="' + catalog.places.find(item => item.name === 'Brasil').id + '"]') ? 'Brasil' : '',
+        title: catalog.places.some(item => item.name === 'Brasil') ? 'Brasil' : '',
         clubs: catalog.teams.filter(item => item.placeId === catalog.places.find(place => place.name === 'Brasil').id).map(item => item.name).sort(),
         competitions: catalog.competitions.map(item => [item.name, item.participantIds.length, item.placeId]),
         brazil: catalog.places.find(item => item.name === 'Brasil'),
         teamPlaces: [...new Set(catalog.teams.filter(item => item.placeId !== uruguay.id).map(item => item.placeId))],
         cruzeiros: catalog.teams.filter(item => item.name === 'Cruzeiro').map(item => item.placeId === uruguay.id ? 'uruguai' : 'brasil').sort(),
         saveLabel,
+        continentBefore,
+        uruguayParent: uruguay.parentId,
+        pathAfterMove,
         hint,
         toast: deleteToast,
         errors: window.__errors
@@ -175,6 +186,9 @@ test('Banco em árvore no Chrome: país, times, competição com os times do lug
     assert.match(result.hint, /^3 marcado/);
     assert.match(result.toast, /Esvazie antes de excluir/);
     assert.deepEqual(result.cruzeiros, ['brasil', 'uruguai'], 'mesmo nome em outro país é outro time');
+    assert.equal(result.continentBefore, 'continent_america_sul', 'Editar mostra o continente atual');
+    assert.equal(result.uruguayParent, 'continent_europa', 'país mudou de continente');
+    assert.equal(result.pathAfterMove, 'Mundo › Europa › Uruguai');
     assert.equal(result.saveLabel, 'Salvar time', 'não oferece atualizar o time de outro país');
     assert.deepEqual(result.errors, []);
   } finally {

@@ -78,6 +78,14 @@
       box.hidden = !editor;
       if (editor) {
         $('#catalogPlaceEditorTitle').textContent = editor.mode === 'new' ? (editor.kind === 'continent' ? 'Novo continente' : 'Novo país') : `Editar ${item.name}`;
+        // País: escolhe (ou muda) o continente; continente fica sempre no Mundo.
+        $('#catalogPlaceContinentField').hidden = editor.kind !== 'country';
+        const select = $('#catalogPlaceContinent');
+        const options = [{ id: '', name: 'Sem continente' }, ...apply().placeChildren(data, 'world')];
+        if (select.dataset.token !== JSON.stringify(options)) {
+          select.dataset.token = JSON.stringify(options);
+          select.innerHTML = options.map(option => `<option value="${esc(option.id)}">${esc(option.name)}</option>`).join('');
+        }
         const preview = $('#catalogPlaceFlagPreview');
         if (flag) preview.src = flag; else preview.removeAttribute('src');
       }
@@ -97,6 +105,7 @@
         : { mode, parentId: item.parentId, kind: item.kind };
       flag = mode === 'edit' ? item.flag || '' : '';
       render();
+      $('#catalogPlaceContinent').value = editor.kind === 'country' ? editor.parentId || '' : '';
       $('#catalogPlaceName').value = mode === 'edit' ? item.name : '';
       $('#catalogPlaceName').focus();
     }
@@ -107,12 +116,13 @@
       const next = options.clone(catalog());
       if (!Array.isArray(next.places)) next.places = [];
       let id = current;
+      const continentId = editor.kind === 'country' ? $('#catalogPlaceContinent').value : 'world';
       if (editor.mode === 'new') {
         id = `place_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-        next.places.push({ id, kind: editor.kind, name, flag, parentId: editor.kind === 'continent' ? 'world' : editor.parentId });
+        next.places.push({ id, kind: editor.kind, name, flag, parentId: continentId });
       } else {
         const target = next.places.find(item => item.id === current);
-        if (target) Object.assign(target, { name, flag });
+        if (target) Object.assign(target, { name, flag, parentId: continentId });
       }
       current = id;
       editor = null;

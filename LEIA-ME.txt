@@ -109,6 +109,9 @@ continente da competição), com elenco, e a classificação oficial numa tabela
 no mesmo país. Importar de novo na temporada seguinte tira da competição quem
 saiu (o time continua no país) e mantém os times incluídos à mão.
 
+Em "Editar" de um país dá para trocar o nome, a bandeira e o continente (útil
+para um país criado sem continente por uma importação feita em Outros).
+
 Lugar só pode ser excluído vazio (sem países, times e competições). Escudo,
 logo e bandeira são opcionais. Jogadores e técnicos continuam na aba própria,
 com nacionalidade, posição, número, foto e vínculos. O cadastro é incluído no
