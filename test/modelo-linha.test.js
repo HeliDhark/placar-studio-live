@@ -71,3 +71,11 @@ test('servidor: cena aceita Modelo 3 ou Modelo Linha; outro valor vira Modelo 3'
   assert.deepEqual([linha.template, linha.x, linha.y, linha.scale], ['linha', 12, 8, 1.2]);
   assert.deepEqual([antigo.template, antigo.x, antigo.y, antigo.scale], ['tv', 0, 0, 1]);
 });
+
+test('GOOOOL legível: cor da letra pelo contraste com as duas faixas, com contorno na cor oposta', () => {
+  const { goalTextColor } = window.PlacarLinhaRules;
+  assert.deepEqual(plain(goalTextColor(['#6cabdd', '#ffffff'])), { fill: '#111111', stroke: '#ffffff' }, 'City: azul-claro e branco → letra escura');
+  assert.deepEqual(plain(goalTextColor(['#ff0000', '#000000'])), { fill: '#ffffff', stroke: '#111111' }, 'Flamengo: vermelho e preto → letra branca');
+  assert.deepEqual(plain(goalTextColor(['#670e36', '#95bfe5'])).fill, '#ffffff', 'Aston Villa: vinho e azul-claro → branca com contorno escuro');
+  assert.equal(goalTextColor(['#ffff00', '#ffffff']).fill, '#111111', 'amarelo e branco → escura');
+});

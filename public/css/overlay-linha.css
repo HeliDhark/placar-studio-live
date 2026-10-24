@@ -16,7 +16,7 @@
 .lp-away{padding-left:17px}
 .lp-abbr{display:block;font:700 48px/1 'League Spartan',Arial,sans-serif;white-space:nowrap;transform:translateY(4px)}
 .lp-score{z-index:6;background:#000;border-radius:0}
-.lp-digit{position:absolute;top:-30px;height:112px;width:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.lp-digit{position:absolute;top:-30px;height:112px;width:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;transition:opacity .2s}
 .lp-digit-home{left:0}.lp-digit-away{right:0}
 /* Os números da arte são um pouco mais largos que a Anton (proporção 0,52). */
 .lp-digit{transform:scaleX(1.12)}

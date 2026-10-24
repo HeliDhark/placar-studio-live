@@ -47,7 +47,19 @@
     return [main, distance < 120 ? darker : second];
   }
 
-  window.PlacarLinhaRules = { linhaSnapshot, goalColors };
+  // Letra do GOOOOL: branca ou quase preta, a que tiver o pior contraste maior com as duas cores das faixas; o contorno
+  // fino na cor oposta garante a leitura também sobre a faixa de pouco contraste.
+  function goalTextColor(colors) {
+    const luminance = value => {
+      const [r, g, b] = [1, 3, 5].map(index => parseInt(value.slice(index, index + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+    const worst = text => Math.min(...colors.map(color => contrast(text, hex(color) || '#000000')));
+    return worst('#ffffff') >= worst('#111111') ? { fill: '#ffffff', stroke: '#111111' } : { fill: '#111111', stroke: '#ffffff' };
+  }
+
+  window.PlacarLinhaRules = { linhaSnapshot, goalColors, goalTextColor };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -94,7 +106,7 @@
     el.goal = make('linha-goal', stage);
     stage.style.visibility = 'hidden';
     // Período e acréscimo começam escondidos atrás da vizinha.
-    [el.period, el.added].forEach(node => { node.dataset.on = '0'; node.style.transform = 'translateX(-200px)'; });
+    [el.period, el.added].forEach(node => { node.dataset.on = '0'; node.style.transform = 'translateX(-200px)'; node.style.opacity = '0'; });
   }
 
   const textWidth = node => { node.style.width = 'auto'; return Math.ceil(node.getBoundingClientRect().width / (layout && layout.scale || 1)); };
@@ -145,23 +157,43 @@
   function setDigit(side, value, animate) {
     const box = side === 'home' ? el.homeDigit : el.awayDigit;
     if (displayed[side] === value) return;
-    const previous = box.querySelector('span');
+    // Só o número mais recente conta como "anterior"; sobras de trocas rápidas saem na hora.
+    const spans = [...box.querySelectorAll('span')];
+    const previous = spans.pop() || null;
+    spans.forEach(span => span.remove());
     const next = document.createElement('span');
     next.textContent = String(value);
     box.appendChild(next);
     displayed[side] = value;
     if (!animate || !previous) { if (previous) previous.remove(); return; }
-    run(previous, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], 420).finished.then(() => previous.remove()).catch(() => {});
-    run(next, [{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 420);
+    // O fim fica no estilo (o número novo parado e visível), sem depender de animação segurando o último quadro.
+    previous.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], { duration: 420, easing: EASE, fill: 'forwards' }).finished.then(() => previous.remove()).catch(() => previous.remove());
+    next.animate([{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 420, easing: EASE });
   }
 
   // Período e acréscimo: deslizam de trás da vizinha quando aparecem e voltam quando somem.
+  // O estado final fica no estilo (as animações não seguram o fim), o que também redesenha bem no navegador do OBS.
+  function settle(node, transform, opacity) {
+    node.getAnimations().forEach(animation => animation.cancel());
+    node.style.transform = transform;
+    node.style.opacity = opacity;
+  }
+  const once = (node, frames, duration, delay, end) => {
+    const animation = node.animate(frames, { duration, delay, easing: EASE, fill: 'backwards' });
+    animation.finished.then(() => { node.style.transform = end.transform; node.style.opacity = end.opacity; animation.cancel(); }).catch(() => {});
+    node.style.transform = end.transform;
+    node.style.opacity = end.opacity;
+    return animation;
+  };
   function toggleSide(node, visible, width) {
     const now = node.dataset.on === '1';
     if (now === visible) return;
     node.dataset.on = visible ? '1' : '0';
-    if (!shown) { node.style.transform = visible ? 'translateX(0)' : `translateX(${-width - TUCK}px)`; return; }
-    run(node, visible ? [{ transform: `translateX(${-width - TUCK}px)` }, { transform: 'translateX(0)' }] : [{ transform: 'translateX(0)' }, { transform: `translateX(${-width - TUCK}px)` }], 550);
+    const away = `translateX(${-width - TUCK}px)`;
+    if (!shown) return settle(node, visible ? 'translateX(0)' : away, visible ? '1' : '0');
+    node.getAnimations().forEach(animation => animation.cancel());
+    if (visible) once(node, [{ transform: away, opacity: 0, offset: 0 }, { transform: away, opacity: 1, offset: 0.001 }, { transform: 'translateX(0)', opacity: 1 }], 550, 0, { transform: 'translateX(0)', opacity: '1' });
+    else once(node, [{ transform: 'translateX(0)', opacity: 1 }, { transform: away, opacity: 1, offset: 0.999 }, { transform: away, opacity: 0 }], 550, 0, { transform: away, opacity: '0' });
   }
 
   function render(snap, module = {}, wantShown = true) {
@@ -187,12 +219,17 @@
     el.stage.style.visibility = 'visible';
     const spot = layout;
     // Cada peça fica invisível até a vez dela; então aparece já escondida atrás da vizinha e desliza para fora.
-    const slide = (node, from, duration, delay) => run(node, [
-      { transform: `translateX(${from}px)`, opacity: 0, offset: 0 },
-      { transform: `translateX(${from}px)`, opacity: 1, offset: 0.001 },
-      { transform: 'translateX(0)', opacity: 1 }
-    ], duration, delay);
-    run(el.score, [{ clipPath: 'inset(-60px 50% -60px 50%)' }, { clipPath: 'inset(-60px 0 -60px 0)' }], 600);
+    const slide = (node, from, duration, delay) => {
+      node.getAnimations().forEach(animation => animation.cancel());
+      once(node, [
+        { transform: `translateX(${from}px)`, opacity: 0, offset: 0 },
+        { transform: `translateX(${from}px)`, opacity: 1, offset: 0.001 },
+        { transform: 'translateX(0)', opacity: 1 }
+      ], duration, delay, { transform: 'translateX(0)', opacity: '1' });
+    };
+    el.score.getAnimations().forEach(animation => animation.cancel());
+    once(el.score, [{ clipPath: 'inset(-60px 50% -60px 50%)', opacity: 1 }, { clipPath: 'inset(-60px 0 -60px 0)', opacity: 1 }], 600, 0, { transform: 'none', opacity: '1' });
+    el.score.style.clipPath = 'inset(-60px 0 -60px 0)';
     slide(el.home, TEAM_W, 1150, 600);
     slide(el.away, -TEAM_W, 1150, 600);
     const periodOn = el.period.dataset.on === '1';
@@ -201,16 +238,22 @@
     if (el.added.dataset.on === '1') slide(el.added, -spot.addedW - TUCK - 40, 600, 2300);
   }
 
-  // Saída: o inverso, em ~900 ms.
+  // Saída: o inverso, em ~900 ms; cada peça apaga enquanto entra por baixo da vizinha (nada fica amontoado à vista).
   function leave() {
     shown = false;
     const spot = layout;
-    if (el.added.dataset.on === '1') run(el.added, [{ transform: 'translateX(0)' }, { transform: `translateX(${-spot.addedW - TUCK - 40}px)` }], 250);
-    run(el.clock, [{ transform: 'translateX(0)' }, { transform: `translateX(${-spot.clockW - TUCK - spot.periodW}px)` }], 300, 100);
-    if (el.period.dataset.on === '1') run(el.period, [{ transform: 'translateX(0)' }, { transform: `translateX(${-spot.periodW - TUCK}px)` }], 250, 250);
-    run(el.home, [{ transform: 'translateX(0)' }, { transform: `translateX(${TEAM_W}px)` }], 350, 350);
-    run(el.away, [{ transform: 'translateX(0)' }, { transform: `translateX(${-TEAM_W}px)` }], 350, 350);
-    run(el.score, [{ clipPath: 'inset(-60px 0 -60px 0)' }, { clipPath: 'inset(-60px 50% -60px 50%)' }], 250, 650).finished.then(() => { if (!shown) el.stage.style.visibility = 'hidden'; }).catch(() => {});
+    const hideUnder = (node, to, duration, delay) => {
+      node.getAnimations().forEach(animation => animation.cancel());
+      once(node, [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${to}px)`, opacity: 0 }], duration, delay, { transform: `translateX(${to}px)`, opacity: '0' });
+    };
+    if (el.added.dataset.on === '1') hideUnder(el.added, -spot.addedW - TUCK - 40, 250, 0);
+    hideUnder(el.clock, -spot.clockW - TUCK - spot.periodW, 300, 100);
+    if (el.period.dataset.on === '1') hideUnder(el.period, -spot.periodW - TUCK, 250, 250);
+    hideUnder(el.home, TEAM_W, 350, 350);
+    hideUnder(el.away, -TEAM_W, 350, 350);
+    el.score.getAnimations().forEach(animation => animation.cancel());
+    const closing = el.score.animate([{ clipPath: 'inset(-60px 0 -60px 0)' }, { clipPath: 'inset(-60px 50% -60px 50%)' }], { duration: 250, delay: 650, easing: EASE, fill: 'forwards' });
+    closing.finished.then(() => { if (!shown) el.stage.style.visibility = 'hidden'; }).catch(() => {});
   }
 
   // ---- Gol: faixas nas cores do time sobem, escudo sobe e vai para a esquerda, GOOOOL preenche; depois descem. ----
@@ -236,7 +279,7 @@
     });
     stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], 330, index * step));
     // As pontas dos números (que saem da barra) somem enquanto as faixas cobrem a barra.
-    [el.homeDigit, el.awayDigit].forEach(box => run(box, [{ opacity: 1 }, { opacity: 0 }], 200, 120));
+    setTimeout(() => [el.homeDigit, el.awayDigit].forEach(box => { box.style.opacity = '0'; }), 120);
     await wait(600);
     let crestEnd = 18;
     if (team.crest) {
@@ -259,6 +302,10 @@
     let count = 1;
     while (count < 40 && widthOf(`G${'O'.repeat(count + 1)}L`) <= room) count += 1;
     word.textContent = `G${'O'.repeat(count)}L`;
+    const ink = goalTextColor([first, second]);
+    word.style.color = ink.fill;
+    word.style.webkitTextStroke = `2px ${ink.stroke}`;
+    word.style.paintOrder = 'stroke fill';
     run(word, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 500);
     await wait(500 + 2000);
     if (item.cancelled) return finishGoal(stripes);
@@ -272,7 +319,7 @@
   function finishGoal() {
     el.goal.textContent = '';
     el.goal.style.display = 'none';
-    [el.homeDigit, el.awayDigit].forEach(box => { box.getAnimations().forEach(animation => animation.cancel()); box.style.opacity = '1'; });
+    [el.homeDigit, el.awayDigit].forEach(box => { box.style.opacity = '1'; });
     playing = null;
     if (current) ['home', 'away'].forEach(side => setDigit(side, current[side].score, shown));
     next();
