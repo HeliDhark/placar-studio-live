@@ -473,7 +473,7 @@ function normalizeCatalog(source) {
   const catalog = { version: 2, places: [], competitions: [], teams: [], players: [], coaches: [] };
   catalog.places = normalizeList('places', 500, (item, id) => ({
     id, kind: item.kind === 'country' ? 'country' : 'continent', name: cleanText(item.name, 100),
-    flag: cleanImage(item.flag), parentId: cleanId(item.parentId)
+    flag: cleanImage(item.flag), parentId: cleanId(item.parentId), code: cleanText(item.code, 2).toUpperCase()
   })).filter(item => !PLACE_ROOTS.includes(item.id));
   const continentIds = new Set(catalog.places.filter(item => item.kind === 'continent').map(item => item.id));
   catalog.places.forEach(item => { item.parentId = item.kind === 'continent' ? 'world' : (continentIds.has(item.parentId) ? item.parentId : ''); });

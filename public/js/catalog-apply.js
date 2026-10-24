@@ -479,9 +479,130 @@
     return next;
   }
 
+  // Importar pelo link: país pelo código do SofaScore (o que falta nasce no continente indicado), time sem duplicar
+  // (ID do SofaScore em qualquer lugar; nome só no mesmo país), elenco com transferência e técnico.
+  const uniqueId = (catalog, name, wanted) => {
+    let id = wanted;
+    while (list(catalog, name).some(item => item.id === id)) id += '_';
+    return id;
+  };
+
+  function continentOf(catalog, placeId) {
+    const place = findPlace(catalog, placeId);
+    if (!place) return '';
+    return place.kind === 'continent' ? place.id : place.kind === 'country' ? place.parentId || '' : '';
+  }
+
+  function findOrCreateCountry(catalog, country, continentId) {
+    if (!country || (!country.code && !country.name)) return null;
+    if (!Array.isArray(catalog.places)) catalog.places = [];
+    const key = normalizeName(country.name);
+    let place = catalog.places.find(item => item.kind === 'country' && ((country.code && item.code === country.code) || (key && normalizeName(item.name) === key)));
+    if (!place) {
+      place = { id: uniqueId(catalog, 'places', `place_${(country.code || key || 'pais').toLowerCase().replace(/[^a-z0-9]+/g, '_')}`), kind: 'country', name: country.name || country.code, flag: '', code: country.code || '', parentId: continentId || '' };
+      catalog.places.push(place);
+    } else if (country.code && !place.code) place.code = country.code;
+    return place;
+  }
+
+  function upsertImportedTeam(catalog, data, placeId) {
+    if (!Array.isArray(catalog.teams)) catalog.teams = [];
+    if (!Array.isArray(catalog.players)) catalog.players = [];
+    if (!Array.isArray(catalog.coaches)) catalog.coaches = [];
+    const key = normalizeName(data.name);
+    const sofascore = item => String((item.externalIds || {}).sofascore || '');
+    let team = catalog.teams.find(item => data.externalId && sofascore(item) === data.externalId)
+      || catalog.teams.find(item => item.placeId === placeId && normalizeName(item.name) === key && (!sofascore(item) || sofascore(item) === data.externalId));
+    const hex = (value, fallback) => (/^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback);
+    const crest = data.externalId ? `/api/image-proxy?url=${encodeURIComponent(`https://img.sofascore.com/api/v1/team/${data.externalId}/image`)}` : '';
+    let created = false;
+    if (!team) {
+      created = true;
+      team = {
+        id: uniqueId(catalog, 'teams', `team_sofa_${data.externalId || Date.now().toString(36)}`), type: data.national ? 'national' : 'club',
+        name: data.name, abbr: data.abbr || data.name.slice(0, 3).toUpperCase(), placeId, category: data.category || 'principal', crest,
+        primary: hex(data.colors && data.colors.primary, '#e33b2f'), secondary: hex(data.colors && data.colors.secondary, '#111111'), textColor: hex(data.colors && data.colors.text, '#ffffff'),
+        formation: '4-3-3', playerIds: [], defaultStarterIds: [], coachIds: [], sourceProvider: 'sofascore', sourceUrl: '', externalId: data.externalId || '',
+        importedAt: Date.now(), externalIds: { sofascore: data.externalId || '' }
+      };
+      catalog.teams.push(team);
+    } else {
+      if (!team.externalIds) team.externalIds = {};
+      if (data.externalId && !team.externalIds.sofascore) team.externalIds.sofascore = data.externalId;
+      if (!team.crest) team.crest = crest;
+      if (!team.abbr && data.abbr) team.abbr = data.abbr;
+      team.importedAt = Date.now();
+    }
+    const roster = rosterForTeam(catalog, team);
+    (data.players || []).forEach(item => {
+      let player = catalog.players.find(value => item.externalId && String(value.externalId || '') === item.externalId)
+        || roster.find(value => normalizeName(value.name) === normalizeName(item.name));
+      if (!player) {
+        player = { id: uniqueId(catalog, 'players', `player_sofa_${item.externalId}`), name: item.name, nationalityCountryId: '', number: item.number || '', position: item.position || 'MF', photo: '', sourceProvider: 'sofascore', sourceUrl: '', externalId: item.externalId || '', importedAt: Date.now(), memberships: [] };
+        catalog.players.push(player);
+      } else if (item.externalId && !player.externalId) player.externalId = item.externalId;
+      setPlayerLink(catalog, team.id, player.id, true);
+      const link = (player.memberships || []).find(value => value.teamId === team.id);
+      if (link) Object.assign(link, { number: item.number || link.number || '', position: item.position || link.position || 'MF' });
+    });
+    if (data.coach && data.coach.name) {
+      let coach = catalog.coaches.find(value => (data.coach.externalId && String(value.externalId || '') === data.coach.externalId) || normalizeName(value.name) === normalizeName(data.coach.name));
+      if (!coach) {
+        coach = { id: uniqueId(catalog, 'coaches', `coach_sofa_${data.coach.externalId || Date.now().toString(36)}`), name: data.coach.name, nationalityCountryId: '', photo: '', teamIds: [], sourceProvider: 'sofascore', sourceUrl: '', externalId: data.coach.externalId || '', importedAt: Date.now() };
+        catalog.coaches.push(coach);
+      }
+      coachesForTeam(catalog, team).filter(value => value.id !== coach.id).forEach(value => setCoachLink(catalog, team.id, value.id, false));
+      setCoachLink(catalog, team.id, coach.id, true);
+    }
+    return { team, created };
+  }
+
+  // Importar time (no país escolhido; em Outros, vai para o país dele).
+  function importTeam(catalog, data, placeId) {
+    const next = JSON.parse(JSON.stringify(catalog || {}));
+    const place = findPlace(next, placeId);
+    const home = place && place.kind === 'country' ? place : findOrCreateCountry(next, data.country, '');
+    const { team } = upsertImportedTeam(next, data, home ? home.id : 'other');
+    return { catalog: next, teamId: team.id };
+  }
+
+  // Importar times da competição: cada time no país dele (o que falta nasce no continente da competição);
+  // participantes = importados + os incluídos à mão (sem ID do SofaScore); tabela única recebe a classificação.
+  function importCompetition(catalog, competitionId, data) {
+    const next = JSON.parse(JSON.stringify(catalog || {}));
+    const competition = list(next, 'competitions').find(item => item.id === competitionId);
+    if (!competition) return { catalog: next, summary: { teams: 0, created: 0, players: 0 } };
+    const continentId = continentOf(next, competition.placeId);
+    const ids = [];
+    let created = 0;
+    let players = 0;
+    (data.teams || []).forEach(item => {
+      const home = findOrCreateCountry(next, item.country, continentId);
+      const result = upsertImportedTeam(next, item, home ? home.id : (findPlace(next, competition.placeId) || {}).kind === 'country' ? competition.placeId : 'other');
+      ids.push(result.team.id);
+      if (result.created) created += 1;
+      players += (item.players || []).length;
+    });
+    const manual = (competition.participantIds || []).filter(id => {
+      const team = list(next, 'teams').find(item => item.id === id);
+      return team && !String((team.externalIds || {}).sofascore || '');
+    });
+    competition.participantIds = [...new Set([...ids, ...manual])];
+    competition.externalIds = { ...(competition.externalIds || {}), sofascore: data.externalId || '' };
+    const groups = (competition.format && competition.format.groups) || [];
+    if (!groups.length && (data.standings || []).length) {
+      const bySofascore = new Map(list(next, 'teams').map(team => [String((team.externalIds || {}).sofascore || ''), team.id]));
+      const rows = [...data.standings].sort((a, b) => a.position - b.position).filter(row => bySofascore.has(String(row.externalId)))
+        .map(row => ({ teamId: bySofascore.get(String(row.externalId)), w: row.wins || 0, d: row.draws || 0, l: row.losses || 0, gf: row.scoresFor || 0, ga: row.scoresAgainst || 0 }));
+      competition.standings = { ...(competition.standings || {}), main: rows };
+      competition.manualOrder = { ...(competition.manualOrder || {}), main: rows.map(row => row.teamId) };
+    }
+    return { catalog: next, summary: { teams: ids.length, created, players } };
+  }
+
   window.PlacarCatalogApply = {
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
-    findPlace, placeChildren, placePath, countriesUnder, teamsForPlace, competitionsForPlace, placeUsage,
+    findPlace, placeChildren, placePath, countriesUnder, teamsForPlace, competitionsForPlace, placeUsage, importTeam, importCompetition,
     playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName,
     findTeamMatch, saveTeamFromGame, teamsFromRoundFeed
   };
