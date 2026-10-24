@@ -2,8 +2,31 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
 
-const serverUrl = 'http://127.0.0.1:4567';
+// Servidor próprio e temporário: nunca o placar de verdade (porta 4567), que está no ar.
+const port = 47000 + Math.floor(Math.random() * 1000);
+const serverUrl = `http://127.0.0.1:${port}`;
+const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'placar-vasco-boca-'));
+let child;
+
+test.before(async () => {
+  child = spawn(process.execPath, ['server.js'], {
+    cwd: path.resolve(__dirname, '..'),
+    env: { ...process.env, PORT: String(port), NO_OPEN: '1', NO_WINDOWS_FEEDER: '1', PLACAR_DATA_ROOT: dataRoot, PLACAR_DISCOVERY_PORT: String(port + 1) },
+    stdio: 'ignore'
+  });
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try { if ((await fetch(`${serverUrl}/api/state`)).ok) return; } catch {}
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error('Servidor de teste não iniciou.');
+});
+
+test.after(() => { if (child) child.kill(); });
 
 async function jsonRequest(url, options = {}) {
   const response = await fetch(url, {
