@@ -235,10 +235,51 @@
     if (!options.keepUrl && $('#catalogTeamImportUrl')) $('#catalogTeamImportUrl').value = '';
   }
 
+  // Importar pelo link: o painel pede, o alimentador do Windows busca no SofaScore e o painel acompanha até o fim.
+  async function runImport(kind, id, onProgress) {
+    const created = await fetch('/api/catalog/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id }) });
+    const answer = await created.json().catch(() => ({}));
+    if (!created.ok) { const error = new Error(answer.message || 'Não foi possível pedir a importação.'); error.status = created.status; throw error; }
+    const started = Date.now();
+    while (Date.now() - started < 6 * 60 * 1000) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      const job = (await (await fetch(`/api/catalog/import/${answer.job.id}`)).json()).job;
+      if (!job) throw new Error('A importação se perdeu. Tente de novo.');
+      if (job.status === 'done') return job.result;
+      if (job.status === 'error') throw new Error(job.message);
+      if (onProgress) onProgress(job);
+    }
+    throw new Error('O alimentador não respondeu a tempo. Confira se o placar está com o alimentador ligado.');
+  }
+
   async function pullTeamImport() {
     if (teamImportBusy) return;
     const url = clean($('#catalogTeamImportUrl').value);
     if (!url) return control.toast('Cole o link da página do time no SofaScore.', true);
+    const teamId = window.PlacarSofaScoreImport.teamIdFromLink(url);
+    if (teamId) {
+      const button = $('#catalogTeamImportPull');
+      teamImportBusy = true;
+      button.disabled = true;
+      button.textContent = 'Importando…';
+      setTeamImportStatus('Buscando o time e o elenco no SofaScore…');
+      try {
+        const data = await runImport('team', teamId);
+        const { catalog: next, teamId: savedId } = window.PlacarCatalogApply.importTeam(catalog(), data, editing.teamPlace);
+        selected.teams = savedId;
+        editing.teamPlace = (next.teams.find(item => item.id === savedId) || {}).placeId || editing.teamPlace;
+        setTeamImportStatus(`${data.name} importado com ${data.players.length} jogador(es)${data.coach ? ' e o técnico' : ''}.`, 'success');
+        persist(next, `${data.name} importado do SofaScore.`);
+        return;
+      } catch (error) {
+        if (error.status !== 409) { setTeamImportStatus(error.message, 'error'); control.toast(error.message, true); return; }
+        setTeamImportStatus('Alimentador do Windows desligado: preenchi só o ID, o nome e o escudo (o elenco vem com o alimentador ligado).');
+      } finally {
+        teamImportBusy = false;
+        button.disabled = false;
+        button.textContent = 'Puxar informações';
+      }
+    }
 
     const sofaMatch = url.match(/sofascore\.com\/(?:[a-z]{2}\/)?(?:time|team)\/[^/]+\/([^/]+)\/(\d+)/i)
       || url.match(/sofascore\.com\/.*\/(\d+)$/i);
@@ -802,6 +843,28 @@
       if (knockoutEditor) knockoutEditor.render();
       event.target.value = '';
       control.toast(`Times de ${source.name} marcados. Tire ou acrescente à mão e salve.`);
+    });
+    $('#catalogCompetitionImport').addEventListener('click', async () => {
+      const button = $('#catalogCompetitionImport');
+      const status = $('#catalogCompetitionImportStatus');
+      const id = window.PlacarSofaScoreImport.tournamentIdFromLink($('#catalogCompetitionIdSofascore').value);
+      if (!selected.competitions) return control.toast('Salve a competição antes de importar os times.', true);
+      if (!id) return control.toast('Preencha o ID no SofaScore da competição (em "IDs nas plataformas") ou cole o link dela ali.', true);
+      button.disabled = true;
+      status.textContent = 'Pedindo ao alimentador do Windows…';
+      try {
+        const data = await runImport('competition', id, job => {
+          status.textContent = job.total ? `Importando… ${job.done} de ${job.total}${job.message ? ` · ${job.message}` : ''}` : job.message || 'Buscando no SofaScore…';
+        });
+        const { catalog: next, summary } = window.PlacarCatalogApply.importCompetition(catalog(), selected.competitions, data);
+        status.textContent = `${summary.teams} time(s) importado(s): ${summary.created} novo(s), ${summary.players} jogador(es).`;
+        persist(next, `${data.name}: ${summary.teams} times importados.`);
+      } catch (error) {
+        status.textContent = error.message;
+        control.toast(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
     });
     $('#catalogCompetitionNewTeam').addEventListener('click', () => {
       if (!selected.competitions) return control.toast('Salve a competição antes de criar um time nela.', true);

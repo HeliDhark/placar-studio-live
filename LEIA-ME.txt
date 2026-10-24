@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.51
+PLACAR STUDIO LIVE 1.0.52
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -98,6 +98,16 @@ em Outros, de qualquer lugar. Dá para buscar pelo nome, marcar todos de outra
 competição do mesmo lugar em "Usar os times de…", criar um time novo que já
 entra na competição em "+ time" e, no Avançado, mostrar times de outros
 lugares. Um time é um cadastro só, compartilhado entre as competições.
+
+Importar pelo SofaScore (1.0.52, com "Executar jogos em segundo plano" ligado em
+Ajustes): no time, cole o link dele no SofaScore e clique em "Puxar informações"
+(vêm nome, sigla, cores, escudo, elenco e técnico). Na competição salva, preencha
+o ID no SofaScore (ou cole o link dela) e clique em "Importar times": vêm todos os
+times da temporada atual, cada um no seu país (o país que faltar é criado no
+continente da competição), com elenco, e a classificação oficial numa tabela
+única. Nada é duplicado: o time é reconhecido pelo ID do SofaScore ou pelo nome
+no mesmo país. Importar de novo na temporada seguinte tira da competição quem
+saiu (o time continua no país) e mantém os times incluídos à mão.
 
 Lugar só pode ser excluído vazio (sem países, times e competições). Escudo,
 logo e bandeira são opcionais. Jogadores e técnicos continuam na aba própria,

@@ -4,7 +4,7 @@
 // times e classificação).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeTeam, normalizeCompetition, teamIdFromLink, tournamentIdFromLink } = require('../windows-feeder/sofascore-import');
+const { normalizeTeam, normalizeCompetition, teamIdFromLink, tournamentIdFromLink } = require('../public/js/sofascore-import');
 const plain = value => JSON.parse(JSON.stringify(value));
 
 const teamJson = { team: { id: 1954, name: 'Cruzeiro', nameCode: 'CRU', national: false, gender: 'M', teamColors: { primary: '#0033CC', secondary: '#0033cc', text: '#ffffff' }, country: { alpha2: 'BR', name: 'Brazil' }, manager: { id: 794590, name: 'Artur Jorge' } } };
