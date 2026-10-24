@@ -331,7 +331,8 @@
       ? `Rodada ${feed.round || '?'} · atualizado há ${Math.max(0, Math.round((Date.now() - (feed.updatedAt || 0)) / 1000))} s`
       : 'Sem jogos do SofaScore: o jogo precisa ter link do SofaScore e estar ligado a esta competição.';
     $('#tableFeedRegister').hidden = !(feed && feed.enabled !== false && (feed.unknownTeams || []).length);
-    const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => item.unknown || (item.groupId || 'main') === groupId) : [];
+    const broadcastPair = broadcast ? [broadcast.homeId, broadcast.awayId].sort().join('|') : '';
+    const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => (item.unknown || (item.groupId || 'main') === groupId) && [item.homeId, item.awayId].sort().join('|') !== broadcastPair) : [];
     const closedEvents = new Set(live.closedEventIds || []);
     const token = JSON.stringify([competition && competition.id, groupId, tableTeams, games, broadcast, feedGames, [...closedEvents]]);
     if (token === roundToken) return;
@@ -342,7 +343,7 @@
     if (broadcast && broadcast.groupId === groupId) {
       box.appendChild(Object.assign(document.createElement('div'), { className: 'round-broadcast', textContent: `Transmissão: ${name(broadcast.homeId)} ${broadcast.homeScore} × ${broadcast.awayScore} ${name(broadcast.awayId)} · ${STATUS_LABELS[broadcast.status]} (do placar)` }));
     } else if (game().match.catalogCompetitionId === competition.id) {
-      box.appendChild(Object.assign(document.createElement('div'), { className: 'hint', textContent: 'O jogo da transmissão entra sozinho quando os dois times vierem do Banco (Preparar jogo > Times).' }));
+      box.appendChild(Object.assign(document.createElement('div'), { className: 'hint', textContent: 'Jogo da transmissão: com os dois times do Banco em Preparar jogo > Times, vale o placar ao vivo; sem isso, vale o do SofaScore.' }));
     }
     feedGames.forEach(item => {
       const minute = item.status === 'live' && item.minute != null ? ` ${item.minute}'` : '';

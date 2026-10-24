@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.46
+PLACAR STUDIO LIVE 1.0.47
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -124,11 +124,13 @@ Tabela de classificação (em cada competição):
 - Jogos da rodada pelo SofaScore: quando o jogo da transmissão tem link do
   SofaScore e está ligado à competição, o alimentador lê a cada 30 segundos os
   placares de todos os jogos da rodada e eles entram sozinhos na classificação
-  ao vivo (marcados "SofaScore"). Os times são reconhecidos pelo ID do SofaScore
+  ao vivo (marcados "SofaScore"). O jogo da transmissão também vem da lista:
+  com os dois times do Banco em Preparar jogo > Times vale o placar ao vivo,
+  sem isso vale o do SofaScore. Os times são reconhecidos pelo ID do SofaScore
   ou pelo nome; reconhecido pelo nome, o ID fica gravado no time. Jogo com time
   que não está no Banco aparece com aviso e fica fora da tabela: use "Cadastrar
   os times que faltam" (cria nome, sigla, escudo, cores e ID, sem duplicar, e
-  liga os times à competição). A chave "Jogos da rodada pelo SofaScore" liga e
+  liga os times à competição; inclui os times do jogo da transmissão). A chave "Jogos da rodada pelo SofaScore" liga e
   desliga essa leitura. "Fechar rodada" também leva os jogos encerrados do
   SofaScore, que não são contados de novo.
 

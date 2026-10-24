@@ -139,14 +139,16 @@
   // Mesmo par: transmissão > alimentador > digitado.
   function liveRound(competition, games, game, closedGameId = '', feed = null, closedEventIds = []) {
     const closed = closedGameId && game && game.id === closedGameId;
-    const broadcast = closed ? null : broadcastGame(competition, game);
+    const linked = broadcastGame(competition, game);
+    const broadcast = closed ? null : linked;
     const pair = item => [item.homeId, item.awayId].sort().join('|');
     const closedEvents = new Set((closedEventIds || []).map(String));
     const fed = feed && feed.enabled !== false && Array.isArray(feed.games)
       ? feed.games.filter(item => item && !item.unknown && item.homeId && item.awayId && !closedEvents.has(String(item.eventId)))
         .map(item => ({ id: item.id, eventId: item.eventId, groupId: item.groupId || 'main', homeId: item.homeId, awayId: item.awayId, homeScore: number(item.homeScore), awayScore: number(item.awayScore), status: item.status, fromFeed: true }))
       : [];
-    const taken = new Set(broadcast ? [pair(broadcast)] : []);
+    // Transmissão fechada: a cópia do SofaScore do mesmo jogo também fica fora.
+    const taken = new Set(linked ? [pair(linked)] : []);
     const feedGames = fed.filter(item => !taken.has(pair(item)));
     feedGames.forEach(item => taken.add(pair(item)));
     const typed = (games || []).filter(item => !taken.has(pair(item)));

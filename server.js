@@ -373,7 +373,7 @@ function applyRoundFeed(game, payload, target = state) {
   if (!safeObject(target.visual.liveRounds)) target.visual.liveRounds = {};
   const current = target.visual.liveRounds[competition.id] || { games: [], closedGameId: '', closedEventIds: [] };
   if (current.feed && current.feed.enabled === false) return false;
-  const built = RoundFeed.buildRoundFeed(target.catalog, competition, feed, payload.eventId);
+  const built = RoundFeed.buildRoundFeed(target.catalog, competition, feed);
   const teams = Array.isArray(target.catalog.teams) ? target.catalog.teams : [];
   built.learnedIds.forEach(({ teamId, sofascore }) => {
     const team = teams.find(item => item.id === teamId);

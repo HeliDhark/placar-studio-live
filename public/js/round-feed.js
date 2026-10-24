@@ -23,7 +23,9 @@
     return { teamId: byName[0].id, learned: Boolean(externalId) && !sofascoreId(byName[0]) };
   }
 
-  function buildRoundFeed(catalog, competition, feed, broadcastEventId = '') {
+  // Inclui o jogo da transmissão: sem os times ligados em Preparar jogo, vale o placar do SofaScore (e os times
+  // entram no cadastro); ligados, o placar da transmissão tem prioridade (liveRound).
+  function buildRoundFeed(catalog, competition, feed) {
     const result = { games: [], unknownTeams: [], learnedIds: [] };
     if (!feed || !Array.isArray(feed.games)) return result;
     const groups = (competition && competition.format && competition.format.groups) || [];
@@ -33,7 +35,7 @@
     const unknownIds = new Set();
     const learned = new Set();
     feed.games.forEach(item => {
-      if (!item || !item.eventId || String(item.eventId) === String(broadcastEventId || '')) return;
+      if (!item || !item.eventId) return;
       const sides = ['home', 'away'].map(side => {
         const data = { externalId: item[`${side}ExternalId`], name: item[`${side}Name`] };
         const match = matchFeedTeam(catalog, data);

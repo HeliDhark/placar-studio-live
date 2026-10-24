@@ -29,7 +29,7 @@ test('reconhecimento: pelo ID do SofaScore, pelo nome (aprende o ID) e nome repe
   assert.equal(matchFeedTeam(other, { externalId: '456', name: 'Real Madrid' }), null, 'time com outro ID do SofaScore não é o mesmo');
 });
 
-test('rodada: jogos reconhecidos, desconhecidos sem repetição, IDs aprendidos e sem o jogo da transmissão', () => {
+test('rodada: jogos reconhecidos, desconhecidos sem repetição, IDs aprendidos e com o jogo da transmissão', () => {
   const catalog = { teams: [
     { id: 'ala', name: 'Alavés', externalIds: {} },
     { id: 'mal', name: 'Málaga', externalIds: {} },
@@ -37,15 +37,23 @@ test('rodada: jogos reconhecidos, desconhecidos sem repetição, IDs aprendidos 
     { id: 'rma', name: 'Real Madrid', externalIds: {} }
   ] };
   const competition = { id: 'laliga', format: { groups: [] }, standings: { main: [{ teamId: 'bar' }, { teamId: 'rma' }] } };
-  const result = plain(buildRoundFeed(catalog, competition, feed(), '16421077'));
-  assert.equal(result.games.length, 9, 'Alavés x Málaga é o jogo da transmissão');
+  const result = plain(buildRoundFeed(catalog, competition, feed()));
+  assert.equal(result.games.length, 10, 'inclui Alavés x Málaga, o jogo da transmissão');
+  const transmissao = result.games.find(game => game.eventId === '16421077');
+  assert.deepEqual([transmissao.homeId, transmissao.awayId, transmissao.unknown], ['ala', 'mal', false]);
   const classico = result.games.find(game => game.homeAbbr === 'BAR');
   assert.deepEqual([classico.homeId, classico.awayId, classico.unknown, classico.groupId, classico.status, classico.id], ['bar', 'rma', false, 'main', 'pending', 'sofa_16421080']);
   const unknown = result.games.find(game => game.homeAbbr === 'SEV');
   assert.equal(unknown.unknown, true);
   assert.equal(result.unknownTeams.length, 16, '8 jogos com os dois times fora do Banco');
   assert.ok(result.unknownTeams.every(team => team.externalId && team.name && team.abbr));
-  assert.deepEqual(result.learnedIds, [{ teamId: 'rma', sofascore: idOf('Real Madrid') }]);
+  assert.deepEqual(result.learnedIds.filter(item => item.teamId === 'rma'), [{ teamId: 'rma', sofascore: idOf('Real Madrid') }]);
+});
+
+test('rodada: times do jogo da transmissão fora do Banco também entram no cadastro', () => {
+  const result = plain(buildRoundFeed({ teams: [] }, { id: 'laliga', format: { groups: [] }, standings: { main: [] } }, feed()));
+  assert.equal(result.unknownTeams.length, 20);
+  assert.ok(result.unknownTeams.some(team => team.externalId === idOf('Deportivo Alavés')));
 });
 
 test('rodada com grupos: cada jogo vai para o grupo dos seus times', () => {
@@ -74,7 +82,8 @@ test('servidor: competição ligada ao jogo recebe a rodada e grava o ID do torn
   const target = serverState();
   assert.equal(applyRoundFeed(gameLinked(), payload(), target), true);
   const round = target.visual.liveRounds.laliga;
-  assert.equal(round.feed.games.length, 9);
+  assert.equal(round.feed.games.length, 10, 'com o jogo da transmissão (Alavés x Málaga)');
+  assert.ok(round.feed.unknownTeams.some(team => team.name.includes('Alav')), 'times da transmissão fora do Banco entram no cadastro');
   assert.deepEqual([round.feed.enabled, round.feed.round, round.feed.tournamentId], [true, 10, '8']);
   assert.equal(target.catalog.competitions[0].externalIds.sofascore, '8');
   assert.equal(target.catalog.teams[1].externalIds.sofascore, idOf('Real Madrid'));
@@ -114,6 +123,16 @@ test('liveRound: transmissão > alimentador > digitado; desconhecidos, desligado
   assert.deepEqual(ids(S.liveRound(competition, typed, null, '', feedState, [])), ['j2', 'sofa_1', 'sofa_3'], 'mesmo par: alimentador no lugar do digitado');
   assert.deepEqual(ids(S.liveRound(competition, typed, null, '', feedState, ['3'])), ['j2', 'sofa_1'], 'jogo já fechado não conta de novo');
   assert.deepEqual(ids(S.liveRound(competition, typed, null, '', { ...feedState, enabled: false }, [])), ['j1', 'j2'], 'desligado: só os digitados');
+});
+
+test('liveRound: jogo da transmissão ligado vale o placar; fechado, a cópia do SofaScore não conta de novo', () => {
+  const competition = { id: 'laliga', format: { groups: [] }, standings: { main: [{ teamId: 'bar' }, { teamId: 'rma' }] } };
+  const feedState = { enabled: true, games: [{ id: 'sofa_1', eventId: '1', groupId: 'main', homeId: 'bar', awayId: 'rma', homeScore: 0, awayScore: 0, status: 'live', unknown: false }] };
+  const game = { id: 'g1', match: { catalogCompetitionId: 'laliga', period: 'SECOND_HALF', scoreHome: 2, scoreAway: 0 }, teams: { home: { catalogTeamId: 'bar' }, away: { catalogTeamId: 'rma' } } };
+  const ids = round => plain(round.games).map(item => item.id);
+  assert.deepEqual(ids(S.liveRound(competition, [], game, '', feedState, [])), ['broadcast'], 'placar da transmissão no lugar do SofaScore');
+  assert.deepEqual(ids(S.liveRound(competition, [], game, 'g1', feedState, [])), [], 'transmissão fechada: nem ela nem a cópia');
+  assert.deepEqual(ids(S.liveRound(competition, [], null, '', feedState, [])), ['sofa_1'], 'sem ligar no Preparar jogo: vale o SofaScore');
 });
 
 // Painel: cadastrar os times que faltam (sem duplicar, ligados à competição).
