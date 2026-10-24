@@ -78,7 +78,77 @@
     return match ? match[1] : '';
   }
 
-  const api = { normalizeTeam, normalizeCompetition, teamIdFromLink, tournamentIdFromLink, country };
+  // Chave da copa (/cuptrees): a árvore que tem Final; fases contadas da final para trás pelo número de confrontos
+  // (1, 2, 4, 8, 16, 32); a disputa de 3º lugar é pulada e a primeira rodada que não bate encerra.
+  const CUP_PHASES = [['final', 1], ['sf', 2], ['qf', 4], ['r16', 8], ['r32', 16], ['r64', 32]];
+  function cupPhaseRounds(treesJson) {
+    const trees = treesJson && Array.isArray(treesJson.cupTrees) ? treesJson.cupTrees : [];
+    const tree = trees.find(item => (item.rounds || []).some(round => round.type === 1));
+    if (!tree) return [];
+    const rounds = [...tree.rounds].filter(round => !/3rd|third|terceiro/i.test(round.description || '')).sort((a, b) => a.order - b.order);
+    const found = [];
+    for (let at = rounds.length - 1, step = 0; at >= 0 && step < CUP_PHASES.length; at -= 1, step += 1) {
+      if ((rounds[at].blocks || []).length !== CUP_PHASES[step][1]) break;
+      found.unshift({ key: CUP_PHASES[step][0], round: rounds[at] });
+    }
+    return found;
+  }
+
+  // Confrontos de cada fase na orientação do Banco: mandante = quem mandou a ida. Gols da perna sem os pênaltis (o
+  // SofaScore soma as cobranças no placar do jogo); só jogos encerrados. Sem o detalhe dos jogos, jogo único usa o
+  // resultado do bloco e ida e volta ficam vazias; vencedor e pênaltis vêm do bloco.
+  function normalizeCupTree(treesJson, eventsById = {}) {
+    const trees = treesJson && Array.isArray(treesJson.cupTrees) ? treesJson.cupTrees : [];
+    const tree = trees.find(item => (item.rounds || []).some(round => round.type === 1)) || {};
+    const eventOf = id => { const data = eventsById && eventsById[id]; return (data && (data.event || data)) || null; };
+    const teamOf = (team, eventTeam) => (team && team.id ? {
+      externalId: String(team.id), name: clean(team.name), abbr: clean(team.nameCode || team.name).toUpperCase().slice(0, 8),
+      colors: { primary: color((team.teamColors || {}).primary), secondary: color((team.teamColors || {}).secondary), text: color((team.teamColors || {}).text) },
+      country: country((eventTeam && eventTeam.country) || team.country)
+    } : null);
+    const pens = text => { const match = String(text == null ? '' : text).match(/\((\d+)\)/); return match ? count(match[1]) : null; };
+    const phases = cupPhaseRounds(treesJson).map(({ key, round }) => {
+      const blocks = [...(round.blocks || [])].sort((a, b) => a.order - b.order);
+      const legCounts = blocks.map(block => (block.events || []).length).filter(Boolean);
+      const legs = legCounts.length ? Math.min(2, Math.max(...legCounts)) : null;
+      const ties = blocks.map(block => {
+        const parts = [...(block.participants || [])].sort((a, b) => a.order - b.order).map(item => item.team).filter(team => team && team.id);
+        const events = (block.events || []).map(eventOf).filter(Boolean).sort((a, b) => (a.startTimestamp || 0) - (b.startTimestamp || 0));
+        const firstHost = events[0] && events[0].homeTeam && events[0].homeTeam.id;
+        const flip = parts.length === 2 && firstHost === parts[1].id;
+        const [homeTeam, awayTeam] = flip ? [parts[1], parts[0]] : [parts[0], parts[1]];
+        const eventTeam = id => { for (const event of events) for (const side of [event.homeTeam, event.awayTeam]) if (side && side.id === id) return side; return null; };
+        const home = teamOf(homeTeam, homeTeam && eventTeam(homeTeam.id));
+        const away = teamOf(awayTeam, awayTeam && eventTeam(awayTeam.id));
+        let penalties = null;
+        const played = events.filter(event => event.status && event.status.type === 'finished' && event.homeScore && Number.isFinite(event.homeScore.current))
+          .map(event => {
+            const score = side => count(side.current) - count(side.penalties);
+            const atHome = !home || String(event.homeTeam.id) === home.externalId;
+            const [h, a] = [event.homeScore, event.awayScore || {}];
+            if (Number.isFinite(h.penalties) || Number.isFinite(a.penalties)) penalties = atHome ? { home: count(h.penalties), away: count(a.penalties) } : { home: count(a.penalties), away: count(h.penalties) };
+            return atHome ? { home: score(h), away: score(a) } : { home: score(a), away: score(h) };
+          });
+        let leg1 = played[0] || null;
+        const leg2 = played[1] || null;
+        const finished = block.finished === true && parts.length === 2;
+        if (finished && !penalties && pens(block.homeTeamScore) !== null) {
+          const [p1, p2] = [pens(block.homeTeamScore), pens(block.awayTeamScore)];
+          penalties = flip ? { home: p2, away: p1 } : { home: p1, away: p2 };
+        }
+        if (finished && !events.length && legs === 1 && /^\d+:\d+$/.test(block.result || '')) {
+          const [g1, g2] = block.result.split(':').map(count);
+          leg1 = flip ? { home: g2, away: g1 } : { home: g1, away: g2 };
+        }
+        const winner = finished ? (block.participants || []).find(item => item.winner && item.team && item.team.id) : null;
+        return { home, away, leg1, leg2, penalties, winnerExternalId: winner ? String(winner.team.id) : '' };
+      });
+      return { key, legs, ties };
+    });
+    return { name: clean(tree.name), phases };
+  }
+
+  const api = { normalizeTeam, normalizeCompetition, teamIdFromLink, tournamentIdFromLink, country, cupPhaseRounds, normalizeCupTree };
   if (typeof window !== 'undefined') window.PlacarSofaScoreImport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

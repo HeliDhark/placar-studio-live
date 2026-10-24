@@ -600,10 +600,34 @@
     return { catalog: next, summary: { teams: ids.length, created, players } };
   }
 
+  // Botão "Importar chave": os times da chave que faltam nascem sem elenco (nome, sigla, cores, escudo e ID) no país
+  // do jogo (criado no continente da competição) ou, sem país, no país da competição; todos viram participantes.
+  function addCupTeams(catalog, competitionId, cup) {
+    const next = JSON.parse(JSON.stringify(catalog || {}));
+    const competition = list(next, 'competitions').find(item => item.id === competitionId);
+    if (!competition) return { catalog: next, created: 0 };
+    const continentId = continentOf(next, competition.placeId);
+    const own = findPlace(next, competition.placeId);
+    const fallback = own && own.kind === 'country' ? own.id : 'other';
+    const seen = new Set();
+    const ids = [];
+    let created = 0;
+    ((cup && cup.phases) || []).forEach(phase => phase.ties.forEach(tie => [tie.home, tie.away].forEach(team => {
+      if (!team || !team.externalId || seen.has(team.externalId)) return;
+      seen.add(team.externalId);
+      const home = team.country && (team.country.code || team.country.name) ? findOrCreateCountry(next, team.country, continentId) : null;
+      const result = upsertImportedTeam(next, { ...team, players: [] }, home ? home.id : fallback);
+      ids.push(result.team.id);
+      if (result.created) created += 1;
+    })));
+    competition.participantIds = [...new Set([...(competition.participantIds || []), ...ids])];
+    return { catalog: next, created };
+  }
+
   window.PlacarCatalogApply = {
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
     findPlace, placeChildren, placePath, countriesUnder, teamsForPlace, competitionsForPlace, placeUsage, importTeam, importCompetition,
     playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName,
-    findTeamMatch, saveTeamFromGame, teamsFromRoundFeed
+    findTeamMatch, saveTeamFromGame, teamsFromRoundFeed, addCupTeams
   };
 })();

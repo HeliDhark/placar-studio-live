@@ -1,0 +1,2644 @@
+{
+ "cuptrees": {
+  "cupTrees": [
+   {
+    "name": "Copa do Brasil 2026",
+    "rounds": [
+     {
+      "order": 4,
+      "type": 104,
+      "description": "Round 4",
+      "blocks": [
+       {
+        "order": 1,
+        "finished": true,
+        "result": "0:0",
+        "homeTeamScore": "0 (5)",
+        "awayTeamScore": "0 (4)",
+        "eventInProgress": false,
+        "events": [
+         15730738
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 87166,
+           "name": "Jacuipense",
+           "nameCode": "JAC",
+           "teamColors": {
+            "primary": "#890009",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 135514,
+           "name": "Grêmio Novorizontino",
+           "nameCode": "GRN",
+           "teamColors": {
+            "primary": "#b4982d",
+            "secondary": "#1d2329",
+            "text": "#1d2329"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 3,
+        "finished": true,
+        "result": "0:1",
+        "homeTeamScore": "0",
+        "awayTeamScore": "1",
+        "eventInProgress": false,
+        "events": [
+         15730740
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 6981,
+           "name": "Nova Iguaçu",
+           "nameCode": "NRJ",
+           "teamColors": {
+            "primary": "#ff932e",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 2020,
+           "name": "Fortaleza",
+           "nameCode": "FOR",
+           "teamColors": {
+            "primary": "#0000ff",
+            "secondary": "#ff0000",
+            "text": "#ff0000"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "order": 5,
+      "type": 105,
+      "description": "Round 5",
+      "blocks": [
+       {
+        "order": 1,
+        "finished": true,
+        "result": "1:7",
+        "homeTeamScore": "1",
+        "awayTeamScore": "7",
+        "eventInProgress": false,
+        "events": [
+         15908982,
+         15908993
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 87166,
+           "name": "Jacuipense",
+           "nameCode": "JAC",
+           "teamColors": {
+            "primary": "#890009",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1963,
+           "name": "Palmeiras",
+           "nameCode": "PAL",
+           "teamColors": {
+            "primary": "#339966",
+            "secondary": "#336633",
+            "text": "#336633"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 2,
+        "finished": true,
+        "result": "2:1",
+        "homeTeamScore": "2",
+        "awayTeamScore": "1",
+        "eventInProgress": false,
+        "events": [
+         15908997,
+         15910044
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 2020,
+           "name": "Fortaleza",
+           "nameCode": "FOR",
+           "teamColors": {
+            "primary": "#0000ff",
+            "secondary": "#ff0000",
+            "text": "#ff0000"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 22032,
+           "name": "CRB",
+           "nameCode": "CRB",
+           "teamColors": {
+            "primary": "#f20000",
+            "secondary": "#f20000",
+            "text": "#f20000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 3,
+        "finished": true,
+        "result": "2:0",
+        "homeTeamScore": "2",
+        "awayTeamScore": "0",
+        "eventInProgress": false,
+        "events": [
+         15908978,
+         15908991
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 1968,
+           "name": "Santos",
+           "nameCode": "SAN",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 1982,
+           "name": "Coritiba",
+           "nameCode": "CFC",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#009966",
+            "text": "#009966"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 4,
+        "finished": true,
+        "result": "2:5",
+        "homeTeamScore": "2",
+        "awayTeamScore": "5",
+        "eventInProgress": false,
+        "events": [
+         15908985,
+         15908998
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 1955,
+           "name": "Bahia",
+           "nameCode": "BAH",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#333399",
+            "text": "#333399"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 2012,
+           "name": "Remo",
+           "nameCode": "CDR",
+           "teamColors": {
+            "primary": "#182748",
+            "secondary": "#222226",
+            "text": "#222226"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 5,
+        "finished": true,
+        "result": "2:4",
+        "homeTeamScore": "2",
+        "awayTeamScore": "4",
+        "eventInProgress": false,
+        "events": [
+         15917461,
+         15924726
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 1997,
+           "name": "Paysandu SC",
+           "nameCode": "PAY",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#3333ff",
+            "text": "#3333ff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1974,
+           "name": "Vasco da Gama",
+           "nameCode": "VAS",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 6,
+        "finished": true,
+        "result": "1:2",
+        "homeTeamScore": "1",
+        "awayTeamScore": "2",
+        "eventInProgress": false,
+        "events": [
+         15911542,
+         15915650
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 39634,
+           "name": "Operário-PR",
+           "nameCode": "OPE",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1961,
+           "name": "Fluminense",
+           "nameCode": "FLU",
+           "teamColors": {
+            "primary": "#660000",
+            "secondary": "#006633",
+            "text": "#006633"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 7,
+        "finished": true,
+        "result": "0:0",
+        "homeTeamScore": "0 (1)",
+        "awayTeamScore": "0 (4)",
+        "eventInProgress": false,
+        "events": [
+         15908981,
+         15908989
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 7314,
+           "name": "Atlético Goianiense",
+           "nameCode": "GOI",
+           "teamColors": {
+            "primary": "#ff0000",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1967,
+           "name": "Athletico",
+           "nameCode": "CAP",
+           "teamColors": {
+            "primary": "#000000",
+            "secondary": "#cc0000",
+            "text": "#cc0000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 8,
+        "finished": true,
+        "result": "2:3",
+        "homeTeamScore": "2",
+        "awayTeamScore": "3",
+        "eventInProgress": false,
+        "events": [
+         15908987,
+         15910046
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 5981,
+           "name": "Flamengo",
+           "nameCode": "FLA",
+           "teamColors": {
+            "primary": "#ff0000",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1962,
+           "name": "Vitória",
+           "nameCode": "VIT",
+           "teamColors": {
+            "primary": "#ff0000",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 9,
+        "finished": true,
+        "result": "3:5",
+        "homeTeamScore": "3",
+        "awayTeamScore": "5",
+        "eventInProgress": false,
+        "events": [
+         15910042,
+         15926125
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 342775,
+           "name": "Athletic Club",
+           "nameCode": "ATH",
+           "teamColors": {
+            "primary": "#222220",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1966,
+           "name": "Internacional",
+           "nameCode": "INT",
+           "teamColors": {
+            "primary": "#cc0000",
+            "secondary": "#cc0000",
+            "text": "#cc0000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 10,
+        "finished": true,
+        "result": "0:2",
+        "homeTeamScore": "0",
+        "awayTeamScore": "2",
+        "eventInProgress": false,
+        "events": [
+         15908994,
+         15910045
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 257673,
+           "name": "Barra FC",
+           "nameCode": "BRR",
+           "teamColors": {
+            "primary": "#374df5",
+            "secondary": "#374df5",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1957,
+           "name": "Corinthians",
+           "nameCode": "COR",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 11,
+        "finished": true,
+        "result": "2:3",
+        "homeTeamScore": "2",
+        "awayTeamScore": "3",
+        "eventInProgress": false,
+        "events": [
+         15908986,
+         15910040
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 1999,
+           "name": "Red Bull Bragantino",
+           "nameCode": "BRA",
+           "teamColors": {
+            "primary": "#363636",
+            "secondary": "#d8d8d6",
+            "text": "#d8d8d6"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 21982,
+           "name": "Mirassol",
+           "nameCode": "MIR",
+           "teamColors": {
+            "primary": "#e8c728",
+            "secondary": "#174c30",
+            "text": "#174c30"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 12,
+        "finished": true,
+        "result": "0:5",
+        "homeTeamScore": "0",
+        "awayTeamScore": "5",
+        "eventInProgress": false,
+        "events": [
+         15908995,
+         15910047
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 2017,
+           "name": "Confiança",
+           "nameCode": "CON",
+           "teamColors": {
+            "primary": "#004da5",
+            "secondary": "#222226",
+            "text": "#222226"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 5926,
+           "name": "Grêmio",
+           "nameCode": "GRE",
+           "teamColors": {
+            "primary": "#3399ff",
+            "secondary": "#000033",
+            "text": "#000033"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 13,
+        "finished": true,
+        "result": "1:2",
+        "homeTeamScore": "1",
+        "awayTeamScore": "2",
+        "eventInProgress": false,
+        "events": [
+         15908984,
+         15910039
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 1958,
+           "name": "Botafogo",
+           "nameCode": "BOT",
+           "teamColors": {
+            "primary": "#000000",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 21845,
+           "name": "Chapecoense",
+           "nameCode": "CHA",
+           "teamColors": {
+            "primary": "#009966",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 14,
+        "finished": true,
+        "result": "2:3",
+        "homeTeamScore": "2",
+        "awayTeamScore": "3",
+        "eventInProgress": false,
+        "events": [
+         15908980,
+         15908988
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 1960,
+           "name": "Goiás",
+           "nameCode": "GGO",
+           "teamColors": {
+            "primary": "#006633",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1954,
+           "name": "Cruzeiro",
+           "nameCode": "CRU",
+           "teamColors": {
+            "primary": "#0033cc",
+            "secondary": "#0033cc",
+            "text": "#0033cc"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 15,
+        "finished": true,
+        "result": "3:3",
+        "homeTeamScore": "3 (2)",
+        "awayTeamScore": "3 (4)",
+        "eventInProgress": false,
+        "events": [
+         15908983,
+         15908996
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 2001,
+           "name": "Ceará",
+           "nameCode": "CEA",
+           "teamColors": {
+            "primary": "#000000",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1977,
+           "name": "Atlético Mineiro",
+           "nameCode": "CAM",
+           "teamColors": {
+            "primary": "#000000",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 16,
+        "finished": true,
+        "result": "3:2",
+        "homeTeamScore": "3",
+        "awayTeamScore": "2",
+        "eventInProgress": false,
+        "events": [
+         15908977,
+         15910041
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 1980,
+           "name": "Juventude",
+           "nameCode": "JUV",
+           "teamColors": {
+            "primary": "#006600",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 1981,
+           "name": "São Paulo",
+           "nameCode": "SPA",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "order": 6,
+      "type": 8,
+      "description": "Round of 16",
+      "blocks": [
+       {
+        "order": 1,
+        "finished": true,
+        "result": "5:3",
+        "homeTeamScore": "5",
+        "awayTeamScore": "3",
+        "eventInProgress": false,
+        "events": [
+         16240969,
+         16240964
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 1963,
+           "name": "Palmeiras",
+           "nameCode": "PAL",
+           "teamColors": {
+            "primary": "#339966",
+            "secondary": "#336633",
+            "text": "#336633"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 2020,
+           "name": "Fortaleza",
+           "nameCode": "FOR",
+           "teamColors": {
+            "primary": "#0000ff",
+            "secondary": "#ff0000",
+            "text": "#ff0000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 2,
+        "finished": true,
+        "result": "1:0",
+        "homeTeamScore": "1",
+        "awayTeamScore": "0",
+        "eventInProgress": false,
+        "events": [
+         16240972,
+         16240962
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 1968,
+           "name": "Santos",
+           "nameCode": "SAN",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 2012,
+           "name": "Remo",
+           "nameCode": "CDR",
+           "teamColors": {
+            "primary": "#182748",
+            "secondary": "#222226",
+            "text": "#222226"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 3,
+        "finished": true,
+        "result": "3:1",
+        "homeTeamScore": "3",
+        "awayTeamScore": "1",
+        "eventInProgress": false,
+        "events": [
+         16240967,
+         16240974
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 1974,
+           "name": "Vasco da Gama",
+           "nameCode": "VAS",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 1961,
+           "name": "Fluminense",
+           "nameCode": "FLU",
+           "teamColors": {
+            "primary": "#660000",
+            "secondary": "#006633",
+            "text": "#006633"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 4,
+        "finished": true,
+        "result": "2:4",
+        "homeTeamScore": "2",
+        "awayTeamScore": "4",
+        "eventInProgress": false,
+        "events": [
+         16240970,
+         16241511
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 1967,
+           "name": "Athletico",
+           "nameCode": "CAP",
+           "teamColors": {
+            "primary": "#000000",
+            "secondary": "#cc0000",
+            "text": "#cc0000"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1962,
+           "name": "Vitória",
+           "nameCode": "VIT",
+           "teamColors": {
+            "primary": "#ff0000",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 5,
+        "finished": true,
+        "result": "3:2",
+        "homeTeamScore": "3",
+        "awayTeamScore": "2",
+        "eventInProgress": false,
+        "events": [
+         16240971,
+         16240961
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 1966,
+           "name": "Internacional",
+           "nameCode": "INT",
+           "teamColors": {
+            "primary": "#cc0000",
+            "secondary": "#cc0000",
+            "text": "#cc0000"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 1957,
+           "name": "Corinthians",
+           "nameCode": "COR",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 6,
+        "finished": true,
+        "result": "1:2",
+        "homeTeamScore": "1",
+        "awayTeamScore": "2",
+        "eventInProgress": false,
+        "events": [
+         16240968,
+         16240965
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 21982,
+           "name": "Mirassol",
+           "nameCode": "MIR",
+           "teamColors": {
+            "primary": "#e8c728",
+            "secondary": "#174c30",
+            "text": "#174c30"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 5926,
+           "name": "Grêmio",
+           "nameCode": "GRE",
+           "teamColors": {
+            "primary": "#3399ff",
+            "secondary": "#000033",
+            "text": "#000033"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 7,
+        "finished": true,
+        "result": "0:2",
+        "homeTeamScore": "0",
+        "awayTeamScore": "2",
+        "eventInProgress": false,
+        "events": [
+         16240966,
+         16240960
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 21845,
+           "name": "Chapecoense",
+           "nameCode": "CHA",
+           "teamColors": {
+            "primary": "#009966",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1954,
+           "name": "Cruzeiro",
+           "nameCode": "CRU",
+           "teamColors": {
+            "primary": "#0033cc",
+            "secondary": "#0033cc",
+            "text": "#0033cc"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 8,
+        "finished": true,
+        "result": "1:0",
+        "homeTeamScore": "1",
+        "awayTeamScore": "0",
+        "eventInProgress": false,
+        "events": [
+         16240973,
+         16240963
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 1977,
+           "name": "Atlético Mineiro",
+           "nameCode": "CAM",
+           "teamColors": {
+            "primary": "#000000",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 1980,
+           "name": "Juventude",
+           "nameCode": "JUV",
+           "teamColors": {
+            "primary": "#006600",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "order": 7,
+      "type": 4,
+      "description": "Quarterfinal",
+      "blocks": [
+       {
+        "order": 1,
+        "finished": true,
+        "result": "3:0",
+        "homeTeamScore": "3",
+        "awayTeamScore": "0",
+        "eventInProgress": false,
+        "events": [
+         16795424,
+         16795427
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 1963,
+           "name": "Palmeiras",
+           "nameCode": "PAL",
+           "teamColors": {
+            "primary": "#339966",
+            "secondary": "#336633",
+            "text": "#336633"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 1968,
+           "name": "Santos",
+           "nameCode": "SAN",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 2,
+        "finished": true,
+        "result": "3:0",
+        "homeTeamScore": "3",
+        "awayTeamScore": "0",
+        "eventInProgress": false,
+        "events": [
+         16795428,
+         16795429
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": true,
+          "team": {
+           "id": 1974,
+           "name": "Vasco da Gama",
+           "nameCode": "VAS",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 1962,
+           "name": "Vitória",
+           "nameCode": "VIT",
+           "teamColors": {
+            "primary": "#ff0000",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 3,
+        "finished": true,
+        "result": "1:3",
+        "homeTeamScore": "1",
+        "awayTeamScore": "3",
+        "eventInProgress": false,
+        "events": [
+         16795425,
+         16795431
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 1966,
+           "name": "Internacional",
+           "nameCode": "INT",
+           "teamColors": {
+            "primary": "#cc0000",
+            "secondary": "#cc0000",
+            "text": "#cc0000"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 5926,
+           "name": "Grêmio",
+           "nameCode": "GRE",
+           "teamColors": {
+            "primary": "#3399ff",
+            "secondary": "#000033",
+            "text": "#000033"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 4,
+        "finished": true,
+        "result": "2:3",
+        "homeTeamScore": "2",
+        "awayTeamScore": "3",
+        "eventInProgress": false,
+        "events": [
+         16795426,
+         16795430
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 1954,
+           "name": "Cruzeiro",
+           "nameCode": "CRU",
+           "teamColors": {
+            "primary": "#0033cc",
+            "secondary": "#0033cc",
+            "text": "#0033cc"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": true,
+          "team": {
+           "id": 1977,
+           "name": "Atlético Mineiro",
+           "nameCode": "CAM",
+           "teamColors": {
+            "primary": "#000000",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "order": 8,
+      "type": 2,
+      "description": "Semifinal",
+      "blocks": [
+       {
+        "order": 1,
+        "finished": false,
+        "eventInProgress": false,
+        "events": [
+         16988180,
+         17166359
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 1963,
+           "name": "Palmeiras",
+           "nameCode": "PAL",
+           "teamColors": {
+            "primary": "#339966",
+            "secondary": "#336633",
+            "text": "#336633"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 1974,
+           "name": "Vasco da Gama",
+           "nameCode": "VAS",
+           "teamColors": {
+            "primary": "#ffffff",
+            "secondary": "#000000",
+            "text": "#000000"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "order": 2,
+        "finished": false,
+        "eventInProgress": false,
+        "events": [
+         17008797,
+         17008798
+        ],
+        "participants": [
+         {
+          "order": 1,
+          "winner": false,
+          "team": {
+           "id": 5926,
+           "name": "Grêmio",
+           "nameCode": "GRE",
+           "teamColors": {
+            "primary": "#3399ff",
+            "secondary": "#000033",
+            "text": "#000033"
+           }
+          }
+         },
+         {
+          "order": 2,
+          "winner": false,
+          "team": {
+           "id": 1977,
+           "name": "Atlético Mineiro",
+           "nameCode": "CAM",
+           "teamColors": {
+            "primary": "#000000",
+            "secondary": "#ffffff",
+            "text": "#ffffff"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "order": 9,
+      "type": 1,
+      "description": "Final",
+      "blocks": [
+       {
+        "order": 1,
+        "events": [],
+        "participants": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "events": {
+  "15908977": {
+   "event": {
+    "id": 15908977,
+    "homeTeam": {
+     "id": 1981
+    },
+    "awayTeam": {
+     "id": 1980
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776809700
+   }
+  },
+  "15908978": {
+   "event": {
+    "id": 15908978,
+    "homeTeam": {
+     "id": 1968
+    },
+    "awayTeam": {
+     "id": 1982
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776897000
+   }
+  },
+  "15908980": {
+   "event": {
+    "id": 15908980,
+    "homeTeam": {
+     "id": 1960
+    },
+    "awayTeam": {
+     "id": 1954
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 2
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776895200
+   }
+  },
+  "15908981": {
+   "event": {
+    "id": 15908981,
+    "homeTeam": {
+     "id": 1967
+    },
+    "awayTeam": {
+     "id": 7314
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776990600
+   }
+  },
+  "15908982": {
+   "event": {
+    "id": 15908982,
+    "homeTeam": {
+     "id": 1963
+    },
+    "awayTeam": {
+     "id": 87166
+    },
+    "homeScore": {
+     "current": 3
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776983400
+   }
+  },
+  "15908983": {
+   "event": {
+    "id": 15908983,
+    "homeTeam": {
+     "id": 1977
+    },
+    "awayTeam": {
+     "id": 2001
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776981600
+   }
+  },
+  "15908984": {
+   "event": {
+    "id": 15908984,
+    "homeTeam": {
+     "id": 1958
+    },
+    "awayTeam": {
+     "id": 21845
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776801600
+   }
+  },
+  "15908985": {
+   "event": {
+    "id": 15908985,
+    "homeTeam": {
+     "id": 1955
+    },
+    "awayTeam": {
+     "id": 2012
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 3
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776895200
+   }
+  },
+  "15908986": {
+   "event": {
+    "id": 15908986,
+    "homeTeam": {
+     "id": 1999
+    },
+    "awayTeam": {
+     "id": 21982
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776904200
+   }
+  },
+  "15908987": {
+   "event": {
+    "id": 15908987,
+    "homeTeam": {
+     "id": 5981
+    },
+    "awayTeam": {
+     "id": 1962
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776904200
+   }
+  },
+  "15908988": {
+   "event": {
+    "id": 15908988,
+    "homeTeam": {
+     "id": 1954
+    },
+    "awayTeam": {
+     "id": 1960
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778632200
+   }
+  },
+  "15908989": {
+   "event": {
+    "id": 15908989,
+    "homeTeam": {
+     "id": 7314
+    },
+    "awayTeam": {
+     "id": 1967
+    },
+    "homeScore": {
+     "current": 1,
+     "penalties": 1
+    },
+    "awayScore": {
+     "current": 4,
+     "penalties": 4
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778796000
+   }
+  },
+  "15908991": {
+   "event": {
+    "id": 15908991,
+    "homeTeam": {
+     "id": 1982
+    },
+    "awayTeam": {
+     "id": 1968
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 2
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778711400
+   }
+  },
+  "15908993": {
+   "event": {
+    "id": 15908993,
+    "homeTeam": {
+     "id": 87166
+    },
+    "awayTeam": {
+     "id": 1963
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 4
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778718600
+   }
+  },
+  "15908994": {
+   "event": {
+    "id": 15908994,
+    "homeTeam": {
+     "id": 257673
+    },
+    "awayTeam": {
+     "id": 1957
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776817800
+   }
+  },
+  "15908995": {
+   "event": {
+    "id": 15908995,
+    "homeTeam": {
+     "id": 5926
+    },
+    "awayTeam": {
+     "id": 2017
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776810600
+   }
+  },
+  "15908996": {
+   "event": {
+    "id": 15908996,
+    "homeTeam": {
+     "id": 2001
+    },
+    "awayTeam": {
+     "id": 1977
+    },
+    "homeScore": {
+     "current": 4,
+     "penalties": 2
+    },
+    "awayScore": {
+     "current": 5,
+     "penalties": 4
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778718600
+   }
+  },
+  "15908997": {
+   "event": {
+    "id": 15908997,
+    "homeTeam": {
+     "id": 2020
+    },
+    "awayTeam": {
+     "id": 22032
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776900600
+   }
+  },
+  "15908998": {
+   "event": {
+    "id": 15908998,
+    "homeTeam": {
+     "id": 2012
+    },
+    "awayTeam": {
+     "id": 1955
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778718600
+   }
+  },
+  "15910039": {
+   "event": {
+    "id": 15910039,
+    "homeTeam": {
+     "id": 21845
+    },
+    "awayTeam": {
+     "id": 1958
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778792400
+   }
+  },
+  "15910040": {
+   "event": {
+    "id": 15910040,
+    "homeTeam": {
+     "id": 21982
+    },
+    "awayTeam": {
+     "id": 1999
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778715000
+   }
+  },
+  "15910041": {
+   "event": {
+    "id": 15910041,
+    "homeTeam": {
+     "id": 1980
+    },
+    "awayTeam": {
+     "id": 1981
+    },
+    "homeScore": {
+     "current": 3
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778709600
+   }
+  },
+  "15910042": {
+   "event": {
+    "id": 15910042,
+    "homeTeam": {
+     "id": 342775
+    },
+    "awayTeam": {
+     "id": 1966
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 2
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776900600
+   }
+  },
+  "15910044": {
+   "event": {
+    "id": 15910044,
+    "homeTeam": {
+     "id": 22032
+    },
+    "awayTeam": {
+     "id": 2020
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778799600
+   }
+  },
+  "15910045": {
+   "event": {
+    "id": 15910045,
+    "homeTeam": {
+     "id": 1957
+    },
+    "awayTeam": {
+     "id": 257673
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778797800
+   }
+  },
+  "15910046": {
+   "event": {
+    "id": 15910046,
+    "homeTeam": {
+     "id": 1962
+    },
+    "awayTeam": {
+     "id": 5981
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778805000
+   }
+  },
+  "15910047": {
+   "event": {
+    "id": 15910047,
+    "homeTeam": {
+     "id": 2017
+    },
+    "awayTeam": {
+     "id": 5926
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 3
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778796000
+   }
+  },
+  "15911542": {
+   "event": {
+    "id": 15911542,
+    "homeTeam": {
+     "id": 39634
+    },
+    "awayTeam": {
+     "id": 1961
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776990600
+   }
+  },
+  "15915650": {
+   "event": {
+    "id": 15915650,
+    "homeTeam": {
+     "id": 1961
+    },
+    "awayTeam": {
+     "id": 39634
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778632200
+   }
+  },
+  "15917461": {
+   "event": {
+    "id": 15917461,
+    "homeTeam": {
+     "id": 1997
+    },
+    "awayTeam": {
+     "id": 1974
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 2
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1776817800
+   }
+  },
+  "15924726": {
+   "event": {
+    "id": 15924726,
+    "homeTeam": {
+     "id": 1974
+    },
+    "awayTeam": {
+     "id": 1997
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 2
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778709600
+   }
+  },
+  "15926125": {
+   "event": {
+    "id": 15926125,
+    "homeTeam": {
+     "id": 1966
+    },
+    "awayTeam": {
+     "id": 342775
+    },
+    "homeScore": {
+     "current": 3
+    },
+    "awayScore": {
+     "current": 2
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1778625000
+   }
+  },
+  "16240960": {
+   "event": {
+    "id": 16240960,
+    "homeTeam": {
+     "id": 1954
+    },
+    "awayTeam": {
+     "id": 21845
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785967200
+   }
+  },
+  "16240961": {
+   "event": {
+    "id": 16240961,
+    "homeTeam": {
+     "id": 1957
+    },
+    "awayTeam": {
+     "id": 1966
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1786057200
+   }
+  },
+  "16240962": {
+   "event": {
+    "id": 16240962,
+    "homeTeam": {
+     "id": 2012
+    },
+    "awayTeam": {
+     "id": 1968
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785889800
+   }
+  },
+  "16240963": {
+   "event": {
+    "id": 16240963,
+    "homeTeam": {
+     "id": 1980
+    },
+    "awayTeam": {
+     "id": 1977
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785882600
+   }
+  },
+  "16240964": {
+   "event": {
+    "id": 16240964,
+    "homeTeam": {
+     "id": 2020
+    },
+    "awayTeam": {
+     "id": 1963
+    },
+    "homeScore": {
+     "current": 3
+    },
+    "awayScore": {
+     "current": 2
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785976200
+   }
+  },
+  "16240965": {
+   "event": {
+    "id": 16240965,
+    "homeTeam": {
+     "id": 5926
+    },
+    "awayTeam": {
+     "id": 21982
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785969000
+   }
+  },
+  "16240966": {
+   "event": {
+    "id": 16240966,
+    "homeTeam": {
+     "id": 21845
+    },
+    "awayTeam": {
+     "id": 1954
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785706200
+   }
+  },
+  "16240967": {
+   "event": {
+    "id": 16240967,
+    "homeTeam": {
+     "id": 1974
+    },
+    "awayTeam": {
+     "id": 1961
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785616200
+   }
+  },
+  "16240968": {
+   "event": {
+    "id": 16240968,
+    "homeTeam": {
+     "id": 21982
+    },
+    "awayTeam": {
+     "id": 5926
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785704400
+   }
+  },
+  "16240969": {
+   "event": {
+    "id": 16240969,
+    "homeTeam": {
+     "id": 1963
+    },
+    "awayTeam": {
+     "id": 2020
+    },
+    "homeScore": {
+     "current": 3
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785697200
+   }
+  },
+  "16240970": {
+   "event": {
+    "id": 16240970,
+    "homeTeam": {
+     "id": 1967
+    },
+    "awayTeam": {
+     "id": 1962
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785801600
+   }
+  },
+  "16240971": {
+   "event": {
+    "id": 16240971,
+    "homeTeam": {
+     "id": 1966
+    },
+    "awayTeam": {
+     "id": 1957
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785709800
+   }
+  },
+  "16240972": {
+   "event": {
+    "id": 16240972,
+    "homeTeam": {
+     "id": 1968
+    },
+    "awayTeam": {
+     "id": 2012
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785628800
+   }
+  },
+  "16240973": {
+   "event": {
+    "id": 16240973,
+    "homeTeam": {
+     "id": 1977
+    },
+    "awayTeam": {
+     "id": 1980
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785623400
+   }
+  },
+  "16240974": {
+   "event": {
+    "id": 16240974,
+    "homeTeam": {
+     "id": 1961
+    },
+    "awayTeam": {
+     "id": 1974
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 3
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1785976200
+   }
+  },
+  "16241511": {
+   "event": {
+    "id": 16241511,
+    "homeTeam": {
+     "id": 1962
+    },
+    "awayTeam": {
+     "id": 1967
+    },
+    "homeScore": {
+     "current": 4
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1786057200
+   }
+  },
+  "16795424": {
+   "event": {
+    "id": 16795424,
+    "homeTeam": {
+     "id": 1963
+    },
+    "awayTeam": {
+     "id": 1968
+    },
+    "homeScore": {
+     "current": 3
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1787790600
+   }
+  },
+  "16795425": {
+   "event": {
+    "id": 16795425,
+    "homeTeam": {
+     "id": 1966
+    },
+    "awayTeam": {
+     "id": 5926
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1787871600
+   }
+  },
+  "16795426": {
+   "event": {
+    "id": 16795426,
+    "homeTeam": {
+     "id": 1954
+    },
+    "awayTeam": {
+     "id": 1977
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1787702400
+   }
+  },
+  "16795427": {
+   "event": {
+    "id": 16795427,
+    "homeTeam": {
+     "id": 1968
+    },
+    "awayTeam": {
+     "id": 1963
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1788395400
+   }
+  },
+  "16795428": {
+   "event": {
+    "id": 16795428,
+    "homeTeam": {
+     "id": 1974
+    },
+    "awayTeam": {
+     "id": 1962
+    },
+    "homeScore": {
+     "current": 1
+    },
+    "awayScore": {
+     "current": 0
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1787790600
+   }
+  },
+  "16795429": {
+   "event": {
+    "id": 16795429,
+    "homeTeam": {
+     "id": 1962
+    },
+    "awayTeam": {
+     "id": 1974
+    },
+    "homeScore": {
+     "current": 0
+    },
+    "awayScore": {
+     "current": 2
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1788395400
+   }
+  },
+  "16795430": {
+   "event": {
+    "id": 16795430,
+    "homeTeam": {
+     "id": 1977
+    },
+    "awayTeam": {
+     "id": 1954
+    },
+    "homeScore": {
+     "current": 2
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1788307200
+   }
+  },
+  "16795431": {
+   "event": {
+    "id": 16795431,
+    "homeTeam": {
+     "id": 5926
+    },
+    "awayTeam": {
+     "id": 1966
+    },
+    "homeScore": {
+     "current": 3
+    },
+    "awayScore": {
+     "current": 1
+    },
+    "status": {
+     "type": "finished"
+    },
+    "startTimestamp": 1788476400
+   }
+  },
+  "16988180": {
+   "event": {
+    "id": 16988180,
+    "homeTeam": {
+     "id": 1963
+    },
+    "awayTeam": {
+     "id": 1974
+    },
+    "homeScore": {},
+    "awayScore": {},
+    "status": {
+     "type": "notstarted"
+    },
+    "startTimestamp": 1793559600
+   }
+  },
+  "17008797": {
+   "event": {
+    "id": 17008797,
+    "homeTeam": {
+     "id": 5926
+    },
+    "awayTeam": {
+     "id": 1977
+    },
+    "homeScore": {},
+    "awayScore": {},
+    "status": {
+     "type": "notstarted"
+    },
+    "startTimestamp": 1793568600
+   }
+  },
+  "17008798": {
+   "event": {
+    "id": 17008798,
+    "homeTeam": {
+     "id": 1977
+    },
+    "awayTeam": {
+     "id": 5926
+    },
+    "homeScore": {},
+    "awayScore": {},
+    "status": {
+     "type": "notstarted"
+    },
+    "startTimestamp": 1794085200
+   }
+  },
+  "17166359": {
+   "event": {
+    "id": 17166359,
+    "homeTeam": {
+     "id": 1974
+    },
+    "awayTeam": {
+     "id": 1963
+    },
+    "homeScore": {},
+    "awayScore": {},
+    "status": {
+     "type": "notstarted"
+    },
+    "startTimestamp": 1794168000
+   }
+  }
+ }
+}
