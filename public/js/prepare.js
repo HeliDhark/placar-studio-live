@@ -25,9 +25,8 @@
     const select = $('#feederMode');
     if (!select || !state()) return;
     const config = activeGame().sofascore || {};
-    const current = config.feederMode === 'device' && config.feederDeviceId ? `device:${config.feederDeviceId}` : config.feederMode || 'auto';
-    const devices = control.shared.remoteSnapshot && control.shared.remoteSnapshot.approved || [];
-    const token = `${current}|${devices.map(device => `${device.id}:${device.name}`).join('|')}`;
+    const current = config.feederMode || 'auto';
+    const token = current;
     if (token === lastFeederOptionsToken) {
       select.value = current;
       return;
@@ -44,18 +43,6 @@
       option.textContent = label;
       select.appendChild(option);
     });
-    devices.forEach(device => {
-      const option = document.createElement('option');
-      option.value = `device:${device.id}`;
-      option.textContent = `Aparelho — ${device.name}`;
-      select.appendChild(option);
-    });
-    if (![...select.options].some(option => option.value === current) && current.startsWith('device:')) {
-      const option = document.createElement('option');
-      option.value = current;
-      option.textContent = 'Aparelho atualmente selecionado';
-      select.appendChild(option);
-    }
     select.value = current;
   }
 

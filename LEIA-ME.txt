@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.48
+PLACAR STUDIO LIVE 1.0.49
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -7,7 +7,7 @@ O QUE ESTÁ INCLUÍDO
 - Ao vivo numa tela só (também no celular): placar, cartões, relógio, período,
   acréscimo, escalação e pênaltis, sem rolar.
 - Preparar jogo em quatro passos: Jogo, Times, Competição e Escalação, com a
-  fonte de cada time escolhida separadamente (Flashscore, Banco ou Manual).
+  fonte de cada time escolhida separadamente (SofaScore, Banco ou Manual).
 - Editor de cenas com prévia fixa, módulos separados e ajustes avançados recolhíveis.
 - Placar padrão com os mesmos elementos visuais do projeto.
 - Placar simplificado opcional baseado na arte enviada.
@@ -27,8 +27,7 @@ O QUE ESTÁ INCLUÍDO
 - Controle manual completo.
 - Quantos jogos independentes você precisar, criados e removidos no painel.
 - Vários alimentadores invisíveis no mesmo Windows, usando o Edge em segundo plano.
-- Link da partida sincronizado nos dois sentidos entre painel e Android.
-- Alimentadores em outros computadores ou celulares, com autorização sem senha.
+- Link do jogo trocado também por aparelhos autorizados, sem senha.
 - Controle temporário do painel pela internet usando um link protegido do Cloudflare.
 
 Não há arbitragem, estatísticas, eventos, patrocinadores ou
@@ -47,14 +46,19 @@ o valor é o tempo total do jogo (90:00 = fim do 2º tempo). No formato de 45
 minutos, o valor vale dentro do tempo atual: no 2º tempo, 10:00 são 10 minutos
 do 2º tempo e 45:00 é o fim dele; na prorrogação, de 00:00 a 15:00.
 
-Os campos que o Flashscore está atualizando mostram a etiqueta AUTO. Se você
-mexer à mão num deles, só aquele grupo passa para MANUAL e o Flashscore deixa
+Os campos que o SofaScore está atualizando mostram a etiqueta AUTO. Se você
+mexer à mão num deles, só aquele grupo passa para MANUAL e o SofaScore deixa
 de sobrescrevê-lo. Clique em “MANUAL · voltar ao automático” para que a próxima
-leitura do Flashscore volte a valer. Os grupos são: placar, expulsões, relógio,
+leitura do SofaScore volte a valer. Os grupos são: placar, expulsões, relógio,
 período e acréscimo. “Pausar automático” suspende todas as leituras do jogo.
 
-Uma leitura isolada do Flashscore sem relógio não zera mais o placar no ar: o
-programa só volta para PRÉ-JOGO depois de três leituras seguidas sem relógio.
+Só SofaScore (1.0.49): o único alimentador automático é o SofaScore; o
+Flashscore e o 365Scores saíram do programa. Jogos salvos antes passam sozinhos
+para o SofaScore (as chaves Automático e as fontes escolhidas continuam como
+estavam); quem usava um link do Flashscore precisa colar o link do jogo no
+SofaScore em Preparar jogo > Jogo. Trocar o link limpa o jogo, inclusive a
+escalação que tinha vindo do SofaScore. O acréscimo digitado com a sincronização
+de acréscimos desligada não é mais apagado na troca de período.
 
 Animações do placar padrão: o placar entra em etapas (o centro abre do meio, os
 times deslizam para os lados, a competição desce e o relógio sobe) e sai no
@@ -90,8 +94,8 @@ Escudo do time e logo da competição são obrigatórios. Fotos de jogadores e
 técnicos são opcionais. O cadastro é incluído no backup normal do painel.
 
 Tabela de classificação (em cada competição):
-- IDs nas plataformas: o código do time e da competição no Flashscore, no
-  SofaScore e no 365Scores (usados pelos alimentadores para achar o time certo).
+- ID no SofaScore: o código do time e da competição no SofaScore (usado pelo
+  alimentador para achar o time certo).
 - Formato da tabela: escolha um modelo (Brasileirão, Champions, Libertadores
   com grupos, Liga simples ou Em branco) e clique em Aplicar modelo; depois
   ajuste pontos por vitória e empate, os critérios de desempate na ordem (setas;
@@ -175,18 +179,10 @@ Mata-mata (copas, em cada competição):
   Informações com o placar no ar, trocando a linha a cada 3 segundos: IDA,
   VOLTA, AGREGADO e PÊNALTIS (jogo único: PLACAR e PÊNALTIS).
 
-Em Clubes e seleções, o bloco “Puxar do Flashscore” aceita o link principal ou
-o link da aba Elenco de um time. O programa abre um Microsoft Edge invisível,
-seleciona obrigatoriamente o filtro “Total” e só então lê nome, escudo,
-jogadores, números, posições e técnico. A prévia permite marcar o que será
-importado. Nada é salvo antes do botão Salvar time. O país, as cores e a
-formação permanecem sob controle do operador.
-
-Ao importar novamente o mesmo time, o identificador do Flashscore localiza o
-cadastro já existente. Jogadores e técnico também são reaproveitados pelo
-identificador; nomes iguais só são unidos quando houver uma única correspondência
-no banco. A leitura usa um processo temporário e não ocupa uma das vagas de
-partidas configuradas nos alimentadores do Windows.
+Em Clubes e seleções, o bloco “Puxar do SofaScore” aceita o link da página do
+time no SofaScore e preenche o ID, o nome e o escudo. Nada é salvo antes do
+botão Salvar time. A importação de times e competições inteiras pelo SofaScore
+chega com o Banco novo.
 
 Em Preparar jogo > Times, escolha a fonte Banco em cada lado e busque o time.
 O programa copia esses dados para a partida e desliga somente a sincronização
@@ -312,7 +308,7 @@ cores dos times.
   outro, por cima do placar (relógio visível), e já troca na escalação do
   jogo: quem entra fica com a vaga e a posição de quem saiu. "Desfazer
   última" volta a última leva. Com o placar retirado o GC não toca, mas a
-  escalação muda. Atenção: se o lado estiver lendo a escalação do Flashscore,
+  escalação muda. Atenção: se o lado estiver lendo a escalação do SofaScore,
   a próxima leitura pode reescrever a escalação.
 - VAR: no Ao vivo, na linha VAR, escolha o time (Sem time, Casa ou
   Visitante) e, se quiser, o jogador. Checagem ou Revisão no monitor + um
@@ -342,30 +338,17 @@ cores dos times.
   nesse meio tempo toca quando o placar voltar.
 
 
-ALIMENTAÇÃO PELO FLASHSCORE (OPCIONAL)
+ALIMENTAÇÃO PELO SOFASCORE
 
-A ponte funciona no Google Chrome ou Microsoft Edge e lê apenas informações
-visíveis na página da partida.
+1. Em Ajustes, ative “Executar jogos em segundo plano neste computador”.
+2. No topo do painel, escolha um jogo existente ou use Preparar jogo > Novo jogo.
+3. Em Preparar jogo > Jogo, cole o link do jogo no SofaScore.
+4. Em Cenas do OBS, escolha qual jogo cada cena exibe.
 
-1. Com o programa extraído, abra chrome://extensions ou edge://extensions.
-2. Ative o Modo do desenvolvedor.
-3. Clique em Carregar sem compactação.
-4. Selecione a pasta flashscore-extension que está junto deste arquivo.
-5. Inicie o Placar Studio Live.
-6. No topo do painel, escolha um jogo existente ou use Preparar jogo > Novo jogo.
-7. Dê um nome, cole o link exato da partida e escolha quem alimentará o jogo.
-8. Mantenha cada página da partida aberta. O painel mostrará a conexão do jogo
-   que estiver selecionado no seletor “Jogo”, no topo do painel.
-9. Em Cenas do OBS, escolha qual jogo cada cena exibe.
-
-Ao instalar uma atualização deste programa, volte à página de extensões e
-clique em Recarregar no cartão “Placar Studio Live — Flashscore”. Depois,
-recarregue também a aba da partida.
-
-Somente os links configurados nos jogos podem atualizar o programa. Outras
-partidas abertas no Flashscore são ignoradas. Cada alimentador atualiza apenas
-seu jogo; placar, times, cronômetro, agregado, pênaltis e cartões não se misturam.
-Ao trocar um link, apenas aquele jogo é limpo antes da nova leitura.
+Somente os links configurados nos jogos atualizam o programa. Cada alimentador
+atualiza apenas seu jogo; placar, times, cronômetro, agregado, pênaltis e
+cartões não se misturam. Ao trocar um link, apenas aquele jogo é limpo antes da
+nova leitura.
 
 
 ALIMENTADORES DO WINDOWS EM SEGUNDO PLANO
@@ -385,32 +368,26 @@ Em “Quem alimenta este jogo”, escolha:
 - Automático: o primeiro alimentador disponível assume; os demais ficam como
   reserva e um deles assume se o atual parar de responder.
 - Este Windows em segundo plano: somente o gerenciador deste PC alimenta o jogo.
-- Aparelho: somente o celular ou navegador remoto escolhido alimenta o jogo.
 - Somente controles manuais: nenhuma leitura automática é aplicada.
 
 “Máximo simultâneo” limita quantas partidas o mesmo Windows mantém abertas.
 O padrão é seis e o limite permitido é 24. Todos os alimentadores continuam
 dentro do mesmo Placar Studio; não é preciso iniciar uma cópia para cada jogo.
 
-Por padrão, a ponte sincroniza nomes, escudos, placar, cartões vermelhos,
-cronômetro, acréscimos e período. Competição e abreviações ficam desativadas
-por padrão e podem ser ativadas nos campos sincronizados do passo Jogo, em Preparar jogo.
+Por padrão, o SofaScore sincroniza nomes, escudos, cores, placar, cartões
+vermelhos, cronômetro, acréscimos, período, estatísticas e a competição (quando
+o campo está vazio). Cada item pode ser desligado nos campos sincronizados do
+passo Jogo, em Preparar jogo.
 
-“Cartões vermelhos” conta automaticamente expulsões diretas e expulsões por
-segundo cartão amarelo mostradas no Sumário do Flashscore. Quando a mesma
-expulsão aparece novamente no Relato, a ponte reconhece jogador e minuto e a
-conta apenas uma vez, sempre para o time correto. Desative essa opção para usar
+“Cartões vermelhos” conta as expulsões diretas e por segundo amarelo informadas
+pelo SofaScore, sempre para o time correto. Desative essa opção para usar
 somente os campos manuais de Casa e Visitante.
 
-Quando o Flashscore exibe “Resultado do primeiro jogo”, a ponte copia os dois
-números na ordem mostrada e o placar faz a soma do agregado automaticamente.
-Não há inversão automática de mandos. Os campos de agregado anterior continuam
-editáveis no painel para qualquer correção manual.
+Em jogos de volta, o agregado informado pelo SofaScore é somado ao placar. Os
+campos de agregado anterior continuam editáveis no painel para qualquer correção.
 
-O rótulo genérico “Prorrogação” é convertido automaticamente em 1º ou 2º tempo
-da prorrogação conforme o cronômetro. As cápsulas se ajustam aos rótulos
-“1º T PRO” e “2º T PRO”. Se o Flashscore mostrar somente o minuto, o placar
-também mostrará somente o minuto, sem inventar segundos.
+Prorrogação, intervalo da prorrogação e pênaltis vêm do status do jogo no
+SofaScore; as cápsulas se ajustam aos rótulos “1º T PRO” e “2º T PRO”.
 
 O formato exibido do cronômetro é configurado separadamente em cada Jogo:
 
@@ -421,14 +398,13 @@ O formato exibido do cronômetro é configurado separadamente em cada Jogo:
   2º T PRO 03:04. O tempo recebido e salvo não é alterado.
 
 Intervalo, intervalo da prorrogação, pênaltis e encerrado continuam exibindo o
-estado da partida nos dois formatos. A precisão original do Flashscore também é
-preservada: uma leitura em minutos continua sem segundos depois da conversão.
-Configurações anteriores migram para Corrido — 90 minutos por padrão.
+estado da partida nos dois formatos. Configurações anteriores migram para
+Corrido — 90 minutos por padrão.
 
 Em Ao vivo > Pênaltis > Abrir disputa > Automação, cada jogo tem duas opções independentes: entrar automaticamente
 em Penalidades/Pênaltis e mostrar Encerrado automaticamente depois da disputa.
 As duas vêm ligadas para preservar o comportamento original, mas podem ser
-desligadas separadamente. Nesse caso, o Flashscore continua alimentando os dados
+desligadas separadamente. Nesse caso, o SofaScore continua alimentando os dados
 e o resultado da disputa sem trocar a arte antes do comando do operador.
 
 Os botões Mostrar Penalidades, Exibir placar de pênaltis e Marcar como encerrado
@@ -444,10 +420,6 @@ O nome da competição é sempre exibido em caixa alta. No modelo padrão, a bar
 se amplia quando houver espaço; com agregado, as duas barras dividem a largura
 disponível e o texto da competição reduz de tamanho somente quando necessário.
 
-Abas colocadas em suspensão pelo navegador podem atrasar a atualização; se isso
-acontecer, mantenha a aba do jogo ativa ou adicione o Flashscore à lista de sites
-que nunca devem ser suspensos.
-
 A marcação de cada cobrança de pênalti é manual no painel, porque a estrutura
 dessa informação varia entre partidas. O placar de pênaltis e suas animações
 funcionam independentemente da ponte.
@@ -455,23 +427,20 @@ funcionam independentemente da ponte.
 
 MÓDULO DE ESCALAÇÕES
 
-Cada jogo possui uma escalação independente. Quando o Flashscore disponibiliza
-a guia Formações (ou Escalações, no formato anterior), os alimentadores do
-Windows e do Android tentam abri-la em segundo plano e copiar titulares,
-posições, formação, reservas e treinador. A extensão do navegador também faz a
-leitura quando essa guia já está disponível. O leitor reconhece as colunas da
-casa e do visitante separadamente e não mistura a seção de jogadores
-substituídos com titulares ou reservas.
+Cada jogo possui uma escalação independente. Quando o SofaScore publica as
+escalações (normalmente perto do início do jogo), o alimentador do Windows
+copia titulares, posições, formação, reservas e treinador e confere de novo a
+cada minuto até a escalação ser confirmada.
 
 Em Preparar jogo > Escalação, escolha uma das três fontes independentes:
 
-- Flashscore automático: aceita as escalações recebidas pelo alimentador.
+- SofaScore automático: aceita as escalações recebidas pelo alimentador.
 - Banco esportivo: carrega um elenco salvo e permite escolher cada jogador.
 - Manual: preenche a escalação jogador por jogador, sem depender do site.
 
 Ao editar manualmente qualquer campo, somente a escalação daquele jogo passa
 ao modo manual; placar, cronômetro e os demais dados continuam automáticos.
-Selecione Flashscore automático quando quiser voltar a receber a escalação.
+Selecione SofaScore automático quando quiser voltar a receber a escalação.
 
 Em Ao vivo, no quadro Escalação, escolha Casa, Visitante ou Casa e visitante, a
 cena (por padrão, a cena principal) e use um dos modos:
@@ -525,37 +494,24 @@ não possuem garantia de disponibilidade; para uma operação permanente, use um
 túnel nomeado com domínio e política de acesso próprios.
 
 
-ALIMENTAÇÃO EM OUTRO COMPUTADOR
+APARELHOS AUTORIZADOS
 
-O acesso remoto vem DESATIVADO. O painel e os links do OBS continuam protegidos
-no computador principal; pela rede, um aparelho autorizado consegue apenas
-enviar leituras do Flashscore e manter seu sinal de conexão.
-
-1. No computador principal, execute LIBERAR-ACESSO-REMOTO.bat como administrador
-   uma vez. Esse arquivo libera somente o runtime deste programa nas portas TCP
-   4567 e UDP 4568 do Firewall do Windows.
-2. Inicie o placar, abra Ajustes > Avançado e ative “Permitir alimentadores pela rede”.
-3. Em outro computador, instale a pasta flashscore-extension no Chrome ou Edge.
-4. Clique no ícone da extensão. Informe um dos endereços exibidos em Ajustes > Avançado,
-   dê um nome ao aparelho e escolha qualquer jogo criado no painel.
-5. Clique em Solicitar autorização.
-6. No computador principal, clique em Autorizar no pedido que aparecer.
-
-Não existe senha ou código para digitar. Uma chave aleatória é criada e guardada
-automaticamente no aparelho; o painel guarda apenas uma impressão criptográfica
-dessa chave. Use Revogar para cortar o acesso imediatamente.
-
-Na mesma rede Wi-Fi ou por cabo, use o endereço 192.168.x.x exibido no painel.
-Para conectar aparelhos por redes diferentes, a opção recomendada é instalar o
-Tailscale nos dois aparelhos e usar o endereço 100.x.x.x mostrado em Ajustes > Avançado.
-Não encaminhe a porta 4567 diretamente no roteador.
+O acesso remoto vem DESATIVADO. Ativado em Ajustes > Avançado, um aparelho
+autorizado (por exemplo, o aplicativo Android) consegue ver a lista de jogos e
+trocar o link de um jogo; ele não alimenta mais o placar, porque a leitura é
+feita só pelo alimentador do Windows, no SofaScore. Não existe senha: o pedido
+aparece no painel e é autorizado com um clique. Use Revogar para cortar o
+acesso imediatamente. Na rede local, use o endereço 192.168.x.x exibido no
+painel; entre redes diferentes, use o Tailscale (endereço 100.x.x.x). Não
+encaminhe a porta 4567 diretamente no roteador.
 
 
 APLICATIVO ANDROID
 
-O projeto completo do aplicativo está na pasta android-app. Ele contém:
+O projeto completo do aplicativo está na pasta android-app. A leitura do
+Flashscore dentro do aplicativo deixou de funcionar na 1.0.49 (o placar usa só o
+SofaScore). Ele continua com:
 
-- navegador Flashscore integrado;
 - descoberta automática do computador principal na mesma rede;
 - autorização por um clique, sem senha;
 - lista dinâmica de todos os jogos criados no painel;
@@ -589,5 +545,5 @@ OBSERVAÇÕES
   endpoints de alimentadores pela rede ficam desativados até você ativá-los e
   exigem autorização individual de cada aparelho.
 - As configurações ficam salvas em data\state.json após o primeiro uso.
-- Se a página do Flashscore mudar sua estrutura, a alimentação automática pode
-  precisar de atualização. O controle manual continuará disponível.
+- Se o SofaScore mudar sua estrutura, a alimentação automática pode precisar
+  de atualização. O controle manual continuará disponível.

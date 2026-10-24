@@ -1345,7 +1345,7 @@ test('estado de antes da simplificação: escolhas do Flashscore viram SofaScore
   game.lineups.away.source = 'flashscore';
   game.match.competitionSource = 'flashscore';
   second.flashscore = { url: 'https://www.sofascore.com/pt/football/match/casa-fora/guardado#id:guardado' };
-  second.sofascore = { ...second.sofascore, url: '' };
+  second.sofascore = { ...second.sofascore, url: '', feederMode: 'device', feederDeviceId: 'celular' };
   backup.flashscore = { url: 'qualquer' };
   const restored = await jsonPost('/api/state', backup);
   const [migrated, migratedSecond] = restored.games.items;
@@ -1356,6 +1356,7 @@ test('estado de antes da simplificação: escolhas do Flashscore viram SofaScore
   const sync = migrated.sofascore.sync;
   assert.deepEqual([sync.scorerAuto, sync.subAuto, sync.cardAuto, sync.stats], [false, true, false, false], 'chaves de automação do painel continuam como estavam');
   assert.equal(migratedSecond.sofascore.url, 'https://www.sofascore.com/pt/football/match/casa-fora/guardado#id:guardado', 'link do SofaScore guardado no lugar antigo passa para o SofaScore');
+  assert.equal(migratedSecond.sofascore.feederMode, 'auto', 'aparelhos não alimentam mais: volta para Automático');
   await jsonPost('/api/state', original);
 });
 
@@ -2448,7 +2449,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.48'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.49'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
-  assert.ok(!html.includes('?v=1.0.47') && !overlay.includes('?v=1.0.47'));
+  assert.ok(!html.includes('?v=1.0.48') && !overlay.includes('?v=1.0.48'));
 });

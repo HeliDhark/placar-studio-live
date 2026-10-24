@@ -777,6 +777,7 @@ function migrateFromFlashscore(game) {
   const next = { ...game };
   delete next.flashscore;
   next.sofascore = safeObject(game.sofascore) ? { ...game.sofascore } : {};
+  if (next.sofascore.feederMode === 'device') next.sofascore.feederMode = 'auto';
   if (safeObject(old)) {
     if (!next.sofascore.url && sofascoreIdentity(old.url)) next.sofascore.url = old.url;
     if (safeObject(old.sync)) {
