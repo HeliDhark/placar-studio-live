@@ -8,7 +8,6 @@ const WebSocket = require('ws');
 
 const root = path.resolve(__dirname, '..');
 const serverUrl = String(process.env.PLACAR_SERVER_URL || 'http://127.0.0.1:4567').replace(/\/+$/, '');
-const readerSource = fs.readFileSync(path.join(__dirname, 'reader.js'), 'utf8');
 const sofascoreReaderSource = fs.readFileSync(path.join(__dirname, 'sofascore-reader.js'), 'utf8');
 const profilePath = path.join(root, 'data', 'windows-feeder-profile');
 const READ_INTERVAL_MS = 400;
@@ -189,7 +188,7 @@ function isSofaScore(assignmentOrTab) {
 
 function assignmentKey(assignment) {
   if (!assignment) return '';
-  return assignment.id || `${assignment.gameId}:${assignment.provider || (isSofaScore(assignment) ? 'sofascore' : 'flashscore')}`;
+  return assignment.id || `${assignment.gameId}:sofascore`;
 }
 
 async function createTab(assignment) {
@@ -199,13 +198,8 @@ async function createTab(assignment) {
   await client.connect();
   await client.call('Runtime.enable');
   await client.call('Page.enable');
-  const isSofa = isSofaScore(assignment);
-  const primaryScript = isSofa ? sofascoreReaderSource : readerSource;
-  const secondaryScript = isSofa ? readerSource : sofascoreReaderSource;
-  await client.call('Page.addScriptToEvaluateOnNewDocument', { source: primaryScript });
-  await client.call('Runtime.evaluate', { expression: primaryScript });
-  await client.call('Page.addScriptToEvaluateOnNewDocument', { source: secondaryScript });
-  await client.call('Runtime.evaluate', { expression: secondaryScript });
+  await client.call('Page.addScriptToEvaluateOnNewDocument', { source: sofascoreReaderSource });
+  await client.call('Runtime.evaluate', { expression: sofascoreReaderSource });
   const key = assignmentKey(assignment);
   const tab = {
     key,
@@ -214,7 +208,7 @@ async function createTab(assignment) {
     client,
     url: assignment.url,
     urlRevision: assignment.urlRevision,
-    provider: assignment.provider || (isSofa ? 'sofascore' : 'flashscore'),
+    provider: 'sofascore',
     status: 'loading',
     message: '',
     lastSent: '',
@@ -233,7 +227,9 @@ async function closeTab(tab) {
   try { await jsonRequest(`http://127.0.0.1:${debugPort}/json/close/${tab.targetId}`); } catch {}
 }
 
-async function synchronizeTabs(assignments) {
+// Só o SofaScore alimenta: atribuição de outro site é ignorada.
+async function synchronizeTabs(allAssignments) {
+  const assignments = (allAssignments || []).filter(isSofaScore);
   const wanted = new Map(assignments.map(assignment => [assignmentKey(assignment), assignment]));
   for (const tab of [...tabs.values()]) {
     const key = tab.key || assignmentKey(tab);
@@ -249,13 +245,12 @@ async function synchronizeTabs(assignments) {
     if (!tab) {
       try { tab = await createTab(assignment); }
       catch (error) {
-        tabs.set(key, { key, gameId: assignment.gameId, url: assignment.url, urlRevision: assignment.urlRevision, provider: assignment.provider || (isSofaScore(assignment) ? 'sofascore' : 'flashscore'), status: 'error', message: error.message, client: null, targetId: '' });
+        tabs.set(key, { key, gameId: assignment.gameId, url: assignment.url, urlRevision: assignment.urlRevision, provider: 'sofascore', status: 'error', message: error.message, client: null, targetId: '' });
         continue;
       }
     }
     if (tab.client && (tab.urlRevision !== assignment.urlRevision || tab.url !== assignment.url)) {
       tab.url = assignment.url;
-      tab.provider = assignment.provider || (isSofaScore(assignment) ? 'sofascore' : 'flashscore');
       tab.urlRevision = assignment.urlRevision;
       tab.status = 'loading';
       tab.message = '';
@@ -289,19 +284,15 @@ async function recoverSofaScoreChallenge(tab, now = Date.now()) {
 async function readTab(tab) {
   if (!tab.client) return;
   try {
-    const isSofa = isSofaScore(tab);
-    const expression = isSofa
-      ? 'window.PlacarStudioSofaScoreReader ? window.PlacarStudioSofaScoreReader() : null'
-      : 'window.PlacarStudioWindowsReader ? window.PlacarStudioWindowsReader() : null';
     const result = await tab.client.call('Runtime.evaluate', {
-      expression,
+      expression: 'window.PlacarStudioSofaScoreReader ? window.PlacarStudioSofaScoreReader() : null',
       returnByValue: true, awaitPromise: true
     });
     const payload = result.result && result.result.value;
     if (!payload) {
       tab.status = 'loading';
       tab.message = 'Aguardando os dados do jogo';
-      if (isSofa) await recoverSofaScoreChallenge(tab);
+      await recoverSofaScoreChallenge(tab);
       return;
     }
     tab.challengeSince = 0;
@@ -309,8 +300,7 @@ async function readTab(tab) {
     payload.sourceType = 'windows';
     const token = JSON.stringify({ ...payload, readAt: 0 });
     if (token !== tab.lastSent || Date.now() - tab.lastSentAt >= 5000) {
-      const endpoint = isSofa ? `${serverUrl}/api/sofascore` : `${serverUrl}/api/flashscore`;
-      const response = await jsonRequest(endpoint, { method: 'POST', body: JSON.stringify(payload) });
+      const response = await jsonRequest(`${serverUrl}/api/sofascore`, { method: 'POST', body: JSON.stringify(payload) });
       tab.status = response.accepted ? 'feeding' : response.reason === 'standby_feeder' ? 'standby' : 'waiting';
       tab.message = response.accepted ? 'Jogo atualizado' : String(response.reason || 'Aguardando');
       tab.lastSent = token;
