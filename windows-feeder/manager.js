@@ -320,9 +320,10 @@ async function readTab(tab) {
   }
 }
 
-// Importar pelo link: abre o sofascore.com numa aba própria e lê a API do site de dentro dela (o acesso direto é
-// bloqueado). Time: dados e elenco. Competição: temporada atual, times (cada um com elenco, um por vez) e
-// classificação. Andamento e resultado voltam para o servidor.
+// Importar pelo link: abre o sofascore.com numa aba própria e lê, de dentro dela, as páginas do time e da competição
+// (os dados vêm dentro da página e ela passa mesmo quando a API do site está bloqueada pela verificação do
+// Cloudflare); a API fica de reserva. Time: dados e elenco. Competição: temporada atual, times (cada um com elenco,
+// um por vez) e classificação. Andamento e resultado voltam para o servidor.
 async function fetchInTab(client, apiPath) {
   const expression = `(async () => {
     for (const base of ['', 'https://api.sofascore.com']) {
@@ -334,10 +335,49 @@ async function fetchInTab(client, apiPath) {
   return (result.result && result.result.value) || null;
 }
 
+// Dados de uma página do SofaScore (o nome no link não importa, só o número).
+async function pagePropsInTab(client, pagePath) {
+  const expression = `(async () => {
+    try {
+      const html = await (await fetch(${JSON.stringify(pagePath)})).text();
+      const start = html.indexOf('id="__NEXT_DATA__"');
+      if (start < 0) return null;
+      const open = html.indexOf('>', start) + 1;
+      const data = JSON.parse(html.slice(open, html.indexOf('</script>', open)));
+      return (data.props && data.props.pageProps) || null;
+    } catch (error) { return null; }
+  })()`;
+  const result = await client.call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  return (result.result && result.result.value) || null;
+}
+
 async function importTeam(client, id) {
+  const page = await pagePropsInTab(client, `/team/football/time/${id}`);
+  if (page && page.teamDetails && page.teamDetails.id) return SofaScoreImport.normalizeTeam({ team: page.teamDetails }, page.players);
   const [team, players] = await Promise.all([fetchInTab(client, `/api/v1/team/${id}`), fetchInTab(client, `/api/v1/team/${id}/players`)]);
   if (!team || !team.team) return null;
   return SofaScoreImport.normalizeTeam(team, players);
+}
+
+// Competição pela página (temporadas e classificação; os times vêm das linhas da tabela) ou pela API.
+async function importCompetitionBase(client, id) {
+  const page = await pagePropsInTab(client, `/tournament/football/pais/torneio/${id}`);
+  if (page && page.uniqueTournament && Array.isArray(page.seasons) && page.seasons.length) {
+    const tables = Array.isArray(page.standings) ? page.standings : [];
+    const seen = new Set();
+    const teams = tables.flatMap(table => (table.rows || []).map(row => row.team)).filter(team => team && team.id && !seen.has(team.id) && seen.add(team.id));
+    let teamsJson = { teams };
+    if (!teams.length) teamsJson = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${page.seasons[0].id}/teams`);
+    return SofaScoreImport.normalizeCompetition({ uniqueTournament: page.uniqueTournament }, { seasons: page.seasons }, teamsJson, { standings: tables });
+  }
+  const [tournament, seasons] = await Promise.all([fetchInTab(client, `/api/v1/unique-tournament/${id}`), fetchInTab(client, `/api/v1/unique-tournament/${id}/seasons`)]);
+  const season = seasons && Array.isArray(seasons.seasons) && seasons.seasons[0];
+  if (!tournament || !season) return null;
+  const [teams, standings] = await Promise.all([
+    fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${season.id}/teams`),
+    fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${season.id}/standings/total`)
+  ]);
+  return SofaScoreImport.normalizeCompetition(tournament, seasons, teams, standings);
 }
 
 async function runImportJob(job) {
@@ -355,18 +395,12 @@ async function runImportJob(job) {
     await wait(3000);
     if (job.kind === 'team') {
       const team = await importTeam(client, job.sofascoreId);
-      if (!team || !team.externalId) return finish({ ok: false, message: 'O SofaScore não devolveu esse time. Confira o link.' });
+      if (!team || !team.externalId) return finish({ ok: false, message: 'O SofaScore não devolveu esse time. Confira o link e tente de novo em alguns minutos.' });
       return finish({ ok: true, data: team });
     }
     const id = job.sofascoreId;
-    const [tournament, seasons] = await Promise.all([fetchInTab(client, `/api/v1/unique-tournament/${id}`), fetchInTab(client, `/api/v1/unique-tournament/${id}/seasons`)]);
-    const season = seasons && Array.isArray(seasons.seasons) && seasons.seasons[0];
-    if (!tournament || !season) return finish({ ok: false, message: 'O SofaScore não devolveu essa competição. Confira o ID ou o link.' });
-    const [teams, standings] = await Promise.all([
-      fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${season.id}/teams`),
-      fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${season.id}/standings/total`)
-    ]);
-    const competition = SofaScoreImport.normalizeCompetition(tournament, seasons, teams, standings);
+    const competition = await importCompetitionBase(client, id);
+    if (!competition || !competition.externalId) return finish({ ok: false, message: 'O SofaScore não devolveu essa competição. Confira o ID e tente de novo em alguns minutos.' });
     const total = competition.teams.length;
     if (!total) return finish({ ok: false, message: 'A competição ainda não tem times na temporada atual.' });
     const detailed = [];
