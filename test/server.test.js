@@ -65,7 +65,8 @@ test('serve painel, overlay e estado inicial', async () => {
   assert.equal(state.visual.scale, 0.55);
   assert.equal(state.visual.fontSharpness, 'smooth');
   assert.equal(state.version, 15);
-  assert.equal(state.catalog.version, 1);
+  assert.equal(state.catalog.version, 2);
+  assert.equal(state.catalog.places.length, 6, 'Banco novo com os continentes');
   assert.deepEqual(state.catalog.teams, []);
   assert.equal(state.remote.enabled, false);
   assert.equal(state.windowsFeeder.enabled, false);
@@ -369,7 +370,7 @@ test('migra backup anterior para múltiplos visuais sem perder o posicionamento 
     body: JSON.stringify(oldState)
   });
   assert.equal(migrated.version, 15);
-  assert.equal(migrated.catalog.version, 1);
+  assert.equal(migrated.catalog.version, 2);
   assert.equal(migrated.penalties.autoEnter, true);
   assert.equal(migrated.penalties.autoExit, true);
   assert.equal(migrated.lineups.sync, true);
@@ -421,33 +422,29 @@ test('aplica alterações manuais sem substituir o restante do estado', async ()
   assert.equal(state.teams.away.abbr, 'FOR');
 });
 
-test('salva e normaliza a hierarquia completa do banco esportivo', async () => {
+test('salva e normaliza o Banco em árvore: lugares, time no país e competição no lugar', async () => {
   const logo = 'data:image/png;base64,iVBORw0KGgo=';
+  const current = await json('/api/state');
   const catalog = {
-    version: 1,
-    continents: [{ id: 'south-america', name: 'América do Sul' }],
-    organizations: [{ id: 'conmebol', name: 'CONMEBOL', kind: 'confederation', continentId: 'south-america', logo }],
-    countries: [{ id: 'brazil', name: 'Brasil', continentId: 'south-america', confederationIds: ['conmebol'] }],
-    federations: [{ id: 'cbf', name: 'CBF', countryId: 'brazil', logo }],
-    competitions: [{ id: 'libertadores', name: 'Libertadores', logo, organizerType: 'organization', organizerId: 'conmebol', participantType: 'club', participantIds: ['time-a'], guestIds: ['convidado'] }],
-    teams: [{ id: 'time-a', type: 'club', name: 'Time A', abbr: 'taa', countryId: 'brazil', federationId: 'cbf', category: 'principal', crest: logo, formation: '4-2-3-1', playerIds: ['jogador-a'], defaultStarterIds: ['jogador-a'], coachIds: ['tecnico-a'], sourceProvider: 'sofascore', sourceUrl: 'https://www.sofascore.com/equipe/time-a/TeamA123/elenco/', externalId: 'TeamA123', importedAt: 123456 }],
-    players: [{ id: 'jogador-a', name: 'Jogador A', nationalityCountryId: 'brazil', number: '10', position: 'meia', photo: logo, memberships: [{ teamId: 'time-a', number: '8', position: 'midfielder', photo: logo }], sourceProvider: 'sofascore', sourceUrl: 'https://www.sofascore.com/jogador/jogador-a/PlayerA1/', externalId: 'PlayerA1', importedAt: 123456 }],
-    coaches: [{ id: 'tecnico-a', name: 'Técnico A', nationalityCountryId: 'brazil', photo: logo, teamIds: ['time-a'], sourceProvider: 'sofascore', sourceUrl: 'https://www.sofascore.com/jogador/tecnico-a/CoachA1/', externalId: 'CoachA1', importedAt: 123456 }]
+    ...current.catalog,
+    places: [...current.catalog.places, { id: 'brazil', kind: 'country', name: 'Brasil', parentId: 'continent_america_sul', flag: logo }],
+    competitions: [{ id: 'libertadores', name: 'Libertadores', logo, placeId: 'continent_america_sul', participantType: 'club', participantIds: ['time-a'] }],
+    teams: [{ id: 'time-a', type: 'club', name: 'Time A', abbr: 'taa', placeId: 'brazil', category: 'principal', crest: logo, formation: '4-2-3-1', playerIds: ['jogador-a'], defaultStarterIds: ['jogador-a'], coachIds: ['tecnico-a'], sourceProvider: 'sofascore', externalId: 'TeamA123' }],
+    players: [{ id: 'jogador-a', name: 'Jogador A', nationalityCountryId: 'brazil', number: '10', position: 'meia', photo: logo, memberships: [{ teamId: 'time-a', number: '8', position: 'midfielder', photo: logo }], sourceProvider: 'sofascore', externalId: 'PlayerA1' }],
+    coaches: [{ id: 'tecnico-a', name: 'Técnico A', nationalityCountryId: 'brazil', photo: logo, teamIds: ['time-a'], sourceProvider: 'sofascore', externalId: 'CoachA1', importedAt: 123456 }]
   };
   const saved = await json('/api/patch', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog })
   });
-  assert.equal(saved.catalog.continents[0].id, 'south-america');
-  assert.equal(saved.catalog.organizations[0].kind, 'confederation');
-  assert.deepEqual(saved.catalog.countries[0].confederationIds, ['conmebol']);
-  assert.equal(saved.catalog.teams[0].abbr, 'TAA');
+  const brazil = saved.catalog.places.find(place => place.id === 'brazil');
+  assert.deepEqual([brazil.kind, brazil.parentId, brazil.flag], ['country', 'continent_america_sul', logo]);
+  assert.deepEqual([saved.catalog.teams[0].abbr, saved.catalog.teams[0].placeId], ['TAA', 'brazil']);
+  assert.equal(saved.catalog.competitions[0].placeId, 'continent_america_sul');
   assert.equal(saved.catalog.players[0].position, 'MF');
   assert.equal(saved.catalog.players[0].memberships[0].position, 'MF');
-  assert.equal(saved.catalog.players[0].memberships[0].photo, logo);
+  assert.equal(saved.catalog.players[0].nationalityCountryId, 'brazil');
   assert.equal(saved.catalog.teams[0].externalId, 'TeamA123');
-  assert.equal(saved.catalog.players[0].externalId, 'PlayerA1');
   assert.equal(saved.catalog.coaches[0].sourceProvider, 'sofascore');
-  assert.deepEqual(saved.catalog.competitions[0].guestIds, []);
 });
 
 test('tabelas: servidor normaliza formato, classificação e IDs nas plataformas', async () => {
