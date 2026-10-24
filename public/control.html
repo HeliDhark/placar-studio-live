@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.49">
-  <link rel="stylesheet" href="css/live.css?v=1.0.49">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.49">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.49">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.49">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.50">
+  <link rel="stylesheet" href="css/live.css?v=1.0.50">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.50">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.50">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.50">
 </head>
 <body>
   <div class="app-shell">
@@ -363,53 +363,42 @@
 
       <section class="page" data-page="library">
         <article class="card catalog-intro">
-          <div><span class="eyebrow">CADASTRO REUTILIZÁVEL</span><h2>Banco esportivo</h2><p>Organize o futebol do nível mundial até o atleta. Tudo que for salvo aqui poderá ser carregado em qualquer jogo sem redigitação.</p></div>
+          <div><span class="eyebrow">CADASTRO REUTILIZÁVEL</span><h2>Banco esportivo</h2><p>Escolha um lugar na lista: no país ficam os times e as seleções; cada competição fica no lugar a que pertence. Tudo que for salvo aqui pode ser carregado em qualquer jogo.</p></div>
           <div id="catalogSummary" class="catalog-summary"></div>
         </article>
         <nav class="catalog-tabs" aria-label="Áreas do banco esportivo">
-          <button class="active" data-catalog-tab="structure">1. Estrutura</button>
-          <button data-catalog-tab="competitions">2. Competições</button>
-          <button data-catalog-tab="teams">3. Times e seleções</button>
-          <button data-catalog-tab="people">4. Jogadores e técnicos</button>
+          <button class="active" data-catalog-tab="tree">Banco</button>
+          <button data-catalog-tab="people">Jogadores e técnicos</button>
         </nav>
 
-        <div class="catalog-panel active" data-catalog-panel="structure">
-          <article class="card catalog-guide"><strong>Ordem recomendada:</strong> continente → organização/confederação → país → federação. A federação é opcional para países que não precisarem desse nível.</article>
-          <div class="catalog-editor-grid">
-            <article class="card catalog-editor" data-catalog-editor="continents">
-              <div class="card-head"><div><span class="eyebrow">NÍVEL GEOGRÁFICO</span><h2>Continentes</h2></div><button class="button ghost" data-catalog-new="continents">Novo</button></div>
-              <label>Cadastro<select data-catalog-select="continents"></select></label><label>Nome<input id="catalogContinentName" maxlength="80" placeholder="Ex.: América do Sul"></label>
-              <div class="button-row"><button class="button primary" data-catalog-save="continents">Salvar</button><button class="button danger ghost" data-catalog-delete="continents">Excluir</button></div>
-            </article>
-            <article class="card catalog-editor" data-catalog-editor="organizations">
-              <div class="card-head"><div><span class="eyebrow">ENTIDADES</span><h2>Organizações</h2></div><button class="button ghost" data-catalog-new="organizations">Nova</button></div>
-              <label>Cadastro<select data-catalog-select="organizations"></select></label><label>Nome<input id="catalogOrganizationName" maxlength="100" placeholder="Ex.: CONMEBOL ou FIFA"></label>
-              <div class="form-grid two"><label>Tipo<select id="catalogOrganizationKind"><option value="global">Mundial/global</option><option value="confederation">Confederação continental</option></select></label><label>Continente<select id="catalogOrganizationContinent"></select></label></div>
-              <div class="catalog-image-field"><img id="catalogOrganizationLogoPreview" alt=""><label class="button file-button">Logo opcional<input id="catalogOrganizationLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogOrganizationLogoClear" class="button ghost">Remover</button></div>
-              <div class="button-row"><button class="button primary" data-catalog-save="organizations">Salvar</button><button class="button danger ghost" data-catalog-delete="organizations">Excluir</button></div>
-            </article>
-            <article class="card catalog-editor" data-catalog-editor="countries">
-              <div class="card-head"><div><span class="eyebrow">TERRITÓRIO</span><h2>Países</h2></div><button class="button ghost" data-catalog-new="countries">Novo</button></div>
-              <label>Cadastro<select data-catalog-select="countries"></select></label><label>Nome<input id="catalogCountryName" maxlength="100" placeholder="Ex.: Brasil"></label><label>Continente<select id="catalogCountryContinent"></select></label>
-              <fieldset><legend>Confederações</legend><div id="catalogCountryConfederations" class="catalog-check-list"></div></fieldset>
-              <div class="button-row"><button class="button primary" data-catalog-save="countries">Salvar</button><button class="button danger ghost" data-catalog-delete="countries">Excluir</button></div>
-            </article>
-            <article class="card catalog-editor" data-catalog-editor="federations">
-              <div class="card-head"><div><span class="eyebrow">NÍVEL NACIONAL</span><h2>Federações</h2></div><button class="button ghost" data-catalog-new="federations">Nova</button></div>
-              <label>Cadastro<select data-catalog-select="federations"></select></label><label>Nome<input id="catalogFederationName" maxlength="120" placeholder="Ex.: CBF"></label><label>País<select id="catalogFederationCountry"></select></label>
-              <div class="catalog-image-field"><img id="catalogFederationLogoPreview" alt=""><label class="button file-button">Logo opcional<input id="catalogFederationLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogFederationLogoClear" class="button ghost">Remover</button></div>
-              <div class="button-row"><button class="button primary" data-catalog-save="federations">Salvar</button><button class="button danger ghost" data-catalog-delete="federations">Excluir</button></div>
-            </article>
-          </div>
-        </div>
-
-        <div class="catalog-panel" data-catalog-panel="competitions">
-          <article class="card catalog-editor wide" data-catalog-editor="competitions">
-            <div class="card-head"><div><span class="eyebrow">TORNEIOS</span><h2>Competições</h2></div><button class="button ghost" data-catalog-new="competitions">Nova competição</button></div>
-            <label>Cadastro<select data-catalog-select="competitions"></select></label>
-            <div class="form-grid two"><label>Nome<input id="catalogCompetitionName" maxlength="120" placeholder="Ex.: Copa Libertadores"></label><label>Participantes<select id="catalogCompetitionParticipantType"><option value="club">Clubes</option><option value="national">Seleções</option><option value="both">Clubes e seleções</option></select></label><label>Organizada por<select id="catalogCompetitionOrganizerType"><option value="organization">Organização/confederação</option><option value="country">País (torneio nacional)</option><option value="federation">Federação nacional</option></select></label><label>Entidade organizadora<select id="catalogCompetitionOrganizer"></select></label></div>
-            <div class="catalog-image-field required"><img id="catalogCompetitionLogoPreview" alt=""><label class="button file-button">Logo obrigatório<input id="catalogCompetitionLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogCompetitionLogoClear" class="button ghost">Remover</button></div>
-            <div class="catalog-participants"><fieldset><legend>Participantes elegíveis</legend><p class="hint">A lista é filtrada automaticamente pela entidade organizadora.</p><div id="catalogCompetitionParticipants" class="catalog-check-list tall"></div></fieldset><fieldset><legend>Convidados de fora</legend><p class="hint">Marque aqui exceções que não pertencem à área da competição.</p><div id="catalogCompetitionGuests" class="catalog-check-list tall"></div></fieldset></div>
+        <div class="catalog-panel active" data-catalog-panel="tree">
+          <div class="catalog-tree-layout">
+            <aside class="card catalog-tree-card"><span class="eyebrow">LUGARES</span><div id="catalogTree" class="catalog-tree"></div></aside>
+            <div class="catalog-place-area">
+              <article class="card catalog-place" id="catalogPlaceCard">
+                <div class="card-head"><div class="catalog-place-title"><img id="catalogPlaceFlagShow" alt="" hidden><div><span class="eyebrow" id="catalogPlacePath">MUNDO</span><h2 id="catalogPlaceTitle">Mundo</h2></div></div>
+                  <div class="button-row no-margin"><button type="button" class="button ghost" id="catalogPlaceAddChild">+ continente</button><button type="button" class="button ghost" id="catalogPlaceEdit">Editar</button><button type="button" class="button danger ghost" id="catalogPlaceDelete">Excluir</button></div></div>
+                <p id="catalogPlaceHint" class="hint"></p>
+                <div id="catalogPlaceEditor" class="catalog-place-editor" hidden>
+                  <b id="catalogPlaceEditorTitle">Novo lugar</b>
+                  <div class="form-grid two"><label>Nome<input id="catalogPlaceName" maxlength="100" placeholder="Ex.: Brasil"></label>
+                    <div class="catalog-image-field"><img id="catalogPlaceFlagPreview" alt=""><label class="button file-button">Bandeira<input id="catalogPlaceFlag" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button type="button" id="catalogPlaceFlagClear" class="button ghost">Remover</button></div></div>
+                  <div class="button-row"><button type="button" class="button primary" id="catalogPlaceSave">Salvar</button><button type="button" class="button ghost" id="catalogPlaceCancel">Cancelar</button></div>
+                </div>
+                <div class="catalog-place-section"><div class="catalog-place-section-head"><b>Competições</b><button type="button" class="button small" id="catalogPlaceNewCompetition">+ competição</button></div><div id="catalogPlaceCompetitions" class="catalog-chips"></div></div>
+                <div class="catalog-place-section" id="catalogPlaceNationalsBlock"><div class="catalog-place-section-head"><b>Seleções</b><button type="button" class="button small" id="catalogPlaceNewNational">+ seleção</button></div><div id="catalogPlaceNationals" class="catalog-chips"></div></div>
+                <div class="catalog-place-section" id="catalogPlaceClubsBlock"><div class="catalog-place-section-head"><b>Times</b><button type="button" class="button small" id="catalogPlaceNewClub">+ time</button></div><div id="catalogPlaceClubs" class="catalog-chips"></div></div>
+              </article>
+          <article class="card catalog-editor wide" data-catalog-editor="competitions" hidden>
+            <div class="card-head"><div><span class="eyebrow" id="catalogCompetitionPlace">COMPETIÇÃO</span><h2 id="catalogCompetitionHeading">Nova competição</h2></div><button class="button ghost" id="catalogCompetitionClose">Fechar</button></div>
+            <div class="form-grid two"><label>Nome<input id="catalogCompetitionName" maxlength="120" placeholder="Ex.: Copa Libertadores"></label><label>Participantes<select id="catalogCompetitionParticipantType"><option value="club">Clubes</option><option value="national">Seleções</option><option value="both">Clubes e seleções</option></select></label><label>Categoria<select id="catalogCompetitionCategory"><option value="">Qualquer</option><option value="principal">Principal</option><option value="feminino">Feminino</option><option value="sub-23">Sub-23</option><option value="sub-20">Sub-20</option><option value="sub-17">Sub-17</option><option value="sub-15">Sub-15</option></select></label></div>
+            <div class="catalog-image-field"><img id="catalogCompetitionLogoPreview" alt=""><label class="button file-button">Logo<input id="catalogCompetitionLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogCompetitionLogoClear" class="button ghost">Remover</button></div>
+            <fieldset class="catalog-competition-teams"><legend>Times da competição</legend>
+              <div class="catalog-competition-tools"><input id="catalogCompetitionTeamSearch" type="search" placeholder="Buscar time" autocomplete="off"><label>Usar os times de<select id="catalogCompetitionCopyFrom"></select></label><button type="button" class="button small" id="catalogCompetitionNewTeam">+ time</button></div>
+              <p id="catalogCompetitionTeamsHint" class="hint"></p>
+              <div id="catalogCompetitionParticipants" class="catalog-check-list tall"></div>
+              <details class="advanced-settings"><summary>Avançado</summary><label class="switch"><input id="catalogCompetitionOutside" type="checkbox"><span></span>Mostrar times de outros lugares</label></details>
+            </fieldset>
             <details class="catalog-standings" open><summary>IDs nas plataformas</summary><div class="form-grid three platform-ids"><label>ID no SofaScore<input id="catalogCompetitionIdSofascore" maxlength="100" placeholder="Ex.: 5981"></label></div></details>
             <details class="catalog-standings" open><summary>Formato da tabela</summary>
               <div class="standings-line"><label>Modelo<select id="catalogCompetitionTemplate"><option value="brasileirao">Brasileirão</option><option value="champions">Champions (liga)</option><option value="libertadores">Libertadores (grupos)</option><option value="liga">Liga simples</option><option value="blank">Em branco</option></select></label><button id="catalogCompetitionTemplateApply" class="button ghost">Aplicar modelo</button><label>Pontos por vitória<input id="catalogCompetitionPointsWin" type="number" min="0" max="10"></label><label>Pontos por empate<input id="catalogCompetitionPointsDraw" type="number" min="0" max="10"></label></div>
@@ -435,12 +424,8 @@
             </details></div>
             <div class="button-row"><button class="button primary" data-catalog-save="competitions">Salvar competição</button><button class="button danger ghost" data-catalog-delete="competitions">Excluir</button></div>
           </article>
-        </div>
-
-        <div class="catalog-panel" data-catalog-panel="teams">
-          <article class="card catalog-editor wide" data-catalog-editor="teams">
-            <div class="card-head"><div><span class="eyebrow">IDENTIDADES E ELENCOS</span><h2>Clubes e seleções</h2></div><button class="button ghost" data-catalog-new="teams">Novo time</button></div>
-            <label>Cadastro<select data-catalog-select="teams"></select></label>
+          <article class="card catalog-editor wide" data-catalog-editor="teams" hidden>
+            <div class="card-head"><div><span class="eyebrow" id="catalogTeamPlace">TIME</span><h2 id="catalogTeamHeading">Novo time</h2></div><button class="button ghost" id="catalogTeamClose">Fechar</button></div>
             <section class="catalog-team-import">
               <div class="catalog-team-import-head"><div><span class="eyebrow">IMPORTAÇÃO ASSISTIDA</span><h3>Puxar do SofaScore</h3></div><span class="catalog-team-import-badge">Prévia antes de salvar</span></div>
               <div class="catalog-team-import-controls"><label>Link da página do time ou do jogo<input id="catalogTeamImportUrl" type="url" maxlength="2000" placeholder="https://www.sofascore.com/pt/team/football/flamengo/5981"></label><button id="catalogTeamImportPull" class="button">Puxar informações</button></div>
@@ -448,9 +433,9 @@
               <div id="catalogTeamImportStatus" class="catalog-team-import-status" aria-live="polite"></div>
               <div id="catalogTeamImportPreview" class="catalog-team-import-preview" hidden></div>
             </section>
-            <div class="form-grid three"><label>Nome<input id="catalogTeamName" maxlength="120"></label><label>Sigla<input id="catalogTeamAbbr" maxlength="8"></label><label>Tipo<select id="catalogTeamType"><option value="club">Clube</option><option value="national">Seleção</option></select></label><label>País<select id="catalogTeamCountry"></select></label><label>Federação<select id="catalogTeamFederation"></select></label><label>Categoria<input id="catalogTeamCategory" maxlength="40" placeholder="Principal, feminino, sub-20…"></label><label>Formação padrão<input id="catalogTeamFormation" maxlength="20" placeholder="4-3-3"></label><label>Cor principal<input id="catalogTeamPrimary" type="color"></label><label>Cor secundária<input id="catalogTeamSecondary" type="color"></label><label>Cor do texto<input id="catalogTeamTextColor" type="color"></label></div>
+            <div class="form-grid three"><label>Nome<input id="catalogTeamName" maxlength="120"></label><label>Sigla<input id="catalogTeamAbbr" maxlength="8"></label><label>Tipo<select id="catalogTeamType"><option value="club">Clube</option><option value="national">Seleção</option></select></label><label>Categoria<select id="catalogTeamCategory"><option value="principal">Principal</option><option value="feminino">Feminino</option><option value="sub-23">Sub-23</option><option value="sub-20">Sub-20</option><option value="sub-17">Sub-17</option><option value="sub-15">Sub-15</option></select></label><label>Formação padrão<input id="catalogTeamFormation" maxlength="20" placeholder="4-3-3"></label><label>Cor principal<input id="catalogTeamPrimary" type="color"></label><label>Cor secundária<input id="catalogTeamSecondary" type="color"></label><label>Cor do texto<input id="catalogTeamTextColor" type="color"></label></div>
             <div class="form-grid three platform-ids"><label>ID no SofaScore<input id="catalogTeamIdSofascore" maxlength="100" placeholder="Ex.: 5981"></label></div>
-            <div class="catalog-image-field required"><img id="catalogTeamCrestPreview" alt=""><label class="button file-button">Escudo obrigatório<input id="catalogTeamCrest" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogTeamCrestClear" class="button ghost">Remover</button></div>
+            <div class="catalog-image-field"><img id="catalogTeamCrestPreview" alt=""><label class="button file-button">Escudo<input id="catalogTeamCrest" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogTeamCrestClear" class="button ghost">Remover</button></div>
             <div class="catalog-participants">
               <fieldset>
                 <legend>Elenco e titulares padrão</legend>
@@ -470,6 +455,8 @@
             </div>
             <div class="button-row"><button class="button primary" id="catalogTeamSaveBtn" data-catalog-save="teams">Salvar time</button><button class="button danger ghost" data-catalog-delete="teams">Excluir</button></div>
           </article>
+            </div>
+          </div>
         </div>
 
         <div class="catalog-panel" data-catalog-panel="people">
@@ -618,19 +605,20 @@
     </main>
   </div>
   <div id="toast" class="toast"></div>
-  <script src="js/common.js?v=1.0.49"></script>
-  <script src="js/standings.js?v=1.0.49"></script>
-  <script src="js/round-feed.js?v=1.0.49"></script>
-  <script src="js/control-rules.js?v=1.0.49"></script>
-  <script src="js/catalog-apply.js?v=1.0.49"></script>
-  <script src="js/catalog-standings.js?v=1.0.49"></script>
-  <script src="js/knockout.js?v=1.0.49"></script>
-  <script src="js/catalog-knockout.js?v=1.0.49"></script>
-  <script src="js/catalog.js?v=1.0.49"></script>
-  <script src="js/control-core.js?v=1.0.49"></script>
-  <script src="js/live.js?v=1.0.49"></script>
-  <script src="js/prepare.js?v=1.0.49"></script>
-  <script src="js/scenes.js?v=1.0.49"></script>
-  <script src="js/settings.js?v=1.0.49"></script>
+  <script src="js/common.js?v=1.0.50"></script>
+  <script src="js/standings.js?v=1.0.50"></script>
+  <script src="js/round-feed.js?v=1.0.50"></script>
+  <script src="js/control-rules.js?v=1.0.50"></script>
+  <script src="js/catalog-apply.js?v=1.0.50"></script>
+  <script src="js/catalog-standings.js?v=1.0.50"></script>
+  <script src="js/knockout.js?v=1.0.50"></script>
+  <script src="js/catalog-knockout.js?v=1.0.50"></script>
+  <script src="js/catalog-tree.js?v=1.0.50"></script>
+  <script src="js/catalog.js?v=1.0.50"></script>
+  <script src="js/control-core.js?v=1.0.50"></script>
+  <script src="js/live.js?v=1.0.50"></script>
+  <script src="js/prepare.js?v=1.0.50"></script>
+  <script src="js/scenes.js?v=1.0.50"></script>
+  <script src="js/settings.js?v=1.0.50"></script>
 </body>
 </html>
