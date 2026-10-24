@@ -18,13 +18,13 @@ function loadRules() {
 }
 
 const rules = loadRules();
-const url = 'https://www.flashscore.com.br/jogo/futebol/a/b/?mid=x';
+const url = 'https://www.sofascore.com/pt/football/match/a-b/x#id:x';
 const plain = value => JSON.parse(JSON.stringify(value));
 
 function game(overrides = {}) {
   return {
     id: 'game_1',
-    flashscore: { enabled: true, url, feederMode: 'auto', sync: { score: true }, ...overrides }
+    sofascore: { enabled: true, url, feederMode: 'auto', sync: { score: true }, ...overrides }
   };
 }
 
@@ -36,12 +36,12 @@ test('stepPeriod anda uma posição e para nas pontas', () => {
 });
 
 test('manualOverride desliga só o grupo e marca a fonte manual', () => {
-  assert.deepEqual(plain(rules.manualOverride('score')), { flashscore: { sync: { score: false } }, sofascore: { sync: { score: false } } });
+  assert.deepEqual(plain(rules.manualOverride('score')), { sofascore: { sync: { score: false } }, sofascore: { sync: { score: false } } });
   assert.equal(rules.manualOverride('homeTeam').teams.home.source, 'manual');
   assert.equal(rules.manualOverride('competition').match.competitionSource, 'manual');
   assert.throws(() => rules.manualOverride('xpto'));
-  assert.equal(rules.restoreAuto('awayTeam').teams.away.source, 'flashscore');
-  assert.equal(rules.restoreAuto('clock').flashscore.sync.clock, true);
+  assert.equal(rules.restoreAuto('awayTeam').teams.away.source, 'sofascore');
+  assert.equal(rules.restoreAuto('clock').sofascore.sync.clock, true);
 });
 
 test('syncBadge mostra auto, manual ou nada', () => {

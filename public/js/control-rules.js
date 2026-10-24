@@ -9,7 +9,6 @@
     'EXTRA_INTERVAL', 'EXTRA_SECOND', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED'
   ];
   const SYNC_GROUPS = ['score', 'redCards', 'clock', 'period', 'additionalTime', 'homeTeam', 'awayTeam', 'competition'];
-  const flashscoreMatchUrl = /flashscore\.com\.br\/jogo\//i;
   const sofascoreMatchUrl = /sofascore\.com/i;
 
   function stepPeriod(period, direction) {
@@ -148,11 +147,8 @@
 
   function syncPatch(group, automatic) {
     if (!SYNC_GROUPS.includes(group)) throw new Error(`Grupo de sincronização desconhecido: ${group}`);
-    const patch = {
-      flashscore: { sync: { [group]: automatic } },
-      sofascore: { sync: { [group]: automatic } }
-    };
-    const source = automatic ? 'flashscore' : 'manual';
+    const patch = { sofascore: { sync: { [group]: automatic } } };
+    const source = automatic ? 'sofascore' : 'manual';
     if (group === 'homeTeam') patch.teams = { home: { source } };
     if (group === 'awayTeam') patch.teams = { away: { source } };
     if (group === 'competition') patch.match = { competitionSource: source };
@@ -169,14 +165,10 @@
 
   function syncBadge(game, group) {
     if (!game) return 'none';
-    const config = game.flashscore || {};
     const sofaConfig = game.sofascore || {};
-    const hasFs = flashscoreMatchUrl.test(String(config.url || '')) && config.feederMode !== 'off' && config.enabled !== false;
     const hasSs = sofascoreMatchUrl.test(String(sofaConfig.url || '')) && sofaConfig.feederMode !== 'off' && sofaConfig.enabled !== false;
-    if (!hasFs && !hasSs) return 'none';
-    const fsManual = hasFs && config.sync && config.sync[group] === false;
-    const ssManual = hasSs && sofaConfig.sync && sofaConfig.sync[group] === false;
-    return (fsManual || ssManual) ? 'manual' : 'auto';
+    if (!hasSs) return 'none';
+    return sofaConfig.sync && sofaConfig.sync[group] === false ? 'manual' : 'auto';
   }
 
   function mainVisual(state) {

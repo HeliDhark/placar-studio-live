@@ -20,7 +20,7 @@ test('applyAutomaticStats: preserva categorias de lastStats ao receber atualiza�
   };
 
   applyAutomaticStats(game, fullStats, false);
-  assert.equal(Object.keys(game.flashscore.lastStats).length, 8, 'lastStats inicial deve ter 8 categorias');
+  assert.equal(Object.keys(game.sofascore.lastStats).length, 8, 'lastStats inicial deve ter 8 categorias');
 
   // Trava todas as estatísticas para simular botões de restaurar ativos
   game.statsLocks = {
@@ -44,11 +44,11 @@ test('applyAutomaticStats: preserva categorias de lastStats ao receber atualiza�
 
   // lastStats NÃO pode ter descartado corners, fouls, offsides, yellowCards e saves
   assert.equal(
-    Object.keys(game.flashscore.lastStats).length,
+    Object.keys(game.sofascore.lastStats).length,
     8,
     'lastStats deve continuar contendo todas as 8 categorias após leitura parcial'
   );
-  assert.deepEqual(game.flashscore.lastStats.corners, { home: 5, away: 3 }, 'Escanteios em lastStats devem ser preservados');
-  assert.deepEqual(game.flashscore.lastStats.fouls, { home: 14, away: 8 }, 'Faltas em lastStats devem ser preservadas');
-  assert.deepEqual(game.flashscore.lastStats.possession, { home: 63, away: 37 }, 'Posse de bola atualizada deve refletir em lastStats');
+  assert.deepEqual(game.sofascore.lastStats.corners, { home: 5, away: 3 }, 'Escanteios em lastStats devem ser preservados');
+  assert.deepEqual(game.sofascore.lastStats.fouls, { home: 14, away: 8 }, 'Faltas em lastStats devem ser preservadas');
+  assert.deepEqual(game.sofascore.lastStats.possession, { home: 63, away: 37 }, 'Posse de bola atualizada deve refletir em lastStats');
 });

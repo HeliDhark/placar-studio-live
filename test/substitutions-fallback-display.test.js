@@ -53,14 +53,14 @@ test.after(() => {
 });
 
 test('Substituições sem titular na prancheta tática (slot === -1) geram subShow para transmissão de TV', async () => {
-  const MATCH_URL = 'https://www.flashscore.com.br/jogo/futebol/red-bull-bragantino-jwKvKhGa/remo-2i0B6Zul/?mid=MkHXweB5';
+  const MATCH_URL = 'https://www.sofascore.com/pt/football/match/red-bull-bragantino-jwKvKhGa-remo-2i0B6Zul/MkHXweB5#id:MkHXweB5';
 
   await jsonPost('/api/patch', {
-    flashscore: { url: MATCH_URL, enabled: true }
+    sofascore: { url: MATCH_URL, enabled: true }
   });
 
-  // 1ª Leitura do Flashscore: conecta jogo e sincroniza estado inicial
-  await jsonPost('/api/flashscore', {
+  // 1ª Leitura do SofaScore: conecta jogo e sincroniza estado inicial
+  await jsonPost('/api/sofascore', {
     url: MATCH_URL,
     homeName: 'Remo',
     awayName: 'Red Bull Bragantino',
@@ -70,10 +70,10 @@ test('Substituições sem titular na prancheta tática (slot === -1) geram subSh
   });
 
   const state1 = await json('/api/state');
-  assert.equal(state1.flashscore.initialSubsSynced, true, 'Sincronização inicial de substituições concluída');
+  assert.equal(state1.sofascore.initialSubsSynced, true, 'Sincronização inicial de substituições concluída');
 
   // 2ª Leitura: Substituição ao vivo do Bragantino (visitante), onde os titulares NÃO estão na prancheta
-  await jsonPost('/api/flashscore', {
+  await jsonPost('/api/sofascore', {
     url: MATCH_URL,
     homeName: 'Remo',
     awayName: 'Red Bull Bragantino',
@@ -115,9 +115,9 @@ test('Substituições sem titular na prancheta tática (slot === -1) geram subSh
 });
 
 test('Substituição dupla ao vivo gera subShow com 2 pares mesmo com starters vazios', async () => {
-  const MATCH_URL = 'https://www.flashscore.com.br/jogo/futebol/red-bull-bragantino-jwKvKhGa/remo-2i0B6Zul/?mid=MkHXweB5';
+  const MATCH_URL = 'https://www.sofascore.com/pt/football/match/red-bull-bragantino-jwKvKhGa-remo-2i0B6Zul/MkHXweB5#id:MkHXweB5';
 
-  await jsonPost('/api/flashscore', {
+  await jsonPost('/api/sofascore', {
     url: MATCH_URL,
     homeName: 'Remo',
     awayName: 'Red Bull Bragantino',

@@ -283,17 +283,17 @@ test('Validação Visual no Chrome (CDP): Acréscimos sem aba vazia e início co
     fs.writeFileSync(path.join(artifactDir, 'chrome-stoppage-manual-with-added.png'), Buffer.from(shot2.data, 'base64'));
 
     // =========================================================================
-    // CENÁRIO 3: Jogo Flashscore aos 90:00 com +9 minutos de acréscimo
+    // CENÁRIO 3: Jogo SofaScore aos 90:00 com +9 minutos de acréscimo
     // O relógio NÃO infla para 99 minutos, mantém 90:00 e acréscimo inicia do zero.
     // =========================================================================
-    const matchUrl = 'https://www.flashscore.com.br/jogo/futebol/fluminense/santos/?mid=flu-san-live';
+    const matchUrl = 'https://www.sofascore.com/pt/football/match/fluminense-santos/flu-san-live#id:flu-san-live';
     await fetch(`${origin}/api/patch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ flashscore: { url: matchUrl } })
+      body: JSON.stringify({ sofascore: { url: matchUrl } })
     });
 
-    await fetch(`${origin}/api/flashscore`, {
+    await fetch(`${origin}/api/sofascore`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

@@ -10,7 +10,7 @@ test('applyAutomaticCards: sincronização e disparo automático de cartões ama
   game.teams.away.name = 'Grêmio';
   game.teams.home.redCards = 0;
   game.teams.away.redCards = 0;
-  game.flashscore.sync.cardAuto = true;
+  game.sofascore.sync.cardAuto = true;
 
   // 1. Primeira leitura: não deve disparar cartões antigos ocorridos antes da conexão
   const initialPayload = {
@@ -22,8 +22,8 @@ test('applyAutomaticCards: sincronização e disparo automático de cartões ama
 
   const changedOnFirst = applyAutomaticCards(game, initialPayload, true);
   assert.equal(changedOnFirst, false, 'Primeira leitura não deve disparar GC de cartões prévios');
-  assert.equal(game.flashscore.initialCardsSynced, true, 'Deve marcar initialCardsSynced como true');
-  assert.equal(game.flashscore.seenCardKeys.length, 2, 'Deve lembrar as 2 chaves de cartões prévios');
+  assert.equal(game.sofascore.initialCardsSynced, true, 'Deve marcar initialCardsSynced como true');
+  assert.equal(game.sofascore.seenCardKeys.length, 2, 'Deve lembrar as 2 chaves de cartões prévios');
 
   // 2. Leitura ao vivo: novo cartão amarelo para a casa
   const liveYellowPayload = {
@@ -35,7 +35,7 @@ test('applyAutomaticCards: sincronização e disparo automático de cartões ama
 
   const changedYellow = applyAutomaticCards(game, liveYellowPayload, false);
   assert.equal(changedYellow, true, 'Novo cartão ao vivo deve disparar evento');
-  assert.equal(game.flashscore.seenCardKeys.length, 3);
+  assert.equal(game.sofascore.seenCardKeys.length, 3);
 
   // 3. Leitura ao vivo: novo cartão vermelho direto
   const liveRedPayload = {
@@ -47,7 +47,7 @@ test('applyAutomaticCards: sincronização e disparo automático de cartões ama
 
   const changedRed = applyAutomaticCards(game, liveRedPayload, false);
   assert.equal(changedRed, true, 'Cartão vermelho ao vivo deve disparar evento');
-  assert.equal(game.flashscore.seenCardKeys.length, 4);
+  assert.equal(game.sofascore.seenCardKeys.length, 4);
 
   // 4. Leitura ao vivo: segundo cartão amarelo (segundoAmarelo / secondYellow)
   const liveSecondYellowPayload = {
@@ -61,7 +61,7 @@ test('applyAutomaticCards: sincronização e disparo automático de cartões ama
   assert.equal(changedSecondYellow, true, 'Segundo cartão amarelo deve disparar evento');
 
   // 5. Quando sync.cardAuto está desativado: não dispara evento visual, mas registra em seenCardKeys
-  game.flashscore.sync.cardAuto = false;
+  game.sofascore.sync.cardAuto = false;
   const liveDisabledPayload = {
     cards: [
       ...liveSecondYellowPayload.cards,
@@ -71,5 +71,5 @@ test('applyAutomaticCards: sincronização e disparo automático de cartões ama
 
   const changedDisabled = applyAutomaticCards(game, liveDisabledPayload, false);
   assert.equal(changedDisabled, false, 'Com cardAuto desativado, não deve disparar GC');
-  assert.equal(game.flashscore.seenCardKeys.length, 6, 'Deve memorizar a chave para não acumular backlog');
+  assert.equal(game.sofascore.seenCardKeys.length, 6, 'Deve memorizar a chave para não acumular backlog');
 });

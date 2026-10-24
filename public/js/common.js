@@ -126,7 +126,7 @@
 
   function gameItems(state) {
     if (state && state.games && Array.isArray(state.games.items) && state.games.items.length) return state.games.items;
-    return state ? [{ id: 'game_1', name: 'Jogo 1', match: state.match, teams: state.teams, penalties: state.penalties, lineups: state.lineups, stats: state.stats, flashscore: state.flashscore }] : [];
+    return state ? [{ id: 'game_1', name: 'Jogo 1', match: state.match, teams: state.teams, penalties: state.penalties, lineups: state.lineups, stats: state.stats, sofascore: state.sofascore }] : [];
   }
 
   function resolveGame(state, requestedId = '') {

@@ -241,7 +241,7 @@
   async function pullTeamImport() {
     if (teamImportBusy) return;
     const url = clean($('#catalogTeamImportUrl').value);
-    if (!url) return control.toast('Cole o link da página do time ou do jogo no Flashscore ou SofaScore.', true);
+    if (!url) return control.toast('Cole o link da página do time no SofaScore.', true);
 
     const sofaMatch = url.match(/sofascore\.com\/(?:[a-z]{2}\/)?(?:time|team)\/[^/]+\/([^/]+)\/(\d+)/i)
       || url.match(/sofascore\.com\/.*\/(\d+)$/i);
@@ -282,126 +282,7 @@
       return;
     }
 
-    teamImportBusy = true;
-    const button = $('#catalogTeamImportPull');
-    button.disabled = true;
-    button.textContent = 'Lendo o elenco…';
-    setTeamImportStatus('Abrindo a página, selecionando Total e aguardando o elenco completo…');
-    try {
-      const response = await window.Placar.api.request('/api/catalog/flashscore-team-preview', { method: 'POST', body: { url } });
-      const imported = response && response.team;
-      if (!imported || !Array.isArray(imported.players) || !imported.players.length) throw new Error('Nenhum jogador foi encontrado.');
-      const duplicate = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
-        flashscoreId: imported.externalId,
-        name: imported.name
-      }) : null;
-      if (duplicate && selected.teams !== duplicate.id) {
-        selected.teams = duplicate.id;
-        fillTeam();
-      }
-      teamImportPreview = imported;
-      $('#catalogTeamImportUrl').value = imported.sourceUrl || url;
-      $('#catalogTeamName').value = imported.name || '';
-      $('#catalogTeamAbbr').value = automaticAbbreviation(imported.name);
-      if ($('#catalogTeamIdFlashscore')) $('#catalogTeamIdFlashscore').value = imported.externalId || '';
-      if (imported.crest) {
-        images.teamCrest = imported.crest;
-        setPreview('#catalogTeamCrestPreview', images.teamCrest);
-      }
-      const matchingCountry = catalog().countries.find(country => normalized(country.name) === normalized(imported.country));
-      if (matchingCountry) {
-        $('#catalogTeamCountry').value = matchingCountry.id;
-        setOptions($('#catalogTeamFederation'), catalog().federations.filter(item => item.countryId === matchingCountry.id), 'Federação opcional');
-      }
-      renderTeamImportPreview();
-      const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
-      if (duplicate) {
-        if (saveBtn) saveBtn.textContent = 'Atualizar time';
-        setTeamImportStatus(`Time "${duplicate.name}" localizado no Banco. ${imported.players.length} jogador(es) prontos para mesclagem. Clique em Atualizar time.`, 'success');
-        control.toast('Time localizado no Banco. A importação atualizará esse cadastro.');
-      } else {
-        if (saveBtn) saveBtn.textContent = 'Salvar time';
-        setTeamImportStatus(`${imported.players.length} jogador(es) carregado(s) para revisão. Revise as marcações e clique em Salvar time.`, 'success');
-        control.toast('Prévia carregada. Nada foi salvo ainda.');
-      }
-    } catch (error) {
-      teamImportPreview = null;
-      renderTeamImportPreview();
-      setTeamImportStatus(error.message, 'error');
-      control.toast(error.message, true);
-    } finally {
-      teamImportBusy = false;
-      button.disabled = false;
-      button.textContent = 'Puxar informações';
-    }
-  }
-
-  let competitionImportBusy = false;
-
-  function setCompetitionImportStatus(message = '', type = '') {
-    const root = $('#catalogCompetitionFlashscoreStatus');
-    if (!root) return;
-    if (!message) {
-      root.style.display = 'none';
-      root.textContent = '';
-      return;
-    }
-    root.style.display = 'block';
-    root.textContent = message;
-    root.style.color = type === 'error' ? '#ef4444' : type === 'success' ? '#22c55e' : 'rgba(255, 255, 255, 0.7)';
-  }
-
-  async function pullCompetitionImport() {
-    if (competitionImportBusy) return;
-    const input = $('#catalogCompetitionFlashscoreUrl');
-    const url = clean(input ? input.value : '');
-    if (!url) {
-      control.toast('Cole o link da classificação no Flashscore.', true);
-      return;
-    }
-
-    competitionImportBusy = true;
-    const button = $('#catalogCompetitionFlashscoreImport');
-    if (button) {
-      button.disabled = true;
-      button.textContent = 'Importando competição…';
-    }
-    setCompetitionImportStatus('Conectando ao Flashscore e lendo tabela de classificação…');
-
-    try {
-      const response = await window.Placar.api.request('/api/catalog/flashscore-competition-preview', {
-        method: 'POST',
-        body: { url }
-      });
-      const imported = response && response.competition;
-      if (!imported || !imported.tables || !Object.keys(imported.tables).length) {
-        throw new Error('Nenhuma tabela de classificação foi encontrada no link fornecido.');
-      }
-
-      const currentCompId = selected.competitions;
-      const result = window.PlacarCatalogApply.integrateCompetitionImport(catalog(), imported, {
-        targetCompetitionId: currentCompId
-      });
-
-      const comp = result.competition;
-      selected.competitions = comp.id;
-
-      await window.Placar.api.patch({ catalog: catalog() });
-
-      refreshForms(['competitions']);
-
-      setCompetitionImportStatus(`Competição "${comp.name}" importada com sucesso! ${result.createdTeamsCount} clube(s) cadastrado(s) e tabela preenchida.`, 'success');
-      control.toast(`Competição "${comp.name}" importada com sucesso!`);
-    } catch (err) {
-      setCompetitionImportStatus(err.message || 'Erro ao importar competição do Flashscore.', 'error');
-      control.toast(err.message || 'Erro ao importar competição.', true);
-    } finally {
-      competitionImportBusy = false;
-      if (button) {
-        button.disabled = false;
-        button.textContent = 'Importar Competição';
-      }
-    }
+    control.toast('Cole o link da página do time no SofaScore (ex.: sofascore.com/pt/team/football/flamengo/5981).', true);
   }
 
   function fillStructure() {
@@ -497,14 +378,6 @@
     setPreview('#catalogCompetitionLogoPreview', images.competitionLogo);
     renderCompetitionCandidates(competition.participantIds || [], competition.guestIds || []);
     fillPlatformIds('catalogCompetitionId', competition.externalIds);
-    if ($('#catalogCompetitionFlashscoreUrl')) {
-      $('#catalogCompetitionFlashscoreUrl').value = competition.sourceUrl || '';
-    }
-    if (competition.sourceUrl) {
-      setCompetitionImportStatus('Competição vinculada ao Flashscore.');
-    } else {
-      setCompetitionImportStatus();
-    }
     if (standingsEditor) standingsEditor.load(competition);
     if (knockoutEditor) knockoutEditor.load(competition);
     markLoaded('competitions');
@@ -600,9 +473,7 @@
     setPreview('#catalogTeamCrestPreview', images.teamCrest);
     if (!teamImportPreview) {
       $('#catalogTeamImportUrl').value = team.sourceUrl || '';
-      if (team.sourceProvider === 'flashscore' && team.importedAt) {
-        setTeamImportStatus(`Cadastro ligado ao Flashscore. Última importação: ${new Date(team.importedAt).toLocaleString('pt-BR')}.`);
-      } else setTeamImportStatus();
+      setTeamImportStatus();
       renderTeamImportPreview();
     }
     renderTeamRoster(team);
@@ -761,16 +632,6 @@
     persist(next, 'Time excluído. Jogos já carregados mantêm sua cópia.');
   }
 
-  function sourceMatch(item, imported) {
-    return item && imported && item.sourceProvider === 'flashscore'
-      && normalized(item.externalId) && normalized(item.externalId) === normalized(imported.externalId);
-  }
-
-  function uniqueNameMatch(items, imported) {
-    const matches = items.filter(item => normalized(item.name) === normalized(imported.name));
-    return matches.length === 1 ? matches[0] : null;
-  }
-
   function saveTeam() {
     const countryId = $('#catalogTeamCountry').value;
     if (!countryId) throw new Error('Selecione o país do time ou seleção.');
@@ -783,7 +644,6 @@
     if (!selected.teams) {
       const match = window.PlacarCatalogApply?.findTeamMatch?.(catalog(), {
         name: nameVal,
-        flashscoreId: pIds.flashscore || teamImportPreview?.externalId,
         sofascoreId: pIds.sofascore
       });
       if (match) {
@@ -793,12 +653,7 @@
     }
 
     const mergedExternalIds = { ...(previous.externalIds || {}) };
-    if (pIds.flashscore) mergedExternalIds.flashscore = pIds.flashscore;
     if (pIds.sofascore) mergedExternalIds.sofascore = pIds.sofascore;
-    if (pIds.scores365) mergedExternalIds.scores365 = pIds.scores365;
-    if (teamImportPreview && teamImportPreview.externalId) {
-      mergedExternalIds.flashscore = teamImportPreview.externalId;
-    }
 
     const selectedRosterIds = checkedValues('#catalogTeamRoster .roster-member');
     const defaultStarterIds = checkedValues('#catalogTeamRoster .roster-starter').filter(playerId => selectedRosterIds.includes(playerId));
@@ -816,9 +671,9 @@
         : [...selectedRosterIds],
       defaultStarterIds: defaultStarterIds.length ? defaultStarterIds : (previous.defaultStarterIds || []),
       coachIds: checkedValues('#catalogTeamCoaches input').length ? checkedValues('#catalogTeamCoaches input') : (previous.coachIds || []),
-      sourceProvider: previous.sourceProvider || (teamImportPreview ? 'flashscore' : ''),
-      sourceUrl: previous.sourceUrl || (teamImportPreview?.sourceUrl || $('#catalogTeamImportUrl')?.value || ''),
-      externalId: previous.externalId || (teamImportPreview?.externalId || ''),
+      sourceProvider: previous.sourceProvider || '',
+      sourceUrl: previous.sourceUrl || $('#catalogTeamImportUrl')?.value || '',
+      externalId: previous.externalId || '',
       importedAt: previous.importedAt || 0,
       externalIds: mergedExternalIds
     };
@@ -837,46 +692,8 @@
       previousCoachIds.filter(coachId => !chosenCoachIds.includes(coachId)).forEach(coachId => links.setCoachLink(next, id, coachId, false));
     }
     chosenCoachIds.forEach(coachId => links.setCoachLink(next, id, coachId, true));
-    if (teamImportPreview) {
-      const importedAt = Number(teamImportPreview.importedAt) || Date.now();
-      const chosenIds = new Set(checkedValues('#catalogTeamImportPreview .team-import-player'));
-      for (const imported of teamImportPreview.players.filter(player => chosenIds.has(player.externalId))) {
-        let player = next.players.find(item => sourceMatch(item, imported)) || uniqueNameMatch(next.players, imported);
-        if (!player) {
-          player = { id: makeId('player'), name: imported.name, nationalityCountryId: team.type === 'national' ? countryId : '', number: imported.number || '', position: imported.position || '', photo: imported.photo || '', memberships: [] };
-          next.players.push(player);
-        }
-        const memberships = Array.isArray(player.memberships) ? player.memberships.filter(link => link.teamId !== id) : [];
-        memberships.push({ teamId: id, number: imported.number || player.number || '', position: imported.position || player.position || '', photo: imported.photo || player.photo || '' });
-        Object.assign(player, {
-          name: imported.name || player.name, number: imported.number || player.number || '', position: imported.position || player.position || '',
-          photo: imported.photo || player.photo || '', memberships,
-          sourceProvider: 'flashscore', sourceUrl: imported.sourceUrl || player.sourceUrl || '', externalId: imported.externalId, importedAt
-        });
-        if (!team.playerIds.includes(player.id)) team.playerIds.push(player.id);
-      }
-      if (teamImportPreview.coach && $('#catalogTeamImportCoach')?.checked) {
-        const imported = teamImportPreview.coach;
-        let coach = next.coaches.find(item => sourceMatch(item, imported)) || uniqueNameMatch(next.coaches, imported);
-        if (!coach) {
-          coach = { id: makeId('coach'), name: imported.name, nationalityCountryId: '', photo: imported.photo || '', teamIds: [] };
-          next.coaches.push(coach);
-        }
-        Object.assign(coach, {
-          name: imported.name || coach.name, photo: imported.photo || coach.photo || '',
-          teamIds: [...new Set([...(coach.teamIds || []), id])], sourceProvider: 'flashscore',
-          sourceUrl: imported.sourceUrl || coach.sourceUrl || '', externalId: imported.externalId || coach.externalId || '', importedAt
-        });
-        if (!team.coachIds.includes(coach.id)) team.coachIds.push(coach.id);
-      }
-      Object.assign(team, {
-        sourceProvider: 'flashscore', sourceUrl: teamImportPreview.sourceUrl || $('#catalogTeamImportUrl').value,
-        externalId: teamImportPreview.externalId, importedAt
-      });
-    }
     selected.teams = id;
-    persist(next, teamImportPreview ? 'Time, elenco e técnico importados com sucesso.' : (wasExistingTeam ? 'Time atualizado no banco.' : 'Time salvo no banco.'));
-    teamImportPreview = null;
+    persist(next, wasExistingTeam ? 'Time atualizado no banco.' : 'Time salvo no banco.');
   }
 
   // Formato e classificação da competição (editor próprio) e IDs nas plataformas.
@@ -889,12 +706,8 @@
     getCatalog: () => catalog(),
     getParticipants: () => [...checkedValues('#catalogCompetitionParticipants input'), ...checkedValues('#catalogCompetitionGuests input')]
   }) : null;
-  const platformIds = prefix => ({ flashscore: clean($(`#${prefix}Flashscore`).value), sofascore: clean($(`#${prefix}Sofascore`).value), scores365: clean($(`#${prefix}Scores365`).value) });
-  const fillPlatformIds = (prefix, ids = {}) => {
-    $(`#${prefix}Flashscore`).value = ids.flashscore || '';
-    $(`#${prefix}Sofascore`).value = ids.sofascore || '';
-    $(`#${prefix}Scores365`).value = ids.scores365 || '';
-  };
+  const platformIds = prefix => ({ sofascore: clean($(`#${prefix}Sofascore`).value) });
+  const fillPlatformIds = (prefix, ids = {}) => { $(`#${prefix}Sofascore`).value = ids.sofascore || ''; };
 
   function save(name) {
     try {
@@ -924,7 +737,7 @@
           organizerType: $('#catalogCompetitionOrganizerType').value, organizerId,
           participantType: $('#catalogCompetitionParticipantType').value,
           participantIds: checkedValues('#catalogCompetitionParticipants input'), guestIds: checkedValues('#catalogCompetitionGuests input'),
-          sourceUrl: clean($('#catalogCompetitionFlashscoreUrl')?.value) || entity('competitions')?.sourceUrl || '',
+          sourceUrl: entity('competitions')?.sourceUrl || '',
           ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor ? knockoutEditor.value() : {}), externalIds: platformIds('catalogCompetitionId')
         }, 'Competição salva.');
       }
@@ -1002,12 +815,6 @@
       if (event.key !== 'Enter') return;
       event.preventDefault();
       pullTeamImport();
-    });
-    $('#catalogCompetitionFlashscoreImport')?.addEventListener('click', pullCompetitionImport);
-    $('#catalogCompetitionFlashscoreUrl')?.addEventListener('keydown', event => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      pullCompetitionImport();
     });
     $('#catalogCompetitionOrganizerType').addEventListener('change', () => {
       const participants = checkedValues('#catalogCompetitionParticipants input');
@@ -1114,16 +921,14 @@
     const checkTeamMatchLive = () => {
       if (selected.teams) return;
       const name = $('#catalogTeamName')?.value;
-      const flashscoreId = $('#catalogTeamIdFlashscore')?.value;
       const sofascoreId = $('#catalogTeamIdSofascore')?.value;
-      const match = window.PlacarCatalogApply?.findTeamMatch?.(catalog(), { name, flashscoreId, sofascoreId });
+      const match = window.PlacarCatalogApply?.findTeamMatch?.(catalog(), { name, sofascoreId });
       const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
       if (saveBtn) {
         saveBtn.textContent = match ? 'Atualizar time' : 'Salvar time';
       }
     };
     $('#catalogTeamName')?.addEventListener('input', checkTeamMatchLive);
-    $('#catalogTeamIdFlashscore')?.addEventListener('input', checkTeamMatchLive);
     $('#catalogTeamIdSofascore')?.addEventListener('input', checkTeamMatchLive);
   }
 

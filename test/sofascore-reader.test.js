@@ -305,9 +305,9 @@ test('sofascore-reader: extrai escalação completa via DOM quando NextData não
 test('windows-feeder manager: isSofaScore detecta corretamente o provedor da aba/atribuição', () => {
   const { isSofaScore } = require('../windows-feeder/manager');
   assert.equal(isSofaScore({ provider: 'sofascore', url: '' }), true);
-  assert.equal(isSofaScore({ provider: 'flashscore', url: 'https://www.flashscore.com.br/jogo/xyz' }), false);
+  assert.equal(isSofaScore({ provider: 'outro', url: 'https://www.exemplo.com/jogo/xyz' }), false);
   assert.equal(isSofaScore({ url: 'https://www.sofascore.com/pt/football/match/xyz' }), true);
-  assert.equal(isSofaScore({ url: 'https://www.flashscore.com.br/jogo/xyz' }), false);
+  assert.equal(isSofaScore({ url: 'https://www.exemplo.com/jogo/xyz' }), false);
   assert.equal(isSofaScore(null), false);
 });
 

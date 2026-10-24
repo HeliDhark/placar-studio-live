@@ -37,10 +37,10 @@ function fixture() {
     coaches: [{ id: 'c1', name: 'Técnico', teamIds: ['flamengo'] }]
   };
   const game = {
-    teams: { home: { name: 'TIME DA CASA', source: 'flashscore' }, away: { name: 'TIME VISITANTE', source: 'flashscore' } },
+    teams: { home: { name: 'TIME DA CASA', source: 'sofascore' }, away: { name: 'TIME VISITANTE', source: 'sofascore' } },
     match: { competition: 'CAMPEONATO', competitionSource: 'manual' },
-    lineups: { sourceMode: 'flashscore', sync: true, home: {}, away: {} },
-    flashscore: { sync: { teams: true, crests: true, abbreviations: false, homeTeam: true, awayTeam: true, competition: false } }
+    lineups: { sourceMode: 'sofascore', sync: true, home: {}, away: {} },
+    sofascore: { sync: { teams: true, crests: true, abbreviations: false, homeTeam: true, awayTeam: true, competition: false } }
   };
   return { catalog, game };
 }
@@ -48,10 +48,10 @@ function fixture() {
 test('aplicar time na casa desliga só a identidade da casa', () => {
   const { catalog, game } = fixture();
   apply.applyTeamToGame(catalog, catalog.teams[0], 'home', game);
-  assert.equal(game.flashscore.sync.homeTeam, false);
-  assert.equal(game.flashscore.sync.awayTeam, true);
-  assert.equal(game.flashscore.sync.teams, true);
-  assert.equal(game.flashscore.sync.crests, true);
+  assert.equal(game.sofascore.sync.homeTeam, false);
+  assert.equal(game.sofascore.sync.awayTeam, true);
+  assert.equal(game.sofascore.sync.teams, true);
+  assert.equal(game.sofascore.sync.crests, true);
   assert.equal(game.teams.home.source, 'catalog');
   assert.equal(game.teams.home.name, 'Flamengo');
   assert.equal(game.teams.home.crest, '/fla.png');
@@ -74,7 +74,7 @@ test('aplicar competição marca a fonte Banco', () => {
   apply.applyCompetitionToGame({ id: 'liberta', name: 'Libertadores', logo: '/lib.png' }, game);
   assert.equal(game.match.competition, 'Libertadores');
   assert.equal(game.match.competitionSource, 'catalog');
-  assert.equal(game.flashscore.sync.competition, false);
+  assert.equal(game.sofascore.sync.competition, false);
 });
 
 test('searchTeams põe quem começa com o termo antes de quem só contém', () => {
@@ -146,19 +146,18 @@ test('linkCounts conta vínculos de um time sem alterar nada', () => {
 
 test('aplicar time na casa muda só a fonte da escalação da casa', () => {
   const { catalog, game } = fixture();
-  game.lineups.away = { source: 'flashscore', coach: 'Fora' };
+  game.lineups.away = { source: 'sofascore', coach: 'Fora' };
   apply.applyTeamToGame(catalog, catalog.teams[0], 'home', game);
   assert.equal(game.lineups.home.source, 'catalog');
-  assert.equal(game.lineups.away.source, 'flashscore');
+  assert.equal(game.lineups.away.source, 'sofascore');
   assert.equal(game.lineups.away.coach, 'Fora');
-  assert.equal(game.lineups.sourceMode, 'flashscore');
+  assert.equal(game.lineups.sourceMode, 'sofascore');
 });
 
-test('findTeamMatch encontra por ID, externalIds.flashscore, externalIds.sofascore e nome', () => {
+test('findTeamMatch encontra por ID, ID do SofaScore e nome', () => {
   const { catalog } = fixture();
-  catalog.teams[0].externalIds = { flashscore: 'fs_fla', sofascore: 'sofa_fla' };
+  catalog.teams[0].externalIds = { sofascore: 'sofa_fla' };
   assert.equal(apply.findTeamMatch(catalog, { id: 'flamengo' })?.id, 'flamengo');
-  assert.equal(apply.findTeamMatch(catalog, { flashscoreId: 'fs_fla' })?.id, 'flamengo');
   assert.equal(apply.findTeamMatch(catalog, { sofascoreId: 'sofa_fla' })?.id, 'flamengo');
   assert.equal(apply.findTeamMatch(catalog, { name: 'São Paulo' })?.id, 'sao-paulo');
   assert.equal(apply.findTeamMatch(catalog, { name: 'Inexistente' }), null);
@@ -184,7 +183,7 @@ test('saveTeamFromGame salva time novo e escalação do alimentador sem duplicar
         ]
       }
     },
-    flashscore: { homeExternalId: 'hA1Zm19f' }
+    sofascore: { homeExternalId: 'hA1Zm19f' }
   };
 
   const initialTeamCount = catalog.teams.length;
@@ -192,7 +191,7 @@ test('saveTeamFromGame salva time novo e escalação do alimentador sem duplicar
   assert.equal(result.isUpdate, false, 'deve ser novo time');
   assert.equal(catalog.teams.length, initialTeamCount + 1);
   assert.equal(result.team.name, 'Arsenal');
-  assert.equal(result.team.externalIds.flashscore, 'hA1Zm19f');
+  assert.equal(result.team.externalIds.sofascore, 'hA1Zm19f');
   assert.equal(result.playerCount, 3);
   assert.equal(game.teams.home.catalogTeamId, result.team.id);
 

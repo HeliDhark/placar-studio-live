@@ -138,7 +138,7 @@ test('overlay-model3: abre barra de acréscimo de imediato aos 45:00 com (+ 00:0
   // A barra de acréscimo deve ter entrado de imediato (steady === 'acrescimo') mesmo com added = 0
   assert.equal(model3.debug().steady, 'acrescimo', 'A barra de acréscimo entra de imediato');
 
-  // Agora o Flashscore / operador informa que são +5 de acréscimo
+  // Agora o SofaScore / operador informa que são +5 de acréscimo
   model3.render({
     ...base,
     added: 5,

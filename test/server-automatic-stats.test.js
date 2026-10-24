@@ -2,9 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { newGame, applyAutomaticStats, restoreGameStats, applyFlashscore } = require('../server');
+const { newGame, applyAutomaticStats, restoreGameStats, applySofaScore } = require('../server');
 
-test('applyAutomaticStats: sincroniza estatísticas do Flashscore quando não estão travadas', () => {
+test('applyAutomaticStats: sincroniza estatísticas do SofaScore quando não estão travadas', () => {
   const game = newGame('test_stats_1', 'Vasco x Boca');
   assert.ok(game.stats, 'Jogo deve ter objeto stats');
   assert.ok(game.statsLocks !== undefined, 'Jogo deve inicializar statsLocks');
@@ -27,19 +27,19 @@ test('applyAutomaticStats: sincroniza estatísticas do Flashscore quando não es
   assert.deepEqual(game.stats.shots, { home: 2, away: 4 });
   assert.deepEqual(game.stats.corners, { home: 3, away: 3 });
   assert.deepEqual(game.stats.fouls, { home: 7, away: 6 });
-  assert.deepEqual(game.flashscore.lastStats.corners, { home: 3, away: 3 });
+  assert.deepEqual(game.sofascore.lastStats.corners, { home: 3, away: 3 });
 });
 
 test('applyAutomaticStats: trava manual protege a estatística de ser sobrescrita pelo alimentador', () => {
   const game = newGame('test_stats_2', 'Vasco x Boca');
   game.stats.corners = { home: 3, away: 3 };
-  game.flashscore.lastStats = { corners: { home: 3, away: 3 } };
+  game.sofascore.lastStats = { corners: { home: 3, away: 3 } };
 
   // Operador altera manualmente os escanteios para 5 a 3 e trava
   game.stats.corners = { home: 5, away: 3 };
   game.statsLocks = { corners: true };
 
-  // Chega nova leitura do Flashscore com escanteios 4 a 3 e faltas 10 a 8
+  // Chega nova leitura do SofaScore com escanteios 4 a 3 e faltas 10 a 8
   const nextStats = {
     corners: { home: 4, away: 3 },
     fouls: { home: 10, away: 8 }
@@ -51,15 +51,15 @@ test('applyAutomaticStats: trava manual protege a estatística de ser sobrescrit
   assert.deepEqual(game.stats.corners, { home: 5, away: 3 });
   // Faltas não travadas devem atualizar para 10 a 8
   assert.deepEqual(game.stats.fouls, { home: 10, away: 8 });
-  // lastStats deve registrar a leitura real do Flashscore
-  assert.deepEqual(game.flashscore.lastStats.corners, { home: 4, away: 3 });
+  // lastStats deve registrar a leitura real do SofaScore
+  assert.deepEqual(game.sofascore.lastStats.corners, { home: 4, away: 3 });
 });
 
-test('restoreGameStats: restaura estatística individual para o Flashscore e remove trava', () => {
+test('restoreGameStats: restaura estatística individual para o SofaScore e remove trava', () => {
   const game = newGame('test_stats_3', 'Vasco x Boca');
   game.stats.corners = { home: 7, away: 3 }; // valor manual
   game.statsLocks = { corners: true };
-  game.flashscore.lastStats = { corners: { home: 4, away: 3 } };
+  game.sofascore.lastStats = { corners: { home: 4, away: 3 } };
 
   const restored = restoreGameStats(game, 'corners');
   assert.equal(restored, true);
@@ -72,7 +72,7 @@ test('restoreGameStats: restauração geral restaura todas as estatísticas trav
   game.stats.corners = { home: 9, away: 2 };
   game.stats.fouls = { home: 15, away: 12 };
   game.statsLocks = { corners: true, fouls: true };
-  game.flashscore.lastStats = {
+  game.sofascore.lastStats = {
     corners: { home: 4, away: 2 },
     fouls: { home: 8, away: 9 }
   };
@@ -86,7 +86,7 @@ test('restoreGameStats: restauração geral restaura todas as estatísticas trav
 
 test('applyAutomaticStats: ignora atualização quando sync.stats === false', () => {
   const game = newGame('test_stats_5', 'Vasco x Boca');
-  game.flashscore.sync.stats = false;
+  game.sofascore.sync.stats = false;
   game.stats.corners = { home: 0, away: 0 };
 
   const incomingStats = { corners: { home: 5, away: 2 } };

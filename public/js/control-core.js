@@ -51,7 +51,7 @@
   }
 
   function routeGamePatch(patch) {
-    const keys = ['match', 'teams', 'penalties', 'lineups', 'stats', 'statsLocks', 'flashscore'];
+    const keys = ['match', 'teams', 'penalties', 'lineups', 'stats', 'statsLocks', 'sofascore'];
     if (!keys.some(key => Object.prototype.hasOwnProperty.call(patch, key))) return patch;
     const routed = clone(patch);
     const items = clone(gameItems(state));
@@ -198,7 +198,7 @@
     if (!state) return;
     $$('[data-bind]').forEach(input => {
       const scope = input.dataset.bind.split('.')[0];
-      const value = ['match', 'teams', 'penalties', 'lineups', 'stats', 'flashscore', 'sofascore', 'feedSources'].includes(scope)
+      const value = ['match', 'teams', 'penalties', 'lineups', 'stats', 'sofascore', 'feedSources'].includes(scope)
         ? readPath(activeGame(), input.dataset.bind)
         : readPath(state, input.dataset.bind);
       if (document.activeElement !== input) {

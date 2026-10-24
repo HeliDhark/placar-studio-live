@@ -110,7 +110,7 @@ class CdpClient {
   }
 }
 
-const MATCH_URL = 'https://www.flashscore.com.br/jogo/futebol/fluminense-EV9L3kU4/santos-n3QdnjFB/?mid=MF0OCIC6';
+const MATCH_URL = 'https://www.sofascore.com/pt/football/match/fluminense-EV9L3kU4-santos-n3QdnjFB/MF0OCIC6#id:MF0OCIC6';
 
 const fluStarters = [
   { number: '1', name: 'Fábio', position: 'GK' },
@@ -183,7 +183,7 @@ test.beforeEach(async () => {
 });
 
 test('Bateria 2 - Cenário 1: Reserva não listado que entra no jogo (criação dinâmica sem crash)', async () => {
-  await jsonPost('/api/patch', { flashscore: { url: MATCH_URL } });
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
 
   const initialPayload = {
     url: MATCH_URL,
@@ -199,7 +199,7 @@ test('Bateria 2 - Cenário 1: Reserva não listado que entra no jogo (criação 
     substitutions: []
   };
 
-  await jsonPost('/api/flashscore', initialPayload);
+  await jsonPost('/api/sofascore', initialPayload);
 
   // Agora envia uma substituição onde o atleta que entra NÃO consta no banco ('99' 'Atleta Revelação')
   // Substitui Acosta L. (slot 8)
@@ -222,7 +222,7 @@ test('Bateria 2 - Cenário 1: Reserva não listado que entra no jogo (criação 
     ]
   };
 
-  await jsonPost('/api/flashscore', unlistedSubPayload);
+  await jsonPost('/api/sofascore', unlistedSubPayload);
 
   const state = await json('/api/state');
   const homeLineup = state.lineups.home;
@@ -249,9 +249,9 @@ test('Bateria 2 - Cenário 1: Reserva não listado que entra no jogo (criação 
 });
 
 test('Bateria 2 - Cenário 2: Desfazer substituição de reserva não listado', async () => {
-  await jsonPost('/api/patch', { flashscore: { url: MATCH_URL } });
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
 
-  await jsonPost('/api/flashscore', {
+  await jsonPost('/api/sofascore', {
     url: MATCH_URL,
     homeName: 'Fluminense',
     awayName: 'Santos',
@@ -261,7 +261,7 @@ test('Bateria 2 - Cenário 2: Desfazer substituição de reserva não listado', 
     substitutions: []
   });
 
-  await jsonPost('/api/flashscore', {
+  await jsonPost('/api/sofascore', {
     url: MATCH_URL,
     homeName: 'Fluminense',
     awayName: 'Santos',
@@ -316,9 +316,9 @@ test('Bateria 2 - Cenário 2: Desfazer substituição de reserva não listado', 
 });
 
 test('Bateria 2 - Cenário 3: Substituição tripla simultânea pelo alimentador (mesmo payload)', async () => {
-  await jsonPost('/api/patch', { flashscore: { url: MATCH_URL } });
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
 
-  await jsonPost('/api/flashscore', {
+  await jsonPost('/api/sofascore', {
     url: MATCH_URL,
     homeName: 'Fluminense',
     awayName: 'Santos',
@@ -369,7 +369,7 @@ test('Bateria 2 - Cenário 3: Substituição tripla simultânea pelo alimentador
     ]
   };
 
-  await jsonPost('/api/flashscore', tripleSubPayload);
+  await jsonPost('/api/sofascore', tripleSubPayload);
 
   const state = await json('/api/state');
   const homeLineup = state.lineups.home;
@@ -412,9 +412,9 @@ test('Bateria 2 - Cenário 3: Substituição tripla simultânea pelo alimentador
 });
 
 test('Bateria 2 - Cenário 4: Desfazer substituição tripla simultânea', async () => {
-  await jsonPost('/api/patch', { flashscore: { url: MATCH_URL } });
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
 
-  await jsonPost('/api/flashscore', {
+  await jsonPost('/api/sofascore', {
     url: MATCH_URL,
     homeName: 'Fluminense',
     awayName: 'Santos',
@@ -424,7 +424,7 @@ test('Bateria 2 - Cenário 4: Desfazer substituição tripla simultânea', async
     substitutions: []
   });
 
-  await jsonPost('/api/flashscore', {
+  await jsonPost('/api/sofascore', {
     url: MATCH_URL,
     homeName: 'Fluminense',
     awayName: 'Santos',

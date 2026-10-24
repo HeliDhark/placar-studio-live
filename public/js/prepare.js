@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  // Preparar jogo: passos que não travam e escolha de fonte (Flashscore, Banco ou Manual) por lado.
+  // Preparar jogo: passos que não travam e escolha de fonte (SofaScore, Banco ou Manual) por lado.
   const control = window.PlacarControl;
   const rules = window.PlacarRules;
   const apply = window.PlacarCatalogApply;
@@ -22,9 +22,9 @@
   let lineupEditorSide = 'home';
   let lastFeederOptionsToken = '';
   function renderFeederOptions() {
-    const select = $('#flashscoreFeeder');
+    const select = $('#feederMode');
     if (!select || !state()) return;
-    const config = activeGame().flashscore || {};
+    const config = activeGame().sofascore || {};
     const current = config.feederMode === 'device' && config.feederDeviceId ? `device:${config.feederDeviceId}` : config.feederMode || 'auto';
     const devices = control.shared.remoteSnapshot && control.shared.remoteSnapshot.approved || [];
     const token = `${current}|${devices.map(device => `${device.id}:${device.name}`).join('|')}`;
@@ -69,11 +69,11 @@
 
   // Fonte da escalação de um lado; estados antigos sem fonte por lado usam o modo do jogo.
   function lineupSource(lineups, side = lineupEditorSide) {
-    const sources = ['flashscore', 'sofascore', 'catalog', 'manual'];
+    const sources = ['sofascore', 'catalog', 'manual'];
     const team = lineups && lineups[side] || {};
     if (sources.includes(team.source)) return team.source;
     if (lineups && sources.includes(lineups.sourceMode)) return lineups.sourceMode;
-    return lineups && lineups.sync === false ? 'manual' : 'flashscore';
+    return lineups && lineups.sync === false ? 'manual' : 'sofascore';
   }
 
   function editableLineups() {
@@ -245,7 +245,7 @@
     if (lineupSaveBtn) {
       const match = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
         id: game.teams[lineupEditorSide].catalogTeamId || lineups[lineupEditorSide]?.catalogTeamId,
-        flashscoreId: game.flashscore?.[`${lineupEditorSide}ExternalId`],
+        sofascoreId: game.sofascore?.[`${lineupEditorSide}ExternalId`],
         name: game.teams[lineupEditorSide].name
       }) : null;
       lineupSaveBtn.textContent = match ? 'Atualizar time no Banco' : 'Salvar time no Banco';
@@ -255,40 +255,11 @@
 
   function patchLineup(update, delay = 0) {
     const lineups = editableLineups();
-    const wasAutomatic = lineupSource(lineups) === 'flashscore';
+    const wasAutomatic = lineupSource(lineups) === 'sofascore';
     update(lineups);
     lineups[lineupEditorSide].source = 'manual';
     queuePatch({ lineups }, delay);
     if (wasAutomatic) toast('Edição manual ativada para esta escalação.');
-  }
-
-  function renderFlashscore() {
-    if (!state()) return;
-    const config = activeGame().flashscore;
-    const panel = $('#flashscoreConnection');
-    if (!panel) return;
-    const title = $('strong', panel);
-    const detail = $('small', panel);
-    const age = Date.now() - Number(config.lastUpdate || 0);
-    panel.classList.remove('connected', 'stale');
-    if (!config.enabled) {
-      title.textContent = 'Automação pausada';
-      detail.textContent = 'Os controles manuais continuam funcionando.';
-    } else if (!String(config.url || '').trim()) {
-      title.textContent = 'Selecione um jogo';
-      detail.textContent = 'Cole o link exato do jogo que alimentará o placar.';
-    } else if (config.lastUpdate && age < 20000) {
-      panel.classList.add('connected');
-      title.textContent = 'Flashscore conectado';
-      detail.textContent = `${config.lastStatus || 'Página conectada'} · atualizado agora`;
-    } else if (config.lastUpdate) {
-      panel.classList.add('stale');
-      title.textContent = 'Conexão interrompida';
-      detail.textContent = `${config.lastStatus || 'Última leitura'} · mantenha a página aberta e ativa`;
-    } else {
-      title.textContent = 'Aguardando conexão';
-      detail.textContent = 'Abra a página do jogo com o alimentador do Windows.';
-    }
   }
 
   function renderSofaScore() {
@@ -353,24 +324,19 @@
           bench: []
         }
       },
-      flashscore: {
-        enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
-        urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
-        sync: { teams: true, abbreviations: true, crests: true, competition: false, score: true, redCards: true, clock: true, period: true }
-      },
       sofascore: {
         enabled: true, url: '', lastUpdate: 0, lastPage: '', lastStatus: 'Selecione o link do jogo',
         urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
         sync: { teams: true, abbreviations: true, crests: true, colors: true, presentation: true, competition: false, score: true, redCards: true, clock: true, period: true, stats: true }
       },
       feedSources: {
-        score: 'flashscore',
-        clock: 'flashscore',
-        incidents: 'flashscore',
+        score: 'sofascore',
+        clock: 'sofascore',
+        incidents: 'sofascore',
         lineup: 'sofascore',
         presentation: 'sofascore',
         teamColors: 'sofascore',
-        stats: 'flashscore'
+        stats: 'sofascore'
       }
     };
   }
@@ -384,7 +350,6 @@
     if (document.activeElement !== $('#activeGameName')) $('#activeGameName').value = activeGame().name || '';
     renderFeederOptions();
     renderLineups();
-    renderFlashscore();
     renderSofaScore();
   }
 
@@ -406,11 +371,6 @@
       const game = cloneValue(activeGame());
       game.id = `game_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
       game.name = `${String(game.name || 'Jogo').slice(0, 50)} — cópia`;
-      if (game.flashscore) {
-        game.flashscore.lastUpdate = 0;
-        game.flashscore.lastPage = '';
-        game.flashscore.urlRevision = 0;
-      }
       if (game.sofascore) {
         game.sofascore.lastUpdate = 0;
         game.sofascore.lastPage = '';
@@ -427,10 +387,10 @@
       const filtered = items.filter(game => game.id !== current.id);
       queuePatch({ games: { activeId: filtered[0].id, items: filtered } });
     });
-    $('#flashscoreFeeder').addEventListener('change', event => {
+    $('#feederMode').addEventListener('change', event => {
       const value = event.target.value;
-      if (value.startsWith('device:')) queuePatch({ flashscore: { feederMode: 'device', feederDeviceId: value.slice(7) } });
-      else queuePatch({ flashscore: { feederMode: value, feederDeviceId: '' } });
+      if (value.startsWith('device:')) queuePatch({ sofascore: { feederMode: 'device', feederDeviceId: value.slice(7) } });
+      else queuePatch({ sofascore: { feederMode: value, feederDeviceId: '' } });
       setTimeout(() => { if (control.shared.pollWindowsFeeder) control.shared.pollWindowsFeeder(); }, 300);
     });
 
@@ -441,12 +401,10 @@
       if (window.PlacarCatalog) window.PlacarCatalog.render(true);
     });
     $('#lineupSourceMode').addEventListener('change', event => {
-      const sourceMode = ['flashscore', 'sofascore', 'catalog', 'manual'].includes(event.target.value) ? event.target.value : 'manual';
+      const sourceMode = ['sofascore', 'catalog', 'manual'].includes(event.target.value) ? event.target.value : 'manual';
       const lineups = editableLineups();
       lineups[lineupEditorSide].source = sourceMode;
-      lineups.lastStatus = sourceMode === 'flashscore'
-        ? 'Aguardando escalações do Flashscore'
-        : sourceMode === 'sofascore'
+      lineups.lastStatus = sourceMode === 'sofascore'
           ? 'Aguardando escalações do SofaScore'
           : sourceMode === 'catalog'
             ? 'Selecione uma equipe do banco esportivo'
@@ -546,15 +504,6 @@
       });
     });
 
-    $('#openFlashscore').addEventListener('click', () => {
-      const value = String(activeGame().flashscore.url || '').trim();
-      try {
-        const url = new URL(value);
-        if (!url.hostname.endsWith('flashscore.com.br')) throw new Error();
-        window.open(url.href, '_blank', 'noopener');
-      } catch { toast('Cole um link válido de jogo do Flashscore.', true); }
-    });
-
     $('#openSofaScore')?.addEventListener('click', () => {
       const sofa = activeGame().sofascore || {};
       const value = String(sofa.url || '').trim();
@@ -563,36 +512,6 @@
         if (!url.hostname.includes('sofascore.com')) throw new Error();
         window.open(url.href, '_blank', 'noopener');
       } catch { toast('Cole um link válido de jogo do SofaScore.', true); }
-    });
-
-    $('#feedPresetHybrid')?.addEventListener('click', () => {
-      queuePatch({
-        feedSources: {
-          score: 'flashscore',
-          clock: 'flashscore',
-          incidents: 'flashscore',
-          presentation: 'sofascore',
-          teamColors: 'sofascore',
-          lineup: 'sofascore',
-          stats: 'flashscore'
-        }
-      });
-      toast('Predefinição "Híbrido Recomendado" aplicada.');
-    });
-
-    $('#feedPresetFlashscore')?.addEventListener('click', () => {
-      queuePatch({
-        feedSources: {
-          score: 'flashscore',
-          clock: 'flashscore',
-          incidents: 'flashscore',
-          presentation: 'flashscore',
-          teamColors: 'catalog',
-          lineup: 'flashscore',
-          stats: 'flashscore'
-        }
-      });
-      toast('Predefinição "Tudo Flashscore" aplicada.');
     });
 
     $('#feedPresetSofascore')?.addEventListener('click', () => {
@@ -616,7 +535,7 @@
   const capital = side => (side === 'home' ? 'Home' : 'Away');
 
   function teamSource(side) {
-    return uiSource[side] || game().teams[side].source || 'flashscore';
+    return uiSource[side] || game().teams[side].source || 'sofascore';
   }
 
   function competitionSource() {
@@ -650,7 +569,7 @@
 
   function setTeamSource(side, source) {
     uiSource[side] = source;
-    if (source === 'flashscore') {
+    if (source === 'sofascore') {
       control.queuePatch(control.deepMerge(rules.restoreAuto(`${side}Team`), { teams: { [side]: { catalogTeamId: '' } } }));
       uiSource[side] = '';
     } else if (source === 'manual') {
@@ -663,7 +582,7 @@
 
   function setCompetitionSource(source) {
     uiSource.competition = source;
-    if (source === 'flashscore') {
+    if (source === 'sofascore') {
       control.queuePatch(control.deepMerge(rules.restoreAuto('competition'), { match: { catalogCompetitionId: '' } }));
       uiSource.competition = '';
     } else if (source === 'manual') {
@@ -737,7 +656,7 @@
   function renderSuggestion(side) {
     const team = game().teams[side];
     const box = $(`#teamSuggest${capital(side)}`);
-    const match = teamSource(side) === 'flashscore' ? apply.findUniqueTeamByName(catalog(), team.name) : null;
+    const match = teamSource(side) === 'sofascore' ? apply.findUniqueTeamByName(catalog(), team.name) : null;
     box.hidden = !match || match.id === team.catalogTeamId;
     if (!box.hidden) {
       box.dataset.teamId = match.id;
@@ -781,7 +700,7 @@
       if (saveBtn) {
         const match = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
           id: current.teams[side].catalogTeamId || current.lineups[side]?.catalogTeamId,
-          flashscoreId: current.flashscore?.[`${side}ExternalId`],
+          sofascoreId: current.sofascore?.[`${side}ExternalId`],
           name: current.teams[side].name
         }) : null;
         saveBtn.textContent = match ? 'Atualizar no Banco' : 'Salvar no Banco';
@@ -822,11 +741,11 @@
     }
   }
 
-  // Editar à mão nome ou escudo de um lado que vem do Flashscore passa aquele lado para Manual (Banco continua Banco).
+  // Editar à mão nome ou escudo de um lado que vem do SofaScore passa aquele lado para Manual (Banco continua Banco).
   function onManualEdit(group) {
     const current = game();
     const source = group === 'competition' ? current.match.competitionSource : current.teams[group.replace('Team', '')].source;
-    if (source === 'flashscore') control.queuePatch(rules.manualOverride(group));
+    if (source === 'sofascore') control.queuePatch(rules.manualOverride(group));
   }
 
   function onSyncCheckbox(group, checked) {
@@ -863,7 +782,7 @@
       const side = button.dataset.suggestApply;
       chooseTeam(side, $(`#teamSuggest${capital(side)}`).dataset.teamId);
     }));
-    [['flashscore.sync.homeTeam', 'homeTeam'], ['flashscore.sync.awayTeam', 'awayTeam'], ['flashscore.sync.competition', 'competition']].forEach(([path, group]) => {
+    [['sofascore.sync.homeTeam', 'homeTeam'], ['sofascore.sync.awayTeam', 'awayTeam'], ['sofascore.sync.competition', 'competition']].forEach(([path, group]) => {
       const box = $(`[data-bind="${path}"]`);
       if (box) box.addEventListener('change', () => onSyncCheckbox(group, box.checked));
     });
@@ -909,7 +828,7 @@
 
   control.registerArea('prepare', {
     render: () => { renderGameData(); render(false); renderStrip(); },
-    tick: renderFlashscore,
+    tick: renderSofaScore,
     bind: () => { bindGameData(); bind(); bindStrip(); },
     onOpen: () => { renderLineups(true); render(true); }
   });

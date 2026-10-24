@@ -9,7 +9,6 @@ const {
   newGame,
   defaultFeedSources,
   applySofaScore,
-  applyFlashscore,
   restoreGameStats
 } = require('../server');
 
@@ -92,60 +91,4 @@ test('sofascore-urawa-e2e: ciclo de vida completo com fixture real Urawa Red Dia
   assert.ok(game.sofascore.seenGoalKeys.length >= 3);
   assert.ok(game.sofascore.seenCardKeys.length >= 3);
   assert.ok(game.sofascore.seenSubKeys.length >= 3);
-});
-
-test('sofascore-urawa-e2e: sincronização híbrida com Flashscore ao vivo e SofaScore estrutural', () => {
-  const game = newGame('game_hybrid_e2e', 'Urawa x JEF Híbrido');
-  const ssUrl = 'https://www.sofascore.com/pt/football/match/urawa-red-diamonds-jef-united-chiba/UmbsVmb#id:16348620';
-  const fsUrl = 'https://www.flashscore.com.br/jogo/urawa-jef-2026/#/resumo-de-jogo';
-  game.sofascore.url = ssUrl;
-  game.flashscore.url = fsUrl;
-
-  // Matriz modular: Flashscore para placar/relógio; SofaScore para apresentação/escalação/cores
-  game.feedSources = {
-    score: 'flashscore',
-    clock: 'flashscore',
-    incidents: 'flashscore',
-    lineup: 'sofascore',
-    presentation: 'sofascore',
-    teamColors: 'sofascore',
-    stats: 'sofascore'
-  };
-
-  // 1. SofaScore fornece dados estruturais da partida
-  const sofaPayload = readSofaScoreData(null, { location: { href: ssUrl } }, fullFixture);
-  applySofaScore(sofaPayload, game);
-
-  // Apresentação, cores e escalação vieram do SofaScore
-  assert.equal(game.match.stadium, 'Saitama Stadium 2002');
-  assert.equal(game.teams.home.primary, '#cc0033');
-  assert.equal(game.lineups.home.coach, 'Gwi-jae Jo');
-  assert.equal(game.stats.corners.home, 8);
-
-  // Placar do SofaScore (2x1) NÃO deve ser aplicado porque score está no Flashscore
-  assert.equal(game.match.scoreHome, 0);
-  assert.equal(game.match.scoreAway, 0);
-
-  // 2. Flashscore envia atualização ao vivo do jogo (ex.: jogo começou, 1x0 para Urawa aos 12 min)
-  applyFlashscore({
-    provider: 'flashscore',
-    url: fsUrl,
-    period: '1º tempo',
-    clock: '12:34',
-    scoreHome: 1,
-    scoreAway: 0,
-    goals: [{ key: 'goal_12_urawa', side: 'home', playerName: 'Thiago Santana', minute: '12' }]
-  }, game);
-
-  // Placar e relógio do Flashscore foram aplicados
-  assert.equal(game.match.scoreHome, 1);
-  assert.equal(game.match.scoreAway, 0);
-  assert.equal(game.match.period, 'FIRST_HALF');
-  assert.equal(game.match.clock.seconds, 12 * 60 + 34);
-
-  // Apresentação e escalações do SofaScore permanecem intactas
-  assert.equal(game.match.stadium, 'Saitama Stadium 2002');
-  assert.equal(game.lineups.home.coach, 'Gwi-jae Jo');
-  assert.equal(game.teams.home.primary, '#cc0033');
-  assert.equal(game.stats.corners.home, 8);
 });

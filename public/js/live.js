@@ -16,7 +16,7 @@
   const state = () => control.getState();
   const game = () => control.activeGame();
 
-  // Mexer à mão num campo que o Flashscore/SofaScore atualiza desliga só aquele grupo (regra AUTO → MANUAL).
+  // Mexer à mão num campo que o SofaScore atualiza desliga só aquele grupo (regra AUTO → MANUAL).
   function manualPatch(group, patch, target = game()) {
     if (rules.syncBadge(target, group) === 'auto') {
       control.deepMerge(patch, rules.manualOverride(group));
@@ -189,7 +189,7 @@
       badge.hidden = mode === 'none';
       badge.dataset.mode = mode;
       badge.textContent = mode === 'none' ? '' : phone.matches ? `${badge.dataset.label} ${mode === 'manual' ? 'MANUAL ↺' : 'AUTO'}` : `${badge.dataset.label} · ${badgeLabels[mode]}`;
-      badge.title = mode === 'manual' ? 'Clique para voltar a receber este valor do Flashscore' : 'Atualizado pelo Flashscore';
+      badge.title = mode === 'manual' ? 'Clique para voltar a receber este valor do SofaScore' : 'Atualizado pelo SofaScore';
     });
   }
 
@@ -198,47 +198,20 @@
     const air = $('#liveAirBadge');
     air.textContent = scenes.length ? `NO AR · ${scenes.map(visual => visual.name).join(', ')}` : 'FORA DO AR';
     air.classList.toggle('on', scenes.length > 0);
-    const config = current.flashscore || {};
     const sofaConfig = current.sofascore || {};
-    const hasFs = /flashscore\.com\.br\/jogo\//i.test(String(config.url || ''));
-    const hasSs = Boolean(sofaConfig.url && (sofaConfig.url.includes('sofascore.com') || sofaConfig.url.includes('sofascore')));
-    const fsFresh = Date.now() - Number(config.lastUpdate || 0) < FEED_FRESH_MS;
+    const hasSs = /sofascore\.com/i.test(String(sofaConfig.url || ''));
     const ssFresh = Date.now() - Number(sofaConfig.lastUpdate || 0) < FEED_FRESH_MS;
     const feed = $('#liveFeedStatus');
-
-    let label = 'Sem alimentador';
-    let stateClass = 'off';
-    if (hasFs && hasSs) {
-      if (config.enabled === false && sofaConfig.enabled === false) {
-        label = 'Alimentadores pausados';
-        stateClass = 'paused';
-      } else if (fsFresh && ssFresh) {
-        label = 'Flashscore + SofaScore';
-        stateClass = 'ok';
-      } else if (fsFresh || ssFresh) {
-        label = fsFresh ? 'Flashscore conectado' : 'SofaScore conectado';
-        stateClass = 'ok';
-      } else {
-        label = 'Aguardando alimentadores';
-        stateClass = 'wait';
-      }
-    } else if (hasSs) {
-      label = sofaConfig.feederMode === 'off' ? 'Sem SofaScore'
-        : sofaConfig.enabled === false ? 'Automático pausado'
-        : ssFresh ? 'SofaScore conectado' : 'Aguardando SofaScore';
-      stateClass = sofaConfig.feederMode === 'off' ? 'off' : sofaConfig.enabled === false ? 'paused' : ssFresh ? 'ok' : 'wait';
-    } else {
-      label = !hasFs || config.feederMode === 'off' ? 'Sem Flashscore'
-        : config.enabled === false ? 'Automático pausado'
-        : fsFresh ? 'Flashscore conectado' : 'Aguardando Flashscore';
-      stateClass = !hasFs || config.feederMode === 'off' ? 'off' : config.enabled === false ? 'paused' : fsFresh ? 'ok' : 'wait';
-    }
+    const label = !hasSs || sofaConfig.feederMode === 'off' ? 'Sem SofaScore'
+      : sofaConfig.enabled === false ? 'Automático pausado'
+      : ssFresh ? 'SofaScore conectado' : 'Aguardando SofaScore';
+    const stateClass = !hasSs || sofaConfig.feederMode === 'off' ? 'off' : sofaConfig.enabled === false ? 'paused' : ssFresh ? 'ok' : 'wait';
     feed.querySelector('b').textContent = label;
     feed.dataset.state = stateClass;
     const pause = $('#livePauseAuto');
-    const hasAnyFeed = (hasFs && config.feederMode !== 'off') || (hasSs && sofaConfig.feederMode !== 'off');
+    const hasAnyFeed = hasSs && sofaConfig.feederMode !== 'off';
     pause.hidden = !hasAnyFeed;
-    const isPaused = (hasFs && config.enabled === false) || (hasSs && sofaConfig.enabled === false);
+    const isPaused = hasSs && sofaConfig.enabled === false;
     pause.textContent = isPaused ? 'Retomar automático' : 'Pausar automático';
     const visible = state().visual && state().visual.scoreboardVisible !== false;
     $('#showScoreboard').classList.toggle('is-current', visible);
@@ -757,7 +730,7 @@
   let lastAutoScorerKey = '';
   let scorerChoices = new Map();
   function renderScorerRow() {
-    const autoScorer = game().flashscore && game().flashscore.lastScorer || {};
+    const autoScorer = game().sofascore && game().sofascore.lastScorer || {};
     const autoKey = [autoScorer.key, autoScorer.side, autoScorer.name].filter(Boolean).join('|');
     let autoTargetName = '';
     if (autoKey && autoKey !== lastAutoScorerKey && (autoScorer.side === 'home' || autoScorer.side === 'away')) {
@@ -886,7 +859,7 @@
       if (chip) {
         const match = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(state().catalog, {
           id: teams[side].catalogTeamId || (current.lineups && current.lineups[side]?.catalogTeamId),
-          flashscoreId: current.flashscore?.[`${side}ExternalId`],
+          sofascoreId: current.sofascore?.[`${side}ExternalId`],
           name: teams[side].name
         }) : null;
         chip.textContent = match ? 'Atualizar no Banco' : 'Salvar no Banco';
@@ -912,11 +885,10 @@
     const g = game();
     const stats = g.stats || {};
     const locks = g.statsLocks || {};
-    const fs = g.flashscore || {};
     const ss = g.sofascore || {};
-    const lastStats = ss.lastStats || fs.lastStats || null;
-    const statsSource = (g.feedSources && g.feedSources.stats) || (ss.url ? 'sofascore' : 'flashscore');
-    const sourceLabel = statsSource === 'sofascore' ? 'SofaScore' : 'Flashscore';
+    const lastStats = ss.lastStats || null;
+    const statsSource = (g.feedSources && g.feedSources.stats) || 'sofascore';
+    const sourceLabel = 'SofaScore';
     const show = (state().visual || {}).statShow || {};
     let hasAnyLock = false;
 
@@ -1070,7 +1042,7 @@
     const target = items.find(item => item.id === gameId);
     if (!target) return;
     target.match[key] = Math.max(0, (Number(target.match[key]) || 0) + Number(delta));
-    if (rules.syncBadge(target, 'score') === 'auto') target.flashscore.sync.score = false;
+    if (rules.syncBadge(target, 'score') === 'auto') target.sofascore.sync.score = false;
     control.queuePatch({ games: { items } });
   }
 
@@ -1146,14 +1118,8 @@
     }));
     $('#livePauseAuto').addEventListener('click', () => {
       const g = game();
-      const fs = g.flashscore || {};
       const ss = g.sofascore || {};
-      const targetState = (fs.enabled === false || ss.enabled === false);
-      const patch = {};
-      if (fs.url) patch.flashscore = { enabled: targetState };
-      if (ss.url) patch.sofascore = { enabled: targetState };
-      if (!fs.url && !ss.url) patch.flashscore = { enabled: targetState };
-      control.queuePatch(patch);
+      control.queuePatch({ sofascore: { enabled: ss.enabled === false } });
     });
     $('#showScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: true } }));
     $$('[data-name-reveal]').forEach(button => button.addEventListener('click', () => {

@@ -22,9 +22,9 @@ test('E2E: Sincronização de Estatísticas no Jogo Vasco da Gama x Boca Juniors
   const activeGame = state.games.items.find(g => g.id === state.games.activeId) || state.games.items[0];
   assert.ok(activeGame, 'Deve existir um jogo ativo');
 
-  const matchUrl = 'https://www.flashscore.com.br/jogo/futebol/boca-juniors-hMrWAFH0/vasco-2RABlYFn/?mid=0K5K2xoI';
+  const matchUrl = 'https://www.sofascore.com/pt/football/match/boca-juniors-hMrWAFH0-vasco-2RABlYFn/0K5K2xoI#id:0K5K2xoI';
 
-  // 2. Configurar o jogo ativo com a URL do Flashscore e destravar estatísticas
+  // 2. Configurar o jogo ativo com a URL do SofaScore e destravar estatísticas
   await jsonRequest(`${serverUrl}/api/patch`, {
     method: 'POST',
     body: JSON.stringify({
@@ -32,7 +32,7 @@ test('E2E: Sincronização de Estatísticas no Jogo Vasco da Gama x Boca Juniors
         items: state.games.items.map(g => g.id === activeGame.id ? {
           id: g.id,
           statsLocks: {},
-          flashscore: {
+          sofascore: {
             url: matchUrl,
             enabled: true,
             lastStats: null,
@@ -66,7 +66,7 @@ test('E2E: Sincronização de Estatísticas no Jogo Vasco da Gama x Boca Juniors
     }
   };
 
-  const syncRes = await jsonRequest(`${serverUrl}/api/flashscore`, {
+  const syncRes = await jsonRequest(`${serverUrl}/api/sofascore`, {
     method: 'POST',
     body: JSON.stringify(feederPayload)
   });
@@ -103,12 +103,12 @@ test('E2E: Sincronização de Estatísticas no Jogo Vasco da Gama x Boca Juniors
     ...feederPayload,
     stats: {
       ...feederPayload.stats,
-      corners: { home: 4, away: 3 }, // mudou no Flashscore
-      fouls: { home: 8, away: 7 }    // mudou no Flashscore
+      corners: { home: 4, away: 3 }, // mudou no SofaScore
+      fouls: { home: 8, away: 7 }    // mudou no SofaScore
     }
   };
 
-  await jsonRequest(`${serverUrl}/api/flashscore`, {
+  await jsonRequest(`${serverUrl}/api/sofascore`, {
     method: 'POST',
     body: JSON.stringify(nextPayload)
   });
@@ -120,7 +120,7 @@ test('E2E: Sincronização de Estatísticas no Jogo Vasco da Gama x Boca Juniors
   // Faltas atualizaram normalmente (8 a 7)
   assert.deepEqual(gameLocked.stats.fouls, { home: 8, away: 7 });
 
-  // 7. Testar Restauração para o Flashscore: operador clica em Restaurar escanteios
+  // 7. Testar Restauração para o SofaScore: operador clica em Restaurar escanteios
   const restoreRes = await jsonRequest(`${serverUrl}/api/game/stats/restore`, {
     method: 'POST',
     body: JSON.stringify({
@@ -130,5 +130,5 @@ test('E2E: Sincronização de Estatísticas no Jogo Vasco da Gama x Boca Juniors
   });
   assert.equal(restoreRes.ok, true);
   assert.equal(restoreRes.statsLocks.corners, undefined, 'Trava de escanteios deve ter sido removida');
-  assert.deepEqual(restoreRes.stats.corners, { home: 4, away: 3 }, 'Escanteios devem voltar para o valor do Flashscore');
+  assert.deepEqual(restoreRes.stats.corners, { home: 4, away: 3 }, 'Escanteios devem voltar para o valor do SofaScore');
 });

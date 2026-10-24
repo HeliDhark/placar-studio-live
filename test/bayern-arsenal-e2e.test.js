@@ -8,12 +8,10 @@ const vm = require('node:vm');
 
 const projectRoot = path.resolve(__dirname, '..');
 const {
-  applyFlashscore,
   applySofaScore,
   newGame,
   normalizePeriod,
-  sameFlashscoreMatch,
-  flashscoreIdentity
+  sameSofaScoreMatch
 } = require('../server.js');
 
 function loadEnvironment() {
@@ -31,28 +29,28 @@ function loadEnvironment() {
 test('Bayern x Arsenal: Ciclo de vida completo ao vivo (75 min -> acréscimos -> encerramento FIM)', () => {
   const { common } = loadEnvironment();
   const game = newGame('game_bayern_arsenal', 'Bayern x Arsenal');
-  const matchUrl = 'https://www.flashscore.com.br/jogo/futebol/arsenal-hA1Zm19f/bayern-nVp0wiqd/';
+  const matchUrl = 'https://www.sofascore.com/pt/football/match/arsenal-bayern/eflJgE56#id:111';
 
-  game.flashscore = {
+  game.sofascore = {
     enabled: true,
     url: matchUrl,
     lastUpdate: 0,
     sync: { teams: true, abbreviations: true, score: true, clock: true, period: true, additionalTime: true, stats: true }
   };
   game.feedSources = {
-    score: 'flashscore',
-    clock: 'flashscore',
-    incidents: 'flashscore',
-    lineup: 'flashscore',
-    presentation: 'flashscore',
+    score: 'sofascore',
+    clock: 'sofascore',
+    incidents: 'sofascore',
+    lineup: 'sofascore',
+    presentation: 'sofascore',
     teamColors: 'catalog',
-    stats: 'flashscore'
+    stats: 'sofascore'
   };
 
   // 1. Entrada de dados do jogo em andamento (75:00, 2T, Bayern 2 x 1 Arsenal)
   const payload75Min = {
-    provider: 'flashscore',
-    url: 'https://www.flashscore.com.br/jogo/futebol/arsenal-hA1Zm19f/bayern-nVp0wiqd/resumo/equipes/',
+    provider: 'sofascore',
+    url: 'https://www.sofascore.com/pt/football/match/arsenal-bayern/eflJgE56#id:111',
     homeName: 'Bayern',
     awayName: 'Arsenal',
     homeAbbr: 'BAY',
@@ -71,7 +69,7 @@ test('Bayern x Arsenal: Ciclo de vida completo ao vivo (75 min -> acréscimos ->
     }
   };
 
-  const res1 = applyFlashscore(payload75Min, game);
+  const res1 = applySofaScore(payload75Min, game);
   assert.equal(res1.accepted, true);
   assert.equal(res1.applied, true);
   assert.equal(game.teams.home.name, 'Bayern');
@@ -90,8 +88,8 @@ test('Bayern x Arsenal: Ciclo de vida completo ao vivo (75 min -> acréscimos ->
 
   // 2. Transição para tempo de acréscimo anunciado (+4 min aos 90:00)
   const payloadStoppage = {
-    provider: 'flashscore',
-    url: 'https://www.flashscore.com.br/jogo/futebol/arsenal-hA1Zm19f/bayern-nVp0wiqd/resumo/estatisticas/',
+    provider: 'sofascore',
+    url: 'https://www.sofascore.com/pt/football/match/arsenal-bayern/eflJgE56#id:111',
     homeName: 'Bayern',
     awayName: 'Arsenal',
     scoreHome: 2,
@@ -104,14 +102,14 @@ test('Bayern x Arsenal: Ciclo de vida completo ao vivo (75 min -> acréscimos ->
     additionalTime: 4
   };
 
-  const res2 = applyFlashscore(payloadStoppage, game);
+  const res2 = applySofaScore(payloadStoppage, game);
   assert.equal(res2.accepted, true);
   assert.equal(game.match.additionalTime, 4);
 
-  // 3. Jogo Encerrado: Flashscore envia "FIM"
+  // 3. Jogo Encerrado: SofaScore envia "FIM"
   const payloadFinished = {
-    provider: 'flashscore',
-    url: 'https://www.flashscore.com.br/jogo/futebol/arsenal-hA1Zm19f/bayern-nVp0wiqd/resumo/',
+    provider: 'sofascore',
+    url: 'https://www.sofascore.com/pt/football/match/arsenal-bayern/eflJgE56#id:111',
     homeName: 'Bayern',
     awayName: 'Arsenal',
     scoreHome: 2,
@@ -123,7 +121,7 @@ test('Bayern x Arsenal: Ciclo de vida completo ao vivo (75 min -> acréscimos ->
     additionalTime: 0
   };
 
-  const res3 = applyFlashscore(payloadFinished, game);
+  const res3 = applySofaScore(payloadFinished, game);
   assert.equal(res3.accepted, true);
   assert.equal(res3.applied, true);
 
@@ -141,19 +139,4 @@ test('Bayern x Arsenal: Ciclo de vida completo ao vivo (75 min -> acréscimos ->
   assert.equal(snapFinished.added, 0);
   assert.equal(snapFinished.stoppage.active, false);
   assert.equal(snapFinished.stoppage.elapsed, '00:00');
-});
-
-test('Bayern x Arsenal: Suporte a URLs de abas variadas no Flashscore (subtabs resumo, estatisticas, equipes)', () => {
-  const base = 'https://www.flashscore.com.br/jogo/futebol/arsenal-hA1Zm19f/bayern-nVp0wiqd/';
-  const subtabs = [
-    'https://www.flashscore.com.br/jogo/futebol/arsenal-hA1Zm19f/bayern-nVp0wiqd/resumo/',
-    'https://www.flashscore.com.br/jogo/futebol/arsenal-hA1Zm19f/bayern-nVp0wiqd/resumo/equipes/',
-    'https://www.flashscore.com.br/jogo/futebol/arsenal-hA1Zm19f/bayern-nVp0wiqd/estatisticas/',
-    'https://www.flashscore.com.br/jogo/futebol/arsenal-hA1Zm19f/bayern-nVp0wiqd/escalacoes/',
-    'https://www.flashscore.com.br/jogo/futebol/arsenal-hA1Zm19f/bayern-nVp0wiqd/h2h/'
-  ];
-
-  for (const sub of subtabs) {
-    assert.equal(sameFlashscoreMatch(base, sub), true, `A aba ${sub} deve ser reconhecida como o mesmo jogo que a base`);
-  }
 });

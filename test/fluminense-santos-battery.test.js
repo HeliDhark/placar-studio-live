@@ -38,11 +38,11 @@ async function jsonPost(url, body) {
   });
 }
 
-const FLU_URL = 'https://www.flashscore.com.br/jogo/futebol/fluminense-EV9L3kU4/santos-n3QdnjFB/?mid=MF0OCIC6';
+const FLU_URL = 'https://www.sofascore.com/pt/football/match/fluminense-EV9L3kU4-santos-n3QdnjFB/MF0OCIC6#id:MF0OCIC6';
 
 async function prepareMatch() {
-  await jsonPost('/api/patch', { flashscore: { url: FLU_URL } });
-  return reading => jsonPost('/api/flashscore', { url: FLU_URL, ...reading });
+  await jsonPost('/api/patch', { sofascore: { url: FLU_URL } });
+  return reading => jsonPost('/api/sofascore', { url: FLU_URL, ...reading });
 }
 
 // 11 titulares reais do Fluminense e do Santos no jogo MF0OCIC6
@@ -151,7 +151,7 @@ test('Bateria Fluminense x Santos: Passe 1 - Ingestão inicial fiel de dados rea
   assert.equal(state.lineups.away.starters.length, 11);
   assert.equal(state.lineups.home.coach, 'Marcão');
   assert.equal(state.lineups.away.coach, 'Cuca');
-  assert.equal(state.flashscore.lastScorer.name, 'Castillo R.');
+  assert.equal(state.sofascore.lastScorer.name, 'Castillo R.');
 });
 
 test('Bateria Fluminense x Santos: Passe 2 - Supressão visual de eventos retroativos na conexão inicial', async () => {
@@ -270,7 +270,7 @@ test('Bateria Fluminense x Santos: Passe 2 - Substituição simultânea em leva 
   assert.equal(state.visual.subShow.events[1].pairs[0].inName, 'Furch J.');
 });
 
-test('Bateria Fluminense x Santos: Passe 2 - Deslocamento de minuto pelo Flashscore sem re-disparo de GC', async () => {
+test('Bateria Fluminense x Santos: Passe 2 - Deslocamento de minuto pelo SofaScore sem re-disparo de GC', async () => {
   const send = await prepareMatch();
   await send({
     homeName: 'Fluminense', awayName: 'Santos', scoreHome: 1, scoreAway: 0,
@@ -293,7 +293,7 @@ test('Bateria Fluminense x Santos: Passe 2 - Deslocamento de minuto pelo Flashsc
   const subShowId = state1.visual.subShow.id;
   assert.equal(state1.lineups.home.subbedOff.length, 1);
 
-  // Flashscore corrige o minuto de 72' para 71'
+  // SofaScore corrige o minuto de 72' para 71'
   await send({
     homeName: 'Fluminense', awayName: 'Santos', scoreHome: 1, scoreAway: 0,
     period: '2º tempo', clock: '73:00', lineups: matchLineups,
@@ -376,11 +376,11 @@ test('Bateria Fluminense x Santos: Passe 3 - Importação de Fluminense e Santos
 
   const game = {
     teams: {
-      home: { name: 'Fluminense', crest: 'https://static.flashscore.com/res/image/data/EV9L3kU4.png' },
-      away: { name: 'Santos', crest: 'https://static.flashscore.com/res/image/data/n3QdnjFB.png' }
+      home: { name: 'Fluminense', crest: 'https://img.sofascore.com/res/image/data/EV9L3kU4.png' },
+      away: { name: 'Santos', crest: 'https://img.sofascore.com/res/image/data/n3QdnjFB.png' }
     },
     lineups: matchLineups,
-    flashscore: {
+    sofascore: {
       homeExternalId: 'EV9L3kU4',
       awayExternalId: 'n3QdnjFB'
     }
@@ -390,7 +390,7 @@ test('Bateria Fluminense x Santos: Passe 3 - Importação de Fluminense e Santos
   const fluResult = saveTeamFromGame(catalog, game, 'home');
   assert.ok(fluResult.team, 'Deve retornar time salvo');
   assert.equal(fluResult.team.name, 'Fluminense');
-  assert.equal(fluResult.team.externalIds.flashscore, 'EV9L3kU4');
+  assert.equal(fluResult.team.externalIds.sofascore, 'EV9L3kU4');
   assert.equal(catalog.teams.length, 1);
   assert.ok(fluResult.playerCount >= 11, 'Deve cadastrar os jogadores');
   assert.ok(catalog.coaches.some(c => c.name.includes('Marcão')), 'Deve cadastrar Marcão');
@@ -399,7 +399,7 @@ test('Bateria Fluminense x Santos: Passe 3 - Importação de Fluminense e Santos
   const sanResult = saveTeamFromGame(catalog, game, 'away');
   assert.ok(sanResult.team, 'Deve retornar Santos salvo');
   assert.equal(sanResult.team.name, 'Santos');
-  assert.equal(sanResult.team.externalIds.flashscore, 'n3QdnjFB');
+  assert.equal(sanResult.team.externalIds.sofascore, 'n3QdnjFB');
   assert.equal(catalog.teams.length, 2);
   assert.ok(catalog.coaches.some(c => c.name.includes('Cuca')), 'Deve cadastrar Cuca');
 

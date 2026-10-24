@@ -172,7 +172,7 @@ test('Bateria 3 - Cenário 1: Importação de Clubes com Identificadores Multi-A
         secondary: '#990000',
         textColor: '#ffffff',
         externalId: 'EV9L3kU4',
-        externalIds: { flashscore: 'EV9L3kU4', sofascore: '' }
+        externalIds: { sofascore: '' }
       },
       away: {
         name: 'Santos',
@@ -182,7 +182,7 @@ test('Bateria 3 - Cenário 1: Importação de Clubes com Identificadores Multi-A
         secondary: '#ffffff',
         textColor: '#ffffff',
         externalId: 'n3QdnjFB',
-        externalIds: { flashscore: 'n3QdnjFB', sofascore: '1968' }
+        externalIds: { sofascore: '1968' }
       }
     },
     lineups: {
@@ -213,9 +213,9 @@ test('Bateria 3 - Cenário 1: Importação de Clubes com Identificadores Multi-A
         ]
       }
     },
-    flashscore: {
+    sofascore: {
       homeExternalId: 'EV9L3kU4',
-      awayExternalId: 'n3QdnjFB'
+      awayExternalId: '1968'
     }
   };
 
@@ -224,15 +224,14 @@ test('Bateria 3 - Cenário 1: Importação de Clubes com Identificadores Multi-A
   assert.ok(resHome && resHome.team, 'Fluminense salvo no Banco');
   assert.equal(resHome.isUpdate, false, 'Primeira importação deve ser criação');
   assert.equal(resHome.team.name, 'Fluminense');
-  assert.equal(resHome.team.externalIds.flashscore, 'EV9L3kU4');
+  assert.equal(resHome.team.externalIds.sofascore, 'EV9L3kU4');
   assert.equal(resHome.playerCount, 4);
 
-  // Salva Santos no banco esportivo (com ID SofaScore e Flashscore)
+  // Salva Santos no banco esportivo (com ID SofaScore e SofaScore)
   const resAway = saveTeamFromGame(catalog, game, 'away');
   assert.ok(resAway && resAway.team, 'Santos salvo no Banco');
   assert.equal(resAway.isUpdate, false);
   assert.equal(resAway.team.name, 'Santos');
-  assert.equal(resAway.team.externalIds.flashscore, 'n3QdnjFB');
   assert.equal(resAway.team.externalIds.sofascore, '1968');
   assert.equal(resAway.playerCount, 4);
 
@@ -258,7 +257,7 @@ test('Bateria 3 - Cenário 1: Importação de Clubes com Identificadores Multi-A
   assert.ok(cuca && cuca.photo, 'Técnico Cuca possui foto');
 });
 
-test('Bateria 3 - Cenário 2: Anti-Conflito por Identificador Flashscore (Prevenção de Duplicatas)', async () => {
+test('Bateria 3 - Cenário 2: Anti-Conflito por Identificador SofaScore (Prevenção de Duplicatas)', async () => {
   const catalog = { teams: [], players: [], coaches: [] };
 
   const game = {
@@ -266,7 +265,7 @@ test('Bateria 3 - Cenário 2: Anti-Conflito por Identificador Flashscore (Preven
       home: {
         name: 'Fluminense',
         externalId: 'EV9L3kU4',
-        externalIds: { flashscore: 'EV9L3kU4' }
+        externalIds: { sofascore: 'EV9L3kU4' }
       }
     },
     lineups: {
@@ -276,7 +275,7 @@ test('Bateria 3 - Cenário 2: Anti-Conflito por Identificador Flashscore (Preven
         bench: []
       }
     },
-    flashscore: { homeExternalId: 'EV9L3kU4' }
+    sofascore: { homeExternalId: 'EV9L3kU4' }
   };
 
   // 1ª importação: cria o clube
@@ -284,14 +283,14 @@ test('Bateria 3 - Cenário 2: Anti-Conflito por Identificador Flashscore (Preven
   assert.equal(first.isUpdate, false);
   assert.equal(catalog.teams.length, 1);
 
-  // 2ª importação (mesmo clube, mesmo Flashscore ID com atualização de técnico ou elenco)
+  // 2ª importação (mesmo clube, mesmo SofaScore ID com atualização de técnico ou elenco)
   const second = saveTeamFromGame(catalog, game, 'home');
   assert.equal(second.isUpdate, true, 'Detectou o clube pré-existente e acionou atualização');
   assert.equal(catalog.teams.length, 1, 'Não duplicou o clube no Banco');
   assert.equal(catalog.teams[0].id, first.team.id, 'Preservou o ID interno do clube');
 });
 
-test('Bateria 3 - Cenário 3: Anti-Conflito e Fusão Multi-Alimentador por ID SofaScore / Flashscore', async () => {
+test('Bateria 3 - Cenário 3: Anti-Conflito pelo nome não troca o ID do SofaScore já cadastrado', async () => {
   const catalog = { teams: [], players: [], coaches: [] };
 
   // Clube pré-existente cadastrado originalmente via SofaScore (ex.: Arsenal com SofaScore ID 42)
@@ -300,7 +299,7 @@ test('Bateria 3 - Cenário 3: Anti-Conflito e Fusão Multi-Alimentador por ID So
     name: 'Arsenal',
     abbr: 'ARS',
     type: 'club',
-    externalIds: { sofascore: '42', flashscore: '' },
+    externalIds: { sofascore: '42' },
     externalId: '',
     playerIds: [],
     defaultStarterIds: [],
@@ -308,15 +307,15 @@ test('Bateria 3 - Cenário 3: Anti-Conflito e Fusão Multi-Alimentador por ID So
   };
   catalog.teams.push(preExistingArsenal);
 
-  // Agora o usuário puxa o Arsenal pelo link do Flashscore (Flashscore ID 4f1OWSFi)
-  const flashscoreArsenalGame = {
+  // Agora o usuário puxa o Arsenal pelo link do SofaScore (SofaScore ID 4f1OWSFi)
+  const sofascoreArsenalGame = {
     teams: {
       away: {
         name: 'Arsenal',
         abbr: 'ARS',
-        crest: 'https://static.flashscore.com/res/image/data/arsenal.png',
+        crest: 'https://img.sofascore.com/res/image/data/arsenal.png',
         externalId: 'arsenal-4f1OWSFi',
-        externalIds: { flashscore: 'arsenal-4f1OWSFi', sofascore: '' }
+        externalIds: { sofascore: '' }
       }
     },
     lineups: {
@@ -328,25 +327,23 @@ test('Bateria 3 - Cenário 3: Anti-Conflito e Fusão Multi-Alimentador por ID So
         bench: []
       }
     },
-    flashscore: { awayExternalId: 'arsenal-4f1OWSFi' }
+    sofascore: { awayExternalId: 'arsenal-4f1OWSFi' }
   };
 
   const match = findTeamMatch(catalog, {
     name: 'Arsenal',
-    flashscoreId: 'arsenal-4f1OWSFi',
     sofascoreId: ''
   });
   assert.ok(match, 'Localizou Arsenal existente pelo nome compatível');
   assert.equal(match.id, 'team_arsenal_legacy');
 
-  const result = saveTeamFromGame(catalog, flashscoreArsenalGame, 'away');
+  const result = saveTeamFromGame(catalog, sofascoreArsenalGame, 'away');
   assert.equal(result.isUpdate, true);
   assert.equal(catalog.teams.length, 1, 'Arsenal NÃO foi duplicado no Banco');
 
   // Confirma fusão dos identificadores de ambos os alimentadores
   const savedArsenal = catalog.teams[0];
   assert.equal(savedArsenal.externalIds.sofascore, '42', 'Manteve o ID do SofaScore');
-  assert.equal(savedArsenal.externalIds.flashscore, 'arsenal-4f1OWSFi', 'Incorporou o ID do Flashscore');
   assert.equal(savedArsenal.coachIds.length, 1);
 });
 
@@ -365,7 +362,7 @@ test('Bateria 3 - Cenário 4: Atualização Idempotente com Enriquecimento de Fo
         bench: []
       }
     },
-    flashscore: { homeExternalId: 'EV9L3kU4' }
+    sofascore: { homeExternalId: 'EV9L3kU4' }
   };
 
   saveTeamFromGame(catalog, gameInitial, 'home');
@@ -384,7 +381,7 @@ test('Bateria 3 - Cenário 4: Atualização Idempotente com Enriquecimento de Fo
         bench: []
       }
     },
-    flashscore: { homeExternalId: 'EV9L3kU4' }
+    sofascore: { homeExternalId: 'EV9L3kU4' }
   };
 
   saveTeamFromGame(catalog, gameWithPhoto, 'home');
@@ -404,7 +401,7 @@ test('Bateria 3 - Cenário 4: Atualização Idempotente com Enriquecimento de Fo
         bench: []
       }
     },
-    flashscore: { homeExternalId: 'EV9L3kU4' }
+    sofascore: { homeExternalId: 'EV9L3kU4' }
   };
 
   saveTeamFromGame(catalog, gameEmptyPhoto, 'home');

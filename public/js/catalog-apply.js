@@ -208,14 +208,14 @@
       source: 'catalog', formation: team.formation || '4-3-3', coach: coach ? coach.name : '', coachId: coach ? coach.id : '', coachPhoto: coach ? coach.photo || '' : '',
       catalogTeamId: team.id, starters, bench
     };
-    game.flashscore.sync[`${side}Team`] = false;
+    if (game.sofascore && game.sofascore.sync) game.sofascore.sync[`${side}Team`] = false;
   }
 
   function applyCompetitionToGame(competition, game) {
     Object.assign(game.match, {
       competition: competition.name, competitionLogo: competition.logo, catalogCompetitionId: competition.id, competitionSource: 'catalog'
     });
-    game.flashscore.sync.competition = false;
+    if (game.sofascore && game.sofascore.sync) game.sofascore.sync.competition = false;
   }
 
   function searchTeams(catalog, query, limit = 8) {
@@ -247,18 +247,10 @@
   function findTeamMatch(catalog, criteria = {}) {
     const teams = list(catalog, 'teams');
     if (!teams.length) return null;
-    const { id, flashscoreId, sofascoreId, name } = criteria;
+    const { id, sofascoreId, name } = criteria;
     if (id) {
       const byId = teams.find(t => t.id === id);
       if (byId) return byId;
-    }
-    if (flashscoreId) {
-      const byFs = teams.find(t =>
-        (t.externalIds && String(t.externalIds.flashscore || '').toLowerCase() === String(flashscoreId).toLowerCase()) ||
-        (t.sourceProvider === 'flashscore' && String(t.externalId || '').toLowerCase() === String(flashscoreId).toLowerCase()) ||
-        String(t.externalId || '').toLowerCase() === String(flashscoreId).toLowerCase()
-      );
-      if (byFs) return byFs;
     }
     if (sofascoreId) {
       const bySofa = teams.find(t =>
@@ -281,16 +273,14 @@
 
     const teamData = (game.teams && game.teams[side]) || {};
     const lineup = (game.lineups && game.lineups[side]) || {};
-    const flashscore = game.flashscore || {};
-    const flashscoreId = String(flashscore[`${side}ExternalId`] || teamData.externalId || (teamData.externalIds && teamData.externalIds.flashscore) || '').trim();
-    const sofascoreId = String((teamData.externalIds && teamData.externalIds.sofascore) || '').trim();
+    const sofascore = game.sofascore || {};
+    const sofascoreId = String(sofascore[`${side}ExternalId`] || (teamData.externalIds && teamData.externalIds.sofascore) || '').trim();
     const teamName = String(teamData.name || '').trim();
 
     if (!teamName) throw new Error('O time precisa de um nome para ser salvo no Banco.');
 
     const existingTeam = findTeamMatch(catalog, {
       id: teamData.catalogTeamId || lineup.catalogTeamId,
-      flashscoreId,
       sofascoreId,
       name: teamName
     });
@@ -316,21 +306,16 @@
         playerIds: [],
         defaultStarterIds: [],
         coachIds: [],
-        sourceProvider: 'flashscore',
-        externalId: flashscoreId,
-        externalIds: {
-          flashscore: flashscoreId,
-          sofascore: sofascoreId,
-          scores365: ''
-        },
+        sourceProvider: 'sofascore',
+        externalId: sofascoreId,
+        externalIds: { sofascore: sofascoreId },
         importedAt: now
       };
       catalog.teams.push(team);
     } else {
       if (!team.externalIds) team.externalIds = {};
-      if (flashscoreId) team.externalIds.flashscore = flashscoreId;
-      if (sofascoreId) team.externalIds.sofascore = sofascoreId;
-      if (flashscoreId && !team.externalId) team.externalId = flashscoreId;
+      if (sofascoreId && !team.externalIds.sofascore) team.externalIds.sofascore = sofascoreId;
+      if (sofascoreId && !team.externalId) team.externalId = sofascoreId;
       if (teamData.crest && (!team.crest || team.crest.startsWith('http'))) team.crest = teamData.crest;
       if (teamData.abbr && (!team.abbr || team.abbr === 'CAS' || team.abbr === 'FOR')) team.abbr = teamData.abbr;
       if (lineup.formation) team.formation = lineup.formation;
@@ -352,7 +337,7 @@
           nationalityCountryId: '',
           photo: lineup.coachPhoto || '',
           teamIds: [team.id],
-          sourceProvider: 'flashscore',
+          sourceProvider: 'sofascore',
           externalId: lineup.coachExternalId || '',
           importedAt: now
         };
@@ -397,7 +382,7 @@
           number: pNumber,
           position: pPosition,
           photo: pPhoto,
-          sourceProvider: 'flashscore',
+          sourceProvider: 'sofascore',
           externalId: pExtId,
           importedAt: now,
           memberships: [{
@@ -448,214 +433,6 @@
     };
   }
 
-  function integrateCompetitionImport(catalog, importedData, options = {}) {
-    if (!catalog || !importedData) return null;
-    if (!Array.isArray(catalog.teams)) catalog.teams = [];
-    if (!Array.isArray(catalog.countries)) catalog.countries = [];
-    if (!Array.isArray(catalog.competitions)) catalog.competitions = [];
-
-    const countryName = String(importedData.country || '').trim();
-    const normCountry = normalizeName(countryName);
-
-    // 1. Resolução do País / Organizador no escopo PES
-    let organizerType = 'country';
-    let organizerId = '';
-    let matchedCountry = catalog.countries.find(c => {
-      const cNorm = normalizeName(c.name);
-      return cNorm === normCountry || c.id === `country_${normCountry}` || c.id === normCountry;
-    });
-
-    if (!matchedCountry && normCountry) {
-      const aliases = {
-        brasil: 'country_bra', brazil: 'country_bra',
-        espanha: 'country_esp', spain: 'country_esp',
-        inglaterra: 'country_eng', england: 'country_eng',
-        argentina: 'country_arg', uruguai: 'country_uru', uruguay: 'country_uru',
-        italia: 'country_ita', italy: 'country_ita',
-        alemanha: 'country_ger', germany: 'country_ger',
-        franca: 'country_fra', france: 'country_fra',
-        portugal: 'country_por'
-      };
-      if (aliases[normCountry]) {
-        matchedCountry = catalog.countries.find(c => c.id === aliases[normCountry]);
-      }
-    }
-
-    let matchedOrg = null;
-    if (!matchedCountry && Array.isArray(catalog.organizations)) {
-      matchedOrg = catalog.organizations.find(o => {
-        const oNorm = normalizeName(o.name);
-        return oNorm === normCountry || o.id === `org_${normCountry}` || o.id === normCountry;
-      });
-      if (!matchedOrg && Array.isArray(catalog.continents)) {
-        const matchedCont = catalog.continents.find(cont => normalizeName(cont.name) === normCountry);
-        if (matchedCont) {
-          matchedOrg = catalog.organizations.find(o => o.continentId === matchedCont.id && o.kind === 'confederation');
-        }
-      }
-    }
-
-    if (matchedCountry) {
-      organizerType = 'country';
-      organizerId = matchedCountry.id;
-    } else if (matchedOrg) {
-      organizerType = 'organization';
-      organizerId = matchedOrg.id;
-    } else if (countryName) {
-      const cId = `country_${normCountry.slice(0, 3) || Date.now().toString(36)}`;
-      matchedCountry = { id: cId, name: countryName, continentId: 'cont_sa', confederationIds: [] };
-      catalog.countries.push(matchedCountry);
-      organizerType = 'country';
-      organizerId = cId;
-    }
-
-    const federation = organizerType === 'country' && Array.isArray(catalog.federations)
-      ? catalog.federations.find(f => f.countryId === organizerId)
-      : null;
-
-    // 2. Processa cada clube das tabelas importadas
-    const rawTables = importedData.tables || {};
-    const participantIds = new Set();
-    const standings = {};
-    let createdTeamsCount = 0;
-    let updatedTeamsCount = 0;
-
-    for (const [groupKey, rows] of Object.entries(rawTables)) {
-      if (!Array.isArray(rows)) continue;
-      const groupStandings = [];
-
-      for (const r of rows) {
-        if (!r.name) continue;
-        const normTeamName = normalizeName(r.name);
-
-        let team = catalog.teams.find(t => (r.externalId && t.externalId === r.externalId) || normalizeName(t.name) === normTeamName);
-
-        if (!team) {
-          const slug = normTeamName.replace(/[^a-z0-9]/g, '').slice(0, 8);
-          const ext = r.externalId ? `_${r.externalId}` : `_${Date.now().toString(36)}`;
-          const teamId = `team_${slug}${ext}`;
-          const abbr = (r.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'TIM').toUpperCase();
-
-          team = {
-            id: teamId,
-            name: r.name,
-            abbr,
-            type: 'club',
-            crest: r.crest || '',
-            externalId: r.externalId || '',
-            countryId: organizerType === 'country' ? organizerId : '',
-            federationId: federation ? federation.id : '',
-            playerIds: [],
-            defaultStarterIds: [],
-            colors: { dark: '#111111', light: '#ffffff' }
-          };
-          catalog.teams.push(team);
-          createdTeamsCount += 1;
-        } else {
-          if (!team.crest && r.crest) team.crest = r.crest;
-          if (!team.externalId && r.externalId) team.externalId = r.externalId;
-          if (!team.countryId && organizerType === 'country') team.countryId = organizerId;
-          if (!team.federationId && federation) team.federationId = federation.id;
-          updatedTeamsCount += 1;
-        }
-
-        participantIds.add(team.id);
-        groupStandings.push({
-          teamId: team.id,
-          w: Math.max(0, Math.floor(Number(r.w) || 0)),
-          d: Math.max(0, Math.floor(Number(r.d) || 0)),
-          l: Math.max(0, Math.floor(Number(r.l) || 0)),
-          gf: Math.max(0, Math.floor(Number(r.gf) || 0)),
-          ga: Math.max(0, Math.floor(Number(r.ga) || 0))
-        });
-      }
-
-      standings[groupKey] = groupStandings;
-    }
-
-    const groups = importedData.hasGroups && Array.isArray(importedData.groups) ? importedData.groups : [];
-    const zones = [];
-    const allRows = Object.values(rawTables).flat();
-    const zoneMap = new Map();
-    allRows.forEach(r => {
-      if (r.zone && r.position) {
-        if (!zoneMap.has(r.zone)) zoneMap.set(r.zone, { from: r.position, to: r.position });
-        else {
-          const z = zoneMap.get(r.zone);
-          z.from = Math.min(z.from, r.position);
-          z.to = Math.max(z.to, r.position);
-        }
-      }
-    });
-
-    const defaultColors = ['#17bc4b', '#2575fc', '#f59e0b', '#ef4444', '#8b5cf6'];
-    let cIdx = 0;
-    zoneMap.forEach((range, zName) => {
-      zones.push({
-        name: zName,
-        from: range.from,
-        to: range.to,
-        color: defaultColors[cIdx % defaultColors.length]
-      });
-      cIdx += 1;
-    });
-
-    const format = {
-      template: 'blank',
-      points: { win: 3, draw: 1 },
-      tiebreakers: ['wins', 'goal_diff', 'goals_for', 'head_to_head'],
-      zones,
-      groups
-    };
-
-    let competition = null;
-    const targetId = options && options.targetCompetitionId;
-    if (targetId && Array.isArray(catalog.competitions)) {
-      competition = catalog.competitions.find(c => c.id === targetId);
-    }
-    if (!competition && importedData.name && Array.isArray(catalog.competitions)) {
-      const normComp = normalizeName(importedData.name);
-      competition = catalog.competitions.find(c => (importedData.sourceUrl && c.sourceUrl === importedData.sourceUrl) || normalizeName(c.name) === normComp);
-    }
-
-    if (competition) {
-      competition.name = importedData.name || competition.name;
-      competition.organizerType = organizerType;
-      competition.organizerId = organizerId;
-      competition.participantType = 'club';
-      competition.participantIds = [...participantIds];
-      competition.format = format;
-      competition.standings = standings;
-      if (importedData.logo) competition.logo = importedData.logo;
-      if (importedData.sourceUrl) competition.sourceUrl = importedData.sourceUrl;
-    } else {
-      const compSlug = (normalizeName(importedData.name || 'comp')).replace(/[^a-z0-9]/g, '').slice(0, 10);
-      competition = {
-        id: `comp_${compSlug || Date.now().toString(36)}`,
-        name: importedData.name || 'Nova Competição',
-        organizerType,
-        organizerId,
-        participantType: 'club',
-        participantIds: [...participantIds],
-        format,
-        standings,
-        manualOrder: {},
-        round: { games: [] },
-        logo: importedData.logo || '',
-        sourceUrl: importedData.sourceUrl || ''
-      };
-      if (Array.isArray(catalog.competitions)) {
-        catalog.competitions.push(competition);
-      }
-    }
-
-    return {
-      competition,
-      createdTeamsCount,
-      updatedTeamsCount
-    };
-  }
-
   // Jogos da rodada e tabela oficial do SofaScore: cadastra os times que faltam (sem duplicar, com ID, sigla, cores e escudo pelo
   // proxy de imagens) como participantes da competição; numa liga sem grupos, entram na tabela com zero.
   function teamsFromRoundFeed(catalog, competitionId, unknownTeams = []) {
@@ -677,11 +454,11 @@
           id, type: 'club', name: item.name, abbr: String(item.abbr || item.name.slice(0, 3)).toUpperCase().slice(0, 8),
           crest: externalId ? `/api/image-proxy?url=${encodeURIComponent(`https://img.sofascore.com/api/v1/team/${externalId}/image`)}` : '',
           primary: hex(colors.primary) || '#e33b2f', secondary: hex(colors.secondary) || '#111111', textColor: hex(colors.text) || '#ffffff',
-          category: 'principal', playerIds: [], externalIds: { flashscore: '', sofascore: externalId, scores365: '' }
+          category: 'principal', playerIds: [], externalIds: { sofascore: externalId }
         };
         next.teams.push(team);
       }
-      if (!team.externalIds) team.externalIds = { flashscore: '', sofascore: '', scores365: '' };
+      if (!team.externalIds) team.externalIds = { sofascore: '' };
       if (!team.externalIds.sofascore && externalId) team.externalIds.sofascore = externalId;
       ids.push(team.id);
     });
@@ -704,6 +481,6 @@
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
     countriesInScope, eligibleTeamsForScope,
     playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName,
-    findTeamMatch, saveTeamFromGame, integrateCompetitionImport, teamsFromRoundFeed
+    findTeamMatch, saveTeamFromGame, teamsFromRoundFeed
   };
 })();

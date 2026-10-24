@@ -44,27 +44,27 @@ test('sofascoreIdentity: identifica e extrai metadados de links reais do SofaSco
 test('sofascoreIdentity: rejeita páginas que não são de jogos ou outros domínios', () => {
   assert.equal(sofascoreIdentity('https://www.sofascore.com/pt/team/football/flamengo/5981'), null, 'Página de time deve ser rejeitada');
   assert.equal(sofascoreIdentity('https://www.sofascore.com/pt/tournament/football/brazil/brasileirao-betano/325'), null, 'Página de torneio deve ser rejeitada');
-  assert.equal(sofascoreIdentity('https://www.flashscore.com.br/jogo/vasco/boca/?mid=123'), null, 'Link do Flashscore deve retornar null em sofascoreIdentity');
+  assert.equal(sofascoreIdentity('https://www.exemplo.com.br/jogo/vasco/boca/?mid=123'), null, 'Link de outro site deve retornar null');
   assert.equal(sofascoreIdentity(''), null);
   assert.equal(sofascoreIdentity(null), null);
   assert.equal(sofascoreIdentity('texto invalido'), null);
 });
 
 test('detectFeederProvider: detecta automaticamente o provedor do jogo pelo domínio', () => {
-  const fsUrl = 'https://www.flashscore.com.br/jogo/futebol/boca-juniors-hMrWAFH0/vasco-2RABlYFn/?mid=0K5K2xoI';
+  const fsUrl = 'https://www.sofascore.com/pt/football/match/boca-juniors-hMrWAFH0-vasco-2RABlYFn/0K5K2xoI#id:0K5K2xoI';
   const ssUrl = 'https://www.sofascore.com/pt/football/match/urawa-red-diamonds-jef-united-chiba/UmbsVmb#id:16348620';
 
-  assert.equal(detectFeederProvider(fsUrl), 'flashscore');
+  assert.equal(detectFeederProvider(fsUrl), 'sofascore');
   assert.equal(detectFeederProvider(ssUrl), 'sofascore');
   assert.equal(detectFeederProvider('https://globoesporte.globo.com'), null);
   assert.equal(detectFeederProvider(''), null);
 });
 
-test('normalizeFeederMatchUrl: valida e formata links do Flashscore e do SofaScore', () => {
-  const fsUrl = '  https://www.flashscore.com.br/jogo/boca/vasco/?mid=0K5K2xoI  ';
+test('normalizeFeederMatchUrl: aceita só links de jogo do SofaScore', () => {
+  const otherUrl = '  https://www.exemplo.com.br/jogo/boca/vasco/?mid=0K5K2xoI  ';
   const ssUrl = '  https://www.sofascore.com/pt/football/match/urawa-red-diamonds-jef-united-chiba/UmbsVmb#id:16348620  ';
 
-  assert.equal(normalizeFeederMatchUrl(fsUrl), 'https://www.flashscore.com.br/jogo/boca/vasco/?mid=0K5K2xoI');
+  assert.equal(normalizeFeederMatchUrl(otherUrl), '', 'outros sites não alimentam mais o placar');
   assert.equal(normalizeFeederMatchUrl(ssUrl), 'https://www.sofascore.com/pt/football/match/urawa-red-diamonds-jef-united-chiba/UmbsVmb#id:16348620');
   assert.equal(normalizeFeederMatchUrl('link-invalido'), '');
 });

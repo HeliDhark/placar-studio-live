@@ -87,10 +87,10 @@
     "autoExit": true
   },
   "lineups": {
-    "sourceMode": "flashscore",
+    "sourceMode": "sofascore",
     "sync": true,
     "lastUpdate": 0,
-    "lastStatus": "Aguardando escalações do Flashscore",
+    "lastStatus": "Aguardando escalações do SofaScore",
     "home": {
       "formation": "4-3-3",
       "coach": "",
@@ -128,27 +128,11 @@
       "bench": []
     }
   },
-  "flashscore": {
+  "sofascore": {
     "enabled": true,
     "url": "",
-    "lastUpdate": 0,
-    "lastPage": "",
-    "lastStatus": "Selecione o link da partida",
-    "urlRevision": 0,
-    "urlUpdatedAt": 0,
-    "urlUpdatedBy": "",
-    "feederMode": "auto",
-    "feederDeviceId": "",
-    "sync": {
-      "teams": true,
-      "abbreviations": true,
-      "crests": true,
-      "competition": false,
-      "score": true,
-      "redCards": true,
-      "clock": true,
-      "period": true
-    }
+    "lastStatus": "Selecione o link do jogo",
+    "feederMode": "auto"
   },
   "remote": {
     "enabled": false,

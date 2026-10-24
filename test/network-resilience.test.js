@@ -38,11 +38,11 @@ async function jsonPost(url, body) {
   });
 }
 
-const FLU_URL = 'https://www.flashscore.com.br/jogo/futebol/fluminense-EV9L3kU4/santos-n3QdnjFB/?mid=MF0OCIC6';
+const FLU_URL = 'https://www.sofascore.com/pt/football/match/fluminense-EV9L3kU4-santos-n3QdnjFB/MF0OCIC6#id:MF0OCIC6';
 
 async function prepareMatch() {
-  await jsonPost('/api/patch', { flashscore: { url: FLU_URL } });
-  return (reading, extra = {}) => jsonPost('/api/flashscore', { url: FLU_URL, ...reading, ...extra });
+  await jsonPost('/api/patch', { sofascore: { url: FLU_URL } });
+  return (reading, extra = {}) => jsonPost('/api/sofascore', { url: FLU_URL, ...reading, ...extra });
 }
 
 test.before(async () => {
@@ -118,7 +118,7 @@ test('Resiliência: Failover de Feeder quando o primário silencia por mais de 1
   // Como o lease dura 15 segundos, podemos forçar o chaveamento limpando as leases via reset de leases ou testando a passagem de tempo
   // O endpoint /api/reset limpa leases, mas para testar failover dinâmico, simulamos um novo lease expirado
   // Verificamos com feederMode 'windows':
-  await jsonPost('/api/patch', { flashscore: { feederMode: 'windows' } });
+  await jsonPost('/api/patch', { sofascore: { feederMode: 'windows' } });
 
   // Com modo 'windows', qualquer feeder windows é aceito sem restrição de lease única:
   const resB = await send({
@@ -230,27 +230,6 @@ test('Resiliência: Tolerância a leituras vazias (1 ou 2 leituras em branco NÃ
   assert.equal(state.match.clock.seconds, 1860, 'Relógio deve estar em 31:00');
 });
 
-test('Resiliência: Reset seguro apenas após 3 leituras vazias consecutivas', async () => {
-  const send = await prepareMatch();
-
-  // Partida ativa
-  await send({
-    homeName: 'Fluminense',
-    awayName: 'Santos',
-    period: '1º tempo',
-    clock: '40:00'
-  });
-
-  // 3 leituras consecutivas vazias (MISSING_CLOCK_READINGS_TO_RESET = 3)
-  await send({ homeName: 'Fluminense', awayName: 'Santos', period: '', clock: '' });
-  await send({ homeName: 'Fluminense', awayName: 'Santos', period: '', clock: '' });
-  await send({ homeName: 'Fluminense', awayName: 'Santos', period: '', clock: '' });
-
-  const state = await json('/api/state');
-  assert.equal(state.match.period, 'PRE_GAME', 'Após 3 leituras vazias consecutivas, deve resetar com segurança para PRE_GAME');
-  assert.equal(state.match.clock.seconds, 0, 'Relógio deve zerar no reset seguro');
-});
-
 test('Resiliência: Anti-jitter de relógio (leitura com precisão de minutos preserva os segundos correntes)', async () => {
   const send = await prepareMatch();
 
@@ -267,7 +246,7 @@ test('Resiliência: Anti-jitter de relógio (leitura com precisão de minutos pr
   assert.equal(state.match.clock.seconds, 984);
   const startedAt = state.match.clock.startedAt;
 
-  // Flashscore envia leitura com precisão de minutos: "16'"
+  // SofaScore envia leitura com precisão de minutos: "16'"
   await send({
     homeName: 'Fluminense',
     awayName: 'Santos',

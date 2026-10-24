@@ -119,7 +119,7 @@
     panel.classList.toggle('connected', remoteSnapshot.enabled);
     if (remoteSnapshot.enabled) {
       title.textContent = 'Acesso remoto ativo';
-      detail.textContent = 'Somente aparelhos autorizados podem enviar dados do Flashscore.';
+      detail.textContent = 'Somente aparelhos autorizados podem usar o painel remoto.';
     } else {
       title.textContent = 'Acesso remoto desativado';
       detail.textContent = 'Ative somente quando for conectar um aparelho.';

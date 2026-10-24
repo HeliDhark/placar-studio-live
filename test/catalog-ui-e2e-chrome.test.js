@@ -261,7 +261,7 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
     // Aguarda propagação do patch e renderização
     await new Promise(r => setTimeout(r, 1000));
 
-    // 7. Agora simula o usuário em "Novo time" digitando o link/ID do Flashscore para o mesmo time (Arsenal ID 4f1OWSFi)
+    // 7. Agora simula o usuário em "Novo time" digitando o link/ID do SofaScore para o mesmo time (Arsenal ID 4f1OWSFi)
     const updateCheck = await client.call('Runtime.evaluate', {
       expression: `
         (() => {
@@ -276,8 +276,8 @@ test('Bateria 4 - End-to-End no Google Chrome: Painel do Banco Esportivo e Atual
             nameInput.dispatchEvent(new Event('input', { bubbles: true }));
           }
 
-          // Preenche o ID Flashscore diretamente no campo
-          const fsInput = document.getElementById('catalogTeamIdFlashscore');
+          // Preenche o ID SofaScore diretamente no campo
+          const fsInput = document.getElementById('catalogTeamIdSofascore');
           if (fsInput) {
             fsInput.value = 'arsenal-4f1OWSFi';
             fsInput.dispatchEvent(new Event('input', { bubbles: true }));

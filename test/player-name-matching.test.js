@@ -18,7 +18,7 @@ test('namesCompatible: comparação de nomes e prevenção de falsos positivos',
   assert.equal(namesCompatible('Pedro', 'João Pedro'), false, '"Pedro" NÃO deve casar com "João Pedro" (goleiro)');
   assert.equal(namesCompatible('Pedro', 'Pedro Assis'), false, '"Pedro" NÃO deve casar com "Pedro Assis"');
 
-  // 3. Abreviações válidas com iniciais (formato comum do Flashscore)
+  // 3. Abreviações válidas com iniciais (formato comum do SofaScore)
   assert.equal(namesCompatible('G. Barbosa', 'Gabriel Barbosa'), true, '"G. Barbosa" casa com "Gabriel Barbosa"');
   assert.equal(namesCompatible('G. Bontempo', 'Gabriel Bontempo'), true, '"G. Bontempo" casa com "Gabriel Bontempo"');
   assert.equal(namesCompatible('G. Barbosa', 'Gabriel Bontempo'), false, '"G. Barbosa" NÃO deve casar com "Gabriel Bontempo"');

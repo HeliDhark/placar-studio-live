@@ -169,12 +169,12 @@ test('normalizePeriod mapeia todas as variações de término de jogo para FINIS
   assert.equal(normalizePeriod('Pré-jogo'), 'PRE_GAME');
 });
 
-test('applyFlashscore encerra jogo com status FIM, para o relógio no tempo real (95:00, mínimo 90:00) e zera acréscimos', () => {
-  const { applyFlashscore, newGame } = require('../server.js');
+test('applySofaScore encerra jogo com status FIM, para o relógio no tempo real (95:00, mínimo 90:00) e zera acréscimos', () => {
+  const { applySofaScore, newGame } = require('../server.js');
   const game = newGame('test_game_1', 'Teste');
-  game.flashscore = {
+  game.sofascore = {
     enabled: true,
-    url: 'https://www.flashscore.com.br/jogo/futebol/bayern-arsenal/eflJgE56/',
+    url: 'https://www.sofascore.com/pt/football/match/bayern-arsenal/eflJgE56#id:222',
     lastUpdate: 0,
     sync: { clock: true, period: true, additionalTime: true }
   };
@@ -191,8 +191,8 @@ test('applyFlashscore encerra jogo com status FIM, para o relógio no tempo real
   };
 
   const payload = {
-    provider: 'flashscore',
-    url: 'https://www.flashscore.com.br/jogo/futebol/bayern-arsenal/eflJgE56/resumo/',
+    provider: 'sofascore',
+    url: 'https://www.sofascore.com/pt/football/match/bayern-arsenal/eflJgE56#id:222',
     period: 'FIM',
     periodLabel: 'FIM',
     status: 'FIM',
@@ -200,7 +200,7 @@ test('applyFlashscore encerra jogo com status FIM, para o relógio no tempo real
     additionalTime: 0
   };
 
-  const result = applyFlashscore(payload, game);
+  const result = applySofaScore(payload, game);
   assert.equal(result.accepted, true);
   assert.equal(result.applied, true);
   assert.equal(game.match.period, 'FINISHED');
