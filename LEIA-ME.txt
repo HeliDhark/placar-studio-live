@@ -9,8 +9,8 @@ O QUE ESTÁ INCLUÍDO
 - Preparar jogo em quatro passos: Jogo, Times, Competição e Escalação, com a
   fonte de cada time escolhida separadamente (SofaScore, Banco ou Manual).
 - Editor de cenas com prévia fixa, módulos separados e ajustes avançados recolhíveis.
-- Placar padrão com os mesmos elementos visuais do projeto.
-- Placar simplificado opcional baseado na arte enviada.
+- Placar de TV (Modelo 3), o único modelo desde a 1.0.55 (o Padrão e o
+  Simplificado foram retirados para dar lugar a modelos novos).
 - Vários visuais independentes, cada um com seu próprio link para o OBS.
 - Animações de entrada, saída, mudança de gol e troca para pênaltis.
 - Nomes, abreviações, escudos, cores e placar dos times.
@@ -60,16 +60,9 @@ SofaScore em Preparar jogo > Jogo. Trocar o link limpa o jogo, inclusive a
 escalação que tinha vindo do SofaScore. O acréscimo digitado com a sincronização
 de acréscimos desligada não é mais apagado na troca de período.
 
-Animações do placar padrão: o placar entra em etapas (o centro abre do meio, os
-times deslizam para os lados, a competição desce e o relógio sobe) e sai no
-caminho inverso. A cada gol, uma faixa na cor do time
-é puxada pelo próprio escudo do time de uma ponta à outra do placar, mostra
-GOOOOL e recua devolvendo o escudo ao lugar (cerca de 3 segundos); o número
-novo entra em seguida. Gols
-seguidos entram em fila; correções para baixo, pênaltis e placar retirado não
-disparam a faixa. Em Cenas do OBS > Placar, “Testar gol” toca a animação no OBS
-sem mudar o placar. O controle Velocidade acelera ou desacelera tudo. O modelo
-simplificado mantém as animações anteriores.
+Gols seguidos entram em fila; correções para baixo, pênaltis e placar retirado
+não disparam a animação. Em Cenas do OBS > Placar, “Testar gol” toca a animação
+no OBS sem mudar o placar.
 
 Cena principal: em Cenas do OBS, “Tornar principal” escolhe a cena que aparece
 na prévia do Ao vivo e que recebe os comandos de escalação por padrão. Ao abrir
@@ -281,21 +274,16 @@ CONFIGURAÇÃO NO OBS STUDIO
 5. Não marque a opção para desligar a fonte quando ela não estiver visível,
    pois isso interrompe as animações e o cronômetro.
 
-O fundo do overlay é transparente. Cada cena tem modelo, jogo, posição e
-escala próprios. O zoom correto deve ser ajustado em Cenas do OBS,
-usando Escala, Posição X e Posição Y. Em Nitidez da fonte, use Normal,
-Suavizada ou Reforçada. Os modos atuam somente nas bordas das letras e não
-alteram as dimensões, cores, escudos ou alinhamento do placar. Evite ampliar
-uma captura de tela de baixa resolução.
+O fundo do overlay é transparente. Cada cena tem jogo, posição e escala
+próprios, ajustados em Cenas do OBS (Escala, Posição X e Posição Y; 0/0 e
+escala 1 = canto superior esquerdo, como na TV). Evite ampliar uma captura de
+tela de baixa resolução.
 
 Você pode manter Cena 1 e Cena 2 abertas ao mesmo tempo em duas fontes do
 OBS. Trocar a cena em edição no painel não altera os links que já estão no OBS.
-O nome padrão é neutro (“Cena 1”, “Cena 2”), mesmo quando o modelo é trocado.
+O nome padrão é neutro (“Cena 1”, “Cena 2”).
 Os links antigos (overlay.html?visual=visual_1) continuam funcionando.
 
-No placar padrão, expulsões são mostradas como +1, +2 etc. No simplificado,
-elas aparecem como até cinco pontos sob cada abreviação: casa preenche da
-esquerda para a direita; visitante preenche da direita para a esquerda.
 
 
 MODELO 3 (TV)
@@ -474,9 +462,6 @@ conserva “Após prorrogação”. Os acertos e erros de cada cobrança continu
 marcados no painel, pois o marcador numérico do site não informa com segurança a
 ordem das tentativas perdidas.
 
-O nome da competição é sempre exibido em caixa alta. No modelo padrão, a barra
-se amplia quando houver espaço; com agregado, as duas barras dividem a largura
-disponível e o texto da competição reduz de tamanho somente quando necessário.
 
 A marcação de cada cobrança de pênalti é manual no painel, porque a estrutura
 dessa informação varia entre partidas. O placar de pênaltis e suas animações
@@ -513,18 +498,14 @@ cena (por padrão, a cena principal) e use um dos modos:
   somente no campo e continuam completos na lista lateral.
 - Dois times lado a lado: abre os quadros completos de casa e visitante na mesma
   saída, já adaptados para caber juntos no OBS.
-- Lista de titulares: mostra os onze jogadores em lista, somente com animação
-  de entrada.
-- Lista de reservas: mostra apenas o banco, somente com animação de entrada.
 
 “Reproduzir novamente” reinicia a animação sem precisar ocultar o módulo ou
 recarregar a fonte do OBS. Em Cenas do OBS, também é possível:
 
 - ligar ou desligar o módulo de escalação;
 - escolher Casa, Visitante ou Ambos;
-- escolher a apresentação completa, quadro, titulares ou reservas;
+- escolher a apresentação completa ou o quadro;
 - escolher de qual jogo vêm os dados;
-- ajustar posição X, posição Y e escala;
 - mostrar ou ocultar reservas e treinador.
 
 O módulo é independente do placar principal. Assim, uma cena pode mostrar

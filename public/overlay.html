@@ -6,7 +6,6 @@
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live — Overlay</title>
   <link rel="stylesheet" href="css/overlay.css?v=1.0.54">
-  <link rel="stylesheet" href="css/overlay-slim.css?v=1.0.54">
   <link rel="stylesheet" href="css/overlay-model3.css?v=1.0.54">
 </head>
 <body>
@@ -30,75 +29,6 @@
     <div id="model3Root" class="model3-root" hidden></div>
     <div id="model3TableRoot" class="model3-table-root"></div>
     <div id="model3CupRoot" class="model3-table-root"></div>
-    <div id="scoreStage" class="score-stage is-hidden">
-      <section id="normalScore" class="normal-score">
-        <div class="top-strips">
-          <div id="competitionStrip" class="competition-strip"><span id="competitionText">CAMPEONATO</span></div>
-          <div id="aggregateStrip" class="aggregate-strip"><span>AGREGADO</span><b id="aggregateText">0 × 0</b></div>
-        </div>
-        <div class="score-board">
-          <div class="team-color-bar home"></div>
-          <div class="team-color-bar away"></div>
-          <div class="score-crest home"><span class="asset-fit"><img id="homeCrest" alt=""></span></div>
-          <div class="team-code home" id="homeAbbr">CAS</div>
-          <b class="score-value home" id="homeScore">0</b>
-          <div class="competition-emblem"><span class="asset-fit"><img id="competitionLogo" alt=""></span></div>
-          <b class="score-value away" id="awayScore">0</b>
-          <div class="team-code away" id="awayAbbr">FOR</div>
-          <div class="score-crest away"><span class="asset-fit"><img id="awayCrest" alt=""></span></div>
-          <div id="homeRedCards" class="red-card-counter home"></div>
-          <div id="awayRedCards" class="red-card-counter away"></div>
-          <div id="goalBanner" class="goal-banner" aria-hidden="true"><strong class="goal-word">GOOOOL</strong></div>
-        </div>
-        <div id="clockCapsule" class="clock-capsule">
-          <div class="clock-main"><strong id="periodLabel">PRÉ-JOGO</strong><span id="clockText">00:00</span></div>
-          <b id="additionalText" class="clock-added"></b>
-        </div>
-      </section>
-
-      <section id="penaltyScore" class="penalty-score">
-        <div class="penalty-title">PÊNALTIS</div>
-        <div class="penalty-board">
-          <div class="penalty-color-bar home"></div>
-          <div class="penalty-color-bar away"></div>
-          <div class="penalty-crest home"><span class="asset-fit"><img id="penaltyHomeCrest" alt=""></span></div>
-          <div class="penalty-crest away"><span class="asset-fit"><img id="penaltyAwayCrest" alt=""></span></div>
-          <span id="penaltyHomeDots" class="penalty-dots home"></span>
-          <span id="penaltyAwayDots" class="penalty-dots away"></span>
-          <b id="penaltyHomeAbbr" class="penalty-abbr home">CAS</b>
-          <b id="penaltyAwayAbbr" class="penalty-abbr away">FOR</b>
-        </div>
-        <div id="alternatesStrip" class="alternates-strip">ALTERNADAS</div>
-      </section>
-
-      <section id="simplifiedScore" class="simplified-score" aria-label="Placar simplificado">
-        <div id="simpleCompetitionStrip" class="simple-competition-strip"><span id="simpleCompetitionText">CAMPEONATO</span></div>
-        <div class="simple-live-row">
-          <div class="simple-board">
-            <div class="simple-team home">
-              <i class="simple-team-color" aria-hidden="true"></i>
-              <div class="simple-team-code"><b id="simpleHomeAbbr">CAS</b></div>
-            </div>
-            <div class="simple-score-values">
-              <b id="simpleHomeScore">0</b><span>X</span><b id="simpleAwayScore">0</b>
-            </div>
-            <div class="simple-team away">
-              <div class="simple-team-code"><b id="simpleAwayAbbr">FOR</b></div>
-              <i class="simple-team-color" aria-hidden="true"></i>
-            </div>
-            <div id="simpleHomeRedCards" class="simple-red-cards home" aria-label="0 cartões vermelhos da casa"><i></i><i></i><i></i><i></i><i></i></div>
-            <div id="simpleAwayRedCards" class="simple-red-cards away" aria-label="0 cartões vermelhos do visitante"><i></i><i></i><i></i><i></i><i></i></div>
-          </div>
-          <div id="simpleClockCapsule" class="simple-clock-capsule">
-            <div class="simple-clock-main"><strong id="simplePeriodLabel">PRÉ-JOGO</strong><span id="simpleClockText">00:00</span></div>
-            <b id="simpleAdditionalText" class="simple-clock-added"></b>
-          </div>
-        </div>
-      </section>
-    </div>
-    <section id="lineupStage" class="lineup-stage is-hidden" aria-label="Módulo de escalação">
-      <div id="lineupPanels" class="lineup-panels"></div>
-    </section>
   </div>
   <script src="js/common.js?v=1.0.54"></script>
   <script src="js/standings.js?v=1.0.54"></script>

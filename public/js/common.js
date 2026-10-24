@@ -137,23 +137,15 @@
   function visualItems(state) {
     const items = state && state.visuals && Array.isArray(state.visuals.items) ? state.visuals.items : [];
     if (items.length) return items;
-    const legacy = state && state.visual ? state.visual : {};
     return [{
       id: 'visual_1',
       name: 'Cena 1',
       modules: {
         scoreboard: {
           enabled: true,
-          template: 'standard',
-          x: Number(legacy.x) || 960,
-          y: Number.isFinite(Number(legacy.y)) ? Number(legacy.y) : 36,
-          scale: Number(legacy.scale) || .55,
-          width: Number(legacy.width) || 1460,
-          penaltyX: Number(legacy.penaltyX) || 960,
-          penaltyY: Number.isFinite(Number(legacy.penaltyY)) ? Number(legacy.penaltyY) : 262,
-          penaltyScale: Number(legacy.penaltyScale) || 1
+          template: 'tv', x: 0, y: 0, scale: 1
         },
-        lineup: { enabled: false, gameId: 'game_1', mode: 'home', presentation: 'board', playId: 0, x: 960, y: 58, scale: .9, showBench: true, showCoach: true },
+        lineup: { enabled: false, gameId: 'game_1', mode: 'home', presentation: 'board', playId: 0, showBench: true, showCoach: true },
         background: {
           enabled: false, gameId: 'game_1', followScoreboardGame: true,
           image: 'assets/background-default.png', imageFit: 'cover', brightness: 1,
@@ -172,22 +164,11 @@
     return items.find(item => item && item.id === requestedId) || items[0];
   }
 
-  function redCardSlots(side, count, total = 5) {
-    const size = Math.max(1, Math.floor(Number(total) || 5));
-    const active = Math.max(0, Math.min(size, Math.floor(Number(count) || 0)));
-    return Array.from({ length: size }, (_, index) => side === 'away' ? index >= size - active : index < active);
-  }
-
   // Lados cujo placar aumentou entre duas leituras do mesmo jogo: base da animação de gol.
   function goalEvents(previous, next) {
     if (!previous || !next || previous.gameId !== next.gameId) return [];
     if (['PENALTY_WAIT', 'PENALTIES'].includes(next.period)) return [];
     return ['home', 'away'].filter(side => Number(next[side]) > Number(previous[side]));
-  }
-
-  // Relógio: molde para medir a largura sem depender dos dígitos atuais (a fonte não tem dígitos de mesma largura).
-  function clockWidthTemplate(value, widestDigit) {
-    return String(value || '').replace(/\d/g, widestDigit);
   }
 
   // Nome no placar: decide quais lados mostram o nome em vez da sigla.
@@ -538,7 +519,7 @@
     lineupLines, lineupPitch, benchLayout, model3LineupSnapshot, shortPlayerName,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
-    gameItems, resolveGame, visualItems, resolveVisual, redCardSlots, goalEvents, nameRevealStep, clockWidthTemplate,
+    gameItems, resolveGame, visualItems, resolveVisual, goalEvents, nameRevealStep,
     model3PeriodLabel, model3TeamColors, model3Clock, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot, model3Aggregate
   };
 })();

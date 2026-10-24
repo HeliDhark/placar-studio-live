@@ -35,12 +35,6 @@ test('período EXTRA_INTERVAL possui rótulo INT PRORROGAÇÃO e relógio vazio 
   assert.equal(snap.added, 0);
 });
 
-test('overlay.js: EXTRA_INTERVAL tem rótulo INT PRORROGAÇÃO e é contextOnly', () => {
-  const overlayCode = fs.readFileSync(path.join(projectRoot, 'public/js/overlay.js'), 'utf8');
-  assert.match(overlayCode, /EXTRA_INTERVAL:\s*'INT PRORROGAÇÃO'/);
-  assert.match(overlayCode, /const\s+contextOnly\s*=\s*\[[\s\S]*?'EXTRA_INTERVAL'[\s\S]*?\]\.includes\(match\.period\);/);
-});
-
 test('overlay-model3.js: trata INT PRORROGAÇÃO como barra unificada e centralizada (isSingleBar)', () => {
   const model3Code = fs.readFileSync(path.join(projectRoot, 'public/js/overlay-model3.js'), 'utf8');
   assert.match(model3Code, /isSingleBar\s*=\s*p\s*=>\s*\[['"]INTERVALO['"],\s*['"]FINAL['"],\s*['"]INT PRORROGAÇÃO['"]\]/);

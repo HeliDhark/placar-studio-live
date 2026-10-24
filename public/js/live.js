@@ -70,14 +70,11 @@
       mode,
       presentation,
       playId: Date.now(),
-      x: Number.isFinite(Number(lineup.x)) ? Number(lineup.x) : 960,
-      y: Number.isFinite(Number(lineup.y)) ? Number(lineup.y) : 58,
-      scale: Number(lineup.scale) || .9,
       showBench: lineup.showBench !== false,
       showCoach: lineup.showCoach !== false,
       auto: $('#lineupAuto').checked
     }));
-    const labels = { sequence: 'Apresentação completa', board: 'Quadro tático', starters: 'Lista de titulares', bench: 'Lista de reservas' };
+    const labels = { sequence: 'Apresentação completa', board: 'Quadro tático' };
     control.toast(`${labels[presentation] || 'Escalação'} ${mode === 'both' ? 'dos dois times' : mode === 'home' ? 'da casa' : 'do visitante'} exibida em ${lineupTarget().name}.`);
   }
 
@@ -1199,10 +1196,6 @@
     $('#scorerShow').addEventListener('click', () => {
       const choice = scorerChoices.get($('#scorerPlayer').value);
       if (!choice) return control.toast('Escolha o jogador.', true);
-      const main = rules.mainVisual(state());
-      if (((main && main.modules && main.modules.scoreboard) || {}).template !== 'tv') {
-        return control.toast('A faixa do autor existe só no Modelo 3 (TV) por enquanto.', true);
-      }
       control.queuePatch({ visual: { scorerShow: { id: Date.now(), side: scorerSide, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name } } });
       control.toast(`Faixa do autor: ${[choice.number, choice.name].filter(Boolean).join(' ')}.`);
     });
@@ -1239,8 +1232,6 @@
     $('#playLineupSequence').addEventListener('click', () => showLineup('sequence'));
     $('#showLineupBoard').addEventListener('click', () => showLineup('board'));
     $('#showLineupBoth').addEventListener('click', () => showLineup('board', 'both'));
-    $('#showLineupStarters').addEventListener('click', () => showLineup('starters'));
-    $('#showLineupBench').addEventListener('click', () => showLineup('bench'));
     $('#replayLineup').addEventListener('click', () => updateLineup(lineup => { lineup.enabled = true; lineup.playId = Date.now(); }, 'Apresentação reiniciada.'));
     $('#hideLineup').addEventListener('click', () => updateLineup(lineup => { lineup.enabled = false; }));
     // Escalação do Modelo 3: Avançar passa para a próxima parte; Automático liga/desliga o andar sozinho.

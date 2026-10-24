@@ -105,12 +105,6 @@ test('periodStepPatch pausa e comita relógio ao avançar para FINISHED e HALF_T
   assert.equal(patchHalfTime.clock.seconds, 2700);
 });
 
-test('overlay.js: FINISHED tem rótulo FINAL e é contextOnly, exibindo somente FINAL sem relógio', () => {
-  const overlayCode = fs.readFileSync(path.join(projectRoot, 'public/js/overlay.js'), 'utf8');
-  assert.match(overlayCode, /FINISHED:\s*'FINAL'/);
-  assert.match(overlayCode, /const\s+contextOnly\s*=\s*\[['"]PRE_GAME['"],\s*['"]WARMUP['"],\s*['"]HALF_TIME['"],\s*['"]EXTRA_INTERVAL['"],\s*['"]PENALTY_WAIT['"],\s*['"]PENALTIES['"],\s*['"]FINISHED['"]\]\.includes\(match\.period\);/);
-});
-
 test('Modelo 3: HALF_TIME e FINISHED exibem somente rótulo centralizado na barra sem relógio numérico e sem emendas', () => {
   const { common } = loadEnvironment();
   assert.equal(common.model3PeriodLabel('HALF_TIME'), 'INTERVALO');

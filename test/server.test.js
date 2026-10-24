@@ -62,8 +62,6 @@ test('serve painel, overlay e estado inicial', async () => {
   assert.equal(overlay.status, 200);
   assert.equal(state.match.period, 'PRE_GAME');
   assert.equal(state.visual.scoreboardVisible, true);
-  assert.equal(state.visual.scale, 0.55);
-  assert.equal(state.visual.fontSharpness, 'smooth');
   assert.equal(state.version, 15);
   assert.equal(state.catalog.version, 2);
   assert.equal(state.catalog.places.length, 6, 'Banco novo com os continentes');
@@ -79,8 +77,8 @@ test('serve painel, overlay e estado inicial', async () => {
   assert.equal(state.games.items.length, 3);
   assert.equal(state.visuals.activeId, 'visual_1');
   assert.equal(state.visuals.items.length, 2);
-  assert.equal(state.visuals.items[0].modules.scoreboard.template, 'standard');
-  assert.equal(state.visuals.items[1].modules.scoreboard.template, 'simplified');
+  assert.equal(state.visuals.items[0].modules.scoreboard.template, 'tv');
+  assert.equal(state.visuals.items[1].modules.scoreboard.template, 'tv');
   assert.equal(state.visuals.items[0].name, 'Cena 1');
   assert.equal(state.visuals.items[1].name, 'Cena 2');
   assert.equal(state.visuals.items[0].modules.scoreboard.gameId, 'game_1');
@@ -106,17 +104,13 @@ test('serve painel, overlay e estado inicial', async () => {
   assert.equal(state.penalties.rounds.length, 1);
 });
 
-test('overlay contém placares, escalação, background e chat previstos', async () => {
+test('overlay contém o Modelo 3, background e chat (o placar Padrão/Simplificado saiu)', async () => {
   const html = await (await fetch(`${origin}/overlay.html`)).text();
-  assert.match(html, /id="normalScore"/);
-  assert.match(html, /id="penaltyScore"/);
-  assert.match(html, /id="simplifiedScore"/);
-  assert.match(html, /id="simpleHomeRedCards"/);
-  assert.match(html, /id="simpleAwayRedCards"/);
-  assert.match(html, /id="homeScore"/);
-  assert.match(html, /id="awayScore"/);
-  assert.match(html, /id="lineupStage"/);
-  assert.match(html, /id="lineupPanels"/);
+  assert.match(html, /id="model3Root"/);
+  assert.match(html, /id="model3TableRoot"/);
+  assert.match(html, /id="model3CupRoot"/);
+  assert.doesNotMatch(html, /id="(normalScore|penaltyScore|simplifiedScore|scoreStage|lineupStage)"/);
+  assert.doesNotMatch(html, /overlay-slim\.css/);
   assert.match(html, /id="backgroundStage"/);
   assert.match(html, /id="backgroundHomeBar"/);
   assert.match(html, /id="backgroundAwayBar"/);
@@ -135,32 +129,15 @@ test('painel oferece importação assistida do time antes de salvar', async () =
   assert.match(html, /id="remotePanelUrl"/);
 });
 
-test('overlay suaviza somente as fontes e mantém competição, prorrogação e relógio responsivos', async () => {
-  const [script, baseCss, slimCss, control] = await Promise.all([
+test('painel mantém os controles de relógio, pênaltis e escalação; overlay desenha o background', async () => {
+  const [script, baseCss, control] = await Promise.all([
     fetch(`${origin}/js/overlay.js`).then(response => response.text()),
     fetch(`${origin}/css/overlay.css`).then(response => response.text()),
-    fetch(`${origin}/css/overlay-slim.css`).then(response => response.text()),
     fetch(`${origin}/control.html`).then(response => response.text())
   ]);
-  assert.doesNotMatch(script, /renderSurface|style\.zoom/);
-  assert.match(script, /toLocaleUpperCase\('pt-BR'\)/);
-  assert.match(script, /EXTRA_FIRST: '1º T PRO'/);
-  assert.match(script, /EXTRA_SECOND: '2º T PRO'/);
-  assert.match(script, /displayClockSeconds/);
-  assert.match(script, /showPeriodLabel/);
-  assert.match(baseCss, /--competition-strip-width/);
-  assert.match(baseCss, /\.lineup-sequence-panel/);
-  assert.match(baseCss, /\.lineup-static-player/);
-  assert.match(baseCss, /\.lineup-card-shell/);
-  assert.match(baseCss, /\.lineup-identity-backdrop/);
-  assert.match(baseCss, /\.lineup-coach-card/);
-  assert.match(baseCss, /\.lineup-sequence-intro/);
-  assert.match(baseCss, /--lineup-label-width/);
-  assert.match(baseCss, /\.lineup-player\[data-row-size="5"\]/);
-  assert.match(slimCss, /text-transform:uppercase/);
-  assert.match(slimCss, /text-shadow:0 0 \.45px currentColor/);
-  assert.match(slimCss, /-webkit-text-stroke:\.15px currentColor/);
-  assert.doesNotMatch(slimCss, /\.render-surface/);
+  assert.equal((await fetch(`${origin}/css/overlay-slim.css`)).status, 404);
+  assert.doesNotMatch(script, /renderSurface|style\.zoom|function lineupSequencePanel|queueGoal/);
+  assert.doesNotMatch(baseCss, /\.score-stage|\.lineup-stage/);
   assert.match(control, /data-bind="match\.clock\.displayMode"/);
   assert.match(control, /Corrido — 90 minutos/);
   assert.match(control, /Por tempo — 45 minutos/);
@@ -168,7 +145,6 @@ test('overlay suaviza somente as fontes e mantém competição, prorrogação e 
   assert.match(control, /data-period-step="1"/);
   assert.match(control, /data-bind="penalties\.autoEnter"/);
   assert.match(control, /data-bind="penalties\.autoExit"/);
-  assert.match(control, /id="waitPenalties"/);
   assert.match(control, /data-page="prepare"/);
   assert.match(control, /id="lineupSourceMode"/);
   assert.match(control, /data-page="library"/);
@@ -178,24 +154,10 @@ test('overlay suaviza somente as fontes e mantém competição, prorrogação e 
   assert.match(control, /id="lineupStarterList"/);
   assert.match(control, /id="visualLineupMode"/);
   assert.match(control, /id="visualLineupPresentation"/);
-  assert.match(control, /id="playLineupSequence"/);
-  assert.match(control, /id="showLineupBoth"/);
-  assert.match(control, /id="showLineupStarters"/);
-  assert.match(control, /id="showLineupBench"/);
   assert.match(control, /id="visualLineupReplay"/);
   assert.match(control, /id="visualBackgroundEnabled"/);
   assert.match(control, /id="backgroundFollowScoreboardGame"/);
   assert.match(control, /id="backgroundChatUrl"/);
-  assert.match(control, /Superior — mandante/);
-  assert.match(control, /Inferior — visitante/);
-  assert.match(script, /function lineupSequencePanel/);
-  assert.match(script, /function lineupListPanel/);
-  assert.match(script, /function lineupBackdrop/);
-  assert.match(script, /function lineupBoardBody/);
-  assert.match(script, /rowSize: group\.length/);
-  assert.match(script, /80 \/ \(rowSize \+ \.5\)/);
-  assert.match(script, /function startLineupSequence/);
-  assert.match(script, /PENALTY_WAIT: 'PENALIDADES'/);
   assert.match(script, /function renderBackgroundModule/);
   assert.match(script, /renderBackgroundTrack\('#backgroundHomeTrack', home\.name/);
   assert.match(script, /renderBackgroundTrack\('#backgroundAwayTrack', away\.name/);
@@ -224,7 +186,7 @@ test('mantém visuais independentes e permite rotear placar e escalação por sa
   assert.equal(state.visuals.items[0].modules.lineup.presentation, 'sequence');
   assert.equal(state.visuals.items[0].modules.lineup.playId, 12345);
   assert.equal(state.visuals.items[1].name, 'Transmissão compacta');
-  assert.equal(state.visuals.items[1].modules.scoreboard.template, 'simplified');
+  assert.equal(state.visuals.items[1].modules.scoreboard.template, 'tv');
   const [first, second] = await Promise.all([
     fetch(`${origin}/overlay.html?visual=visual_1`),
     fetch(`${origin}/overlay.html?visual=visual_2`)
@@ -341,23 +303,7 @@ test('cria e remove jogos dinâmicos preservando IDs e rotas visuais', async () 
   assert.equal(state.visuals.items[0].modules.scoreboard.gameId, 'game_1');
 });
 
-test('preenche os cinco indicadores de cartão vermelho nas direções corretas', () => {
-  const context = {
-    window: {},
-    Headers: class { set() {} },
-    fetch() {},
-    FileReader: class {}
-  };
-  const script = fs.readFileSync(path.join(projectRoot, 'public', 'js', 'common.js'), 'utf8');
-  vm.runInNewContext(script, context);
-  const { redCardSlots } = context.window.Placar;
-  assert.deepEqual(Array.from(redCardSlots('home', 2)), [true, true, false, false, false]);
-  assert.deepEqual(Array.from(redCardSlots('away', 2)), [false, false, false, true, true]);
-  assert.deepEqual(Array.from(redCardSlots('home', 9)), [true, true, true, true, true]);
-  assert.deepEqual(Array.from(redCardSlots('away', 0)), [false, false, false, false, false]);
-});
-
-test('migra backup anterior para múltiplos visuais sem perder o posicionamento padrão', async () => {
+test('migra backup anterior para duas cenas no Modelo 3 (posição antiga do Padrão não vale para ele)', async () => {
   const oldState = await json('/api/state');
   oldState.version = 4;
   delete oldState.visuals;
@@ -382,10 +328,12 @@ test('migra backup anterior para múltiplos visuais sem perder o posicionamento 
   assert.equal(migrated.remote.enabled, false);
   assert.equal(migrated.games.items.length, 3);
   assert.equal(migrated.visuals.items.length, 2);
-  assert.equal(migrated.visuals.items[0].modules.scoreboard.x, 812);
-  assert.equal(migrated.visuals.items[0].modules.scoreboard.y, 64);
-  assert.equal(migrated.visuals.items[0].modules.scoreboard.scale, .72);
-  assert.equal(migrated.visuals.items[1].modules.scoreboard.template, 'simplified');
+  assert.equal(migrated.visuals.items[0].modules.scoreboard.template, 'tv');
+  assert.equal(migrated.visuals.items[0].modules.scoreboard.x, 0);
+  assert.equal(migrated.visuals.items[0].modules.scoreboard.y, 0);
+  assert.equal(migrated.visuals.items[0].modules.scoreboard.scale, 1);
+  assert.equal(migrated.visuals.items[0].modules.scoreboard.width, undefined);
+  assert.equal(migrated.visuals.items[1].modules.scoreboard.template, 'tv');
   assert.equal(migrated.match.clock.precision, 'seconds');
   assert.equal(migrated.match.clock.displayMode, 'continuous');
 });
@@ -1436,7 +1384,7 @@ test('tela Ao vivo tem todos os controles básicos da transmissão', async () =>
     'data-added-delta="-1"', 'data-added-delta="1"', 'data-added-set="1"', 'data-added-set="7"', 'id="addedClear"',
     'data-sync-badge="score"', 'data-sync-badge="redCards"', 'data-sync-badge="clock"', 'data-sync-badge="period"', 'data-sync-badge="additionalTime"',
     'id="livePreviewFrame"', 'id="lineupQuickSide"', 'id="lineupTargetScene"',
-    'id="playLineupSequence"', 'id="showLineupBoard"', 'id="showLineupBoth"', 'id="showLineupStarters"', 'id="showLineupBench"', 'id="replayLineup"', 'id="hideLineup"',
+    'id="playLineupSequence"', 'id="showLineupBoard"', 'id="showLineupBoth"', 'id="replayLineup"', 'id="hideLineup"',
     'id="livePenaltyPanel"', 'id="otherGamesStrip"'
   ];
   for (const fragment of required) assert.ok(live.includes(fragment), `falta ${fragment} no Ao vivo`);
@@ -1479,14 +1427,16 @@ test('Preparar jogo tem quatro passos com fonte por lado e busca no Banco', asyn
   assert.match(html, /js\/prepare\.js/);
 });
 
-test('Cenas do OBS tem lista com cena principal e aba de pênaltis com as cores', async () => {
+test('Cenas do OBS tem lista com cena principal; sem escolha de modelo nem ajustes do placar antigo', async () => {
   const html = await (await fetch(`${origin}/control.html`)).text();
   const scenes = pageSection(html, 'scenes');
-  for (const fragment of ['id="sceneList"', 'id="makeMainScene"', 'data-scene-panel="scoreboard"', 'data-scene-panel="lineup"', 'data-scene-panel="penalties"', 'data-scene-panel="background"',
-    'data-visual-field="penaltyX"', 'data-bind="penalties.homeBarColor"', 'data-bind="penalties.awayMiss"', 'id="copyVisualUrl"']) {
+  for (const fragment of ['id="sceneList"', 'id="makeMainScene"', 'data-scene-panel="scoreboard"', 'data-scene-panel="lineup"', 'data-scene-panel="background"',
+    'data-visual-field="x"', 'data-visual-field="scale"', 'id="visualTvOptions"', 'id="copyVisualUrl"']) {
     assert.ok(scenes.includes(fragment), `falta ${fragment} em Cenas do OBS`);
   }
-  assert.ok(!pageSection(html, 'settings').includes('penalties.homeBarColor'), 'cores dos pênaltis deveriam sair de Ajustes');
+  for (const fragment of ['data-scene-panel="penalties"', 'id="visualScoreboardTemplate"', 'data-visual-field="penaltyX"', 'data-visual-field="width"', 'penalties.homeBarColor', 'visual.fontSharpness', 'data-scoreboard-preset', 'data-lineup-visual-field']) {
+    assert.ok(!html.includes(fragment), `sobrou ${fragment}`);
+  }
   assert.match(html, /js\/scenes\.js/);
 });
 
@@ -1625,10 +1575,7 @@ test('modelo tv nas cenas: aceito e normalizado', async () => {
   assert.equal(tv.x, 0);
   assert.equal(tv.textFont, '');
   assert.equal(tv.numberFont, 'Numeros.otf');
-  assert.equal(state.visuals.items[1].modules.scoreboard.template, 'standard');
-  items[0].modules.scoreboard.template = 'standard';
-  items[1].modules.scoreboard.template = 'simplified';
-  await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
+  assert.equal(state.visuals.items[1].modules.scoreboard.template, 'tv');
 });
 
 test('fontes do usuário: lista só fontes e entrega sem sair da pasta', async () => {
@@ -1649,7 +1596,7 @@ test('fontes do usuário: lista só fontes e entrega sem sair da pasta', async (
 
 test('painel oferece o Modelo 3 (TV) com suas opções', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
-  assert.match(control, /<option value="tv">Modelo 3 \(TV\)<\/option>/);
+  assert.doesNotMatch(control, /id="visualScoreboardTemplate"/);
   for (const id of ['visualTvOptions', 'visualTvOpenOnEnter', 'visualTvTextFont', 'visualTvNumberFont']) assert.match(control, new RegExp(`id="${id}"`));
 });
 
@@ -1681,8 +1628,6 @@ test('modelo 3 tem fonte do cronômetro separada', async () => {
   items[0].modules.scoreboard.clockFont = '../x.ttf';
   state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
   assert.equal(state.visuals.items[0].modules.scoreboard.clockFont, '');
-  items[0].modules.scoreboard.template = 'standard';
-  await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visuals: { items } }) });
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   assert.match(control, /id="visualTvClockFont"/);
 });
@@ -1778,11 +1723,6 @@ test('VAR: servidor normaliza o pedido', async () => {
   assert.equal(check.visual.varShow.kind, 'monitor');
   assert.equal(check.visual.varShow.decision, 'identity');
   assert.equal(check.visual.varShow.cardType, 'secondYellow');
-});
-
-test('overlay: placar antigo (HTML) começa escondido — não pisca ao abrir a saída', async () => {
-  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
-  assert.match(overlay, /id="scoreStage" class="score-stage is-hidden"/);
 });
 
 test('painel tem a linha do VAR', async () => {

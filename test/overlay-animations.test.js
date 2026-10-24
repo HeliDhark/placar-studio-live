@@ -15,7 +15,7 @@ function loadCommon() {
   return window.Placar;
 }
 
-const { goalEvents, nameRevealStep, clockWidthTemplate } = loadCommon();
+const { goalEvents, nameRevealStep } = loadCommon();
 const snapshot = (home, away, extra = {}) => ({ gameId: 'game_1', home, away, period: 'SECOND_HALF', ...extra });
 
 test('gol dispara só para o lado cujo placar aumentou', () => {
@@ -34,23 +34,6 @@ test('abrir a fonte, trocar de jogo e pênaltis não disparam gol', () => {
   assert.deepEqual([...goalEvents(snapshot(0, 0), snapshot(1, 0, { gameId: 'game_2' }))], []);
   assert.deepEqual([...goalEvents(snapshot(1, 1), snapshot(2, 1, { period: 'PENALTIES' }))], []);
   assert.deepEqual([...goalEvents(snapshot(1, 1), snapshot(2, 1, { period: 'PENALTY_WAIT' }))], []);
-});
-
-test('overlay padrão tem faixa de gol e animações de entrada, saída e gol', () => {
-  const html = read('public/overlay.html');
-  const css = read('public/css/overlay.css');
-  assert.match(html, /id="goalBanner"/);
-  assert.doesNotMatch(html, /id="goalTeam"/, 'a faixa mostra só GOOOOL, sem o nome do time');
-  assert.match(html, />GOOOOL</);
-  assert.doesNotMatch(html, /id="goalCrest"/, 'o escudo que anda é o do próprio placar, sem cópia na faixa');
-  assert.match(css, /data-goal-side="home"] .score-crest.home/);
-  assert.match(css, /data-goal-side="away"] .score-crest.away/);
-  for (const name of ['board-open', 'team-slide-home', 'team-slide-away', 'strip-drop', 'clock-rise', 'goal-sweep-home', 'goal-sweep-away', 'goal-grow', 'goal-crest-home', 'goal-crest-away']) {
-    assert.match(css, new RegExp(`@keyframes ${name}\\b`), `falta @keyframes ${name}`);
-  }
-  assert.match(css, /\.score-stage\.is-entering/);
-  assert.match(css, /\.score-stage\.is-leaving/);
-  assert.match(css, /\.score-stage\.goal-active/);
 });
 
 test('painel tem botões para testar o gol sem mudar o placar', () => {
@@ -96,10 +79,3 @@ test('duração fica entre 2 e 30 segundos', () => {
 });
 
 // Relógio: a largura da cápsula é medida num molde com o dígito mais largo, não nos dígitos reais.
-test('molde do relógio troca cada dígito pelo mais largo e mantém o resto', () => {
-  assert.equal(clockWidthTemplate('26:49', '8'), '88:88');
-  assert.equal(clockWidthTemplate('11:07', '0'), '00:00');
-  assert.equal(clockWidthTemplate("45'", '8'), "88'");
-  assert.equal(clockWidthTemplate('105:00', '8'), '888:88');
-  assert.equal(clockWidthTemplate('', '8'), '');
-});

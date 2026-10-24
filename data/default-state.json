@@ -47,32 +47,27 @@
     }
   },
   "visual": {
-    "x": 960,
-    "y": 36,
-    "scale": 0.55,
-    "width": 1460,
-    "brightness": 1.15,
-    "contrast": 1.05,
-    "saturation": 1.05,
-    "animationSpeed": 1,
-    "penaltyX": 960,
-    "penaltyY": 262,
-    "penaltyScale": 1,
-    "scoreboardVisible": true,
-    "fontFamily": "Anton",
-    "fontSharpness": "smooth",
-    "competitionFontSize": 40,
-    "teamFontSize": 174,
-    "scoreFontSize": 174,
-    "clockFontSize": 86
+    "scoreboardVisible": true
   },
   "penalties": {
     "rounds": [
       {
         "id": "round_1",
         "name": "Rodada 1",
-        "home": [null, null, null, null, null],
-        "away": [null, null, null, null, null]
+        "home": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "away": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
       }
     ],
     "activeRoundId": "round_1",
@@ -95,17 +90,61 @@
       "formation": "4-3-3",
       "coach": "",
       "starters": [
-        {"number": "", "name": "", "position": "GK"},
-        {"number": "", "name": "", "position": "DF"},
-        {"number": "", "name": "", "position": "DF"},
-        {"number": "", "name": "", "position": "DF"},
-        {"number": "", "name": "", "position": "DF"},
-        {"number": "", "name": "", "position": "MF"},
-        {"number": "", "name": "", "position": "MF"},
-        {"number": "", "name": "", "position": "MF"},
-        {"number": "", "name": "", "position": "FW"},
-        {"number": "", "name": "", "position": "FW"},
-        {"number": "", "name": "", "position": "FW"}
+        {
+          "number": "",
+          "name": "",
+          "position": "GK"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "DF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "DF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "DF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "DF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "MF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "MF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "MF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "FW"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "FW"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "FW"
+        }
       ],
       "bench": []
     },
@@ -113,17 +152,61 @@
       "formation": "4-3-3",
       "coach": "",
       "starters": [
-        {"number": "", "name": "", "position": "GK"},
-        {"number": "", "name": "", "position": "DF"},
-        {"number": "", "name": "", "position": "DF"},
-        {"number": "", "name": "", "position": "DF"},
-        {"number": "", "name": "", "position": "DF"},
-        {"number": "", "name": "", "position": "MF"},
-        {"number": "", "name": "", "position": "MF"},
-        {"number": "", "name": "", "position": "MF"},
-        {"number": "", "name": "", "position": "FW"},
-        {"number": "", "name": "", "position": "FW"},
-        {"number": "", "name": "", "position": "FW"}
+        {
+          "number": "",
+          "name": "",
+          "position": "GK"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "DF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "DF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "DF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "DF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "MF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "MF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "MF"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "FW"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "FW"
+        },
+        {
+          "number": "",
+          "name": "",
+          "position": "FW"
+        }
       ],
       "bench": []
     }
@@ -157,15 +240,15 @@
         "modules": {
           "scoreboard": {
             "enabled": true,
-            "template": "standard",
+            "template": "tv",
             "gameId": "game_1",
-            "x": 960,
-            "y": 36,
-            "scale": 0.55,
-            "width": 1460,
-            "penaltyX": 960,
-            "penaltyY": 262,
-            "penaltyScale": 1
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "openOnEnter": false,
+            "textFont": "",
+            "numberFont": "",
+            "clockFont": ""
           },
           "lineup": {
             "enabled": false,
@@ -173,9 +256,6 @@
             "mode": "home",
             "presentation": "board",
             "playId": 0,
-            "x": 960,
-            "y": 58,
-            "scale": 0.9,
             "showBench": true,
             "showCoach": true
           },
@@ -218,15 +298,15 @@
         "modules": {
           "scoreboard": {
             "enabled": true,
-            "template": "simplified",
+            "template": "tv",
             "gameId": "game_1",
-            "x": 1072,
-            "y": 183,
+            "x": 0,
+            "y": 0,
             "scale": 1,
-            "width": 1040,
-            "penaltyX": 960,
-            "penaltyY": 262,
-            "penaltyScale": 1
+            "openOnEnter": false,
+            "textFont": "",
+            "numberFont": "",
+            "clockFont": ""
           },
           "lineup": {
             "enabled": false,
@@ -234,9 +314,6 @@
             "mode": "home",
             "presentation": "board",
             "playId": 0,
-            "x": 960,
-            "y": 58,
-            "scale": 0.9,
             "showBench": true,
             "showCoach": true
           },

@@ -682,29 +682,25 @@ function newGame(id, name, source = {}) {
   };
 }
 
-function defaultVisualModule(template = 'standard', source = {}) {
-  const appearance = {
-    brightness: 1.15, contrast: 1.05, saturation: 1.05, animationSpeed: 1,
-    fontFamily: 'Anton', fontSharpness: 'smooth', competitionFontSize: 40,
-    teamFontSize: 174, scoreFontSize: 174, clockFontSize: 86
-  };
-  if (template === 'tv') {
-    // Modelo 3 (TV): x/y deslocam o gráfico inteiro; a escala parte do canto do placar.
-    const value = deepMerge({ ...appearance, enabled: true, template, gameId: 'game_1', x: 0, y: 0, scale: 1, openOnEnter: false, textFont: '', numberFont: '', clockFont: '' }, clone(source || {}));
-    const finite = (number, fallback) => Number.isFinite(Number(number)) ? Number(number) : fallback;
-    value.x = finite(value.x, 0);
-    value.y = finite(value.y, 0);
-    value.scale = Math.min(4, Math.max(.1, finite(value.scale, 1)));
-    value.openOnEnter = value.openOnEnter === true;
-    value.textFont = safeFontName(value.textFont);
-    value.numberFont = safeFontName(value.numberFont);
-    value.clockFont = safeFontName(value.clockFont);
-    return value;
-  }
-  const defaults = template === 'simplified'
-    ? { ...appearance, enabled: true, template, gameId: 'game_1', x: 1072, y: 183, scale: 1, width: 1040, penaltyX: 960, penaltyY: 262, penaltyScale: 1 }
-    : { ...appearance, enabled: true, template, gameId: 'game_1', x: 960, y: 36, scale: .55, width: 1460, penaltyX: 960, penaltyY: 262, penaltyScale: 1 };
-  return deepMerge(defaults, clone(source || {}));
+// Placar da cena: Modelo 3 (TV). Cena antiga do Padrão/Simplificado (removidos na 1.0.55) entra com a posição e a
+// escala do Modelo 3, porque x/y/escala deles tinham outro sentido.
+const OLD_SCOREBOARD_KEYS = ['width', 'penaltyX', 'penaltyY', 'penaltyScale', 'brightness', 'contrast', 'saturation', 'animationSpeed', 'fontFamily', 'fontSharpness', 'competitionFontSize', 'teamFontSize', 'scoreFontSize', 'clockFontSize'];
+function defaultVisualModule(source = {}) {
+  const incoming = clone(source || {});
+  if (incoming.template !== 'tv') { delete incoming.x; delete incoming.y; delete incoming.scale; }
+  OLD_SCOREBOARD_KEYS.forEach(key => { delete incoming[key]; });
+  // x/y deslocam o gráfico inteiro; a escala parte do canto do placar.
+  const value = deepMerge({ enabled: true, template: 'tv', gameId: 'game_1', x: 0, y: 0, scale: 1, openOnEnter: false, textFont: '', numberFont: '', clockFont: '' }, incoming);
+  const finite = (number, fallback) => Number.isFinite(Number(number)) ? Number(number) : fallback;
+  value.template = 'tv';
+  value.x = finite(value.x, 0);
+  value.y = finite(value.y, 0);
+  value.scale = Math.min(4, Math.max(.1, finite(value.scale, 1)));
+  value.openOnEnter = value.openOnEnter === true;
+  value.textFont = safeFontName(value.textFont);
+  value.numberFont = safeFontName(value.numberFont);
+  value.clockFont = safeFontName(value.clockFont);
+  return value;
 }
 
 // Só nomes-base de arquivos de fonte; qualquer caminho vira ''.
@@ -715,7 +711,7 @@ function safeFontName(value) {
 
 function defaultLineupModule(source = {}) {
   return deepMerge({
-    enabled: false, gameId: 'game_1', mode: 'home', x: 960, y: 58, scale: .9,
+    enabled: false, gameId: 'game_1', mode: 'home',
     presentation: 'board', playId: 0, showBench: true, showCoach: true, auto: true, advanceId: 0
   }, clone(source || {}));
 }
@@ -894,10 +890,6 @@ function migrateState(value) {
     changed = true;
   }
   if (!safeObject(value.visual)) value.visual = {};
-  if (!['normal', 'smooth', 'strong'].includes(value.visual.fontSharpness)) {
-    value.visual.fontSharpness = 'smooth';
-    changed = true;
-  }
   if (Number(value.version) < 3) {
     value.version = 3;
     changed = true;
@@ -953,14 +945,14 @@ function migrateState(value) {
     value.visuals = {
       activeId: 'visual_1',
       items: [
-        { id: 'visual_1', name: 'Cena 1', modules: { scoreboard: defaultVisualModule('standard', legacyVisual), background: defaultBackgroundModule() } },
-        { id: 'visual_2', name: 'Cena 2', modules: { scoreboard: defaultVisualModule('simplified'), background: defaultBackgroundModule() } }
+        { id: 'visual_1', name: 'Cena 1', modules: { scoreboard: defaultVisualModule(legacyVisual), background: defaultBackgroundModule() } },
+        { id: 'visual_2', name: 'Cena 2', modules: { scoreboard: defaultVisualModule({ template: 'tv' }), background: defaultBackgroundModule() } }
       ]
     };
     changed = true;
   }
   if (!Array.isArray(value.visuals.items) || !value.visuals.items.length) {
-    value.visuals.items = [{ id: 'visual_1', name: 'Cena 1', modules: { scoreboard: defaultVisualModule('standard', value.visual || {}), background: defaultBackgroundModule() } }];
+    value.visuals.items = [{ id: 'visual_1', name: 'Cena 1', modules: { scoreboard: defaultVisualModule(value.visual || {}), background: defaultBackgroundModule() } }];
     changed = true;
   }
   value.visuals.items = value.visuals.items.filter(safeObject).map((visual, index) => {
@@ -972,15 +964,14 @@ function migrateState(value) {
     name = name.replace(/^Visual (\d+)$/, 'Cena $1');
     const modules = safeObject(visual.modules) ? visual.modules : {};
     const scoreboard = safeObject(modules.scoreboard) ? modules.scoreboard : {};
-    const template = ['simplified', 'tv'].includes(scoreboard.template) ? scoreboard.template : 'standard';
-    const normalizedScoreboard = defaultVisualModule(template, scoreboard);
-    normalizedScoreboard.template = template;
+    const normalizedScoreboard = defaultVisualModule(scoreboard);
     if (!normalizedGames.some(game => game.id === normalizedScoreboard.gameId)) normalizedScoreboard.gameId = normalizedGames[0].id;
     const normalizedLineup = defaultLineupModule(safeObject(modules.lineup) ? modules.lineup : {});
     normalizedLineup.enabled = normalizedLineup.enabled === true;
     normalizedLineup.mode = ['home', 'away', 'both'].includes(normalizedLineup.mode) ? normalizedLineup.mode : 'home';
-    normalizedLineup.presentation = ['sequence', 'board', 'starters', 'bench'].includes(normalizedLineup.presentation)
-      ? normalizedLineup.presentation : 'board';
+    // Modelo 3: sequência completa ou quadro tático (as listas do placar antigo viram o equivalente).
+    normalizedLineup.presentation = ({ sequence: 'sequence', starters: 'sequence' })[normalizedLineup.presentation] || 'board';
+    ['x', 'y', 'scale'].forEach(key => { delete normalizedLineup[key]; });
     normalizedLineup.playId = Math.max(0, Math.floor(Number(normalizedLineup.playId) || 0));
     normalizedLineup.showBench = normalizedLineup.showBench !== false;
     normalizedLineup.showCoach = normalizedLineup.showCoach !== false;

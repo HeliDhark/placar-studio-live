@@ -72,10 +72,7 @@ test('model3-render.js e overlay-model3.js evitam recorte parcial ("INT" -> "ERV
   assert.match(model3Code, /isSingleBar\(data\.period\)[\s\S]*?#ff979b9d/);
 });
 
-test('overlay.js e overlay-model3.js tratam INTERVALO como barra unificada e centralizada', () => {
-  const overlayCode = fs.readFileSync(path.join(projectRoot, 'public/js/overlay.js'), 'utf8');
-  assert.match(overlayCode, /const\s+contextOnly\s*=\s*\[['"]PRE_GAME['"],\s*['"]WARMUP['"],\s*['"]HALF_TIME['"],\s*['"]EXTRA_INTERVAL['"],\s*['"]PENALTY_WAIT['"],\s*['"]PENALTIES['"].*\]\.includes\(match\.period\);/);
-
+test('overlay-model3.js trata INTERVALO como barra unificada e centralizada', () => {
   const model3Code = fs.readFileSync(path.join(projectRoot, 'public/js/overlay-model3.js'), 'utf8');
   assert.match(model3Code, /isSingleBar\(data\.period\)[\s\S]*?\/\s*retângulo 3\$\/i\.test/);
   assert.match(model3Code, /isSingleBar\(data\.period\)[\s\S]*?return\s*\[localLeft,\s*localRight\]/);
@@ -175,7 +172,6 @@ test('Chrome Headless: renderização do intervalo no Modelo 3 exibe INTERVALO c
     assert.equal(exceptions.length, 0, `Nenhuma exceção lançada no overlay: ${exceptions.join('; ')}`);
     assert.equal(evalResult.result?.value?.snapshotPeriod, 'INTERVALO');
     assert.equal(evalResult.result?.value?.snapshotClock, '');
-    assert.equal(evalResult.result?.value?.domPeriod, 'INTERVALO');
 
     ws.close();
   } finally {

@@ -134,7 +134,7 @@
     if (lastMarks !== null && marks !== lastMarks) {
       const before = JSON.parse(lastMarks || '[0,[],[]]');
       const now = performance.now();
-      ['home', 'away'].forEach((side, k) => snapshot.penalties[side].forEach((value, index) => {
+      ['home', 'away'].forEach((side, k) => ((snapshot.penalties && snapshot.penalties[side]) || []).forEach((value, index) => {
         if (value && value !== (before[k + 1] || [])[index]) markSince[`${side}${index}`] = now;
       }));
       if (!growFrame && active) {
