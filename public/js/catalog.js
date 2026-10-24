@@ -866,6 +866,35 @@
         button.disabled = false;
       }
     });
+    // Importar chave: fases e confrontos do SofaScore no mata-mata; os times que faltam nascem sem elenco.
+    $('#catalogKnockoutImport').addEventListener('click', async () => {
+      const button = $('#catalogKnockoutImport');
+      const status = $('#catalogKnockoutImportStatus');
+      const id = window.PlacarSofaScoreImport.tournamentIdFromLink($('#catalogCompetitionIdSofascore').value);
+      if (!selected.competitions) return control.toast('Salve a competição antes de importar a chave.', true);
+      if (!id) return control.toast('Preencha o ID no SofaScore da competição (em "IDs nas plataformas") ou cole o link dela ali.', true);
+      button.disabled = true;
+      status.textContent = 'Pedindo ao alimentador do Windows…';
+      try {
+        const cup = await runImport('cuptree', id, job => {
+          status.textContent = job.total ? `Lendo os jogos da chave… ${job.done} de ${job.total}` : job.message || 'Buscando no SofaScore…';
+        });
+        const { catalog: next, created } = window.PlacarCatalogApply.addCupTeams(catalog(), selected.competitions, cup);
+        const competition = next.competitions.find(item => item.id === selected.competitions);
+        competition.knockout = window.PlacarCupFeed.mergeCupTree(next, competition, cup).knockout;
+        competition.externalIds = { ...(competition.externalIds || {}), sofascore: id };
+        const ties = cup.phases.reduce((sum, phase) => sum + phase.ties.filter(tie => tie.home && tie.away).length, 0);
+        const names = { r64: '32 avos', r32: '16 avos', r16: 'oitavas', qf: 'quartas', sf: 'semifinal', final: 'final' };
+        status.textContent = `Chave importada: ${cup.phases.map(phase => names[phase.key]).join(', ')} · ${ties} confronto(s) · ${created} time(s) novo(s).`;
+        if (knockoutEditor) knockoutEditor.load(competition);
+        persist(next, `${competition.name}: chave importada do SofaScore.`);
+      } catch (error) {
+        status.textContent = error.message;
+        control.toast(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
     $('#catalogCompetitionNewTeam').addEventListener('click', () => {
       if (!selected.competitions) return control.toast('Salve a competição antes de criar um time nela.', true);
       editing.addToCompetition = selected.competitions;

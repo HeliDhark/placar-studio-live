@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.52">
-  <link rel="stylesheet" href="css/live.css?v=1.0.52">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.52">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.52">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.52">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.53">
+  <link rel="stylesheet" href="css/live.css?v=1.0.53">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.53">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.53">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.53">
 </head>
 <body>
   <div class="app-shell">
@@ -199,6 +199,7 @@
               <label>Tela<select id="cupKind"><option value="bracket">Chave</option><option value="phase">Confrontos da fase</option><option value="tie">Confronto do jogo</option></select></label>
               <label id="cupPhaseField">Fase<select id="cupPhase"></select></label>
             </div>
+            <div class="table-feed"><label class="switch"><input id="cupSofaScoreToggle" type="checkbox"><span></span>Chave pelo SofaScore</label><span id="cupSofaScoreInfo" class="hint"></span></div>
             <div class="cup-broadcast"><span id="cupBroadcastInfo" class="hint"></span><button id="cupRecordButton" class="button ghost">Gravar resultado</button></div>
             <div id="cupTiesField" class="cup-ties"><b>Confrontos (nenhum marcado = todos)</b><div id="cupTies" class="cup-tie-list"></div></div>
             <div class="stat-footer"><button id="cupShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="cupSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="cupFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="cupHideButton" class="button ghost">Retirar</button></div>
@@ -415,6 +416,7 @@
               <div id="catalogStandings" class="standings-table"></div>
             </details>
             <div id="catalogKnockout"><details class="catalog-standings" open><summary>Mata-mata</summary>
+              <div class="knockout-import"><button type="button" class="button small primary" id="catalogKnockoutImport">Importar chave do SofaScore</button><span id="catalogKnockoutImportStatus" class="hint">Usa o ID no SofaScore da competição. Traz as fases, os confrontos, os placares e cria os times que faltam (sem elenco).</span></div>
               <label class="switch"><input id="catalogKnockoutEnabled" type="checkbox"><span></span>Esta competição tem mata-mata</label>
               <div id="catalogKnockoutBody">
                 <div class="standings-line"><label>Fase de início<select id="catalogKnockoutStart"><option value="r64">32 avos de final</option><option value="r32">16 avos de final</option><option value="r16">Oitavas de final</option><option value="qf">Quartas de final</option></select></label><label class="switch"><input id="catalogKnockoutThird" type="checkbox"><span></span>Disputa de 3º lugar</label></div>
@@ -607,21 +609,22 @@
     </main>
   </div>
   <div id="toast" class="toast"></div>
-  <script src="js/common.js?v=1.0.52"></script>
-  <script src="js/standings.js?v=1.0.52"></script>
-  <script src="js/round-feed.js?v=1.0.52"></script>
-  <script src="js/control-rules.js?v=1.0.52"></script>
-  <script src="js/catalog-apply.js?v=1.0.52"></script>
-  <script src="js/catalog-standings.js?v=1.0.52"></script>
-  <script src="js/knockout.js?v=1.0.52"></script>
-  <script src="js/catalog-knockout.js?v=1.0.52"></script>
-  <script src="js/sofascore-import.js?v=1.0.52"></script>
-  <script src="js/catalog-tree.js?v=1.0.52"></script>
-  <script src="js/catalog.js?v=1.0.52"></script>
-  <script src="js/control-core.js?v=1.0.52"></script>
-  <script src="js/live.js?v=1.0.52"></script>
-  <script src="js/prepare.js?v=1.0.52"></script>
-  <script src="js/scenes.js?v=1.0.52"></script>
-  <script src="js/settings.js?v=1.0.52"></script>
+  <script src="js/common.js?v=1.0.53"></script>
+  <script src="js/standings.js?v=1.0.53"></script>
+  <script src="js/round-feed.js?v=1.0.53"></script>
+  <script src="js/control-rules.js?v=1.0.53"></script>
+  <script src="js/cup-feed.js?v=1.0.53"></script>
+  <script src="js/catalog-apply.js?v=1.0.53"></script>
+  <script src="js/catalog-standings.js?v=1.0.53"></script>
+  <script src="js/knockout.js?v=1.0.53"></script>
+  <script src="js/catalog-knockout.js?v=1.0.53"></script>
+  <script src="js/sofascore-import.js?v=1.0.53"></script>
+  <script src="js/catalog-tree.js?v=1.0.53"></script>
+  <script src="js/catalog.js?v=1.0.53"></script>
+  <script src="js/control-core.js?v=1.0.53"></script>
+  <script src="js/live.js?v=1.0.53"></script>
+  <script src="js/prepare.js?v=1.0.53"></script>
+  <script src="js/scenes.js?v=1.0.53"></script>
+  <script src="js/settings.js?v=1.0.53"></script>
 </body>
 </html>

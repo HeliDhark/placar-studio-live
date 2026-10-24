@@ -411,6 +411,24 @@
     const id = $('#cupCompetition').value || game().match.catalogCompetitionId || '';
     return competitions.find(item => item.id === id) || null;
   };
+  // Chave pelo SofaScore: a copa escolhida (ou a do jogo, mesmo antes de ter mata-mata); ligada, o alimentador troca
+  // a chave do Banco pela do SofaScore a cada 2 min enquanto lê um jogo dessa copa. O placar ao vivo da transmissão manda.
+  const cupFeedCompetition = () => cupCompetition() || ((state().catalog || {}).competitions || []).find(item => item.id === game().match.catalogCompetitionId) || null;
+  function renderCupFeed() {
+    const competition = cupFeedCompetition();
+    const sofascoreId = competition && competition.externalIds ? String(competition.externalIds.sofascore || '') : '';
+    const cup = competition ? ((((state().visual || {}).liveRounds || {})[competition.id] || {}).cup || null) : null;
+    const toggle = $('#cupSofaScoreToggle');
+    if (document.activeElement !== toggle) toggle.checked = Boolean(cup && cup.enabled);
+    toggle.disabled = !competition || !sofascoreId;
+    const age = cup && cup.updatedAt ? Math.max(0, Math.round((Date.now() - cup.updatedAt) / 1000)) : 0;
+    const missing = cup && cup.enabled ? (cup.unknownTeams || []).length : 0;
+    $('#cupSofaScoreInfo').textContent = !competition ? 'Escolha a copa ou ligue o jogo a uma competição do Banco.'
+      : !sofascoreId ? `${competition.name} precisa do ID no SofaScore (Banco → competição → IDs nas plataformas).`
+        : !(cup && cup.enabled) ? 'Desligada: a chave do Banco fica como está.'
+          : !cup.updatedAt ? 'Ligada: a chave chega na próxima leitura (até 2 min), enquanto o alimentador lê um jogo desta copa.'
+            : `Atualizada há ${age < 60 ? `${age} s` : `${Math.round(age / 60)} min`}${missing ? ` · ${missing} time(s) fora do Banco: use "Importar chave do SofaScore" no Banco` : ''}`;
+  }
   // Jogo da transmissão na copa: aviso, Gravar resultado e agregado com a ida (uma vez por confronto).
   const aggregateApplied = new Set();
   const gameCup = () => ((state().catalog || {}).competitions || []).find(item => item.id === game().match.catalogCompetitionId && item.knockout && item.knockout.enabled) || null;
@@ -456,6 +474,7 @@
     const K = window.PlacarKnockout;
     if (!K) return;
     renderCupBroadcast();
+    renderCupFeed();
     const catalogData = state().catalog || {};
     const competitions = (catalogData.competitions || []).filter(item => item.knockout && item.knockout.enabled);
     const select = $('#cupCompetition');
@@ -1011,6 +1030,14 @@
     $('#tableAutoSeconds').addEventListener('change', saveAuto);
     $('#tableHide').addEventListener('click', () => control.queuePatch({ visual: { tableShow: { id: Date.now(), action: 'hide', competitionId: '', groupId: '', kind: tableKind, mode: 'page', page: 1, top: 4, teamIds: [], seconds: 8, fixed: false } } }));
     // Copa.
+    $('#cupSofaScoreToggle').addEventListener('change', () => {
+      const toggle = $('#cupSofaScoreToggle');
+      const competition = cupFeedCompetition();
+      if (!competition) { toggle.checked = false; return; }
+      if (toggle.checked && !window.confirm(`Ligar a chave pelo SofaScore? O mata-mata de ${competition.name} no Banco passa a ser trocado pelo do SofaScore a cada 2 minutos (o que foi digitado à mão é substituído).`)) { toggle.checked = false; return; }
+      control.queuePatch({ visual: { liveRounds: { [competition.id]: { cup: { enabled: toggle.checked } } } } });
+      renderCupFeed();
+    });
     ['#cupCompetition', '#cupKind', '#cupPhase'].forEach(selector => $(selector).addEventListener('change', () => { cupToken = ''; renderCupCard(); }));
     $('#cupShowButton').addEventListener('click', showCup);
     $('#cupHideButton').addEventListener('click', () => {

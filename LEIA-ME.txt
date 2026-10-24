@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.52
+PLACAR STUDIO LIVE 1.0.53
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -108,6 +108,21 @@ continente da competição), com elenco, e a classificação oficial numa tabela
 única. Nada é duplicado: o time é reconhecido pelo ID do SofaScore ou pelo nome
 no mesmo país. Importar de novo na temporada seguinte tira da competição quem
 saiu (o time continua no país) e mantém os times incluídos à mão.
+
+Copa pelo SofaScore (1.0.53, também pelo alimentador do Windows):
+- "Importar chave do SofaScore" (Banco → competição salva → Mata-mata, com o ID
+  no SofaScore preenchido): liga o mata-mata e traz as fases que o SofaScore tem
+  (32 avos, 16 avos, oitavas, quartas, semi e final; fases de antes ficam de
+  fora), ida e volta ou jogo único, os dois times de cada confronto, os placares
+  da ida e da volta, os pênaltis e quem passou. O mandante do confronto é quem
+  mandou a ida. Times que faltam são criados no país deles com nome, sigla,
+  cores, escudo e ID (sem elenco; o elenco vem depois em "Puxar informações").
+- "Chave pelo SofaScore" (Ao vivo → cartão Copa): começa desligada. Ligada, a
+  chave do Banco é trocada pela do SofaScore a cada 2 minutos enquanto o
+  alimentador lê um jogo dessa copa (o que foi digitado à mão é substituído;
+  perna sem placar no SofaScore mantém a do Banco). Só jogos encerrados entram:
+  o jogo da transmissão continua com o placar ao vivo na tela. Times fora do
+  Banco aparecem na linha da chave; use o botão do Banco para criá-los.
 
 Em "Editar" de um país dá para trocar o nome, a bandeira e o continente (útil
 para um país criado sem continente por uma importação feita em Outros).

@@ -9,6 +9,7 @@ const dgram = require('dgram');
 const { exec, spawn } = require('child_process');
 const { RemotePanelTunnel } = require('./remote-panel-tunnel');
 const RoundFeed = require('./public/js/round-feed');
+const CupFeed = require('./public/js/cup-feed');
 
 const root = __dirname;
 const publicRoot = path.join(root, 'public');
@@ -386,12 +387,14 @@ function normalizeLiveRounds(source) {
     .map(([id, round]) => {
       const feed = normalizeRoundFeed(round.feed);
       const official = normalizeOfficialFeed(round.official);
+      const cup = normalizeOfficialFeed(round.cup);
       return [cleanId(id), {
         games: normalizeRound(round).games.map(({ fromBroadcast, ...game }) => game),
         closedGameId: cleanId(round.closedGameId),
         closedEventIds: [...new Set((Array.isArray(round.closedEventIds) ? round.closedEventIds : []).map(item => cleanText(item, 20)).filter(Boolean))].slice(-60),
         ...(feed ? { feed } : {}),
-        ...(official ? { official } : {})
+        ...(official ? { official } : {}),
+        ...(cup ? { cup } : {})
       }];
     }));
 }
@@ -457,6 +460,30 @@ function applyStandingsFeed(game, payload, target = state) {
   }
   current.official = { ...current.official, enabled: true, updatedAt: Date.now(), unknownTeams: built.unknownTeams };
   return true;
+}
+
+// Chave da copa pelo SofaScore (chave ligada no cartão Copa): a chave lida pelo alimentador entra no mata-mata da
+// competição com esse ID; times fora do Banco ficam vazios e vão para a lista.
+function applyCupFeed(body, target = state) {
+  if (!safeObject(body) || !safeObject(body.cup) || !Array.isArray(body.cup.phases) || !target || !safeObject(target.catalog)) return false;
+  const tournamentId = cleanText(body.tournamentId, 20);
+  const competition = (Array.isArray(target.catalog.competitions) ? target.catalog.competitions : [])
+    .find(item => tournamentId && item.externalIds && String(item.externalIds.sofascore || '') === tournamentId);
+  const live = competition && safeObject(target.visual) && safeObject(target.visual.liveRounds) && target.visual.liveRounds[competition.id];
+  if (!live || !live.cup || live.cup.enabled !== true) return false;
+  const merged = CupFeed.mergeCupTree(target.catalog, competition, body.cup);
+  competition.knockout = normalizeKnockout(merged.knockout);
+  live.cup = { ...live.cup, enabled: true, updatedAt: Date.now(), unknownTeams: normalizeUnknownTeams(merged.unknownTeams) };
+  return true;
+}
+
+// Jogo de uma copa com a chave ligada: o alimentador lê a chave desse torneio (ID do SofaScore da competição).
+function cupTournamentForGame(game, target = state) {
+  const id = game && game.match && game.match.catalogCompetitionId;
+  const competition = id && target && safeObject(target.catalog) && (target.catalog.competitions || []).find(item => item.id === id);
+  const live = competition && safeObject(target.visual) && safeObject(target.visual.liveRounds) && target.visual.liveRounds[competition.id];
+  const tournamentId = competition && competition.externalIds ? String(competition.externalIds.sofascore || '') : '';
+  return live && live.cup && live.cup.enabled === true && /^\d+$/.test(tournamentId) ? tournamentId : '';
 }
 
 function normalizeCatalog(source) {
@@ -1373,6 +1400,7 @@ function assignmentsForGame(game, source, claim = true) {
       urlUpdatedBy: cleanText(config.urlUpdatedBy, 120),
       feederMode: config.feederMode || 'auto',
       feederDeviceId: cleanText(config.feederDeviceId, 120),
+      cupTournamentId: cupTournamentForGame(game),
       active
     });
   }
@@ -3128,7 +3156,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/catalog/import') {
       const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
-      const kind = ['team', 'competition'].includes(body.kind) ? body.kind : '';
+      const kind = ['team', 'competition', 'cuptree'].includes(body.kind) ? body.kind : '';
       const sofascoreId = /^\d{1,12}$/.test(String(body.id || '').trim()) ? String(body.id).trim() : '';
       if (!kind || !sofascoreId) return sendJson(res, 400, { ok: false, message: 'Cole o link (ou o ID) do time ou da competição no SofaScore.' });
       if (!(state.windowsFeeder && state.windowsFeeder.enabled)) {
@@ -3172,6 +3200,13 @@ const server = http.createServer(async (req, res) => {
         job.message = body.ok ? 'Importação pronta' : cleanText(body.message, 200) || 'A importação falhou.';
       }
       return sendJson(res, 200, { ok: Boolean(job) });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/windows-feeder/cup-feed') {
+      const body = JSON.parse(await readBody(req, 1024 * 1024) || '{}');
+      const applied = applyCupFeed(body);
+      if (applied) commit();
+      return sendJson(res, 200, { ok: true, applied });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/windows-feeder/restart') {
@@ -3434,7 +3469,7 @@ if (require.main === module) {
 
 module.exports = {
   normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge,
-  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, normalizeLiveRounds,
+  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, applyCupFeed, cupTournamentForGame, normalizeLiveRounds,
   namesCompatible, findBestPlayerMatch, applyAutomaticCards, applyAutomaticStats, restoreGameStats, applyTeamIdentities,
   applySofaScore, resetSofaScoreMatch, linkGameToCatalog, buildPenaltyRounds, applyPenaltyShootout
 };

@@ -105,3 +105,4 @@
 /* Escondido vale mesmo nos blocos com display próprio (botões, seções e editores da árvore). */
 .page[data-page="library"] [hidden] { display: none !important; }
 .sofascore-banco-status { margin: 8px 0 0; }
+.knockout-import{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 10px}

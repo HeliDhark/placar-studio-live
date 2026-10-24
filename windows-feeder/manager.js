@@ -254,6 +254,7 @@ async function synchronizeTabs(allAssignments) {
         continue;
       }
     }
+    tab.cupTournamentId = assignment.cupTournamentId || '';
     if (tab.client && (tab.urlRevision !== assignment.urlRevision || tab.url !== assignment.url)) {
       tab.url = assignment.url;
       tab.urlRevision = assignment.urlRevision;
@@ -380,6 +381,66 @@ async function importCompetitionBase(client, id) {
   return SofaScoreImport.normalizeCompetition(tournament, seasons, teams, standings);
 }
 
+// Chave da copa: só a API tem a árvore (a página só diz que existe). Temporada pela página (ou API); detalhe de cada
+// jogo das fases do mata-mata, com pausa; jogos encerrados ficam guardados e não são pedidos de novo, jogos marcados
+// para longe são pedidos só quando chegarem perto.
+const CUP_FEED_MS = 120000;
+const CUP_EVENT_PAUSE_MS = 250;
+const CUP_SOON_MS = 10 * 60 * 1000;
+const cupFeeds = new Map();
+
+async function cupSeason(client, id) {
+  const page = await pagePropsInTab(client, `/tournament/football/pais/torneio/${id}`);
+  if (page && Array.isArray(page.seasons) && page.seasons[0]) return String(page.seasons[0].id);
+  const seasons = await fetchInTab(client, `/api/v1/unique-tournament/${id}/seasons`);
+  return seasons && Array.isArray(seasons.seasons) && seasons.seasons[0] ? String(seasons.seasons[0].id) : '';
+}
+
+const slimEvent = event => ({
+  id: event.id, startTimestamp: event.startTimestamp, status: { type: (event.status || {}).type },
+  homeTeam: { id: (event.homeTeam || {}).id, country: (event.homeTeam || {}).country }, awayTeam: { id: (event.awayTeam || {}).id, country: (event.awayTeam || {}).country },
+  homeScore: { current: (event.homeScore || {}).current, penalties: (event.homeScore || {}).penalties },
+  awayScore: { current: (event.awayScore || {}).current, penalties: (event.awayScore || {}).penalties }
+});
+
+async function readCupTree(client, id, feed, onProgress) {
+  if (!feed.seasonId) feed.seasonId = await cupSeason(client, id);
+  if (!feed.seasonId) return null;
+  const trees = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${feed.seasonId}/cuptrees`);
+  if (!trees || !Array.isArray(trees.cupTrees)) return null;
+  const ids = SofaScoreImport.cupPhaseRounds(trees).flatMap(({ round }) => (round.blocks || []).flatMap(block => block.events || []));
+  const now = Date.now();
+  const wanted = ids.filter(eventId => {
+    const known = feed.events.get(eventId);
+    return !known || (known.status.type !== 'finished' && (Number(known.startTimestamp) || 0) * 1000 < now + CUP_SOON_MS);
+  });
+  for (const [index, eventId] of wanted.entries()) {
+    if (onProgress) await onProgress(index, wanted.length);
+    const data = await fetchInTab(client, `/api/v1/event/${eventId}`);
+    if (data && data.event) feed.events.set(eventId, slimEvent(data.event));
+    await wait(CUP_EVENT_PAUSE_MS);
+  }
+  const events = Object.fromEntries(ids.filter(eventId => feed.events.has(eventId)).map(eventId => [eventId, feed.events.get(eventId)]));
+  return SofaScoreImport.normalizeCupTree(trees, events);
+}
+
+// Chave ligada no cartão Copa: a cada 2 min, pela aba do jogo dessa copa, sem esperar (a leitura do placar segue).
+function checkCupFeeds(now = Date.now()) {
+  for (const tab of tabs.values()) {
+    const id = tab.cupTournamentId;
+    if (!id || !tab.client || !tab.client.isOpen()) continue;
+    const feed = cupFeeds.get(id) || { at: 0, busy: false, seasonId: '', events: new Map() };
+    cupFeeds.set(id, feed);
+    if (feed.busy || now - feed.at < CUP_FEED_MS) continue;
+    feed.busy = true;
+    feed.at = now;
+    readCupTree(tab.client, id, feed)
+      .then(cup => (cup && cup.phases.length ? jsonRequest(`${serverUrl}/api/windows-feeder/cup-feed`, { method: 'POST', body: JSON.stringify({ tournamentId: id, cup }) }) : null))
+      .catch(() => {})
+      .finally(() => { feed.busy = false; });
+  }
+}
+
 async function runImportJob(job) {
   const progress = (done, total, message = '') => jsonRequest(`${serverUrl}/api/windows-feeder/import-progress`, { method: 'POST', body: JSON.stringify({ id: job.id, done, total, message }) }).catch(() => {});
   const finish = body => jsonRequest(`${serverUrl}/api/windows-feeder/import-result`, { method: 'POST', body: JSON.stringify({ id: job.id, ...body }) }).catch(() => {});
@@ -397,6 +458,12 @@ async function runImportJob(job) {
       const team = await importTeam(client, job.sofascoreId);
       if (!team || !team.externalId) return finish({ ok: false, message: 'O SofaScore não devolveu esse time. Confira o link e tente de novo em alguns minutos.' });
       return finish({ ok: true, data: team });
+    }
+    if (job.kind === 'cuptree') {
+      const cup = await readCupTree(client, job.sofascoreId, { seasonId: '', events: new Map() }, (done, total) => progress(done, total, 'Lendo os jogos da chave'));
+      if (!cup) return finish({ ok: false, message: 'O SofaScore não devolveu a chave dessa competição. Confira o ID e tente de novo em alguns minutos.' });
+      if (!cup.phases.length) return finish({ ok: false, message: 'A chave do mata-mata dessa competição ainda não saiu no SofaScore.' });
+      return finish({ ok: true, data: cup });
     }
     const id = job.sofascoreId;
     const competition = await importCompetitionBase(client, id);
@@ -456,6 +523,7 @@ async function loop() {
     }
     await Promise.all([...tabs.values()].map(readTab));
     await checkImportJobs();
+    checkCupFeeds();
     if (Date.now() - lastReportAt >= REPORT_INTERVAL_MS) {
       lastReportAt = Date.now();
       await report();

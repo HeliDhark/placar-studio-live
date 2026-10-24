@@ -241,6 +241,6 @@ body[data-active-page="live"] .page-heading p{display:none}
 .live-cup-card .cup-tie-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 10px}
 .live-cup-card .cup-tie-list label{display:flex;align-items:center;gap:6px;font-size:13px}
 .live-cup-card .cup-broadcast{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
-.live-table-card .table-feed{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.live-table-card .table-feed,.live-cup-card .table-feed{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .live-table-card .round-feed{font-size:12px;opacity:.95}
 .live-table-card .round-feed.is-unknown{color:#f0b429}

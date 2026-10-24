@@ -169,3 +169,35 @@ test('botão: cria os times que faltam no país do jogo ou da competição, sem 
   assert.equal(result.catalog.competitions[0].participantIds.length, 32);
   assert.equal(catalog.teams.length, 1, 'não mexe no catálogo de entrada');
 });
+
+// ---- Servidor: chave "Chave pelo SofaScore" ----
+const { applyCupFeed, cupTournamentForGame, normalizeLiveRounds } = require('../server');
+const serverState = enabled => {
+  const catalog = catalogWith();
+  catalog.competitions[0].externalIds = { sofascore: '373' };
+  return { catalog, visual: { liveRounds: enabled === undefined ? {} : { copa: { games: [], cup: { enabled } } } } };
+};
+
+test('servidor: chave desligada não mexe; ligada troca o mata-mata e guarda hora e times que faltam', () => {
+  const off = serverState(false);
+  assert.equal(applyCupFeed({ tournamentId: '373', cup: cup() }, off), false);
+  assert.equal(off.catalog.competitions[0].knockout.enabled, false);
+  assert.equal(applyCupFeed({ tournamentId: '373', cup: cup() }, serverState()), false);
+  const on = serverState(true);
+  on.catalog.teams = on.catalog.teams.filter(team => team.id !== 't87166');
+  assert.equal(applyCupFeed({ tournamentId: '373', cup: cup() }, on), true);
+  const knockout = on.catalog.competitions[0].knockout;
+  assert.deepEqual([knockout.enabled, knockout.startPhase, knockout.ties.r32[6].winnerId, knockout.ties.sf[0].homeId], [true, 'r32', 't1967', 't1963']);
+  assert.ok(on.visual.liveRounds.copa.cup.updatedAt > 0);
+  assert.deepEqual(on.visual.liveRounds.copa.cup.unknownTeams.map(team => team.name), ['Jacuipense']);
+  assert.equal(applyCupFeed({ tournamentId: '999', cup: cup() }, serverState(true)), false);
+});
+
+test('servidor: a chave sobrevive à gravação e o jogo da copa ligada pede a chave ao alimentador', () => {
+  const rounds = normalizeLiveRounds({ copa: { games: [], cup: { enabled: true, updatedAt: 5, unknownTeams: [{ externalId: '1', name: 'X' }] } } });
+  assert.deepEqual(plain(rounds.copa.cup), { enabled: true, updatedAt: 5, unknownTeams: [{ externalId: '1', name: 'X', abbr: '', colors: null }] });
+  const game = { match: { catalogCompetitionId: 'copa' } };
+  assert.equal(cupTournamentForGame(game, serverState(true)), '373');
+  assert.equal(cupTournamentForGame(game, serverState(false)), '');
+  assert.equal(cupTournamentForGame({ match: { catalogCompetitionId: '' } }, serverState(true)), '');
+});
