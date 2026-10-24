@@ -311,15 +311,15 @@
       ? `Rodada ${feed.round || '?'} · atualizado há ${Math.max(0, Math.round((Date.now() - (feed.updatedAt || 0)) / 1000))} s`
       : 'Sem jogos do SofaScore: o jogo precisa ter link do SofaScore e estar ligado a esta competição.';
     $('#tableFeedRegister').hidden = !missingTeams(live).length;
-    // Tabela oficial pelo SofaScore: só tabela única; ligada, troca a tabela do Banco a cada leitura (2 min).
+    // Tabela oficial pelo SofaScore: ligada, troca a tabela do Banco a cada leitura (2 min); com grupos no SofaScore,
+    // cada grupo (casado pela letra, criado se faltar) recebe a sua.
     const official = live.official || null;
     const grouped = Boolean(competition && ((competition.format || {}).groups || []).length);
     if (document.activeElement !== $('#tableOfficialToggle')) $('#tableOfficialToggle').checked = Boolean(official && official.enabled);
-    $('#tableOfficialToggle').disabled = !competition || grouped;
+    $('#tableOfficialToggle').disabled = !competition;
     const age = official && official.updatedAt ? Math.max(0, Math.round((Date.now() - official.updatedAt) / 1000)) : 0;
-    $('#tableOfficialInfo').textContent = grouped ? 'Só para tabela única (sem grupos).'
-      : !(official && official.enabled) ? 'Desligada: a tabela do Banco fica como está.'
-        : !official.updatedAt ? 'Ligada: a tabela chega na próxima leitura do SofaScore (até 2 min).'
+    $('#tableOfficialInfo').textContent = !(official && official.enabled) ? 'Desligada: a tabela do Banco fica como está.'
+        : !official.updatedAt ? `Ligada: ${grouped ? 'as tabelas dos grupos chegam' : 'a tabela chega'} na próxima leitura do SofaScore (até 2 min).`
           : `Atualizada há ${age < 60 ? `${age} s` : `${Math.round(age / 60)} min`}`;
     const broadcastPair = broadcast ? [broadcast.homeId, broadcast.awayId].sort().join('|') : '';
     const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => (item.unknown || (item.groupId || 'main') === groupId) && [item.homeId, item.awayId].sort().join('|') !== broadcastPair) : [];

@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.53
+PLACAR STUDIO LIVE 1.0.54
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -108,6 +108,13 @@ continente da competição), com elenco, e a classificação oficial numa tabela
 única. Nada é duplicado: o time é reconhecido pelo ID do SofaScore ou pelo nome
 no mesmo país. Importar de novo na temporada seguinte tira da competição quem
 saiu (o time continua no país) e mantém os times incluídos à mão.
+
+Grupos pelo SofaScore (1.0.54): em competições com grupos no SofaScore
+(Libertadores, Sul-Americana), "Importar times" também monta os grupos no Banco
+(Grupo A, B, C…) com os times e a classificação de cada um, e a "Tabela oficial
+pelo SofaScore" (Ao vivo → Tabela) passa a valer para elas: ligada, troca a
+tabela de cada grupo pela do SofaScore a cada leitura. O grupo é reconhecido
+pela letra; o que não existir no Banco é criado.
 
 Copa pelo SofaScore (1.0.53, também pelo alimentador do Windows):
 - "Importar chave do SofaScore" (Banco → competição salva → Mata-mata, com o ID

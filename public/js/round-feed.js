@@ -94,7 +94,45 @@
     return result;
   }
 
-  const api = { matchFeedTeam, buildRoundFeed, buildOfficialTable, nameKey };
+  // Grupos oficiais (Libertadores): cada grupo do SofaScore ("Group A") casa com o grupo do Banco da mesma letra
+  // ("Grupo A"); o que falta é criado no fim, com id e nome pela letra.
+  const groupLetter = name => {
+    const text = String(name || '').trim();
+    const match = text.match(/(?:group|grupo)\s+([a-z0-9]+)$/i) || text.match(/\b([A-Z])$/);
+    return match ? match[1].toUpperCase() : '';
+  };
+  function officialGroups(format, feedGroups) {
+    const groups = ((format && format.groups) || []).map(group => ({ ...group }));
+    const used = new Set(groups.map(group => group.id));
+    const ids = (feedGroups || []).map((feedGroup, index) => {
+      const letter = groupLetter(feedGroup.name) || String(index + 1);
+      const found = groups.find(group => groupLetter(group.name) === letter);
+      if (found) return found.id;
+      const base = `grupo_${letter.toLowerCase()}`;
+      let id = base;
+      for (let next = 2; used.has(id); next += 1) id = `${base}_${next}`;
+      used.add(id);
+      groups.push({ id, name: `Grupo ${letter}` });
+      return id;
+    });
+    return { groups, ids };
+  }
+
+  function buildOfficialGroups(catalog, competition, feed) {
+    const feedGroups = (feed && feed.groups) || [];
+    const { groups, ids } = officialGroups((competition && competition.format) || {}, feedGroups);
+    const result = { groups, standings: {}, order: {}, unknownTeams: [], learnedIds: [] };
+    feedGroups.forEach((group, index) => {
+      const built = buildOfficialTable(catalog, { rows: group.rows || [] });
+      result.standings[ids[index]] = built.rows;
+      result.order[ids[index]] = built.order;
+      result.unknownTeams.push(...built.unknownTeams);
+      result.learnedIds.push(...built.learnedIds);
+    });
+    return result;
+  }
+
+  const api = { matchFeedTeam, buildRoundFeed, buildOfficialTable, officialGroups, buildOfficialGroups, nameKey };
   if (typeof window !== 'undefined') window.PlacarRoundFeed = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

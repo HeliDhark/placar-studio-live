@@ -50,15 +50,19 @@
     const season = (seasonsJson && Array.isArray(seasonsJson.seasons) ? seasonsJson.seasons : [])[0] || {};
     const teams = (teamsJson && Array.isArray(teamsJson.teams) ? teamsJson.teams : []).filter(team => team && team.id && team.name)
       .map(team => ({ externalId: String(team.id), name: clean(team.name), abbr: clean(team.nameCode || team.name).toUpperCase().slice(0, 8), national: team.national === true, country: country(team.country) }));
-    const table = standingsJson && Array.isArray(standingsJson.standings) && standingsJson.standings.length === 1 ? standingsJson.standings[0] : null;
-    const standings = (table && Array.isArray(table.rows) ? table.rows : []).filter(row => row && row.team && row.team.id).map(row => ({
+    const tables = standingsJson && Array.isArray(standingsJson.standings) ? standingsJson.standings : [];
+    const table = tables.length === 1 ? tables[0] : null;
+    const readRows = rows => (Array.isArray(rows) ? rows : []).filter(row => row && row.team && row.team.id).map(row => ({
       position: count(row.position), externalId: String(row.team.id), name: clean(row.team.name), abbr: clean(row.team.nameCode || row.team.name).toUpperCase().slice(0, 8),
       matches: count(row.matches), wins: count(row.wins), draws: count(row.draws), losses: count(row.losses), scoresFor: count(row.scoresFor), scoresAgainst: count(row.scoresAgainst)
     }));
+    const standings = table ? readRows(table.rows) : [];
+    // Várias tabelas = grupos (Libertadores: "Group A"…"Group H"), cada um com a sua classificação.
+    const groups = tables.length > 1 ? tables.map(item => ({ name: clean((item.tournament && item.tournament.groupName) || item.name), rows: readRows(item.rows) })) : null;
     return {
       externalId: tournament.id ? String(tournament.id) : '', name: clean(tournament.name),
       country: country(tournament.category), seasonId: season.id ? String(season.id) : '', seasonName: clean(season.name),
-      teams, standings
+      teams, standings, ...(groups ? { groups } : {})
     };
   }
 

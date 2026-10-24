@@ -590,12 +590,19 @@
     competition.participantIds = [...new Set([...ids, ...manual])];
     competition.externalIds = { ...(competition.externalIds || {}), sofascore: data.externalId || '' };
     const groups = (competition.format && competition.format.groups) || [];
-    if (!groups.length && (data.standings || []).length) {
-      const bySofascore = new Map(list(next, 'teams').map(team => [String((team.externalIds || {}).sofascore || ''), team.id]));
-      const rows = [...data.standings].sort((a, b) => a.position - b.position).filter(row => bySofascore.has(String(row.externalId)))
+    const bySofascore = new Map(list(next, 'teams').map(team => [String((team.externalIds || {}).sofascore || ''), team.id]));
+    const fill = (key, feedRows) => {
+      const rows = [...feedRows].sort((a, b) => a.position - b.position).filter(row => bySofascore.has(String(row.externalId)))
         .map(row => ({ teamId: bySofascore.get(String(row.externalId)), w: row.wins || 0, d: row.draws || 0, l: row.losses || 0, gf: row.scoresFor || 0, ga: row.scoresAgainst || 0 }));
-      competition.standings = { ...(competition.standings || {}), main: rows };
-      competition.manualOrder = { ...(competition.manualOrder || {}), main: rows.map(row => row.teamId) };
+      competition.standings = { ...(competition.standings || {}), [key]: rows };
+      competition.manualOrder = { ...(competition.manualOrder || {}), [key]: rows.map(row => row.teamId) };
+    };
+    if (!groups.length && (data.standings || []).length) fill('main', data.standings);
+    // Competição com grupos no SofaScore: grupos casados pela letra (os que faltam são criados), cada um com a tabela.
+    if ((data.groups || []).length > 1 && window.PlacarRoundFeed) {
+      const placed = window.PlacarRoundFeed.officialGroups(competition.format || {}, data.groups);
+      competition.format = { ...(competition.format || {}), groups: placed.groups };
+      data.groups.forEach((group, index) => fill(placed.ids[index], group.rows || []));
     }
     return { catalog: next, summary: { teams: ids.length, created, players } };
   }

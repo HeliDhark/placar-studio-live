@@ -660,7 +660,8 @@
     const tables = standingsJson && Array.isArray(standingsJson.standings) ? standingsJson.standings : [];
     if (!tournamentId || !seasonId || !tables.length || !Array.isArray(tables[0].rows)) return null;
     const count = value => Math.max(0, Math.floor(Number(value) || 0));
-    const rows = tables[0].rows.map(row => {
+    // Uma tabela por grupo (Libertadores: "Group A"…"Group H"); rows = a primeira (tabela única).
+    const readRows = list => (Array.isArray(list) ? list : []).map(row => {
       const team = (row && row.team) || {};
       if (!team.id || !team.name) return null;
       const colors = team.teamColors ? { primary: clean(team.teamColors.primary), secondary: clean(team.teamColors.secondary), text: clean(team.teamColors.text) } : null;
@@ -671,7 +672,9 @@
         scoresFor: count(row.scoresFor), scoresAgainst: count(row.scoresAgainst)
       };
     }).filter(Boolean);
-    return rows.length ? { tournamentId: String(tournamentId), seasonId: String(seasonId), tables: tables.length, rows } : null;
+    const groups = tables.map(table => ({ name: clean((table && table.tournament && table.tournament.groupName) || (table && table.name)), rows: readRows(table && table.rows) }));
+    const rows = groups[0].rows;
+    return rows.length ? { tournamentId: String(tournamentId), seasonId: String(seasonId), tables: tables.length, rows, groups } : null;
   }
 
   function readSofaScoreData(doc = (typeof document !== 'undefined' ? document : null), win = (typeof window !== 'undefined' ? window : null), explicitNextData = null) {

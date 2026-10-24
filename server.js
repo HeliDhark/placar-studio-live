@@ -450,6 +450,18 @@ function applyStandingsFeed(game, payload, target = state) {
   if (!competition) return false;
   const current = target.visual.liveRounds[competition.id];
   if (!current || !current.official || current.official.enabled !== true) return false;
+  // Vários grupos no SofaScore: cada grupo do Banco (casado pela letra; o que falta é criado) recebe a sua tabela.
+  if (Array.isArray(feed.groups) && feed.groups.length > 1) {
+    const grouped = RoundFeed.buildOfficialGroups(target.catalog, competition, feed);
+    saveLearnedIds(target, grouped.learnedIds);
+    const order = Object.values(grouped.order).flat();
+    competition.format = { ...(safeObject(competition.format) ? competition.format : {}), groups: grouped.groups };
+    competition.standings = { ...(safeObject(competition.standings) ? competition.standings : {}), ...grouped.standings };
+    competition.manualOrder = { ...(safeObject(competition.manualOrder) ? competition.manualOrder : {}), ...grouped.order };
+    competition.participantIds = [...new Set([...(Array.isArray(competition.participantIds) ? competition.participantIds : []), ...order])];
+    current.official = { ...current.official, enabled: true, updatedAt: Date.now(), unknownTeams: grouped.unknownTeams };
+    return true;
+  }
   if (((competition.format || {}).groups || []).length) return false;
   const built = RoundFeed.buildOfficialTable(target.catalog, feed);
   saveLearnedIds(target, built.learnedIds);

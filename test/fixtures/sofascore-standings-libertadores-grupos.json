@@ -1,0 +1,820 @@
+{
+ "standings": [
+  {
+   "name": "CONMEBOL Libertadores 2026, Group A",
+   "type": "total",
+   "tournament": {
+    "name": "CONMEBOL Libertadores, Group A",
+    "groupName": "Group A"
+   },
+   "rows": [
+    {
+     "position": 1,
+     "team": {
+      "id": 5981,
+      "name": "Flamengo",
+      "nameCode": "FLA",
+      "teamColors": {
+       "primary": "#ff0000",
+       "secondary": "#000000",
+       "text": "#000000"
+      },
+      "country": {
+       "alpha2": "BR"
+      }
+     },
+     "matches": 6,
+     "wins": 5,
+     "draws": 1,
+     "losses": 0,
+     "scoresFor": 14,
+     "scoresAgainst": 2,
+     "points": 16
+    },
+    {
+     "position": 2,
+     "team": {
+      "id": 3206,
+      "name": "Estudiantes de La Plata",
+      "nameCode": "ELP",
+      "teamColors": {
+       "primary": "#ff0000",
+       "secondary": "#ffffff",
+       "text": "#ffffff"
+      },
+      "country": {
+       "alpha2": "AR"
+      }
+     },
+     "matches": 6,
+     "wins": 2,
+     "draws": 3,
+     "losses": 1,
+     "scoresFor": 6,
+     "scoresAgainst": 5,
+     "points": 9
+    },
+    {
+     "position": 3,
+     "team": {
+      "id": 6115,
+      "name": "Independiente Medellín",
+      "nameCode": "DIM",
+      "teamColors": {
+       "primary": "#ffffff",
+       "secondary": "#000000",
+       "text": "#000000"
+      },
+      "country": {
+       "alpha2": "CO"
+      }
+     },
+     "matches": 6,
+     "wins": 2,
+     "draws": 1,
+     "losses": 3,
+     "scoresFor": 6,
+     "scoresAgainst": 11,
+     "points": 7
+    },
+    {
+     "position": 4,
+     "team": {
+      "id": 63760,
+      "name": "Cusco FC",
+      "nameCode": "CUS",
+      "teamColors": {
+       "primary": "#00ffff",
+       "secondary": "#33ffff",
+       "text": "#33ffff"
+      },
+      "country": {
+       "alpha2": "PE"
+      }
+     },
+     "matches": 6,
+     "wins": 0,
+     "draws": 1,
+     "losses": 5,
+     "scoresFor": 4,
+     "scoresAgainst": 12,
+     "points": 1
+    }
+   ]
+  },
+  {
+   "name": "CONMEBOL Libertadores 2026, Group B",
+   "type": "total",
+   "tournament": {
+    "name": "CONMEBOL Libertadores, Group B",
+    "groupName": "Group B"
+   },
+   "rows": [
+    {
+     "position": 1,
+     "team": {
+      "id": 3165,
+      "name": "Coquimbo Unido",
+      "nameCode": "COQ",
+      "teamColors": {
+       "primary": "#ffe700",
+       "secondary": "#000000",
+       "text": "#000000"
+      },
+      "country": {
+       "alpha2": "CL"
+      }
+     },
+     "matches": 6,
+     "wins": 3,
+     "draws": 1,
+     "losses": 2,
+     "scoresFor": 8,
+     "scoresAgainst": 6,
+     "points": 10
+    },
+    {
+     "position": 2,
+     "team": {
+      "id": 6111,
+      "name": "Deportes Tolima",
+      "nameCode": "TOL",
+      "teamColors": {
+       "primary": "#cc3366",
+       "secondary": "#ffff00",
+       "text": "#ffff00"
+      },
+      "country": {
+       "alpha2": "CO"
+      }
+     },
+     "matches": 6,
+     "wins": 2,
+     "draws": 2,
+     "losses": 2,
+     "scoresFor": 7,
+     "scoresAgainst": 6,
+     "points": 8
+    },
+    {
+     "position": 3,
+     "team": {
+      "id": 3230,
+      "name": "Nacional",
+      "nameCode": "NAC",
+      "teamColors": {
+       "primary": "#ffffff",
+       "secondary": "#0033ff",
+       "text": "#0033ff"
+      },
+      "country": {
+       "alpha2": "UY"
+      }
+     },
+     "matches": 6,
+     "wins": 2,
+     "draws": 2,
+     "losses": 2,
+     "scoresFor": 7,
+     "scoresAgainst": 9,
+     "points": 8
+    },
+    {
+     "position": 4,
+     "team": {
+      "id": 2305,
+      "name": "Universitario de Deportes",
+      "nameCode": "UNI",
+      "teamColors": {
+       "primary": "#ffffcc",
+       "secondary": "#ffffcc",
+       "text": "#ffffcc"
+      },
+      "country": {
+       "alpha2": "PE"
+      }
+     },
+     "matches": 6,
+     "wins": 1,
+     "draws": 3,
+     "losses": 2,
+     "scoresFor": 5,
+     "scoresAgainst": 6,
+     "points": 6
+    }
+   ]
+  },
+  {
+   "name": "CONMEBOL Libertadores 2026, Group C",
+   "type": "total",
+   "tournament": {
+    "name": "CONMEBOL Libertadores, Group C",
+    "groupName": "Group C"
+   },
+   "rows": [
+    {
+     "position": 1,
+     "team": {
+      "id": 36842,
+      "name": "Independiente Rivadavia",
+      "nameCode": "IRM",
+      "teamColors": {
+       "primary": "#ffffff",
+       "secondary": "#000040",
+       "text": "#000040"
+      },
+      "country": {
+       "alpha2": "AR"
+      }
+     },
+     "matches": 6,
+     "wins": 5,
+     "draws": 1,
+     "losses": 0,
+     "scoresFor": 15,
+     "scoresAgainst": 6,
+     "points": 16
+    },
+    {
+     "position": 2,
+     "team": {
+      "id": 1961,
+      "name": "Fluminense",
+      "nameCode": "FLU",
+      "teamColors": {
+       "primary": "#660000",
+       "secondary": "#006633",
+       "text": "#006633"
+      },
+      "country": {
+       "alpha2": "BR"
+      }
+     },
+     "matches": 6,
+     "wins": 2,
+     "draws": 2,
+     "losses": 2,
+     "scoresFor": 7,
+     "scoresAgainst": 7,
+     "points": 8
+    },
+    {
+     "position": 3,
+     "team": {
+      "id": 7059,
+      "name": "Bolívar",
+      "nameCode": "BOL",
+      "teamColors": {
+       "primary": "#33ccff",
+       "secondary": "#330066",
+       "text": "#330066"
+      },
+      "country": {
+       "alpha2": "BO"
+      }
+     },
+     "matches": 6,
+     "wins": 1,
+     "draws": 2,
+     "losses": 3,
+     "scoresFor": 6,
+     "scoresAgainst": 8,
+     "points": 5
+    },
+    {
+     "position": 4,
+     "team": {
+      "id": 36437,
+      "name": "Deportivo La Guaira",
+      "nameCode": "DLG",
+      "teamColors": {
+       "primary": "#ff6521",
+       "secondary": "#056ff6",
+       "text": "#056ff6"
+      },
+      "country": {
+       "alpha2": "VE"
+      }
+     },
+     "matches": 6,
+     "wins": 0,
+     "draws": 3,
+     "losses": 3,
+     "scoresFor": 6,
+     "scoresAgainst": 13,
+     "points": 3
+    }
+   ]
+  },
+  {
+   "name": "CONMEBOL Libertadores 2026, Group D",
+   "type": "total",
+   "tournament": {
+    "name": "CONMEBOL Libertadores, Group D",
+    "groupName": "Group D"
+   },
+   "rows": [
+    {
+     "position": 1,
+     "team": {
+      "id": 3151,
+      "name": "Universidad Católica",
+      "nameCode": "UC",
+      "teamColors": {
+       "primary": "#ffffff",
+       "secondary": "#ffffff",
+       "text": "#ffffff"
+      },
+      "country": {
+       "alpha2": "CL"
+      }
+     },
+     "matches": 6,
+     "wins": 4,
+     "draws": 1,
+     "losses": 1,
+     "scoresFor": 8,
+     "scoresAgainst": 4,
+     "points": 13
+    },
+    {
+     "position": 2,
+     "team": {
+      "id": 1954,
+      "name": "Cruzeiro",
+      "nameCode": "CRU",
+      "teamColors": {
+       "primary": "#0033cc",
+       "secondary": "#0033cc",
+       "text": "#0033cc"
+      },
+      "country": {
+       "alpha2": "BR"
+      }
+     },
+     "matches": 6,
+     "wins": 3,
+     "draws": 2,
+     "losses": 1,
+     "scoresFor": 8,
+     "scoresAgainst": 3,
+     "points": 11
+    },
+    {
+     "position": 3,
+     "team": {
+      "id": 3202,
+      "name": "Boca Juniors",
+      "nameCode": "BOC",
+      "teamColors": {
+       "primary": "#003399",
+       "secondary": "#ffcc66",
+       "text": "#ffcc66"
+      },
+      "country": {
+       "alpha2": "AR"
+      }
+     },
+     "matches": 6,
+     "wins": 2,
+     "draws": 1,
+     "losses": 3,
+     "scoresFor": 6,
+     "scoresAgainst": 5,
+     "points": 7
+    },
+    {
+     "position": 4,
+     "team": {
+      "id": 5250,
+      "name": "Barcelona SC Guayaquil",
+      "nameCode": "BSC",
+      "teamColors": {
+       "primary": "#fce000",
+       "secondary": "#000000",
+       "text": "#000000"
+      },
+      "country": {
+       "alpha2": "EC"
+      }
+     },
+     "matches": 6,
+     "wins": 1,
+     "draws": 0,
+     "losses": 5,
+     "scoresFor": 2,
+     "scoresAgainst": 12,
+     "points": 3
+    }
+   ]
+  },
+  {
+   "name": "CONMEBOL Libertadores 2026, Group E",
+   "type": "total",
+   "tournament": {
+    "name": "CONMEBOL Libertadores, Group E",
+    "groupName": "Group E"
+   },
+   "rows": [
+    {
+     "position": 1,
+     "team": {
+      "id": 1957,
+      "name": "Corinthians",
+      "nameCode": "COR",
+      "teamColors": {
+       "primary": "#ffffff",
+       "secondary": "#000000",
+       "text": "#000000"
+      },
+      "country": {
+       "alpha2": "BR"
+      }
+     },
+     "matches": 6,
+     "wins": 3,
+     "draws": 2,
+     "losses": 1,
+     "scoresFor": 8,
+     "scoresAgainst": 4,
+     "points": 11
+    },
+    {
+     "position": 2,
+     "team": {
+      "id": 36837,
+      "name": "Club Atlético Platense",
+      "nameCode": "PLA",
+      "teamColors": {
+       "primary": "#442b0b",
+       "secondary": "#f2f2f2",
+       "text": "#f2f2f2"
+      },
+      "country": {
+       "alpha2": "AR"
+      }
+     },
+     "matches": 6,
+     "wins": 3,
+     "draws": 1,
+     "losses": 2,
+     "scoresFor": 8,
+     "scoresAgainst": 7,
+     "points": 10
+    },
+    {
+     "position": 3,
+     "team": {
+      "id": 6116,
+      "name": "Independiente Santa Fe",
+      "nameCode": "SFE",
+      "teamColors": {
+       "primary": "#ffffff",
+       "secondary": "#ff0033",
+       "text": "#ff0033"
+      },
+      "country": {
+       "alpha2": "CO"
+      }
+     },
+     "matches": 6,
+     "wins": 2,
+     "draws": 2,
+     "losses": 2,
+     "scoresFor": 6,
+     "scoresAgainst": 7,
+     "points": 8
+    },
+    {
+     "position": 4,
+     "team": {
+      "id": 3227,
+      "name": "Club Atlético Peñarol",
+      "nameCode": "PEN",
+      "teamColors": {
+       "primary": "#000000",
+       "secondary": "#ffc400",
+       "text": "#ffc400"
+      },
+      "country": {
+       "alpha2": "UY"
+      }
+     },
+     "matches": 6,
+     "wins": 0,
+     "draws": 3,
+     "losses": 3,
+     "scoresFor": 4,
+     "scoresAgainst": 8,
+     "points": 3
+    }
+   ]
+  },
+  {
+   "name": "CONMEBOL Libertadores 2026, Group F",
+   "type": "total",
+   "tournament": {
+    "name": "CONMEBOL Libertadores, Group F",
+    "groupName": "Group F"
+   },
+   "rows": [
+    {
+     "position": 1,
+     "team": {
+      "id": 5991,
+      "name": "Cerro Porteño",
+      "nameCode": "CPO",
+      "teamColors": {
+       "primary": "#cc0000",
+       "secondary": "#003366",
+       "text": "#003366"
+      },
+      "country": {
+       "alpha2": "PY"
+      }
+     },
+     "matches": 6,
+     "wins": 4,
+     "draws": 1,
+     "losses": 1,
+     "scoresFor": 6,
+     "scoresAgainst": 2,
+     "points": 13
+    },
+    {
+     "position": 2,
+     "team": {
+      "id": 1963,
+      "name": "Palmeiras",
+      "nameCode": "PAL",
+      "teamColors": {
+       "primary": "#339966",
+       "secondary": "#336633",
+       "text": "#336633"
+      },
+      "country": {
+       "alpha2": "BR"
+      }
+     },
+     "matches": 6,
+     "wins": 3,
+     "draws": 2,
+     "losses": 1,
+     "scoresFor": 10,
+     "scoresAgainst": 5,
+     "points": 11
+    },
+    {
+     "position": 3,
+     "team": {
+      "id": 2302,
+      "name": "Club Sporting Cristal",
+      "nameCode": "CRI",
+      "teamColors": {
+       "primary": "#33ccff",
+       "secondary": "#ffffff",
+       "text": "#ffffff"
+      },
+      "country": {
+       "alpha2": "PE"
+      }
+     },
+     "matches": 6,
+     "wins": 2,
+     "draws": 0,
+     "losses": 4,
+     "scoresFor": 6,
+     "scoresAgainst": 9,
+     "points": 6
+    },
+    {
+     "position": 4,
+     "team": {
+      "id": 6105,
+      "name": "Junior Barranquilla",
+      "nameCode": "JUN",
+      "teamColors": {
+       "primary": "#cc0000",
+       "secondary": "#ffffff",
+       "text": "#ffffff"
+      },
+      "country": {
+       "alpha2": "CO"
+      }
+     },
+     "matches": 6,
+     "wins": 1,
+     "draws": 1,
+     "losses": 4,
+     "scoresFor": 5,
+     "scoresAgainst": 11,
+     "points": 4
+    }
+   ]
+  },
+  {
+   "name": "CONMEBOL Libertadores 2026, Group G",
+   "type": "total",
+   "tournament": {
+    "name": "CONMEBOL Libertadores, Group G",
+    "groupName": "Group G"
+   },
+   "rows": [
+    {
+     "position": 1,
+     "team": {
+      "id": 5257,
+      "name": "LDU",
+      "nameCode": "LDU",
+      "teamColors": {
+       "primary": "#ffffff",
+       "secondary": "#ffffff",
+       "text": "#ffffff"
+      },
+      "country": {
+       "alpha2": "EC"
+      }
+     },
+     "matches": 6,
+     "wins": 4,
+     "draws": 0,
+     "losses": 2,
+     "scoresFor": 8,
+     "scoresAgainst": 5,
+     "points": 12
+    },
+    {
+     "position": 2,
+     "team": {
+      "id": 21982,
+      "name": "Mirassol",
+      "nameCode": "MIR",
+      "teamColors": {
+       "primary": "#e8c728",
+       "secondary": "#174c30",
+       "text": "#174c30"
+      },
+      "country": {
+       "alpha2": "BR"
+      }
+     },
+     "matches": 6,
+     "wins": 4,
+     "draws": 0,
+     "losses": 2,
+     "scoresFor": 7,
+     "scoresAgainst": 4,
+     "points": 12
+    },
+    {
+     "position": 3,
+     "team": {
+      "id": 3218,
+      "name": "CA Lanús",
+      "nameCode": "LAN",
+      "teamColors": {
+       "primary": "#660033",
+       "secondary": "#ffffff",
+       "text": "#ffffff"
+      },
+      "country": {
+       "alpha2": "AR"
+      }
+     },
+     "matches": 6,
+     "wins": 3,
+     "draws": 0,
+     "losses": 3,
+     "scoresFor": 3,
+     "scoresAgainst": 7,
+     "points": 9
+    },
+    {
+     "position": 4,
+     "team": {
+      "id": 268083,
+      "name": "Club Always Ready",
+      "nameCode": "ARE",
+      "teamColors": {
+       "primary": "#ffffff",
+       "secondary": "#cc252b",
+       "text": "#cc252b"
+      },
+      "country": {
+       "alpha2": "BO"
+      }
+     },
+     "matches": 6,
+     "wins": 1,
+     "draws": 0,
+     "losses": 5,
+     "scoresFor": 7,
+     "scoresAgainst": 9,
+     "points": 3
+    }
+   ]
+  },
+  {
+   "name": "CONMEBOL Libertadores 2026, Group H",
+   "type": "total",
+   "tournament": {
+    "name": "CONMEBOL Libertadores, Group H",
+    "groupName": "Group H"
+   },
+   "rows": [
+    {
+     "position": 1,
+     "team": {
+      "id": 39723,
+      "name": "Independiente del Valle",
+      "nameCode": "IND",
+      "teamColors": {
+       "primary": "#002945",
+       "secondary": "#e8ac35",
+       "text": "#e8ac35"
+      },
+      "country": {
+       "alpha2": "EC"
+      }
+     },
+     "matches": 6,
+     "wins": 4,
+     "draws": 1,
+     "losses": 1,
+     "scoresFor": 11,
+     "scoresAgainst": 6,
+     "points": 13
+    },
+    {
+     "position": 2,
+     "team": {
+      "id": 3217,
+      "name": "Rosario Central",
+      "nameCode": "ROS",
+      "teamColors": {
+       "primary": "#000066",
+       "secondary": "#ffcc00",
+       "text": "#ffcc00"
+      },
+      "country": {
+       "alpha2": "AR"
+      }
+     },
+     "matches": 6,
+     "wins": 4,
+     "draws": 1,
+     "losses": 1,
+     "scoresFor": 9,
+     "scoresAgainst": 1,
+     "points": 13
+    },
+    {
+     "position": 3,
+     "team": {
+      "id": 249952,
+      "name": "Universidad Central",
+      "nameCode": "UCV",
+      "teamColors": {
+       "primary": "#374df5",
+       "secondary": "#374df5",
+       "text": "#ffffff"
+      },
+      "country": {
+       "alpha2": "VE"
+      }
+     },
+     "matches": 6,
+     "wins": 3,
+     "draws": 0,
+     "losses": 3,
+     "scoresFor": 7,
+     "scoresAgainst": 11,
+     "points": 9
+    },
+    {
+     "position": 4,
+     "team": {
+      "id": 5996,
+      "name": "Libertad",
+      "nameCode": "LIB",
+      "teamColors": {
+       "primary": "#ffffff",
+       "secondary": "#000000",
+       "text": "#000000"
+      },
+      "country": {
+       "alpha2": "PY"
+      }
+     },
+     "matches": 6,
+     "wins": 0,
+     "draws": 0,
+     "losses": 6,
+     "scoresFor": 4,
+     "scoresAgainst": 13,
+     "points": 0
+    }
+   ]
+  }
+ ]
+}
