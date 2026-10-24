@@ -54,6 +54,9 @@
     const contextGameId = contextGame ? contextGame.id : '';
     const events = [];
     const add = (type, gameItem, data) => events.push({ type, gameId: gameItem ? gameItem.id : '', origin, minute: minuteOf(gameItem, now), data });
+    // Jogos em leitura silenciosa (primeira leitura do link, troca de link): placar, período e pênaltis só viram referência.
+    const quiet = new Set(context.quietGameIds || []);
+    const watched = game => (memory.games || {})[game.id] && !quiet.has(game.id) ? memory.games[game.id] : null;
     const isNew = key => next.requests[key] && next.requests[key] !== (memory.requests || {})[key];
 
     if (isNew('var')) {
@@ -74,7 +77,7 @@
     const scorerRequest = isNew('scorer') ? request(state, 'scorer') : null;
     let scorerUsed = false;
     games(state).forEach(game => {
-      const before = (memory.games || {})[game.id];
+      const before = watched(game);
       const after = next.games[game.id];
       if (!before) return;
       ['home', 'away'].forEach(side => {
@@ -94,12 +97,12 @@
     }
 
     games(state).forEach(game => {
-      const before = (memory.games || {})[game.id];
+      const before = watched(game);
       const after = next.games[game.id];
       if (before && before.period !== after.period) add('period', game, { from: before.period, to: after.period });
     });
     games(state).forEach(game => {
-      const before = (memory.games || {})[game.id];
+      const before = watched(game);
       if (!before) return;
       next.games[game.id].penalties.forEach((round, roundIndex) => ['home', 'away'].forEach(side => round[side].forEach((value, index) => {
         const old = ((before.penalties[roundIndex] || {})[side] || [])[index];

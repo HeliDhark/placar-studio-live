@@ -124,3 +124,15 @@ test('minuto: vazio antes do jogo; relógio correndo conta o tempo desde o iníc
   running.games.items[0].match.scoreHome = 1;
   assert.equal(run(memory2, running).events[0].minute, "45'");
 });
+
+test('leitura silenciosa (primeira leitura do link, troca de link): o jogo só atualiza a referência', () => {
+  const state = baseState();
+  const memory = start(state);
+  state.games.items[0].match.scoreHome = 2;
+  state.games.items[0].match.period = 'SECOND_HALF';
+  state.games.items[1].match.scoreHome = 1;
+  const result = run(memory, state, { origin: 'sofascore', gameId: 'game_1', quietGameIds: ['game_1'] });
+  assert.deepEqual(result.events.map(event => [event.type, event.gameId]), [['goal', 'game_2']]);
+  state.games.items[0].match.scoreHome = 3;
+  assert.deepEqual(run(result.memory, state).events.map(event => [event.type, event.data.from, event.data.to]), [['goal', 2, 3]]);
+});

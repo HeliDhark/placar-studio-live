@@ -10,6 +10,8 @@ const { exec, spawn } = require('child_process');
 const { RemotePanelTunnel } = require('./remote-panel-tunnel');
 const RoundFeed = require('./public/js/round-feed');
 const CupFeed = require('./public/js/cup-feed');
+const EventCentral = require('./public/js/event-central');
+const EVENTS_LIMIT = 200;
 
 const root = __dirname;
 const publicRoot = path.join(root, 'public');
@@ -1190,6 +1192,9 @@ function migrateState(value) {
   normalizedWindowsFeeder.maxConcurrent = Math.max(1, Math.min(24, Math.floor(Number(normalizedWindowsFeeder.maxConcurrent) || 6)));
   if (JSON.stringify(value.windowsFeeder || {}) !== JSON.stringify(normalizedWindowsFeeder)) changed = true;
   value.windowsFeeder = normalizedWindowsFeeder;
+  const events = normalizeEvents(value.events);
+  if (JSON.stringify(value.events || null) !== JSON.stringify(events)) changed = true;
+  value.events = events;
   const officialNames = officialNamesFor(value);
   if (JSON.stringify(value.officialNames || []) !== JSON.stringify(officialNames)) changed = true;
   value.officialNames = officialNames;
@@ -1212,6 +1217,8 @@ function migrateState(value) {
 }
 
 if (migrateState(state) && isMain) atomicWrite();
+// Central de acontecimentos: referência do estado (o que já estava aqui ao abrir o servidor não vira acontecimento).
+let eventMemory = EventCentral.detectEvents(null, state).memory;
 
 function headers(extra = {}) {
   return {
@@ -1284,8 +1291,29 @@ function deepMerge(target, patch) {
   return target;
 }
 
-function commit() {
+// Lista de acontecimentos: cada mudança gravada passa pela central (origem e jogo de quem mudou); os jogos em
+// quietGameIds só atualizam a referência (primeira leitura do SofaScore, troca do link).
+function recordEvents(origin = 'painel', gameId = '', quietGameIds = []) {
+  const result = EventCentral.detectEvents(eventMemory, state, { origin, gameId: gameId || (state.games && state.games.activeId) || '', now: Date.now(), quietGameIds });
+  eventMemory = result.memory;
+  if (!result.events.length) return 0;
+  const list = safeObject(state.events) ? state.events : (state.events = { seq: 0, items: [] });
+  const now = Date.now();
+  result.events.forEach(event => { list.seq += 1; list.items.push({ id: list.seq, at: now, ...event }); });
+  list.items = list.items.slice(-EVENTS_LIMIT);
+  return result.events.length;
+}
+
+function normalizeEvents(source) {
+  const value = safeObject(source) ? source : {};
+  const seq = Math.max(0, Math.floor(Number(value.seq) || 0));
+  const items = (Array.isArray(value.items) ? value.items : []).filter(item => safeObject(item) && Number(item.id) > 0 && Number(item.id) <= seq && typeof item.type === 'string');
+  return { seq, items: items.slice(-EVENTS_LIMIT) };
+}
+
+function commit(origin = 'painel', gameId = '', quietGameIds = []) {
   syncLegacyPrimary(state);
+  recordEvents(origin, gameId, quietGameIds);
   state.revision = Math.max(0, Number(state.revision) || 0) + 1;
   atomicWrite();
 }
@@ -2285,7 +2313,7 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
       if (away !== null) match.scoreAway = Math.max(0, Math.floor(away));
     }
     if (hasGoalsArray) config.initialGoalsSynced = true;
-    return;
+    return true;
   }
 
   for (const side of ['home', 'away']) {
@@ -2343,8 +2371,7 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
             pendingGoals.delete(pendingKey);
             if (config.sync && config.sync.score !== false) {
               game.match[scoreField] = nextScore;
-              syncLegacyPrimary(state);
-              atomicWrite();
+              commit('sofascore', game.id);
             }
           }, 5000);
           if (timer && typeof timer.unref === 'function') timer.unref();
@@ -2372,6 +2399,7 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
       }
     }
   }
+  return false;
 }
 
 function isSubAlreadyApplied(lineup, sub) {
@@ -2978,8 +3006,8 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
     }
   }
 
-  // Gols e Placar
-  applyAutomaticGoalsAndScore(game, payload, isFirstReading);
+  // Gols e Placar (leitura silenciosa: a central não anota gol)
+  const quietScore = applyAutomaticGoalsAndScore(game, payload, isFirstReading);
 
   // Substituições
   applyAutomaticSubstitutions(game, payload, isFirstReading);
@@ -2995,7 +3023,7 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
   if (payload.standingsFeed) applyStandingsFeed(game, payload);
   if (payload.roundFeed) applyRoundFeed(game, payload);
 
-  return { accepted: true, applied: true, gameId: game.id };
+  return { accepted: true, applied: true, gameId: game.id, quietScore };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -3259,7 +3287,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/windows-feeder/cup-feed') {
       const body = JSON.parse(await readBody(req, 1024 * 1024) || '{}');
       const applied = applyCupFeed(body);
-      if (applied) commit();
+      if (applied) commit('sofascore');
       return sendJson(res, 200, { ok: true, applied });
     }
 
@@ -3284,6 +3312,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/patch') {
       const patch = JSON.parse(await readBody(req, 120 * 1024 * 1024) || '{}');
+      delete patch.events;
+      const quietGameIds = [];
       const remoteWasEnabled = Boolean(state.remote && state.remote.enabled);
       const previousSofaUrls = new Map(gameItems().map(game => [game.id, {
         url: cleanText(game.sofascore && game.sofascore.url, 2000),
@@ -3340,6 +3370,7 @@ const server = http.createServer(async (req, res) => {
           game.sofascore.urlUpdatedBy = 'panel';
           feederLeases.delete(game.id);
           resetSofaScoreMatch(game, sofascoreIdentity(nextSofaUrl) ? 'Aguardando a página selecionada' : 'Selecione o link do jogo');
+          quietGameIds.push(game.id);
         }
       }
       const primary = primaryGame();
@@ -3351,7 +3382,7 @@ const server = http.createServer(async (req, res) => {
       if (safeObject(patch.statsLocks)) deepMerge(primary.statsLocks, patch.statsLocks);
       if (safeObject(patch.sofascore)) deepMerge(primary.sofascore, patch.sofascore);
       if (safeObject(patch.feedSources)) deepMerge(primary.feedSources, patch.feedSources);
-      commit();
+      commit('painel', state.games && state.games.activeId, quietGameIds);
       syncWindowsFeederProcess();
       return sendJson(res, 200, state);
     }
@@ -3361,6 +3392,7 @@ const server = http.createServer(async (req, res) => {
       if (!safeObject(next) || !safeObject(next.match) || !safeObject(next.teams) || !safeObject(next.visual)) return send(res, 400, 'Backup inválido.');
       state = next;
       migrateState(state);
+      eventMemory = EventCentral.detectEvents(null, state).memory;
       pendingPairings.clear();
       deviceActivity.clear();
       feederLeases.clear();
@@ -3373,6 +3405,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/reset') {
       state = readJson(defaultStatePath);
       migrateState(state);
+      eventMemory = EventCentral.detectEvents(null, state).memory;
       pendingPairings.clear();
       deviceActivity.clear();
       feederLeases.clear();
@@ -3389,7 +3422,7 @@ const server = http.createServer(async (req, res) => {
         payload.sourceId || payload.feederDeviceId || (payload.sourceType === 'windows' ? 'windows' : 'local')
       );
       const result = applySofaScore(payload, payload.targetGameId || payload.gameId, source);
-      if (result.accepted) commit();
+      if (result.accepted) commit('sofascore', result.gameId, result.quietScore ? [result.gameId] : []);
       return sendJson(res, 200, { ok: true, ...result, revision: state.revision });
     }
 
