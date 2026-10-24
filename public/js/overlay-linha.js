@@ -93,6 +93,8 @@
     el.awayDigit = make('lp-digit lp-digit-away', el.score);
     el.goal = make('linha-goal', stage);
     stage.style.visibility = 'hidden';
+    // Período e acréscimo começam escondidos atrás da vizinha.
+    [el.period, el.added].forEach(node => { node.dataset.on = '0'; node.style.transform = 'translateX(-200px)'; });
   }
 
   const textWidth = node => { node.style.width = 'auto'; return Math.ceil(node.getBoundingClientRect().width / (layout && layout.scale || 1)); };
@@ -127,7 +129,13 @@
     el.awayText.style.color = snap.away.text;
     el.homeText.textContent = snap.home.abbr;
     el.awayText.textContent = snap.away.abbr;
-    el.periodText.textContent = snap.period;
+    // "1ºT": o "º" é um pontinho redondo, como na arte.
+    el.periodText.textContent = '';
+    if (snap.period) {
+      const [, number, letter] = snap.period.match(/^(\d)º(\w)$/) || [null, snap.period, ''];
+      el.periodText.append(number);
+      if (letter) { make('lp-ord', el.periodText, 'span'); el.periodText.append(letter); }
+    }
     el.clockText.textContent = snap.clockText;
     el.clock.classList.toggle('is-context', snap.contextual);
     el.addedText.textContent = snap.added ? `+${snap.added}` : '';
@@ -178,7 +186,7 @@
     shown = true;
     el.stage.style.visibility = 'visible';
     const spot = layout;
-    run(el.score, [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0 0 0)' }], 600);
+    run(el.score, [{ clipPath: 'inset(-60px 50% -60px 50%)' }, { clipPath: 'inset(-60px 0 -60px 0)' }], 600);
     run(el.home, [{ transform: `translateX(${TEAM_W}px)` }, { transform: 'translateX(0)' }], 1150, 600);
     run(el.away, [{ transform: `translateX(${-TEAM_W}px)` }, { transform: 'translateX(0)' }], 1150, 600);
     const periodOn = el.period.dataset.on === '1';
@@ -196,7 +204,7 @@
     if (el.period.dataset.on === '1') run(el.period, [{ transform: 'translateX(0)' }, { transform: `translateX(${-spot.periodW - TUCK}px)` }], 250, 250);
     run(el.home, [{ transform: 'translateX(0)' }, { transform: `translateX(${TEAM_W}px)` }], 350, 350);
     run(el.away, [{ transform: 'translateX(0)' }, { transform: `translateX(${-TEAM_W}px)` }], 350, 350);
-    run(el.score, [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 50% 0 50%)' }], 250, 650).finished.then(() => { if (!shown) el.stage.style.visibility = 'hidden'; }).catch(() => {});
+    run(el.score, [{ clipPath: 'inset(-60px 0 -60px 0)' }, { clipPath: 'inset(-60px 50% -60px 50%)' }], 250, 650).finished.then(() => { if (!shown) el.stage.style.visibility = 'hidden'; }).catch(() => {});
   }
 
   // ---- Gol: faixas nas cores do time sobem, escudo sobe e vai para a esquerda, GOOOOL preenche; depois descem. ----
@@ -218,6 +226,8 @@
       return stripe;
     });
     stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], 330, index * 38));
+    // As pontas dos números (que saem da barra) somem enquanto as faixas cobrem a barra.
+    [el.homeDigit, el.awayDigit].forEach(box => run(box, [{ opacity: 1 }, { opacity: 0 }], 200, 120));
     await wait(600);
     let crestEnd = 18;
     if (team.crest) {
@@ -225,20 +235,22 @@
       crest.src = team.crest;
       crest.referrerPolicy = 'no-referrer';
       crest.onerror = () => { if (/^https?:\/\//i.test(team.crest) && !crest.dataset.proxy) { crest.dataset.proxy = '1'; crest.src = `/api/image-proxy?url=${encodeURIComponent(team.crest)}`; } };
-      const center = width / 2 - 32;
-      run(crest, [{ transform: `translate(${center}px, 46px)`, opacity: 0 }, { transform: `translate(${center}px, 0)`, opacity: 1 }], 250);
+      const center = width / 2 - 20;
+      run(crest, [{ transform: `translate(${center}px, 30px)`, opacity: 0 }, { transform: `translate(${center}px, 0)`, opacity: 1 }], 250);
       await wait(250);
       run(crest, [{ transform: `translate(${center}px, 0)` }, { transform: 'translate(14px, 0)' }], 250);
       await wait(250);
-      crestEnd = 14 + 64 + 14;
+      crestEnd = 14 + 40 + 14;
     }
     const word = make('lg-word', box, 'span');
     word.textContent = 'GOOOOL';
     word.style.left = `${crestEnd}px`;
     const room = width - crestEnd - 22;
     const natural = word.getBoundingClientRect().width / (layout.scale || 1);
-    if (natural > room) word.style.transform = `scaleX(${room / natural})`;
-    else word.style.letterSpacing = `${Math.min(28, (room - natural) / 6)}px`;
+    // Preenche a faixa: pouco espaço entre as letras e o resto esticando a letra (como o GOOOOL da Globo).
+    const spacing = Math.max(0, Math.min(10, (room - natural) / 6));
+    word.style.letterSpacing = `${spacing}px`;
+    word.style.transform = `scaleX(${Math.max(0.6, Math.min(1.6, room / (natural + spacing * 6)))})`;
     run(word, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 500);
     await wait(500 + 2000);
     if (item.cancelled) return finishGoal(stripes);
@@ -252,6 +264,7 @@
   function finishGoal() {
     el.goal.textContent = '';
     el.goal.style.display = 'none';
+    [el.homeDigit, el.awayDigit].forEach(box => { box.getAnimations().forEach(animation => animation.cancel()); box.style.opacity = '1'; });
     playing = null;
     if (current) ['home', 'away'].forEach(side => setDigit(side, current[side].score, shown));
     next();

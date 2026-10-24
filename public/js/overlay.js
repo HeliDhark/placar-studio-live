@@ -233,6 +233,21 @@
     const fresh = firstRender ? [] : list.filter(event => event.id > lastEventId && (event.type === 'goalTest' ? event.data.visualId === selectedVisual.id : event.gameId === game.id));
     lastEventId = list.reduce((max, event) => Math.max(max, Number(event.id) || 0), lastEventId || 0);
     const photo = (side, player) => scorerPhoto(game, state.catalog, side, player || {});
+    // Modelo Linha: o Modelo 3 sai de cena; gol (só com o placar exibido), correção e teste de gol vão para a barra.
+    const linha = window.PlacarLinha;
+    if (scoreboardModule.template === 'linha' && linha) {
+      if (model3) model3.deactivate();
+      linha.mount($('#linhaRoot'));
+      fresh.forEach(event => {
+        const data = event.data || {};
+        if (event.type === 'goalCancel') linha.cancelGoals();
+        else if (event.type === 'goal' && shown) linha.goal(data.side);
+        else if (event.type === 'goalTest' && shown) linha.testGoal(data.side);
+      });
+      linha.render(window.PlacarLinhaRules.linhaSnapshot(game), scoreboardModule, shown);
+      return;
+    }
+    if (linha) linha.hide();
     // Antes do placar: VAR, cartão e substituição entram na fila antes de o placar tocar a animação do cartão
     // vermelho somado (assim ela vem depois do GC).
     if (model3) fresh.forEach(event => {
@@ -294,7 +309,8 @@
   function renderLineupModule() {
     if (!state) return;
     const { lineupModule: module, lineupGame: game } = selectedOutput();
-    if (model3LineupLink) model3LineupLink.update(module || {}, game, 'tv');
+    const { module: scoreboardModule } = selectedOutput();
+    if (model3LineupLink) model3LineupLink.update(module || {}, game, (scoreboardModule && scoreboardModule.template) || 'tv');
   }
 
   async function poll() {
@@ -310,7 +326,10 @@
         renderLineupModule();
       } else {
         const { game, module } = selectedOutput();
-        if (game && window.PlacarModel3) {
+        // Relógio andando sem estado novo: a barra do Linha também acompanha.
+        if (game && module.template === 'linha' && window.PlacarLinha) {
+          window.PlacarLinha.render(window.PlacarLinhaRules.linhaSnapshot(game), module, Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false);
+        } else if (game && window.PlacarModel3) {
           if (window.PlacarModel3.setSupersampling) {
             window.PlacarModel3.setSupersampling(Boolean(state && state.settings && state.settings.supersampling));
           }

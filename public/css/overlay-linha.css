@@ -1,0 +1,28 @@
+/* Modelo Linha: barra única (arte 1920×1080 do usuário). Barra a 64 px do topo, 52 px de altura, pílulas com cantos de
+   17 px; números do placar em Anton saindo da barra; siglas em League Spartan Bold. */
+@font-face{font-family:'League Spartan';src:url('../fonts/league-spartan-latin-700-normal.woff2') format('woff2');font-style:normal;font-weight:700;font-display:block}
+.linha-root{position:absolute;z-index:22;left:0;top:0;width:1920px;height:1080px;pointer-events:none}
+.linha-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.linha-bar{position:absolute;left:0;top:0}
+.lp{position:absolute;top:64px;height:52px;border-radius:17px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.lp-text{display:block;font:400 40px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap;letter-spacing:.2px;transform:translateY(1px)}
+.lp-added{z-index:1;background:#a6a6a6;border-radius:26px;padding-left:74px}
+.lp-clock{z-index:2;background:#000;padding-left:34px}
+.lp-clock.is-context .lp-text{font-size:32px}
+.lp-ord{display:inline-block;width:9px;height:9px;margin:0 1px 0 2px;border-radius:50%;background:currentColor;vertical-align:top;transform:translateY(3px)}
+.lp-period{z-index:3;background:#545454;padding-left:34px}
+.lp-team{z-index:4}
+.lp-home{padding-right:17px}
+.lp-away{padding-left:17px}
+.lp-abbr{display:block;font:700 48px/1 'League Spartan',Arial,sans-serif;white-space:nowrap;transform:translateY(4px)}
+.lp-score{z-index:6;background:#000;border-radius:0}
+.lp-digit{position:absolute;top:-30px;height:112px;width:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.lp-digit-home{left:0}.lp-digit-away{right:0}
+/* Os números da arte são um pouco mais largos que a Anton (proporção 0,52). */
+.lp-digit{transform:scaleX(1.12)}
+.lp-digit span{position:absolute;font:400 84px/1 Anton,Impact,sans-serif;color:#fff;transform:translateY(0)}
+/* Gol: faixas nas cores do time, escudo e GOOOOL por cima da barra inteira, na mesma altura e cantos da barra. */
+.linha-goal{position:absolute;z-index:10;top:64px;height:52px;display:none;overflow:hidden;border-radius:17px}
+.lg-stripe{position:absolute;top:0;bottom:0;transform:translateY(101%)}
+.lg-crest{position:absolute;left:0;top:6px;width:40px;height:40px;object-fit:contain;opacity:0}
+.lg-word{position:absolute;top:0;height:52px;display:flex;align-items:center;font:700 44px/1 'League Spartan',Arial,sans-serif;padding-top:6px;box-sizing:border-box;color:#fff;white-space:nowrap;transform-origin:left center}
