@@ -2,21 +2,16 @@
   'use strict';
 
   // Saída do OBS: fundo/chat da cena e o Modelo 3 (TV), desenhado pelo overlay-model3.js e suas telas.
-  const { api, visualItems, resolveGame, goalEvents, nameRevealStep, model3Snapshot, scorerPhoto, model3StatSnapshot } = window.Placar;
+  const { api, visualItems, resolveGame, nameRevealStep, model3Snapshot, scorerPhoto, model3StatSnapshot } = window.Placar;
   const $ = selector => document.querySelector(selector);
   const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
   let state;
   let lastRevision = -1;
-  let lastScoreToken = '';
   let polling = false;
   let lastBackgroundToken = '';
-  let lastScoreSnapshot = null;
-  let lastGoalTestId = null;
-  let lastScorerId = null;
+  // Último acontecimento visto (central do servidor); null = ainda não leu o estado.
+  let lastEventId = null;
   let lastStatShowId = null;
-  let lastCardShowId = null;
-  let lastSubShowId = null;
-  let lastVarShowId = null;
   // Faixa "Confronto do jogo": troca de linha a cada 3 s (entrada da faixa: 1716 ms).
   const TIE_STRIP_IN = 1716;
   const TIE_STRIP_STEP = 3000;
@@ -228,105 +223,69 @@
       autoTablePositions = null;
     }
     const shown = Boolean(visual.scoreboardVisible) && scoreboardModule.enabled !== false;
-    // Mesma referência de placar do modelo padrão: gol só com o placar exibido; correção para menos cancela.
-    const scoreSnapshot = { gameId: game.id, home: Number(match.scoreHome) || 0, away: Number(match.scoreAway) || 0, period: match.period };
-    const previous = lastScoreSnapshot;
-    const goals = shown ? goalEvents(previous, scoreSnapshot) : [];
-    const corrected = previous && previous.gameId === scoreSnapshot.gameId && (scoreSnapshot.home < previous.home || scoreSnapshot.away < previous.away);
-    lastScoreSnapshot = scoreSnapshot;
-    lastScoreToken = `${match.scoreHome}:${match.scoreAway}`;
-    // Cartão antes do placar: o GC entra na fila antes de o cartão vermelho somado tocar a animação do placar
-    // (assim ela vem depois do GC). A primeira leitura só marca a referência.
-    const cardShow = visual.cardShow || {};
-    if (lastCardShowId === null) lastCardShowId = cardShow.id || 0;
-    else if (cardShow.id && cardShow.id !== lastCardShowId && window.PlacarModel3) {
-      lastCardShowId = cardShow.id;
-      const cardSide = cardShow.side === 'away' ? 'away' : 'home';
-      window.PlacarModel3.playCard(cardSide, { type: cardShow.type, number: cardShow.number, name: cardShow.name, photo: scorerPhoto(game, state.catalog, cardSide, cardShow) });
-    }
-    // VAR: pedido novo (checagem, decisão ou retirar) antes do placar — o cartão vermelho somado pela decisão toca
-    // a animação do placar depois do GC. Na primeira leitura, checagem ainda aberta volta parada (depois do placar).
-    const varShow = visual.varShow || {};
-    const varSide = varShow.side === 'home' || varShow.side === 'away' ? varShow.side : '';
-    let varResume = false;
-    if (lastVarShowId === null) {
-      lastVarShowId = varShow.id || 0;
-      varResume = varShow.phase === 'check' && Boolean(varShow.id);
-    } else if (varShow.id && varShow.id !== lastVarShowId && window.PlacarModel3) {
-      lastVarShowId = varShow.id;
-      const model3Var = window.PlacarModel3;
-      if (varShow.phase === 'check') model3Var.varCheck({ side: varSide, kind: varShow.kind, motive: varShow.motive });
-      else if (varShow.phase === 'clear') model3Var.varClear();
-      else {
-        const cardType = window.PlacarRules && window.PlacarRules.varChainedCard ? window.PlacarRules.varChainedCard({ decision: varShow.decision, cardType: varShow.cardType }) : null;
-        const card = cardType && varSide && varShow.name ? { type: cardType, number: varShow.number, name: varShow.name, photo: scorerPhoto(game, state.catalog, varSide, varShow) } : null;
-        model3Var.varDecision({ side: varSide, decision: varShow.decision, decisionText: varShow.decisionText, number: varShow.number, name: varShow.name, card });
-      }
-    }
-    // Substituição: pedido novo põe um GC por par na fila (a primeira leitura só marca a referência).
-    const subShow = visual.subShow || {};
-    if (lastSubShowId === null) lastSubShowId = subShow.id || 0;
-    else if (subShow.id && subShow.id !== lastSubShowId && window.PlacarModel3) {
-      lastSubShowId = subShow.id;
-      const events = Array.isArray(subShow.events) && subShow.events.length
-        ? subShow.events
-        : (subShow.pairs && subShow.pairs.length ? [{ side: subShow.side, pairs: subShow.pairs }] : []);
-      events.forEach(ev => {
-        window.PlacarModel3.playSubstitution(ev.side === 'away' ? 'away' : 'home', ev.pairs || []);
-      });
-    }
-    renderModel3(game, scoreboardModule, shown);
-    if (varResume && window.PlacarModel3) window.PlacarModel3.varCheck({ side: varSide, kind: varShow.kind, motive: varShow.motive }, { instant: true });
     const model3 = window.PlacarModel3;
-    if (model3) {
-      if (corrected) model3.cancelGoals();
-      // Gol com autor (pedido do painel junto com o gol): o gol daquele lado toca já com o jogador.
-      const scorerRequest = visual.scorerShow || {};
-      const combo = lastScorerId !== null && scorerRequest.id && scorerRequest.id !== lastScorerId && scorerRequest.withGoal
-        ? { side: scorerRequest.side === 'away' ? 'away' : 'home', scorer: { number: scorerRequest.number, name: scorerRequest.name, photo: scorerPhoto(game, state.catalog, scorerRequest.side === 'away' ? 'away' : 'home', scorerRequest) } }
-        : null;
-      let comboPlayed = false;
-      goals.forEach(side => {
-        if (combo && combo.side === side && !comboPlayed && !model3LineupBusy()) {
-          comboPlayed = true;
-          model3.playGoalWithScorer(side, previous[side], scoreSnapshot[side], combo.scorer);
-          return;
+    // Acontecimentos novos da central (servidor): só os do jogo desta cena (teste de gol: desta cena), em ordem.
+    // Ao abrir, só marca a referência: nada antigo toca de novo.
+    const list = state.events && Array.isArray(state.events.items) ? state.events.items : [];
+    const firstRender = lastEventId === null;
+    const fresh = firstRender ? [] : list.filter(event => event.id > lastEventId && (event.type === 'goalTest' ? event.data.visualId === selectedVisual.id : event.gameId === game.id));
+    lastEventId = list.reduce((max, event) => Math.max(max, Number(event.id) || 0), lastEventId || 0);
+    const photo = (side, player) => scorerPhoto(game, state.catalog, side, player || {});
+    // Antes do placar: VAR, cartão e substituição entram na fila antes de o placar tocar a animação do cartão
+    // vermelho somado (assim ela vem depois do GC).
+    if (model3) fresh.forEach(event => {
+      const data = event.data || {};
+      if (event.type === 'card') model3.playCard(data.side, { type: data.type, number: data.number, name: data.name, photo: photo(data.side, data) });
+      else if (event.type === 'sub') (data.events || []).forEach(item => model3.playSubstitution(item.side, item.pairs || []));
+      else if (event.type === 'var') {
+        const side = data.side === 'home' || data.side === 'away' ? data.side : '';
+        if (data.phase === 'check') model3.varCheck({ side, kind: data.kind, motive: data.motive });
+        else if (data.phase === 'clear') model3.varClear();
+        else {
+          const cardType = window.PlacarRules && window.PlacarRules.varChainedCard ? window.PlacarRules.varChainedCard({ decision: data.decision, cardType: data.cardType }) : null;
+          const card = cardType && side && data.name ? { type: cardType, number: data.number, name: data.name, photo: photo(side, data) } : null;
+          model3.varDecision({ side, decision: data.decision, decisionText: data.decisionText, number: data.number, name: data.name, card });
         }
-        const held = (model3LineupLink && model3LineupLink.goal(side, previous[side], scoreSnapshot[side]))
-          || (model3IntroLink && model3IntroLink.goal(side, previous[side], scoreSnapshot[side]))
-          || (model3TableLink && model3TableLink.goal(side, previous[side], scoreSnapshot[side]))
-          || (model3CupLink && model3CupLink.goal(side, previous[side], scoreSnapshot[side]));
-        if (!held) model3.playGoal(side, previous[side], scoreSnapshot[side]);
-      });
-      const goalTest = scoreboardModule.goalTest || {};
-      if (lastGoalTestId === null) lastGoalTestId = goalTest.id || 0;
-      else if (goalTest.id && goalTest.id !== lastGoalTestId) {
-        lastGoalTestId = goalTest.id;
-        if (['home', 'away'].includes(goalTest.side)) model3.testGoal(goalTest.side);
       }
-      // Estatística: pedido novo mostra/retira; com a faixa no ar, números e jogo atualizam a cada estado.
-      const statShow = visual.statShow || {};
-      // Confronto do jogo: a linha troca a cada 3 s depois da entrada (contando do pedido lido).
-      if (statShow.id && statShow.id !== tieStripId) { tieStripId = statShow.id; tieStripStart = performance.now(); }
-      const tieRow = Math.max(0, Math.floor((performance.now() - tieStripStart - TIE_STRIP_IN) / TIE_STRIP_STEP));
-      const statData = statShow.active ? model3StatSnapshot(game, statShow, state.catalog, tieRow) : null;
-      tieStripRow = statShow.active && statShow.key === 'tie' ? tieRow : null;
-      if (lastStatShowId === null) lastStatShowId = statShow.id || 0;
-      else if (statShow.id && statShow.id !== lastStatShowId) {
-        lastStatShowId = statShow.id;
-        if (statShow.active) model3.showStat(statData, statShow.seconds, statShow.fixed);
-        else model3.hideStat();
-      } else if (statShow.active) model3.updateStat(statData);
-      // Autor do gol: pedido novo do painel toca a faixa do jogador (o primeiro lido só marca a referência).
-      const scorerShow = visual.scorerShow || {};
-      if (lastScorerId === null) lastScorerId = scorerShow.id || 0;
-      else if (scorerShow.id && scorerShow.id !== lastScorerId) {
-        lastScorerId = scorerShow.id;
-        const side = scorerShow.side === 'away' ? 'away' : 'home';
-        // Gol com autor já tocou junto com o gol; sem gol detectado (placar fora do ar etc.), mostra só a faixa.
-        if (!(scorerShow.withGoal && comboPlayed)) model3.playScorer(side, { number: scorerShow.number, name: scorerShow.name, photo: scorerPhoto(game, state.catalog, side, scorerShow) });
-      }
+    });
+    renderModel3(game, scoreboardModule, shown);
+    // Ao abrir com uma checagem de VAR em andamento, ela volta parada.
+    const varShow = visual.varShow || {};
+    if (firstRender && model3 && varShow.phase === 'check' && varShow.id) {
+      model3.varCheck({ side: varShow.side === 'home' || varShow.side === 'away' ? varShow.side : '', kind: varShow.kind, motive: varShow.motive }, { instant: true });
     }
+    if (!model3) return;
+    // Depois do placar: correção cancela gols na fila; gol só com o placar exibido (com autor, já com o jogador);
+    // autor sem gol (ou com o placar fora do ar) mostra só a faixa.
+    fresh.forEach(event => {
+      const data = event.data || {};
+      if (event.type === 'goalCancel') model3.cancelGoals();
+      else if (event.type === 'goal') {
+        const scorer = data.scorer ? { number: data.scorer.number, name: data.scorer.name, photo: photo(data.side, data.scorer) } : null;
+        if (!shown) { if (scorer) model3.playScorer(data.side, scorer); return; }
+        if (scorer && !model3LineupBusy()) { model3.playGoalWithScorer(data.side, data.from, data.to, scorer); return; }
+        const held = (model3LineupLink && model3LineupLink.goal(data.side, data.from, data.to))
+          || (model3IntroLink && model3IntroLink.goal(data.side, data.from, data.to))
+          || (model3TableLink && model3TableLink.goal(data.side, data.from, data.to))
+          || (model3CupLink && model3CupLink.goal(data.side, data.from, data.to));
+        if (!held) model3.playGoal(data.side, data.from, data.to);
+        if (scorer) model3.playScorer(data.side, scorer);
+      } else if (event.type === 'scorer') model3.playScorer(data.side, { number: data.number, name: data.name, photo: photo(data.side, data) });
+      else if (event.type === 'goalTest') model3.testGoal(data.side);
+    });
+    // Estatística: pedido novo mostra/retira; com a faixa no ar, números e jogo atualizam a cada estado.
+    const statShow = visual.statShow || {};
+    // Confronto do jogo: a linha troca a cada 3 s depois da entrada (contando do pedido lido).
+    if (statShow.id && statShow.id !== tieStripId) { tieStripId = statShow.id; tieStripStart = performance.now(); }
+    const tieRow = Math.max(0, Math.floor((performance.now() - tieStripStart - TIE_STRIP_IN) / TIE_STRIP_STEP));
+    const statData = statShow.active ? model3StatSnapshot(game, statShow, state.catalog, tieRow) : null;
+    tieStripRow = statShow.active && statShow.key === 'tie' ? tieRow : null;
+    if (lastStatShowId === null) lastStatShowId = statShow.id || 0;
+    else if (statShow.id && statShow.id !== lastStatShowId) {
+      lastStatShowId = statShow.id;
+      if (statShow.active) model3.showStat(statData, statShow.seconds, statShow.fixed);
+      else model3.hideStat();
+    } else if (statShow.active) model3.updateStat(statData);
   }
 
   // Escalação do Modelo 3: sai no visual do pacote (overlay-model3-lineup.js).

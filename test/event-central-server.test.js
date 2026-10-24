@@ -84,3 +84,10 @@ test('a lista guarda os últimos 200 e descarta o que não é acontecimento', ()
   assert.equal(value.events.items.length, 200);
   assert.deepEqual([value.events.items[0].id, value.events.items.at(-1).id], [61, 260]);
 });
+
+test('painel: cartão Acontecimentos no Ao vivo com a lista e os filtros', async () => {
+  const html = await (await fetch(`${origin}/control.html`)).text();
+  assert.match(html, /class="card live-events-card"/);
+  assert.match(html, /id="eventsList"/);
+  for (const filter of ['goals', 'cards', 'subs', 'var', 'screens', 'other']) assert.match(html, new RegExp(`data-event-filter="${filter}"`), filter);
+});

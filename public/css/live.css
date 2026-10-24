@@ -244,3 +244,14 @@ body[data-active-page="live"] .page-heading p{display:none}
 .live-table-card .table-feed,.live-cup-card .table-feed{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .live-table-card .round-feed{font-size:12px;opacity:.95}
 .live-table-card .round-feed.is-unknown{color:#f0b429}
+
+/* Acontecimentos (central do servidor): lista do jogo em edição, filtros por tipo. */
+.live-events-card .events-filters{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.live-events-card .events-filters .chip:not(.is-on){opacity:.45}
+.events-list{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto;display:grid;gap:4px}
+.events-item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.04);border-left:3px solid #6b7280;font-size:13px}
+.events-item b{font-variant-numeric:tabular-nums;opacity:.85}
+.events-item small{opacity:.6;font-size:11px}
+.events-item.is-goals{border-left-color:#22c55e}.events-item.is-cards{border-left-color:#eab308}.events-item.is-subs{border-left-color:#38bdf8}
+.events-item.is-var{border-left-color:#a855f7}.events-item.is-screens{border-left-color:#f97316}
+.events-empty{opacity:.6;font-size:13px;padding:6px 2px}

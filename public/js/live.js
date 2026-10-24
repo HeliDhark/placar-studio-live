@@ -1058,6 +1058,66 @@
     renderPenalties();
     renderSceneOptions();
     renderOtherGames();
+    renderEvents();
+  }
+
+  // Acontecimentos (central do servidor): os últimos 50 do jogo em edição, do mais novo para o mais antigo; os
+  // filtros por tipo ficam guardados só neste computador.
+  const EVENT_GROUPS = { goal: 'goals', goalCancel: 'goals', scorer: 'goals', card: 'cards', sub: 'subs', var: 'var', screen: 'screens', period: 'other', penalty: 'other', goalTest: 'other' };
+  const EVENT_FILTERS_KEY = 'placar-acontecimentos-filtros';
+  let eventFilters = (() => { try { return JSON.parse(localStorage.getItem(EVENT_FILTERS_KEY) || 'null') || {}; } catch { return {}; } })();
+  let eventsToken = '';
+  function eventText(event, teams) {
+    const data = event.data || {};
+    const team = side => ((teams || {})[side] || {}).name || (side === 'away' ? 'Visitante' : 'Casa');
+    const player = item => [item && item.number, item && item.name].filter(Boolean).join(' ');
+    const cards = { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' };
+    const screens = { stat: 'Estatística', intro: 'Apresentação dos times', table: 'Tabela', cup: 'Copa', lineup: 'Escalação' };
+    const periodName = key => window.Placar.periods[key] || key || '—';
+    switch (event.type) {
+      case 'goal': return `GOL · ${team(data.side)} · ${data.from} → ${data.to}${data.scorer && data.scorer.name ? ` · ${player(data.scorer)}` : ''}`;
+      case 'goalCancel': return `GOL RETIRADO · ${team(data.side)} · ${data.from} → ${data.to}`;
+      case 'scorer': return `AUTOR DO GOL · ${team(data.side)} · ${player(data)}`;
+      case 'card': return `${cards[data.type] || 'CARTÃO'} · ${team(data.side)}${player(data) ? ` · ${player(data)}` : ''}`;
+      case 'sub': return `SUBSTITUIÇÃO · ${(data.events || []).map(item => `${team(item.side)}: ${(item.pairs || []).map(pair => `sai ${pair.outName || pair.outNumber}, entra ${pair.inName || pair.inNumber}`).join('; ')}`).join(' · ')}`;
+      case 'var': return data.phase === 'check' ? `VAR · checagem${data.motive ? `: ${data.motive}` : ''}` : data.phase === 'clear' ? 'VAR · retirado' : `VAR · decisão${data.decisionText ? `: ${data.decisionText}` : ''}`;
+      case 'period': return `${periodName(data.from)} → ${periodName(data.to)}`;
+      case 'penalty': return `PÊNALTI · ${team(data.side)} · ${data.result ? 'converteu' : 'perdeu'} (${data.index + 1}ª cobrança)`;
+      case 'screen': return `TELA · ${screens[data.kind] || data.kind} ${data.action === 'show' ? 'pedida' : 'retirada'}`;
+      case 'goalTest': return `TESTE DE GOL · ${team(data.side)}`;
+      default: return event.type;
+    }
+  }
+  function renderEvents() {
+    const current = game();
+    const all = ((state().events || {}).items || []).filter(event => event.gameId === current.id);
+    const shown = all.filter(event => eventFilters[EVENT_GROUPS[event.type] || 'other'] !== false).slice(-50).reverse();
+    $$('[data-event-filter]').forEach(button => button.classList.toggle('is-on', eventFilters[button.dataset.eventFilter] !== false));
+    const token = JSON.stringify([current.id, shown.map(event => event.id), current.teams.home.name, current.teams.away.name]);
+    if (token === eventsToken) return;
+    eventsToken = token;
+    $('#eventsInfo').textContent = all.length ? `${all.length} neste jogo` : '';
+    const list = $('#eventsList');
+    list.textContent = '';
+    if (!shown.length) {
+      const empty = document.createElement('li');
+      empty.className = 'events-empty';
+      empty.textContent = all.length ? 'Nenhum acontecimento com esses filtros.' : 'Nada ainda neste jogo: gols, cartões, substituições, VAR e telas aparecem aqui.';
+      list.appendChild(empty);
+      return;
+    }
+    shown.forEach(event => {
+      const item = document.createElement('li');
+      item.className = `events-item is-${EVENT_GROUPS[event.type] || 'other'}`;
+      const minute = document.createElement('b');
+      minute.textContent = event.minute || '—';
+      const text = document.createElement('span');
+      text.textContent = eventText(event, current.teams);
+      const origin = document.createElement('small');
+      origin.textContent = event.origin === 'sofascore' ? 'SofaScore' : event.origin === 'painel' ? 'painel' : 'sistema';
+      item.append(minute, text, origin);
+      list.appendChild(item);
+    });
   }
 
   function changeOtherScore(spec) {
@@ -1072,6 +1132,12 @@
 
   function bind() {
     bindStats();
+    $$('[data-event-filter]').forEach(button => button.addEventListener('click', () => {
+      eventFilters = { ...eventFilters, [button.dataset.eventFilter]: eventFilters[button.dataset.eventFilter] === false };
+      try { localStorage.setItem(EVENT_FILTERS_KEY, JSON.stringify(eventFilters)); } catch {}
+      eventsToken = '';
+      renderEvents();
+    }));
     $$('[data-score]').forEach(button => button.addEventListener('click', () => {
       const key = button.dataset.score === 'home' ? 'scoreHome' : 'scoreAway';
       patchMatch('score', { [key]: Math.max(0, (Number(game().match[key]) || 0) + Number(button.dataset.delta)) });
