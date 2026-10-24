@@ -111,6 +111,9 @@ entre uma leitura e outra viram dois; o gol apertado no painel e confirmado
 depois pelo SofaScore conta uma vez; a primeira leitura de um link e a troca de
 link não viram gol. No Ao vivo, o cartão Acontecimentos mostra os últimos 50 do
 jogo em edição, com filtros por tipo.
+Correção (1.0.56): depois de uma disputa de pênaltis, o placar lido do SofaScore
+somava as cobranças aos gols (0 × 1 com pênaltis 5 × 3 aparecia 5 × 4); agora
+o placar e o agregado usam só os gols do jogo, e os pênaltis ficam à parte.
 
 1.0.55: o placar Padrão e o Simplificado foram retirados; o OBS mostra o
 Modelo 3 (TV). Cenas antigas passam para ele com a posição e a escala dele

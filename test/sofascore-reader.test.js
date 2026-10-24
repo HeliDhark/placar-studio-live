@@ -311,3 +311,19 @@ test('windows-feeder manager: isSofaScore detecta corretamente o provedor da aba
   assert.equal(isSofaScore(null), false);
 });
 
+
+// Jogo decidido nos pênaltis (Palmeiras x Fluminense, Libertadores 2026): o SofaScore soma as cobranças em "current"
+// (5 × 4); o placar é o do jogo (0 × 1), os pênaltis ficam à parte (5 × 3) e o agregado não perde os gols da ida.
+test('placar depois dos pênaltis: gols do jogo sem as cobranças; agregado também', () => {
+  const doc = { title: 'Palmeiras vs Fluminense', body: { innerText: '' }, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
+  const next = { props: { pageProps: { event: {
+    id: 17116882, homeTeam: { name: 'Palmeiras', id: 1963 }, awayTeam: { name: 'Fluminense', id: 1961 },
+    homeScore: { current: 5, display: 0, period1: 0, period2: 0, normaltime: 0, penalties: 5, aggregated: 2 },
+    awayScore: { current: 4, display: 1, period1: 0, period2: 1, normaltime: 1, penalties: 3, aggregated: 2 },
+    status: { code: 120, description: 'AP', type: 'finished' }, previousLegEventId: 17116828, tournament: { name: 'CONMEBOL Libertadores' }
+  } } } };
+  const payload = readSofaScoreData(doc, { location: { href: 'https://www.sofascore.com/pt/football/match/palmeiras-fluminense/x#id:17116882' } }, next);
+  assert.deepEqual([payload.scoreHome, payload.scoreAway], [0, 1]);
+  assert.deepEqual([payload.penaltyScoreHome, payload.penaltyScoreAway], [5, 3]);
+  assert.deepEqual([payload.aggregateHomeBase, payload.aggregateAwayBase], [2, 1]);
+});

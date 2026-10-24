@@ -573,13 +573,21 @@
     };
   }
 
+  // Gols do jogo: o SofaScore soma as cobranças de pênalti em "current" depois de uma disputa (0 × 1 vira 5 × 4);
+  // o placar é current − penalties (ou display, sem current).
+  function matchGoals(score) {
+    if (!score) return null;
+    if (typeof score.current === 'number') return Math.max(0, score.current - (typeof score.penalties === 'number' ? score.penalties : 0));
+    return typeof score.display === 'number' ? score.display : null;
+  }
+
   function extractAggregate(event, doc) {
     const homeScore = (event && event.homeScore) || {};
     const awayScore = (event && event.awayScore) || {};
 
     if (typeof homeScore.aggregated === 'number' && typeof awayScore.aggregated === 'number') {
-      const currentHome = typeof homeScore.current === 'number' ? homeScore.current : (typeof homeScore.display === 'number' ? homeScore.display : 0);
-      const currentAway = typeof awayScore.current === 'number' ? awayScore.current : (typeof awayScore.display === 'number' ? awayScore.display : 0);
+      const currentHome = matchGoals(homeScore) || 0;
+      const currentAway = matchGoals(awayScore) || 0;
       const aggregateHomeBase = Math.max(0, homeScore.aggregated - currentHome);
       const aggregateAwayBase = Math.max(0, awayScore.aggregated - currentAway);
       const hasPreviousLeg = Boolean(event && event.previousLegEventId);
@@ -597,8 +605,8 @@
       const text = clean((doc.body && doc.body.innerText) || doc.textContent || '');
       const mAgg = text.match(/(?:agregado|aggregate|agg)\s*:?\s*(\d+)\s*[-–—:]\s*(\d+)/i);
       if (mAgg) {
-        const currentHome = typeof homeScore.current === 'number' ? homeScore.current : 0;
-        const currentAway = typeof awayScore.current === 'number' ? awayScore.current : 0;
+        const currentHome = matchGoals(homeScore) || 0;
+        const currentAway = matchGoals(awayScore) || 0;
         const aggHomeTotal = Number(mAgg[1]);
         const aggAwayTotal = Number(mAgg[2]);
         return {
@@ -738,8 +746,8 @@
       text: clean(awayTeam.teamColors.text)
     } : null;
 
-    const scoreHome = typeof homeScore.current === 'number' ? homeScore.current : (typeof homeScore.display === 'number' ? homeScore.display : null);
-    const scoreAway = typeof awayScore.current === 'number' ? awayScore.current : (typeof awayScore.display === 'number' ? awayScore.display : null);
+    const scoreHome = matchGoals(homeScore);
+    const scoreAway = matchGoals(awayScore);
 
     const period = normalizePeriod(status.description, status.code);
     const { clock, precision: clockPrecision } = calculateClock(event, doc);
