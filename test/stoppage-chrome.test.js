@@ -157,7 +157,7 @@ test('Validação Visual no Chrome (CDP): Acréscimos sem aba vazia e início co
     }
     assert.ok(overlayReady, 'Overlay carregado no Google Chrome');
 
-    const artifactDir = 'C:\\Users\\Hugo\\.gemini\\antigravity\\brain\\c3948e25-9f42-402f-a7b4-28a411eb45d1';
+    const artifactDir = os.tmpdir();
 
     // =========================================================================
     // CENÁRIO 1: Fim do 1T (45:10) SEM acréscimos definidos (added = 0)

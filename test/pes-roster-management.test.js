@@ -104,10 +104,10 @@ test('PES: Elenco Fechado, Exclusividade de Clube e Transferência no Google Chr
 
   // Semente inicial: Flamengo (com Arrascaeta) e Fluminense (com Cano)
   const initialCatalog = {
-    continents: [],
-    organizations: [],
-    countries: [{ id: 'country_bra', name: 'Brasil' }],
-    federations: [],
+    places: [
+      { id: 'continent_america_sul', kind: 'continent', name: 'América do Sul', parentId: 'world' },
+      { id: 'country_bra', kind: 'country', name: 'Brasil', parentId: 'continent_america_sul' }
+    ],
     competitions: [],
     coaches: [],
     teams: [
@@ -116,7 +116,7 @@ test('PES: Elenco Fechado, Exclusividade de Clube e Transferência no Google Chr
         name: 'Flamengo',
         abbr: 'FLA',
         type: 'club',
-        countryId: 'country_bra',
+        placeId: 'country_bra',
         crest: '/fla.png',
         playerIds: ['player_arrascaeta'],
         defaultStarterIds: ['player_arrascaeta']
@@ -126,7 +126,7 @@ test('PES: Elenco Fechado, Exclusividade de Clube e Transferência no Google Chr
         name: 'Fluminense',
         abbr: 'FLU',
         type: 'club',
-        countryId: 'country_bra',
+        placeId: 'country_bra',
         crest: '/flu.png',
         playerIds: ['player_cano'],
         defaultStarterIds: ['player_cano']
@@ -208,19 +208,15 @@ test('PES: Elenco Fechado, Exclusividade de Clube e Transferência no Google Chr
       await new Promise(r => setTimeout(r, 100));
     }
 
-    // 1. Abre Banco Esportivo -> 3. Times e seleções -> Seleciona Fluminense
+    // 1. Abre Banco Esportivo → América do Sul → Brasil → Fluminense
     const fluInspect = await client.call('Runtime.evaluate', {
       expression: `
         (() => {
           document.querySelector('[data-page-target="library"]')?.click();
-          document.querySelector('[data-catalog-tab="teams"]')?.click();
-
-          const teamSelect = document.querySelector('[data-catalog-select="teams"]');
-          const optsBefore = [...teamSelect?.options || []].map(o => o.value);
-          if (teamSelect) {
-            teamSelect.value = 'team_flu';
-            teamSelect.dispatchEvent(new Event('change', { bubbles: true }));
-          }
+          document.querySelector('[data-place="continent_america_sul"]')?.click();
+          document.querySelector('[data-place="country_bra"]')?.click();
+          const optsBefore = [...document.querySelectorAll('#catalogPlaceClubs [data-open-team]')].map(chip => chip.dataset.openTeam);
+          document.querySelector('[data-open-team="team_flu"]')?.click();
 
           const rosterRows = [...document.querySelectorAll('#catalogTeamRoster .catalog-roster-row')].map(r => r.textContent.trim());
           const hasArrascaeta = rosterRows.some(text => text.includes('Arrascaeta'));
@@ -229,7 +225,7 @@ test('PES: Elenco Fechado, Exclusividade de Clube e Transferência no Google Chr
 
           return {
             optsBefore,
-            teamSelectVal: teamSelect?.value,
+            teamSelectVal: document.getElementById('catalogTeamName')?.value === 'Fluminense' ? 'team_flu' : '',
             previewSrc: document.getElementById('catalogTeamCrestPreview')?.getAttribute('src'),
             rosterRows,
             hasArrascaeta,
@@ -312,7 +308,7 @@ test('PES: Elenco Fechado, Exclusividade de Clube e Transferência no Google Chr
     const screenshot = await client.call('Page.captureScreenshot', { format: 'png' });
     assert.ok(screenshot.data, 'Screenshot capturado');
 
-    const artifactPath = path.join('C:\\Users\\Hugo\\.gemini\\antigravity\\brain\\c3948e25-9f42-402f-a7b4-28a411eb45d1', 'chrome-pes-roster-management.png');
+    const artifactPath = path.join(os.tmpdir(), 'chrome-pes-roster-management.png');
     fs.writeFileSync(artifactPath, Buffer.from(screenshot.data, 'base64'));
     assert.ok(fs.existsSync(artifactPath), 'Screenshot gravado no artifact directory');
 

@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.49
+PLACAR STUDIO LIVE 1.0.50
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -21,8 +21,8 @@ O QUE ESTÁ INCLUÍDO
 - Apresentação animada por linhas, quadro tático e listas independentes.
 - Exibição da escalação de um time ou das duas equipes em sequência/lado a lado.
 - Módulo de background 1920 × 1080 com faixas dinâmicas dos times e chat BotRix.
-- Banco esportivo com continentes, entidades, países, federações, competições,
-  clubes, seleções, jogadores e técnicos.
+- Banco esportivo em árvore (Mundo, continentes, países e Outros) com
+  competições, clubes, seleções, jogadores e técnicos.
 - Carregamento de identidade, cores e elenco do banco para qualquer jogo.
 - Controle manual completo.
 - Quantos jogos independentes você precisar, criados e removidos no painel.
@@ -79,19 +79,34 @@ mostra NO AR (e em qual cena) ou fora do ar em cada jogo.
 
 BANCO ESPORTIVO
 
-A página Banco esportivo organiza cadastros reutilizáveis em quatro etapas:
+A página Banco esportivo é uma árvore (1.0.50). À esquerda ficam os lugares:
+Mundo, os continentes (já vêm criados), os países dentro de cada continente e
+Outros. Clique num lugar para ver, à direita, o que ele tem:
 
-1. Estrutura: continentes, organizações mundiais ou confederações, países e
-   federações nacionais opcionais.
-2. Competições: entidade organizadora, tipo de participante e logo. Os times
-   elegíveis são filtrados pela área da entidade; Convidados permite exceções.
-3. Times e seleções: identidade, país, categoria, cores, formação padrão,
-   escudo, elenco, titulares padrão e comissão técnica.
-4. Jogadores e técnicos: nacionalidade, posição, número, foto e vínculos. Um
-   jogador pode ter número, posição e foto diferentes no clube e na seleção.
+- Mundo: competições mundiais (Copa do Mundo, Mundial de Clubes).
+- Continente: competições continentais (Libertadores, Champions) e os países.
+  Use "+ país" para criar um país dentro dele.
+- País: competições nacionais, seleções e times. "+ time" e "+ seleção" criam
+  o cadastro já dentro do país (sem escolher país em lista).
+- Outros: competições extraoficiais e times de fora da árvore.
 
-Escudo do time e logo da competição são obrigatórios. Fotos de jogadores e
-técnicos são opcionais. O cadastro é incluído no backup normal do painel.
+Seleções têm categoria (principal, feminino, sub-23, sub-20, sub-17, sub-15).
+"+ competição" cria a competição no lugar escolhido. Em "Times da competição"
+aparecem os times daquele lugar: no país, os do país; no continente, os dos
+países dele; no Mundo, as seleções (filtradas pela categoria da competição);
+em Outros, de qualquer lugar. Dá para buscar pelo nome, marcar todos de outra
+competição do mesmo lugar em "Usar os times de…", criar um time novo que já
+entra na competição em "+ time" e, no Avançado, mostrar times de outros
+lugares. Um time é um cadastro só, compartilhado entre as competições.
+
+Lugar só pode ser excluído vazio (sem países, times e competições). Escudo,
+logo e bandeira são opcionais. Jogadores e técnicos continuam na aba própria,
+com nacionalidade, posição, número, foto e vínculos. O cadastro é incluído no
+backup normal do painel.
+
+Ao abrir a 1.0.50 pela primeira vez, o Banco antigo (com entidades e
+federações) é guardado no arquivo data\catalog-antes-da-arvore-<data>.json e o
+Banco começa vazio, só com os continentes.
 
 Tabela de classificação (em cada competição):
 - ID no SofaScore: o código do time e da competição no SofaScore (usado pelo

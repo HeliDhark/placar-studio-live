@@ -517,7 +517,7 @@ test('Bateria 3 - Cenário 5: Renderização Real no Google Chrome via CDP (com 
     const screenshot = await client.call('Page.captureScreenshot', { format: 'png' });
     assert.ok(screenshot.data, 'Screenshot com fotos capturado pelo Chrome');
 
-    const artifactPath = path.join('C:\\Users\\Hugo\\.gemini\\antigravity\\brain\\c3948e25-9f42-402f-a7b4-28a411eb45d1', 'chrome-model3-imported-photos.png');
+    const artifactPath = path.join(os.tmpdir(), 'chrome-model3-imported-photos.png');
     fs.writeFileSync(artifactPath, Buffer.from(screenshot.data, 'base64'));
     assert.ok(fs.existsSync(artifactPath), 'Arquivo gravado no diretório de artefatos');
 

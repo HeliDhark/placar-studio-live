@@ -540,6 +540,13 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
   assert.ok(html.includes('js/catalog-standings.js'));
 });
 
+test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
+  const html = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose']) assert.match(html, new RegExp('id="' + id + '"'), id);
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.50'));
+  assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
+});
+
 test('tabelas: pedido da tela normalizado e vaga garantida guardada', async () => {
   const shown = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { tableShow: { id: 5, action: 'x', competitionId: 'liga', groupId: 'g1', kind: 'x', mode: 'x', page: 99, top: 0, teamIds: ['a', 'b'], seconds: 500, fixed: 1 } } }) });
   assert.deepEqual(shown.visual.tableShow, { id: 5, action: 'hide', competitionId: 'liga', groupId: 'g1', kind: 'mini', mode: 'page', page: 10, top: 4, teamIds: ['a', 'b'], seconds: 120, fixed: true, live: false });
@@ -2446,7 +2453,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.49'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.50'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
-  assert.ok(!html.includes('?v=1.0.48') && !overlay.includes('?v=1.0.48'));
+  assert.ok(!html.includes('?v=1.0.49') && !overlay.includes('?v=1.0.49'));
 });
