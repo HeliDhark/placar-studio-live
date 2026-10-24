@@ -45,16 +45,21 @@ const mime = {
   '.svg': 'image/svg+xml'
 };
 
-fs.mkdirSync(dataRoot, { recursive: true });
-fs.mkdirSync(fontsRoot, { recursive: true });
-if (!fs.existsSync(statePath)) fs.copyFileSync(defaultStatePath, statePath);
+// Carregado por um teste (require), o servidor não lê nem grava a pasta de dados: na pasta principal ela é o placar
+// de verdade do usuário. Só o programa rodando (node server.js) usa o data/state.json.
+const isMain = require.main === module;
+if (isMain) {
+  fs.mkdirSync(dataRoot, { recursive: true });
+  fs.mkdirSync(fontsRoot, { recursive: true });
+  if (!fs.existsSync(statePath)) fs.copyFileSync(defaultStatePath, statePath);
+}
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 }
 
 let state;
-try { state = readJson(statePath); }
+try { state = readJson(isMain ? statePath : defaultStatePath); }
 catch { state = readJson(defaultStatePath); }
 
 function atomicWrite() {
@@ -223,7 +228,7 @@ function migrateOldCatalog(value) {
   const old = safeObject(value.catalog) ? value.catalog : null;
   const hasContent = old && ['continents', 'organizations', 'countries', 'federations', 'competitions', 'teams', 'players', 'coaches']
     .some(key => Array.isArray(old[key]) && old[key].length);
-  if (hasContent) {
+  if (hasContent && (isMain || process.env.PLACAR_DATA_ROOT)) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     try { fs.writeFileSync(path.join(dataRoot, `catalog-antes-da-arvore-${stamp}.json`), JSON.stringify(old, null, 2)); } catch {}
   }
@@ -1125,7 +1130,7 @@ function migrateState(value) {
   return changed;
 }
 
-if (migrateState(state)) atomicWrite();
+if (migrateState(state) && isMain) atomicWrite();
 
 function headers(extra = {}) {
   return {
