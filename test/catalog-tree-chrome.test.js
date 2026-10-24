@@ -136,15 +136,34 @@ test('Banco em árvore no Chrome: país, times, competição com os times do lug
       $('#catalogCompetitionClose').click();
       $('#catalogPlaceDelete').click();
       await wait(300);
+      const deleteToast = $('#toast')?.textContent;
+      // Mesmo nome em outro país é outro time (não atualiza o do Brasil).
+      $('[data-place="continent_america_sul"]').click();
+      $('#catalogPlaceAddChild').click();
+      $('#catalogPlaceName').value = 'Uruguai';
+      $('#catalogPlaceSave').click();
+      await wait(1200);
+      $('#catalogPlaceNewClub').click();
+      await wait(300);
+      $('#catalogTeamName').value = 'Cruzeiro';
+      $('#catalogTeamName').dispatchEvent(new Event('input', { bubbles: true }));
+      const saveLabel = $('[data-catalog-save="teams"]').textContent;
+      $('#catalogTeamAbbr').value = 'CRU';
+      $('[data-catalog-save="teams"]').click();
+      await wait(1100);
+      $('#catalogTeamClose').click();
       const catalog = await state();
+      const uruguay = catalog.places.find(item => item.name === 'Uruguai');
       return {
-        title: $('#catalogPlaceTitle').textContent,
-        clubs: [...document.querySelectorAll('#catalogPlaceClubs [data-open-team]')].map(chip => chip.textContent),
+        title: document.querySelector('[data-place="' + catalog.places.find(item => item.name === 'Brasil').id + '"]') ? 'Brasil' : '',
+        clubs: catalog.teams.filter(item => item.placeId === catalog.places.find(place => place.name === 'Brasil').id).map(item => item.name).sort(),
         competitions: catalog.competitions.map(item => [item.name, item.participantIds.length, item.placeId]),
         brazil: catalog.places.find(item => item.name === 'Brasil'),
-        teamPlaces: [...new Set(catalog.teams.map(item => item.placeId))],
+        teamPlaces: [...new Set(catalog.teams.filter(item => item.placeId !== uruguay.id).map(item => item.placeId))],
+        cruzeiros: catalog.teams.filter(item => item.name === 'Cruzeiro').map(item => item.placeId === uruguay.id ? 'uruguai' : 'brasil').sort(),
+        saveLabel,
         hint,
-        toast: $('#toast')?.textContent,
+        toast: deleteToast,
         errors: window.__errors
       };
     `);
@@ -155,6 +174,8 @@ test('Banco em árvore no Chrome: país, times, competição com os times do lug
     assert.deepEqual(result.competitions, [['Campeonato Brasileiro', 3, result.brazil.id], ['Copa do Brasil', 3, result.brazil.id]]);
     assert.match(result.hint, /^3 marcado/);
     assert.match(result.toast, /Esvazie antes de excluir/);
+    assert.deepEqual(result.cruzeiros, ['brasil', 'uruguai'], 'mesmo nome em outro país é outro time');
+    assert.equal(result.saveLabel, 'Salvar time', 'não oferece atualizar o time de outro país');
     assert.deepEqual(result.errors, []);
   } finally {
     if (page) page.close();

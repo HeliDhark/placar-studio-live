@@ -248,10 +248,7 @@
       const sofaName = rawSlug ? rawSlug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '';
       const sofaCrest = `https://api.sofascore.app/api/v1/team/${sofaId}/image`;
 
-      const duplicate = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
-        sofascoreId: sofaId,
-        name: sofaName
-      }) : null;
+      const duplicate = existingTeam(sofaName, sofaId);
 
       if (duplicate && selected.teams !== duplicate.id) {
         selected.teams = duplicate.id;
@@ -600,6 +597,19 @@
     persist(next, 'Time excluído. Jogos já carregados mantêm sua cópia.');
   }
 
+  // Cadastro já existente: pelo ID do SofaScore em qualquer lugar; pelo nome, só no mesmo país (o Liverpool do
+  // Uruguai não é o da Inglaterra).
+  function existingTeam(name, sofascoreId) {
+    if (sofascoreId) {
+      const byId = window.PlacarCatalogApply.findTeamMatch(catalog(), { sofascoreId });
+      if (byId) return byId;
+    }
+    const key = normalized(name);
+    if (!key) return null;
+    const same = catalog().teams.filter(team => (team.placeId || 'other') === editing.teamPlace && normalized(team.name) === key);
+    return same.length === 1 ? same[0] : null;
+  }
+
   function saveTeam() {
     const nameVal = requireValue($('#catalogTeamName').value, 'o nome do time');
     const pIds = platformIds('catalogTeamId');
@@ -607,10 +617,7 @@
     let previous = entity('teams') || {};
 
     if (!selected.teams) {
-      const match = window.PlacarCatalogApply?.findTeamMatch?.(catalog(), {
-        name: nameVal,
-        sofascoreId: pIds.sofascore
-      });
+      const match = existingTeam(nameVal, pIds.sofascore);
       if (match) {
         id = match.id;
         previous = match;
@@ -917,7 +924,7 @@
       if (selected.teams) return;
       const name = $('#catalogTeamName')?.value;
       const sofascoreId = $('#catalogTeamIdSofascore')?.value;
-      const match = window.PlacarCatalogApply?.findTeamMatch?.(catalog(), { name, sofascoreId });
+      const match = existingTeam(name, sofascoreId);
       const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
       if (saveBtn) {
         saveBtn.textContent = match ? 'Atualizar time' : 'Salvar time';
