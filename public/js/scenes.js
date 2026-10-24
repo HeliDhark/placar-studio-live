@@ -141,7 +141,13 @@
     $('#backgroundGameField').classList.toggle('field-hidden', background.followScoreboardGame !== false);
     $('#backgroundCustomColors').classList.toggle('field-hidden', background.useTeamColors !== false);
     $('#deleteVisual').disabled = items.length <= 1;
-    renderTvOptions(module);
+    const linha = module.template === 'linha';
+    if (document.activeElement !== $('#visualScoreboardTemplate')) $('#visualScoreboardTemplate').value = linha ? 'linha' : 'tv';
+    $('#visualTvOptions').classList.toggle('field-hidden', linha);
+    $('#visualTemplateHint').textContent = linha
+      ? 'Placar em barra única (Modelo Linha). Posição 0/0 e escala 1 = como na arte, no canto superior esquerdo.'
+      : 'Placar de TV (Modelo 3). Posição 0/0 e escala 1 = canto superior esquerdo, como na TV.';
+    if (!linha) renderTvOptions(module);
     $$('[data-visual-field]').forEach(input => {
       const value = module[input.dataset.visualField];
       if (document.activeElement !== input) input.value = value == null ? '' : value;
@@ -200,6 +206,12 @@
       ensureBackgroundModule(visual).enabled = event.target.checked;
     }));
     $('#visualBackgroundEnabled').addEventListener('focus', () => setScenePanel('background'));
+    // Trocar o modelo da cena: posição e escala voltam ao lugar de cada modelo (0/0 e 1).
+    $('#visualScoreboardTemplate').addEventListener('change', event => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
+      Object.assign(visual.modules.scoreboard, { template: event.target.value === 'linha' ? 'linha' : 'tv', x: 0, y: 0, scale: 1 });
+    }));
     $('#visualTvOpenOnEnter').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.openOnEnter = event.target.checked; }));
     $('#visualTvTextFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.textFont = event.target.value; }));
     $('#visualTvNumberFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.numberFont = event.target.value; }));

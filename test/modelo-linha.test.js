@@ -60,3 +60,14 @@ test('cores das faixas do gol: principal e secundária; secundária parecida ou 
   assert.match(second, /^#[0-9a-f]{6}$/);
   assert.equal(goalColors('#00bf63', '')[1], goalColors('#00bf63', '#00bf63')[1]);
 });
+
+test('servidor: cena aceita Modelo 3 ou Modelo Linha; outro valor vira Modelo 3', () => {
+  const { migrateState } = require('../server');
+  const value = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'default-state.json'), 'utf8'));
+  value.visuals.items[0].modules.scoreboard = { ...value.visuals.items[0].modules.scoreboard, template: 'linha', x: 12, y: 8, scale: 1.2 };
+  value.visuals.items[1].modules.scoreboard = { ...value.visuals.items[1].modules.scoreboard, template: 'standard', x: 960, y: 36, scale: 0.55 };
+  migrateState(value);
+  const [linha, antigo] = value.visuals.items.map(item => item.modules.scoreboard);
+  assert.deepEqual([linha.template, linha.x, linha.y, linha.scale], ['linha', 12, 8, 1.2]);
+  assert.deepEqual([antigo.template, antigo.x, antigo.y, antigo.scale], ['tv', 0, 0, 1]);
+});

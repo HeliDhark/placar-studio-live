@@ -1434,7 +1434,7 @@ test('Cenas do OBS tem lista com cena principal; sem escolha de modelo nem ajust
     'data-visual-field="x"', 'data-visual-field="scale"', 'id="visualTvOptions"', 'id="copyVisualUrl"']) {
     assert.ok(scenes.includes(fragment), `falta ${fragment} em Cenas do OBS`);
   }
-  for (const fragment of ['data-scene-panel="penalties"', 'id="visualScoreboardTemplate"', 'data-visual-field="penaltyX"', 'data-visual-field="width"', 'penalties.homeBarColor', 'visual.fontSharpness', 'data-scoreboard-preset', 'data-lineup-visual-field']) {
+  for (const fragment of ['data-scene-panel="penalties"', 'data-visual-field="penaltyX"', 'data-visual-field="width"', 'penalties.homeBarColor', 'visual.fontSharpness', 'data-scoreboard-preset', 'data-lineup-visual-field']) {
     assert.ok(!html.includes(fragment), `sobrou ${fragment}`);
   }
   assert.match(html, /js\/scenes\.js/);
@@ -1596,7 +1596,7 @@ test('fontes do usuário: lista só fontes e entrega sem sair da pasta', async (
 
 test('painel oferece o Modelo 3 (TV) com suas opções', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
-  assert.doesNotMatch(control, /id="visualScoreboardTemplate"/);
+  assert.ok(control.includes('<select id="visualScoreboardTemplate"><option value="tv">Modelo 3 (TV)</option><option value="linha">Modelo Linha</option></select>'));
   for (const id of ['visualTvOptions', 'visualTvOpenOnEnter', 'visualTvTextFont', 'visualTvNumberFont']) assert.match(control, new RegExp(`id="${id}"`));
 });
 

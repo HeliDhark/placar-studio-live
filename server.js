@@ -732,17 +732,18 @@ function newGame(id, name, source = {}) {
   };
 }
 
-// Placar da cena: Modelo 3 (TV). Cena antiga do Padrão/Simplificado (removidos na 1.0.55) entra com a posição e a
-// escala do Modelo 3, porque x/y/escala deles tinham outro sentido.
+// Placar da cena: Modelo 3 (TV) ou Modelo Linha. Cena antiga do Padrão/Simplificado (removidos na 1.0.55) entra no
+// Modelo 3 com a posição e a escala dele, porque x/y/escala deles tinham outro sentido.
+const SCOREBOARD_TEMPLATES = ['tv', 'linha'];
 const OLD_SCOREBOARD_KEYS = ['width', 'penaltyX', 'penaltyY', 'penaltyScale', 'brightness', 'contrast', 'saturation', 'animationSpeed', 'fontFamily', 'fontSharpness', 'competitionFontSize', 'teamFontSize', 'scoreFontSize', 'clockFontSize'];
 function defaultVisualModule(source = {}) {
   const incoming = clone(source || {});
-  if (incoming.template !== 'tv') { delete incoming.x; delete incoming.y; delete incoming.scale; }
+  if (!SCOREBOARD_TEMPLATES.includes(incoming.template)) { delete incoming.x; delete incoming.y; delete incoming.scale; }
   OLD_SCOREBOARD_KEYS.forEach(key => { delete incoming[key]; });
   // x/y deslocam o gráfico inteiro; a escala parte do canto do placar.
   const value = deepMerge({ enabled: true, template: 'tv', gameId: 'game_1', x: 0, y: 0, scale: 1, openOnEnter: false, textFont: '', numberFont: '', clockFont: '' }, incoming);
   const finite = (number, fallback) => Number.isFinite(Number(number)) ? Number(number) : fallback;
-  value.template = 'tv';
+  value.template = SCOREBOARD_TEMPLATES.includes(incoming.template) ? incoming.template : 'tv';
   value.x = finite(value.x, 0);
   value.y = finite(value.y, 0);
   value.scale = Math.min(4, Math.max(.1, finite(value.scale, 1)));
