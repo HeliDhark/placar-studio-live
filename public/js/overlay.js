@@ -227,6 +227,8 @@
     // Acontecimentos novos da central (servidor): só os do jogo desta cena (teste de gol: desta cena), em ordem.
     // Ao abrir, só marca a referência: nada antigo toca de novo.
     const list = state.events && Array.isArray(state.events.items) ? state.events.items : [];
+    // Número menor que o último visto (estado trocado por backup antigo): recomeça dali, sem tocar nada.
+    if (lastEventId !== null && Number(state.events && state.events.seq) < lastEventId) lastEventId = Number(state.events.seq) || 0;
     const firstRender = lastEventId === null;
     const fresh = firstRender ? [] : list.filter(event => event.id > lastEventId && (event.type === 'goalTest' ? event.data.visualId === selectedVisual.id : event.gameId === game.id));
     lastEventId = list.reduce((max, event) => Math.max(max, Number(event.id) || 0), lastEventId || 0);

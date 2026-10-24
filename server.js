@@ -3390,9 +3390,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/state') {
       const next = JSON.parse(await readBody(req, 160 * 1024 * 1024) || '{}');
       if (!safeObject(next) || !safeObject(next.match) || !safeObject(next.teams) || !safeObject(next.visual)) return send(res, 400, 'Backup inválido.');
+      const previousSeq = Number(state.events && state.events.seq) || 0;
       state = next;
       migrateState(state);
       eventMemory = EventCentral.detectEvents(null, state).memory;
+      // O número da lista nunca volta (um OBS aberto continua reconhecendo os acontecimentos novos).
+      state.events.seq = Math.max(previousSeq, state.events.seq);
       pendingPairings.clear();
       deviceActivity.clear();
       feederLeases.clear();
@@ -3403,9 +3406,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/reset') {
+      const previousSeq = Number(state.events && state.events.seq) || 0;
       state = readJson(defaultStatePath);
       migrateState(state);
       eventMemory = EventCentral.detectEvents(null, state).memory;
+      // O número da lista nunca volta (um OBS aberto continua reconhecendo os acontecimentos novos).
+      state.events.seq = Math.max(previousSeq, state.events.seq);
       pendingPairings.clear();
       deviceActivity.clear();
       feederLeases.clear();

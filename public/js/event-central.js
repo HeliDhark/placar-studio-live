@@ -79,7 +79,8 @@
     games(state).forEach(game => {
       const before = watched(game);
       const after = next.games[game.id];
-      if (!before) return;
+      // Na disputa de pênaltis o número que muda não é gol nem correção (como o placar sempre fez).
+      if (!before || ['PENALTY_WAIT', 'PENALTIES'].includes(after.period)) return;
       ['home', 'away'].forEach(side => {
         if (after[side] < before[side]) add('goalCancel', game, { side, from: before[side], to: after[side] });
         for (let score = before[side] + 1; score <= after[side]; score += 1) {

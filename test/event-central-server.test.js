@@ -91,3 +91,21 @@ test('painel: cartão Acontecimentos no Ao vivo com a lista e os filtros', async
   assert.match(html, /id="eventsList"/);
   for (const filter of ['goals', 'cards', 'subs', 'var', 'screens', 'other']) assert.match(html, new RegExp(`data-event-filter="${filter}"`), filter);
 });
+
+test('SofaScore: placar sobe antes do nome (gol pendente de 5 s) = um gol; o nome depois vira só o autor', async () => {
+  const url = 'https://www.sofascore.com/pt/football/match/time-c-time-d/xyz#id:654321';
+  const state = await call('/api/state');
+  const items = state.games.items.map(game => game.id === 'game_3' ? { ...game, sofascore: { ...game.sofascore, url } } : game);
+  await call('/api/patch', { games: { ...state.games, items } });
+  const reading = (scoreHome, goals) => call('/api/sofascore', { url, provider: 'sofascore', homeName: 'Time C', awayName: 'Time D', scoreHome, scoreAway: 0, goals });
+  await reading(0, []);
+  const before = (await call('/api/state')).events.seq;
+  await reading(1, []);
+  assert.equal((await call('/api/state')).events.seq, before, 'esperando o nome do autor');
+  await new Promise(resolve => setTimeout(resolve, 6000));
+  let list = events(await call('/api/state')).filter(event => event.id > before);
+  assert.deepEqual(list.map(event => [event.type, event.gameId, event.origin, event.data.to]), [['goal', 'game_3', 'sofascore', 1]]);
+  await reading(1, [{ side: 'home', key: 'c1', playerName: 'Duda', minute: "30'" }]);
+  list = events(await call('/api/state')).filter(event => event.id > before);
+  assert.deepEqual(list.map(event => [event.type, event.data.name || '']), [['goal', ''], ['scorer', 'Duda']]);
+});

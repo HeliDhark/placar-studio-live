@@ -136,3 +136,13 @@ test('leitura silenciosa (primeira leitura do link, troca de link): o jogo só a
   state.games.items[0].match.scoreHome = 3;
   assert.deepEqual(run(result.memory, state).events.map(event => [event.type, event.data.from, event.data.to]), [['goal', 2, 3]]);
 });
+
+test('durante a disputa de pênaltis, número que sobe não é gol (como o placar sempre fez)', () => {
+  for (const period of ['PENALTY_WAIT', 'PENALTIES']) {
+    const state = baseState();
+    state.games.items[0].match.period = period;
+    const memory = start(state);
+    state.games.items[0].match.scoreHome = 1;
+    assert.deepEqual(types(run(memory, state).events), [], period);
+  }
+});

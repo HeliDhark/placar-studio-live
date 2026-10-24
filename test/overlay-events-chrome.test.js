@@ -72,5 +72,15 @@ test('a cena toca só os acontecimentos do jogo dela e reabrir não repete', { s
   await open();
   await wait(1200);
   assert.deepEqual(await run('window.__calls'), [], 'reabrir a fonte não repete nada');
+
+  // Reiniciar o estado com a fonte aberta: o número da lista não volta e o próximo gol toca.
+  const seqBefore = (await call('/api/state')).events.seq;
+  const reset = await call('/api/reset', {});
+  assert.ok(reset.events.seq >= seqBefore, 'o número da lista não volta depois de reiniciar');
+  const fresh = await call('/api/state');
+  const goalItems = fresh.games.items.map(game => game.id === 'game_1' ? { ...game, match: { ...game.match, scoreAway: 1 } } : game);
+  await call('/api/patch', { games: { ...fresh.games, items: goalItems } });
+  await wait(1200);
+  assert.deepEqual(await run('window.__calls'), [['playGoal', 'away', 0, 1]], 'depois de reiniciar, o gol toca');
   ws.close();
 });
