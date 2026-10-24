@@ -276,6 +276,25 @@
       title.textContent = 'Aguardando conexão';
       detail.textContent = 'O alimentador do Windows conectará nesta URL em segundo plano.';
     }
+    renderBancoStatus(config);
+  }
+
+  // O que o link reconheceu no Banco: a competição e os times ligados sozinhos (pelo ID do SofaScore).
+  function renderBancoStatus(config) {
+    const box = $('#sofascoreBancoStatus');
+    if (!box) return;
+    const game = activeGame();
+    const data = (window.PlacarCatalog && window.PlacarCatalog.catalogData()) || {};
+    const find = (list, id) => (data[list] || []).find(item => item.id === id);
+    if (!String(config.url || '').trim() || !config.lastUpdate) { box.textContent = ''; return; }
+    const competition = find('competitions', game.match.catalogCompetitionId);
+    const parts = [competition ? `${competition.name} ✓`
+      : `${game.match.competition || 'Competição'} — não está no Banco${config.tournamentId ? ` (crie a competição com o ID ${config.tournamentId} no SofaScore)` : ''}`];
+    ['home', 'away'].forEach(side => {
+      const team = find('teams', game.teams[side].catalogTeamId);
+      parts.push(team ? `${team.name} ✓` : `${game.teams[side].name} — não está no Banco`);
+    });
+    box.textContent = `No Banco: ${parts.join(' · ')}`;
   }
 
   function createEmptyGame(index) {

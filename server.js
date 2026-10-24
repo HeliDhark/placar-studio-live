@@ -2543,6 +2543,31 @@ function applyAutomaticCards(game, payload, isFirstReading) {
   return anyChanged;
 }
 
+// O link do SofaScore liga o jogo ao Banco pelo ID do SofaScore (competição e times), sem tirar o automático.
+// Escolhas à mão (Banco ou Manual) não mudam.
+function linkGameToCatalog(game, payload, catalog = state.catalog) {
+  if (!game || !safeObject(payload) || !safeObject(catalog)) return false;
+  const bySofascore = (list, id) => (Array.isArray(list) ? list : []).find(item => id && String((item.externalIds || {}).sofascore || '') === id);
+  let changed = false;
+  const match = game.match;
+  const tournamentId = cleanText(payload.tournamentId || (safeObject(payload.roundFeed) && payload.roundFeed.tournamentId), 20);
+  const competition = (match.competitionSource || 'sofascore') === 'sofascore' && !match.catalogCompetitionId && bySofascore(catalog.competitions, tournamentId);
+  if (competition) {
+    match.catalogCompetitionId = competition.id;
+    match.competitionSource = 'sofascore';
+    if (competition.name) match.competition = competition.name;
+    if (competition.logo && !match.competitionLogo) match.competitionLogo = competition.logo;
+    changed = true;
+  }
+  for (const side of ['home', 'away']) {
+    const team = game.teams[side];
+    if ((team.source || 'sofascore') !== 'sofascore' || team.catalogTeamId) continue;
+    const found = bySofascore(catalog.teams, cleanText(payload[`${side}ExternalId`], 20));
+    if (found) { team.catalogTeamId = found.id; changed = true; }
+  }
+  return changed;
+}
+
 function resetSofaScoreMatch(game, status = 'Aguardando o jogo selecionado') {
   if (!game || !safeObject(game.sofascore)) return;
   clearPendingGoalsForGame(game.id);
@@ -2578,6 +2603,10 @@ function resetSofaScoreMatch(game, status = 'Aguardando o jogo selecionado') {
   game.sofascore.lastStats = null;
   game.sofascore.homeExternalId = '';
   game.sofascore.awayExternalId = '';
+  game.sofascore.tournamentId = '';
+  // Ligações automáticas ao Banco são do jogo anterior; as escolhidas à mão ficam.
+  for (const side of ['home', 'away']) if ((game.teams[side].source || 'sofascore') === 'sofascore') game.teams[side].catalogTeamId = '';
+  if ((game.match.competitionSource || 'sofascore') === 'sofascore') game.match.catalogCompetitionId = '';
   const currentLineups = normalizeLineups(game.lineups);
   for (const side of ['home', 'away']) {
     if (currentLineups[side].source === 'sofascore') currentLineups[side] = defaultLineupTeam();
@@ -2739,6 +2768,8 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
     const externalId = cleanText(payload[`${side}ExternalId`], 20);
     if (externalId) config[`${side}ExternalId`] = externalId;
   }
+  const readTournamentId = cleanText(payload.tournamentId, 20);
+  if (readTournamentId) config.tournamentId = readTournamentId;
 
   const hadLastPage = Boolean(config.lastPage && sameSofaScoreMatch(config.lastPage, incomingUrl));
   const changedPage = config.lastPage && !sameSofaScoreMatch(config.lastPage, incomingUrl);
@@ -2754,6 +2785,7 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
 
   // Identidades dos times (nome, escudo, sigla e cores oficiais)
   applyTeamIdentities(game, payload);
+  linkGameToCatalog(game, payload);
 
   // Apresentação: Estádio, Cidade, Rodada e Árbitro
   if (sync.presentation !== false && shouldFeedModule(game, 'sofascore', 'presentation')) {
@@ -2768,7 +2800,8 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
     ((sync.competition !== false || match.competition === 'CAMPEONATO') && shouldFeedModule(game, 'sofascore', 'presentation')) ||
     (!match.competition || match.competition === 'CAMPEONATO');
 
-  if (competitionAllowed && payload.competition) {
+  // Competição ligada ao Banco: vale o nome do Banco.
+  if (competitionAllowed && payload.competition && !match.catalogCompetitionId) {
     match.competition = cleanText(payload.competition, 120);
   }
 
@@ -3344,5 +3377,5 @@ module.exports = {
   normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge,
   sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, normalizeLiveRounds,
   namesCompatible, findBestPlayerMatch, applyAutomaticCards, applyAutomaticStats, restoreGameStats, applyTeamIdentities,
-  applySofaScore, resetSofaScoreMatch, buildPenaltyRounds, applyPenaltyShootout
+  applySofaScore, resetSofaScoreMatch, linkGameToCatalog, buildPenaltyRounds, applyPenaltyShootout
 };

@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.50
+PLACAR STUDIO LIVE 1.0.51
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -354,6 +354,14 @@ cores dos times.
 
 
 ALIMENTAÇÃO PELO SOFASCORE
+
+Ligação com o Banco (1.0.51): ao ler o link do jogo, o placar procura no Banco a
+competição e os dois times pelo ID do SofaScore e liga o jogo a eles sozinho
+(a competição passa a usar o nome e o logo do Banco; tudo continua automático).
+Em Preparar jogo > Jogo, embaixo do link, aparece o que foi reconhecido, por
+exemplo: "No Banco: Campeonato Brasileiro ✓ · Cruzeiro ✓ · Remo — não está no
+Banco". Escolhas feitas à mão (Banco ou Manual) não são trocadas, e colar outro
+link desfaz só as ligações automáticas.
 
 1. Em Ajustes, ative “Executar jogos em segundo plano neste computador”.
 2. No topo do painel, escolha um jogo existente ou use Preparar jogo > Novo jogo.

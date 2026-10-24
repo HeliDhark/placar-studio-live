@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.50">
-  <link rel="stylesheet" href="css/live.css?v=1.0.50">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.50">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.50">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.50">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.51">
+  <link rel="stylesheet" href="css/live.css?v=1.0.51">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.51">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.51">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.51">
 </head>
 <body>
   <div class="app-shell">
@@ -242,6 +242,7 @@
             <button id="openSofaScore" class="button" type="button">Abrir no SofaScore</button>
             <div id="sofascoreConnection" class="connection-panel compact"><i></i><div><strong>Aguardando conexão</strong><small>Cole o link do jogo no SofaScore para começar.</small></div></div>
           </div>
+          <p id="sofascoreBancoStatus" class="hint sofascore-banco-status"></p>
           <details class="advanced-settings"><summary>Escolher campos sincronizados do SofaScore</summary><div class="sync-grid"><label class="switch"><input data-bind="sofascore.sync.homeTeam" type="checkbox"><span></span>Nome e escudo da casa</label><label class="switch"><input data-bind="sofascore.sync.awayTeam" type="checkbox"><span></span>Nome e escudo do visitante</label><label class="switch"><input data-bind="sofascore.sync.abbreviations" type="checkbox"><span></span>Gerar abreviações</label><label class="switch"><input data-bind="sofascore.sync.crests" type="checkbox"><span></span>Escudos</label><label class="switch"><input data-bind="sofascore.sync.colors" type="checkbox"><span></span>Cores oficiais</label><label class="switch"><input data-bind="sofascore.sync.presentation" type="checkbox"><span></span>Apresentação (Estádio/Cidade)</label><label class="switch"><input data-bind="sofascore.sync.competition" type="checkbox"><span></span>Competição</label><label class="switch"><input data-bind="sofascore.sync.score" type="checkbox"><span></span>Placar</label><label class="switch"><input data-bind="sofascore.sync.redCards" type="checkbox"><span></span>Cartões vermelhos</label><label class="switch"><input data-bind="sofascore.sync.cardAuto" type="checkbox"><span></span>GC de cartões automático</label><label class="switch"><input data-bind="sofascore.sync.clock" type="checkbox"><span></span>Cronômetro</label><label class="switch"><input data-bind="sofascore.sync.additionalTime" type="checkbox"><span></span>Acréscimos</label><label class="switch"><input data-bind="sofascore.sync.period" type="checkbox"><span></span>Período do jogo</label><label class="switch"><input data-bind="sofascore.sync.stats" type="checkbox"><span></span>Estatísticas do jogo</label></div></details>
         </article>
 
@@ -605,20 +606,20 @@
     </main>
   </div>
   <div id="toast" class="toast"></div>
-  <script src="js/common.js?v=1.0.50"></script>
-  <script src="js/standings.js?v=1.0.50"></script>
-  <script src="js/round-feed.js?v=1.0.50"></script>
-  <script src="js/control-rules.js?v=1.0.50"></script>
-  <script src="js/catalog-apply.js?v=1.0.50"></script>
-  <script src="js/catalog-standings.js?v=1.0.50"></script>
-  <script src="js/knockout.js?v=1.0.50"></script>
-  <script src="js/catalog-knockout.js?v=1.0.50"></script>
-  <script src="js/catalog-tree.js?v=1.0.50"></script>
-  <script src="js/catalog.js?v=1.0.50"></script>
-  <script src="js/control-core.js?v=1.0.50"></script>
-  <script src="js/live.js?v=1.0.50"></script>
-  <script src="js/prepare.js?v=1.0.50"></script>
-  <script src="js/scenes.js?v=1.0.50"></script>
-  <script src="js/settings.js?v=1.0.50"></script>
+  <script src="js/common.js?v=1.0.51"></script>
+  <script src="js/standings.js?v=1.0.51"></script>
+  <script src="js/round-feed.js?v=1.0.51"></script>
+  <script src="js/control-rules.js?v=1.0.51"></script>
+  <script src="js/catalog-apply.js?v=1.0.51"></script>
+  <script src="js/catalog-standings.js?v=1.0.51"></script>
+  <script src="js/knockout.js?v=1.0.51"></script>
+  <script src="js/catalog-knockout.js?v=1.0.51"></script>
+  <script src="js/catalog-tree.js?v=1.0.51"></script>
+  <script src="js/catalog.js?v=1.0.51"></script>
+  <script src="js/control-core.js?v=1.0.51"></script>
+  <script src="js/live.js?v=1.0.51"></script>
+  <script src="js/prepare.js?v=1.0.51"></script>
+  <script src="js/scenes.js?v=1.0.51"></script>
+  <script src="js/settings.js?v=1.0.51"></script>
 </body>
 </html>

@@ -104,3 +104,4 @@
 }
 /* Escondido vale mesmo nos blocos com display próprio (botões, seções e editores da árvore). */
 .page[data-page="library"] [hidden] { display: none !important; }
+.sofascore-banco-status { margin: 8px 0 0; }

@@ -696,6 +696,7 @@
     const roundName = (event.roundInfo && event.roundInfo.name) || (round ? `${round}ª rodada` : '');
     const tournament = event.tournament || {};
     const competition = (tournament.uniqueTournament && tournament.uniqueTournament.name) || tournament.name || '';
+    const tournamentId = tournament.uniqueTournament && tournament.uniqueTournament.id ? String(tournament.uniqueTournament.id) : '';
 
     const homeName = clean(homeTeam.name);
     const awayName = clean(awayTeam.name);
@@ -801,6 +802,7 @@
       round,
       roundName,
       competition,
+      tournamentId,
       redCardsHome,
       redCardsAway,
       goals,
