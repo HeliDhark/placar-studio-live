@@ -3126,6 +3126,54 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && url.pathname === '/api/windows-feeder/status') return sendJson(res, 200, windowsFeederSnapshot());
 
+    if (req.method === 'POST' && url.pathname === '/api/catalog/import') {
+      const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      const kind = ['team', 'competition'].includes(body.kind) ? body.kind : '';
+      const sofascoreId = /^\d{1,12}$/.test(String(body.id || '').trim()) ? String(body.id).trim() : '';
+      if (!kind || !sofascoreId) return sendJson(res, 400, { ok: false, message: 'Cole o link (ou o ID) do time ou da competição no SofaScore.' });
+      if (!(state.windowsFeeder && state.windowsFeeder.enabled)) {
+        return sendJson(res, 409, { ok: false, message: 'A importação usa o alimentador do Windows: ligue “Executar jogos em segundo plano” em Ajustes.' });
+      }
+      pruneImportJobs();
+      const job = { id: crypto.randomBytes(6).toString('hex'), kind, sofascoreId, status: 'pending', done: 0, total: 0, message: 'Aguardando o alimentador do Windows', result: null, createdAt: Date.now() };
+      importJobs.set(job.id, job);
+      return sendJson(res, 200, { ok: true, job: importJobView(job) });
+    }
+
+    if (req.method === 'GET' && url.pathname.startsWith('/api/catalog/import/')) {
+      const job = importJobs.get(cleanText(url.pathname.slice('/api/catalog/import/'.length), 40));
+      return job ? sendJson(res, 200, { ok: true, job: importJobView(job) }) : sendJson(res, 404, { ok: false, message: 'Importação não encontrada.' });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/windows-feeder/import-jobs') {
+      pruneImportJobs();
+      const jobs = [...importJobs.values()].filter(job => job.status === 'pending');
+      jobs.forEach(job => { job.status = 'running'; job.message = 'Buscando no SofaScore'; });
+      return sendJson(res, 200, { ok: true, jobs: jobs.map(job => ({ id: job.id, kind: job.kind, sofascoreId: job.sofascoreId })) });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/windows-feeder/import-progress') {
+      const body = JSON.parse(await readBody(req, 16 * 1024) || '{}');
+      const job = importJobs.get(cleanText(body.id, 40));
+      if (job) {
+        job.done = Math.max(0, Math.floor(Number(body.done) || 0));
+        job.total = Math.max(0, Math.floor(Number(body.total) || 0));
+        if (body.message) job.message = cleanText(body.message, 160);
+      }
+      return sendJson(res, 200, { ok: Boolean(job) });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/windows-feeder/import-result') {
+      const body = JSON.parse(await readBody(req, 8 * 1024 * 1024) || '{}');
+      const job = importJobs.get(cleanText(body.id, 40));
+      if (job) {
+        job.status = body.ok ? 'done' : 'error';
+        job.result = body.ok && safeObject(body.data) ? body.data : null;
+        job.message = body.ok ? 'Importação pronta' : cleanText(body.message, 200) || 'A importação falhou.';
+      }
+      return sendJson(res, 200, { ok: Boolean(job) });
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/windows-feeder/restart') {
       syncWindowsFeederProcess(true);
       return sendJson(res, 200, { ok: true, ...windowsFeederSnapshot() });
@@ -3278,6 +3326,17 @@ const server = http.createServer(async (req, res) => {
     return send(res, 500, `Erro no servidor: ${error.message}`);
   }
 });
+
+// Importar pelo link: pedidos do painel (time ou competição) que o alimentador do Windows busca no SofaScore.
+// Ficam 10 minutos; o painel acompanha o andamento e aplica o resultado no Banco.
+const importJobs = new Map();
+const IMPORT_JOB_TTL_MS = 10 * 60 * 1000;
+function importJobView(job) {
+  return { id: job.id, kind: job.kind, sofascoreId: job.sofascoreId, status: job.status, done: job.done, total: job.total, message: job.message, result: job.result };
+}
+function pruneImportJobs(now = Date.now()) {
+  for (const [id, job] of importJobs) if (now - job.createdAt > IMPORT_JOB_TTL_MS) importJobs.delete(id);
+}
 
 function syncWindowsFeederProcess(forceRestart = false) {
   const shouldRun = process.platform === 'win32'

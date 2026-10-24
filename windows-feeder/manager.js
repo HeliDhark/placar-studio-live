@@ -9,6 +9,7 @@ const WebSocket = require('ws');
 const root = path.resolve(__dirname, '..');
 const serverUrl = String(process.env.PLACAR_SERVER_URL || 'http://127.0.0.1:4567').replace(/\/+$/, '');
 const sofascoreReaderSource = fs.readFileSync(path.join(__dirname, 'sofascore-reader.js'), 'utf8');
+const SofaScoreImport = require('./sofascore-import');
 const profilePath = path.join(root, 'data', 'windows-feeder-profile');
 const READ_INTERVAL_MS = 400;
 const SYNC_INTERVAL_MS = 2000;
@@ -17,6 +18,10 @@ const tabs = new Map();
 let edgeProcess = null;
 let debugPort = 0;
 let stopping = false;
+let importBusy = false;
+let lastImportCheckAt = 0;
+const IMPORT_CHECK_MS = 1500;
+const IMPORT_TEAM_PAUSE_MS = 350;
 
 function edgeCandidates(env = process.env) {
   const values = [];
@@ -315,6 +320,83 @@ async function readTab(tab) {
   }
 }
 
+// Importar pelo link: abre o sofascore.com numa aba própria e lê a API do site de dentro dela (o acesso direto é
+// bloqueado). Time: dados e elenco. Competição: temporada atual, times (cada um com elenco, um por vez) e
+// classificação. Andamento e resultado voltam para o servidor.
+async function fetchInTab(client, apiPath) {
+  const expression = `(async () => {
+    for (const base of ['', 'https://api.sofascore.com']) {
+      try { const response = await fetch(base + ${JSON.stringify(apiPath)}); if (response.ok) return await response.json(); } catch (error) {}
+    }
+    return null;
+  })()`;
+  const result = await client.call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  return (result.result && result.result.value) || null;
+}
+
+async function importTeam(client, id) {
+  const [team, players] = await Promise.all([fetchInTab(client, `/api/v1/team/${id}`), fetchInTab(client, `/api/v1/team/${id}/players`)]);
+  if (!team || !team.team) return null;
+  return SofaScoreImport.normalizeTeam(team, players);
+}
+
+async function runImportJob(job) {
+  const progress = (done, total, message = '') => jsonRequest(`${serverUrl}/api/windows-feeder/import-progress`, { method: 'POST', body: JSON.stringify({ id: job.id, done, total, message }) }).catch(() => {});
+  const finish = body => jsonRequest(`${serverUrl}/api/windows-feeder/import-result`, { method: 'POST', body: JSON.stringify({ id: job.id, ...body }) }).catch(() => {});
+  let client = null;
+  let targetId = '';
+  try {
+    await ensureEdge();
+    const target = await jsonRequest(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent('https://www.sofascore.com/pt/')}`, { method: 'PUT' });
+    targetId = target.id;
+    client = new CdpClient(target.webSocketDebuggerUrl);
+    await client.connect();
+    await client.call('Runtime.enable');
+    await wait(3000);
+    if (job.kind === 'team') {
+      const team = await importTeam(client, job.sofascoreId);
+      if (!team || !team.externalId) return finish({ ok: false, message: 'O SofaScore não devolveu esse time. Confira o link.' });
+      return finish({ ok: true, data: team });
+    }
+    const id = job.sofascoreId;
+    const [tournament, seasons] = await Promise.all([fetchInTab(client, `/api/v1/unique-tournament/${id}`), fetchInTab(client, `/api/v1/unique-tournament/${id}/seasons`)]);
+    const season = seasons && Array.isArray(seasons.seasons) && seasons.seasons[0];
+    if (!tournament || !season) return finish({ ok: false, message: 'O SofaScore não devolveu essa competição. Confira o ID ou o link.' });
+    const [teams, standings] = await Promise.all([
+      fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${season.id}/teams`),
+      fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${season.id}/standings/total`)
+    ]);
+    const competition = SofaScoreImport.normalizeCompetition(tournament, seasons, teams, standings);
+    const total = competition.teams.length;
+    if (!total) return finish({ ok: false, message: 'A competição ainda não tem times na temporada atual.' });
+    const detailed = [];
+    for (const [index, base] of competition.teams.entries()) {
+      await progress(index, total, `Lendo ${base.name}`);
+      const team = await importTeam(client, base.externalId).catch(() => null);
+      detailed.push(team && team.externalId ? team : { ...base, category: 'principal', colors: { primary: '', secondary: '', text: '' }, coach: null, players: [] });
+      await wait(IMPORT_TEAM_PAUSE_MS);
+    }
+    await progress(total, total, 'Pronto');
+    return finish({ ok: true, data: { ...competition, teams: detailed } });
+  } catch (error) {
+    return finish({ ok: false, message: `Falha ao importar: ${error.message}` });
+  } finally {
+    if (client) client.close();
+    if (targetId) { try { await jsonRequest(`http://127.0.0.1:${debugPort}/json/close/${targetId}`); } catch {} }
+  }
+}
+
+async function checkImportJobs() {
+  if (importBusy || Date.now() - lastImportCheckAt < IMPORT_CHECK_MS) return;
+  lastImportCheckAt = Date.now();
+  let jobs = [];
+  try { jobs = (await jsonRequest(`${serverUrl}/api/windows-feeder/import-jobs`)).jobs || []; } catch { return; }
+  if (!jobs.length) return;
+  importBusy = true;
+  // Fora do ciclo de leitura dos jogos: a importação não atrasa o placar.
+  (async () => { for (const job of jobs) await runImportJob(job); })().finally(() => { importBusy = false; });
+}
+
 async function report() {
   const games = [...tabs.values()].map(tab => ({ gameId: tab.gameId, status: tab.status, page: tab.url, message: tab.message }));
   try { await jsonRequest(`${serverUrl}/api/windows-feeder/report`, { method: 'POST', body: JSON.stringify({ games }) }); } catch {}
@@ -339,6 +421,7 @@ async function loop() {
       }
     }
     await Promise.all([...tabs.values()].map(readTab));
+    await checkImportJobs();
     if (Date.now() - lastReportAt >= REPORT_INTERVAL_MS) {
       lastReportAt = Date.now();
       await report();
