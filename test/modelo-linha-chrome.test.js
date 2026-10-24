@@ -75,7 +75,7 @@ test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e a
   await call('/api/patch', { games: { ...now.games, items: now.games.items.map(game => game.id === 'game_1' ? { ...game, match: { ...game.match, scoreHome: 1 } } : game) } });
   await wait(1200);
   assert.equal(await linha.run('window.PlacarLinha.debug().playing'), true, 'Linha tocando o gol');
-  assert.equal(await linha.run("document.querySelectorAll('.linha-goal .lg-stripe').length"), 8);
+  assert.ok(await linha.run("document.querySelectorAll('.linha-goal .lg-stripe').length") >= 16, 'faixas finas: muitas faixas');
   await wait(600);
   const word = await linha.run("(() => { const w = document.querySelector('.linha-goal .lg-word'); return w ? { text: w.textContent, transform: w.style.transform } : null; })()");
   assert.match(word.text, /^GO{3,}L$/, 'mais O até a ponta');

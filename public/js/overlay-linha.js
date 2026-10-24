@@ -214,7 +214,8 @@
   }
 
   // ---- Gol: faixas nas cores do time sobem, escudo sobe e vai para a esquerda, GOOOOL preenche; depois descem. ----
-  const STRIPES = 8;
+  // Faixas finas (~30 px): quantas couberem na barra; o tempo total da subida não muda com a quantidade.
+  const STRIPE_W = 30;
   async function playGoal(item) {
     const team = current[item.side];
     const [first, second] = goalColors(team.primary, team.secondary);
@@ -224,14 +225,16 @@
     box.style.left = `${X0}px`;
     box.style.width = `${width}px`;
     box.style.display = 'block';
-    const stripes = Array.from({ length: STRIPES }, (_, index) => {
+    const stripeCount = Math.max(8, Math.round(width / STRIPE_W));
+    const step = 270 / (stripeCount - 1);
+    const stripes = Array.from({ length: stripeCount }, (_, index) => {
       const stripe = make('lg-stripe', box);
-      stripe.style.left = `${(width / STRIPES) * index - 1}px`;
-      stripe.style.width = `${width / STRIPES + 2}px`;
+      stripe.style.left = `${(width / stripeCount) * index - 1}px`;
+      stripe.style.width = `${width / stripeCount + 2}px`;
       stripe.style.background = index % 2 ? second : first;
       return stripe;
     });
-    stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], 330, index * 38));
+    stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], 330, index * step));
     // As pontas dos números (que saem da barra) somem enquanto as faixas cobrem a barra.
     [el.homeDigit, el.awayDigit].forEach(box => run(box, [{ opacity: 1 }, { opacity: 0 }], 200, 120));
     await wait(600);
@@ -261,7 +264,7 @@
     if (item.cancelled) return finishGoal(stripes);
     [...box.querySelectorAll('.lg-word, .lg-crest')].forEach(node => run(node, [{ opacity: 1, transform: getComputedStyle(node).transform === 'none' ? 'none' : getComputedStyle(node).transform }, { opacity: 0 }], 200));
     await wait(200);
-    stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(0)' }, { transform: 'translateY(101%)' }], 330, index * 38));
+    stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(0)' }, { transform: 'translateY(101%)' }], 330, index * step));
     await wait(600);
     finishGoal(stripes);
   }
