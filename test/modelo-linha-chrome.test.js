@@ -76,8 +76,12 @@ test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e a
   await wait(1200);
   assert.equal(await linha.run('window.PlacarLinha.debug().playing'), true, 'Linha tocando o gol');
   assert.equal(await linha.run("document.querySelectorAll('.linha-goal .lg-stripe').length"), 8);
+  await wait(600);
+  const word = await linha.run("(() => { const w = document.querySelector('.linha-goal .lg-word'); return w ? { text: w.textContent, transform: w.style.transform } : null; })()");
+  assert.match(word.text, /^GO{3,}L$/, 'mais O até a ponta');
+  assert.equal(word.transform, '', 'sem esticar a letra');
   assert.deepEqual(await tv.run('window.__calls'), ['home,0,1']);
-  await wait(4200);
+  await wait(3600);
   assert.deepEqual(await linha.run('window.PlacarLinha.debug().displayed'), { home: 1, away: 0 }, 'placar novo depois do gol');
   linha.ws.close();
   tv.ws.close();

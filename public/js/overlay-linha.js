@@ -249,14 +249,13 @@
       crestEnd = 14 + 40 + 14;
     }
     const word = make('lg-word', box, 'span');
-    word.textContent = 'GOOOOL';
     word.style.left = `${crestEnd}px`;
+    // Preenche a faixa com mais "O" (sem esticar a letra): quantos couberem até a outra ponta.
     const room = width - crestEnd - 22;
-    const natural = word.getBoundingClientRect().width / (layout.scale || 1);
-    // Preenche a faixa: pouco espaço entre as letras e o resto esticando a letra (como o GOOOOL da Globo).
-    const spacing = Math.max(0, Math.min(10, (room - natural) / 6));
-    word.style.letterSpacing = `${spacing}px`;
-    word.style.transform = `scaleX(${Math.max(0.6, Math.min(1.6, room / (natural + spacing * 6)))})`;
+    const widthOf = text => { word.textContent = text; return word.getBoundingClientRect().width / (layout.scale || 1); };
+    let count = 1;
+    while (count < 40 && widthOf(`G${'O'.repeat(count + 1)}L`) <= room) count += 1;
+    word.textContent = `G${'O'.repeat(count)}L`;
     run(word, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 500);
     await wait(500 + 2000);
     if (item.cancelled) return finishGoal(stripes);
