@@ -315,6 +315,13 @@
     const current = (state().visual.liveRounds || {})[competitionId] || {};
     control.queuePatch({ visual: { liveRounds: { [competitionId]: { games, closedGameId: current.closedGameId || '', ...extra } } } });
   }
+  // Times que faltam no Banco: os dos jogos da rodada e os da tabela oficial (com as chaves ligadas), sem repetir.
+  function missingTeams(live) {
+    const lists = [live.feed && live.feed.enabled !== false ? live.feed.unknownTeams : [], live.official && live.official.enabled ? live.official.unknownTeams : []];
+    const seen = new Set();
+    return lists.flat().filter(team => team && team.name && !seen.has(team.externalId || team.name) && seen.add(team.externalId || team.name));
+  }
+
   function renderRoundGames(competition, groupId) {
     const box = $('#tableRoundGames');
     if (box.contains(document.activeElement)) return;
@@ -330,7 +337,17 @@
     $('#tableFeedInfo').textContent = feed
       ? `Rodada ${feed.round || '?'} · atualizado há ${Math.max(0, Math.round((Date.now() - (feed.updatedAt || 0)) / 1000))} s`
       : 'Sem jogos do SofaScore: o jogo precisa ter link do SofaScore e estar ligado a esta competição.';
-    $('#tableFeedRegister').hidden = !(feed && feed.enabled !== false && (feed.unknownTeams || []).length);
+    $('#tableFeedRegister').hidden = !missingTeams(live).length;
+    // Tabela oficial pelo SofaScore: só tabela única; ligada, troca a tabela do Banco a cada leitura (2 min).
+    const official = live.official || null;
+    const grouped = Boolean(competition && ((competition.format || {}).groups || []).length);
+    if (document.activeElement !== $('#tableOfficialToggle')) $('#tableOfficialToggle').checked = Boolean(official && official.enabled);
+    $('#tableOfficialToggle').disabled = !competition || grouped;
+    const age = official && official.updatedAt ? Math.max(0, Math.round((Date.now() - official.updatedAt) / 1000)) : 0;
+    $('#tableOfficialInfo').textContent = grouped ? 'Só para tabela única (sem grupos).'
+      : !(official && official.enabled) ? 'Desligada: a tabela do Banco fica como está.'
+        : !official.updatedAt ? 'Ligada: a tabela chega na próxima leitura do SofaScore (até 2 min).'
+          : `Atualizada há ${age < 60 ? `${age} s` : `${Math.round(age / 60)} min`}`;
     const broadcastPair = broadcast ? [broadcast.homeId, broadcast.awayId].sort().join('|') : '';
     const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => (item.unknown || (item.groupId || 'main') === groupId) && [item.homeId, item.awayId].sort().join('|') !== broadcastPair) : [];
     const closedEvents = new Set(live.closedEventIds || []);
@@ -1000,11 +1017,19 @@
     });
     $('#tableFeedRegister').addEventListener('click', () => {
       const id = feedCompetitionId();
-      const feed = (((state().visual.liveRounds || {})[id]) || {}).feed;
-      if (!feed || !(feed.unknownTeams || []).length) return;
-      const next = window.PlacarCatalogApply.teamsFromRoundFeed(state().catalog, id, feed.unknownTeams);
+      const missing = missingTeams(((state().visual.liveRounds || {})[id]) || {});
+      if (!missing.length) return;
+      const next = window.PlacarCatalogApply.teamsFromRoundFeed(state().catalog, id, missing);
       control.queuePatch({ catalog: next });
-      control.toast(`${feed.unknownTeams.length} time(s) cadastrado(s) no Banco. Os jogos entram na tabela na próxima leitura.`);
+      control.toast(`${missing.length} time(s) cadastrado(s) no Banco. Entram na tabela na próxima leitura.`);
+    });
+    $('#tableOfficialToggle').addEventListener('change', () => {
+      const id = feedCompetitionId();
+      const toggle = $('#tableOfficialToggle');
+      const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
+      if (!id || !competition) { toggle.checked = false; return; }
+      if (toggle.checked && !window.confirm(`Ligar a tabela oficial pelo SofaScore? A tabela de ${competition.name} no Banco passa a ser trocada pela do SofaScore a cada leitura.`)) { toggle.checked = false; return; }
+      control.queuePatch({ visual: { liveRounds: { [id]: { official: { enabled: toggle.checked } } } } });
     });
     const saveAuto = () => {
       const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';

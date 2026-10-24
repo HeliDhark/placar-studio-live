@@ -656,7 +656,7 @@
     };
   }
 
-  // Jogos da rodada do SofaScore: cadastra os times que faltam (sem duplicar, com ID, sigla, cores e escudo pelo
+  // Jogos da rodada e tabela oficial do SofaScore: cadastra os times que faltam (sem duplicar, com ID, sigla, cores e escudo pelo
   // proxy de imagens) como participantes da competição; numa liga sem grupos, entram na tabela com zero.
   function teamsFromRoundFeed(catalog, competitionId, unknownTeams = []) {
     const next = JSON.parse(JSON.stringify(catalog || {}));

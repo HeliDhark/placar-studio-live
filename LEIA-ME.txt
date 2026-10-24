@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.47
+PLACAR STUDIO LIVE 1.0.48
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -133,6 +133,14 @@ Tabela de classificação (em cada competição):
   liga os times à competição; inclui os times do jogo da transmissão). A chave "Jogos da rodada pelo SofaScore" liga e
   desliga essa leitura. "Fechar rodada" também leva os jogos encerrados do
   SofaScore, que não são contados de novo.
+- Tabela oficial pelo SofaScore (tabela única, sem grupos): ligada, o
+  alimentador lê a classificação oficial a cada 2 minutos e troca a tabela da
+  competição no Banco por ela (V, E, D, gols e a ordem exata do SofaScore). Começa
+  desligada, porque substitui o que foi digitado. Com ela ligada não é preciso
+  "Fechar rodada": um jogo da rodada só soma na classificação ao vivo enquanto a
+  tabela oficial ainda não o contou, então nada é contado duas vezes. Times da
+  tabela que não estão no Banco entram pelo mesmo "Cadastrar os times que
+  faltam".
 
 Mata-mata (copas, em cada competição):
 - Ligue "Esta competição tem mata-mata" e escolha a fase de início (32 avos,
