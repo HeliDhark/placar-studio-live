@@ -1,0 +1,281 @@
+(function () {
+  'use strict';
+
+  // Modelo Linha: placar em barra única (arte do usuário, Canva 1920×1080). Pílulas que entram por baixo da vizinha
+  // da esquerda: sigla do mandante, placar (preto, números saindo da barra), sigla do visitante, período (formato
+  // "Por tempo"), relógio e acréscimo. Animações no ritmo do pacote do Modelo 3 (curva .42,0,0,1).
+
+  // ---- Regras puras (testadas) ----
+  const PERIODS = { FIRST_HALF: '1ºT', SECOND_HALF: '2ºT', EXTRA_FIRST: '1ºP', EXTRA_SECOND: '2ºP' };
+  const CONTEXT = { PRE_GAME: 'PRÉ-JOGO', WARMUP: 'PRÉ-JOGO', HALF_TIME: 'INTERVALO', EXTRA_INTERVAL: 'INT. PRORROGAÇÃO', PENALTY_WAIT: 'PÊNALTIS', PENALTIES: 'PÊNALTIS', FINISHED: 'FINAL' };
+  const hex = value => (/^#[0-9a-f]{6}$/i.test(value || '') ? String(value).toLowerCase() : '');
+
+  function linhaSnapshot(game, now = Date.now()) {
+    const P = window.Placar;
+    const match = (game && game.match) || {};
+    const teams = (game && game.teams) || {};
+    const team = side => {
+      const value = teams[side] || {};
+      return {
+        abbr: String(value.abbr || '').trim().toLocaleUpperCase('pt-BR') || (side === 'home' ? 'CAS' : 'FOR'),
+        primary: hex(value.primary) || (side === 'home' ? '#e33b2f' : '#1769d2'),
+        secondary: hex(value.secondary),
+        text: hex(value.textColor) || '#ffffff',
+        score: Math.max(0, Math.floor(Number(side === 'home' ? match.scoreHome : match.scoreAway) || 0)),
+        crest: value.crest || ''
+      };
+    };
+    const contextual = !PERIODS[match.period];
+    const clock = match.clock || {};
+    return {
+      home: team('home'), away: team('away'), contextual,
+      clockText: contextual ? (CONTEXT[match.period] || 'PRÉ-JOGO') : P.formatClock(P.displayClockSeconds(match.period, clock, now), clock),
+      period: PERIODS[match.period] || '',
+      showPeriod: !contextual && clock.displayMode === 'period',
+      added: contextual ? 0 : Math.max(0, Math.floor(Number(match.additionalTime) || 0))
+    };
+  }
+
+  // Faixas do gol: principal e secundária; secundária ausente ou parecida vira a principal escurecida.
+  function goalColors(primary, secondary) {
+    const main = hex(primary) || '#e33b2f';
+    const channels = value => [1, 3, 5].map(index => parseInt(value.slice(index, index + 2), 16));
+    const darker = '#' + channels(main).map(channel => Math.round(channel * 0.55).toString(16).padStart(2, '0')).join('');
+    const second = hex(secondary);
+    if (!second) return [main, darker];
+    const distance = channels(main).reduce((sum, channel, index) => sum + Math.abs(channel - channels(second)[index]), 0);
+    return [main, distance < 120 ? darker : second];
+  }
+
+  window.PlacarLinhaRules = { linhaSnapshot, goalColors };
+  if (typeof document === 'undefined') return;
+
+  // ---- Desenho ----
+  const EASE = 'cubic-bezier(.42,0,0,1)';
+  const X0 = 58;
+  const TEAM_W = 127;
+  const SCORE_W = 153;
+  const TUCK = 34;
+  const SIDE_W = 69;
+  let root = null;
+  let el = {};
+  let shown = false;
+  let current = null;
+  let displayed = { home: null, away: null };
+  let queue = [];
+  let playing = null;
+  let layout = null;
+
+  const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; parent.appendChild(node); return node; };
+  const run = (node, frames, duration, delay = 0) => (node && node.animate ? node.animate(frames, { duration, delay, easing: EASE, fill: 'both' }) : { finished: Promise.resolve(), cancel() {} });
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  function mount(container) {
+    if (root || !container) return;
+    root = container;
+    root.textContent = '';
+    const stage = make('linha-stage', root);
+    const bar = make('linha-bar', stage);
+    el = { stage, bar };
+    // Ordem de baixo para cima: cada peça entra por baixo da vizinha da esquerda; o placar fica por cima de tudo.
+    el.added = make('lp lp-added', bar);
+    el.addedText = make('lp-text', el.added, 'span');
+    el.clock = make('lp lp-clock', bar);
+    el.clockText = make('lp-text', el.clock, 'span');
+    el.period = make('lp lp-period', bar);
+    el.periodText = make('lp-text', el.period, 'span');
+    el.away = make('lp lp-team lp-away', bar);
+    el.awayText = make('lp-abbr', el.away, 'span');
+    el.home = make('lp lp-team lp-home', bar);
+    el.homeText = make('lp-abbr', el.home, 'span');
+    el.score = make('lp lp-score', bar);
+    el.homeDigit = make('lp-digit lp-digit-home', el.score);
+    el.awayDigit = make('lp-digit lp-digit-away', el.score);
+    el.goal = make('linha-goal', stage);
+    stage.style.visibility = 'hidden';
+  }
+
+  const textWidth = node => { node.style.width = 'auto'; return Math.ceil(node.getBoundingClientRect().width / (layout && layout.scale || 1)); };
+
+  // Posições na tela (px): cada peça visível começa onde a anterior termina; a parte escondida fica por baixo.
+  function place(snap) {
+    const scoreW = Math.max(SCORE_W, 78 * Math.max(String(snap.home.score).length, String(snap.away.score).length) + 0);
+    const clockW = Math.max(108, textWidth(el.clockText) + 34);
+    const periodW = snap.showPeriod ? Math.max(SIDE_W, textWidth(el.periodText) + 30) : 0;
+    const addedW = snap.added ? Math.max(SIDE_W, textWidth(el.addedText) + 30) : 0;
+    const homeX = X0;
+    const scoreX = homeX + TEAM_W;
+    const awayEnd = scoreX + scoreW + TEAM_W;
+    const periodEnd = awayEnd + periodW;
+    const clockEnd = periodEnd + clockW;
+    const set = (node, left, width) => { node.style.left = `${left}px`; node.style.width = `${width}px`; };
+    set(el.home, homeX, TEAM_W + 17);
+    set(el.score, scoreX, scoreW);
+    set(el.away, scoreX + scoreW - 17, TEAM_W + 17);
+    set(el.period, awayEnd - TUCK, (periodW || SIDE_W) + TUCK);
+    set(el.clock, periodEnd - TUCK, clockW + TUCK);
+    set(el.added, clockEnd - TUCK - 40, (addedW || SIDE_W) + TUCK + 40);
+    el.homeText.style.left = '0px';
+    layout = { ...layout, scoreW, periodW, clockW, addedW, end: clockEnd + addedW, awayEnd, periodEnd, clockEnd };
+    return layout;
+  }
+
+  function paint(snap) {
+    el.home.style.background = snap.home.primary;
+    el.away.style.background = snap.away.primary;
+    el.homeText.style.color = snap.home.text;
+    el.awayText.style.color = snap.away.text;
+    el.homeText.textContent = snap.home.abbr;
+    el.awayText.textContent = snap.away.abbr;
+    el.periodText.textContent = snap.period;
+    el.clockText.textContent = snap.clockText;
+    el.clock.classList.toggle('is-context', snap.contextual);
+    el.addedText.textContent = snap.added ? `+${snap.added}` : '';
+  }
+
+  // Número do placar: o antigo sai para cima e o novo entra por baixo.
+  function setDigit(side, value, animate) {
+    const box = side === 'home' ? el.homeDigit : el.awayDigit;
+    if (displayed[side] === value) return;
+    const previous = box.querySelector('span');
+    const next = document.createElement('span');
+    next.textContent = String(value);
+    box.appendChild(next);
+    displayed[side] = value;
+    if (!animate || !previous) { if (previous) previous.remove(); return; }
+    run(previous, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], 420).finished.then(() => previous.remove()).catch(() => {});
+    run(next, [{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 420);
+  }
+
+  // Período e acréscimo: deslizam de trás da vizinha quando aparecem e voltam quando somem.
+  function toggleSide(node, visible, width) {
+    const now = node.dataset.on === '1';
+    if (now === visible) return;
+    node.dataset.on = visible ? '1' : '0';
+    if (!shown) { node.style.transform = visible ? 'translateX(0)' : `translateX(${-width - TUCK}px)`; return; }
+    run(node, visible ? [{ transform: `translateX(${-width - TUCK}px)` }, { transform: 'translateX(0)' }] : [{ transform: 'translateX(0)' }, { transform: `translateX(${-width - TUCK}px)` }], 550);
+  }
+
+  function render(snap, module = {}, wantShown = true) {
+    if (!root || !snap) return;
+    const scale = Math.min(4, Math.max(0.1, Number(module.scale) || 1));
+    layout = { ...(layout || {}), scale };
+    el.stage.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${scale})`;
+    current = snap;
+    paint(snap);
+    const spot = place(snap);
+    // O relógio anda para a direita quando o período entra/sai, junto com o acréscimo.
+    el.clock.style.left = `${spot.periodEnd - TUCK}px`;
+    toggleSide(el.period, snap.showPeriod, spot.periodW || SIDE_W);
+    toggleSide(el.added, Boolean(snap.added), spot.addedW || SIDE_W);
+    if (!playing) ['home', 'away'].forEach(side => setDigit(side, snap[side].score, shown && displayed[side] !== null));
+    if (wantShown && !shown) enter();
+    else if (!wantShown && shown) leave();
+  }
+
+  // Entrada no ritmo do pacote: placar 0–600 ms; siglas 600–1750; período/relógio 1750–2450; acréscimo 2300–2900.
+  function enter() {
+    shown = true;
+    el.stage.style.visibility = 'visible';
+    const spot = layout;
+    run(el.score, [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0 0 0)' }], 600);
+    run(el.home, [{ transform: `translateX(${TEAM_W}px)` }, { transform: 'translateX(0)' }], 1150, 600);
+    run(el.away, [{ transform: `translateX(${-TEAM_W}px)` }, { transform: 'translateX(0)' }], 1150, 600);
+    const periodOn = el.period.dataset.on === '1';
+    if (periodOn) run(el.period, [{ transform: `translateX(${-spot.periodW - TUCK}px)` }, { transform: 'translateX(0)' }], 450, 1750);
+    run(el.clock, [{ transform: `translateX(${-spot.clockW - TUCK - (periodOn ? spot.periodW : 0)}px)` }, { transform: 'translateX(0)' }], 550, periodOn ? 1950 : 1750);
+    if (el.added.dataset.on === '1') run(el.added, [{ transform: `translateX(${-spot.addedW - TUCK - 40}px)` }, { transform: 'translateX(0)' }], 600, 2300);
+  }
+
+  // Saída: o inverso, em ~900 ms.
+  function leave() {
+    shown = false;
+    const spot = layout;
+    if (el.added.dataset.on === '1') run(el.added, [{ transform: 'translateX(0)' }, { transform: `translateX(${-spot.addedW - TUCK - 40}px)` }], 250);
+    run(el.clock, [{ transform: 'translateX(0)' }, { transform: `translateX(${-spot.clockW - TUCK - spot.periodW}px)` }], 300, 100);
+    if (el.period.dataset.on === '1') run(el.period, [{ transform: 'translateX(0)' }, { transform: `translateX(${-spot.periodW - TUCK}px)` }], 250, 250);
+    run(el.home, [{ transform: 'translateX(0)' }, { transform: `translateX(${TEAM_W}px)` }], 350, 350);
+    run(el.away, [{ transform: 'translateX(0)' }, { transform: `translateX(${-TEAM_W}px)` }], 350, 350);
+    run(el.score, [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 50% 0 50%)' }], 250, 650).finished.then(() => { if (!shown) el.stage.style.visibility = 'hidden'; }).catch(() => {});
+  }
+
+  // ---- Gol: faixas nas cores do time sobem, escudo sobe e vai para a esquerda, GOOOOL preenche; depois descem. ----
+  const STRIPES = 8;
+  async function playGoal(item) {
+    const team = current[item.side];
+    const [first, second] = goalColors(team.primary, team.secondary);
+    const width = layout.end - X0;
+    const box = el.goal;
+    box.textContent = '';
+    box.style.left = `${X0}px`;
+    box.style.width = `${width}px`;
+    box.style.display = 'block';
+    const stripes = Array.from({ length: STRIPES }, (_, index) => {
+      const stripe = make('lg-stripe', box);
+      stripe.style.left = `${(width / STRIPES) * index - 1}px`;
+      stripe.style.width = `${width / STRIPES + 2}px`;
+      stripe.style.background = index % 2 ? second : first;
+      return stripe;
+    });
+    stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], 330, index * 38));
+    await wait(600);
+    let crestEnd = 18;
+    if (team.crest) {
+      const crest = make('lg-crest', box, 'img');
+      crest.src = team.crest;
+      crest.referrerPolicy = 'no-referrer';
+      crest.onerror = () => { if (/^https?:\/\//i.test(team.crest) && !crest.dataset.proxy) { crest.dataset.proxy = '1'; crest.src = `/api/image-proxy?url=${encodeURIComponent(team.crest)}`; } };
+      const center = width / 2 - 32;
+      run(crest, [{ transform: `translate(${center}px, 46px)`, opacity: 0 }, { transform: `translate(${center}px, 0)`, opacity: 1 }], 250);
+      await wait(250);
+      run(crest, [{ transform: `translate(${center}px, 0)` }, { transform: 'translate(14px, 0)' }], 250);
+      await wait(250);
+      crestEnd = 14 + 64 + 14;
+    }
+    const word = make('lg-word', box, 'span');
+    word.textContent = 'GOOOOL';
+    word.style.left = `${crestEnd}px`;
+    const room = width - crestEnd - 22;
+    const natural = word.getBoundingClientRect().width / (layout.scale || 1);
+    if (natural > room) word.style.transform = `scaleX(${room / natural})`;
+    else word.style.letterSpacing = `${Math.min(28, (room - natural) / 6)}px`;
+    run(word, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 500);
+    await wait(500 + 2000);
+    if (item.cancelled) return finishGoal(stripes);
+    [...box.querySelectorAll('.lg-word, .lg-crest')].forEach(node => run(node, [{ opacity: 1, transform: getComputedStyle(node).transform === 'none' ? 'none' : getComputedStyle(node).transform }, { opacity: 0 }], 200));
+    await wait(200);
+    stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(0)' }, { transform: 'translateY(101%)' }], 330, index * 38));
+    await wait(600);
+    finishGoal(stripes);
+  }
+
+  function finishGoal() {
+    el.goal.textContent = '';
+    el.goal.style.display = 'none';
+    playing = null;
+    if (current) ['home', 'away'].forEach(side => setDigit(side, current[side].score, shown));
+    next();
+  }
+
+  function next() {
+    if (playing || !queue.length || !current || !layout) return;
+    playing = queue.shift();
+    playGoal(playing).catch(() => finishGoal());
+  }
+
+  function goal(side) {
+    queue.push({ side: side === 'away' ? 'away' : 'home' });
+    next();
+  }
+
+  function cancelGoals() {
+    queue = [];
+    if (playing) playing.cancelled = true;
+  }
+
+  function hide() {
+    if (shown) leave();
+  }
+
+  window.PlacarLinha = { mount, render, goal, testGoal: goal, cancelGoals, hide, debug: () => ({ shown, playing: Boolean(playing), queue: queue.length, displayed: { ...displayed }, layout: layout && { ...layout } }) };
+})();
