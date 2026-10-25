@@ -1,0 +1,29 @@
+/* Modelo Geométrico (arte do usuário, SVG 1440×810 × 4/3): quadro preto com os números e a linha branca, blocos com a
+   sigla e a faixa metade cor do time, caixa branca do relógio. Origem do placar a 53,25 × 42,65 da tela. */
+.geo-root{position:absolute;z-index:22;left:0;top:0;width:1920px;height:1080px;pointer-events:none}
+.geo-scene{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.geo-placar{position:absolute;left:53.25px;top:42.65px;width:400px;height:202px;transform-origin:0 0}
+.geo-block{position:absolute;top:27px;width:119.8px;height:105.5px;background:#000;overflow:hidden;z-index:2}
+.geo-block.home{left:0}.geo-block.away{left:279.6px}
+.geo-abbr{position:absolute;left:0;right:0;top:13px;text-align:center;font:400 68px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap}
+.geo-wline{position:absolute;left:0;right:0;top:92.3px;height:2.8px;background:#fff}
+.geo-strip{position:absolute;top:95px;height:10.6px;width:50%}
+.geo-block.home .geo-strip{left:0}.geo-block.away .geo-strip{right:0}
+.geo-square{position:absolute;left:119.8px;top:0;width:159.8px;height:159.8px;background:#000;overflow:hidden;z-index:3}
+.geo-vline{position:absolute;left:78.5px;top:13.6px;width:2.8px;height:132.5px;background:#fff}
+.geo-dig{position:absolute;top:0;width:79.9px;height:159.8px;overflow:hidden}
+.geo-dig.home{left:0}.geo-dig.away{left:79.9px}
+.geo-dig span{position:absolute;left:0;right:0;top:22px;text-align:center;font:400 124px/1 Anton,Impact,sans-serif;color:#fff}
+.geo-clock{position:absolute;left:199.7px;top:159.8px;min-width:159.8px;height:41.2px;padding:6px 12px 0;box-sizing:border-box;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;font:700 40px/1 'League Spartan',Arial,sans-serif;transform:translate(-50%,0);z-index:1}
+.geo-clock-added{font-size:30px}
+.geo-clock-added:empty{display:none}
+/* Escudos da entrada: contornos (filtro SVG sobre o escudo), silhueta branca e o escudo. */
+.geo-crest-wrap{position:absolute;top:22px;width:116px;height:116px;z-index:1}
+.geo-crest-wrap>div{position:absolute;inset:0}
+.geo-crest-wrap svg{display:block;overflow:visible}
+.geo-ring{opacity:0}
+.geo-ring.is-round{border:3px solid;border-radius:50%;box-sizing:border-box}
+.geo-silhouette{opacity:0}
+.geo-silhouette.is-round{background:#fff;border-radius:50%}
+.geo-crest{opacity:0}
+.geo-crest.is-round{background:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 40px/1 Anton,Impact,sans-serif;color:#fff}
