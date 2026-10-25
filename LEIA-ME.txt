@@ -130,7 +130,9 @@ redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
 
 Ajustes do Modelo Geométrico (1.0.65): sigla larga (RMA, por exemplo) diminui para
-caber no bloco; no gol, o texto fica centrado entre o escudo e o fim da barra.
+caber no bloco; no gol, o texto fica centrado entre o escudo e o fim da barra. Time
+de cor clara (branco): nas faixas o texto ganha contorno preto, e no gol do placar
+as letras ficam escuras sobre o fundo claro.
 
 Gol no Modelo Geométrico (1.0.64): o quadro dos números gira e vira o escudo do
 time que marcou, o escudo vai para a ponta esquerda e a barra do time cobre o

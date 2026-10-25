@@ -83,6 +83,15 @@ test('Geométrico: faixa do gol, posição, gol da central, VAR parado e saída'
   assert.ok(text[0] + text[2] <= 60.3 + 764.5, `texto cabe (${text})`);
   assert.ok((await geo.run("document.querySelector('.gs-top-text').textContent")).length > 0, 'nome do time em cima');
 
+  // Time de cor clara (branco): o texto por cima das barras ganha contorno preto para aparecer no branco.
+  await geo.run("(() => { window.PlacarGeoStrips.clear(); window.PlacarGeoStrips.play({ key: 'goal', kind: 'goal', colors: ['#000000', '#ffffff'], top: 'REAL MADRID', line: 'MBAPPÉ 58', lines: [], card: '', photo: '', hold: 6000 }); return true; })()");
+  await wait(2300);
+  assert.notEqual(await geo.run("getComputedStyle(document.querySelector('.gs-text')).webkitTextStrokeWidth"), '0px', 'contorno no time claro');
+  await geo.run("(() => { window.PlacarGeoStrips.clear(); window.PlacarGeoStrips.play({ key: 'goal', kind: 'goal', colors: ['#000000', '#c3281e'], top: 'FLAMENGO', line: 'PEDRO 21', lines: [], card: '', photo: '', hold: 6000 }); return true; })()");
+  await wait(300);
+  assert.equal(await geo.run("getComputedStyle(document.querySelector('.gs-text')).webkitTextStrokeWidth"), '0px', 'cor viva: sem contorno');
+  await wait(2000);
+
   // Posição pelas Cenas.
   await patchScene({ stripX: 100, stripY: -50 });
   await wait(700);

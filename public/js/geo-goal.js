@@ -20,6 +20,7 @@
   const NAME_STEP = 200;
   const AT = { flip: 0, crest: 350, open: 700, gol: 1100, name: 3600, close: 5000, back: 5350, square: 5550, end: 5900 };
 
+  const light = color => { const n = parseInt(String(color || '#000000').slice(1), 16) || 0; return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
   const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; if (parent) parent.appendChild(node); return node; };
 
   function create(ctx) {
@@ -47,10 +48,12 @@
       bar.style.background = background;
       strip.style.background = background === '#000' ? team.strip : '#000';
       words.style.transform = `translate(${shake[0]}px, ${shake[1]}px)`;
+      // Fundo na cor do time clara (ex.: branco): letras escuras para aparecer.
+      const dark = background !== '#000' && light(background) > 0.6;
       list.forEach(item => {
-        const word = make(`geo-goal-word${item.outline ? ' is-outline' : ''}`, words, 'span');
+        const word = make(`geo-goal-word${item.outline ? ' is-outline' : ''}${dark ? ' is-dark' : ''}`, words, 'span');
         word.textContent = item.text;
-        if (!item.outline) word.style.color = item.color || '#fff';
+        if (!item.outline) word.style.color = dark ? '#111' : item.color || '#fff';
         if (item.dy) word.style.transform = `translateY(${item.dy}px)`;
       });
       words.style.fontSize = `${FONT}px`;

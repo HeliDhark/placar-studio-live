@@ -121,7 +121,8 @@
   }
 
   function build(strip) {
-    const box = make(`gs-strip is-${strip.kind}`, stage);
+    // Cor do time clara (ex.: branco): barras preto/branco; o texto por cima ganha contorno preto para aparecer.
+    const box = make(`gs-strip is-${strip.kind}${light(strip.colors[1]) > 0.6 ? ' is-light' : ''}`, stage);
     const lead = make('gs-lead', box);
     const bars = [];
     for (let index = 1; index < COUNT; index += 1) {
