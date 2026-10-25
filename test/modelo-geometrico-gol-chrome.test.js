@@ -86,6 +86,9 @@ test('Geométrico: animação do gol', { skip: !browserPath && 'sem Chrome/Edge'
   await wait(300);
   assert.equal(await phase(geo), 'goal');
   assert.equal((await geo.run('window.PlacarGeoStrips.debug()')).showing, null, 'faixa espera');
+  // Barra preta atrás do quadro que gira (na altura dos blocos): sem vazio no meio.
+  near(await box(geo, '.geo-goal-back'), [138.7, 52.53, 167.6, 74.4], 'barra atrás do giro');
+  assert.equal(await geo.run("getComputedStyle(document.querySelector('.geo-goal-back')).visibility"), 'visible');
   await wait(1300);
   near(await box(geo, '.geo-goal-bar'), [54.13, 52.53, 336.74, 74.4], 'barra cobre o placar');
   const crest = await box(geo, '.geo-goal-crest');
@@ -100,6 +103,7 @@ test('Geométrico: animação do gol', { skip: !browserPath && 'sem Chrome/Edge'
   await wait(2200);
   assert.deepEqual([await phase(geo), (await geo.run('window.PlacarGeometrico.debug()')).home], ['idle', 3]);
   assert.equal(await geo.run("getComputedStyle(document.querySelector('.geo-goal')).visibility"), 'hidden', 'camada do gol some');
+  assert.equal(await geo.run("getComputedStyle(document.querySelector('.geo-goal-back')).visibility"), 'hidden', 'barra de trás some');
   assert.equal(await geo.run("document.querySelector('.geo-dig.home').textContent"), '3', 'número novo no quadro');
   await wait(300);
   assert.equal((await geo.run('window.PlacarGeoStrips.debug()')).showing, 'goal', 'faixa entra depois');

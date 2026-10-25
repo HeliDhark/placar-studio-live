@@ -22,6 +22,8 @@
   const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; if (parent) parent.appendChild(node); return node; };
 
   function create(ctx) {
+    // Barra preta atrás do quadro (na altura dos blocos): o giro não deixa vazio no meio.
+    const back = make('geo-goal-back', ctx.placar);
     const layer = make('geo-goal', ctx.placar);
     const bar = make('geo-goal-bar', layer);
     const words = make('geo-goal-words', bar);
@@ -96,6 +98,7 @@
       crest.appendChild(ctx.crestNode(team));
       words.textContent = '';
       layer.style.visibility = 'visible';
+      back.style.visibility = 'visible';
       ctx.settle(bar, { ...barFrom(), opacity: '0' });
       ctx.settle(crest, { left: `${CREST_MID}px`, transform: 'perspective(600px) rotateY(-90deg)' });
       // Quadro gira → escudo gira para a frente.
@@ -130,6 +133,7 @@
       const was = running;
       running = false;
       layer.style.visibility = 'hidden';
+      back.style.visibility = 'hidden';
       words.textContent = '';
       ctx.settle(ctx.square, { transform: 'none' });
       if (was && notify) ctx.onEnd();

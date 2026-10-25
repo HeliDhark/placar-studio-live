@@ -66,3 +66,4 @@
 .geo-goal-crest{position:absolute;top:0;width:100.8px;height:100.8px;z-index:2}
 .geo-goal-crest svg{width:100%;height:100%;display:block}
 .geo-goal-round{width:100%;height:100%;border-radius:50%;background:#000;border:3px solid #fff;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:400 34px/1 Anton,Impact,sans-serif;color:#fff}
+.geo-goal-back{position:absolute;left:84.57px;top:13.21px;width:167.6px;height:74.4px;background:#000;z-index:1;visibility:hidden}
