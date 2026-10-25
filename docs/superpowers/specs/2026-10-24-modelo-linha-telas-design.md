@@ -105,11 +105,18 @@ Dados que já existem no jogo: árbitro (+ país), assistente 1 e 2, quarto árb
 - **Faixa:** [apito][árbitro][ÁRBITRO][categoria] e, embaixo, [VAR][nome].
 - **Campo novo:** categoria do árbitro (opcional, ex. "FIFA"). Vazio = sem a pílula.
 
-## Parte 6 — Estatística (sem conceito ainda)
+## Parte 6 — Estatística (conceito: estatisticas)
 
-O Modelo 3 tem a faixa de estatística (escanteios, chutes, posse... e o confronto do jogo). Antes de codar esta parte,
-fazer o conceito no mesmo padrão das faixas (proposta: [rótulo preto][valor do mandante na cor dele][valor do
-visitante na cor dele], posse com barra dividida) e aprovar com o usuário.
+Mesmo pedido `stat` e dados do Modelo 3 (`model3StatSnapshot`: tipo, rótulo, valores; fixa ou por segundos).
+Faixa embaixo da barra: [valor do mandante na cor dele][rótulo em preto][valor do visitante na cor dele]
+(números em Anton; a pílula do meio cresce com o nome).
+
+- Tipos: escanteios, finalizações, finalizações no gol, faltas, impedimentos, cartões amarelos, defesas,
+  personalizada (nome digitado) e soma dos placares — todos no mesmo formato.
+- **Posse de bola:** valores em % e, embaixo, uma barra fina dividida nas cores dos times, na largura da faixa.
+- **Confronto da copa:** a linha troca a cada 3 s (IDA → VOLTA → AGREGADO → PÊNALTIS) e uma pílula clara na
+  ponta mostra bolinhas da linha atual.
+- Com a faixa no ar, os números atualizam sozinhos (como no Modelo 3).
 
 ## Arquitetura
 
@@ -124,7 +131,7 @@ visitante na cor dele], posse com barra dividida) e aprovar com o usuário.
 
 ## Ordem de entrega
 
-Parte 1 → 2 → 3 → 4 → 5 → (6 após conceito). Cada parte: plano, código com testes, imagens finais para o usuário,
+Parte 1 → 2 → 3 → 4 → 5 → 6. Cada parte: plano, código com testes, imagens finais para o usuário,
 versão nova, junção só com OK e o programa fechado.
 
 ## Fora do escopo
