@@ -248,10 +248,17 @@
       }
       fresh.forEach(event => {
         const data = event.data || {};
-        if (event.type === 'goalCancel') { linha.cancelGoals(); if (strips) strips.drop('scorer'); }
-        else if (event.type === 'goal' && shown) { if (!(window.PlacarLinhaTable && window.PlacarLinhaTable.hold(data.side))) linha.goal(data.side); }
-        else if (event.type === 'goalTest' && shown) linha.testGoal(data.side);
-        if (strips && stripRules) stripRules.fromEvent(event, game, { events: list, catalog: state.catalog }).forEach(strips.play);
+        const eventStrips = strips && stripRules ? stripRules.fromEvent(event, game, { events: list, catalog: state.catalog }) : [];
+        if (event.type === 'goalCancel') {
+          linha.cancelGoals();
+          if (strips) strips.drop('scorer');
+          if (window.PlacarLinhaTable) window.PlacarLinhaTable.dropHeld(data.side);
+        } else if (event.type === 'goal' && shown) {
+          // Tabela completa no ar: o gol e a faixa do autor ficam guardados para quando a barra voltar.
+          if (window.PlacarLinhaTable && window.PlacarLinhaTable.hold(data.side, eventStrips)) return;
+          linha.goal(data.side);
+        } else if (event.type === 'goalTest' && shown) linha.testGoal(data.side);
+        eventStrips.forEach(strips.play);
       });
       // Ao abrir com uma checagem de VAR em andamento, ela volta parada (como no Modelo 3).
       const varOpen = visual.varShow || {};
@@ -262,7 +269,7 @@
     if (linha) {
       linha.hide();
       linhaWasShown = false;
-      if (window.PlacarLinhaTable) window.PlacarLinhaTable.update({}, game, {}, false);
+      if (window.PlacarLinhaTable) window.PlacarLinhaTable.update(visual.tableShow || {}, game, {}, false);
       if (strips) strips.clear();
       if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(null, false);
     }
@@ -336,7 +343,12 @@
     window.PlacarLinha.render(window.PlacarLinhaRules.linhaSnapshot(game), module, barShown);
     if (window.PlacarLinhaStrips) window.PlacarLinhaStrips.setLive(barShown);
     // Gols guardados durante a tabela completa: tocam com a barra de volta.
-    if (barShown && window.PlacarLinhaTable) window.PlacarLinhaTable.takeHeld().forEach(side => window.PlacarLinha.goal(side));
+    if (barShown && window.PlacarLinhaTable) {
+      window.PlacarLinhaTable.takeHeld().forEach(item => {
+        window.PlacarLinha.goal(item.side);
+        if (window.PlacarLinhaStrips) item.strips.forEach(window.PlacarLinhaStrips.play);
+      });
+    }
     if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(shootout, shown, shootout && barWasUp ? LINHA_BAR_LEAVE : 0);
     if (barShown && !linhaWasShown && window.PlacarLinhaStrips && window.PlacarLinhaStripRules) {
       const cup = window.PlacarLinhaStripRules.cupStrip(game, state.catalog);

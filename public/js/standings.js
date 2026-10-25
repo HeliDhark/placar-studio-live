@@ -209,7 +209,8 @@
     let pages;
     if (request.mode === 'all') pages = Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));
     else if (request.mode === 'top') pages = [tableSlice(rows, { mode: 'top', top: Math.min(size, number(request.top) || 4) })];
-    else if (request.mode === 'around') pages = [aroundSlice(rows, [teams('home'), teams('away')].filter(Boolean))];
+    // "Ao redor do jogo" é recorte da mini; na completa vale a página inteira.
+    else if (request.mode === 'around' && request.kind !== 'full') pages = [aroundSlice(rows, [teams('home'), teams('away')].filter(Boolean))];
     else if (request.mode === 'match') pages = [tableSlice(rows, { mode: 'teams', teamIds: [teams('home'), teams('away')].filter(Boolean) })];
     else if (request.mode === 'teams') pages = [tableSlice(rows, { mode: 'teams', teamIds: request.teamIds || [] }).slice(0, size)];
     else pages = [tableSlice(rows, { mode: 'page', page: request.page || 1, size })];

@@ -107,10 +107,16 @@
     timer = setTimeout(() => (last ? stop(true) : showPage(index + 1)), entry + Math.max(1, Number(options.seconds) || 8) * 1000);
   }
 
+  // A mini usa o lugar das faixas: espera a que está no ar sair (a checagem do VAR fica até a decisão).
+  let waiting = null;
   function start(next, opts = {}, onDone) {
     const layer = window.PlacarLinha && window.PlacarLinha.layer && window.PlacarLinha.layer('table');
     if (!layer || !next || !next.pages.length || !strips()) { if (onDone) onDone(); return; }
     stop(false);
+    if (next.kind === 'mini' && strips().debug().showing) {
+      waiting = setTimeout(() => { waiting = null; start(next, opts, onDone); }, 150);
+      return;
+    }
     snap = next;
     options = opts;
     done = onDone || null;
@@ -126,18 +132,28 @@
   }
 
   // Retirar: animado (sai de trás para a frente) ou na hora; avisa uma vez quem pediu.
+  // Enquanto sai, a tabela ainda ocupa o lugar (a barra e as faixas só entram depois).
+  let leavingUntil = 0;
+  let leavingKind = null;
   function stop(animated) {
     clearTimeout(timer);
+    clearTimeout(waiting);
+    waiting = null;
     if (!box) return;
     const leaving = box;
     const finish = done;
+    leavingKind = snap ? snap.kind : null;
     box = null;
     snap = null;
     done = null;
-    if (animated && strips()) setTimeout(() => leaving.remove(), strips().leavePills(leaving, 4));
-    else leaving.remove();
+    if (animated && strips()) {
+      const time = strips().leavePills(leaving, 4);
+      leavingUntil = performance.now() + time;
+      setTimeout(() => leaving.remove(), time);
+    } else leaving.remove();
     if (finish) finish();
   }
+  const isLeaving = () => performance.now() < leavingUntil;
 
   // ---- Pedido do painel (visual.tableShow), como o link da tabela do Modelo 3 ----
   let seeded = false;
@@ -158,8 +174,15 @@
   // A cada atualização: pedido, jogo da cena e se a cena está no Modelo Linha. Primeira leitura só anota (a fixa
   // ainda no ar volta parada).
   function update(request = {}, game = null, state = {}, active = false) {
-    if (box && (!active || !game || game.id !== gameId)) stop(false);
-    if (!active) return;
+    // Cena fora do Linha ou jogo trocado: some na hora e esquece os gols guardados.
+    if ((box || waiting) && (!active || !game || game.id !== gameId)) { stop(false); held = []; }
+    if (!active) {
+      // O pedido é consumido mesmo assim: não volta a tocar quando a cena voltar ao Linha.
+      seeded = true;
+      lastId = request.id || lastId;
+      held = [];
+      return;
+    }
     if (!seeded) {
       seeded = true;
       lastId = request.id || 0;
@@ -172,11 +195,14 @@
     if (game) begin(request, game, state, false);
   }
 
-  // Gol com a completa no ar: guardado; toca quando a barra voltar.
-  function hold(side) {
+  // Gol com a completa no ar: guardado, com as faixas dele (autor); toca quando a barra voltar. Gol anulado: sai.
+  function hold(side, goalStrips = []) {
     if (!(box && snap && snap.kind === 'full')) return false;
-    held.push(side);
+    held.push({ side, strips: goalStrips });
     return true;
+  }
+  function dropHeld(side) {
+    for (let index = held.length - 1; index >= 0; index -= 1) if (held[index].side === side) { held.splice(index, 1); return; }
   }
   function takeHeld() {
     const list = held;
@@ -185,9 +211,9 @@
   }
 
   window.PlacarLinhaTable = {
-    start, stop, update, hold, takeHeld,
-    covering: () => Boolean(box),
-    busy: () => Boolean(box && snap && snap.kind === 'full'),
+    start, stop, update, hold, dropHeld, takeHeld,
+    covering: () => Boolean(box) || isLeaving(),
+    busy: () => Boolean(box && snap && snap.kind === 'full') || (leavingKind === 'full' && isLeaving()),
     debug: () => ({ kind: snap ? snap.kind : null, page: snap ? page + 1 : 0, rows: snap ? snap.pages[page].length : 0 })
   };
 })();

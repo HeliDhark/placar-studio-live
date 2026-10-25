@@ -112,5 +112,22 @@ test('tabela: mini com as faixas esperando, completa com páginas, fixa até ret
   assert.equal((await table(linha)).kind, null);
   assert.equal(await linha.run('window.__done'), 1);
   assert.equal(await linha.run("document.querySelectorAll('.linha-table .lt-box').length"), 0);
+
+  // Saindo, a tabela ainda ocupa o lugar: nada entra por cima até ela sumir.
+  await linha.run(start('mini', '[rows.slice(0, 5)]', { seconds: 30, fixed: true }));
+  await wait(1500);
+  await linha.run('window.PlacarLinhaTable.stop(true)');
+  assert.equal(await linha.run('window.PlacarLinhaTable.covering()'), true, 'cobre enquanto sai');
+  await wait(1500);
+  assert.equal(await linha.run('window.PlacarLinhaTable.covering()'), false);
+
+  // A mini espera a faixa que já está no ar.
+  await linha.run(play('card', { side: 'home', type: 'yellow', name: 'Gerson' }));
+  await wait(600);
+  await linha.run(start('mini', '[rows.slice(0, 5)]', { seconds: 2 }));
+  await wait(800);
+  assert.equal((await table(linha)).kind, null, 'a mini espera a faixa');
+  await wait(6000);
+  assert.equal((await table(linha)).kind, 'mini');
   linha.ws.close();
 });

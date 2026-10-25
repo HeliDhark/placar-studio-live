@@ -149,6 +149,7 @@ test('"Ao redor do jogo": janela de 5 com os dois times, ou dois blocos de 3 com
   assert.equal(rows[0].gap, undefined, 'não mexe na tabela de entrada');
   const game = { match: { catalogCompetitionId: 'liga' }, teams: { home: { catalogTeamId: 't14' }, away: { catalogTeamId: 't01' } } };
   assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'around' }, game)).pages[0].map(item => item.position), [1, 2, 3, 13, 14, 15]);
+  assert.equal(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'around' }, game)).pages[0].length, 20, 'completa: ao redor vira a página inteira');
   const detail = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'around' }, game, {}, { detail: true }));
   const first = detail.pages[0][0];
   assert.deepEqual([first.teamId, first.d, first.l, first.crest, first.primary, first.secondary, first.textColor, first.gap], ['t01', 1, 2, '/t01.png', '#c3281e', '#000000', '#ffffff', false]);

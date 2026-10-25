@@ -39,7 +39,12 @@
     // Chamado a cada atualização: pedido (visual.tableShow), jogo da cena, modelo do placar e o Banco.
     function update(request = {}, game = null, template = '', state = {}) {
       if (running && (template !== 'tv' || !game || game.id !== gameId || state.blocked)) table().stop(false);
-      if (template !== 'tv') return;
+      // Cena em outro modelo: o pedido é consumido mesmo assim (não toca depois, quando a cena voltar ao Modelo 3).
+      if (template !== 'tv') {
+        seeded = true;
+        lastId = request.id || lastId;
+        return;
+      }
       // Primeira leitura (overlay acabou de abrir): só anota; tabela fixa ainda no ar volta parada.
       if (!seeded) {
         seeded = true;
