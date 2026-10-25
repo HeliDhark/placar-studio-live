@@ -45,8 +45,7 @@
     return (item.pairs || []).map(pair => base('sub', game, item.side, {
       top: withMinute(`${teamName(game, item.side)} · SUBSTITUIÇÃO`, minute),
       lines: [{ dir: 'in', text: playerName({ name: pair.inName, number: pair.inNumber }, game, item.side) }, { dir: 'out', text: playerName({ name: pair.outName, number: pair.outNumber }, game, item.side) }],
-      photo: photoOf(game, context, item.side, { catalogPlayerId: pair.inCatalogPlayerId, name: pair.inName, number: pair.inNumber }),
-      hold: 7000
+      hold: 7000 // sem foto (pedido do usuário): as duas linhas usam a faixa toda
     }));
   }
 

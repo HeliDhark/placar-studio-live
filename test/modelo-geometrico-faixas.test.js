@@ -45,10 +45,10 @@ test('cartão: amarelo, vermelho e segundo amarelo (vermelho)', () => {
   assert.equal(card('secondYellow').card, 'red');
 });
 
-test('substituição: entra ▲ e sai ▼, foto de quem entra; várias trocas viram faixas em sequência', () => {
+test('substituição: entra ▲ e sai ▼, sem foto; várias trocas viram faixas em sequência', () => {
   const strips = plain(R().fromEvent(ev('sub', { events: [{ side: 'home', pairs: [{ inNumber: '27', inName: 'Bruno Henrique', outNumber: '9', outName: 'Pedro' }] }] }, { minute: "60'" }), game(), {}));
   assert.equal(strips.length, 1);
-  assert.deepEqual([strips[0].kind, strips[0].top, strips[0].photo, strips[0].hold], ['sub', "FLAMENGO · SUBSTITUIÇÃO 60'", '/bh.png', 7000]);
+  assert.deepEqual([strips[0].kind, strips[0].top, strips[0].photo, strips[0].hold], ['sub', "FLAMENGO · SUBSTITUIÇÃO 60'", '', 7000]);
   assert.deepEqual(strips[0].lines, [{ dir: 'in', text: 'BRUNO HENRIQUE' }, { dir: 'out', text: 'PEDRO' }]);
   const two = plain(R().fromEvent(ev('sub', { events: [{ side: 'home', pairs: [{ inName: 'A', outName: 'B' }, { inName: 'C', outName: 'D' }] }] }), game(), {}));
   assert.deepEqual(two.map(item => item.lines[0].text), ['A', 'C']);
