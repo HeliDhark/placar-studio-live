@@ -91,3 +91,23 @@ módulo do placar da cena (`open: true|false`); reabrir o OBS com ele aberto mos
 ## Fora do escopo (próximas entregas)
 
 Animação de gol (o usuário vai mostrar), faixas, pênaltis no lugar do placar, tabela, apresentação, escalação.
+
+## Tamanho novo (2026-10-25, aprovado)
+
+Arte: `Desktop/Placar Modelo Geométrico/NOVO TAMANHO*.svg` (4 tipos); conceito: `imagens-geometrico/novo-tamanho-conceito.png`.
+Substitui as medidas do compacto acima. Px locais (origem: canto do bloco da casa em x, topo do quadro em y); na tela
+em `left 54.13, top 39.32`.
+
+- Blocos 84,57 × 74,4, topo 13,21; sigla Anton 50,17 px (topo 10,61, centrada); linha branca 2,1 px em 64,9; faixa
+  7,53 px de 66,87 até o fim, metade de fora na cor do time (os dois lados espelhados).
+- Quadro 167,6 × 100,83 (retângulo) em x 84,57; linha vertical 3 px de 15,6 a 85,2; números Anton 90,11 px (topo
+  6,04), cada um 3 px afastado da linha em relação ao centro da sua metade; dois/três dígitos diminuem como antes.
+- Relógio: caixa branca do tamanho do quadro (167,6 × 31,76), sem alargar; League Spartan 35 px. Relógio "Por tempo —
+  45 minutos" mostra o período ("1T 21:09"); "Corrido — 90 minutos" mostra só o tempo ("21:09"). Contexto (INTERVALO…)
+  igual. Acréscimo: pedaço cinza `#737373` na ponta direita (44,35 px por tempo; 61,53 px corrido) com "+N" preto; o
+  tempo e o "+N" diminuem só o necessário para caber (folga de 7 e 8 px de cada lado).
+- Entrada igual, na escala nova (escudos 81,9 px centrados no bloco; deslocamentos = largura do bloco / meia largura
+  do quadro / altura do relógio).
+- Aberto proporcional (0,706 dos blocos antigos): blocos 309,2; escudos centrados a 63,9 da ponta; nome até 50,17 px
+  cabendo em 309,2 − 28; faixa da competição 518,2 × 31,76, 14,33 abaixo do relógio, League Spartan 29,75 px; palco
+  `translate(320.4px, -4px) scale(0.928)`.
