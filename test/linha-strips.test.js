@@ -77,6 +77,7 @@ test('substituição: título com o time e um par de linhas (▲ entra / ▼ sai
   assert.equal(home.lines.length, 5);
   assert.deepEqual(texts(home.lines[0]), ['SUBSTITUIÇÃO']);
   assert.equal(home.lines[0][0].tone, 'team');
+  assert.equal(home.lines[0][0].small, true, 'título em letra pequena, como no conceito');
   assert.deepEqual([home.lines[1][0].icon, home.lines[1][1].text, home.lines[1][1].tone], ['up', 'BRUNO HENRIQUE', 'team']);
   assert.deepEqual([home.lines[2][0].icon, home.lines[2][1].text, home.lines[2][1].tone], ['down', 'GERSON', 'dark']);
 });

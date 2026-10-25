@@ -6,7 +6,7 @@
 
   // ---- Regras puras (testadas) ----
   // Strip = { key, lines: Pill[][], hold (ms), sticky?, clear? }
-  // Pill = { tone: black|grey|light|dark|team|verdict|red, text?, num?, icon?, crest?, bg?, color? }
+  // Pill = { tone: black|grey|light|dark|team|verdict|red, text?, num?, small?, icon?, crest?, bg?, color? }
   const L = () => window.PlacarLinhaRules;
   const upper = value => String(value || '').trim().toLocaleUpperCase('pt-BR');
   const liftBlack = value => L().liftBlack(value);
@@ -55,7 +55,7 @@
 
   function subStrip(game, side, pairs) {
     const team = teamOf(game, side);
-    const lines = [[teamPill(team, { text: 'SUBSTITUIÇÃO' })]];
+    const lines = [[teamPill(team, { text: 'SUBSTITUIÇÃO', small: true })]];
     (pairs || []).forEach(pair => {
       lines.push([{ tone: 'black', icon: 'up' }, teamPill(team, { text: playerName({ name: pair.inName, number: pair.inNumber }, team), crest: '' })]);
       lines.push([{ tone: 'black', icon: 'down' }, { tone: 'dark', text: playerName({ name: pair.outName, number: pair.outNumber }, team) }]);
@@ -171,7 +171,7 @@
     if (pill.icon) icon(pill.icon, node);
     if (pill.crest) crest(pill.crest, node, !pill.text);
     if (pill.text) {
-      const small = !pill.num && !['team', 'dark'].includes(pill.tone);
+      const small = pill.small || (!pill.num && !['team', 'dark'].includes(pill.tone));
       make(pill.num ? 'ls-num' : small ? 'ls-text is-small' : 'ls-text', node, 'span').textContent = pill.text;
     }
     return node;
