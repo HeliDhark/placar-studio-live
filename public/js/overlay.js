@@ -235,19 +235,32 @@
     const photo = (side, player) => scorerPhoto(game, state.catalog, side, player || {});
     // Modelo Linha: o Modelo 3 sai de cena; gol (só com o placar exibido), correção e teste de gol vão para a barra.
     const linha = window.PlacarLinha;
+    // Faixas (autor, cartão, substituição, VAR) entram na fila do Linha; a do autor espera o GOOOOL terminar.
+    const strips = window.PlacarLinhaStrips;
+    const stripRules = window.PlacarLinhaStripRules;
     if (scoreboardModule.template === 'linha' && linha) {
       if (model3) model3.deactivate();
       linha.mount($('#linhaRoot'));
+      if (strips) strips.attach(linha.layer('strips'));
       fresh.forEach(event => {
         const data = event.data || {};
         if (event.type === 'goalCancel') linha.cancelGoals();
         else if (event.type === 'goal' && shown) linha.goal(data.side);
         else if (event.type === 'goalTest' && shown) linha.testGoal(data.side);
+        if (strips && stripRules) stripRules.fromEvent(event, game, { events: list, catalog: state.catalog }).forEach(strips.play);
       });
-      linha.render(window.PlacarLinhaRules.linhaSnapshot(game), scoreboardModule, shown);
+      // Ao abrir com uma checagem de VAR em andamento, ela volta parada (como no Modelo 3).
+      const varOpen = visual.varShow || {};
+      if (firstRender && strips && stripRules && varOpen.phase === 'check' && varOpen.id) stripRules.fromEvent({ type: 'var', data: varOpen }, game, {}).forEach(strips.play);
+      renderLinha(game, scoreboardModule, shown);
       return;
     }
-    if (linha) linha.hide();
+    if (linha) {
+      linha.hide();
+      linhaWasShown = false;
+      if (strips) strips.clear();
+      if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(null, false);
+    }
     // Antes do placar: VAR, cartão e substituição entram na fila antes de o placar tocar a animação do cartão
     // vermelho somado (assim ela vem depois do GC).
     if (model3) fresh.forEach(event => {
@@ -305,6 +318,20 @@
     } else if (statShow.active) model3.updateStat(statData);
   }
 
+  // Barra do Linha: nos pênaltis ela sai e a disputa entra no lugar; ao entrar num jogo de copa, a faixa da copa.
+  let linhaWasShown = false;
+  function renderLinha(game, module, shown) {
+    const shootout = window.PlacarLinhaShootoutRules ? window.PlacarLinhaShootoutRules.shootoutSnapshot(game) : null;
+    const barShown = shown && !shootout;
+    window.PlacarLinha.render(window.PlacarLinhaRules.linhaSnapshot(game), module, barShown);
+    if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(shootout, shown);
+    if (barShown && !linhaWasShown && window.PlacarLinhaStrips && window.PlacarLinhaStripRules) {
+      const cup = window.PlacarLinhaStripRules.cupStrip(game, state.catalog);
+      if (cup) window.PlacarLinhaStrips.play(cup);
+    }
+    linhaWasShown = barShown;
+  }
+
   // Escalação do Modelo 3: sai no visual do pacote (overlay-model3-lineup.js).
   function renderLineupModule() {
     if (!state) return;
@@ -328,7 +355,7 @@
         const { game, module } = selectedOutput();
         // Relógio andando sem estado novo: a barra do Linha também acompanha.
         if (game && module.template === 'linha' && window.PlacarLinha) {
-          window.PlacarLinha.render(window.PlacarLinhaRules.linhaSnapshot(game), module, Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false);
+          renderLinha(game, module, Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false);
         } else if (game && window.PlacarModel3) {
           if (window.PlacarModel3.setSupersampling) {
             window.PlacarModel3.setSupersampling(Boolean(state && state.settings && state.settings.supersampling));
