@@ -1,36 +1,41 @@
-/* Modelo Geométrico (arte do usuário, SVG 1440×810 × 4/3): quadro preto com os números e a linha branca, blocos com a
-   sigla e a faixa metade cor do time, caixa branca do relógio. Origem do placar a 53,25 × 42,65 da tela. */
+/* Modelo Geométrico, tamanho novo (arte do usuário "NOVO TAMANHO", SVG 1440×810 × 4/3): quadro preto retangular com os
+   números e a linha branca, blocos com a sigla e a faixa metade cor do time, caixa branca do relógio do tamanho do quadro
+   (acréscimo num pedaço cinza à direita). Origem do placar: canto do bloco da casa (x 54,13) e topo do quadro (y 39,32). */
 .geo-root{position:absolute;z-index:22;left:0;top:0;width:1920px;height:1080px;pointer-events:none}
 .geo-scene{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
-.geo-placar{position:absolute;left:53.25px;top:42.65px;width:400px;height:202px;transform-origin:0 0}
-.geo-block{position:absolute;top:27px;width:119.8px;height:105.5px;background:#000;overflow:hidden;z-index:2}
-.geo-block.home{left:0}.geo-block.away{left:279.6px}
-.geo-abbr{position:absolute;left:0;right:0;top:13px;text-align:center;font:400 68px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap}
-.geo-wline{position:absolute;left:0;right:0;top:92.3px;height:2.8px;background:#fff}
-.geo-strip{position:absolute;top:95px;height:10.6px;width:50%}
+.geo-placar{position:absolute;left:54.13px;top:39.32px;width:336.74px;height:133px;transform-origin:0 0}
+.geo-block{position:absolute;top:13.21px;width:84.57px;height:74.4px;background:#000;overflow:hidden;z-index:2}
+.geo-block.home{left:0}.geo-block.away{left:252.17px}
+.geo-abbr{position:absolute;left:0;right:0;top:10.61px;text-align:center;font:400 50.17px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap}
+.geo-wline{position:absolute;left:0;right:0;top:64.9px;height:2.1px;background:#fff}
+.geo-strip{position:absolute;top:66.87px;height:7.53px;width:50%}
 .geo-block.home .geo-strip{left:0}.geo-block.away .geo-strip{right:0}
-.geo-square{position:absolute;left:119.8px;top:0;width:159.8px;height:159.8px;background:#000;overflow:hidden;z-index:3}
-.geo-vline{position:absolute;left:78.5px;top:13.6px;width:2.8px;height:132.5px;background:#fff}
-.geo-dig{position:absolute;top:0;width:79.9px;height:159.8px;overflow:hidden}
-.geo-dig.home{left:0}.geo-dig.away{left:79.9px}
-.geo-dig span{position:absolute;left:0;right:0;top:22px;text-align:center;font:400 124px/1 Anton,Impact,sans-serif;color:#fff}
-.geo-clock{position:absolute;left:199.7px;top:159.8px;min-width:159.8px;height:41.2px;padding:6px 0 0;box-sizing:border-box;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;font:700 40px/1 'League Spartan',Arial,sans-serif;transform:translate(-50%,0);z-index:1}
-.geo-clock-added{font-size:30px}
-.geo-clock-added:empty{display:none}
+.geo-square{position:absolute;left:84.57px;top:0;width:167.6px;height:100.83px;background:#000;overflow:hidden;z-index:3}
+.geo-vline{position:absolute;left:82.3px;top:15.6px;width:3px;height:69.6px;background:#fff}
+.geo-dig{position:absolute;top:0;width:83.8px;height:100.83px;overflow:hidden}
+.geo-dig.home{left:0}.geo-dig.away{left:83.8px}
+.geo-dig-track{position:absolute;inset:0}
+.geo-dig span{position:absolute;left:0;right:0;top:6.04px;text-align:center;font:400 90.11px/1 Anton,Impact,sans-serif;color:#fff}
+/* Cada número 3 px mais afastado da linha do meio (como na arte). */
+.geo-dig.home span{left:-6px}.geo-dig.away span{right:-6px}
+.geo-clock{position:absolute;left:168.37px;top:100.83px;width:167.6px;height:31.76px;background:#fff;color:#000;transform:translate(-50%,0);z-index:1;font:700 35px/1 'League Spartan',Arial,sans-serif}
+.geo-clock-text,.geo-clock-added{position:absolute;top:0;height:100%;padding-top:6.66px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.geo-clock-text{left:0}
+.geo-clock-added{right:0;background:#737373;color:#000}
+.geo-clock-added[hidden]{display:none}
 /* Escudos da entrada: contornos (filtro SVG sobre o escudo), silhueta branca e o escudo. */
-.geo-crest-wrap{position:absolute;top:22px;width:116px;height:116px;z-index:1}
+.geo-crest-wrap{position:absolute;top:9.46px;width:81.9px;height:81.9px;z-index:1}
 .geo-crest-wrap>div{position:absolute;inset:0}
 .geo-crest-wrap svg{display:block;overflow:visible}
 .geo-ring{opacity:0}
-.geo-ring.is-round{border:3px solid;border-radius:50%;box-sizing:border-box}
+.geo-ring.is-round{border:2px solid;border-radius:50%;box-sizing:border-box}
 .geo-silhouette{opacity:0}
 .geo-silhouette.is-round{background:#fff;border-radius:50%}
 .geo-crest{opacity:0}
-.geo-crest.is-round{background:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 40px/1 Anton,Impact,sans-serif;color:#fff}
-/* Aberto: nome completo no lugar da sigla, escudos fora dos blocos, faixa do campeonato sob o relógio. */
-.geo-name{position:absolute;left:50%;top:13px;transform:translateX(-50%);font:400 68px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap;opacity:0}
-.geo-open-crest{position:absolute;left:141.7px;top:22px;width:116px;height:116px;z-index:1;visibility:hidden}
-.geo-open-crest.is-round{background:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 40px/1 Anton,Impact,sans-serif;color:#fff}
-.geo-comp{position:absolute;left:199.7px;top:221.3px;width:734px;height:41.3px;padding-top:5px;box-sizing:border-box;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font:700 34px/1 'League Spartan',Arial,sans-serif;white-space:nowrap;transform:translateX(-50%);clip-path:inset(0 0 100% 0);z-index:0}
+.geo-crest.is-round{background:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 28px/1 Anton,Impact,sans-serif;color:#fff}
+/* Aberto: nome completo no lugar da sigla, escudos fora dos blocos, faixa da competição sob o relógio. */
+.geo-name{position:absolute;left:50%;top:10.61px;transform:translateX(-50%);font:400 50.17px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap;opacity:0}
+.geo-open-crest{position:absolute;left:127.42px;top:9.46px;width:81.9px;height:81.9px;z-index:1;visibility:hidden}
+.geo-open-crest.is-round{background:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 28px/1 Anton,Impact,sans-serif;color:#fff}
+.geo-comp{position:absolute;left:168.37px;top:146.92px;width:518.2px;height:31.76px;padding-top:4px;box-sizing:border-box;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font:700 29.75px/1 'League Spartan',Arial,sans-serif;white-space:nowrap;transform:translateX(-50%);clip-path:inset(0 0 100% 0);z-index:0}
 .geo-comp[hidden]{display:none}
-.geo-dig-track{position:absolute;inset:0}

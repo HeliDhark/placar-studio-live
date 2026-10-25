@@ -17,12 +17,15 @@
   // Placar de dois ou três dígitos: o número diminui para caber na metade do quadro (a forma nunca muda).
   const digitScale = score => (String(Math.max(0, Math.floor(Number(score) || 0))).length >= 3 ? 0.45 : String(Math.max(0, Math.floor(Number(score) || 0))).length === 2 ? 0.62 : 1);
 
+  // Relógio "Corrido — 90 minutos": só o tempo; "Por tempo — 45 minutos": o período antes ("1T 21:09").
   function clockLabel(match, now) {
     const P = window.Placar;
-    if (!PERIODS[match.period]) return { text: CONTEXT[match.period] || 'PRÉ-JOGO', added: '' };
     const clock = match.clock || {};
+    const continuous = P.clockDisplayMode(clock) !== 'period';
+    if (!PERIODS[match.period]) return { text: CONTEXT[match.period] || 'PRÉ-JOGO', added: '', continuous };
     const added = Math.max(0, Math.floor(Number(match.additionalTime) || 0));
-    return { text: `${PERIODS[match.period]} ${P.formatClock(P.displayClockSeconds(match.period, clock, now), clock)}`, added: added ? `+${added}` : '' };
+    const time = P.formatClock(P.displayClockSeconds(match.period, clock, now), clock);
+    return { text: continuous ? time : `${PERIODS[match.period]} ${time}`, added: added ? `+${added}` : '', continuous };
   }
 
   function geoSnapshot(game, now = Date.now()) {
@@ -42,14 +45,23 @@
   window.PlacarGeometricoRules = { geoSnapshot, digitScale, ringColors, clockLabel };
   if (typeof document === 'undefined') return;
 
-  // ---- Desenho (px da arte × 4/3; origem no canto do bloco da casa, a 53,25 × 42,65 da tela) ----
+  // ---- Desenho (tamanho novo; px da arte × 4/3; origem: canto do bloco da casa em x, topo do quadro em y) ----
   const EASE = 'cubic-bezier(.42,0,0,1)';
   const SVG = 'http://www.w3.org/2000/svg';
-  const CREST = 116;
-  const CREST_TOP = 22;
-  const CREST_HOME = 2;
-  const CREST_AWAY = 281.6;
-  const CREST_CENTER = 141.7;
+  const BLOCK = 84.57;
+  const SQUARE = 167.6;
+  const HALF = SQUARE / 2;
+  const CLOCK_H = 31.76;
+  const OPEN_BLOCK = 309.2;
+  const CREST = 81.9;
+  const CREST_HOME = BLOCK / 2 - CREST / 2;
+  const CREST_AWAY = BLOCK + SQUARE + BLOCK / 2 - CREST / 2;
+  const CREST_CENTER = BLOCK + HALF - CREST / 2;
+  const CREST_FAR = BLOCK + SQUARE + OPEN_BLOCK + 63.9 - CREST / 2 - CREST_CENTER;
+  const ABBR = 50.17;
+  const DIGIT = 90.11;
+  const CLOCK_FONT = 35;
+  const GREY = { period: 44.35, continuous: 61.53 };
   let root = null;
   let el = {};
   let shown = false;
@@ -145,7 +157,7 @@
     svg.setAttribute('height', 0);
     svg.style.position = 'absolute';
     svg.innerHTML = ring
-      ? `<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.5" result="d"/><feComposite in="d" in2="SourceAlpha" operator="out" result="r"/><feFlood flood-color="${color}"/><feComposite in2="r" operator="in"/></filter>`
+      ? `<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.8" result="d"/><feComposite in="d" in2="SourceAlpha" operator="out" result="r"/><feFlood flood-color="${color}"/><feComposite in2="r" operator="in"/></filter>`
       : `<filter id="${id}"><feFlood flood-color="${color}"/><feComposite in2="SourceAlpha" operator="in"/></filter>`;
     return svg;
   }
@@ -193,13 +205,26 @@
     else wrap.textContent = team.abbr;
   }
 
-  // Nome completo do aberto: Anton 68 px, diminui para caber em 438 − 40 e continua centrado na altura da sigla.
+  // Nome completo do aberto: Anton da sigla, diminui para caber no bloco aberto (− 28) e fica centrado na altura dela.
   function fitName(node, text) {
     node.textContent = text;
-    node.style.fontSize = '68px';
-    const size = Math.min(68, 68 * 398 / (node.offsetWidth || 1));
+    node.style.fontSize = `${ABBR}px`;
+    const size = Math.min(ABBR, ABBR * (OPEN_BLOCK - 28) / (node.offsetWidth || 1));
     node.style.fontSize = `${size}px`;
-    node.style.top = `${47 - size / 2}px`;
+    node.style.top = `${10.61 + ABBR / 2 - size / 2}px`;
+  }
+  // Texto que diminui só o necessário para caber na largura (medido com o dígito mais largo: não pulsa com o tempo).
+  let widest = '';
+  function fitText(node, text, width, max) {
+    const keep = node.style.width;
+    node.style.width = 'max-content';
+    node.style.fontSize = `${max}px`;
+    const measure = value => { node.textContent = value; return node.offsetWidth; };
+    if (!widest || document.fonts.status !== 'loaded') widest = '0123456789'.split('').reduce((best, digit) => (measure(digit) > measure(best) ? digit : best), '0');
+    const need = measure(text.replace(/\d/g, widest));
+    node.textContent = text;
+    node.style.width = keep;
+    node.style.fontSize = `${Math.min(max, max * width / (need || 1))}px`;
   }
 
   function paint(snap) {
@@ -209,28 +234,18 @@
       el[`${side}Strip`].style.background = snap[side].strip;
       fillOpenCrest(side, usable(snap[side]));
     });
-    // Competição: League Spartan 34 px, diminui para caber na faixa (734 menos as margens).
+    // Competição: League Spartan, diminui para caber na faixa.
     el.compText.textContent = snap.competition;
-    el.compText.style.fontSize = '34px';
-    el.compText.style.fontSize = `${Math.min(34, 34 * 700 / (el.compText.offsetWidth || 1))}px`;
+    el.compText.style.fontSize = '29.75px';
+    el.compText.style.fontSize = `${Math.min(29.75, 29.75 * 494 / (el.compText.offsetWidth || 1))}px`;
     el.comp.hidden = !snap.competition;
-    el.clockText.textContent = snap.clock.text;
-    el.clockAdded.textContent = snap.clock.added;
-    // Cabe no quadro: caixa do tamanho do quadro (como na arte); texto maior alarga com folga dos dois lados.
-    const slot = clockSlotWidth(snap.clock);
-    el.clock.style.minWidth = `${slot + 6 <= 159.8 ? 159.8 : slot + 24}px`;
-  }
-
-  // Caixa do relógio: mede com o dígito mais largo, para não mudar de largura enquanto o tempo corre. Medida de layout
-  // (offsetWidth): as escalas da cena e do aberto não entram.
-  let widest = '';
-  function clockSlotWidth(clock) {
-    const probe = el.clockText;
-    const measure = text => { probe.textContent = text; return probe.offsetWidth; };
-    if (!widest || document.fonts.status !== 'loaded') widest = '0123456789'.split('').reduce((best, digit) => (measure(digit) > measure(best) ? digit : best), '0');
-    const text = measure(clock.text.replace(/ .*$/, time => time.replace(/\d/g, widest)));
-    probe.textContent = clock.text;
-    return text + (clock.added ? el.clockAdded.offsetWidth + 10 : 0);
+    // Relógio do tamanho do quadro: acréscimo no pedaço cinza da direita; tempo e "+N" diminuem para caber.
+    const grey = snap.clock.added ? GREY[snap.clock.continuous ? 'continuous' : 'period'] : 0;
+    el.clockText.style.width = `${SQUARE - grey}px`;
+    el.clockAdded.style.width = `${grey}px`;
+    el.clockAdded.hidden = !grey;
+    fitText(el.clockText, snap.clock.text, SQUARE - grey - 8, CLOCK_FONT);
+    fitText(el.clockAdded, snap.clock.added, grey - 16, CLOCK_FONT);
   }
 
   // Número: o antigo sai para cima, o novo entra de baixo; dois dígitos diminuem para caber.
@@ -242,8 +257,8 @@
     spans.forEach(span => span.remove());
     const next = make('', box, 'span');
     next.textContent = String(value);
-    next.style.fontSize = `${124 * digitScale(value)}px`;
-    next.style.top = `${22 + (1 - digitScale(value)) * 52}px`;
+    next.style.fontSize = `${DIGIT * digitScale(value)}px`;
+    next.style.top = `${6.04 + (1 - digitScale(value)) * DIGIT * 0.42}px`;
     displayed[side] = value;
     if (!animate || !previous) { if (previous) previous.remove(); return; }
     previous.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], { duration: 400, easing: EASE, fill: 'forwards' }).finished.then(() => previous.remove()).catch(() => previous.remove());
@@ -280,22 +295,22 @@
     });
     ['home', 'away'].forEach(side => {
       const sign = side === 'home' ? 1 : -1;
-      settle(el[`${side}Block`], { transform: `translateX(${120 * sign}px)`, opacity: '0' });
-      once(el[`${side}Block`], [{ transform: `translateX(${120 * sign}px)`, opacity: 0 }, { transform: `translateX(${120 * sign}px)`, opacity: 1, offset: 0.01 }, { transform: 'translateX(0)', opacity: 1 }], 600, 1900, { transform: 'translateX(0)', opacity: '1' });
+      settle(el[`${side}Block`], { transform: `translateX(${BLOCK * sign}px)`, opacity: '0' });
+      once(el[`${side}Block`], [{ transform: `translateX(${BLOCK * sign}px)`, opacity: 0 }, { transform: `translateX(${BLOCK * sign}px)`, opacity: 1, offset: 0.01 }, { transform: 'translateX(0)', opacity: 1 }], 600, 1900, { transform: 'translateX(0)', opacity: '1' });
       const dig = side === 'home' ? el.homeDig : el.awayDig;
-      settle(dig, { transform: `translateX(${80 * sign}px)` });
-      once(dig, [{ transform: `translateX(${80 * sign}px)` }, { transform: 'translateX(0)' }], 600, 1900, { transform: 'translateX(0)' });
+      settle(dig, { transform: `translateX(${HALF * sign}px)` });
+      once(dig, [{ transform: `translateX(${HALF * sign}px)` }, { transform: 'translateX(0)' }], 600, 1900, { transform: 'translateX(0)' });
     });
-    settle(el.clock, { transform: 'translate(-50%, -41px)', opacity: '0' });
-    once(el.clock, [{ transform: 'translate(-50%, -41px)', opacity: 0 }, { transform: 'translate(-50%, -41px)', opacity: 1, offset: 0.01 }, { transform: 'translate(-50%, 0)', opacity: 1 }], 400, 2500, { transform: 'translate(-50%, 0)', opacity: '1' });
+    settle(el.clock, { transform: 'translate(-50%, -31.76px)', opacity: '0' });
+    once(el.clock, [{ transform: 'translate(-50%, -31.76px)', opacity: 0 }, { transform: 'translate(-50%, -31.76px)', opacity: 1, offset: 0.01 }, { transform: 'translate(-50%, 0)', opacity: 1 }], 400, 2500, { transform: 'translate(-50%, 0)', opacity: '1' });
     later(2950, () => { phase = 'idle'; if (wantOpen) applyOpen(true, true); });
   }
 
   // Aberto (~1,2 s): o placar desliza para o centro em 92,8% enquanto os blocos alargam (sigla → nome), os escudos
   // saem de trás do quadro até as pontas e a faixa do campeonato desce de trás do relógio. Fechar: o inverso.
   const LOOK = {
-    open: { placar: 'translate(454px, -5.65px) scale(0.928)', home: { left: '-318.2px', width: '438px' }, away: { left: '279.6px', width: '438px' }, crest: { home: 'translateX(-608.4px)', away: 'translateX(608.4px)' }, comp: 'inset(0px 0px 0% 0px)' },
-    shut: { placar: 'translate(0px, 0px) scale(1)', home: { left: '0px', width: '119.8px' }, away: { left: '279.6px', width: '119.8px' }, crest: { home: 'translateX(0px)', away: 'translateX(0px)' }, comp: 'inset(0px 0px 100% 0px)' }
+    open: { placar: 'translate(320.4px, -4px) scale(0.928)', home: { left: `${BLOCK - OPEN_BLOCK}px`, width: `${OPEN_BLOCK}px` }, away: { left: `${BLOCK + SQUARE}px`, width: `${OPEN_BLOCK}px` }, crest: { home: `translateX(${-CREST_FAR}px)`, away: `translateX(${CREST_FAR}px)` }, comp: 'inset(0px 0px 0% 0px)' },
+    shut: { placar: 'translate(0px, 0px) scale(1)', home: { left: '0px', width: `${BLOCK}px` }, away: { left: `${BLOCK + SQUARE}px`, width: `${BLOCK}px` }, crest: { home: 'translateX(0px)', away: 'translateX(0px)' }, comp: 'inset(0px 0px 100% 0px)' }
   };
   const styleNow = (node, end) => { const style = getComputedStyle(node); return Object.fromEntries(Object.keys(end).map(key => [key, style[key]])); };
   function applyOpen(open, animate) {
@@ -342,11 +357,11 @@
       later(420, () => { el.scene.style.visibility = 'hidden'; applyOpen(false, false); settle(el.scene, { opacity: '1' }); phase = 'idle'; });
       return;
     }
-    once(el.clock, [{ transform: 'translate(-50%, 0)', opacity: 1 }, { transform: 'translate(-50%, -41px)', opacity: 1, offset: 0.99 }, { transform: 'translate(-50%, -41px)', opacity: 0 }], 250, 0, { transform: 'translate(-50%, -41px)', opacity: '0' });
+    once(el.clock, [{ transform: 'translate(-50%, 0)', opacity: 1 }, { transform: 'translate(-50%, -31.76px)', opacity: 1, offset: 0.99 }, { transform: 'translate(-50%, -31.76px)', opacity: 0 }], 250, 0, { transform: 'translate(-50%, -31.76px)', opacity: '0' });
     ['home', 'away'].forEach(side => {
       const sign = side === 'home' ? 1 : -1;
-      once(el[`${side}Block`], [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${120 * sign}px)`, opacity: 1, offset: 0.99 }, { transform: `translateX(${120 * sign}px)`, opacity: 0 }], 350, 200, { transform: `translateX(${120 * sign}px)`, opacity: '0' });
-      once(side === 'home' ? el.homeDig : el.awayDig, [{ transform: 'translateX(0)' }, { transform: `translateX(${80 * sign}px)` }], 350, 200, { transform: `translateX(${80 * sign}px)` });
+      once(el[`${side}Block`], [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${BLOCK * sign}px)`, opacity: 1, offset: 0.99 }, { transform: `translateX(${BLOCK * sign}px)`, opacity: 0 }], 350, 200, { transform: `translateX(${BLOCK * sign}px)`, opacity: '0' });
+      once(side === 'home' ? el.homeDig : el.awayDig, [{ transform: 'translateX(0)' }, { transform: `translateX(${HALF * sign}px)` }], 350, 200, { transform: `translateX(${HALF * sign}px)` });
     });
     once(el.vline, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)' }], 200, 500, { transform: 'scaleY(0)' });
     once(el.square, [{ clipPath: 'inset(0 0% 0 0%)' }, { clipPath: 'inset(0 50% 0 50%)' }], 250, 650, { clipPath: 'inset(0 50% 0 50%)' });

@@ -56,12 +56,15 @@ test('retrato: siglas, nomes, faixas, contornos, placar e campeonato', () => {
   assert.deepEqual([empty.home.abbr, empty.home.name], ['CAS', 'CAS']);
 });
 
-test('relógio: período antes do tempo, acréscimo à parte, contexto sem relógio', () => {
-  assert.deepEqual(plain(R().geoSnapshot(game({ additionalTime: 3 }), NOW).clock), { text: '2T 70:05', added: '+3' });
-  assert.deepEqual(plain(R().geoSnapshot(game({ period: 'FIRST_HALF', clock: { seconds: 21 * 60 + 9, running: false, mode: 'countup', displayMode: 'continuous' } }), NOW).clock), { text: '1T 21:09', added: '' });
+test('relógio: corrido só o tempo, por tempo com o período, acréscimo à parte, contexto sem relógio', () => {
+  const byHalf = seconds => ({ seconds, running: false, mode: 'countup', displayMode: 'period' });
+  assert.deepEqual(plain(R().geoSnapshot(game({ additionalTime: 3 }), NOW).clock), { text: '70:05', added: '+3', continuous: true });
+  assert.deepEqual(plain(R().geoSnapshot(game({ additionalTime: 3, clock: byHalf(70 * 60 + 5) }), NOW).clock), { text: '2T 25:05', added: '+3', continuous: false });
+  assert.deepEqual(plain(R().geoSnapshot(game({ period: 'FIRST_HALF', clock: byHalf(21 * 60 + 9) }), NOW).clock), { text: '1T 21:09', added: '', continuous: false });
   const names = { PRE_GAME: 'PRÉ-JOGO', HALF_TIME: 'INTERVALO', EXTRA_INTERVAL: 'INT. PRORROGAÇÃO', PENALTIES: 'PÊNALTIS', FINISHED: 'FINAL' };
-  for (const [period, text] of Object.entries(names)) assert.deepEqual(plain(R().geoSnapshot(game({ period, additionalTime: 4 }), NOW).clock), { text, added: '' }, period);
-  assert.equal(R().geoSnapshot(game({ period: 'EXTRA_FIRST', clock: { seconds: 95 * 60, running: false, mode: 'countup', displayMode: 'continuous' } }), NOW).clock.text, '1P 95:00');
+  for (const [period, text] of Object.entries(names)) assert.deepEqual(plain(R().geoSnapshot(game({ period, additionalTime: 4 }), NOW).clock), { text, added: '', continuous: true }, period);
+  assert.equal(R().geoSnapshot(game({ period: 'EXTRA_FIRST', clock: byHalf(95 * 60) }), NOW).clock.text, '1P 05:00');
+  assert.equal(R().geoSnapshot(game({ period: 'EXTRA_FIRST', clock: { ...byHalf(95 * 60), displayMode: 'continuous' } }), NOW).clock.text, '95:00');
 });
 
 test('número de dois ou três dígitos diminui para caber; a forma não muda', () => {

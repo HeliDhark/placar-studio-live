@@ -81,51 +81,65 @@ test('Geométrico: entrada, medidas da arte, dois dígitos, troca de número e s
   await wait(3300);
   const state = await linha.run('window.PlacarGeometrico.debug()');
   assert.deepEqual([state.shown, state.phase, state.home, state.away], [true, 'idle', 2, 1]);
-  near(await box(linha, '.geo-block.home'), [53.25, 69.65, 119.8, 105.5], 'bloco da casa');
-  near(await box(linha, '.geo-square'), [173.05, 42.65, 159.8, 159.8], 'quadro');
-  near(await box(linha, '.geo-block.away'), [332.85, 69.65, 119.9, 105.5], 'bloco visitante');
+  near(await box(linha, '.geo-block.home'), [54.13, 52.53, 84.57, 74.4], 'bloco da casa');
+  near(await box(linha, '.geo-square'), [138.7, 39.32, 167.6, 100.83], 'quadro');
+  near(await box(linha, '.geo-block.away'), [306.3, 52.53, 84.57, 74.4], 'bloco visitante');
   const clock = await box(linha, '.geo-clock');
-  assert.ok(Math.abs(clock[0] + clock[2] / 2 - 252.95) <= 2 && Math.abs(clock[1] - 202.45) <= 2 && clock[2] >= 158, `relógio centrado sob o quadro (${clock})`);
-  assert.match(await linha.run("document.querySelector('.geo-clock').textContent"), /1T 21:09/);
+  near(clock, [138.7, 140.15, 167.6, 31.76], 'relógio do tamanho do quadro');
+  // Relógio corrido (90 min): só o tempo; por tempo (45 min): com o período.
+  assert.equal(await linha.run("document.querySelector('.geo-clock-text').textContent"), '21:09');
+  await linha.run(rerender({ clock: { seconds: 21 * 60 + 9, running: false, mode: 'countup', displayMode: 'period' } }));
+  assert.equal(await linha.run("document.querySelector('.geo-clock-text').textContent"), '1T 21:09');
   assert.equal(await linha.run("document.querySelectorAll('.geo-crest-wrap:not([hidden])').length"), 0, 'escudos foram para trás do quadro');
 
   // Dois dígitos cabem na metade do quadro; troca de número.
   await linha.run(rerender({ scoreHome: 10 }));
   await wait(800);
-  const ten = await box(linha, '.geo-dig.home span:last-child');
-  assert.ok(ten[2] <= 79.9, `"10" cabe (${ten[2]})`);
+  // Largura do texto (não da caixa do número), dentro da metade do quadro.
+  const ten = await linha.run("(() => { const box = document.querySelector('.geo-dig.home').getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(document.querySelector('.geo-dig.home span:last-child')); const r = range.getBoundingClientRect(); return [r.left - box.left, r.top, r.width, box.right - r.right]; })()");
+  assert.ok(ten[0] >= 0 && ten[3] >= 0, `"10" dentro da metade (${ten})`);
+  assert.ok(ten[2] <= 83.8, `"10" cabe (${ten[2]})`);
   assert.equal(await linha.run("document.querySelector('.geo-dig.home').textContent"), '10');
 
-  // Acréscimo dentro da caixa, que alarga centrada.
-  await linha.run(rerender({ period: 'SECOND_HALF', additionalTime: 3, clock: { seconds: 45 * 60, running: false, mode: 'countup', displayMode: 'continuous' } }));
+  // Acréscimo: pedaço cinza na ponta direita; a caixa não muda e o tempo cabe no branco.
+  const fits = "(() => { const t = document.querySelector('.geo-clock-text'); return t.scrollWidth <= t.offsetWidth; })()";
+  await linha.run(rerender({ period: 'SECOND_HALF', additionalTime: 3, clock: { seconds: 45 * 60, running: false, mode: 'countup', displayMode: 'period' } }));
   await wait(400);
-  const wide = await box(linha, '.geo-clock');
-  assert.ok(wide[2] > 159.8 && Math.abs(wide[0] + wide[2] / 2 - 252.95) <= 2, `caixa alarga centrada (${wide})`);
+  near(await box(linha, '.geo-clock'), [138.7, 140.15, 167.6, 31.76], 'caixa igual com acréscimo');
+  near(await box(linha, '.geo-clock-added'), [261.95, 140.15, 44.35, 31.76], 'acréscimo por tempo');
+  assert.equal(await linha.run("document.querySelector('.geo-clock-added').textContent"), '+3');
+  assert.ok(await linha.run(fits), 'tempo cabe no branco');
+  await linha.run(rerender({ clock: { seconds: 45 * 60, running: false, mode: 'countup', displayMode: 'continuous' } }));
+  near(await box(linha, '.geo-clock-added'), [244.77, 140.15, 61.53, 31.76], 'acréscimo corrido');
+  await linha.run(rerender({ period: 'EXTRA_INTERVAL', additionalTime: 0 }));
+  assert.ok(await linha.run(fits), 'contexto cabe');
+  assert.equal(await linha.run("getComputedStyle(document.querySelector('.geo-clock-added')).display"), 'none', 'sem acréscimo, sem cinza');
+  await linha.run(rerender({ period: 'SECOND_HALF', additionalTime: 3 }));
 
   // Aberto (pelo botão): desliza para o centro em 92,8%, nomes completos, escudos nas pontas, faixa do campeonato.
   await linha.run("(() => { window.__game.teams.away = { ...window.__game.teams.away, abbr: 'BOC', name: 'Boca Juniors' }; window.__game.match = { ...window.__game.match, competition: 'Campeonato Brasileiro' }; return true; })()");
   await linha.run(rerender({}));
-  const compactClock = await linha.run("document.querySelector('.geo-clock').style.minWidth");
+  const compactClock = await linha.run("document.querySelector('.geo-clock-text').style.fontSize");
   await linha.run('window.PlacarGeometrico.setOpen(true)');
   await wait(300);
   assert.equal(await linha.run('window.PlacarGeometrico.debug().phase'), 'opening');
   await wait(1300);
   assert.deepEqual(await linha.run('[window.PlacarGeometrico.debug().open, window.PlacarGeometrico.debug().phase]'), [true, 'idle']);
-  near(await box(linha, '.geo-square'), [618.5, 37, 148.3, 148.3], 'quadro aberto');
-  near(await box(linha, '.geo-comp'), [351.9, 242.4, 681.4, 38.3], 'faixa do campeonato');
+  near(await box(linha, '.geo-square'), [453.0, 35.32, 155.53, 93.57], 'quadro aberto');
+  near(await box(linha, '.geo-comp'), [290.33, 171.66, 480.9, 29.47], 'faixa do campeonato');
   assert.equal(await linha.run("document.querySelector('.geo-comp').textContent"), 'CAMPEONATO BRASILEIRO');
   const awayBlock = await box(linha, '.geo-block.away');
   const awayName = await box(linha, '.geo-block.away .geo-name');
-  assert.ok(awayName[2] <= awayBlock[2] - 30 && awayName[0] >= awayBlock[0], `"BOCA JUNIORS" cabe no bloco (${awayName} em ${awayBlock})`);
+  assert.ok(awayName[2] <= awayBlock[2] - 24 && awayName[0] >= awayBlock[0], `"BOCA JUNIORS" cabe no bloco (${awayName} em ${awayBlock})`);
   assert.equal(await linha.run("document.querySelector('.geo-block.away .geo-name').textContent"), 'BOCA JUNIORS');
   const homeBlock = await box(linha, '.geo-block.home');
   const homeCrest = await box(linha, '.geo-open-crest.home');
   const awayCrest = await box(linha, '.geo-open-crest.away');
   assert.ok(homeCrest[0] + homeCrest[2] <= homeBlock[0] + 1 && awayCrest[0] >= awayBlock[0] + awayBlock[2] - 1, `escudos fora dos blocos (${homeCrest} / ${awayCrest})`);
-  assert.ok(Math.abs(homeBlock[0] - homeCrest[0] - homeCrest[2] / 2 - 90.5 * 0.928) <= 2, 'escudo a 90,5 da ponta');
+  assert.ok(Math.abs(homeBlock[0] - homeCrest[0] - homeCrest[2] / 2 - 63.9 * 0.928) <= 2, 'escudo a 63,9 da ponta');
   // A caixa do relógio não muda de largura no aberto (a escala do aberto não entra na medida).
   await linha.run(rerender({}));
-  assert.equal(await linha.run("document.querySelector('.geo-clock').style.minWidth"), compactClock, 'relógio igual ao compacto');
+  assert.equal(await linha.run("document.querySelector('.geo-clock-text').style.fontSize"), compactClock, 'relógio igual ao compacto');
   // Nome de competição longo diminui para caber na faixa.
   await linha.run(rerender({ competition: 'Conmebol Libertadores - Oitavas de Final - Jogo de Volta' }));
   assert.ok(await linha.run("(() => { const c = document.querySelector('.geo-comp'); return c.scrollWidth <= c.offsetWidth; })()"), 'competição cabe');
@@ -137,8 +151,8 @@ test('Geométrico: entrada, medidas da arte, dois dígitos, troca de número e s
   await linha.run('window.PlacarGeometrico.setOpen(false)');
   await wait(1600);
   assert.deepEqual(await linha.run('[window.PlacarGeometrico.debug().open, window.PlacarGeometrico.debug().phase]'), [false, 'idle']);
-  near(await box(linha, '.geo-square'), [173.05, 42.65, 159.8, 159.8], 'quadro de volta ao canto');
-  near(await box(linha, '.geo-block.away'), [332.85, 69.65, 119.9, 105.5], 'bloco visitante de volta');
+  near(await box(linha, '.geo-square'), [138.7, 39.32, 167.6, 100.83], 'quadro de volta ao canto');
+  near(await box(linha, '.geo-block.away'), [306.3, 52.53, 84.57, 74.4], 'bloco visitante de volta');
   assert.equal(await linha.run("getComputedStyle(document.querySelector('.geo-block.away .geo-abbr')).opacity"), '1', 'sigla de volta');
   assert.equal(await linha.run("[...document.querySelectorAll('.geo-open-crest')].filter(n => getComputedStyle(n).visibility !== 'hidden' && getComputedStyle(n).opacity !== '0').length"), 0, 'escudos para trás do quadro');
 
