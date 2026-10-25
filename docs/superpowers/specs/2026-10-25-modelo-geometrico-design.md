@@ -129,3 +129,15 @@ Arte: `GOL PARTE 1/2 ANIMAÇÃO.svg`; conceito: `imagens-geometrico/faixas-conce
   entra). VAR: "VAR · TIME" e "CHECANDO …"/decisão, sem foto. Sem foto: só barras e texto. Textos longos diminuem para
   caber antes da foto.
 - Dados: acontecimentos da central (gol com autor, autor, cartão, substituição, VAR), fotos do Banco.
+
+## Animação do gol no placar — 2026-10-25, aprovado
+
+Referência: vídeo `7c4459399cf8505d3c5d97ffdb34ba9e_720w.mp4`; conceito: `imagens-geometrico/gol-placar-conceito.png`.
+(~5,8 s) O quadro dos números gira (rotateY) e vira o escudo do time que marcou (sem escudo: sigla no círculo) →
+o escudo vai para a ponta esquerda do placar enquanto a barra preta do time (linha branca + faixa na cor) se estica
+do bloco dele até cobrir o placar todo → "GOL" frenético por ~2,5 s (troca a cada ~120 ms: fundo preto/cor do time,
+palavras brancas, na cor do time e vazadas, tremida de alguns px) → nome do time no mesmo estilo (~1,4 s) → fecha
+(barra volta, escudo vai ao meio e gira de volta para o quadro, já com o número novo). O relógio fica. Texto em
+Anton, começando 18 px depois do escudo (pedido: mais espaço entre escudo e nome), nome diminui para caber.
+Gol do visitante: escudo também à esquerda. Gol desfeito no meio: para e volta. Placar aberto: só troca o número.
+A faixa do autor espera a animação terminar. "Testar gol" das Cenas toca a animação.
