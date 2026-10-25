@@ -43,7 +43,9 @@ test('4-3-3: telas por linha, funções, luva, cartões do jogo, técnico e camp
   assert.equal(value.steps[2].players.find(item => item.number === '8').photo, '/gerson.png');
   assert.deepEqual(value.coach, { name: 'FILIPE LUÍS', photo: '/fl.png' });
   assert.equal(value.pitch.length, 11);
-  assert.deepEqual([value.pitch[0].x, value.pitch[0].y, value.pitch[0].keeper, value.pitch[0].number], [478.6, 800, true, '1']);
+  assert.deepEqual([value.pitch[0].x, value.pitch[0].y, value.pitch[0].keeper, value.pitch[0].number], [465, 792, true, '1'], 'goleiro no meio, embaixo');
+  assert.deepEqual(value.pitch.slice(1, 5).map(spot => [spot.x, spot.y]), [[228, 630], [386, 630], [544, 630], [702, 630]], 'defesa espalhada (17%) a 70%');
+  assert.deepEqual(value.pitch.slice(8).map(spot => spot.y), [135, 135, 135], 'ataque a 15%');
 });
 
 test('4-2-3-1 tem duas linhas de meio; sem posição, sem função; sem técnico ou sem titulares', () => {

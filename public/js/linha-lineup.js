@@ -7,7 +7,6 @@
   // ---- Regras puras (testadas) ----
   const upper = value => String(value || '').trim().toLocaleUpperCase('pt-BR');
   const ROLES = { GK: ['GOLEIRO', 'GOL'], DF: ['DEFENSOR', 'DEF'], MF: ['MEIO-CAMPO', 'MEI'], FW: ['ATACANTE', 'ATA'] };
-  const round1 = value => Math.round(value * 10) / 10;
 
   // Rótulo da tela de cada linha: 1ª goleiro, 2ª defesa, a última (da 3ª em diante) ataque, as outras meio-campo.
   const stepLabel = (index, count) => (index === 0 ? 'GOLEIRO' : index === 1 ? 'DEFESA' : index === count - 1 ? 'ATAQUE' : 'MEIO-CAMPO');
@@ -39,15 +38,21 @@
       return { number: String(item.number || ''), name: upper(item.name), role, short, photo: item.photo || '', keeper, cards: cardsFor(item, side, events, gameId) };
     };
     const steps = lines.map((line, index) => ({ label: stepLabel(index, lines.length), players: line.map(item => person(item, index === 0)) }));
-    const spots = P.lineupPitch(lines);
+    // Campo de 930 × 900 do conceito: goleiro a 88% da altura, as outras linhas por igual de 70% a 15%; em cada linha os
+    // jogadores espalhados a até 17% um do outro (16% a 84% com cinco).
+    const outfield = lines.length - 1;
+    const spots = lines.flatMap((line, index) => {
+      const y = index === 0 ? 88 : outfield > 1 ? 70 - (index - 1) * (55 / (outfield - 1)) : 42;
+      const step = line.length > 1 ? Math.min(17, 68 / (line.length - 1)) : 0;
+      return line.map((item, position) => ({ x: Math.round((50 + (position - (line.length - 1) / 2) * step) * 9.3), y: Math.round(y * 9) }));
+    });
     const flat = steps.flatMap(step => step.players);
     return {
       team: { name: base.name, abbr: upper(base.abbr), crest: base.crest, bg, color: L.teamTextColor(bg, hex(raw.textColor) || '#ffffff', hex(raw.secondary)) },
       formation: base.formation,
       steps,
       coach: base.coach ? { name: upper(base.coach.name), photo: base.coach.photo || '' } : null,
-      // Campo de 930 × 900 do conceito: goleiro embaixo (y 800), ataque em cima.
-      pitch: flat.map((item, index) => ({ number: item.number, name: item.name, keeper: item.keeper, cards: item.cards, x: round1(465 + ((spots[index] || {}).x + 16) * 0.85), y: round1(800 + ((spots[index] || {}).y || 0) * 1.25) }))
+      pitch: flat.map((item, index) => ({ number: item.number, name: item.name, keeper: item.keeper, cards: item.cards, x: spots[index].x, y: spots[index].y }))
     };
   }
 
