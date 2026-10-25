@@ -366,6 +366,8 @@
     const { lineupModule: module, lineupGame: game } = selectedOutput();
     const { module: scoreboardModule } = selectedOutput();
     if (model3LineupLink) model3LineupLink.update(module || {}, game, (scoreboardModule && scoreboardModule.template) || 'tv');
+    // Escalação do Modelo Linha: mesmo módulo da cena; cartões do jogo pela lista da central.
+    if (window.PlacarLinhaLineup) window.PlacarLinhaLineup.update(module || {}, game, { events: (state.events && state.events.items) || [] }, Boolean(scoreboardModule && scoreboardModule.template === 'linha'));
   }
 
   async function poll() {

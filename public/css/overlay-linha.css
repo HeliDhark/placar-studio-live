@@ -144,3 +144,52 @@
 .li-t{font-size:32px;padding-top:6px}
 .li-n{font:400 40px/1 Anton,Impact,sans-serif}
 .li-info .li-light{font-size:28px;padding-top:6px}
+/* Escalação: telas por linha (fotos) e lista com campo — medidas dos conceitos aprovados. */
+.ll-box{position:absolute;inset:0;color:#fff;font-family:'League Spartan',Arial,sans-serif;font-weight:700}
+.ll-screen{position:absolute;inset:0}
+.ll-chain{position:relative;display:flex}
+.ll-pill{position:relative;display:flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 26px;box-sizing:border-box}
+.ll-black{background:#0b0b0b}.ll-grey{background:#545454}.ll-light{background:#a6a6a6;color:#151515}.ll-dark{background:#262626}
+.ll-head{position:absolute;left:110px;top:80px}
+.ll-head .ll-pill{height:66px;border-radius:22px;font-size:34px;padding-top:5px}
+.ll-head .ll-pill+.ll-pill{margin-left:-22px;padding-left:48px}
+.ll-head .ll-formation{font:400 40px/1 Anton,Impact,sans-serif;padding-top:0}
+.ll-crest{width:42px;height:42px;object-fit:contain;margin-right:16px;transform:translateY(-3px)}
+.ll-people{position:absolute;left:0;right:0;top:250px;display:flex;justify-content:center;gap:40px}
+.ll-photo-card{width:380px;display:flex;flex-direction:column;align-items:center}
+.ll-photo{position:relative;width:380px;height:400px}
+.ll-band{position:absolute;left:0;right:0;bottom:0;height:300px;border-radius:44px}
+.ll-silhouette,.ll-photo-img{position:absolute;left:40px;bottom:0;width:300px;height:360px;object-fit:contain;object-position:bottom}
+.ll-who{margin-top:18px}
+.ll-who .ll-pill{height:70px;border-radius:23px}
+.ll-who .ll-pill+.ll-pill{margin-left:-23px;padding-left:45px}
+.ll-num{min-width:86px;padding:0 18px;font:400 52px/1 Anton,Impact,sans-serif}
+.ll-who .ll-name{font-size:32px;padding-top:6px}
+.ll-cards{gap:6px}
+.ll-card{display:inline-block;width:18px;height:26px;border-radius:3px;transform:rotate(8deg);box-shadow:0 0 0 2px rgba(0,0,0,.3)}
+.ll-card-yellow{background:#ffd400}.ll-card-red{background:#e3121b}
+.ll-role{display:flex;align-items:center;gap:8px;margin-top:10px;height:40px;border-radius:14px;padding:5px 18px 0;box-sizing:border-box;background:#a6a6a6;color:#151515;font-size:20px;letter-spacing:1px}
+.ll-glove{transform:translateY(-2px)}
+.ll-steps{position:absolute;left:110px;top:900px}
+.ll-steps .ll-pill{height:56px;border-radius:19px;font-size:24px;padding-top:5px}
+.ll-steps .ll-pill+.ll-pill{margin-left:-19px;padding-left:45px}
+.ll-steps .is-done{background:#0b0b0b;color:#8a8a8a}.ll-steps .is-wait{background:#545454;color:#cfcfcf}
+.ll-list{position:absolute;left:110px;top:96px}
+.ll-list .ll-head{position:relative;left:auto;top:auto;margin-bottom:14px}
+.ll-row{height:46px;margin-bottom:6px}
+.ll-row .ll-pill{height:46px;border-radius:15px}
+.ll-row .ll-pill+.ll-pill{margin-left:-15px;padding-left:41px}
+.ll-row .ll-num{min-width:74px;font-size:30px}
+.ll-pname{width:420px;justify-content:space-between!important;font-size:28px;padding-top:4px!important;background:linear-gradient(90deg,#0b0b0b,#262626)}
+.ll-row-cards{display:flex;gap:6px;margin-right:6px}
+.ll-short{width:96px;gap:6px;font-size:19px;letter-spacing:1px}
+.ll-coach{margin-top:14px}
+.ll-coach .ll-grey{font-size:20px;letter-spacing:1px;padding-top:4px}
+.ll-field{position:absolute;left:880px;top:96px;width:930px;height:900px;border-radius:26px;background:#2a2a2a;overflow:hidden}
+.ll-field svg{position:absolute;inset:0}
+.ll-player{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%)}
+.ll-dot{position:relative;width:58px;height:58px;border-radius:50%;font:400 30px/58px Anton,Impact,sans-serif;text-align:center;box-shadow:0 0 0 4px #0b0b0b}
+.ll-glove-badge{position:absolute;right:-34px;top:-18px;width:44px;height:44px;border-radius:50%;background:#a6a6a6;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px #0b0b0b}
+.ll-dot-cards{position:absolute;right:-16px;top:-8px;display:flex;gap:3px}
+.ll-dot-cards .ll-card{width:16px;height:22px}
+.ll-label{margin-top:8px;height:32px;border-radius:11px;background:#0b0b0b;padding:4px 14px 0;box-sizing:border-box;font-size:21px;line-height:28px;white-space:nowrap}

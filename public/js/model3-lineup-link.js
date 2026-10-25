@@ -48,7 +48,13 @@
     // Chamado a cada atualização do estado, com o módulo de escalação da cena, o jogo dela e o modelo do placar.
     function update(module = {}, game = null, template = '') {
       if (running && (template !== 'tv' || !game || game.id !== gameId)) lineup().stop(true);
-      if (template !== 'tv') return;
+      // Cena em outro modelo: o pedido é consumido mesmo assim (não toca depois, quando a cena voltar ao Modelo 3).
+      if (template !== 'tv') {
+        seeded = true;
+        playId = module.playId;
+        advanceId = module.advanceId || 0;
+        return;
+      }
       // Primeira leitura (overlay acabou de abrir): só anota o pedido que já estava no estado, sem tocar.
       if (!seeded) {
         seeded = true;
