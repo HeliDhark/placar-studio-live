@@ -99,6 +99,34 @@ test('Geométrico: entrada, medidas da arte, dois dígitos, troca de número e s
   const wide = await box(linha, '.geo-clock');
   assert.ok(wide[2] > 159.8 && Math.abs(wide[0] + wide[2] / 2 - 252.95) <= 2, `caixa alarga centrada (${wide})`);
 
+  // Aberto (pelo botão): desliza para o centro em 92,8%, nomes completos, escudos nas pontas, faixa do campeonato.
+  await linha.run("(() => { window.__game.teams.away = { ...window.__game.teams.away, abbr: 'BOC', name: 'Boca Juniors' }; window.__game.match = { ...window.__game.match, competition: 'Campeonato Brasileiro' }; return true; })()");
+  await linha.run(rerender({}));
+  await linha.run('window.PlacarGeometrico.setOpen(true)');
+  await wait(300);
+  assert.equal(await linha.run('window.PlacarGeometrico.debug().phase'), 'opening');
+  await wait(1300);
+  assert.deepEqual(await linha.run('[window.PlacarGeometrico.debug().open, window.PlacarGeometrico.debug().phase]'), [true, 'idle']);
+  near(await box(linha, '.geo-square'), [618.5, 37, 148.3, 148.3], 'quadro aberto');
+  near(await box(linha, '.geo-comp'), [351.9, 242.4, 681.4, 38.3], 'faixa do campeonato');
+  assert.equal(await linha.run("document.querySelector('.geo-comp').textContent"), 'CAMPEONATO BRASILEIRO');
+  const awayBlock = await box(linha, '.geo-block.away');
+  const awayName = await box(linha, '.geo-block.away .geo-name');
+  assert.ok(awayName[2] <= awayBlock[2] - 30 && awayName[0] >= awayBlock[0], `"BOCA JUNIORS" cabe no bloco (${awayName} em ${awayBlock})`);
+  assert.equal(await linha.run("document.querySelector('.geo-block.away .geo-name').textContent"), 'BOCA JUNIORS');
+  const homeBlock = await box(linha, '.geo-block.home');
+  const homeCrest = await box(linha, '.geo-open-crest.home');
+  const awayCrest = await box(linha, '.geo-open-crest.away');
+  assert.ok(homeCrest[0] + homeCrest[2] <= homeBlock[0] + 1 && awayCrest[0] >= awayBlock[0] + awayBlock[2] - 1, `escudos fora dos blocos (${homeCrest} / ${awayCrest})`);
+  assert.ok(Math.abs(homeBlock[0] - homeCrest[0] - homeCrest[2] / 2 - 90.5 * 0.928) <= 2, 'escudo a 90,5 da ponta');
+  await linha.run('window.PlacarGeometrico.setOpen(false)');
+  await wait(1600);
+  assert.deepEqual(await linha.run('[window.PlacarGeometrico.debug().open, window.PlacarGeometrico.debug().phase]'), [false, 'idle']);
+  near(await box(linha, '.geo-square'), [173.05, 42.65, 159.8, 159.8], 'quadro de volta ao canto');
+  near(await box(linha, '.geo-block.away'), [332.85, 69.65, 119.9, 105.5], 'bloco visitante de volta');
+  assert.equal(await linha.run("getComputedStyle(document.querySelector('.geo-block.away .geo-abbr')).opacity"), '1', 'sigla de volta');
+  assert.equal(await linha.run("[...document.querySelectorAll('.geo-open-crest')].filter(n => getComputedStyle(n).visibility !== 'hidden' && getComputedStyle(n).opacity !== '0').length"), 0, 'escudos para trás do quadro');
+
   // Saída.
   await linha.run(rerender({}, false));
   await wait(1400);

@@ -27,3 +27,9 @@
 .geo-silhouette.is-round{background:#fff;border-radius:50%}
 .geo-crest{opacity:0}
 .geo-crest.is-round{background:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 40px/1 Anton,Impact,sans-serif;color:#fff}
+/* Aberto: nome completo no lugar da sigla, escudos fora dos blocos, faixa do campeonato sob o relógio. */
+.geo-name{position:absolute;left:50%;top:13px;transform:translateX(-50%);font:400 68px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap;opacity:0}
+.geo-open-crest{position:absolute;left:141.7px;top:22px;width:116px;height:116px;z-index:1;visibility:hidden}
+.geo-open-crest.is-round{background:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 40px/1 Anton,Impact,sans-serif;color:#fff}
+.geo-comp{position:absolute;left:199.7px;top:221.3px;width:734px;height:41.3px;padding-top:5px;box-sizing:border-box;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font:700 34px/1 'League Spartan',Arial,sans-serif;white-space:nowrap;transform:translateX(-50%);clip-path:inset(0 0 100% 0);z-index:0}
+.geo-comp[hidden]{display:none}

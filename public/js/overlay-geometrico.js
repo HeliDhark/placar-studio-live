@@ -59,6 +59,9 @@
   let timers = [];
   let run = 0;
   let filterSeq = 0;
+  let wantOpen = false;
+  let opened = false;
+  let openTimers = [];
 
   const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; if (parent) parent.appendChild(node); return node; };
   const later = (ms, fn) => { const mine = run; timers.push(setTimeout(() => { if (mine === run) fn(); }, ms)); };
@@ -84,11 +87,13 @@
     const scene = make('geo-scene', root);
     const placar = make('geo-placar', scene);
     el = { scene, placar };
+    ['home', 'away'].forEach(side => { el[`${side}OpenCrest`] = make(`geo-open-crest ${side}`, placar); });
     ['home', 'away'].forEach(side => {
       el[`${side}Crest`] = make(`geo-crest-wrap ${side}`, placar);
       const block = make(`geo-block ${side}`, placar);
       el[`${side}Block`] = block;
       el[`${side}Abbr`] = make('geo-abbr', block, 'span');
+      el[`${side}Name`] = make('geo-name', block, 'span');
       make('geo-wline', block);
       el[`${side}Strip`] = make('geo-strip', block);
     });
@@ -99,6 +104,7 @@
     el.clock = make('geo-clock', placar);
     el.clockText = make('geo-clock-text', el.clock, 'span');
     el.clockAdded = make('geo-clock-added', el.clock, 'small');
+    el.comp = make('geo-comp', placar);
     scene.style.visibility = 'hidden';
   }
 
@@ -160,11 +166,36 @@
     return { rings, silhouette, crest };
   }
 
+  // Escudo do placar aberto (fora dos blocos); sem escudo, a sigla num círculo.
+  function fillOpenCrest(side, team) {
+    const wrap = el[`${side}OpenCrest`];
+    const key = `${team.crest}|${team.abbr}`;
+    if (wrap.dataset.key === key) return;
+    wrap.dataset.key = key;
+    wrap.textContent = '';
+    wrap.classList.toggle('is-round', !team.crest);
+    if (team.crest) wrap.appendChild(svgImage(team.crest, ''));
+    else wrap.textContent = team.abbr;
+  }
+
+  // Nome completo do aberto: Anton 68 px, diminui para caber em 438 − 40 e continua centrado na altura da sigla.
+  function fitName(node, text) {
+    node.textContent = text;
+    node.style.fontSize = '68px';
+    const size = Math.min(68, 68 * 398 / (node.offsetWidth || 1));
+    node.style.fontSize = `${size}px`;
+    node.style.top = `${47 - size / 2}px`;
+  }
+
   function paint(snap) {
     ['home', 'away'].forEach(side => {
       el[`${side}Abbr`].textContent = snap[side].abbr;
+      fitName(el[`${side}Name`], snap[side].name);
       el[`${side}Strip`].style.background = snap[side].strip;
+      fillOpenCrest(side, snap[side]);
     });
+    el.comp.textContent = snap.competition;
+    el.comp.hidden = !snap.competition;
     el.clockText.textContent = snap.clock.text;
     el.clockAdded.textContent = snap.clock.added;
     el.clock.style.minWidth = `${Math.max(159.8, clockSlotWidth(snap.clock) + 24)}px`;
@@ -203,6 +234,7 @@
   // blocos saem do quadro junto com os números saindo da linha → relógio desce.
   function enter() {
     clearTimers();
+    applyOpen(false, false);
     shown = true;
     phase = 'in';
     el.scene.style.visibility = 'visible';
@@ -235,7 +267,44 @@
     });
     settle(el.clock, { transform: 'translate(-50%, -41px)' });
     once(el.clock, [{ transform: 'translate(-50%, -41px)' }, { transform: 'translate(-50%, 0)' }], 400, 2500, { transform: 'translate(-50%, 0)' });
-    later(2950, () => { phase = 'idle'; });
+    later(2950, () => { phase = 'idle'; if (wantOpen) applyOpen(true, true); });
+  }
+
+  // Aberto (~1,2 s): o placar desliza para o centro em 92,8% enquanto os blocos alargam (sigla → nome), os escudos
+  // saem de trás do quadro até as pontas e a faixa do campeonato desce de trás do relógio. Fechar: o inverso.
+  const LOOK = {
+    open: { placar: 'translate(454px, -5.65px) scale(0.928)', home: { left: '-318.2px', width: '438px' }, away: { left: '279.6px', width: '438px' }, crest: { home: 'translateX(-608.4px)', away: 'translateX(608.4px)' }, comp: 'inset(0px 0px 0% 0px)' },
+    shut: { placar: 'translate(0px, 0px) scale(1)', home: { left: '0px', width: '119.8px' }, away: { left: '279.6px', width: '119.8px' }, crest: { home: 'translateX(0px)', away: 'translateX(0px)' }, comp: 'inset(0px 0px 100% 0px)' }
+  };
+  const styleNow = (node, end) => { const style = getComputedStyle(node); return Object.fromEntries(Object.keys(end).map(key => [key, style[key]])); };
+  function applyOpen(open, animate) {
+    openTimers.forEach(clearTimeout);
+    openTimers = [];
+    opened = open;
+    const look = LOOK[open ? 'open' : 'shut'];
+    const at = open ? { slide: 0, crest: 250, swap: 250, comp: 900 } : { slide: 400, crest: 100, swap: 650, comp: 0 };
+    // Sai do valor de agora (abrir no meio do fechar não pula).
+    const step = (node, end, duration, delay) => (animate ? once(node, [styleNow(node, end), end], duration, delay, end) : settle(node, end));
+    step(el.placar, { transform: look.placar }, 800, at.slide);
+    ['home', 'away'].forEach(side => {
+      step(el[`${side}Block`], look[side], 800, at.slide);
+      step(el[`${side}Abbr`], { opacity: open ? '0' : '1' }, 250, at.swap);
+      step(el[`${side}Name`], { opacity: open ? '1' : '0' }, 250, at.swap);
+      const crest = el[`${side}OpenCrest`];
+      if (open) crest.style.visibility = 'visible';
+      step(crest, { transform: look.crest[side] }, 700, at.crest);
+    });
+    step(el.comp, { clipPath: look.comp }, 300, at.comp);
+    const hideCrests = () => ['home', 'away'].forEach(side => { el[`${side}OpenCrest`].style.visibility = 'hidden'; });
+    if (!animate) { if (!open) hideCrests(); return; }
+    phase = open ? 'opening' : 'closing';
+    openTimers.push(setTimeout(() => { if (!open) hideCrests(); if (shown) phase = 'idle'; }, 1250));
+  }
+
+  function setOpen(open, instant = false) {
+    wantOpen = Boolean(open);
+    if (!root || !shown || phase === 'in' || phase === 'out') return; // a entrada abre no fim; fora do ar só guarda
+    if (wantOpen !== opened || instant) applyOpen(wantOpen, !instant);
   }
 
   // Saída (~900 ms), sem os escudos: relógio sobe, blocos e números voltam, linha fecha, quadro fecha.
@@ -244,6 +313,12 @@
     shown = false;
     phase = 'out';
     ['home', 'away'].forEach(side => { el[`${side}Crest`].hidden = true; });
+    if (opened) {
+      // Aberto: some inteiro e volta ao compacto, guardado para a próxima entrada.
+      once(el.scene, [{ opacity: 1 }, { opacity: 0 }], 400, 0, { opacity: '0' });
+      later(420, () => { el.scene.style.visibility = 'hidden'; applyOpen(false, false); settle(el.scene, { opacity: '1' }); phase = 'idle'; });
+      return;
+    }
     once(el.clock, [{ transform: 'translate(-50%, 0)' }, { transform: 'translate(-50%, -41px)' }], 250, 0, { transform: 'translate(-50%, -41px)' });
     ['home', 'away'].forEach(side => {
       const sign = side === 'home' ? 1 : -1;
@@ -268,5 +343,5 @@
 
   function hide() { if (shown) leave(); }
 
-  window.PlacarGeometrico = { mount, render, hide, debug: () => ({ shown, open: false, phase, home: displayed.home, away: displayed.away }) };
+  window.PlacarGeometrico = { mount, render, setOpen, hide, debug: () => ({ shown, open: wantOpen, phase, home: displayed.home, away: displayed.away }) };
 })();
