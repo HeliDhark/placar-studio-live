@@ -79,6 +79,20 @@
     Object.assign(node.style, end);
   }
   const imageUrl = src => (/^https?:\/\//i.test(src) ? `/api/image-proxy?url=${encodeURIComponent(src)}` : src);
+  // Escudo que não carrega (link quebrado, bloqueio no proxy) vale como sem escudo: contornos redondos e a sigla.
+  const crestState = new Map();
+  function usable(team) {
+    if (!team.crest) return team;
+    const url = imageUrl(team.crest);
+    if (!crestState.has(url)) {
+      crestState.set(url, 'loading');
+      const image = new Image();
+      image.onload = () => crestState.set(url, 'ok');
+      image.onerror = () => { crestState.set(url, 'bad'); if (current) paint(current); };
+      image.src = url;
+    }
+    return crestState.get(url) === 'bad' ? { ...team, crest: '' } : team;
+  }
 
   function mount(container) {
     if (root || !container) return;
@@ -105,6 +119,7 @@
     el.clockText = make('geo-clock-text', el.clock, 'span');
     el.clockAdded = make('geo-clock-added', el.clock, 'small');
     el.comp = make('geo-comp', placar);
+    el.compText = make('', el.comp, 'span');
     scene.style.visibility = 'hidden';
   }
 
@@ -192,9 +207,12 @@
       el[`${side}Abbr`].textContent = snap[side].abbr;
       fitName(el[`${side}Name`], snap[side].name);
       el[`${side}Strip`].style.background = snap[side].strip;
-      fillOpenCrest(side, snap[side]);
+      fillOpenCrest(side, usable(snap[side]));
     });
-    el.comp.textContent = snap.competition;
+    // Competição: League Spartan 34 px, diminui para caber na faixa (734 menos as margens).
+    el.compText.textContent = snap.competition;
+    el.compText.style.fontSize = '34px';
+    el.compText.style.fontSize = `${Math.min(34, 34 * 700 / (el.compText.offsetWidth || 1))}px`;
     el.comp.hidden = !snap.competition;
     el.clockText.textContent = snap.clock.text;
     el.clockAdded.textContent = snap.clock.added;
@@ -203,16 +221,16 @@
     el.clock.style.minWidth = `${slot + 6 <= 159.8 ? 159.8 : slot + 24}px`;
   }
 
-  // Caixa do relógio: mede com o dígito mais largo, para não mudar de largura enquanto o tempo corre.
+  // Caixa do relógio: mede com o dígito mais largo, para não mudar de largura enquanto o tempo corre. Medida de layout
+  // (offsetWidth): as escalas da cena e do aberto não entram.
   let widest = '';
   function clockSlotWidth(clock) {
     const probe = el.clockText;
-    const measure = text => { probe.textContent = text; return probe.getBoundingClientRect().width; };
+    const measure = text => { probe.textContent = text; return probe.offsetWidth; };
     if (!widest || document.fonts.status !== 'loaded') widest = '0123456789'.split('').reduce((best, digit) => (measure(digit) > measure(best) ? digit : best), '0');
     const text = measure(clock.text.replace(/ .*$/, time => time.replace(/\d/g, widest)));
     probe.textContent = clock.text;
-    const scale = (el.scene.getBoundingClientRect().width / (el.scene.offsetWidth || 1)) || 1;
-    return text / scale + (clock.added ? el.clockAdded.getBoundingClientRect().width / scale + 10 : 0);
+    return text + (clock.added ? el.clockAdded.offsetWidth + 10 : 0);
   }
 
   // Número: o antigo sai para cima, o novo entra de baixo; dois dígitos diminuem para caber.
@@ -237,10 +255,11 @@
   function enter() {
     clearTimers();
     applyOpen(false, false);
+    settle(el.scene, { opacity: '1' }); // uma saída do aberto interrompida deixa o placar apagado
     shown = true;
     phase = 'in';
     el.scene.style.visibility = 'visible';
-    const crests = ['home', 'away'].map(side => ({ side, parts: buildCrest(side, current[side]) }));
+    const crests = ['home', 'away'].map(side => ({ side, parts: buildCrest(side, usable(current[side])) }));
     crests.forEach(({ side, parts }) => {
       const wrap = el[`${side}Crest`];
       settle(wrap, { transform: 'translateX(0)', opacity: '1' });

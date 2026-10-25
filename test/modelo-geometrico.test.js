@@ -22,6 +22,9 @@ test('painel: opção do modelo e botões de abrir/fechar', () => {
   assert.ok(html.includes('<option value="geometrico">Modelo Geométrico</option>'));
   assert.ok(html.includes('id="visualGeoOpen"'));
   assert.ok(html.includes('id="liveGeoOpen"'));
+  // .button é inline-flex: sem esta regra o atributo hidden não esconde os botões nos outros modelos.
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'control-base.css'), 'utf8');
+  assert.ok(css.includes('.button[hidden]{display:none}'), 'botão escondido de verdade');
 });
 
 // Regras puras (Node, sem navegador).

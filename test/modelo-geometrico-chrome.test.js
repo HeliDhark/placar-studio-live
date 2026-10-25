@@ -105,6 +105,7 @@ test('Geométrico: entrada, medidas da arte, dois dígitos, troca de número e s
   // Aberto (pelo botão): desliza para o centro em 92,8%, nomes completos, escudos nas pontas, faixa do campeonato.
   await linha.run("(() => { window.__game.teams.away = { ...window.__game.teams.away, abbr: 'BOC', name: 'Boca Juniors' }; window.__game.match = { ...window.__game.match, competition: 'Campeonato Brasileiro' }; return true; })()");
   await linha.run(rerender({}));
+  const compactClock = await linha.run("document.querySelector('.geo-clock').style.minWidth");
   await linha.run('window.PlacarGeometrico.setOpen(true)');
   await wait(300);
   assert.equal(await linha.run('window.PlacarGeometrico.debug().phase'), 'opening');
@@ -122,6 +123,17 @@ test('Geométrico: entrada, medidas da arte, dois dígitos, troca de número e s
   const awayCrest = await box(linha, '.geo-open-crest.away');
   assert.ok(homeCrest[0] + homeCrest[2] <= homeBlock[0] + 1 && awayCrest[0] >= awayBlock[0] + awayBlock[2] - 1, `escudos fora dos blocos (${homeCrest} / ${awayCrest})`);
   assert.ok(Math.abs(homeBlock[0] - homeCrest[0] - homeCrest[2] / 2 - 90.5 * 0.928) <= 2, 'escudo a 90,5 da ponta');
+  // A caixa do relógio não muda de largura no aberto (a escala do aberto não entra na medida).
+  await linha.run(rerender({}));
+  assert.equal(await linha.run("document.querySelector('.geo-clock').style.minWidth"), compactClock, 'relógio igual ao compacto');
+  // Nome de competição longo diminui para caber na faixa.
+  await linha.run(rerender({ competition: 'Conmebol Libertadores - Oitavas de Final - Jogo de Volta' }));
+  assert.ok(await linha.run("(() => { const c = document.querySelector('.geo-comp'); return c.scrollWidth <= c.offsetWidth; })()"), 'competição cabe');
+  // Escudo que não carrega: sigla no círculo, como sem escudo.
+  await linha.run("(() => { window.__game.teams.home = { ...window.__game.teams.home, crest: '/nao-existe.png' }; return true; })()");
+  await linha.run(rerender({}));
+  await wait(600);
+  assert.deepEqual(await linha.run("(() => { const c = document.querySelector('.geo-open-crest.home'); return [c.classList.contains('is-round'), c.textContent]; })()"), [true, 'FLA'], 'escudo quebrado vira sigla');
   await linha.run('window.PlacarGeometrico.setOpen(false)');
   await wait(1600);
   assert.deepEqual(await linha.run('[window.PlacarGeometrico.debug().open, window.PlacarGeometrico.debug().phase]'), [false, 'idle']);
@@ -129,6 +141,17 @@ test('Geométrico: entrada, medidas da arte, dois dígitos, troca de número e s
   near(await box(linha, '.geo-block.away'), [332.85, 69.65, 119.9, 105.5], 'bloco visitante de volta');
   assert.equal(await linha.run("getComputedStyle(document.querySelector('.geo-block.away .geo-abbr')).opacity"), '1', 'sigla de volta');
   assert.equal(await linha.run("[...document.querySelectorAll('.geo-open-crest')].filter(n => getComputedStyle(n).visibility !== 'hidden' && getComputedStyle(n).opacity !== '0').length"), 0, 'escudos para trás do quadro');
+
+  // Retirar com o placar aberto e exibir logo em seguida: volta visível (e abre de novo depois da entrada).
+  await linha.run('window.PlacarGeometrico.setOpen(true)');
+  await wait(1400);
+  await linha.run(rerender({}, false));
+  await wait(200);
+  await linha.run(rerender({}, true));
+  await wait(3200);
+  assert.equal(await linha.run("getComputedStyle(document.querySelector('.geo-scene')).opacity"), '1', 'placar visível depois de reentrar');
+  await wait(1400);
+  assert.deepEqual(await linha.run('[window.PlacarGeometrico.debug().shown, window.PlacarGeometrico.debug().open]'), [true, true]);
 
   // Saída.
   await linha.run(rerender({}, false));
