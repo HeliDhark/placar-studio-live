@@ -79,3 +79,12 @@ test('GOOOOL legível: cor da letra pelo contraste com as duas faixas, com conto
   assert.deepEqual(plain(goalTextColor(['#670e36', '#95bfe5'])).fill, '#ffffff', 'Aston Villa: vinho e azul-claro → branca com contorno escuro');
   assert.equal(goalTextColor(['#ffff00', '#ffffff']).fill, '#111111', 'amarelo e branco → escura');
 });
+
+test('sigla legível: texto da mesma cor (ou parecida) do quadro vira a secundária ou branco/escuro', () => {
+  const text = (primary, textColor, secondary) => linhaSnapshot(game({}, { home: { primary, textColor, secondary } }), NOW).home.text;
+  assert.equal(text('#ff0000', '#ffffff', '#000000'), '#ffffff', 'contraste bom: fica a cor escolhida');
+  assert.equal(text('#ffffff', '#ffffff', '#000000'), '#000000', 'branco no branco: usa a secundária, que contrasta');
+  assert.equal(text('#ffffff', '#ffffff', '#f2f2f2'), '#111111', 'secundária também clara: escuro');
+  assert.equal(text('#0033cc', '#0033cc', ''), '#ffffff', 'azul no azul sem secundária: branco');
+  assert.equal(text('#ffd400', '#ffffff', ''), '#111111', 'branco no amarelo: escuro');
+});

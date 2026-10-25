@@ -9,6 +9,19 @@
   const PERIODS = { FIRST_HALF: '1ºT', SECOND_HALF: '2ºT', EXTRA_FIRST: '1ºP', EXTRA_SECOND: '2ºP' };
   const CONTEXT = { PRE_GAME: 'PRÉ-JOGO', WARMUP: 'PRÉ-JOGO', HALF_TIME: 'INTERVALO', EXTRA_INTERVAL: 'INT. PRORROGAÇÃO', PENALTY_WAIT: 'PÊNALTIS', PENALTIES: 'PÊNALTIS', FINISHED: 'FINAL' };
   const hex = value => (/^#[0-9a-f]{6}$/i.test(value || '') ? String(value).toLowerCase() : '');
+  const luminance = value => {
+    const [r, g, b] = [1, 3, 5].map(index => parseInt(value.slice(index, index + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+
+  // Sigla sobre a cor do time: a cor escolhida se ela se lê no quadro; senão a secundária; senão branco ou escuro.
+  function teamTextColor(primary, text, secondary) {
+    const READABLE = 3;
+    if (text && contrast(text, primary) >= READABLE) return text;
+    if (secondary && contrast(secondary, primary) >= READABLE) return secondary;
+    return contrast('#ffffff', primary) >= contrast('#111111', primary) ? '#ffffff' : '#111111';
+  }
 
   function linhaSnapshot(game, now = Date.now()) {
     const P = window.Placar;
@@ -16,11 +29,12 @@
     const teams = (game && game.teams) || {};
     const team = side => {
       const value = teams[side] || {};
+      const primary = hex(value.primary) || (side === 'home' ? '#e33b2f' : '#1769d2');
       return {
         abbr: String(value.abbr || '').trim().toLocaleUpperCase('pt-BR') || (side === 'home' ? 'CAS' : 'FOR'),
-        primary: hex(value.primary) || (side === 'home' ? '#e33b2f' : '#1769d2'),
+        primary,
         secondary: hex(value.secondary),
-        text: hex(value.textColor) || '#ffffff',
+        text: teamTextColor(primary, hex(value.textColor) || '#ffffff', hex(value.secondary)),
         score: Math.max(0, Math.floor(Number(side === 'home' ? match.scoreHome : match.scoreAway) || 0)),
         crest: value.crest || ''
       };
@@ -50,16 +64,11 @@
   // Letra do GOOOOL: branca ou quase preta, a que tiver o pior contraste maior com as duas cores das faixas; o contorno
   // fino na cor oposta garante a leitura também sobre a faixa de pouco contraste.
   function goalTextColor(colors) {
-    const luminance = value => {
-      const [r, g, b] = [1, 3, 5].map(index => parseInt(value.slice(index, index + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
     const worst = text => Math.min(...colors.map(color => contrast(text, hex(color) || '#000000')));
     return worst('#ffffff') >= worst('#111111') ? { fill: '#ffffff', stroke: '#111111' } : { fill: '#111111', stroke: '#ffffff' };
   }
 
-  window.PlacarLinhaRules = { linhaSnapshot, goalColors, goalTextColor };
+  window.PlacarLinhaRules = { linhaSnapshot, goalColors, goalTextColor, teamTextColor };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
