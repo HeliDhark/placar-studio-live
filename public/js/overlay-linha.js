@@ -15,6 +15,9 @@
   };
   const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 
+  // Time preto (ou quase) em tabelas, listas e faixas: vira um cinza escuro, para o quadro não sumir no fundo preto.
+  const liftBlack = value => (luminance(value) < 0.02 ? '#363636' : value);
+
   // Sigla sobre a cor do time: a cor escolhida se ela se lê no quadro; senão a secundária; senão branco ou escuro.
   function teamTextColor(primary, text, secondary) {
     const READABLE = 3;
@@ -68,7 +71,7 @@
     return worst('#ffffff') >= worst('#111111') ? { fill: '#ffffff', stroke: '#111111' } : { fill: '#111111', stroke: '#ffffff' };
   }
 
-  window.PlacarLinhaRules = { linhaSnapshot, goalColors, goalTextColor, teamTextColor };
+  window.PlacarLinhaRules = { linhaSnapshot, goalColors, goalTextColor, teamTextColor, liftBlack };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
