@@ -159,7 +159,6 @@
   let seeded = false;
   let lastId = 0;
   let gameId = null;
-  let held = [];
 
   function begin(request, game, state, instant) {
     const S = window.PlacarStandings;
@@ -175,12 +174,12 @@
   // ainda no ar volta parada).
   function update(request = {}, game = null, state = {}, active = false) {
     // Cena fora do Linha ou jogo trocado: some na hora e esquece os gols guardados.
-    if ((box || waiting) && (!active || !game || game.id !== gameId)) { stop(false); held = []; }
+    const stage = window.PlacarLinhaStage;
+    if ((box || waiting) && (!active || !game || game.id !== gameId)) { stop(false); if (stage) stage.takeHeld(); }
     if (!active) {
       // O pedido é consumido mesmo assim: não volta a tocar quando a cena voltar ao Linha.
       seeded = true;
       lastId = request.id || lastId;
-      held = [];
       return;
     }
     if (!seeded) {
@@ -195,25 +194,13 @@
     if (game) begin(request, game, state, false);
   }
 
-  // Gol com a completa no ar: guardado, com as faixas dele (autor); toca quando a barra voltar. Gol anulado: sai.
-  function hold(side, goalStrips = []) {
-    if (!(box && snap && snap.kind === 'full')) return false;
-    held.push({ side, strips: goalStrips });
-    return true;
-  }
-  function dropHeld(side) {
-    for (let index = held.length - 1; index >= 0; index -= 1) if (held[index].side === side) { held.splice(index, 1); return; }
-  }
-  function takeHeld() {
-    const list = held;
-    held = [];
-    return list;
-  }
+  // Tela cheia (a completa) é coordenada pelo PlacarLinhaStage: barra fora e gols guardados enquanto ela ocupa.
+  const busy = () => Boolean(box && snap && snap.kind === 'full') || (leavingKind === 'full' && isLeaving());
+  if (window.PlacarLinhaStage) window.PlacarLinhaStage.register('table', { busy, stop });
 
   window.PlacarLinhaTable = {
-    start, stop, update, hold, dropHeld, takeHeld,
+    start, stop, update, busy,
     covering: () => Boolean(box) || isLeaving(),
-    busy: () => Boolean(box && snap && snap.kind === 'full') || (leavingKind === 'full' && isLeaving()),
     debug: () => ({ kind: snap ? snap.kind : null, page: snap ? page + 1 : 0, rows: snap ? snap.pages[page].length : 0 })
   };
 })();

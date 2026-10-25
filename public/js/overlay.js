@@ -252,10 +252,10 @@
         if (event.type === 'goalCancel') {
           linha.cancelGoals();
           if (strips) strips.drop('scorer');
-          if (window.PlacarLinhaTable) window.PlacarLinhaTable.dropHeld(data.side);
+          if (window.PlacarLinhaStage) window.PlacarLinhaStage.dropHeld(data.side);
         } else if (event.type === 'goal' && shown) {
-          // Tabela completa no ar: o gol e a faixa do autor ficam guardados para quando a barra voltar.
-          if (window.PlacarLinhaTable && window.PlacarLinhaTable.hold(data.side, eventStrips)) return;
+          // Tela cheia no ar: o gol e a faixa do autor ficam guardados para quando a barra voltar.
+          if (window.PlacarLinhaStage && window.PlacarLinhaStage.hold(data.side, eventStrips)) return;
           linha.goal(data.side);
         } else if (event.type === 'goalTest' && shown) linha.testGoal(data.side);
         eventStrips.forEach(strips.play);
@@ -270,6 +270,7 @@
       linha.hide();
       linhaWasShown = false;
       if (window.PlacarLinhaTable) window.PlacarLinhaTable.update(visual.tableShow || {}, game, {}, false);
+      if (window.PlacarLinhaStage) window.PlacarLinhaStage.reset();
       if (strips) strips.clear();
       if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(null, false);
     }
@@ -335,7 +336,7 @@
   let linhaWasShown = false;
   const LINHA_BAR_LEAVE = 900;
   const linhaShootout = game => (window.PlacarLinhaShootoutRules ? window.PlacarLinhaShootoutRules.shootoutSnapshot(game) : null);
-  const linhaBarShown = (game, shown) => shown && !linhaShootout(game) && !(window.PlacarLinhaShootout && (window.PlacarLinhaShootout.debug().shown || window.PlacarLinhaShootout.busy())) && !(window.PlacarLinhaTable && window.PlacarLinhaTable.busy());
+  const linhaBarShown = (game, shown) => shown && !linhaShootout(game) && !(window.PlacarLinhaShootout && (window.PlacarLinhaShootout.debug().shown || window.PlacarLinhaShootout.busy())) && !(window.PlacarLinhaStage && window.PlacarLinhaStage.busy());
   function renderLinha(game, module, shown) {
     const shootout = linhaShootout(game);
     const barShown = linhaBarShown(game, shown);
@@ -343,8 +344,8 @@
     window.PlacarLinha.render(window.PlacarLinhaRules.linhaSnapshot(game), module, barShown);
     if (window.PlacarLinhaStrips) window.PlacarLinhaStrips.setLive(barShown);
     // Gols guardados durante a tabela completa: tocam com a barra de volta.
-    if (barShown && window.PlacarLinhaTable) {
-      window.PlacarLinhaTable.takeHeld().forEach(item => {
+    if (barShown && window.PlacarLinhaStage) {
+      window.PlacarLinhaStage.takeHeld().forEach(item => {
         window.PlacarLinha.goal(item.side);
         if (window.PlacarLinhaStrips) item.strips.forEach(window.PlacarLinhaStrips.play);
       });
