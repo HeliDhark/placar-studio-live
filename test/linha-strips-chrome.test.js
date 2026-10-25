@@ -104,5 +104,47 @@ test('faixas: uma por vez, esperam o gol, VAR parado até a decisão', { skip: !
   await linha.run(play('var', { phase: 'clear' }));
   await wait(600);
   assert.notEqual((await debug(linha)).showing, 'varCheck', 'limpar tira a checagem');
+  await linha.run('window.PlacarLinhaStrips.clear()');
+
+  // Nova checagem do VAR (outro tipo ou motivo) troca a que está no ar.
+  await linha.run(play('var', { phase: 'check', kind: 'check' }));
+  await wait(900);
+  await linha.run(play('var', { phase: 'check', kind: 'monitor', motive: 'IMPEDIMENTO' }));
+  await wait(1200);
+  assert.deepEqual(await debug(linha), { showing: 'varCheck', queue: 0, lines: 1 });
+  assert.match(await linha.run("document.querySelector('.linha-strips').textContent"), /REVISÃO NO MONITOR.*IMPEDIMENTO/);
+  await linha.run('window.PlacarLinhaStrips.clear()');
+
+  // Gol anulado: a faixa do autor sai da fila (e do ar).
+  await linha.run(play('card', { side: 'home', type: 'yellow', name: 'Gerson' }));
+  await linha.run(play('scorer', { side: 'home', name: 'Pedro' }));
+  await wait(600);
+  await linha.run("window.PlacarLinhaStrips.drop('scorer')");
+  assert.deepEqual(await debug(linha), { showing: 'card', queue: 0, lines: 1 });
+  await linha.run('window.PlacarLinhaStrips.clear()');
+  await linha.run(play('scorer', { side: 'home', name: 'Pedro' }));
+  await wait(900);
+  await linha.run("window.PlacarLinhaStrips.drop('scorer')");
+  await wait(800);
+  assert.equal((await debug(linha)).showing, null);
+
+  // Saída interrompida por uma limpeza não deixa a faixa seguinte presa na tela.
+  await linha.run("window.PlacarLinhaStrips.play({ key: 'a', lines: [[{ tone: 'black', text: 'A' }]], hold: 100 })");
+  await wait(640);
+  await linha.run('window.PlacarLinhaStrips.clear()');
+  await linha.run("window.PlacarLinhaStrips.play({ key: 'b', lines: [[{ tone: 'black', text: 'B' }]], hold: 100 })");
+  await wait(2000);
+  assert.equal((await debug(linha)).showing, null, 'a faixa B saiu');
+  assert.equal(await linha.run("document.querySelectorAll('.linha-strips .ls-strip').length"), 0);
+
+  // Placar fora do ar: a faixa do ar sai e as novas não tocam (como no Modelo 3).
+  await linha.run(play('card', { side: 'away', type: 'yellow', name: 'Piquerez' }));
+  await wait(700);
+  await call('/api/patch', { visual: { scoreboardVisible: false } });
+  await wait(1000);
+  assert.deepEqual(await debug(linha), { showing: null, queue: 0, lines: 0 });
+  await linha.run(play('card', { side: 'away', type: 'yellow', name: 'Piquerez' }));
+  await wait(700);
+  assert.equal((await debug(linha)).showing, null, 'fora do ar não toca');
   linha.ws.close();
 });

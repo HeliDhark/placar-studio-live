@@ -62,6 +62,8 @@
   let last = null;
   let box = null;
   let hideTimer = null;
+  // Até quando a disputa ainda está saindo (a barra só volta depois).
+  let leavingUntil = 0;
   const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; if (parent) parent.appendChild(node); return node; };
 
   // Monta (ou atualiza) as duas linhas; as bolinhas e os números trocam sem animar.
@@ -95,7 +97,8 @@
     });
   }
 
-  function render(snap, shown) {
+  // `wait`: espera antes de entrar (a barra saindo do mesmo lugar).
+  function render(snap, shown, wait = 0) {
     const layer = window.PlacarLinha && window.PlacarLinha.layer && window.PlacarLinha.layer('shootout');
     const strips = window.PlacarLinhaStrips;
     if (!layer || !strips) return;
@@ -106,14 +109,18 @@
         build(layer);
         fill(snap);
         visible = true;
-        strips.enterPills([...box.children], 17);
+        strips.enterPills([...box.children], 17, wait);
       } else fill(snap);
     } else if (visible) {
       visible = false;
       const leaving = box;
-      hideTimer = setTimeout(() => { if (!visible && leaving.parentNode) leaving.remove(); }, strips.leavePills(leaving));
+      const time = strips.leavePills(leaving);
+      leavingUntil = performance.now() + time;
+      hideTimer = setTimeout(() => { if (!visible && leaving.parentNode) leaving.remove(); }, time);
     }
   }
 
-  window.PlacarLinhaShootout = { render, debug: () => ({ shown: visible, winner: last ? last.winner : null }) };
+  const busy = () => performance.now() < leavingUntil;
+
+  window.PlacarLinhaShootout = { render, busy, debug: () => ({ shown: visible, winner: last ? last.winner : null }) };
 })();

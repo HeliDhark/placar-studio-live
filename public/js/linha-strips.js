@@ -27,13 +27,18 @@
   }
 
   const playerName = (player, team) => upper(player && player.name) || (player && player.number ? `Nº ${player.number}` : team.name);
-  const samePlayer = (a, b) => (a.catalogPlayerId && b.catalogPlayerId ? a.catalogPlayerId === b.catalogPlayerId
+  const known = player => Boolean(player.catalogPlayerId || player.number || upper(player.name));
+  const samePlayer = (a, b) => known(a) && known(b) && (a.catalogPlayerId && b.catalogPlayerId ? a.catalogPlayerId === b.catalogPlayerId
     : String(a.number || '') === String(b.number || '') && upper(a.name) === upper(b.name));
 
-  // Quantos gols esse jogador já tem no jogo, contando este (pela lista da central).
+  // Quantos gols esse jogador já tem no jogo, contando este (pela lista da central). Gol desfeito depois por uma
+  // correção do mesmo lado (o placar voltou para baixo dele) não conta.
   function goalOrder(events, gameId, scorer, uptoId) {
-    return (events || []).filter(event => event.gameId === gameId && Number(event.id) <= Number(uptoId)).reduce((count, event) => {
-      const player = event.type === 'goal' ? (event.data || {}).scorer : event.type === 'scorer' ? event.data : null;
+    const list = (events || []).filter(event => event.gameId === gameId && Number(event.id) <= Number(uptoId));
+    const undone = goal => list.some(event => event.type === 'goalCancel' && Number(event.id) > Number(goal.id)
+      && (event.data || {}).side === (goal.data || {}).side && Number((event.data || {}).to) < Number((goal.data || {}).to));
+    return list.reduce((count, event) => {
+      const player = event.type === 'goal' && !undone(event) ? (event.data || {}).scorer : event.type === 'scorer' ? event.data : null;
       return player && samePlayer(player, scorer) ? count + 1 : count;
     }, 0);
   }
@@ -178,13 +183,13 @@
   }
 
   // Entrada das pílulas (faixas e disputa de pênaltis): cada uma sai de trás da vizinha da esquerda, linha a linha.
-  // Devolve quanto tempo leva.
-  function enterPills(rows, tuck = TUCK) {
+  // Devolve quanto tempo leva (contando a espera inicial `wait`).
+  function enterPills(rows, tuck = TUCK, wait = 0) {
     let total = 0;
     rows.forEach((row, lineIndex) => [...row.children].forEach((node, index) => {
       node.style.zIndex = String(20 - index);
       const from = index === 0 ? -40 : -(node.offsetWidth - tuck);
-      const delay = lineIndex * 150 + index * 120;
+      const delay = wait + lineIndex * 150 + index * 120;
       node.dataset.from = String(from);
       total = Math.max(total, delay + ENTER);
       node.getAnimations().forEach(animation => animation.cancel());
@@ -225,14 +230,18 @@
     if (!current.sticky) timer = setTimeout(dismiss, entry + current.hold);
   }
 
-  // Saída: cada pílula apaga entrando por baixo da vizinha da esquerda; depois a próxima da fila.
+  // Saída: cada pílula apaga entrando por baixo da vizinha da esquerda; depois a próxima da fila. A geração evita que
+  // uma saída interrompida por uma limpeza mexa na faixa seguinte.
+  let generation = 0;
   function dismiss() {
     clearTimeout(timer);
     if (!current || leaving) return;
     leaving = true;
     const leavingBox = box;
+    const mine = generation;
     setTimeout(() => {
       leavingBox.remove();
+      if (mine !== generation) return;
       if (box === leavingBox) box = null;
       current = null;
       leaving = false;
@@ -240,27 +249,40 @@
     }, leavePills(leavingBox));
   }
 
+  // Tira um tipo de faixa da fila e, se estiver no ar, faz ela sair (gol anulado: a faixa do autor).
+  function drop(key) {
+    queue = queue.filter(item => item.key !== key);
+    if (current && current.key === key) dismiss();
+  }
+
+  // Faixas só com a barra no ar (como no Modelo 3): fora dela, nada toca e o que estava no ar sai.
+  let live = true;
+  function setLive(value) {
+    const on = Boolean(value);
+    if (live && !on) clear();
+    live = on;
+  }
+
   function play(strip) {
     if (!strip) return;
-    if (strip.clear) {
-      queue = queue.filter(item => item.key !== 'varCheck');
-      if (current && current.key === 'varCheck') dismiss();
-      return;
-    }
-    if (strip.key === 'varDecision') {
-      // A decisão entra na frente da fila e tira a checagem na hora.
+    if (strip.clear) { drop('varCheck'); return; }
+    if (!live) return;
+    if (strip.key === 'varDecision' || (strip.key === 'varCheck' && current && current.key === 'varCheck')) {
+      // A decisão (ou uma checagem nova) entra na frente da fila e tira a checagem do ar na hora.
       queue = queue.filter(item => item.key !== 'varCheck');
       queue.unshift(strip);
       if (current && current.key === 'varCheck') dismiss();
       else next();
       return;
     }
+    if (strip.key === 'varCheck') queue = queue.filter(item => item.key !== 'varCheck');
     queue.push(strip);
     next();
   }
 
   // Troca de cena ou de modelo: nada fica na fila nem no ar.
   function clear() {
+    generation += 1;
     queue = [];
     clearTimeout(timer);
     clearTimeout(waiting);
@@ -275,5 +297,5 @@
     if (node && node !== layer) { clear(); layer = node; }
   }
 
-  window.PlacarLinhaStrips = { attach, play, clear, enterPills, leavePills, debug: () => ({ showing: current ? current.key : null, queue: queue.length, lines: current ? current.lines.length : 0 }) };
+  window.PlacarLinhaStrips = { attach, play, clear, drop, setLive, enterPills, leavePills, debug: () => ({ showing: current ? current.key : null, queue: queue.length, lines: current ? current.lines.length : 0 }) };
 })();

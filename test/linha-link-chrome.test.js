@@ -91,6 +91,14 @@ test('central → Linha: cartão, autor, VAR parado ao reabrir, copa, troca de c
   assert.equal((await debug(linha)).showing, 'scorer');
   await linha.run('window.PlacarLinhaStrips.clear()');
 
+  // Gol com autor anulado durante o GOOOOL: a faixa do autor não aparece.
+  const again = await call('/api/state');
+  await call('/api/patch', { visual: { scorerShow: { id: Date.now(), side: 'home', withGoal: true, number: '9', name: 'Pedro' } }, games: { ...again.games, items: again.games.items.map(game => game.id === 'game_1' ? { ...game, match: { ...game.match, scoreHome: (Number(game.match.scoreHome) || 0) + 1 } } : game) } });
+  await wait(1200);
+  await patchGame(game => ({ ...game, match: { ...game.match, scoreHome: Math.max(0, (Number(game.match.scoreHome) || 0) - 1) } }));
+  await wait(5500);
+  assert.equal((await debug(linha)).showing, null, 'autor de gol anulado não aparece');
+
   // VAR: checagem parada; reabrir a página traz a checagem de volta; limpar tira.
   await patchVisual({ varShow: { id: Date.now(), phase: 'check', kind: 'check', motive: 'POSSÍVEL PÊNALTI' } });
   await wait(1500);
@@ -124,12 +132,19 @@ test('central → Linha: cartão, autor, VAR parado ao reabrir, copa, troca de c
 
   // Pênaltis: a barra sai e a disputa entra; no fim a barra volta e a disputa sai.
   await patchGame(game => ({ ...game, match: { ...game.match, catalogCompetitionId: '', period: 'PENALTIES' }, penalties: { ...game.penalties, rounds: [{ id: 'round_1', home: [true, false], away: [true] }], activeRoundId: 'round_1' } }));
-  await wait(2000);
+  await wait(500);
+  assert.equal(await linha.run("getComputedStyle(document.querySelector('.linha-shootout .lso-pill')).opacity"), '0', 'a disputa espera a barra sair');
+  await wait(1500);
   assert.equal(await linha.run('window.PlacarLinha.debug().shown'), false, 'barra fora nos pênaltis');
   assert.equal(await linha.run('window.PlacarLinhaShootout.debug().shown'), true);
   assert.equal(await linha.run("document.querySelectorAll('.linha-shootout .lso-k').length"), 10);
+  await patchVisual({ cardShow: { id: Date.now(), side: 'home', type: 'yellow', number: '5', name: 'Pulgar' } });
+  await wait(1200);
+  assert.equal((await debug(linha)).showing, null, 'nada por cima da disputa');
   await patchGame(game => ({ ...game, match: { ...game.match, period: 'FINISHED' } }));
-  await wait(2000);
+  await wait(300);
+  assert.equal(await linha.run('window.PlacarLinha.debug().shown'), false, 'a barra espera a disputa sair');
+  await wait(1700);
   assert.equal(await linha.run('window.PlacarLinha.debug().shown'), true, 'barra de volta');
   assert.equal(await linha.run('window.PlacarLinhaShootout.debug().shown'), false);
   linha.ws.close();

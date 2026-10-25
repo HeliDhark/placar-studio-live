@@ -124,3 +124,15 @@ test('faixa da copa: volta com o agregado, ida com "1º JOGO", fora da copa nada
   assert.equal(cs(game(), catalog), null);
   assert.equal(cs(cupGame('a', 'z', 0, 0), catalog), null);
 });
+
+test('contagem de gols do autor: gol anulado não conta; autor sem identificação não vira "2º gol"', () => {
+  const pedro = { name: 'Pedro', number: '9' };
+  const events = [
+    ev('goal', { side: 'home', from: 0, to: 1, scorer: pedro }, { id: 1 }),
+    ev('goalCancel', { side: 'home', from: 1, to: 0 }, { id: 2 }),
+    ev('goal', { side: 'home', from: 0, to: 1, scorer: pedro }, { id: 3 })
+  ];
+  assert.equal(R().goalOrder(events, 'g', pedro, 3), 1, 'o primeiro foi anulado');
+  const nobody = [ev('goal', { side: 'home', scorer: {} }, { id: 1 }), ev('goal', { side: 'home', scorer: {} }, { id: 2 })];
+  assert.equal(R().goalOrder(nobody, 'g', {}, 2), 0, 'sem dado, não conta');
+});
