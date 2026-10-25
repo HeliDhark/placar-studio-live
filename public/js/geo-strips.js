@@ -100,6 +100,7 @@
   let current = null;
   let queue = [];
   let timer = 0;
+  let waitTimer = 0;
 
   const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; if (parent) parent.appendChild(node); return node; };
   // O fim fica no estilo (a animação só cobre o caminho): o navegador do OBS redesenha bem.
@@ -199,6 +200,9 @@
 
   function next() {
     if (current || !live || !queue.length) return;
+    // A animação do gol do placar toca primeiro; a faixa espera.
+    const placar = window.PlacarGeometrico;
+    if (placar && placar.isBusy && placar.isBusy()) { clearTimeout(waitTimer); waitTimer = setTimeout(next, 250); return; }
     show(queue.shift());
   }
 

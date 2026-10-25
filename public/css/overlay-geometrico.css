@@ -56,3 +56,13 @@
 .gs-arrow.is-in{color:#27d17f}.gs-arrow.is-out{color:#ff4d4d}
 .gs-card{position:absolute;left:53.1px;top:29.9px;width:52px;height:74.3px;border-radius:4px}
 .gs-card.is-yellow{background:#f5c400}.gs-card.is-red{background:#e0242b}
+/* Animação do gol: camada sobre o placar (escudo à esquerda, barra do time cobrindo o placar, GOL frenético). */
+.geo-goal{position:absolute;inset:0;z-index:5;visibility:hidden}
+.geo-goal-bar{position:absolute;top:13.21px;height:74.4px;background:#000;overflow:hidden;opacity:0}
+.geo-goal-strip{left:0;width:100%}
+.geo-goal-words{position:absolute;left:118.8px;right:10px;top:0;height:64.9px;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;font:400 56px/1 Anton,Impact,sans-serif;padding-top:3px}
+.geo-goal-word{color:#fff}
+.geo-goal-word.is-outline{color:transparent;-webkit-text-stroke:1.4px #fff}
+.geo-goal-crest{position:absolute;top:0;width:100.8px;height:100.8px;z-index:2}
+.geo-goal-crest svg{width:100%;height:100%;display:block}
+.geo-goal-round{width:100%;height:100%;border-radius:50%;background:#000;border:3px solid #fff;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:400 34px/1 Anton,Impact,sans-serif;color:#fff}

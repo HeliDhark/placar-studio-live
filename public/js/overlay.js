@@ -243,6 +243,12 @@
     if (scoreboardModule.template === 'geometrico' && geo) {
       if (model3) model3.deactivate();
       leaveLinha(visual, game);
+      // Gol (e teste de gol) com o placar no ar: animação antes do número novo; gol desfeito para.
+      fresh.forEach(event => {
+        const side = (event.data || {}).side;
+        if (event.type === 'goalCancel') geo.cancelGoal();
+        else if ((event.type === 'goal' || event.type === 'goalTest') && shown && (side === 'home' || side === 'away')) geo.goal(side);
+      });
       renderGeo(game, scoreboardModule, shown, firstRender);
       // Faixas do Geométrico (gol com autor, cartão, substituição, VAR) pelos acontecimentos novos da central.
       const geoStrips = window.PlacarGeoStrips;

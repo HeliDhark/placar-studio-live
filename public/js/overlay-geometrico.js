@@ -74,6 +74,7 @@
   let wantOpen = false;
   let opened = false;
   let openTimers = [];
+  let goalAnim = null;
 
   const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; if (parent) parent.appendChild(node); return node; };
   const later = (ms, fn) => { const mine = run; timers.push(setTimeout(() => { if (mine === run) fn(); }, ms)); };
@@ -133,6 +134,18 @@
     el.comp = make('geo-comp', placar);
     el.compText = make('', el.comp, 'span');
     scene.style.visibility = 'hidden';
+    // Animação do gol (geo-goal.js): escudo do time, barra que cobre o placar, GOL frenético.
+    if (window.PlacarGeoGoal) goalAnim = window.PlacarGeoGoal.create({
+      placar, square: el.square, once, settle,
+      crestNode: team => {
+        const usableTeam = usable(team);
+        if (usableTeam.crest) return svgImage(usableTeam.crest, '');
+        const round = make('geo-goal-round');
+        round.textContent = team.abbr;
+        return round;
+      },
+      onEnd: () => { phase = 'idle'; if (wantOpen !== opened) applyOpen(wantOpen, true); }
+    });
   }
 
   // Escudo com os três contornos (filtro SVG: silhueta dilatada menos a silhueta, pintada na cor) e a silhueta branca.
@@ -268,6 +281,7 @@
   // Entrada (~2,9 s): contornos e escudos → quadro abre → linha abre → escudos entram por trás do quadro →
   // blocos saem do quadro junto com os números saindo da linha → relógio desce.
   function enter() {
+    if (goalAnim) goalAnim.stop(false);
     clearTimers();
     applyOpen(false, false);
     settle(el.scene, { opacity: '1' }); // uma saída do aberto interrompida deixa o placar apagado
@@ -341,12 +355,13 @@
 
   function setOpen(open, instant = false) {
     wantOpen = Boolean(open);
-    if (!root || !shown || phase === 'in' || phase === 'out') return; // a entrada abre no fim; fora do ar só guarda
+    if (!root || !shown || phase === 'in' || phase === 'out' || phase === 'goal') return; // a entrada/o gol abrem no fim; fora do ar só guarda
     if (wantOpen !== opened || instant) applyOpen(wantOpen, !instant);
   }
 
   // Saída (~900 ms), sem os escudos: relógio sobe, blocos e números voltam, linha fecha, quadro fecha.
   function leave() {
+    if (goalAnim) goalAnim.stop(false);
     clearTimers();
     shown = false;
     phase = 'out';
@@ -370,6 +385,7 @@
 
   // Direto no estado final, sem a entrada (OBS reaberto com o placar aberto).
   function showStill() {
+    if (goalAnim) goalAnim.stop(false);
     clearTimers();
     shown = true;
     phase = 'idle';
@@ -399,5 +415,13 @@
 
   function hide() { if (shown) leave(); }
 
-  window.PlacarGeometrico = { mount, render, setOpen, hide, debug: () => ({ shown, open: wantOpen, phase, home: displayed.home, away: displayed.away }) };
+  // Gol: só com o placar compacto parado no ar (aberto: só troca o número).
+  function goal(side) {
+    if (!goalAnim || !current || !shown || phase !== 'idle' || opened) return;
+    phase = 'goal';
+    goalAnim.play(current[side === 'away' ? 'away' : 'home'], side);
+  }
+  function cancelGoal() { if (goalAnim && phase === 'goal') goalAnim.stop(true); }
+
+  window.PlacarGeometrico = { mount, render, setOpen, hide, goal, cancelGoal, isBusy: () => phase === 'goal', debug: () => ({ shown, open: wantOpen, phase, home: displayed.home, away: displayed.away }) };
 })();

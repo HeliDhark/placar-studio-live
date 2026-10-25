@@ -1,7 +1,8 @@
 'use strict';
 
 // Faixas do Modelo Geométrico no navegador: entrada do gol (barras, primeira barra que sobe e estica, texto), medidas
-// do SVG, posição pelas Cenas, gol da central virando faixa, VAR parado até a decisão e saída com o placar.
+// do SVG, posição pelas Cenas, gol da central virando faixa (depois da animação do placar), VAR parado até a decisão
+// e saída com o placar.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -93,7 +94,11 @@ test('Geométrico: faixa do gol, posição, gol da central, VAR parado e saída'
   let state = await call('/api/state');
   await call('/api/patch', { visual: { scorerShow: { id: Date.now(), side: 'home', withGoal: true, number: '9', name: 'Pedro' } }, games: { ...state.games, items: state.games.items.map(game => game.id === 'game_1' ? { ...game, match: { ...game.match, scoreHome: (Number(game.match.scoreHome) || 0) + 1 } } : game) } });
   await wait(1200);
-  assert.equal((await strips(geo)).showing, 'goal', 'gol da central');
+  // Primeiro a animação do gol no placar; a faixa do autor espera e entra depois.
+  assert.equal(await geo.run('window.PlacarGeometrico.debug().phase'), 'goal', 'gol no placar');
+  assert.deepEqual([(await strips(geo)).showing, (await strips(geo)).queue], [null, 1], 'faixa espera');
+  await wait(5300);
+  assert.equal((await strips(geo)).showing, 'goal', 'gol da central vira faixa depois');
   await geo.run('window.PlacarGeoStrips.clear()');
 
   // VAR checando fica no ar; a decisão tira.
