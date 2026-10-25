@@ -256,7 +256,7 @@
           if (window.PlacarLinhaStage) window.PlacarLinhaStage.dropHeld(data.side);
         } else if (event.type === 'goal' && shown) {
           // Tela cheia no ar: o gol e a faixa do autor ficam guardados para quando a barra voltar.
-          if (window.PlacarLinhaStage && window.PlacarLinhaStage.hold(data.side, eventStrips)) return;
+          if (window.PlacarLinhaStage && window.PlacarLinhaStage.hold(data.side, eventStrips, game.id)) return;
           linha.goal(data.side);
         } else if (event.type === 'goalTest' && shown) linha.testGoal(data.side);
         eventStrips.forEach(strips.play);
@@ -347,7 +347,7 @@
     if (window.PlacarLinhaStrips) window.PlacarLinhaStrips.setLive(barShown);
     // Gols guardados durante a tabela completa: tocam com a barra de volta.
     if (barShown && window.PlacarLinhaStage) {
-      window.PlacarLinhaStage.takeHeld().forEach(item => {
+      window.PlacarLinhaStage.takeHeld(game.id).forEach(item => {
         window.PlacarLinha.goal(item.side);
         if (window.PlacarLinhaStrips) item.strips.forEach(window.PlacarLinhaStrips.play);
       });

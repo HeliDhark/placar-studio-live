@@ -161,6 +161,9 @@
   let gameId = null;
 
   function begin(request, game, state, instant) {
+    // Outra tela cheia no ar (apresentação, escalação): a tabela não entra por cima.
+    const stage = window.PlacarLinhaStage;
+    if (stage && stage.busy() && stage.owner() !== 'table') return;
     const S = window.PlacarStandings;
     const next = linhaTableSnapshot(S ? S.tableSnapshot(state.catalog, request, game, state.liveRounds || {}, { detail: true }) : null, game);
     if (!next) return;

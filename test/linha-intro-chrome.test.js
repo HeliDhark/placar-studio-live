@@ -96,6 +96,10 @@ test('apresentação: barra sai e volta, rodapé com o que existe, gol guardado,
   await introShow({ fixed: true });
   await wait(1800);
   assert.equal((await intro(linha)).shown, true);
+  await call('/api/patch', { catalog: { teams: [{ id: 'a', name: 'Time A', abbr: 'TA' }, { id: 'b', name: 'Time B', abbr: 'TB' }], competitions: [{ id: 'liga', name: 'Liga', format: { template: 'blank', points: { win: 3, draw: 1 }, tiebreakers: [], zones: [], groups: [] }, standings: { main: [{ teamId: 'a', w: 1, d: 0, l: 0, gf: 1, ga: 0 }, { teamId: 'b', w: 0, d: 0, l: 1, gf: 0, ga: 1 }] }, manualOrder: {}, round: { games: [] } }] } });
+  await patchVisual({ tableShow: { id: Date.now(), action: 'show', competitionId: 'liga', kind: 'full', mode: 'page', page: 1, top: 4, teamIds: [], seconds: 5, fixed: false, live: false } });
+  await wait(1500);
+  assert.equal(await linha.run('window.PlacarLinhaTable.debug().kind'), null, 'a tabela não entra por cima da apresentação');
   const state = await call('/api/state');
   await call('/api/patch', { visuals: { ...state.visuals, items: state.visuals.items.map((item, index) => index === 0 ? { ...item, modules: { ...item.modules, scoreboard: { ...item.modules.scoreboard, template: 'tv' } } } : item) } });
   await wait(1200);

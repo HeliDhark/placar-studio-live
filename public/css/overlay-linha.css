@@ -157,6 +157,11 @@
 .ll-crest{width:42px;height:42px;object-fit:contain;margin-right:16px;transform:translateY(-3px)}
 .ll-people{position:absolute;left:0;right:0;top:250px;display:flex;justify-content:center;gap:40px}
 .ll-photo-card{width:380px;display:flex;flex-direction:column;align-items:center}
+/* Linha de 5: cartões menores para caber nos 1920 px. */
+.ll-people.is-5{gap:24px}
+.ll-people.is-5 .ll-photo-card,.ll-people.is-5 .ll-photo{width:330px}
+.ll-people.is-5 .ll-silhouette,.ll-people.is-5 .ll-photo-img{left:35px;width:260px;height:312px}
+.ll-people.is-5 .ll-band{height:260px}
 .ll-photo{position:relative;width:380px;height:400px}
 .ll-band{position:absolute;left:0;right:0;bottom:0;height:300px;border-radius:44px}
 .ll-silhouette,.ll-photo-img{position:absolute;left:40px;bottom:0;width:300px;height:360px;object-fit:contain;object-position:bottom}
@@ -187,7 +192,8 @@
 .ll-coach .ll-grey{font-size:20px;letter-spacing:1px;padding-top:4px}
 .ll-field{position:absolute;left:880px;top:96px;width:930px;height:900px;border-radius:26px;background:#2a2a2a;overflow:hidden}
 .ll-field svg{position:absolute;inset:0}
-.ll-player{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%)}
+/* Centro no lugar por translate (a animação usa transform e não pode apagar a centralização). */
+.ll-player{position:absolute;display:flex;flex-direction:column;align-items:center;translate:-50% -50%}
 .ll-dot{position:relative;width:58px;height:58px;border-radius:50%;font:400 30px/58px Anton,Impact,sans-serif;text-align:center;box-shadow:0 0 0 4px #0b0b0b}
 .ll-glove-badge{position:absolute;right:-34px;top:-18px;width:44px;height:44px;border-radius:50%;background:#a6a6a6;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px #0b0b0b}
 .ll-dot-cards{position:absolute;right:-16px;top:-8px;display:flex;gap:3px}

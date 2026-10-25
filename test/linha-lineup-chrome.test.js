@@ -93,12 +93,16 @@ test('escalação automática: goleiro com luva, defesa com cartão, ataque, lis
   await wait(6200);
   assert.equal(await lineupStep(linha), 'DEFESA');
   assert.equal(await linha.run("document.querySelectorAll('.linha-screen .ll-photo-card').length"), 5);
+  const bounds = await linha.run("(() => { const r = [...document.querySelectorAll('.linha-screen .ll-photo-card')].map(n => n.getBoundingClientRect()); return [Math.min(...r.map(x => x.left)), Math.max(...r.map(x => x.right))]; })()");
+  assert.ok(bounds[0] >= 0 && bounds[1] <= 1920, `linha de 5 cabe na tela (${bounds})`);
   assert.equal(await linha.run("document.querySelectorAll('.linha-screen .ll-card').length"), 1, 'cartão do Léo Pereira');
   await wait(5600);
   assert.equal(await lineupStep(linha), 'ATAQUE');
   await wait(5500);
   assert.equal(await lineupStep(linha), 'LISTA');
   assert.equal(await linha.run("document.querySelectorAll('.linha-screen .ll-dot').length"), 11);
+  const offCenter = await linha.run("(() => { const field = document.querySelector('.ll-field').getBoundingClientRect(); return Math.max(...[...document.querySelectorAll('.ll-player')].map(p => { const d = p.querySelector('.ll-dot').getBoundingClientRect(); return Math.abs(d.left + d.width / 2 - field.left - parseFloat(p.style.left)); })); })()");
+  assert.ok(offCenter <= 2, `número no centro do lugar (desvio ${offCenter})`);
   assert.equal(await linha.run("document.querySelectorAll('.linha-screen .ll-row').length"), 11);
   await wait(11500);
   assert.equal(await lineupStep(linha), null);

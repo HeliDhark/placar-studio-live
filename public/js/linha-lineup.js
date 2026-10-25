@@ -12,8 +12,16 @@
   const stepLabel = (index, count) => (index === 0 ? 'GOLEIRO' : index === 1 ? 'DEFESA' : index === count - 1 ? 'ATAQUE' : 'MEIO-CAMPO');
 
   // Cartões do jogo para um jogador: pelo id do Banco; sem ele, pelo número (e pelo nome, quando o cartão tem nome).
-  function cardsFor(player, side, events, gameId) {
-    const mine = (events || []).filter(event => event.type === 'card' && event.gameId === gameId && (event.data || {}).side === side).map(event => event.data).filter(data => {
+  // Começo da partida atual no mesmo jogo do painel: a última troca de período que abre partida (sai do pré-jogo,
+  // aquecimento ou fim de jogo, ou volta ao pré-jogo/aquecimento). Cartões de antes são de outra partida.
+  const OPENING = ['PRE_GAME', 'WARMUP', 'FINISHED'];
+  function matchStart(events, gameId) {
+    return (events || []).filter(event => event.type === 'period' && event.gameId === gameId && (OPENING.includes((event.data || {}).from) || ['PRE_GAME', 'WARMUP'].includes((event.data || {}).to)))
+      .reduce((last, event) => Math.max(last, Number(event.id) || 0), 0);
+  }
+
+  function cardsFor(player, side, events, gameId, since = 0) {
+    const mine = (events || []).filter(event => event.type === 'card' && event.gameId === gameId && Number(event.id) > since && (event.data || {}).side === side).map(event => event.data).filter(data => {
       if (data.catalogPlayerId && player.catalogPlayerId) return data.catalogPlayerId === player.catalogPlayerId;
       return Boolean(data.number) && String(data.number) === String(player.number || '') && (!upper(data.name) || upper(data.name) === upper(player.name));
     });
@@ -33,9 +41,10 @@
     const hex = value => (/^#[0-9a-f]{6}$/i.test(value || '') ? String(value).toLowerCase() : '');
     const bg = L.liftBlack(hex(raw.primary) || (side === 'away' ? '#1769d2' : '#e33b2f'));
     const gameId = game && game.id;
+    const since = matchStart(events, gameId);
     const person = (item, keeper) => {
       const [role, short] = ROLES[item.position] || ['', ''];
-      return { number: String(item.number || ''), name: upper(item.name), role, short, photo: item.photo || '', keeper, cards: cardsFor(item, side, events, gameId) };
+      return { number: String(item.number || ''), name: upper(item.name), role, short, photo: item.photo || '', keeper, cards: cardsFor(item, side, events, gameId, since) };
     };
     const steps = lines.map((line, index) => ({ label: stepLabel(index, lines.length), players: line.map(item => person(item, index === 0)) }));
     // Campo de 930 × 900 do conceito: goleiro a 88% da altura, as outras linhas por igual de 70% a 15%; em cada linha os
@@ -72,6 +81,8 @@
   let done = null;
   let timer = null;
   let leavingUntil = 0;
+  // Número da rodada de telas: uma troca pendente de uma rodada antiga (parada ou recomeçada) não mexe na nova.
+  let run = 0;
   const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; if (parent) parent.appendChild(node); return node; };
   const strips = () => window.PlacarLinhaStrips;
 
@@ -129,7 +140,7 @@
   function stepScreen(snap, label, people, coach) {
     const node = make('ll-screen', box);
     const chains = [head(snap, label, node)];
-    const row = make('ll-people', node);
+    const row = make(`ll-people${people.length >= 5 ? ' is-5' : ''}`, node);
     const cards = people.map(item => personCard(snap, item, row, coach));
     chains.push(progress(snap, label, node));
     return { node, chains, pieces: cards };
@@ -202,7 +213,8 @@
     const leaving = screen.node;
     screen = null;
     const time = strips().leavePills(leaving, 6);
-    setTimeout(() => { leaving.remove(); if (box) show(index + 1); }, time);
+    const mine = run;
+    setTimeout(() => { leaving.remove(); if (box && mine === run) show(index + 1); }, time);
   }
 
   function start(snapshots, options = {}, onDone) {
@@ -219,6 +231,7 @@
 
   function stop(animated) {
     clearTimeout(timer);
+    run += 1;
     if (!box) return;
     const leaving = box;
     const finish = done;

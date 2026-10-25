@@ -92,6 +92,15 @@ test('escalação manual: espera o Avançar; troca de cena tira tudo e o Modelo 
   await patchLineup({ advanceId: Date.now() });
   await wait(1500);
   assert.equal(await lineupStep(linha), 'DEFESA');
+  // Avançar e logo depois começar de novo: uma tela só, a primeira.
+  await patchLineup({ advanceId: Date.now() });
+  await wait(320);
+  await patchLineup({ playId: Date.now() });
+  await wait(2500);
+  assert.equal(await linha.run("document.querySelectorAll('.linha-screen .ll-screen').length"), 1, 'uma tela só');
+  assert.equal(await lineupStep(linha), 'GOLEIRO');
+  await patchLineup({ advanceId: Date.now() });
+  await wait(1500);
   const state = await call('/api/state');
   await call('/api/patch', { visuals: { ...state.visuals, items: state.visuals.items.map((item, index) => index === 0 ? { ...item, modules: { ...item.modules, scoreboard: { ...item.modules.scoreboard, template: 'tv' } } } : item) } });
   await wait(1500);

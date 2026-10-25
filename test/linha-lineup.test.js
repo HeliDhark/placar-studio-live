@@ -58,3 +58,14 @@ test('4-2-3-1 tem duas linhas de meio; sem posição, sem função; sem técnico
   assert.equal(snap(game(starters433, '4-3-3', { coach: '' }), 'home', [], {}).coach, null);
   assert.equal(snap(game([], '4-3-3'), 'home', [], {}), null);
 });
+
+test('cartões só da partida atual: o que veio antes do começo dela (mesmo jogo do painel) não conta', () => {
+  const events = [
+    { id: 1, gameId: 'g', type: 'card', data: { side: 'home', type: 'yellow', number: '3', name: 'Léo Pereira' } },
+    { id: 2, gameId: 'g', type: 'period', data: { from: 'FINISHED', to: 'PRE_GAME' } },
+    { id: 3, gameId: 'g', type: 'card', data: { side: 'home', type: 'yellow', number: '2', name: 'Varela' } }
+  ];
+  const defense = snap(game(starters433, '4-3-3'), 'home', events, {}).steps[1].players;
+  assert.deepEqual(defense.find(item => item.number === '3').cards, [], 'cartão da partida anterior');
+  assert.deepEqual(defense.find(item => item.number === '2').cards, ['yellow']);
+});

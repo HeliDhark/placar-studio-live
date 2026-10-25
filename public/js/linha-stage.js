@@ -17,9 +17,9 @@
   const busy = () => Boolean(ownerEntry());
   const owner = () => (ownerEntry() || {}).name || null;
 
-  function hold(side, strips = []) {
+  function hold(side, strips = [], gameId) {
     if (!busy()) return false;
-    held.push({ side, strips });
+    held.push({ side, strips, gameId });
     return true;
   }
 
@@ -28,8 +28,9 @@
     for (let index = held.length - 1; index >= 0; index -= 1) if (held[index].side === side) { held.splice(index, 1); return; }
   }
 
-  function takeHeld() {
-    const list = held;
+  // Entrega os guardados do jogo da cena; os de outro jogo (cena trocou de jogo) são descartados.
+  function takeHeld(gameId) {
+    const list = gameId === undefined ? held : held.filter(item => item.gameId === gameId);
     held = [];
     return list;
   }

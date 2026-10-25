@@ -37,3 +37,13 @@ test('tela ocupada, gols guardados e limpeza', () => {
   assert.equal(S.takeHeld().length, 0, 'troca de cena esquece os guardados');
   assert.equal(S.busy(), false);
 });
+
+test('gol guardado é do jogo dele: trocar o jogo da cena descarta', () => {
+  const screen = { on: true, busy() { return this.on; }, stop() { this.on = false; } };
+  S.register('c', screen);
+  S.hold('home', [], 'jogoA');
+  S.hold('away', [], 'jogoB');
+  screen.on = false;
+  assert.deepEqual(JSON.parse(JSON.stringify(S.takeHeld('jogoB'))), [{ side: 'away', strips: [], gameId: 'jogoB' }], 'só o do jogo da cena');
+  assert.equal(S.takeHeld('jogoA').length, 0, 'os outros foram descartados');
+});
