@@ -46,3 +46,19 @@
 .ls-dot{width:12px;height:12px;border-radius:50%;background:#ff2d2d;margin-right:12px;box-shadow:0 0 0 4px rgba(255,45,45,.3)}
 .ls-mark{width:26px;height:26px;border-radius:50%;color:#fff;font:700 18px/26px 'League Spartan',Arial,sans-serif;text-align:center;margin-right:12px}
 .ls-mark-check{background:#0e9a4c}.ls-mark-cross{background:#d11a1a}
+/* Disputa de pênaltis no lugar da barra: duas linhas de 52 px [sigla][placar][bolinhas] e "PÊNALTIS" na ponta. */
+.linha-shootout{position:absolute;left:58px;top:64px}
+.lso-line{display:flex;height:52px;margin-bottom:6px}
+.lso-pill{position:relative;height:52px;border-radius:17px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:0 26px;color:#fff;white-space:nowrap}
+.lso-pill+.lso-pill{margin-left:-17px;padding-left:43px}
+.lso-team{width:144px;justify-content:flex-start;padding-left:22px}
+.lso-abbr{display:block;font:700 44px/1 'League Spartan',Arial,sans-serif;transform:translateY(4px)}
+.lso-score{width:109px;background:#0b0b0b}
+.lso-score.is-won{box-shadow:inset 0 -4px 0 #ffd400}
+.lso-num{display:block;font:400 46px/1 Anton,Impact,sans-serif}
+.lso-balls{background:#262626}
+.lso-kicks{display:flex;gap:10px;align-items:center}
+.lso-k{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 18px/1 'League Spartan',Arial,sans-serif}
+.lso-k.is-hit{background:#14c46b}.lso-k.is-miss{background:#e3121b}.lso-k.is-wait{box-shadow:inset 0 0 0 3px #8a8a8a}.lso-k.is-next{box-shadow:inset 0 0 0 3px #fff}
+.lso-tag{background:#a6a6a6;color:#151515}
+.lso-label{display:block;font:700 22px/1 'League Spartan',Arial,sans-serif;letter-spacing:.5px;transform:translateY(2px)}

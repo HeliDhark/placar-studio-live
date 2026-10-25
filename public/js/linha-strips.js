@@ -177,22 +177,41 @@
     return node;
   }
 
+  // Entrada das pílulas (faixas e disputa de pênaltis): cada uma sai de trás da vizinha da esquerda, linha a linha.
+  // Devolve quanto tempo leva.
+  function enterPills(rows, tuck = TUCK) {
+    let total = 0;
+    rows.forEach((row, lineIndex) => [...row.children].forEach((node, index) => {
+      node.style.zIndex = String(20 - index);
+      const from = index === 0 ? -40 : -(node.offsetWidth - tuck);
+      const delay = lineIndex * 150 + index * 120;
+      node.dataset.from = String(from);
+      total = Math.max(total, delay + ENTER);
+      node.getAnimations().forEach(animation => animation.cancel());
+      once(node, [{ transform: `translateX(${from}px)`, opacity: 0, offset: 0 }, { transform: `translateX(${from}px)`, opacity: index === 0 ? 0 : 1, offset: 0.001 }, { transform: 'translateX(0)', opacity: 1 }], ENTER, delay, { transform: 'translateX(0)', opacity: '1' });
+    }));
+    return total;
+  }
+
+  // Saída: cada pílula apaga entrando por baixo da vizinha; devolve quanto tempo leva.
+  function leavePills(container) {
+    const nodes = [...container.querySelectorAll('[data-from]')];
+    nodes.forEach((node, index) => {
+      const to = Number(node.dataset.from) || -40;
+      node.getAnimations().forEach(animation => animation.cancel());
+      once(node, [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${to}px)`, opacity: 0 }], LEAVE, (nodes.length - index) * 30, { transform: `translateX(${to}px)`, opacity: '0' });
+    });
+    return LEAVE + nodes.length * 30;
+  }
+
   function draw(strip) {
     box = make('ls-strip', layer);
-    let total = 0;
-    strip.lines.forEach((line, lineIndex) => {
+    const rows = strip.lines.map(line => {
       const row = make('ls-line', box);
-      const nodes = line.map(pill => pillNode(pill, row));
-      nodes.forEach((node, index) => {
-        node.style.zIndex = String(20 - index);
-        const from = index === 0 ? -40 : -(node.offsetWidth - TUCK);
-        const delay = lineIndex * 150 + index * 120;
-        node.dataset.from = String(from);
-        total = Math.max(total, delay + ENTER);
-        once(node, [{ transform: `translateX(${from}px)`, opacity: 0, offset: 0 }, { transform: `translateX(${from}px)`, opacity: index === 0 ? 0 : 1, offset: 0.001 }, { transform: 'translateX(0)', opacity: 1 }], ENTER, delay, { transform: 'translateX(0)', opacity: '1' });
-      });
+      line.forEach(pill => pillNode(pill, row));
+      return row;
     });
-    return total;
+    return enterPills(rows);
   }
 
   function next() {
@@ -212,19 +231,13 @@
     if (!current || leaving) return;
     leaving = true;
     const leavingBox = box;
-    const nodes = [...leavingBox.querySelectorAll('.ls-pill')];
-    nodes.forEach((node, index) => {
-      const to = Number(node.dataset.from) || -40;
-      node.getAnimations().forEach(animation => animation.cancel());
-      once(node, [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${to}px)`, opacity: 0 }], LEAVE, (nodes.length - index) * 30, { transform: `translateX(${to}px)`, opacity: '0' });
-    });
     setTimeout(() => {
       leavingBox.remove();
       if (box === leavingBox) box = null;
       current = null;
       leaving = false;
       next();
-    }, LEAVE + nodes.length * 30);
+    }, leavePills(leavingBox));
   }
 
   function play(strip) {
@@ -262,5 +275,5 @@
     if (node && node !== layer) { clear(); layer = node; }
   }
 
-  window.PlacarLinhaStrips = { attach, play, clear, debug: () => ({ showing: current ? current.key : null, queue: queue.length, lines: current ? current.lines.length : 0 }) };
+  window.PlacarLinhaStrips = { attach, play, clear, enterPills, leavePills, debug: () => ({ showing: current ? current.key : null, queue: queue.length, lines: current ? current.lines.length : 0 }) };
 })();
