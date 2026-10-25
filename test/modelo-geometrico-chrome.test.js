@@ -91,6 +91,13 @@ test('Geométrico: entrada, medidas da arte, dois dígitos, troca de número e s
   await linha.run(rerender({ clock: { seconds: 21 * 60 + 9, running: false, mode: 'countup', displayMode: 'period' } }));
   assert.equal(await linha.run("document.querySelector('.geo-clock-text').textContent"), '1T 21:09');
   assert.equal(await linha.run("document.querySelectorAll('.geo-crest-wrap:not([hidden])').length"), 0, 'escudos foram para trás do quadro');
+  // Sigla larga (RMA, WWW) diminui para caber no bloco, centrada.
+  await linha.run("(() => { window.__game.teams.away = { ...window.__game.teams.away, abbr: 'WMW' }; return true; })()");
+  await linha.run(rerender({}));
+  const wide3 = await linha.run("(() => { const b = document.querySelector('.geo-block.away').getBoundingClientRect(); const t = document.querySelector('.geo-block.away .geo-abbr').getBoundingClientRect(); return [t.left - b.left, b.right - t.right]; })()");
+  assert.ok(wide3[0] >= 3 && wide3[1] >= 3 && Math.abs(wide3[0] - wide3[1]) <= 2, `sigla cabe centrada (${wide3})`);
+  await linha.run("(() => { window.__game.teams.away = { ...window.__game.teams.away, abbr: 'PAL' }; return true; })()");
+  await linha.run(rerender({}));
 
   // Dois dígitos cabem na metade do quadro; troca de número.
   await linha.run(rerender({ scoreHome: 10 }));

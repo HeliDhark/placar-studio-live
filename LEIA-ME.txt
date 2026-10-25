@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.64
+PLACAR STUDIO LIVE 1.0.65
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,9 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Ajustes do Modelo Geométrico (1.0.65): sigla larga (RMA, por exemplo) diminui para
+caber no bloco; no gol, o texto fica centrado entre o escudo e o fim da barra.
 
 Gol no Modelo Geométrico (1.0.64): o quadro dos números gira e vira o escudo do
 time que marcou, o escudo vai para a ponta esquerda e a barra do time cobre o

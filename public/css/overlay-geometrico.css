@@ -6,7 +6,7 @@
 .geo-placar{position:absolute;left:54.13px;top:39.32px;width:336.74px;height:133px;transform-origin:0 0}
 .geo-block{position:absolute;top:13.21px;width:84.57px;height:74.4px;background:#000;overflow:hidden;z-index:2}
 .geo-block.home{left:0}.geo-block.away{left:252.17px}
-.geo-abbr{position:absolute;left:0;right:0;top:10.61px;text-align:center;font:400 50.17px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap}
+.geo-abbr{position:absolute;left:50%;top:10.61px;transform:translateX(-50%);text-align:center;font:400 50.17px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap}
 .geo-wline{position:absolute;left:0;right:0;top:64.9px;height:2.1px;background:#fff}
 .geo-strip{position:absolute;top:66.87px;height:7.53px;width:50%}
 .geo-block.home .geo-strip{left:0}.geo-block.away .geo-strip{right:0}
@@ -60,7 +60,7 @@
 .geo-goal{position:absolute;inset:0;z-index:5;visibility:hidden}
 .geo-goal-bar{position:absolute;top:13.21px;height:74.4px;background:#000;overflow:hidden;opacity:0}
 .geo-goal-strip{left:0;width:100%}
-.geo-goal-words{position:absolute;left:118.8px;right:10px;top:0;height:64.9px;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;font:400 56px/1 Anton,Impact,sans-serif;padding-top:3px}
+.geo-goal-words{position:absolute;left:114.8px;right:14px;top:0;height:64.9px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;overflow:hidden;font:400 56px/1 Anton,Impact,sans-serif;padding-top:3px}
 .geo-goal-word{color:#fff}
 .geo-goal-word.is-outline{color:transparent;-webkit-text-stroke:1.4px #fff}
 .geo-goal-crest{position:absolute;top:0;width:100.8px;height:100.8px;z-index:2}

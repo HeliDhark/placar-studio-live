@@ -226,6 +226,14 @@
     node.style.fontSize = `${size}px`;
     node.style.top = `${10.61 + ABBR / 2 - size / 2}px`;
   }
+  // Sigla: Anton 50,17 px, diminui para caber no bloco (siglas largas como RMA) e continua centrada na altura.
+  function fitAbbr(node, text) {
+    node.textContent = text;
+    node.style.fontSize = `${ABBR}px`;
+    const size = Math.min(ABBR, ABBR * (BLOCK - 10) / (node.offsetWidth || 1));
+    node.style.fontSize = `${size}px`;
+    node.style.top = `${10.61 + (ABBR - size) / 2}px`;
+  }
   // Texto que diminui só o necessário para caber na largura (medido com o dígito mais largo: não pulsa com o tempo).
   let widest = '';
   function fitText(node, text, width, max) {
@@ -242,7 +250,7 @@
 
   function paint(snap) {
     ['home', 'away'].forEach(side => {
-      el[`${side}Abbr`].textContent = snap[side].abbr;
+      fitAbbr(el[`${side}Abbr`], snap[side].abbr);
       fitName(el[`${side}Name`], snap[side].name);
       el[`${side}Strip`].style.background = snap[side].strip;
       fillOpenCrest(side, usable(snap[side]));

@@ -12,8 +12,9 @@
   const SQUARE = 167.6;
   const CREST = 100.8;
   const CREST_MID = SQUARE_LEFT + SQUARE / 2 - CREST / 2;
-  const TEXT_LEFT = CREST + 18; // espaço entre o escudo e o texto (pedido do usuário)
-  const TEXT_WIDTH = WIDTH - TEXT_LEFT - 10;
+  // Texto centrado entre o escudo e o fim da barra, com a mesma folga dos dois lados (pedido do usuário).
+  const TEXT_LEFT = CREST + 14;
+  const TEXT_WIDTH = WIDTH - TEXT_LEFT - 14;
   const FONT = 56;
   const GOL_STEP = 120;
   const NAME_STEP = 200;
@@ -52,8 +53,10 @@
         if (!item.outline) word.style.color = item.color || '#fff';
         if (item.dy) word.style.transform = `translateY(${item.dy}px)`;
       });
-      const need = words.scrollWidth;
-      words.style.fontSize = `${need > TEXT_WIDTH ? FONT * TEXT_WIDTH / need : FONT}px`;
+      words.style.fontSize = `${FONT}px`;
+      const need = [...words.children].reduce((sum, node) => sum + node.offsetWidth, 0) + 8 * Math.max(0, words.children.length - 1);
+      const room = TEXT_WIDTH - 6; // sobra para a tremida
+      words.style.fontSize = `${need > room ? FONT * room / need : FONT}px`;
     }
 
     // Quadros frenéticos: fundo preto/cor do time, palavras brancas, na cor e vazadas, tremida.

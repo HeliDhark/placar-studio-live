@@ -95,10 +95,13 @@ test('Geométrico: animação do gol', { skip: !browserPath && 'sem Chrome/Edge'
   assert.ok(Math.abs(crest[0] - 54.13) <= 2, `escudo na ponta esquerda (${crest})`);
   const words = await geo.run("[...document.querySelectorAll('.geo-goal-word')].map(n => [n.textContent, n.getBoundingClientRect().left])");
   assert.ok(words.length >= 1 && words.every(([text]) => /GO+L/.test(text)), `GOL (${JSON.stringify(words)})`);
-  assert.ok(Math.min(...words.map(([, left]) => left)) >= crest[0] + crest[2] + 14, 'espaço entre escudo e texto');
+  assert.ok(Math.min(...words.map(([, left]) => left)) >= crest[0] + crest[2] + 10, `espaço entre escudo e texto (14 px, menos a tremida de até 3)`);
   await wait(2700);
   assert.match(await geo.run("[...document.querySelectorAll('.geo-goal-word')].map(n => n.textContent).join(' ')"), /FLAMENGO/, 'nome do time');
   const name = await geo.run("(() => { const bar = document.querySelector('.geo-goal-bar').getBoundingClientRect(); return [...document.querySelectorAll('.geo-goal-word')].every(n => n.getBoundingClientRect().right <= bar.right + 1); })()");
+  // Texto centrado no espaço entre o escudo e o fim da barra (folga igual dos dois lados).
+  const sides = await geo.run("(() => { const bar = document.querySelector('.geo-goal-bar').getBoundingClientRect(); const crest = document.querySelector('.geo-goal-crest').getBoundingClientRect(); const ws = [...document.querySelectorAll('.geo-goal-word')].map(n => n.getBoundingClientRect()); return [Math.min(...ws.map(r => r.left)) - crest.right, bar.right - Math.max(...ws.map(r => r.right))]; })()");
+  assert.ok(Math.abs(sides[0] - sides[1]) <= 6 && sides[1] >= 10, `nome centrado (${sides})`);
   assert.ok(name, 'nome cabe na barra');
   await wait(2200);
   assert.deepEqual([await phase(geo), (await geo.run('window.PlacarGeometrico.debug()')).home], ['idle', 3]);
