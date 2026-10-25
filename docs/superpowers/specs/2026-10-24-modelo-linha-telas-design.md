@@ -114,8 +114,9 @@ Faixa embaixo da barra: [valor do mandante na cor dele][rótulo em preto][valor 
 - Tipos: escanteios, finalizações, finalizações no gol, faltas, impedimentos, cartões amarelos, defesas,
   personalizada (nome digitado) e soma dos placares — todos no mesmo formato.
 - **Posse de bola:** valores em % e, embaixo, uma barra fina dividida nas cores dos times, na largura da faixa.
-- **Confronto da copa:** a linha troca a cada 3 s (IDA → VOLTA → AGREGADO → PÊNALTIS) e uma pílula clara na
-  ponta mostra bolinhas da linha atual.
+- **Confronto da copa:** só no jogo de volta, duas linhas juntas e paradas: [ida][JOGO DE IDA][ida] e
+  [agregado][AGREGADO][agregado]. Sem linha de "volta" (é o placar da barra) e sem "pênaltis" (na disputa a barra dá
+  lugar ao painel de pênaltis). Jogo de ida ou jogo único: esta faixa não tem o que mostrar e não entra.
 - Com a faixa no ar, os números atualizam sozinhos (como no Modelo 3).
 
 ## Arquitetura
