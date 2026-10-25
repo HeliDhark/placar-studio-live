@@ -47,6 +47,26 @@ O inverso, sem os escudos: relógio sobe; barras voltam para dentro do quadro e 
 quadro fecha para o centro. Estado final de cada peça no estilo (regra do OBS: nada preso no último quadro da
 animação).
 
+## Placar aberto (pelo botão)
+
+Arte: `modelo-geometrico/ref-aberto.svg`; conceito: `conceito-aberto-comparacao-svg.png` e `conceito-abrir-passos.png`.
+O placar **entra compacto** e **só abre por um botão** ("Abrir placar" / "Fechar placar") — por cena, guardado no
+módulo do placar da cena (`open: true|false`); reabrir o OBS com ele aberto mostra aberto, parado.
+
+- **Aberto:** o mesmo desenho em **92,8%** do tamanho, com o quadro em `left 618.5, top 37` (tela; o placar todo
+  desliza para o centro); cada bloco alarga para **438 px** (do tamanho compacto; ~405 na tela) a partir do quadro e
+  mostra o **nome completo** do time (Anton, centrado; nome longo diminui para caber); a faixa de baixo continua metade
+  cor / metade preta (metade da nova largura); os **escudos** ficam do lado de fora, centrados a **90,5 px** (compacto)
+  da ponta de cada bloco (escudo de ~116 px); embaixo do relógio, a **faixa do campeonato** (branca, texto preto em
+  League Spartan 700, 34 px, nome da competição do jogo em maiúsculas), **734 × 41,3 px** (compacto), centrada sob o
+  quadro, 20,3 px abaixo da caixa do relógio. Sem nome de competição: sem a faixa.
+- **Abrir (~1,2 s):** o placar desliza para o centro e diminui para 92,8% enquanto os blocos alargam (as siglas dão
+  lugar aos nomes); os escudos saem de trás do quadro e correm por trás dos blocos até as pontas; por fim a faixa do
+  campeonato desce de trás do relógio.
+- **Fechar (~1,2 s):** o inverso — a faixa sobe para trás do relógio, os escudos entram por trás do quadro, os blocos
+  encolhem em direção ao quadro (nomes → siglas) e o placar desliza de volta para o canto.
+- O x/y/escala das Cenas valem para os dois estados (o deslocamento do aberto é relativo à posição compacta).
+
 ## Comportamento
 
 - **Gol / correção / teste de gol:** o número troca (o antigo sai, o novo entra, ~400 ms). Sem faixas nem cores.
@@ -61,7 +81,9 @@ animação).
 - `public/js/overlay-geometrico.js` (regras puras em `window.PlacarGeometricoRules` + desenho em
   `window.PlacarGeometrico`), `public/css/overlay-geometrico.css`; arquivos < 500 linhas.
 - Servidor: `SCOREBOARD_TEMPLATES = ['tv', 'linha', 'geometrico']`.
-- Painel: opção "Modelo Geométrico" em Cenas (as opções do Modelo 3 escondidas, como no Linha).
+- Painel: opção "Modelo Geométrico" em Cenas (as opções do Modelo 3 escondidas, como no Linha) e o botão
+  "Abrir placar" / "Fechar placar" da cena (no cartão do modelo em Cenas e no Ao vivo).
+- Servidor: `open` (booleano) no módulo do placar da cena.
 - `overlay.js`: ramo `template === 'geometrico'` — Modelo 3 e Linha saem de cena; gol/correção/teste trocam o número.
 - Testes: regras no Node (retrato, períodos, acréscimo, dois dígitos, cores); navegador headless (sequência da entrada,
   posições finais contra o SVG com tolerância de 2 px, saída, troca de cena); nunca na porta 4567.

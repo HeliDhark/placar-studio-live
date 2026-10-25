@@ -7,9 +7,9 @@
 body{margin:0;background:#545454;color:#fff;font-family:'League Spartan';font-weight:700}
 /* Placar (coordenadas do SVG "Posição" × 4/3; origem no canto de cima do quadro preto do lado esquerdo) */
 .pg{position:absolute;width:400px;height:202px}
-.pg .block{position:absolute;top:27px;width:120px;height:105.5px;background:#000;overflow:hidden}
+.pg .block{position:absolute;top:27px;width:120px;height:105.5px;background:#000;overflow:hidden;z-index:2}
 .pg .block.l{left:0}.pg .block.r{left:279.6px}
-.pg .abbr{position:absolute;left:0;right:0;top:13px;text-align:center;font:400 68px/1 Anton;color:#fff}
+.pg .abbr{position:absolute;left:0;right:0;top:13px;text-align:center;font:400 68px/1 Anton;color:#fff;white-space:nowrap}
 .pg .wline{position:absolute;left:0;right:0;top:92.3px;height:2.8px;background:#fff}
 .pg .strip{position:absolute;top:95px;height:10.6px;width:60px}
 .pg .block.l .strip{left:0}.pg .block.r .strip{right:0}
@@ -23,6 +23,7 @@ body{margin:0;background:#545454;color:#fff;font-family:'League Spartan';font-we
 .pg .crest{position:absolute;top:22px;width:116px;height:116px;z-index:2}
 .pg .crest img{width:100%;height:100%;object-fit:contain}
 .ring{position:absolute;border-radius:50%;z-index:2}
+.pg .comp{position:absolute;left:199.7px;top:221.3px;width:734px;height:41.3px;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font:700 34px/1 'League Spartan';padding-top:5px;transform:translateX(-50%);white-space:nowrap}
 /* folha */
 .cell{position:absolute;width:470px;height:300px;background:#545454;outline:2px solid #3e3e3e}
 .cell .cap{position:absolute;left:14px;bottom:10px;font-size:20px;color:rgba(255,255,255,.75)}
@@ -30,7 +31,7 @@ body{margin:0;background:#545454;color:#fff;font-family:'League Spartan';font-we
 </style></head><body>
 <div id="root"></div>
 <script>
-const T = { l: { abbr: 'CRU', color: '#1b4fc2', crest: 'img4-w1206.png', mask: 'img2-w1206.png', ring: ['#1b4fc2', '#ffffff'] }, r: { abbr: 'BOC', color: '#f5c400', crest: 'img3-w400.png', mask: 'img1-w400.png', ring: ['#f5c400', '#0a2f8f'] } };
+const T = { l: { name: 'CRUZEIRO', abbr: 'CRU', color: '#1b4fc2', crest: 'img4-w1206.png', mask: 'img2-w1206.png', ring: ['#1b4fc2', '#ffffff'] }, r: { name: 'BOCA JUNIORS', abbr: 'BOC', color: '#f5c400', crest: 'img3-w400.png', mask: 'img1-w400.png', ring: ['#f5c400', '#0a2f8f'] } };
 // state: crests (0 longe/anéis, 1 parados, 2 meio caminho, 3 dentro), square (0..1 abertura), line (0..1), out (0..1 barras e números), clock (0..1), clockText
 function placar(x, y, s, st) {
   const crest = side => {
@@ -44,20 +45,39 @@ function placar(x, y, s, st) {
     // Anéis: contornos do escudo nas cores do time, vindo de grande para o tamanho final.
     return [2.3, 1.85, 1.45].map((k, i) => `<div class="crest" style="left:${cx}px;transform:scale(${k});opacity:.95;-webkit-mask:url(${t.mask}) center/contain no-repeat;mask:url(${t.mask}) center/contain no-repeat;mask-mode:luminance;background:${t.ring[i % 2]}"></div><div class="crest" style="left:${cx}px;transform:scale(${k * 0.93});-webkit-mask:url(${t.mask}) center/contain no-repeat;mask:url(${t.mask}) center/contain no-repeat;mask-mode:luminance;background:#545454"></div>`).join('') + `<div class="crest" style="left:${cx}px;transform:scale(1.15);-webkit-mask:url(${t.mask}) center/contain no-repeat;mask:url(${t.mask}) center/contain no-repeat;mask-mode:luminance;background:#fff"></div>`;
   };
+  const open = st.open || 0;
+  const bw = 119.8 + (438 - 119.8) * open;
   const block = side => {
     if (!st.out) return '';
     const shift = (1 - st.out) * 120 * (side === 'l' ? 1 : -1);
-    return `<div class="block ${side}" style="transform:translateX(${shift}px)"><div class="abbr">${T[side].abbr}</div><div class="wline"></div><div class="strip" style="background:${T[side].color}"></div></div>`;
+    const left = side === 'l' ? 119.8 - bw : 279.6;
+    return `<div class="block ${side}" style="left:${left}px;width:${bw}px;transform:translateX(${shift}px)"><div class="abbr">${open > 0.5 ? T[side].name : T[side].abbr}</div><div class="wline"></div><div class="strip" style="background:${T[side].color};width:${bw / 2}px"></div></div>`;
   };
+  const openCrest = side => {
+    if (!open) return '';
+    const t = T[side];
+    const outer = side === 'l' ? 119.8 - bw - 90.5 : 279.6 + bw + 90.5;
+    const cx = 199.7 + (outer - 199.7) * Math.min(1, open * 1.25) - 58;
+    return `<div class="crest" style="left:${cx}px;z-index:1;-webkit-mask:url(${t.mask}) center/contain no-repeat;mask:url(${t.mask}) center/contain no-repeat;mask-mode:luminance"><img src="${t.crest}"></div>`;
+  };
+  const comp = open >= 0.75 ? `<div class="comp" style="clip-path:inset(0 0 ${(1 - (open - 0.75) * 4) * 100}% 0)">CAMPEONATO BRASILEIRO</div>` : '';
+  const tx = 454 * open; const ty = -5.65 * open; const sc = 1 - 0.072 * open;
   const sq = st.square;
   const digits = st.out ? `<div class="dig l"><span style="transform:translateX(${(1 - st.out) * 80}px)">2</span></div><div class="dig r"><span style="transform:translateX(${-(1 - st.out) * 80}px)">1</span></div>` : '';
   const square = sq ? `<div class="square" style="clip-path:inset(0 ${(1 - sq) * 50}% 0 ${(1 - sq) * 50}%)">${st.line ? `<div class="vline" style="transform:scaleY(${st.line})"></div>` : ''}${digits}</div>` : '';
   const clock = st.clock ? `<div class="clock" style="clip-path:inset(0 0 ${(1 - st.clock) * 100}% 0);transform:translate(-50%, ${-(1 - st.clock) * 41}px)">${st.clockText || '1T 21:09'}</div>` : '';
-  return `<div class="pg" style="left:${x}px;top:${y}px;transform:scale(${s});transform-origin:0 0">${block('l')}${block('r')}${crest('l')}${crest('r')}${square}${clock}</div>`;
+  return `<div class="pg" style="left:${x}px;top:${y}px;transform:translate(${tx * s}px, ${ty * s}px) scale(${s * sc});transform-origin:0 0">${openCrest('l')}${openCrest('r')}${block('l')}${block('r')}${crest('l')}${crest('r')}${square}${clock}${comp}</div>`;
 }
 const part = location.hash;
 let html = '';
-if (part === '#final') {
+if (part === '#aberto') {
+  html = placar(53.25, 42.65, 1, { crests: 3, square: 1, line: 1, out: 1, clock: 1, open: 1, clockText: '1T 21:09' });
+  document.body.style.width = '1920px'; document.body.style.height = '1080px';
+} else if (part === '#abrir') {
+  const steps = [[0, 'Compacto (no canto)'], [0.35, 'Blocos alargam e o placar vai para o centro'], [0.7, 'Escudos saem de trás do quadro para as pontas'], [1, 'Aberto: nomes completos e a faixa do campeonato']];
+  html = steps.map(([open, cap], i) => `<div class="cell" style="left:10px;top:${10 + i * 300}px;width:1900px;height:290px">${placar(-10, 10, 1, { crests: 3, square: 1, line: 1, out: 1, clock: 1, open, clockText: '1T 21:09' })}<div class="cap">${cap}</div><div class="num">${i + 1}</div></div>`).join('');
+  document.body.style.width = '1920px'; document.body.style.height = '1210px';
+} else if (part === '#final') {
   // Placar pronto na posição do SVG (canto: 53,43 em 1920×1080).
   html = placar(53.25, 42.65, 1, { crests: 3, square: 1, line: 1, out: 1, clock: 1, clockText: '1T 21:09' });
   document.body.style.width = '1920px'; document.body.style.height = '1080px';
