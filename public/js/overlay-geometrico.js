@@ -99,8 +99,8 @@
     });
     el.square = make('geo-square', placar);
     el.vline = make('geo-vline', el.square);
-    el.homeDig = make('geo-dig home', el.square);
-    el.awayDig = make('geo-dig away', el.square);
+    el.homeDig = make('geo-dig-track', make('geo-dig home', el.square));
+    el.awayDig = make('geo-dig-track', make('geo-dig away', el.square));
     el.clock = make('geo-clock', placar);
     el.clockText = make('geo-clock-text', el.clock, 'span');
     el.clockAdded = make('geo-clock-added', el.clock, 'small');
@@ -198,7 +198,9 @@
     el.comp.hidden = !snap.competition;
     el.clockText.textContent = snap.clock.text;
     el.clockAdded.textContent = snap.clock.added;
-    el.clock.style.minWidth = `${Math.max(159.8, clockSlotWidth(snap.clock) + 24)}px`;
+    // Cabe no quadro: caixa do tamanho do quadro (como na arte); texto maior alarga com folga dos dois lados.
+    const slot = clockSlotWidth(snap.clock);
+    el.clock.style.minWidth = `${slot + 6 <= 159.8 ? 159.8 : slot + 24}px`;
   }
 
   // Caixa do relógio: mede com o dígito mais largo, para não mudar de largura enquanto o tempo corre.
@@ -207,7 +209,7 @@
     const probe = el.clockText;
     const measure = text => { probe.textContent = text; return probe.getBoundingClientRect().width; };
     if (!widest || document.fonts.status !== 'loaded') widest = '0123456789'.split('').reduce((best, digit) => (measure(digit) > measure(best) ? digit : best), '0');
-    const text = measure(clock.text.replace(/\d/g, widest));
+    const text = measure(clock.text.replace(/ .*$/, time => time.replace(/\d/g, widest)));
     probe.textContent = clock.text;
     const scale = (el.scene.getBoundingClientRect().width / (el.scene.offsetWidth || 1)) || 1;
     return text / scale + (clock.added ? el.clockAdded.getBoundingClientRect().width / scale + 10 : 0);
@@ -260,13 +262,13 @@
     ['home', 'away'].forEach(side => {
       const sign = side === 'home' ? 1 : -1;
       settle(el[`${side}Block`], { transform: `translateX(${120 * sign}px)`, opacity: '0' });
-      once(el[`${side}Block`], [{ transform: `translateX(${120 * sign}px)`, opacity: 1, offset: 0 }, { transform: 'translateX(0)', opacity: 1 }], 600, 1900, { transform: 'translateX(0)', opacity: '1' });
+      once(el[`${side}Block`], [{ transform: `translateX(${120 * sign}px)`, opacity: 0 }, { transform: `translateX(${120 * sign}px)`, opacity: 1, offset: 0.01 }, { transform: 'translateX(0)', opacity: 1 }], 600, 1900, { transform: 'translateX(0)', opacity: '1' });
       const dig = side === 'home' ? el.homeDig : el.awayDig;
       settle(dig, { transform: `translateX(${80 * sign}px)` });
       once(dig, [{ transform: `translateX(${80 * sign}px)` }, { transform: 'translateX(0)' }], 600, 1900, { transform: 'translateX(0)' });
     });
-    settle(el.clock, { transform: 'translate(-50%, -41px)' });
-    once(el.clock, [{ transform: 'translate(-50%, -41px)' }, { transform: 'translate(-50%, 0)' }], 400, 2500, { transform: 'translate(-50%, 0)' });
+    settle(el.clock, { transform: 'translate(-50%, -41px)', opacity: '0' });
+    once(el.clock, [{ transform: 'translate(-50%, -41px)', opacity: 0 }, { transform: 'translate(-50%, -41px)', opacity: 1, offset: 0.01 }, { transform: 'translate(-50%, 0)', opacity: 1 }], 400, 2500, { transform: 'translate(-50%, 0)', opacity: '1' });
     later(2950, () => { phase = 'idle'; if (wantOpen) applyOpen(true, true); });
   }
 
@@ -292,7 +294,9 @@
       step(el[`${side}Name`], { opacity: open ? '1' : '0' }, 250, at.swap);
       const crest = el[`${side}OpenCrest`];
       if (open) crest.style.visibility = 'visible';
-      step(crest, { transform: look.crest[side] }, 700, at.crest);
+      const crestEnd = { transform: look.crest[side], opacity: open ? '1' : '0' };
+      if (animate) once(crest, [{ ...styleNow(crest, crestEnd), opacity: open ? 0 : 1 }, { opacity: open ? 0 : 1, offset: open ? 0.45 : 0.1 }, { opacity: open ? 1 : 0, offset: open ? 0.75 : 0.4 }, crestEnd], 700, at.crest, crestEnd);
+      else settle(crest, crestEnd);
     });
     step(el.comp, { clipPath: look.comp }, 300, at.comp);
     const hideCrests = () => ['home', 'away'].forEach(side => { el[`${side}OpenCrest`].style.visibility = 'hidden'; });
@@ -319,7 +323,7 @@
       later(420, () => { el.scene.style.visibility = 'hidden'; applyOpen(false, false); settle(el.scene, { opacity: '1' }); phase = 'idle'; });
       return;
     }
-    once(el.clock, [{ transform: 'translate(-50%, 0)' }, { transform: 'translate(-50%, -41px)' }], 250, 0, { transform: 'translate(-50%, -41px)' });
+    once(el.clock, [{ transform: 'translate(-50%, 0)', opacity: 1 }, { transform: 'translate(-50%, -41px)', opacity: 1, offset: 0.99 }, { transform: 'translate(-50%, -41px)', opacity: 0 }], 250, 0, { transform: 'translate(-50%, -41px)', opacity: '0' });
     ['home', 'away'].forEach(side => {
       const sign = side === 'home' ? 1 : -1;
       once(el[`${side}Block`], [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${120 * sign}px)`, opacity: 1, offset: 0.99 }, { transform: `translateX(${120 * sign}px)`, opacity: 0 }], 350, 200, { transform: `translateX(${120 * sign}px)`, opacity: '0' });
@@ -342,7 +346,7 @@
     });
     settle(el.square, { clipPath: 'inset(0 0% 0 0%)' });
     settle(el.vline, { transform: 'scaleY(1)' });
-    settle(el.clock, { transform: 'translate(-50%, 0)' });
+    settle(el.clock, { transform: 'translate(-50%, 0)', opacity: '1' });
     settle(el.scene, { opacity: '1' });
     el.scene.style.visibility = 'visible';
     applyOpen(wantOpen, false);

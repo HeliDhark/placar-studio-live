@@ -75,6 +75,9 @@ test('Geométrico: entrada, medidas da arte, dois dígitos, troca de número e s
   await wait(300);
   assert.ok(await linha.run("document.querySelectorAll('.geo-ring').length") >= 6, 'contornos dos dois escudos');
   assert.equal(await linha.run('window.PlacarGeometrico.debug().phase'), 'in');
+  // Com o quadro ainda fechado, blocos e relógio esperam escondidos; o número anda dentro da metade dele.
+  assert.deepEqual(await linha.run("['.geo-block.home', '.geo-block.away', '.geo-clock'].map(s => getComputedStyle(document.querySelector(s)).opacity)"), ['0', '0', '0']);
+  assert.equal(await linha.run("document.querySelector('.geo-dig.home > .geo-dig-track > span') !== null"), true);
   await wait(3300);
   const state = await linha.run('window.PlacarGeometrico.debug()');
   assert.deepEqual([state.shown, state.phase, state.home, state.away], [true, 'idle', 2, 1]);

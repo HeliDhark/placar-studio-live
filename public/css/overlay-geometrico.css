@@ -14,7 +14,7 @@
 .geo-dig{position:absolute;top:0;width:79.9px;height:159.8px;overflow:hidden}
 .geo-dig.home{left:0}.geo-dig.away{left:79.9px}
 .geo-dig span{position:absolute;left:0;right:0;top:22px;text-align:center;font:400 124px/1 Anton,Impact,sans-serif;color:#fff}
-.geo-clock{position:absolute;left:199.7px;top:159.8px;min-width:159.8px;height:41.2px;padding:6px 12px 0;box-sizing:border-box;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;font:700 40px/1 'League Spartan',Arial,sans-serif;transform:translate(-50%,0);z-index:1}
+.geo-clock{position:absolute;left:199.7px;top:159.8px;min-width:159.8px;height:41.2px;padding:6px 0 0;box-sizing:border-box;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;font:700 40px/1 'League Spartan',Arial,sans-serif;transform:translate(-50%,0);z-index:1}
 .geo-clock-added{font-size:30px}
 .geo-clock-added:empty{display:none}
 /* Escudos da entrada: contornos (filtro SVG sobre o escudo), silhueta branca e o escudo. */
@@ -33,3 +33,4 @@
 .geo-open-crest.is-round{background:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 40px/1 Anton,Impact,sans-serif;color:#fff}
 .geo-comp{position:absolute;left:199.7px;top:221.3px;width:734px;height:41.3px;padding-top:5px;box-sizing:border-box;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font:700 34px/1 'League Spartan',Arial,sans-serif;white-space:nowrap;transform:translateX(-50%);clip-path:inset(0 0 100% 0);z-index:0}
 .geo-comp[hidden]{display:none}
+.geo-dig-track{position:absolute;inset:0}
