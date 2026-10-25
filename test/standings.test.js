@@ -131,6 +131,35 @@ test('retrato da tabela para a tela: competição do jogo, grupo, recortes e pá
   assert.equal(S.tableSnapshot(catalog, { kind: 'mini', mode: 'page', competitionId: 'nada' }, game), null);
 });
 
+test('"Ao redor do jogo": janela de 5 com os dois times, ou dois blocos de 3 com tracinho; retrato detalhado', () => {
+  const ids = Array.from({ length: 24 }, (_, index) => `t${String(index + 1).padStart(2, '0')}`);
+  const catalog = { ...catalogOf(ids), competitions: [
+    { id: 'liga', name: 'Brasileirão', ...competition(ids.map((id, index) => row(id, 24 - index, 1, 2, 5, 3)), { zones: [{ name: 'G4', from: 1, to: 4, color: '#17bc4b' }] }) }
+  ] };
+  catalog.teams[0] = { ...catalog.teams[0], primary: '#c3281e', secondary: '#000000', textColor: '#ffffff', crest: '/t01.png' };
+  const rows = S.standingsTable(catalog.competitions[0], catalog);
+  const around = (...teamIds) => plain(S.aroundSlice(rows, teamIds)).map(item => item.position);
+  assert.deepEqual(around('t14', 't01'), [1, 2, 3, 13, 14, 15]);
+  assert.deepEqual(plain(S.aroundSlice(rows, ['t14', 't01'])).map(item => Boolean(item.gap)), [false, false, false, true, false, false]);
+  assert.deepEqual(around('t10', 't12'), [9, 10, 11, 12, 13]);
+  assert.deepEqual(around('t01', 't03'), [1, 2, 3, 4, 5]);
+  assert.deepEqual(around('t23', 't24'), [20, 21, 22, 23, 24]);
+  assert.deepEqual(around('nada', 't07'), [5, 6, 7, 8, 9]);
+  assert.deepEqual(around(), [1, 2, 3, 4, 5]);
+  assert.equal(rows[0].gap, undefined, 'não mexe na tabela de entrada');
+  const game = { match: { catalogCompetitionId: 'liga' }, teams: { home: { catalogTeamId: 't14' }, away: { catalogTeamId: 't01' } } };
+  assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'around' }, game)).pages[0].map(item => item.position), [1, 2, 3, 13, 14, 15]);
+  const detail = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'around' }, game, {}, { detail: true }));
+  const first = detail.pages[0][0];
+  assert.deepEqual([first.teamId, first.d, first.l, first.crest, first.primary, first.secondary, first.textColor, first.gap], ['t01', 1, 2, '/t01.png', '#c3281e', '#000000', '#ffffff', false]);
+  assert.equal(detail.pages[0][3].gap, true);
+  assert.deepEqual(detail.zones, [{ name: 'G4', color: '#17bc4b' }]);
+  assert.equal(detail.group, '');
+  assert.equal(detail.pages[0][1].primary, '#e33b2f', 'time sem cor: a padrão');
+  const plainRow = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'around' }, game)).pages[0][0];
+  assert.deepEqual(Object.keys(plainRow), ['position', 'abbr', 'name', 'p', 'j', 'w', 'sg', 'gf', 'color', 'guaranteed', 'delta'], 'sem detalhe, como sempre');
+});
+
 // Classificação ao vivo.
 function liveFixture() {
   const catalog = { ...catalogOf(['a', 'b', 'c', 'd']), competitions: [

@@ -105,6 +105,23 @@
     return list.slice((page - 1) * size, page * size);
   }
 
+  // "Ao redor do jogo": as posições perto dos dois times em campo. Perto um do outro (até 4 posições), uma janela de 5
+  // com os dois; longe, dois blocos de 3 (cada time no meio) e um tracinho (gap) antes do segundo. Sem os times, o topo.
+  function aroundSlice(rows, teamIds = []) {
+    const list = rows || [];
+    const found = (teamIds || []).map(id => list.findIndex(item => item.teamId === id)).filter(index => index >= 0).sort((a, b) => a - b);
+    const block = (center, size) => {
+      const start = Math.max(0, Math.min(list.length - size, center - Math.floor(size / 2)));
+      return list.slice(start, start + size).map(item => ({ ...item }));
+    };
+    if (!found.length) return list.slice(0, 5).map(item => ({ ...item }));
+    const [a, b = a] = [found[0], found[found.length - 1]];
+    if (b - a <= 4) return block(Math.floor((a + b) / 2), 5);
+    const second = block(b, 3);
+    second[0].gap = true;
+    return [...block(a, 3), ...second];
+  }
+
   // Fechar rodada: os jogos encerrados entram na tabela oficial e saem da rodada.
   function closeRound(competition, groupId = 'main') {
     const next = copy(competition);
@@ -175,7 +192,8 @@
 
   // Retrato para a tela: competição (a do jogo se não escolhida), grupo, recorte e páginas (10 na mini, 20 na completa).
   // Ao vivo (request.live): tabela oficial + rodada (liveRounds[competição] + jogo da transmissão), com a diferença.
-  function tableSnapshot(catalog, request = {}, game = null, liveRounds = {}) {
+  // options.detail: cada linha leva também time, E/D, escudo e cores (Modelo Linha); o retrato leva zonas e grupo.
+  function tableSnapshot(catalog, request = {}, game = null, liveRounds = {}, options = {}) {
     const competitions = (catalog && catalog.competitions) || [];
     const id = request.competitionId || (game && game.match && game.match.catalogCompetitionId) || '';
     const competition = competitions.find(item => item.id === id);
@@ -191,17 +209,30 @@
     let pages;
     if (request.mode === 'all') pages = Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));
     else if (request.mode === 'top') pages = [tableSlice(rows, { mode: 'top', top: Math.min(size, number(request.top) || 4) })];
+    else if (request.mode === 'around') pages = [aroundSlice(rows, [teams('home'), teams('away')].filter(Boolean))];
     else if (request.mode === 'match') pages = [tableSlice(rows, { mode: 'teams', teamIds: [teams('home'), teams('away')].filter(Boolean) })];
     else if (request.mode === 'teams') pages = [tableSlice(rows, { mode: 'teams', teamIds: request.teamIds || [] }).slice(0, size)];
     else pages = [tableSlice(rows, { mode: 'page', page: request.page || 1, size })];
     pages = pages.filter(list => list.length);
     if (!pages.length) return null;
     const upper = value => String(value || '').toLocaleUpperCase('pt-BR');
-    return {
+    const teamOf = id => ((catalog && catalog.teams) || []).find(team => team.id === id) || {};
+    const hex = (value, fallback) => (/^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback);
+    const extra = item => {
+      if (!options.detail) return {};
+      const team = teamOf(item.teamId);
+      return { teamId: item.teamId, d: item.d, l: item.l, crest: item.crest || team.crest || '', primary: hex(team.primary, '#e33b2f'), secondary: hex(team.secondary, '#111111'), textColor: hex(team.textColor, '#ffffff'), gap: Boolean(item.gap) };
+    };
+    const snapshot = {
       kind: request.kind === 'full' ? 'full' : 'mini',
       title: upper(competition.name) + (group ? ` · ${upper(group.name)}` : '') + (request.live ? ' · AO VIVO' : ''),
-      pages: pages.map(list => list.map(item => ({ position: item.position, abbr: item.abbr, name: item.name, p: item.p, j: item.j, w: item.w, sg: item.sg, gf: item.gf, color: item.zone ? item.zone.color : '', guaranteed: item.guaranteed, delta: item.delta })))
+      pages: pages.map(list => list.map(item => ({ position: item.position, abbr: item.abbr, name: item.name, p: item.p, j: item.j, w: item.w, sg: item.sg, gf: item.gf, color: item.zone ? item.zone.color : '', guaranteed: item.guaranteed, delta: item.delta, ...extra(item) })))
     };
+    if (options.detail) {
+      snapshot.zones = (((competition.format || {}).zones) || []).map(zone => ({ name: zone.name, color: zone.color }));
+      snapshot.group = group ? upper(group.name) : '';
+    }
+    return snapshot;
   }
 
   function liveStandingsTable(competition, catalog, game, groupId = 'main') {
@@ -210,5 +241,5 @@
     return standingsTable(competition, catalog, groupId, round);
   }
 
-  window.PlacarStandings = { TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
+  window.PlacarStandings = { TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
 })();
