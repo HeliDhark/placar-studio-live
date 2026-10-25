@@ -99,7 +99,8 @@
       if (row.gap) make('lt-sep', body);
       return rowNode(row, body);
     });
-    const entry = strips().enterPills(lines, shape().tuck, index === 0 ? 300 : 0, 40);
+    // Reaberta com a tabela fixa no ar: volta parada, sem animação.
+    const entry = options.instant ? 0 : strips().enterPills(lines, shape().tuck, index === 0 ? 300 + (Number(options.wait) || 0) : 0, 40);
     clearTimeout(timer);
     const last = index === snap.pages.length - 1;
     if (last && options.fixed) return;
@@ -114,7 +115,8 @@
     options = opts;
     done = onDone || null;
     box = make(`lt-box lt-${snap.kind}`, layer);
-    strips().enterPills([header()], shape().tuck, 0, 0);
+    const head = header();
+    if (!opts.instant) strips().enterPills([head], shape().tuck, Number(opts.wait) || 0, 0);
     make('lt-body', box);
     if (snap.kind === 'full' && snap.zones.length) {
       const legend = make('lt-legend', box);
@@ -137,8 +139,53 @@
     if (finish) finish();
   }
 
+  // ---- Pedido do painel (visual.tableShow), como o link da tabela do Modelo 3 ----
+  let seeded = false;
+  let lastId = 0;
+  let gameId = null;
+  let held = [];
+
+  function begin(request, game, state, instant) {
+    const S = window.PlacarStandings;
+    const next = linhaTableSnapshot(S ? S.tableSnapshot(state.catalog, request, game, state.liveRounds || {}, { detail: true }) : null, game);
+    if (!next) return;
+    gameId = game.id;
+    // A completa espera a barra sair do mesmo lugar (~900 ms).
+    const barUp = Boolean(window.PlacarLinha && window.PlacarLinha.debug().shown);
+    start(next, { seconds: request.seconds, fixed: Boolean(request.fixed), instant, wait: next.kind === 'full' && barUp && !instant ? 900 : 0 }, null);
+  }
+
+  // A cada atualização: pedido, jogo da cena e se a cena está no Modelo Linha. Primeira leitura só anota (a fixa
+  // ainda no ar volta parada).
+  function update(request = {}, game = null, state = {}, active = false) {
+    if (box && (!active || !game || game.id !== gameId)) stop(false);
+    if (!active) return;
+    if (!seeded) {
+      seeded = true;
+      lastId = request.id || 0;
+      if (request.action === 'show' && request.fixed && request.id && game) begin(request, game, state, true);
+      return;
+    }
+    if (!request.id || request.id === lastId) return;
+    lastId = request.id;
+    if (request.action !== 'show') { stop(true); return; }
+    if (game) begin(request, game, state, false);
+  }
+
+  // Gol com a completa no ar: guardado; toca quando a barra voltar.
+  function hold(side) {
+    if (!(box && snap && snap.kind === 'full')) return false;
+    held.push(side);
+    return true;
+  }
+  function takeHeld() {
+    const list = held;
+    held = [];
+    return list;
+  }
+
   window.PlacarLinhaTable = {
-    start, stop,
+    start, stop, update, hold, takeHeld,
     covering: () => Boolean(box),
     busy: () => Boolean(box && snap && snap.kind === 'full'),
     debug: () => ({ kind: snap ? snap.kind : null, page: snap ? page + 1 : 0, rows: snap ? snap.pages[page].length : 0 })

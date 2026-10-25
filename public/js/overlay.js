@@ -241,6 +241,7 @@
     if (scoreboardModule.template === 'linha' && linha) {
       if (model3) model3.deactivate();
       linha.mount($('#linhaRoot'));
+      if (window.PlacarLinhaTable) window.PlacarLinhaTable.update(visual.tableShow || {}, game, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, true);
       if (strips) {
         strips.attach(linha.layer('strips'));
         strips.setLive(linhaBarShown(game, shown));
@@ -248,7 +249,7 @@
       fresh.forEach(event => {
         const data = event.data || {};
         if (event.type === 'goalCancel') { linha.cancelGoals(); if (strips) strips.drop('scorer'); }
-        else if (event.type === 'goal' && shown) linha.goal(data.side);
+        else if (event.type === 'goal' && shown) { if (!(window.PlacarLinhaTable && window.PlacarLinhaTable.hold(data.side))) linha.goal(data.side); }
         else if (event.type === 'goalTest' && shown) linha.testGoal(data.side);
         if (strips && stripRules) stripRules.fromEvent(event, game, { events: list, catalog: state.catalog }).forEach(strips.play);
       });
@@ -261,6 +262,7 @@
     if (linha) {
       linha.hide();
       linhaWasShown = false;
+      if (window.PlacarLinhaTable) window.PlacarLinhaTable.update({}, game, {}, false);
       if (strips) strips.clear();
       if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(null, false);
     }
@@ -326,13 +328,15 @@
   let linhaWasShown = false;
   const LINHA_BAR_LEAVE = 900;
   const linhaShootout = game => (window.PlacarLinhaShootoutRules ? window.PlacarLinhaShootoutRules.shootoutSnapshot(game) : null);
-  const linhaBarShown = (game, shown) => shown && !linhaShootout(game) && !(window.PlacarLinhaShootout && (window.PlacarLinhaShootout.debug().shown || window.PlacarLinhaShootout.busy()));
+  const linhaBarShown = (game, shown) => shown && !linhaShootout(game) && !(window.PlacarLinhaShootout && (window.PlacarLinhaShootout.debug().shown || window.PlacarLinhaShootout.busy())) && !(window.PlacarLinhaTable && window.PlacarLinhaTable.busy());
   function renderLinha(game, module, shown) {
     const shootout = linhaShootout(game);
     const barShown = linhaBarShown(game, shown);
     const barWasUp = window.PlacarLinha.debug().shown;
     window.PlacarLinha.render(window.PlacarLinhaRules.linhaSnapshot(game), module, barShown);
     if (window.PlacarLinhaStrips) window.PlacarLinhaStrips.setLive(barShown);
+    // Gols guardados durante a tabela completa: tocam com a barra de volta.
+    if (barShown && window.PlacarLinhaTable) window.PlacarLinhaTable.takeHeld().forEach(side => window.PlacarLinha.goal(side));
     if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(shootout, shown, shootout && barWasUp ? LINHA_BAR_LEAVE : 0);
     if (barShown && !linhaWasShown && window.PlacarLinhaStrips && window.PlacarLinhaStripRules) {
       const cup = window.PlacarLinhaStripRules.cupStrip(game, state.catalog);

@@ -1070,7 +1070,7 @@ function migrateState(value) {
     competitionId: cleanId(table.competitionId),
     groupId: cleanId(table.groupId),
     kind: table.kind === 'full' ? 'full' : 'mini',
-    mode: ['page', 'top', 'match', 'teams', 'all'].includes(table.mode) ? table.mode : 'page',
+    mode: ['around', 'page', 'top', 'match', 'teams', 'all'].includes(table.mode) ? table.mode : 'page',
     page: Math.max(1, Math.min(10, Math.floor(Number(table.page) || 1))),
     top: Math.max(1, Math.min(20, Math.floor(Number(table.top) || 4))),
     teamIds: uniqueIds(table.teamIds, 20),
