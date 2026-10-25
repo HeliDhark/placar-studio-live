@@ -537,7 +537,7 @@ function normalizeCatalog(source) {
   }));
   catalog.teams = normalizeList('teams', 3000, (item, id) => ({
     id, type: item.type === 'national' ? 'national' : 'club', name: cleanText(item.name, 120),
-    abbr: cleanText(item.abbr, 8).toUpperCase(), placeId: countryIds.has(cleanId(item.placeId)) ? cleanId(item.placeId) : 'other',
+    abbr: cleanText(item.abbr, 8).toUpperCase(), city: cleanText(item.city, 60), placeId: countryIds.has(cleanId(item.placeId)) ? cleanId(item.placeId) : 'other',
     category: category(item.category) || 'principal', crest: cleanImage(item.crest),
     sourceProvider: item.sourceProvider === 'sofascore' ? 'sofascore' : '', sourceUrl: cleanText(item.sourceUrl, 2000),
     externalId: cleanText(item.externalId, 100), importedAt: Math.max(0, Math.floor(Number(item.importedAt) || 0)),
@@ -653,6 +653,9 @@ function normalizeMatchTimes(match) {
   match.stadium = cleanText(match.stadium, 60);
   match.city = cleanText(match.city, 60);
   match.round = cleanText(match.round, 60);
+  // Rodapé da apresentação (Modelo Linha): data e hora digitadas por jogo.
+  match.date = cleanText(match.date, 30);
+  match.time = cleanText(match.time, 30);
   normalizeOfficials(match);
   return match;
 }
@@ -717,12 +720,18 @@ function normalizeStats(source) {
   return stats;
 }
 
+// Cidade de cada time (apresentação do Modelo Linha), opcional.
+function normalizeTeamCities(teams) {
+  ['home', 'away'].forEach(side => { teams[side].city = cleanText(teams[side].city, 60); });
+  return teams;
+}
+
 function newGame(id, name, source = {}) {
   return {
     id,
     name,
     match: normalizeMatchTimes(deepMerge(defaultMatch(), clone(source.match || {}))),
-    teams: deepMerge(defaultTeams(), clone(source.teams || {})),
+    teams: normalizeTeamCities(deepMerge(defaultTeams(), clone(source.teams || {}))),
     penalties: deepMerge(defaultPenalties(), clone(source.penalties || {})),
     lineups: normalizeLineups(source.lineups),
     stats: normalizeStats(source.stats),

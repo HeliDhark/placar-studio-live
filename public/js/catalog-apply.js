@@ -200,7 +200,7 @@
     const coach = coachesForTeam(catalog, team)[0] || null;
     game.teams[side] = {
       ...game.teams[side], name: team.name, abbr: team.abbr, primary: team.primary, secondary: team.secondary,
-      textColor: team.textColor, crest: team.crest, catalogTeamId: team.id, source: 'catalog'
+      textColor: team.textColor, crest: team.crest, city: team.city || '', catalogTeamId: team.id, source: 'catalog'
     };
     game.lineups.lastUpdate = Date.now();
     game.lineups.lastStatus = `Elenco carregado do banco esportivo · ${team.name}`;

@@ -471,6 +471,7 @@
     $('#catalogTeamName').value = team.name || '';
     fillPlatformIds('catalogTeamId', team.externalIds);
     $('#catalogTeamAbbr').value = team.abbr || '';
+    $('#catalogTeamCity').value = team.city || '';
     $('#catalogTeamType').value = (team.type || editing.teamType) === 'national' ? 'national' : 'club';
     $('#catalogTeamCategory').value = team.category || 'principal';
     $('#catalogTeamFormation').value = team.formation || '4-3-3';
@@ -675,7 +676,7 @@
     const wasExistingTeam = Boolean(previous.id);
     const team = {
       id, name: nameVal,
-      abbr: requireValue($('#catalogTeamAbbr').value, 'a sigla').slice(0, 8).toUpperCase(), type: $('#catalogTeamType').value,
+      abbr: requireValue($('#catalogTeamAbbr').value, 'a sigla').slice(0, 8).toUpperCase(), city: clean($('#catalogTeamCity').value), type: $('#catalogTeamType').value,
       placeId: previous.placeId || editing.teamPlace || 'other', category: $('#catalogTeamCategory').value || 'principal',
       crest: images.teamCrest || '', primary: $('#catalogTeamPrimary').value, secondary: $('#catalogTeamSecondary').value,
       textColor: $('#catalogTeamTextColor').value, formation: clean($('#catalogTeamFormation').value) || '4-3-3',

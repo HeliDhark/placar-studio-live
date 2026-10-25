@@ -2399,3 +2399,13 @@ test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });
+
+test('apresentação: data, hora e cidade do time limpas no jogo; cidade guardada no Banco', async () => {
+  const state = await json('/api/state');
+  const items = state.games.items.map((game, index) => index === 0 ? { ...game, match: { ...game.match, date: '  SÁB 26 ABR 2025  ', time: ' 16:00 ' }, teams: { ...game.teams, home: { ...game.teams.home, city: '  Rio de Janeiro - RJ ' } } } : game);
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ games: { ...state.games, items } }) });
+  const game = saved.games.items[0];
+  assert.deepEqual([game.match.date, game.match.time, game.teams.home.city, game.teams.away.city], ['SÁB 26 ABR 2025', '16:00', 'Rio de Janeiro - RJ', '']);
+  const withTeam = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog: { teams: [{ id: 'pal', name: 'Palmeiras', abbr: 'PAL', city: ' São Paulo - SP ' }] } }) });
+  assert.equal(withTeam.catalog.teams.find(team => team.id === 'pal').city, 'São Paulo - SP');
+});

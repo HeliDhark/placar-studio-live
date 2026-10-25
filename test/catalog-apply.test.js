@@ -58,6 +58,15 @@ test('aplicar time na casa desliga só a identidade da casa', () => {
   assert.equal(game.teams.away.name, 'TIME VISITANTE');
 });
 
+test('aplicar time leva a cidade do Banco (apresentação)', () => {
+  const { catalog, game } = fixture();
+  catalog.teams[0].city = 'Rio de Janeiro - RJ';
+  apply.applyTeamToGame(catalog, catalog.teams[0], 'home', game);
+  assert.equal(game.teams.home.city, 'Rio de Janeiro - RJ');
+  apply.applyTeamToGame(catalog, { ...catalog.teams[0], city: undefined }, 'away', game);
+  assert.equal(game.teams.away.city, '', 'sem cidade no Banco: vazio');
+});
+
 test('escalação da casa recebe até 11 titulares com os padrões primeiro', () => {
   const { catalog, game } = fixture();
   apply.applyTeamToGame(catalog, catalog.teams[0], 'home', game);
