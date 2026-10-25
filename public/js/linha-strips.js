@@ -198,6 +198,17 @@
     return total;
   }
 
+  // Peças soltas das telas cheias (faixas, escudos, nomes): sobem um pouco e acendem, uma a cada `step` ms.
+  // Saem com leavePills (apagam indo para a esquerda). Devolve quanto tempo leva.
+  function revealPills(nodes, wait = 0, step = 80) {
+    nodes.forEach((node, index) => {
+      node.dataset.from = '-40';
+      node.getAnimations().forEach(animation => animation.cancel());
+      once(node, [{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], ENTER, wait + index * step, { transform: 'translateY(0)', opacity: '1' });
+    });
+    return wait + Math.max(0, nodes.length - 1) * step + ENTER;
+  }
+
   // Saída: cada pílula apaga entrando por baixo da vizinha; devolve quanto tempo leva.
   function leavePills(container, step = 30) {
     const nodes = [...container.querySelectorAll('[data-from]')];
@@ -299,5 +310,5 @@
     if (node && node !== layer) { clear(); layer = node; }
   }
 
-  window.PlacarLinhaStrips = { attach, play, clear, drop, setLive, enterPills, leavePills, debug: () => ({ showing: current ? current.key : null, queue: queue.length, lines: current ? current.lines.length : 0 }) };
+  window.PlacarLinhaStrips = { attach, play, clear, drop, setLive, enterPills, revealPills, leavePills, debug: () => ({ showing: current ? current.key : null, queue: queue.length, lines: current ? current.lines.length : 0 }) };
 })();

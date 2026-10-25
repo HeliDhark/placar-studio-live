@@ -242,6 +242,7 @@
       if (model3) model3.deactivate();
       linha.mount($('#linhaRoot'));
       if (window.PlacarLinhaTable) window.PlacarLinhaTable.update(visual.tableShow || {}, game, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, true);
+      if (window.PlacarLinhaIntro) window.PlacarLinhaIntro.update(visual.introShow || {}, game, {}, true);
       if (strips) {
         strips.attach(linha.layer('strips'));
         strips.setLive(linhaBarShown(game, shown));
@@ -270,6 +271,7 @@
       linha.hide();
       linhaWasShown = false;
       if (window.PlacarLinhaTable) window.PlacarLinhaTable.update(visual.tableShow || {}, game, {}, false);
+      if (window.PlacarLinhaIntro) window.PlacarLinhaIntro.update(visual.introShow || {}, game, {}, false);
       if (window.PlacarLinhaStage) window.PlacarLinhaStage.reset();
       if (strips) strips.clear();
       if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(null, false);

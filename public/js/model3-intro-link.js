@@ -38,7 +38,12 @@
     // blocked: a escalação começou — a apresentação sai sem animação.
     function update(request = {}, game = null, template = '', state = {}) {
       if (running && (template !== 'tv' || !game || game.id !== gameId || state.blocked)) intro().stop(false);
-      if (template !== 'tv') return;
+      // Cena em outro modelo: o pedido é consumido mesmo assim (não toca depois, quando a cena voltar ao Modelo 3).
+      if (template !== 'tv') {
+        seeded = true;
+        lastId = request.id || lastId;
+        return;
+      }
       // Primeira leitura (overlay acabou de abrir): só anota o pedido; com "Fixa" ainda no ar, volta parada.
       if (!seeded) {
         seeded = true;

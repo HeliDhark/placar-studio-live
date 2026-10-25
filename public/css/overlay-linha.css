@@ -115,3 +115,32 @@
 .lt-legend{display:flex;gap:26px;margin-top:8px;font:700 20px 'League Spartan',Arial,sans-serif;color:#eee}
 .lt-legend span{display:flex;align-items:center;gap:9px}
 .lt-legend i{display:inline-block;width:30px;height:20px;border-radius:7px}
+/* Telas cheias (apresentação, escalação): camada própria; medidas dos conceitos aprovados. */
+.linha-screen{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.li-box{position:absolute;inset:0;color:#fff;font-family:'League Spartan',Arial,sans-serif;font-weight:700}
+.li-chain{position:absolute;left:50%;transform:translateX(-50%);display:flex}
+.li-pill{position:relative;display:flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 30px;box-sizing:border-box}
+.li-black{background:#0b0b0b}.li-grey{background:#545454}.li-light{background:#a6a6a6;color:#151515}
+.li-head{top:70px}
+.li-head .li-pill{height:60px;border-radius:20px;font-size:32px;padding-top:5px}
+.li-head .li-pill+.li-pill{margin-left:-22px;padding-left:52px}
+.li-logo{width:38px;height:38px;object-fit:contain;margin-right:18px;transform:translateY(-3px)}
+.li-band{position:absolute;top:318px;width:420px;height:204px;border-radius:34px}
+.li-band-home{left:140px}.li-band-away{left:1360px}
+.li-crest{position:absolute;top:220px;width:360px;height:360px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 14px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.li-crest.has-img{background:none;box-shadow:none;border-radius:0}
+.li-crest-home{left:365px}.li-crest-away{left:1195px}
+.li-crest-img{width:330px;height:330px;object-fit:contain}
+.li-name{position:absolute;top:612px;width:700px;height:104px;border-radius:34px;background:#0b0b0b;display:flex;align-items:center;justify-content:center;font-size:78px;padding-top:10px;box-sizing:border-box;z-index:2;white-space:nowrap}
+.li-name.is-long{font-size:58px}
+.li-name-home{left:180px}.li-name-away{left:1040px}
+.li-city{position:absolute;top:690px;width:560px;height:84px;border-radius:0 0 26px 26px;background:#545454;display:flex;align-items:flex-end;justify-content:center;font-size:28px;color:#ececec;padding-bottom:14px;box-sizing:border-box}
+.li-city-home{left:250px}.li-city-away{left:1110px}
+.li-x{position:absolute;left:900px;top:380px;width:120px;height:120px;border-radius:38px;background:#0b0b0b;display:flex;align-items:center;justify-content:center;font:400 84px/1 Anton,Impact,sans-serif}
+.li-x span{transform:scaleX(1.12) translateY(2px)}
+.li-info{top:858px}
+.li-info .li-pill{height:84px;border-radius:28px;gap:20px}
+.li-info .li-pill+.li-pill{margin-left:-28px;padding-left:58px}
+.li-t{font-size:32px;padding-top:6px}
+.li-n{font:400 40px/1 Anton,Impact,sans-serif}
+.li-info .li-light{font-size:28px;padding-top:6px}
