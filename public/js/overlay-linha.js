@@ -120,10 +120,23 @@
 
   const textWidth = node => { node.style.width = 'auto'; return Math.ceil(node.getBoundingClientRect().width / (layout && layout.scale || 1)); };
 
+  // Relógio: na Anton cada número tem uma largura; mede com o número mais largo em todas as casas, para a pílula não
+  // crescer e encolher enquanto o tempo corre.
+  let widestDigit = '';
+  function clockSlotWidth(text) {
+    const measure = value => { el.clockText.textContent = value; return textWidth(el.clockText); };
+    if (!widestDigit || document.fonts.status !== 'loaded') {
+      widestDigit = '0123456789'.split('').reduce((best, digit) => (measure(digit) > measure(best) ? digit : best), '0');
+    }
+    const width = measure(text.replace(/\d/g, widestDigit));
+    el.clockText.textContent = text;
+    return width;
+  }
+
   // Posições na tela (px): cada peça visível começa onde a anterior termina; a parte escondida fica por baixo.
   function place(snap) {
     const scoreW = Math.max(SCORE_W, 78 * Math.max(String(snap.home.score).length, String(snap.away.score).length) + 0);
-    const clockW = Math.max(108, textWidth(el.clockText) + 34);
+    const clockW = Math.max(108, clockSlotWidth(snap.clockText) + 34);
     const periodW = snap.showPeriod ? Math.max(SIDE_W, textWidth(el.periodText) + 30) : 0;
     const addedW = snap.added ? Math.max(SIDE_W, textWidth(el.addedText) + 30) : 0;
     const homeX = X0;

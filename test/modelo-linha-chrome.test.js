@@ -83,6 +83,17 @@ test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e a
   assert.deepEqual(await tv.run('window.__calls'), ['home,0,1']);
   await wait(3600);
   assert.deepEqual(await linha.run('window.PlacarLinha.debug().displayed'), { home: 1, away: 0 }, 'placar novo depois do gol');
+
+  // Relógio: a pílula não muda de largura conforme os números (o "1" da Anton é estreito).
+  const clockWidth = async seconds => {
+    const state = await call('/api/state');
+    await call('/api/patch', { games: { ...state.games, items: state.games.items.map(game => game.id === 'game_1' ? { ...game, match: { ...game.match, clock: { ...game.match.clock, seconds } } } : game) } });
+    await wait(900);
+    return linha.run("[document.querySelector('.lp-clock .lp-text').textContent, document.querySelector('.lp-clock').style.width]");
+  };
+  const [narrow, wide] = [await clockWidth(11 * 60 + 11), await clockWidth(40 * 60 + 8)];
+  assert.deepEqual([narrow[0], wide[0]], ['11:11', '40:08']);
+  assert.equal(narrow[1], wide[1], 'mesma largura da pílula do relógio');
   linha.ws.close();
   tv.ws.close();
 });
