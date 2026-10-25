@@ -121,4 +121,146 @@
 
   window.PlacarLinhaStripRules = { liftBlack, teamPill, goalOrder, fromEvent, cupStrip };
   if (typeof document === 'undefined') return;
+
+  // ---- Desenho: uma faixa por vez, em fila; espera o GOOOOL; a checagem do VAR fica até a decisão ou "limpar". ----
+  const EASE = 'cubic-bezier(.42,0,0,1)';
+  const TUCK = 15;
+  const ENTER = 450;
+  const LEAVE = 350;
+  let layer = null;
+  let queue = [];
+  let current = null;
+  let box = null;
+  let timer = null;
+  let waiting = null;
+  let leaving = false;
+
+  const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; if (parent) parent.appendChild(node); return node; };
+  // O fim fica no estilo (a animação só cobre o caminho), como na barra: redesenha bem no navegador do OBS.
+  const once = (node, frames, duration, delay, end) => {
+    const animation = node.animate(frames, { duration, delay, easing: EASE, fill: 'backwards' });
+    animation.finished.then(() => { node.style.transform = end.transform; node.style.opacity = end.opacity; animation.cancel(); }).catch(() => {});
+    node.style.transform = end.transform;
+    node.style.opacity = end.opacity;
+    return animation;
+  };
+
+  const BALL = '<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="14" fill="#fff"/><polygon points="15,8 21.6,12.8 19.1,20.6 10.9,20.6 8.4,12.8" fill="#111"/><path d="M15 8V2M21.6 12.8l5.6-1.8M19.1 20.6l3.4 4.9M10.9 20.6l-3.4 4.9M8.4 12.8 2.8 11" stroke="#111" stroke-width="2"/></svg>';
+
+  function icon(name, pill) {
+    if (name === 'ball') { const span = make('ls-ball', pill, 'span'); span.innerHTML = BALL; return; }
+    if (name === 'yellow' || name === 'red') { make(`ls-card ls-card-${name}`, pill, 'span'); return; }
+    if (name === 'secondYellow') { make('ls-card ls-card-yellow ls-card-back', pill, 'span'); make('ls-card ls-card-red', pill, 'span'); return; }
+    if (name === 'up' || name === 'down') { make(`ls-arrow ls-arrow-${name}`, pill, 'span').textContent = name === 'up' ? '▲' : '▼'; return; }
+    if (name === 'var') { make('ls-var', pill, 'span').textContent = 'VAR'; return; }
+    if (name === 'dot') { make('ls-dot', pill, 'span'); return; }
+    if (name === 'check' || name === 'cross') { make(`ls-mark ls-mark-${name}`, pill, 'span').textContent = name === 'check' ? '✓' : '✕'; }
+  }
+
+  function crest(src, pill, alone) {
+    const img = make(`ls-crest${alone ? ' is-alone' : ''}`, pill, 'img');
+    img.src = src;
+    img.referrerPolicy = 'no-referrer';
+    img.onerror = () => { if (/^https?:\/\//i.test(src) && !img.dataset.proxy) { img.dataset.proxy = '1'; img.src = `/api/image-proxy?url=${encodeURIComponent(src)}`; } };
+  }
+
+  function pillNode(pill, row) {
+    const iconOnly = pill.icon && !pill.text && pill.icon !== 'dot';
+    const node = make(`ls-pill ls-${pill.tone}${iconOnly ? ' ls-icon' : ''}${pill.icon === 'var' ? ' is-var' : ''}`, row);
+    if (pill.tone === 'team') { node.style.background = pill.bg; node.style.color = pill.color; }
+    if (pill.icon) icon(pill.icon, node);
+    if (pill.crest) crest(pill.crest, node, !pill.text);
+    if (pill.text) {
+      const small = !pill.num && !['team', 'dark'].includes(pill.tone);
+      make(pill.num ? 'ls-num' : small ? 'ls-text is-small' : 'ls-text', node, 'span').textContent = pill.text;
+    }
+    return node;
+  }
+
+  function draw(strip) {
+    box = make('ls-strip', layer);
+    let total = 0;
+    strip.lines.forEach((line, lineIndex) => {
+      const row = make('ls-line', box);
+      const nodes = line.map(pill => pillNode(pill, row));
+      nodes.forEach((node, index) => {
+        node.style.zIndex = String(20 - index);
+        const from = index === 0 ? -40 : -(node.offsetWidth - TUCK);
+        const delay = lineIndex * 150 + index * 120;
+        node.dataset.from = String(from);
+        total = Math.max(total, delay + ENTER);
+        once(node, [{ transform: `translateX(${from}px)`, opacity: 0, offset: 0 }, { transform: `translateX(${from}px)`, opacity: index === 0 ? 0 : 1, offset: 0.001 }, { transform: 'translateX(0)', opacity: 1 }], ENTER, delay, { transform: 'translateX(0)', opacity: '1' });
+      });
+    });
+    return total;
+  }
+
+  function next() {
+    if (current || leaving || !queue.length || !layer) return;
+    if (window.PlacarLinha && window.PlacarLinha.isBusy && window.PlacarLinha.isBusy()) {
+      if (!waiting) waiting = setTimeout(() => { waiting = null; next(); }, 150);
+      return;
+    }
+    current = queue.shift();
+    const entry = draw(current);
+    if (!current.sticky) timer = setTimeout(dismiss, entry + current.hold);
+  }
+
+  // Saída: cada pílula apaga entrando por baixo da vizinha da esquerda; depois a próxima da fila.
+  function dismiss() {
+    clearTimeout(timer);
+    if (!current || leaving) return;
+    leaving = true;
+    const leavingBox = box;
+    const nodes = [...leavingBox.querySelectorAll('.ls-pill')];
+    nodes.forEach((node, index) => {
+      const to = Number(node.dataset.from) || -40;
+      node.getAnimations().forEach(animation => animation.cancel());
+      once(node, [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${to}px)`, opacity: 0 }], LEAVE, (nodes.length - index) * 30, { transform: `translateX(${to}px)`, opacity: '0' });
+    });
+    setTimeout(() => {
+      leavingBox.remove();
+      if (box === leavingBox) box = null;
+      current = null;
+      leaving = false;
+      next();
+    }, LEAVE + nodes.length * 30);
+  }
+
+  function play(strip) {
+    if (!strip) return;
+    if (strip.clear) {
+      queue = queue.filter(item => item.key !== 'varCheck');
+      if (current && current.key === 'varCheck') dismiss();
+      return;
+    }
+    if (strip.key === 'varDecision') {
+      // A decisão entra na frente da fila e tira a checagem na hora.
+      queue = queue.filter(item => item.key !== 'varCheck');
+      queue.unshift(strip);
+      if (current && current.key === 'varCheck') dismiss();
+      else next();
+      return;
+    }
+    queue.push(strip);
+    next();
+  }
+
+  // Troca de cena ou de modelo: nada fica na fila nem no ar.
+  function clear() {
+    queue = [];
+    clearTimeout(timer);
+    clearTimeout(waiting);
+    waiting = null;
+    if (box) box.remove();
+    box = null;
+    current = null;
+    leaving = false;
+  }
+
+  function attach(node) {
+    if (node && node !== layer) { clear(); layer = node; }
+  }
+
+  window.PlacarLinhaStrips = { attach, play, clear, debug: () => ({ showing: current ? current.key : null, queue: queue.length, lines: current ? current.lines.length : 0 }) };
 })();

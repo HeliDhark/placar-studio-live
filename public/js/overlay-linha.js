@@ -117,6 +117,11 @@
     el.awayDigit = make('lp-digit lp-digit-away', el.score);
     el.goal = make('linha-goal', stage);
     stage.style.visibility = 'hidden';
+    // Camadas das faixas e da disputa de pênaltis: palco irmão, com a mesma posição e escala, visível mesmo com a
+    // barra fora (nos pênaltis a barra sai e a disputa fica).
+    el.layers = make('linha-layers', root);
+    el.strips = make('linha-strips', el.layers);
+    el.shootout = make('linha-shootout', el.layers);
     // Período e acréscimo começam escondidos atrás da vizinha.
     [el.period, el.added].forEach(node => { node.dataset.on = '0'; node.style.transform = 'translateX(-200px)'; node.style.opacity = '0'; });
   }
@@ -226,6 +231,7 @@
     const scale = Math.min(4, Math.max(0.1, Number(module.scale) || 1));
     layout = { ...(layout || {}), scale };
     el.stage.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${scale})`;
+    el.layers.style.transform = el.stage.style.transform;
     current = snap;
     paint(snap);
     const spot = place(snap);
@@ -370,5 +376,8 @@
     if (shown) leave();
   }
 
-  window.PlacarLinha = { mount, render, goal, testGoal: goal, cancelGoals, hide, debug: () => ({ shown, playing: Boolean(playing), queue: queue.length, displayed: { ...displayed }, layout: layout && { ...layout } }) };
+  const layer = name => (['strips', 'shootout'].includes(name) ? el[name] || null : null);
+  const isBusy = () => Boolean(playing);
+
+  window.PlacarLinha = { mount, render, goal, testGoal: goal, cancelGoals, hide, layer, isBusy, debug: () => ({ shown, playing: Boolean(playing), queue: queue.length, displayed: { ...displayed }, layout: layout && { ...layout } }) };
 })();
