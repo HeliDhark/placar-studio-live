@@ -15,7 +15,7 @@ Posição padrão na tela: `left 53.25, top 42.65` (a do SVG); Cenas ajusta x/y/
 
 | Peça | Posição local (px) | Detalhes |
 |---|---|---|
-| Bloco da casa | x 0–120, y 27–132.5 | preto; sigla em Anton 68 px, branca, centrada; linha branca de 2,8 px em y 92,3 (do bloco); faixa de 10,6 px embaixo: metade de fora (60 px) na cor principal do time (preto → `#363636`), metade de dentro preta |
+| Bloco da casa | x 0–120, y 27–132.5 | preto; sigla em Anton 68 px, branca, centrada na horizontal e no meio da área preta acima da linha branca (mais alta que no SVG, pedido do usuário); linha branca de 2,8 px em y 92,3 (do bloco); faixa de 10,6 px embaixo: metade de fora (60 px) na cor principal do time (preto → `#363636`), metade de dentro preta |
 | Quadro do placar | x 119.8–279.6, y 0–159.8 | preto; linha branca vertical de 2,8 px no meio (x 78,5–81,3 do quadro, y 13,6–146,1); um número em cada metade, Anton 124 px, branco, centrado |
 | Bloco do visitante | x 279.6–399.5, y 27–132.5 | igual ao da casa, espelhado (faixa colorida do lado de fora = direita) |
 | Caixa do relógio | centrada em x 199.7, y 159.8–201 | branca; texto preto em League Spartan 700, 40 px: período + relógio (`1T 21:09`); acréscimo dentro (`2T 45:00 +3`, o "+3" em 30 px); largura mínima 159,8 px, alarga centrada quando o texto não cabe |
