@@ -126,6 +126,6 @@ Arte: `GOL PARTE 1/2 ANIMAÇÃO.svg`; conceito: `imagens-geometrico/faixas-conce
   Saída: o inverso (~700 ms). Uma faixa por vez, em fila; só toca com o placar no ar.
 - Gol: faixa de cima = nome do time; texto = autor + minuto. Cartão: o cartão (amarelo/vermelho) antes do nome.
   Substituição: faixa de cima "TIME · SUBSTITUIÇÃO minuto"; duas linhas ▲ verde entra / ▼ vermelho sai; sem foto (pedido do usuário; antes: foto de quem
-  entra. VAR: "VAR · TIME" e "CHECANDO …"/decisão, sem foto. Sem foto: só barras e texto. Textos longos diminuem para
+  entra). VAR: "VAR · TIME" e "CHECANDO …"/decisão, sem foto. Sem foto: só barras e texto. Textos longos diminuem para
   caber antes da foto.
 - Dados: acontecimentos da central (gol com autor, autor, cartão, substituição, VAR), fotos do Banco.
