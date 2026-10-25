@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url('../../../../public/fonts/anton-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'League Spartan';font-weight:700;src:url('../../../../public/fonts/league-spartan-latin-700-normal.woff2') format('woff2')}
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:1080px;background:#737373;color:#fff;font-family:'League Spartan';font-weight:700;position:relative;overflow:hidden}
+.abs{position:absolute}
+/* pílulas encadeadas: cada uma por baixo da vizinha da esquerda */
+.chain{position:absolute;display:flex;left:50%;transform:translateX(-50%)}
+.p{display:flex;align-items:center;justify-content:center;position:relative;white-space:nowrap;padding:0 30px}
+.p+.p{padding-left:52px}
+.black{background:#0b0b0b}.grey{background:#545454}.light{background:#a6a6a6;color:#151515}
+.z9{z-index:9}.z8{z-index:8}.z7{z-index:7}.z6{z-index:6}
+.head .p{height:60px;border-radius:20px;font-size:32px;padding-top:5px}
+.head .p+.p{margin-left:-22px}
+.logo{width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 5px rgba(0,0,0,.2);margin-right:18px;transform:translateY(-3px)}
+/* time: faixa chapada na cor do time por baixo do escudo; nome no preto; cidade no cinza, por baixo do nome */
+.band{top:318px;height:204px;width:420px;border-radius:34px}
+.crest{top:220px;width:360px;height:360px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 14px rgba(0,0,0,.18)}
+.name{top:612px;width:700px;height:104px;border-radius:34px;background:#0b0b0b;display:flex;align-items:center;justify-content:center;font-size:78px;padding-top:10px;z-index:2}
+.city{top:690px;width:560px;height:84px;border-radius:0 0 26px 26px;background:#545454;display:flex;align-items:flex-end;justify-content:center;font-size:28px;color:#ececec;padding-bottom:14px}
+/* X: quadro preto como o dos números do placar */
+.x{left:900px;top:380px;width:120px;height:120px;border-radius:38px;background:#0b0b0b;display:flex;align-items:center;justify-content:center;font:84px/1 Anton}
+.x span{transform:scaleX(1.12) translateY(2px)}
+.info .p{height:84px;border-radius:28px;gap:20px}
+.info .p+.p{margin-left:-28px}
+.info .t{font-size:32px;padding-top:6px}
+.info .n{font:40px/1 Anton}
+.tag{position:absolute;right:40px;bottom:24px;font-size:28px;color:rgba(255,255,255,.5)}
+</style></head><body>
+<div class="chain head" style="top:70px"><div class="p black z9"><span class="logo"></span>BRASILEIRÃO SÉRIE A</div><div class="p grey z8">RODADA 15</div></div>
+
+<div class="abs band" style="left:140px;background:#c3281e"></div>
+<div class="abs crest" style="left:365px"></div>
+<div class="abs city" style="left:250px">RIO DE JANEIRO - RJ</div>
+<div class="abs name" style="left:180px">FLAMENGO</div>
+
+<div class="abs x"><span>X</span></div>
+
+<div class="abs band" style="left:1360px;background:#006437"></div>
+<div class="abs crest" style="left:1195px"></div>
+<div class="abs city" style="left:1110px">SÃO PAULO - SP</div>
+<div class="abs name" style="left:1040px">PALMEIRAS</div>
+
+<div class="chain info" style="top:858px">
+  <div class="p black z9"><svg width="46" height="46" viewBox="0 0 66 66" fill="none" stroke="#fff" stroke-width="6"><rect x="6" y="12" width="54" height="48" rx="9"/><path d="M6 27H60M20 4v14M46 4v14"/></svg><span class="t">SÁB 26 ABR 2025</span></div>
+  <div class="p grey z8"><span class="n">16:00</span></div>
+  <div class="p black z7"><svg width="58" height="42" viewBox="0 0 84 60" fill="none" stroke="#fff" stroke-width="6"><ellipse cx="42" cy="22" rx="36" ry="12"/><path d="M6 22v18c0 7 16 13 36 13s36-6 36-13V22"/></svg><span class="t">MARACANÃ</span></div>
+  <div class="p light z6"><span class="t" style="font-size:28px">RIO DE JANEIRO - RJ</span></div>
+</div>
+<div class="tag">CONCEITO · APRESENTAÇÃO DOS TIMES · IDENTIDADE LINHA</div>
+</body></html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url('../../../../public/fonts/anton-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'League Spartan';font-weight:700;src:url('../../../../public/fonts/league-spartan-latin-700-normal.woff2') format('woff2')}
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:2164px;background:#737373;color:#fff;font-family:'League Spartan';font-weight:700}
+.frame{position:relative;width:1920px;height:1080px;overflow:hidden}
+.frame+.frame{border-top:4px solid #222}
+.chain{display:flex}
+.abs{position:absolute}
+.p{display:flex;align-items:center;justify-content:center;position:relative;white-space:nowrap;padding:0 26px}
+.black{background:#0b0b0b}.grey{background:#545454}.light{background:#a6a6a6;color:#151515}
+.head .p{height:66px;border-radius:22px;font-size:34px;padding-top:5px}
+.head .p+.p{margin-left:-22px;padding-left:48px}
+.crest{width:42px;height:42px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 5px rgba(0,0,0,.2);margin-right:16px;transform:translateY(-3px)}
+.cards{position:absolute;left:0;right:0;top:250px;display:flex;justify-content:center;gap:40px}
+.card{width:380px;display:flex;flex-direction:column;align-items:center}
+.photo{position:relative;width:380px;height:400px}
+.photo .band{position:absolute;left:0;right:0;bottom:0;height:300px;border-radius:44px}
+.photo svg{position:absolute;left:40px;bottom:0}
+.who{margin-top:18px}
+.who .p{height:70px;border-radius:23px}
+.who .p+.p{margin-left:-23px;padding-left:45px}
+.num{width:86px;padding:0!important;font:52px/1 Anton}
+.num span{transform:scaleX(1.12) translateY(2px)}
+.nm{font-size:32px;padding-top:6px!important}
+.role{margin-top:10px;height:40px;border-radius:14px;padding:5px 18px 0;font-size:20px;letter-spacing:1px}
+.steps{position:absolute;left:110px;top:900px}
+.steps .p{height:56px;border-radius:19px;font-size:24px;padding-top:5px}
+.steps .p+.p{margin-left:-19px;padding-left:45px}
+.steps .done{background:#0b0b0b;color:#8a8a8a}.steps .wait{background:#545454;color:#cfcfcf}
+.tag{position:absolute;right:40px;bottom:24px;font-size:28px;color:rgba(255,255,255,.5)}
+</style></head><body>
+<div id="root"></div>
+<script>
+const TEAM = '#c3281e';
+const silhouette = `<svg viewBox="0 0 300 360" width="300" height="360"><circle cx="150" cy="110" r="78" fill="#d4d4d4"/><path d="M10 360 C16 250 74 205 150 205 C226 205 284 250 290 360 Z" fill="#c4c4c4"/></svg>`;
+const LINES = ['GOLEIRO', 'DEFESA', 'MEIO-CAMPO', 'ATAQUE', 'TÉCNICO'];
+const steps = current => `<div class="chain steps">${LINES.map((name, i) => {
+  const state = i < current ? 'done' : i === current ? '' : 'wait';
+  return `<div class="p ${state}" style="z-index:${20 - i};${state ? '' : `background:${TEAM}`}">${name}</div>`;
+}).join('')}</div>`;
+const head = line => `<div class="chain head abs" style="left:110px;top:80px"><div class="p" style="background:${TEAM};z-index:9"><span class="crest"></span>FLAMENGO</div><div class="p black" style="z-index:8;font:40px/1 Anton">4-3-3</div><div class="p grey" style="z-index:7">${line}</div></div>`;
+const glove = color => `<svg width="22" height="26" viewBox="0 0 24 28" fill="${color}" style="margin-right:8px;transform:translateY(-2px)"><rect x="5" y="2" width="3.4" height="13" rx="1.7"/><rect x="9" y="0.5" width="3.4" height="14" rx="1.7"/><rect x="13" y="1" width="3.4" height="14" rx="1.7"/><rect x="17" y="3" width="3.4" height="12" rx="1.7"/><rect x="5" y="10" width="15.4" height="12" rx="3"/><rect x="0.5" y="10" width="3.4" height="9" rx="1.7" transform="rotate(-25 2 14)"/><rect x="6" y="22.5" width="13.5" height="5" rx="1.5"/></svg>`;
+const cardIcon = kind => `<span style="display:inline-block;width:18px;height:26px;border-radius:3px;background:${kind === 'r' ? '#e3121b' : '#ffd400'};transform:rotate(8deg);box-shadow:0 0 0 2px rgba(0,0,0,.3)"></span>`;
+const card = ([n, name, role, cards = []]) => `<div class="card"><div class="photo"><div class="band" style="background:${TEAM}"></div>${silhouette}</div>
+  <div class="chain who"><div class="p black num" style="z-index:9"><span>${n}</span></div><div class="p nm black" style="z-index:8;background:#262626">${name}</div>${cards.length ? `<div class="p black" style="z-index:7;gap:6px">${cards.map(cardIcon).join('')}</div>` : ''}</div>
+  <div class="role light" style="display:flex;align-items:center">${role === 'GOLEIRO' ? glove('#151515') : ''}${role}</div></div>`;
+const frame = (line, index, players, label) => `<div class="frame">${head(line)}<div class="cards">${players.map(card).join('')}</div>${steps(index)}<div class="tag">${label}</div></div>`;
+document.getElementById('root').innerHTML =
+  frame('GOLEIRO', 0, [[1, 'ROSSI', 'GOLEIRO']], 'CONCEITO · ESCALAÇÃO LINHA POR LINHA · GOLEIRO (LUVA)') +
+  frame('DEFESA', 1, [[6, 'AYRTON LUCAS', 'LATERAL'], [3, 'LÉO PEREIRA', 'ZAGUEIRO', ['y']], [4, 'LÉO ORTIZ', 'ZAGUEIRO'], [2, 'VARELA', 'LATERAL', ['y', 'r']]], 'CONCEITO · ESCALAÇÃO LINHA POR LINHA · DEFESA (CARTÕES)');
+</script>
+</body></html>

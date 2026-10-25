@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url('../../../../public/fonts/anton-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'League Spartan';font-weight:700;src:url('../../../../public/fonts/league-spartan-latin-700-normal.woff2') format('woff2')}
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:2164px;background:#737373;color:#fff}
+.frame{position:relative;width:1920px;height:1080px;overflow:hidden}
+.frame+.frame{border-top:4px solid #222}
+.tag{position:absolute;right:40px;bottom:24px;font:700 28px 'League Spartan';color:rgba(255,255,255,.5)}
+.group{position:absolute;display:flex}
+.p{border-radius:15px;display:flex;align-items:center;justify-content:center;position:relative;padding:0 24px;white-space:nowrap}
+.p+.p{margin-left:-15px;padding-left:39px}
+.black{background:#0b0b0b}.grey{background:#545454}.light{background:#a6a6a6;color:#151515}.dark{background:#262626}
+.ls{font-family:'League Spartan';font-weight:700}
+.an{font-family:Anton}
+.crest{border-radius:50%;background:#fff;box-shadow:inset 0 0 0 5px rgba(0,0,0,.2);flex:none}
+.z9{z-index:9}.z8{z-index:8}.z7{z-index:7}.z6{z-index:6}
+.won{box-shadow:inset 0 -4px 0 #ffd400}
+/* apresentação */
+.intro-team{position:absolute;top:280px;width:560px;display:flex;flex-direction:column;align-items:center}
+.intro-team .crest{width:250px;height:250px;margin-bottom:34px;position:relative;z-index:2;box-shadow:inset 0 0 0 10px rgba(0,0,0,.2),0 0 0 10px #0b0b0b}
+.intro-team .name{height:78px;width:520px;border-radius:24px;font-size:50px;padding-top:6px}
+.intro-x{position:absolute;left:915px;top:563px;width:90px;height:78px;border-radius:24px;background:#0b0b0b;font:46px/80px Anton;text-align:center}
+/* escalação */
+.lu{position:absolute;left:110px;top:96px}
+.lu .row{display:flex;height:46px;margin-bottom:6px}
+.lu .row .p{height:46px}
+.num{width:74px;padding:0!important;font:30px/1 Anton}
+.pname{width:420px;justify-content:flex-start!important;font:700 28px/1 'League Spartan';padding-top:4px!important;background:linear-gradient(90deg,#0b0b0b,#262626)}
+.role{width:96px;padding:0 0 0 22px!important;font:700 19px/1 'League Spartan';letter-spacing:1px}
+.field{position:absolute;left:880px;top:96px;width:930px;height:900px;border-radius:26px;background:#2a2a2a;overflow:hidden}
+.field svg{position:absolute;inset:0}
+.pl{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%)}
+.pl .dot{width:58px;height:58px;border-radius:50%;background:#c3281e;font:30px/58px Anton;text-align:center;box-shadow:0 0 0 4px #0b0b0b}
+.pl .lbl{margin-top:8px;height:32px;border-radius:11px;background:#0b0b0b;padding:4px 14px 0;font:700 21px/28px 'League Spartan'}
+/* confrontos */
+.ties{position:absolute;left:0;right:0;top:200px;display:flex;flex-direction:column;align-items:center;gap:30px}
+.tie{display:flex;flex-direction:column;align-items:center}
+.tie .main{display:flex;height:64px}
+.tie .main .p{height:64px;border-radius:20px}
+.tie .main .p+.p{margin-left:-20px;padding-left:44px}
+.tteam{width:380px;font:700 34px/1 'League Spartan';padding-top:5px!important;gap:18px}
+.tteam.home{justify-content:flex-start!important}
+.tteam.away{justify-content:flex-end!important;padding-right:24px!important}
+.sc{width:96px;padding:0!important;font:44px/1 Anton}
+.sep{width:70px;padding:0!important;font:26px/1 Anton;color:#bbb}
+.note{margin-top:-6px;height:36px;border-radius:0 0 12px 12px;padding:6px 20px 0;font:700 19px/30px 'League Spartan';letter-spacing:.5px}
+/* chave */
+.match{position:absolute;width:270px}
+.match .row{display:flex;height:46px;margin-bottom:4px}
+.match .row .p{height:46px}
+.bteam{width:210px;justify-content:flex-start!important;font:700 28px/1 'League Spartan';padding-top:4px!important;gap:14px}
+.bsc{min-width:75px;padding:0!important;font:30px/1 Anton}
+.right .row{flex-direction:row-reverse}
+.right .row .p+.p{margin-left:0;margin-right:-15px;padding-left:24px;padding-right:39px}
+.right .bteam{justify-content:flex-end!important}
+.tbd{background:#3a3a3a;color:#9a9a9a}
+.lab{position:absolute;font:700 20px 'League Spartan';color:#e6e6e6;letter-spacing:1px;text-align:center;width:270px}
+</style></head><body>
+<div id="root"></div>
+<script>
+const part = location.hash === '#b' ? 'b' : 'a';
+const C = { FLA: '#c3281e', PAL: '#006437', CRU: '#0a3fb3', BOT: '#363636', SAO: '#ffffff', INT: '#d0101e', GRE: '#0d6fd6', BAH: '#1b4fc2', FLU: '#7a0f2e', COR: '#363636' };
+const ink = abbr => (abbr === 'SAO' ? '#e30613' : '#fff');
+const crest = size => `<span class="crest" style="width:${size}px;height:${size}px"></span>`;
+const frames = {};
+
+frames.intro = `<div class="frame">
+  <div class="group" style="left:50%;transform:translateX(-50%);top:150px;height:56px">
+    <div class="p black z9 ls" style="height:56px;font-size:30px;padding-top:4px">BRASILEIRÃO 2026</div><div class="p grey z8 ls" style="height:56px;font-size:26px;padding-top:4px">32ª RODADA</div>
+  </div>
+  <div class="intro-team" style="left:330px"><span class="crest"></span><div class="p name ls" style="background:${C.FLA}">FLAMENGO</div></div>
+  <div class="intro-x">X</div>
+  <div class="intro-team" style="left:1030px"><span class="crest"></span><div class="p name ls" style="background:${C.PAL}">PALMEIRAS</div></div>
+  <div class="group" style="left:50%;transform:translateX(-50%);top:820px;height:56px">
+    <div class="p black z9 ls" style="height:56px;font-size:28px;padding-top:4px">MARACANÃ</div><div class="p grey z8 ls" style="height:56px;font-size:26px;padding-top:4px">RIO DE JANEIRO</div><div class="p light z7 an" style="height:56px;font-size:34px">16:00</div>
+  </div>
+  <div class="tag">CONCEITO · APRESENTAÇÃO DOS TIMES</div>
+</div>`;
+
+const glove = (color, size) => `<svg width="${size}" height="${size * 28 / 24}" viewBox="0 0 24 28" fill="${color}"><rect x="5" y="2" width="3.4" height="13" rx="1.7"/><rect x="9" y="0.5" width="3.4" height="14" rx="1.7"/><rect x="13" y="1" width="3.4" height="14" rx="1.7"/><rect x="17" y="3" width="3.4" height="12" rx="1.7"/><rect x="5" y="10" width="15.4" height="12" rx="3"/><rect x="0.5" y="10" width="3.4" height="9" rx="1.7" transform="rotate(-25 2 14)"/><rect x="6" y="22.5" width="13.5" height="5" rx="1.5"/></svg>`;
+const cardIcon = (kind, w) => `<span style="display:inline-block;width:${w}px;height:${w * 1.4}px;border-radius:3px;background:${kind === 'r' ? '#e3121b' : '#ffd400'};transform:rotate(8deg);box-shadow:0 0 0 2px rgba(0,0,0,.35)"></span>`;
+const lineup = [[1, 'ROSSI', 'GOL', 50, 88], [2, 'VARELA', 'LAT', 84, 68], [4, 'LÉO ORTIZ', 'ZAG', 62, 72], [3, 'LÉO PEREIRA', 'ZAG', 38, 72, ['y']], [6, 'AYRTON LUCAS', 'LAT', 16, 68],
+  [5, 'PULGAR', 'VOL', 50, 52], [8, 'GERSON', 'MEI', 72, 42, ['y']], [10, 'ARRASCAETA', 'MEI', 28, 42], [7, 'LUIZ ARAÚJO', 'ATA', 82, 18], [9, 'PEDRO', 'ATA', 50, 13], [11, 'CEBOLINHA', 'ATA', 18, 18]];
+frames.lineup = `<div class="frame">
+  <div class="lu">
+    <div class="row" style="height:66px;margin-bottom:14px">
+      <div class="p z9 ls" style="height:66px;background:${C.FLA};font-size:38px;padding-top:5px;gap:16px;border-radius:20px">${crest(44)}FLAMENGO</div>
+      <div class="p black z8 an" style="height:66px;font-size:38px;border-radius:20px">4-3-3</div>
+      <div class="p grey z7 ls" style="height:66px;font-size:24px;padding-top:4px;border-radius:20px">ESCALAÇÃO</div>
+    </div>
+    ${lineup.map(([n, name, role, , , cards = []]) => `<div class="row"><div class="p black num z9">${n}</div><div class="p pname z8">${name}<span style="margin-left:auto;margin-right:26px;display:flex;gap:6px">${cards.map(k => cardIcon(k, 16)).join('')}</span></div><div class="p light role z7" style="gap:6px">${role === 'GOL' ? glove('#151515', 18) : ''}${role}</div></div>`).join('')}
+    <div class="row" style="margin-top:14px"><div class="p grey ls z9" style="font-size:20px;padding-top:4px;letter-spacing:1px">TÉCNICO</div><div class="p pname z8" style="width:400px">FILIPE LUÍS</div></div>
+  </div>
+  <div class="field">
+    <svg width="930" height="900" viewBox="0 0 930 900" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="4">
+      <rect x="40" y="30" width="850" height="840" rx="6"/><line x1="40" y1="30" x2="890" y2="30"/>
+      <path d="M40 30 H890"/><circle cx="465" cy="30" r="110"/><rect x="250" y="700" width="430" height="170"/><rect x="365" y="810" width="200" height="60"/><path d="M380 700 A110 110 0 0 1 550 700"/>
+    </svg>
+    ${lineup.map(([n, name, role, x, y, cards = []]) => `<div class="pl" style="left:${x}%;top:${y}%"><div class="dot" style="position:relative">${n}${role === 'GOL' ? `<span style="position:absolute;right:-34px;top:-18px;width:44px;height:44px;border-radius:50%;background:#a6a6a6;display:flex;align-items:center;justify-content:center;z-index:2;box-shadow:0 0 0 3px #0b0b0b">${glove('#151515', 26)}</span>` : ''}${cards.length ? `<span style="position:absolute;right:-16px;top:-8px;display:flex;gap:3px">${cards.map(k => cardIcon(k, 16)).join('')}</span>` : ''}</div><div class="lbl">${name}</div></div>`).join('')}
+  </div>
+  <div class="tag">CONCEITO · ESCALAÇÃO</div>
+</div>`;
+
+const tie = (h, hs, as, a, note, hw, aw) => `<div class="tie"><div class="main">
+  <div class="p tteam home z9" style="background:${C[h[0]]};color:${ink(h[0])}">${crest(40)}${h[1]}</div>
+  <div class="p black sc z8 ${hw ? 'won' : ''}">${hs}</div><div class="p dark sep z7">X</div><div class="p black sc z6 ${aw ? 'won' : ''}">${as}</div>
+  <div class="p tteam away" style="background:${C[a[0]]};z-index:5">${a[1]}${crest(40)}</div></div>
+  ${note ? `<div class="note light">${note}</div>` : ''}</div>`;
+frames.ties = `<div class="frame">
+  <div class="group" style="left:50%;transform:translateX(-50%);top:80px;height:60px">
+    <div class="p black z9 ls" style="height:60px;font-size:32px;padding-top:5px;border-radius:18px">COPA DO BRASIL</div><div class="p grey z8 ls" style="height:60px;font-size:28px;padding-top:5px;border-radius:18px">QUARTAS DE FINAL</div><div class="p light z7 ls" style="height:60px;font-size:24px;padding-top:4px;border-radius:18px">JOGOS DE VOLTA</div>
+  </div>
+  <div class="ties">
+    ${tie(['FLA', 'FLAMENGO'], 2, 1, ['PAL', 'PALMEIRAS'], 'AGREGADO 3 – 2', true, false)}
+    ${tie(['CRU', 'CRUZEIRO'], 1, 1, ['BOT', 'BOTAFOGO'], 'AGREGADO 2 – 2 · PÊNALTIS 4 – 3', true, false)}
+    ${tie(['SAO', 'SÃO PAULO'], 0, 2, ['INT', 'INTERNACIONAL'], 'AGREGADO 1 – 3', false, true)}
+    ${tie(['GRE', 'GRÊMIO'], '–', '–', ['BAH', 'BAHIA'], 'HOJE · 21:30 · IDA 1 – 0', false, false)}
+  </div>
+  <div class="tag">CONCEITO · CONFRONTOS DA FASE</div>
+</div>`;
+
+const block = (x, y, rows, right) => `<div class="match ${right ? 'right' : ''}" style="left:${x}px;top:${y}px">${rows.map(([abbr, score, won]) => abbr
+  ? `<div class="row"><div class="p bteam z9" style="background:${C[abbr]};color:${ink(abbr)}">${crest(30)}${abbr}</div><div class="p black bsc z8 ${won ? 'won' : ''}">${score}</div></div>`
+  : `<div class="row"><div class="p bteam tbd z9">A DEFINIR</div><div class="p black bsc z8"> </div></div>`).join('')}</div>`;
+frames.bracket = `<div class="frame">
+  <div class="group" style="left:50%;transform:translateX(-50%);top:70px;height:60px">
+    <div class="p black z9 ls" style="height:60px;font-size:32px;padding-top:5px;border-radius:18px">COPA DO BRASIL</div><div class="p grey z8 ls" style="height:60px;font-size:28px;padding-top:5px;border-radius:18px">CHAVEAMENTO</div>
+  </div>
+  <svg style="position:absolute;inset:0" width="1920" height="1080" fill="none" stroke="#c9c9c9" stroke-width="3">
+    <path d="M360 380 H415 V750 M360 750 H415 M415 565 H470 M740 565 H825"/>
+    <path d="M1560 380 H1505 V750 M1560 750 H1505 M1505 565 H1450 M1180 565 H1095"/>
+  </svg>
+  <div class="lab" style="left:90px;top:285px">QUARTAS</div><div class="lab" style="left:470px;top:470px">SEMIFINAL</div>
+  <div class="lab" style="left:825px;top:470px;font-size:24px;color:#fff">FINAL</div>
+  <div class="lab" style="left:1180px;top:470px">SEMIFINAL</div><div class="lab" style="left:1560px;top:285px">QUARTAS</div>
+  ${block(90, 332, [['FLA', 3, true], ['PAL', 2]])}
+  ${block(90, 702, [['CRU', '2<small style="font-size:20px;margin-left:5px">(4)</small>', true], ['BOT', '2<small style="font-size:20px;margin-left:5px">(3)</small>']])}
+  ${block(470, 517, [['FLA', 1], ['CRU', 0]])}
+  ${block(825, 517, [[], []])}
+  ${block(1180, 517, [['INT', ''], []], true)}
+  ${block(1560, 332, [['SAO', 1], ['INT', 3, true]], true)}
+  ${block(1560, 702, [['GRE', 1], ['BAH', 0]], true)}
+  <div class="tag">CONCEITO · CHAVEAMENTO</div>
+</div>`;
+
+document.getElementById('root').innerHTML = part === 'a' ? frames.intro + frames.lineup : frames.ties + frames.bracket;
+</script>
+</body></html>
