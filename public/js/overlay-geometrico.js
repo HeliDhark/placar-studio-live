@@ -330,14 +330,32 @@
     later(920, () => { el.scene.style.visibility = 'hidden'; phase = 'idle'; });
   }
 
-  function render(snap, module = {}, wantShown = true) {
+  // Direto no estado final, sem a entrada (OBS reaberto com o placar aberto).
+  function showStill() {
+    clearTimers();
+    shown = true;
+    phase = 'idle';
+    ['home', 'away'].forEach(side => {
+      el[`${side}Crest`].hidden = true;
+      settle(el[`${side}Block`], { transform: 'translateX(0)', opacity: '1' });
+      settle(side === 'home' ? el.homeDig : el.awayDig, { transform: 'translateX(0)' });
+    });
+    settle(el.square, { clipPath: 'inset(0 0% 0 0%)' });
+    settle(el.vline, { transform: 'scaleY(1)' });
+    settle(el.clock, { transform: 'translate(-50%, 0)' });
+    settle(el.scene, { opacity: '1' });
+    el.scene.style.visibility = 'visible';
+    applyOpen(wantOpen, false);
+  }
+
+  function render(snap, module = {}, wantShown = true, options = {}) {
     if (!root || !snap) return;
     current = snap;
     const scale = Math.min(4, Math.max(0.1, Number(module.scale) || 1));
     el.scene.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${scale})`;
     paint(snap);
     ['home', 'away'].forEach(side => setDigit(side, snap[`${side}Score`], shown && phase === 'idle' && displayed[side] !== null));
-    if (wantShown && !shown) enter();
+    if (wantShown && !shown) (options.still ? showStill : enter)();
     else if (!wantShown && shown) leave();
   }
 

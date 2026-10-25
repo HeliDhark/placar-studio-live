@@ -238,6 +238,15 @@
     // Faixas (autor, cartão, substituição, VAR) entram na fila do Linha; a do autor espera o GOOOOL terminar.
     const strips = window.PlacarLinhaStrips;
     const stripRules = window.PlacarLinhaStripRules;
+    // Modelo Geométrico: Modelo 3 e Linha saem; o gol só troca o número (a animação do gol vem depois).
+    const geo = window.PlacarGeometrico;
+    if (scoreboardModule.template === 'geometrico' && geo) {
+      if (model3) model3.deactivate();
+      leaveLinha(visual, game);
+      renderGeo(game, scoreboardModule, shown, firstRender);
+      return;
+    }
+    if (geo) geo.hide();
     if (scoreboardModule.template === 'linha' && linha) {
       if (model3) model3.deactivate();
       linha.mount($('#linhaRoot'));
@@ -267,15 +276,7 @@
       renderLinha(game, scoreboardModule, shown);
       return;
     }
-    if (linha) {
-      linha.hide();
-      linhaWasShown = false;
-      if (window.PlacarLinhaTable) window.PlacarLinhaTable.update(visual.tableShow || {}, game, {}, false);
-      if (window.PlacarLinhaIntro) window.PlacarLinhaIntro.update(visual.introShow || {}, game, {}, false);
-      if (window.PlacarLinhaStage) window.PlacarLinhaStage.reset();
-      if (strips) strips.clear();
-      if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(null, false);
-    }
+    leaveLinha(visual, game);
     // Antes do placar: VAR, cartão e substituição entram na fila antes de o placar tocar a animação do cartão
     // vermelho somado (assim ela vem depois do GC).
     if (model3) fresh.forEach(event => {
@@ -337,6 +338,28 @@
   // A barra e a disputa ocupam o mesmo lugar: uma só entra depois que a outra saiu.
   let linhaWasShown = false;
   const LINHA_BAR_LEAVE = 900;
+  // Cena em outro modelo: o Linha sai com as telas e faixas dele.
+  function leaveLinha(visual, game) {
+    if (!window.PlacarLinha) return;
+    window.PlacarLinha.hide();
+    linhaWasShown = false;
+    if (window.PlacarLinhaTable) window.PlacarLinhaTable.update(visual.tableShow || {}, game, {}, false);
+    if (window.PlacarLinhaIntro) window.PlacarLinhaIntro.update(visual.introShow || {}, game, {}, false);
+    if (window.PlacarLinhaStage) window.PlacarLinhaStage.reset();
+    if (window.PlacarLinhaStrips) window.PlacarLinhaStrips.clear();
+    if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(null, false);
+  }
+
+  // Modelo Geométrico: abrir/fechar pelo campo open da cena; ao reabrir o OBS com ele aberto, aparece aberto, parado.
+  function renderGeo(game, module, shown, firstRender) {
+    const geo = window.PlacarGeometrico;
+    geo.mount($('#geoRoot'));
+    const open = module.open === true;
+    if (firstRender) geo.setOpen(open, true);
+    geo.render(window.PlacarGeometricoRules.geoSnapshot(game), module, shown, { still: firstRender && open });
+    geo.setOpen(open);
+  }
+
   const linhaShootout = game => (window.PlacarLinhaShootoutRules ? window.PlacarLinhaShootoutRules.shootoutSnapshot(game) : null);
   const linhaBarShown = (game, shown) => shown && !linhaShootout(game) && !(window.PlacarLinhaShootout && (window.PlacarLinhaShootout.debug().shown || window.PlacarLinhaShootout.busy())) && !(window.PlacarLinhaStage && window.PlacarLinhaStage.busy());
   function renderLinha(game, module, shown) {
@@ -386,6 +409,8 @@
         // Relógio andando sem estado novo: a barra do Linha também acompanha.
         if (game && module.template === 'linha' && window.PlacarLinha) {
           renderLinha(game, module, Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false);
+        } else if (game && module.template === 'geometrico' && window.PlacarGeometrico) {
+          renderGeo(game, module, Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false, false);
         } else if (game && window.PlacarModel3) {
           if (window.PlacarModel3.setSupersampling) {
             window.PlacarModel3.setSupersampling(Boolean(state && state.settings && state.settings.supersampling));
