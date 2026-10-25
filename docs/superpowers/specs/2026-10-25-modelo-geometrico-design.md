@@ -111,3 +111,21 @@ em `left 54.13, top 39.32`.
 - Aberto proporcional (0,706 dos blocos antigos): blocos 309,2; escudos centrados a 63,9 da ponta; nome até 50,17 px
   cabendo em 309,2 − 28; faixa da competição 518,2 × 31,76, 14,33 abaixo do relógio, League Spartan 29,75 px; palco
   `translate(320.4px, -4px) scale(0.928)`.
+
+## Faixas (gol, substituição, cartão, VAR) — 2026-10-25, aprovado
+
+Arte: `GOL PARTE 1/2 ANIMAÇÃO.svg`; conceito: `imagens-geometrico/faixas-conceito.png`. Canto de baixo à esquerda
+(tela), com deslocamento próprio nas Cenas (`stripX`, `stripY` no módulo do placar; padrão 0).
+
+- 16 barras de 47,75 × 139,4 a partir de x 60,3, encostadas no pé da tela, alternando preto e a cor do time (preto/
+  muito escura → secundária; VAR: cinza `#737373`).
+- Entrada: barras sobem da esquerda para a direita (~600 ms) → a primeira (preta) sobe até 895,8 (~300 ms) → estica
+  para a direita até 737 de largura trazendo o texto da faixa de cima (League Spartan, letra 32,2, a 7,1 da ponta)
+  (~500 ms) → foto (287 × 413 em x 630,2, pé na tela) e texto grande (League Spartan, letra 74,3, a 53,1 da ponta)
+  entram (~400 ms). Fica no ar (gol/cartão 6 s, substituição 7 s, VAR decisão 5 s; VAR checando fica até a decisão).
+  Saída: o inverso (~700 ms). Uma faixa por vez, em fila; só toca com o placar no ar.
+- Gol: faixa de cima = nome do time; texto = autor + minuto. Cartão: o cartão (amarelo/vermelho) antes do nome.
+  Substituição: faixa de cima "TIME · SUBSTITUIÇÃO minuto"; duas linhas ▲ verde entra / ▼ vermelho sai; foto de quem
+  entra. VAR: "VAR · TIME" e "CHECANDO …"/decisão, sem foto. Sem foto: só barras e texto. Textos longos diminuem para
+  caber antes da foto.
+- Dados: acontecimentos da central (gol com autor, autor, cartão, substituição, VAR), fotos do Banco.
