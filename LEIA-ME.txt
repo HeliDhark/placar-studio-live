@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.59
+PLACAR STUDIO LIVE 1.0.60
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,17 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Apresentação e escalação no Modelo Linha (1.0.60): a apresentação dos times
+ocupa a tela com a competição e a rodada, a faixa na cor de cada time atrás do
+escudo, o nome e a cidade do time, o X no meio e um rodapé com data, hora, estádio
+e cidade (só o que estiver preenchido). A escalação mostra uma tela por linha do
+esquema (goleiro, defesa, meio-campo, ataque) com as fotos (ou uma silhueta), o
+número, o nome, a função, a luva no goleiro e os cartões do jogo; depois o técnico
+e, por fim, a lista com o campo. Segue o modo da cena: automático ou com Avançar,
+um time ou os dois. Nas duas telas o placar sai e volta no fim; um gol no meio toca
+depois. Campos novos: Data e Hora (Preparar jogo) e Cidade do time (Preparar jogo
+e Banco).
 
 Acontecimentos (1.0.56): o servidor anota, uma vez, cada coisa que acontece no
 jogo (gol, gol retirado, autor, cartão, substituição, VAR, período, pênalti,
