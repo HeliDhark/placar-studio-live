@@ -244,9 +244,22 @@
       if (model3) model3.deactivate();
       leaveLinha(visual, game);
       renderGeo(game, scoreboardModule, shown, firstRender);
+      // Faixas do Geométrico (gol com autor, cartão, substituição, VAR) pelos acontecimentos novos da central.
+      const geoStrips = window.PlacarGeoStrips;
+      const geoRules = window.PlacarGeoStripRules;
+      if (geoStrips && geoRules) {
+        geoStrips.attach($('#geoStripsRoot'));
+        geoStrips.setPosition(scoreboardModule.stripX, scoreboardModule.stripY);
+        geoStrips.setLive(shown);
+        fresh.forEach(event => geoRules.fromEvent(event, game, { events: list, catalog: state.catalog }).forEach(geoStrips.play));
+        // Ao abrir com uma checagem de VAR em andamento, ela volta.
+        const varNow = visual.varShow || {};
+        if (firstRender && varNow.phase === 'check' && varNow.id) geoRules.fromEvent({ type: 'var', data: varNow }, game, {}).forEach(geoStrips.play);
+      }
       return;
     }
     if (geo) geo.hide();
+    if (window.PlacarGeoStrips) window.PlacarGeoStrips.clear();
     if (scoreboardModule.template === 'linha' && linha) {
       if (model3) model3.deactivate();
       linha.mount($('#linhaRoot'));

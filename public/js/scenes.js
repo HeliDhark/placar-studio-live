@@ -152,6 +152,7 @@
         : 'Placar de TV (Modelo 3). Posição 0/0 e escala 1 = canto superior esquerdo, como na TV.';
     // Abrir/fechar o placar (só no Modelo Geométrico).
     $('#visualGeoOpen').hidden = !geo;
+    $('#visualGeoStrips').hidden = !geo;
     $('#visualGeoOpen').textContent = module.open ? 'Fechar placar' : 'Abrir placar';
     if (!linha && !geo) renderTvOptions(module);
     $$('[data-visual-field]').forEach(input => {

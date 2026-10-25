@@ -750,7 +750,7 @@ function defaultVisualModule(source = {}) {
   if (!SCOREBOARD_TEMPLATES.includes(incoming.template)) { delete incoming.x; delete incoming.y; delete incoming.scale; }
   OLD_SCOREBOARD_KEYS.forEach(key => { delete incoming[key]; });
   // x/y deslocam o gráfico inteiro; a escala parte do canto do placar.
-  const value = deepMerge({ enabled: true, template: 'tv', gameId: 'game_1', x: 0, y: 0, scale: 1, open: false, openOnEnter: false, textFont: '', numberFont: '', clockFont: '' }, incoming);
+  const value = deepMerge({ enabled: true, template: 'tv', gameId: 'game_1', x: 0, y: 0, scale: 1, open: false, stripX: 0, stripY: 0, openOnEnter: false, textFont: '', numberFont: '', clockFont: '' }, incoming);
   const finite = (number, fallback) => Number.isFinite(Number(number)) ? Number(number) : fallback;
   value.template = SCOREBOARD_TEMPLATES.includes(incoming.template) ? incoming.template : 'tv';
   value.x = finite(value.x, 0);
@@ -759,6 +759,9 @@ function defaultVisualModule(source = {}) {
   value.openOnEnter = value.openOnEnter === true;
   // Modelo Geométrico: placar aberto (nomes completos, escudos e campeonato) pelo botão, por cena.
   value.open = value.open === true || value.open === 1 || value.open === 'true';
+  // Faixas do Geométrico (gol, cartão, substituição, VAR): deslocamento próprio, a partir do canto de baixo.
+  value.stripX = Math.min(2000, Math.max(-2000, finite(value.stripX, 0)));
+  value.stripY = Math.min(1000, Math.max(-1000, finite(value.stripY, 0)));
   value.textFont = safeFontName(value.textFont);
   value.numberFont = safeFontName(value.numberFont);
   value.clockFont = safeFontName(value.clockFont);

@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.62
+PLACAR STUDIO LIVE 1.0.63
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,14 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Faixas do Modelo Geométrico (1.0.63): no canto de baixo, as barras do time sobem,
+a primeira (preta) sobe mais e se estica até o fim da última barra com o nome do
+time; entram a foto do jogador (do Banco ou da escalação) e o texto grande. Tocam
+sozinhas pela central: gol com autor ("PEDRO 21'"), cartão amarelo/vermelho,
+substituição (entra ▲ / sai ▼, foto de quem entra) e VAR (barras cinza; a
+checagem fica até a decisão). Uma por vez, só com o placar no ar. Em Cenas, o
+cartão "Faixas" desloca a posição (X/Y).
 
 Modelo Geométrico, tamanho novo (1.0.62): placar menor, com o quadro do placar
 retangular. A caixa do relógio tem a largura do quadro e não alarga: com o relógio
