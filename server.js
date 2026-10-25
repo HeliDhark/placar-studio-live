@@ -743,20 +743,22 @@ function newGame(id, name, source = {}) {
 
 // Placar da cena: Modelo 3 (TV) ou Modelo Linha. Cena antiga do Padrão/Simplificado (removidos na 1.0.55) entra no
 // Modelo 3 com a posição e a escala dele, porque x/y/escala deles tinham outro sentido.
-const SCOREBOARD_TEMPLATES = ['tv', 'linha'];
+const SCOREBOARD_TEMPLATES = ['tv', 'linha', 'geometrico'];
 const OLD_SCOREBOARD_KEYS = ['width', 'penaltyX', 'penaltyY', 'penaltyScale', 'brightness', 'contrast', 'saturation', 'animationSpeed', 'fontFamily', 'fontSharpness', 'competitionFontSize', 'teamFontSize', 'scoreFontSize', 'clockFontSize'];
 function defaultVisualModule(source = {}) {
   const incoming = clone(source || {});
   if (!SCOREBOARD_TEMPLATES.includes(incoming.template)) { delete incoming.x; delete incoming.y; delete incoming.scale; }
   OLD_SCOREBOARD_KEYS.forEach(key => { delete incoming[key]; });
   // x/y deslocam o gráfico inteiro; a escala parte do canto do placar.
-  const value = deepMerge({ enabled: true, template: 'tv', gameId: 'game_1', x: 0, y: 0, scale: 1, openOnEnter: false, textFont: '', numberFont: '', clockFont: '' }, incoming);
+  const value = deepMerge({ enabled: true, template: 'tv', gameId: 'game_1', x: 0, y: 0, scale: 1, open: false, openOnEnter: false, textFont: '', numberFont: '', clockFont: '' }, incoming);
   const finite = (number, fallback) => Number.isFinite(Number(number)) ? Number(number) : fallback;
   value.template = SCOREBOARD_TEMPLATES.includes(incoming.template) ? incoming.template : 'tv';
   value.x = finite(value.x, 0);
   value.y = finite(value.y, 0);
   value.scale = Math.min(4, Math.max(.1, finite(value.scale, 1)));
   value.openOnEnter = value.openOnEnter === true;
+  // Modelo Geométrico: placar aberto (nomes completos, escudos e campeonato) pelo botão, por cena.
+  value.open = value.open === true || value.open === 1 || value.open === 'true';
   value.textFont = safeFontName(value.textFont);
   value.numberFont = safeFontName(value.numberFont);
   value.clockFont = safeFontName(value.clockFont);
