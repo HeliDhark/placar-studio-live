@@ -122,6 +122,7 @@
     el.layers = make('linha-layers', root);
     el.strips = make('linha-strips', el.layers);
     el.shootout = make('linha-shootout', el.layers);
+    el.table = make('linha-table', el.layers);
     // Período e acréscimo começam escondidos atrás da vizinha.
     [el.period, el.added].forEach(node => { node.dataset.on = '0'; node.style.transform = 'translateX(-200px)'; node.style.opacity = '0'; });
   }
@@ -376,7 +377,7 @@
     if (shown) leave();
   }
 
-  const layer = name => (['strips', 'shootout'].includes(name) ? el[name] || null : null);
+  const layer = name => (['strips', 'shootout', 'table'].includes(name) ? el[name] || null : null);
   const isBusy = () => Boolean(playing);
 
   window.PlacarLinha = { mount, render, goal, testGoal: goal, cancelGoals, hide, layer, isBusy, debug: () => ({ shown, playing: Boolean(playing), queue: queue.length, displayed: { ...displayed }, layout: layout && { ...layout } }) };

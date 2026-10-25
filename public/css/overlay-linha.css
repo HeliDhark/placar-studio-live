@@ -62,3 +62,56 @@
 .lso-k.is-hit{background:#14c46b}.lso-k.is-miss{background:#e3121b}.lso-k.is-wait{box-shadow:inset 0 0 0 3px #8a8a8a}.lso-k.is-next{box-shadow:inset 0 0 0 3px #fff}
 .lso-tag{background:#a6a6a6;color:#151515}
 .lso-label{display:block;font:700 22px/1 'League Spartan',Arial,sans-serif;letter-spacing:.5px;transform:translateY(2px)}
+/* Tabela: mini embaixo da barra (58,132; 520 de largura) e completa em tela cheia (395,26; 1130), medidas do conceito. */
+.linha-table{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.lt-box{position:absolute;color:#fff}
+.lt-mini{left:58px;top:132px;width:520px}
+.lt-full{left:395px;top:26px;width:1130px}
+.lt-line{position:relative;display:flex}
+.lt-pill{position:relative;display:flex;align-items:center;box-sizing:border-box;white-space:nowrap}
+.lt-title{background:#0b0b0b;font:400 28px/1 Anton,Impact,sans-serif;letter-spacing:.5px}
+.lt-cols{background:#262626;font:400 26px/1 Anton,Impact,sans-serif}
+.lt-pos{justify-content:center;background:#0b0b0b;font:400 24px/1 Anton,Impact,sans-serif}
+.lt-team{color:#fff}
+.lt-name{font:700 26px/1 'League Spartan',Arial,sans-serif;transform:translateY(3px)}
+.lt-crest{object-fit:contain;flex:none}
+.lt-stats{flex:1;background:linear-gradient(90deg,#0b0b0b,#262626);font:400 24px/1 Anton,Impact,sans-serif}
+.lt-cell{position:relative;text-align:center;flex:none}
+.lt-cell+.lt-cell::before{content:'';position:absolute;left:0;top:50%;width:2px;background:#8a8a8a;border-radius:1px}
+.lt-sg{margin-left:auto;background:#3a3a3a;align-self:stretch;display:flex;align-items:center;justify-content:center}
+.lt-cols .lt-sg{background:none}
+.lt-sg::before{display:none}
+.lt-cell.is-live{box-shadow:inset 0 -3px 0 #ffd400}
+.lt-delta{position:absolute;justify-content:center;background:#a6a6a6;font:400 20px/1 Anton,Impact,sans-serif}
+.lt-delta.is-up{color:#0c7a3a}.lt-delta.is-down{color:#b3121a}
+.lt-sep{height:10px;margin:2px 0 6px 56px;width:40px;border-bottom:3px solid #8a8a8a}
+/* mini */
+.lt-mini .lt-head{height:44px;margin-bottom:5px}
+.lt-mini .lt-title{width:267px;height:44px;border-radius:15px;padding-left:20px}
+.lt-mini .lt-cols{width:268px;height:44px;margin-left:-15px;padding-left:15px;border-radius:15px}
+.lt-mini .lt-cell{width:66px}
+.lt-mini .lt-cell+.lt-cell::before{height:18px;margin-top:-9px}
+.lt-mini .lt-sg{width:80px;border-radius:12px}
+.lt-mini .lt-row{height:36px;margin-bottom:4px}
+.lt-mini .lt-pos{width:52px;height:36px;border-radius:12px}
+.lt-mini .lt-team{width:180px;height:36px;margin-left:-12px;padding-left:22px;gap:12px;border-radius:12px}
+.lt-mini .lt-crest{width:26px;height:26px}
+.lt-mini .lt-stats{height:36px;margin-left:-12px;padding-left:44px;border-radius:12px}
+.lt-mini .lt-delta{left:530px;top:0;width:36px;height:36px;border-radius:12px}
+/* completa */
+.lt-full .lt-head{height:66px;margin-bottom:6px}
+.lt-full .lt-title{width:522px;height:66px;border-radius:22px;padding-left:38px;font-size:46px}
+.lt-full .lt-cols{width:630px;height:66px;margin-left:-22px;padding-left:22px;border-radius:22px;font-size:38px}
+.lt-full .lt-cell{width:100px}
+.lt-full .lt-cell+.lt-cell::before{height:22px;margin-top:-11px}
+.lt-full .lt-sg{width:112px;border-radius:14px}
+.lt-full .lt-row{height:40px;margin-bottom:5px}
+.lt-full .lt-pos{width:92px;height:40px;border-radius:14px;font-size:30px}
+.lt-full .lt-team{width:372px;height:40px;margin-left:-14px;padding-left:28px;gap:20px;border-radius:14px}
+.lt-full .lt-name{font-size:29px}
+.lt-full .lt-crest{width:34px;height:34px}
+.lt-full .lt-stats{height:40px;margin-left:-14px;padding-left:64px;border-radius:14px;font-size:30px}
+.lt-full .lt-sep{margin-left:96px}
+.lt-legend{display:flex;gap:26px;margin-top:8px;font:700 20px 'League Spartan',Arial,sans-serif;color:#eee}
+.lt-legend span{display:flex;align-items:center;gap:9px}
+.lt-legend i{display:inline-block;width:30px;height:20px;border-radius:7px}

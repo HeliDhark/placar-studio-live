@@ -184,12 +184,12 @@
 
   // Entrada das pílulas (faixas e disputa de pênaltis): cada uma sai de trás da vizinha da esquerda, linha a linha.
   // Devolve quanto tempo leva (contando a espera inicial `wait`).
-  function enterPills(rows, tuck = TUCK, wait = 0) {
+  function enterPills(rows, tuck = TUCK, wait = 0, lineStep = 150) {
     let total = 0;
     rows.forEach((row, lineIndex) => [...row.children].forEach((node, index) => {
       node.style.zIndex = String(20 - index);
       const from = index === 0 ? -40 : -(node.offsetWidth - tuck);
-      const delay = wait + lineIndex * 150 + index * 120;
+      const delay = wait + lineIndex * lineStep + index * 120;
       node.dataset.from = String(from);
       total = Math.max(total, delay + ENTER);
       node.getAnimations().forEach(animation => animation.cancel());
@@ -199,14 +199,14 @@
   }
 
   // Saída: cada pílula apaga entrando por baixo da vizinha; devolve quanto tempo leva.
-  function leavePills(container) {
+  function leavePills(container, step = 30) {
     const nodes = [...container.querySelectorAll('[data-from]')];
     nodes.forEach((node, index) => {
       const to = Number(node.dataset.from) || -40;
       node.getAnimations().forEach(animation => animation.cancel());
-      once(node, [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${to}px)`, opacity: 0 }], LEAVE, (nodes.length - index) * 30, { transform: `translateX(${to}px)`, opacity: '0' });
+      once(node, [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${to}px)`, opacity: 0 }], LEAVE, (nodes.length - index) * step, { transform: `translateX(${to}px)`, opacity: '0' });
     });
-    return LEAVE + nodes.length * 30;
+    return LEAVE + nodes.length * step;
   }
 
   function draw(strip) {
@@ -221,7 +221,9 @@
 
   function next() {
     if (current || leaving || !queue.length || !layer) return;
-    if (window.PlacarLinha && window.PlacarLinha.isBusy && window.PlacarLinha.isBusy()) {
+    // Espera o GOOOOL e a tabela (a mini fica no mesmo lugar das faixas).
+    const table = window.PlacarLinhaTable;
+    if ((window.PlacarLinha && window.PlacarLinha.isBusy && window.PlacarLinha.isBusy()) || (table && table.covering && table.covering())) {
       if (!waiting) waiting = setTimeout(() => { waiting = null; next(); }, 150);
       return;
     }
