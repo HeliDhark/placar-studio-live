@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.60
+PLACAR STUDIO LIVE 1.0.61
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,17 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Modelo Geométrico (1.0.61): terceiro modelo de placar, escolhido por cena em Cenas
+do OBS. Entra no canto com os escudos cercados de contornos nas cores do time; o
+quadro preto abre, a linha branca abre, os escudos entram por trás do quadro, as
+barras dos times saem do quadro com os números saindo da linha do meio e o relógio
+desce. O acréscimo fica dentro da caixa do relógio (que alarga centrada) e, sem
+relógio, aparece o momento do jogo (PRÉ-JOGO, INTERVALO, PÊNALTIS...). Placar de
+dois dígitos diminui o número, sem mudar o desenho. O botão "Abrir placar" (Cenas
+e Ao vivo) leva o placar um pouco para o centro com os nomes completos, os escudos
+nas pontas e a faixa da competição embaixo; "Fechar placar" volta ao canto. Reabrir
+o OBS com ele aberto mostra aberto, parado. Por enquanto sem animação de gol.
 
 Apresentação e escalação no Modelo Linha (1.0.60): a apresentação dos times
 ocupa a tela com a competição e a rodada, a faixa na cor de cada time atrás do
