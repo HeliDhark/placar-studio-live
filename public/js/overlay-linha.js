@@ -199,22 +199,41 @@
     displayed[side] = value;
     if (!animate || !previous) { if (previous) previous.remove(); return; }
     // O fim fica no estilo (o número novo parado e visível), sem depender de animação segurando o último quadro.
-    previous.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], { duration: 420, easing: EASE, fill: 'forwards' }).finished.then(() => previous.remove()).catch(() => previous.remove());
-    next.animate([{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 420, easing: EASE });
+    const dropPrev = () => previous.remove();
+    previous.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], { duration: 420, easing: EASE, fill: 'forwards' }).finished.then(dropPrev).catch(dropPrev);
+    setTimeout(dropPrev, 450);
+    const enterAnim = next.animate([{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 420, easing: EASE });
+    setTimeout(() => { try { enterAnim.cancel(); } catch {} }, 450);
   }
 
   // Período e acréscimo: deslizam de trás da vizinha quando aparecem e voltam quando somem.
   // O estado final fica no estilo (as animações não seguram o fim), o que também redesenha bem no navegador do OBS.
-  function settle(node, transform, opacity) {
+  function settle(node, transform, opacity, clipPath) {
+    clearTimeout(node._onceTimer);
     node.getAnimations().forEach(animation => animation.cancel());
     node.style.transform = transform;
     node.style.opacity = opacity;
+    if (clipPath !== undefined) node.style.clipPath = clipPath;
   }
   const once = (node, frames, duration, delay, end) => {
+    clearTimeout(node._onceTimer);
+    const applyEnd = () => {
+      node.style.transform = end.transform;
+      node.style.opacity = end.opacity;
+      if (end.clipPath !== undefined) node.style.clipPath = end.clipPath;
+    };
     const animation = node.animate(frames, { duration, delay, easing: EASE, fill: 'backwards' });
-    animation.finished.then(() => { node.style.transform = end.transform; node.style.opacity = end.opacity; animation.cancel(); }).catch(() => {});
-    node.style.transform = end.transform;
-    node.style.opacity = end.opacity;
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(node._onceTimer);
+      applyEnd();
+      try { animation.cancel(); } catch {}
+    };
+    animation.finished.then(done).catch(() => { finished = true; clearTimeout(node._onceTimer); });
+    node._onceTimer = setTimeout(done, delay + duration + 50);
+    applyEnd();
     return animation;
   };
   function toggleSide(node, visible, width) {
@@ -247,9 +266,12 @@
   }
 
   // Entrada no ritmo do pacote: placar 0–600 ms; siglas 600–1750; período/relógio 1750–2450; acréscimo 2300–2900.
+  let leaveTimer = 0;
   function enter() {
     shown = true;
+    clearTimeout(leaveTimer);
     el.stage.style.visibility = 'visible';
+    [el.homeDigit, el.awayDigit].forEach(box => { box.style.opacity = '1'; });
     const spot = layout;
     // Cada peça fica invisível até a vez dela; então aparece já escondida atrás da vizinha e desliza para fora.
     const slide = (node, from, duration, delay) => {
@@ -261,8 +283,13 @@
       ], duration, delay, { transform: 'translateX(0)', opacity: '1' });
     };
     el.score.getAnimations().forEach(animation => animation.cancel());
-    once(el.score, [{ clipPath: 'inset(-60px 50% -60px 50%)', opacity: 1 }, { clipPath: 'inset(-60px 0 -60px 0)', opacity: 1 }], 600, 0, { transform: 'none', opacity: '1' });
-    el.score.style.clipPath = 'inset(-60px 0 -60px 0)';
+    once(
+      el.score,
+      [{ clipPath: 'inset(-60px 50% -60px 50%)', opacity: 1 }, { clipPath: 'inset(-60px 0px -60px 0px)', opacity: 1 }],
+      600,
+      0,
+      { transform: 'none', opacity: '1', clipPath: 'none' }
+    );
     slide(el.home, TEAM_W, 1150, 600);
     slide(el.away, -TEAM_W, 1150, 600);
     const periodOn = el.period.dataset.on === '1';
@@ -274,6 +301,8 @@
   // Saída: o inverso, em ~900 ms; cada peça apaga enquanto entra por baixo da vizinha (nada fica amontoado à vista).
   function leave() {
     shown = false;
+    clearTimeout(leaveTimer);
+    if (playing) { cancelGoals(); finishGoal(); }
     const spot = layout;
     const hideUnder = (node, to, duration, delay) => {
       node.getAnimations().forEach(animation => animation.cancel());
@@ -285,13 +314,21 @@
     hideUnder(el.home, TEAM_W, 350, 350);
     hideUnder(el.away, -TEAM_W, 350, 350);
     el.score.getAnimations().forEach(animation => animation.cancel());
-    const closing = el.score.animate([{ clipPath: 'inset(-60px 0 -60px 0)' }, { clipPath: 'inset(-60px 50% -60px 50%)' }], { duration: 250, delay: 650, easing: EASE, fill: 'forwards' });
+    const closing = once(
+      el.score,
+      [{ clipPath: 'inset(-60px 0px -60px 0px)', opacity: 1 }, { clipPath: 'inset(-60px 50% -60px 50%)', opacity: 0 }],
+      250,
+      650,
+      { transform: 'none', opacity: '0', clipPath: 'inset(-60px 50% -60px 50%)' }
+    );
     closing.finished.then(() => { if (!shown) el.stage.style.visibility = 'hidden'; }).catch(() => {});
+    leaveTimer = setTimeout(() => { if (!shown) el.stage.style.visibility = 'hidden'; }, 920);
   }
 
   // ---- Gol: faixas nas cores do time sobem, escudo sobe e vai para a esquerda, GOOOOL preenche; depois descem. ----
   // Faixas finas (~30 px): quantas couberem na barra; o tempo total da subida não muda com a quantidade.
   const STRIPE_W = 30;
+  let hideDigitsTimer = 0;
   async function playGoal(item) {
     const team = current[item.side];
     const [first, second] = goalColors(team.primary, team.secondary);
@@ -312,8 +349,10 @@
     });
     stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], 330, index * step));
     // As pontas dos números (que saem da barra) somem enquanto as faixas cobrem a barra.
-    setTimeout(() => [el.homeDigit, el.awayDigit].forEach(box => { box.style.opacity = '0'; }), 120);
+    clearTimeout(hideDigitsTimer);
+    hideDigitsTimer = setTimeout(() => { if (playing === item && !item.cancelled) [el.homeDigit, el.awayDigit].forEach(box => { box.style.opacity = '0'; }); }, 120);
     await wait(600);
+    if (item.cancelled || playing !== item) return finishGoal();
     let crestEnd = 18;
     if (team.crest) {
       const crest = make('lg-crest', box, 'img');
@@ -323,8 +362,10 @@
       const center = width / 2 - 20;
       run(crest, [{ transform: `translate(${center}px, 30px)`, opacity: 0 }, { transform: `translate(${center}px, 0)`, opacity: 1 }], 250);
       await wait(250);
+      if (item.cancelled || playing !== item) return finishGoal();
       run(crest, [{ transform: `translate(${center}px, 0)` }, { transform: 'translate(14px, 0)' }], 250);
       await wait(250);
+      if (item.cancelled || playing !== item) return finishGoal();
       crestEnd = 14 + 40 + 14;
     }
     const word = make('lg-word', box, 'span');
@@ -341,15 +382,18 @@
     word.style.paintOrder = 'stroke fill';
     run(word, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 500);
     await wait(500 + 2000);
-    if (item.cancelled) return finishGoal(stripes);
+    if (item.cancelled || playing !== item) return finishGoal(stripes);
     [...box.querySelectorAll('.lg-word, .lg-crest')].forEach(node => run(node, [{ opacity: 1, transform: getComputedStyle(node).transform === 'none' ? 'none' : getComputedStyle(node).transform }, { opacity: 0 }], 200));
     await wait(200);
+    if (item.cancelled || playing !== item) return finishGoal(stripes);
     stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(0)' }, { transform: 'translateY(101%)' }], 330, index * step));
     await wait(600);
+    if (playing !== item) return;
     finishGoal(stripes);
   }
 
   function finishGoal() {
+    clearTimeout(hideDigitsTimer);
     el.goal.textContent = '';
     el.goal.style.display = 'none';
     [el.homeDigit, el.awayDigit].forEach(box => { box.style.opacity = '1'; });

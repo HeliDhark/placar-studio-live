@@ -94,6 +94,17 @@ test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e a
   const [narrow, wide] = [await clockWidth(11 * 60 + 11), await clockWidth(40 * 60 + 8)];
   assert.deepEqual([narrow[0], wide[0]], ['11:11', '40:08']);
   assert.equal(narrow[1], wide[1], 'mesma largura da pílula do relógio');
+
+  // Ir para o Modelo Geométrico e voltar para o Modelo Linha: números e quadro do placar continuam visíveis.
+  now = await call('/api/state');
+  await call('/api/patch', { visuals: { ...now.visuals, items: now.visuals.items.map((scene, index) => index === 0 ? { ...scene, modules: { ...scene.modules, scoreboard: { ...scene.modules.scoreboard, template: 'geometrico' } } } : scene) } });
+  await wait(1200);
+  now = await call('/api/state');
+  await call('/api/patch', { visuals: { ...now.visuals, items: now.visuals.items.map((scene, index) => index === 0 ? { ...scene, modules: { ...scene.modules, scoreboard: { ...scene.modules.scoreboard, template: 'linha' } } } : scene) } });
+  await wait(1200);
+  const backToLinha = await linha.run("(() => { const s = getComputedStyle(document.querySelector('.lp-score')); const h = getComputedStyle(document.querySelector('.lp-digit-home')); return { op: s.opacity, clip: s.clipPath, digitOp: h.opacity, text: document.querySelector('.lp-digit-home').textContent }; })()");
+  assert.deepEqual(backToLinha, { op: '1', clip: 'none', digitOp: '1', text: '1' });
+
   linha.ws.close();
   tv.ws.close();
 });
