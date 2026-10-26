@@ -26,7 +26,7 @@ const killTree = child => {
   if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
   else child.kill();
 };
-test.after(() => { killTree(browser); killTree(server); });
+test.after(() => { killTree(browser); killTree(server); try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} try { fs.rmSync(dataRoot, { recursive: true, force: true }); } catch {} });
 
 const connect = async url => {
   const ws = new WebSocket(url);

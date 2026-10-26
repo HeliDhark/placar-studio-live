@@ -65,7 +65,16 @@ let state;
 try { state = readJson(isMain ? statePath : defaultStatePath); }
 catch { state = readJson(defaultStatePath); }
 
+let pendingWriteTimer = null;
+let hasPendingWrite = false;
+
 function atomicWrite() {
+  if (!isMain) return;
+  if (pendingWriteTimer) {
+    clearTimeout(pendingWriteTimer);
+    pendingWriteTimer = null;
+  }
+  hasPendingWrite = false;
   const temporary = `${statePath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(temporary, JSON.stringify(state, null, 2));
   try {
@@ -80,6 +89,19 @@ function atomicWrite() {
       throw err;
     }
   }
+}
+
+function scheduleWrite(delayMs = 15000) {
+  if (!isMain) return;
+  hasPendingWrite = true;
+  if (pendingWriteTimer) return;
+  pendingWriteTimer = setTimeout(() => {
+    pendingWriteTimer = null;
+    if (hasPendingWrite) {
+      try { atomicWrite(); } catch {}
+    }
+  }, delayMs);
+  if (pendingWriteTimer.unref) pendingWriteTimer.unref();
 }
 
 function clone(value) {
@@ -1328,9 +1350,12 @@ function normalizeEvents(source) {
 
 function commit(origin = 'painel', gameId = '', quietGameIds = []) {
   syncLegacyPrimary(state);
+  const seqBefore = Number(state.events && state.events.seq) || 0;
   recordEvents(origin, gameId, quietGameIds);
+  const seqAfter = Number(state.events && state.events.seq) || 0;
   state.revision = Math.max(0, Number(state.revision) || 0) + 1;
-  atomicWrite();
+  if (origin === 'sofascore' && seqAfter === seqBefore) scheduleWrite(15000);
+  else atomicWrite();
 }
 
 function finiteNumber(value) {
@@ -3519,6 +3544,9 @@ function syncWindowsFeederProcess(forceRestart = false) {
 }
 
 function cleanup() {
+  if (hasPendingWrite) {
+    try { atomicWrite(); } catch {}
+  }
   if (windowsFeederRestartTimer) clearTimeout(windowsFeederRestartTimer);
   windowsFeederRestartTimer = null;
   try { if (windowsFeederProcess) windowsFeederProcess.kill(); } catch {}

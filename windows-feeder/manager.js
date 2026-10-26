@@ -175,6 +175,7 @@ async function ensureEdge() {
   edgeProcess = spawn(executable, [
     '--headless=new', `--user-agent=${desktopUserAgent(executable)}`,
     `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profilePath}`,
+    '--disk-cache-size=20971520', '--media-cache-size=1048576',
     '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows', '--disable-blink-features=AutomationControlled',
     '--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling',
