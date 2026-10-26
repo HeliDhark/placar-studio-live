@@ -1709,6 +1709,11 @@ test('substituição: servidor normaliza saídas, levas e pedido', async () => {
   assert.equal(shown.visual.subShow.side, 'home');
   assert.equal(shown.visual.subShow.pairs.length, 5);
   assert.deepEqual(shown.visual.subShow.pairs[0], { outNumber: '1234', outName: 'Sai 0', inNumber: '0', inName: 'Entra 0' });
+  // Substituição manual enviada depois de uma leva automática em events não deve reaproveitar o events antigo (ex.: lado oposto).
+  await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { subShow: { id: 8, side: 'away', pairs: [{ outNumber: '11', outName: 'Rodrygo', inNumber: '15', inName: 'Güler' }], events: [{ side: 'away', pairs: [{ outNumber: '11', outName: 'Rodrygo', inNumber: '15', inName: 'Güler' }] }] } } }) });
+  const manualAfterAuto = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { subShow: { id: 9, side: 'home', pairs: [{ outNumber: '9', outName: 'Lewandowski', inNumber: '6', inName: 'Gavi' }] } } }) });
+  assert.equal(manualAfterAuto.visual.subShow.side, 'home');
+  assert.deepEqual(manualAfterAuto.visual.subShow.events, [{ side: 'home', pairs: [{ outNumber: '9', outName: 'Lewandowski', inNumber: '6', inName: 'Gavi' }] }]);
 });
 
 test('painel tem a linha de substituição', async () => {

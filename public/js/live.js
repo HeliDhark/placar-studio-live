@@ -683,9 +683,10 @@
     }));
     const next = rules.applySubstitutions(lineup, pairs);
     if (!next) return control.toast('Confira os pares: jogador repetido ou vazio.', true);
+    const subPairsPayload = chosen.map(pair => ({ outNumber: pair.out.number, outName: pair.out.name, inNumber: pair.in.number, inName: pair.in.name }));
     control.queuePatch({
       lineups: { [subSide]: { starters: next.starters, bench: next.bench, subbedOff: next.subbedOff, subLog: next.subLog } },
-      visual: { subShow: { id: Date.now(), side: subSide, pairs: chosen.map(pair => ({ outNumber: pair.out.number, outName: pair.out.name, inNumber: pair.in.number, inName: pair.in.name })) } }
+      visual: { subShow: { id: Date.now(), side: subSide, pairs: subPairsPayload, events: [{ side: subSide, pairs: subPairsPayload }] } }
     });
     control.toast(chosen.map(pair => `${subLabel(pair.in)} no lugar de ${subLabel(pair.out)}`).join(' · ') + '.');
     subPairs = [{ out: '', in: '' }];

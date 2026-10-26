@@ -3369,6 +3369,10 @@ const server = http.createServer(async (req, res) => {
           deepMerge(prim.stats, patch.stats);
         }
       }
+      if (safeObject(patch.visual) && safeObject(patch.visual.subShow) && !Array.isArray(patch.visual.subShow.events) && Array.isArray(patch.visual.subShow.pairs)) {
+        const subSide = patch.visual.subShow.side === 'away' ? 'away' : 'home';
+        patch.visual.subShow.events = [{ side: subSide, pairs: patch.visual.subShow.pairs }];
+      }
       deepMerge(state, patch);
       migrateState(state);
       if (remoteWasEnabled && !state.remote.enabled) {
