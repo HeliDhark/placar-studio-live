@@ -151,7 +151,8 @@
   function place(snap) {
     const homeW = isOpen ? Math.max(TEAM_W, textWidth(el.homeText) + 44) : TEAM_W;
     const awayW = isOpen ? Math.max(TEAM_W, textWidth(el.awayText) + 44) : TEAM_W;
-    const scoreW = Math.max(SCORE_W, 78 * Math.max(String(snap.home.score).length, String(snap.away.score).length) + 0);
+    const maxDigits = Math.max(String(snap.home.score).length, String(snap.away.score).length);
+    const scoreW = maxDigits <= 1 ? SCORE_W : Math.max(SCORE_W, SCORE_W + (maxDigits - 1) * 36);
     const clockW = Math.max(108, clockSlotWidth(snap.clockText) + 34);
     const periodW = snap.showPeriod ? Math.max(SIDE_W, textWidth(el.periodText) + 30) : 0;
     const addedW = snap.added ? Math.max(SIDE_W, textWidth(el.addedText) + 30) : 0;
@@ -198,6 +199,9 @@
     const box = side === 'home' ? el.homeDigit : el.awayDigit;
     if (!box) return;
     box.style.opacity = '1';
+    const strVal = String(value);
+    box.classList.toggle('is-double', strVal.length === 2);
+    box.classList.toggle('is-triple', strVal.length >= 3);
     const existingSpan = box.querySelector('span');
     if (displayed[side] === value && existingSpan) return;
     // Só o número mais recente conta como "anterior"; sobras de trocas rápidas saem na hora.

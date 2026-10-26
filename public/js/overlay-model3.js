@@ -326,6 +326,13 @@
         return [from, to];
       },
       fill(layer, original, context) {
+        if (layer.kind === 'text') {
+          const content = String(layer.text && layer.text.content || '').trim();
+          const side = nameSide(content);
+          if (side && data[side] && data[side].textColor) {
+            return data[side].textColor;
+          }
+        }
         const color = String(original || '').toLowerCase();
         // Faixinha e seu brilho (#5DBBEC, quase o mesmo tom): cores do uniforme, de fora para dentro.
         if (color === '#ff6a8cd2' || color === '#ff5dbbec') return stripPaint(sideByX(context), context);
@@ -817,18 +824,19 @@
     return keys && keys.length ? keys[keys.length - 1].v : '#ffffe600';
   })();
   const crestFallbacks = new Map();
-  function crestFallback(abbr) {
-    if (crestFallbacks.has(abbr)) return crestFallbacks.get(abbr);
+  function crestFallback(abbr, color = '#ffffff') {
+    const key = `${abbr}:${color}`;
+    if (crestFallbacks.has(key)) return crestFallbacks.get(key);
     const element = document.createElement('canvas');
     element.width = 240;
     element.height = 240;
     const g = element.getContext('2d');
-    g.fillStyle = '#ffffff';
+    g.fillStyle = color;
     g.font = 'bold 96px "Segoe UI", Arial, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(abbr, 120, 124);
-    crestFallbacks.set(abbr, element);
+    crestFallbacks.set(key, element);
     return element;
   }
 
@@ -843,7 +851,7 @@
         return original;
       },
       image(layer) {
-        if (layer.label === 'Escudo') return (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '');
+        if (layer.label === 'Escudo') return (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '', team.textColor || '#ffffff');
         // Foto do jogador: sem foto (ou ainda carregando), nada no lugar — decisão do usuário.
         if (/foto do jogador/i.test(layer.label)) return (card.photo && crestImage(card.photo)) || null;
         return null;
@@ -910,7 +918,7 @@
         return layer.label === SUB_IN_LABEL ? label(sub.inNumber, sub.inName) : label(sub.outNumber, sub.outName);
       },
       image(layer) {
-        if (layer.label === 'Escudo') return (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '');
+        if (layer.label === 'Escudo') return (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '', team.textColor || '#ffffff');
         return null;
       },
       gradient(layer, from, to) {
@@ -1034,7 +1042,7 @@
     drawScene(ctx, scene, ms, varBind(item, marks));
     const team = item.side ? snapshot[item.side] : null;
     if (!team || !marks.crest || marks.barRight == null) return;
-    const image = (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '');
+    const image = (team.crest && crestImage(team.crest)) || crestFallback(team.abbr || '', team.textColor || '#ffffff');
     if (!image || !image.width || !image.height) return;
     const m = marks.crest.matrix;
     const [w, h] = marks.crest.size;

@@ -23,6 +23,10 @@
 /* Os números da arte são um pouco mais largos que a Anton (proporção 0,52). */
 .lp-digit{transform:scaleX(1.12)}
 .lp-digit span{position:absolute;font:400 84px/1 Anton,Impact,sans-serif;color:#fff;transform:translateY(0)}
+.lp-digit.is-double{transform:scaleX(1)}
+.lp-digit.is-double span{font-size:68px}
+.lp-digit.is-triple{transform:scaleX(0.95)}
+.lp-digit.is-triple span{font-size:50px}
 /* Gol: faixas nas cores do time, escudo e GOOOOL por cima da barra inteira, na mesma altura e cantos da barra. */
 .linha-goal{position:absolute;z-index:10;top:64px;height:52px;display:none;overflow:hidden;border-radius:17px}
 .lg-stripe{position:absolute;top:0;bottom:0;transform:translateY(101%)}

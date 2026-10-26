@@ -246,6 +246,25 @@
 
   const validHex = value => /^#[0-9a-f]{6}$/i.test(value || '') ? String(value).toLowerCase() : '';
 
+  const colorLuminance = value => {
+    const hex = /^#([0-9a-f]{6})$/i.test(value || '') ? value.toLowerCase() : '#000000';
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+
+  const colorContrast = (a, b) => {
+    const [hi, lo] = [colorLuminance(a), colorLuminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  function teamContrastColor(primary, text, secondary) {
+    const READABLE = 3;
+    if (text && colorContrast(text, primary) >= READABLE) return text;
+    if (secondary && colorContrast(secondary, primary) >= READABLE) return secondary;
+    return colorContrast('#ffffff', primary) >= colorContrast('#111111', primary) ? '#ffffff' : '#111111';
+  }
+
   function model3Snapshot(game, now = Date.now()) {
     const match = game && game.match || {};
     const teams = game && game.teams || {};
@@ -260,6 +279,9 @@
     const team = side => {
       const value = teams[side] || {};
       const abbr = value.abbr || (side === 'home' ? 'CAS' : 'FOR');
+      const primary = validHex(value.primary) || (side === 'away' ? '#1769d2' : '#e33b2f');
+      const secondary = validHex(value.secondary) || (side === 'away' ? '#ffffff' : '#111111');
+      const textColor = teamContrastColor(primary, validHex(value.textColor), secondary);
       return {
         abbr,
         name: String(value.name || '').trim().toLocaleUpperCase('pt-BR') || abbr,
@@ -268,11 +290,12 @@
         redCards: Math.max(0, Number(value.redCards) || 0),
         colors: model3TeamColors(value.primary, side),
         // Cores do time; a faixinha (strip) é manual por jogo porque muda com o uniforme.
-        primary: validHex(value.primary) || (side === 'away' ? '#1769d2' : '#e33b2f'),
-        secondary: validHex(value.secondary) || (side === 'away' ? '#ffffff' : '#111111'),
+        primary,
+        secondary,
+        textColor,
         strip: (() => {
           const manual = (Array.isArray(value.stripColors) ? value.stripColors : []).map(validHex).filter(Boolean).slice(0, 3);
-          return manual.length >= 2 ? manual : [validHex(value.primary) || (side === 'away' ? '#1769d2' : '#e33b2f'), validHex(value.secondary) || (side === 'away' ? '#ffffff' : '#111111')];
+          return manual.length >= 2 ? manual : [primary, secondary];
         })()
       };
     };
@@ -580,6 +603,7 @@
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, goalEvents, nameRevealStep,
     model3PeriodLabel, model3TeamColors, model3Clock, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot, model3Aggregate,
+    colorLuminance, colorContrast, teamContrastColor,
     applyCanvasSupersampling
   };
 })();
