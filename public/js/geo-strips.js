@@ -1,13 +1,16 @@
 (function () {
   'use strict';
 
-  // Faixas do Modelo Geométrico no canto de baixo (arte do usuário "GOL PARTE 1/2"): barras do time sobem, a primeira
-  // (preta) sobe mais e estica para a direita com o texto de cima, entram a foto e o texto grande. Gol, cartão,
-  // substituição e VAR, pela central de acontecimentos; uma por vez, em fila.
+  // Faixas do Modelo Geométrico coladas embaixo do placar (arte do usuário "MODELO NOVO INFORMAÇÕES"):
+  // 1) Bloco branco desce de trás do placar (84,57 × 84,53 px);
+  // 2) Escudo (ou bola no gol / "VAR" no VAR) aparece dentro do bloco branco;
+  // 3) As 10 barrinhas nas cores do time sobem à direita (252,17 × 84,53 px);
+  // 4) A barra preta desliza da esquerda por cima das barrinhas trazendo os textos.
+  // Saída: movimento exatamente reverso. Uma por vez, em fila.
 
   // ---- Regras puras (testadas) ----
-  // Strip = { key, kind: goal|card|sub|var, colors: [preto, cor], top, line, lines: [{ dir: in|out, text }], card, photo,
-  //           hold (ms), sticky?, clear? }
+  // Strip = { key, kind: goal|card|sub|var, badge: crest|ball|var, crest, abbr, colors: [preto, cor],
+  //           top, line, lines: [{ dir: in|out, text }], card: ''|yellow|red|secondYellow, hold (ms), sticky?, clear? }
   const upper = value => String(value || '').trim().toLocaleUpperCase('pt-BR');
   const hex = value => (/^#[0-9a-f]{6}$/i.test(value || '') ? String(value).toLowerCase() : '');
   const VAR_GREY = '#737373';
@@ -24,57 +27,75 @@
 
   const sideOf = side => (side === 'away' ? 'away' : 'home');
   const teamOf = (game, side) => ((game && game.teams) || {})[sideOf(side)] || {};
-  const teamName = (game, side) => upper(teamOf(game, side).name) || upper(teamOf(game, side).abbr) || (sideOf(side) === 'home' ? 'CASA' : 'VISITANTE');
+  const teamAbbr = (game, side) => upper(teamOf(game, side).abbr) || (sideOf(side) === 'home' ? 'CAS' : 'FOR');
+  const teamName = (game, side) => upper(teamOf(game, side).name) || teamAbbr(game, side);
   const playerName = (player, game, side) => upper(player && player.name) || (player && player.number ? `Nº ${player.number}` : teamName(game, side));
-  const photoOf = (game, context, side, player) => (window.Placar && window.Placar.scorerPhoto ? window.Placar.scorerPhoto(game, context.catalog, sideOf(side), player || {}) : '') || '';
-  const withMinute = (text, minute) => `${text} ${minute || ''}`.trim();
+  const playerWithNumber = (player, game, side) => {
+    const name = upper(player && player.name);
+    const num = String((player && player.number) || '').trim();
+    if (name && num) return `${name} - ${num}`;
+    if (name) return name;
+    return num ? `Nº ${num}` : teamName(game, side);
+  };
 
   function base(kind, game, side, extra) {
-    return { key: kind, kind, colors: teamColors(teamOf(game, side)), top: teamName(game, side), line: '', lines: [], card: '', photo: '', hold: 6000, ...extra };
+    const team = teamOf(game, side);
+    return {
+      key: kind, kind, badge: 'crest', crest: String(team.crest || '').trim(), abbr: teamAbbr(game, side),
+      colors: teamColors(team), top: '', line: '', lines: [], card: '', hold: 6000, ...extra
+    };
   }
 
-  function goalStrip(game, side, scorer, minute, context) {
-    return base('goal', game, side, { line: withMinute(playerName(scorer, game, side), minute), photo: photoOf(game, context, side, scorer) });
+  function goalStrip(game, side, scorer) {
+    return base('goal', game, side, { badge: 'ball', top: 'AUTOR', line: playerWithNumber(scorer, game, side) });
   }
 
-  function cardStrip(game, side, card, minute, context) {
-    return base('card', game, side, { line: withMinute(playerName(card, game, side), minute), card: card.type === 'yellow' ? 'yellow' : 'red', photo: photoOf(game, context, side, card) });
+  const CARD_TITLES = { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' };
+  function cardStrip(game, side, card) {
+    const type = ['yellow', 'red', 'secondYellow'].includes(card && card.type) ? card.type : 'yellow';
+    return base('card', game, side, { top: CARD_TITLES[type], card: type, line: playerWithNumber(card, game, side) });
   }
 
-  function subStrips(game, item, minute, context) {
+  function subStrips(game, item) {
     return (item.pairs || []).map(pair => base('sub', game, item.side, {
-      top: withMinute(`${teamName(game, item.side)} · SUBSTITUIÇÃO`, minute),
-      lines: [{ dir: 'in', text: playerName({ name: pair.inName, number: pair.inNumber }, game, item.side) }, { dir: 'out', text: playerName({ name: pair.outName, number: pair.outNumber }, game, item.side) }],
-      hold: 7000 // sem foto (pedido do usuário): as duas linhas usam a faixa toda
+      top: 'SUBSTITUIÇÃO',
+      lines: [
+        { dir: 'in', text: playerName({ name: pair.inName, number: pair.inNumber }, game, item.side) },
+        { dir: 'out', text: playerName({ name: pair.outName, number: pair.outNumber }, game, item.side) }
+      ],
+      hold: 7000
     }));
   }
 
-  function varStrips(game, data, minute, context) {
+  function varStrips(game, data) {
     if (data.phase === 'clear') return [{ key: 'varClear', clear: true, hold: 0 }];
     const side = data.side === 'home' || data.side === 'away' ? data.side : '';
-    const top = side ? `VAR · ${teamName(game, side)}` : 'VAR';
+    const colors = side ? teamColors(teamOf(game, side)) : ['#000000', VAR_GREY];
     const P = window.Placar || {};
     if (data.phase === 'check') {
       const kinds = P.VAR_KINDS || { check: 'CHECAGEM DO VAR', monitor: 'REVISÃO NO MONITOR' };
-      const line = upper(data.motive) ? `CHECANDO ${upper(data.motive)}` : kinds[data.kind] || kinds.check;
-      return [{ ...base('var', game, side, { top, line, hold: 0, sticky: true }), key: 'varCheck', colors: ['#000000', VAR_GREY] }];
+      const top = data.kind === 'monitor' ? 'REVISÃO NO MONITOR' : 'CHECAGEM';
+      const line = upper(data.motive) || kinds[data.kind] || kinds.check;
+      return [{ ...base('var', game, side || 'home', { badge: 'var', top, line, hold: 0, sticky: true }), key: 'varCheck', colors }];
     }
     const decisions = P.VAR_DECISIONS || {};
-    const strips = [{ ...base('var', game, side, { top, line: upper(data.decisionText) || decisions[data.decision] || 'DECISÃO DO VAR', hold: 5000 }), key: 'varDecision', colors: ['#000000', VAR_GREY] }];
+    const strips = [{
+      ...base('var', game, side || 'home', { badge: 'var', top: 'DECISÃO DO VAR', line: upper(data.decisionText) || decisions[data.decision] || 'DECISÃO DO VAR', hold: 5000 }),
+      key: 'varDecision', colors
+    }];
     const chained = window.PlacarRules && window.PlacarRules.varChainedCard ? window.PlacarRules.varChainedCard({ decision: data.decision, cardType: data.cardType }) : null;
-    if (chained && side && data.name) strips.push(cardStrip(game, side, { type: chained, number: data.number, name: data.name }, minute, context));
+    if (chained && side && data.name) strips.push(cardStrip(game, side, { type: chained, number: data.number, name: data.name }));
     return strips;
   }
 
-  function fromEvent(event, game, context = {}) {
+  function fromEvent(event, game) {
     const data = (event && event.data) || {};
-    const minute = (event && event.minute) || '';
     switch (event && event.type) {
-      case 'goal': return data.scorer ? [goalStrip(game, data.side, data.scorer, minute, context)] : [];
-      case 'scorer': return [goalStrip(game, data.side, data, minute, context)];
-      case 'card': return [cardStrip(game, data.side, data, minute, context)];
-      case 'sub': return (data.events || []).flatMap(item => subStrips(game, item, minute, context));
-      case 'var': return varStrips(game, data, minute, context);
+      case 'goal': return data.scorer ? [goalStrip(game, data.side, data.scorer)] : [];
+      case 'scorer': return [goalStrip(game, data.side, data)];
+      case 'card': return [cardStrip(game, data.side, data)];
+      case 'sub': return (data.events || []).flatMap(item => subStrips(game, item));
+      case 'var': return varStrips(game, data);
       default: return [];
     }
   }
@@ -82,18 +103,18 @@
   window.PlacarGeoStripRules = { fromEvent, teamColors };
   if (typeof document === 'undefined') return;
 
-  // ---- Desenho (px de tela, como no SVG do gol) ----
+  // ---- Desenho (px locais dentro do placar / palco; origem da faixa: x 54,13, y 171,9 na tela) ----
   const EASE = 'cubic-bezier(.42,0,0,1)';
-  const X = 60.3;
-  const W = 47.75;
-  const COUNT = 16;
-  const TOP = 940.6;
-  const H = 139.4;
-  const BAR = 895.8;
-  const LONG = 764.5; // até o fim da última barra (x 824,8)
-  const PHOTO = { left: 630.2, top: 667, width: 287, height: 413 };
-  const IN = 2000;
-  const OUT = 700;
+  const LEFT_W = 84.57;
+  const RIGHT_W = 252.17;
+  const H = 84.53;
+  const BAR_COUNT = 10;
+  const BAR_W = RIGHT_W / BAR_COUNT;
+  const IN = 1350;
+  const OUT = 850;
+  const BALL_SVG = '<svg viewBox="0 0 44 44" width="46" height="46"><circle cx="22" cy="22" r="20" fill="#fff" stroke="#111" stroke-width="2.5"/><polygon points="22,12 31,18.5 27.6,29 16.4,29 13,18.5" fill="#111"/><path d="M22 12V2M31 18.5l9-3M27.6 29l5.4 8M16.4 29L11 37M13 18.5l-9-3" stroke="#111" stroke-width="2.5"/></svg>';
+  const UP_SVG = '<svg viewBox="0 0 20.8 18.2" width="20.8" height="18.2"><polygon points="10.4,0 20.8,18.2 0,18.2" fill="#7ed957"/></svg>';
+  const DOWN_SVG = '<svg viewBox="0 0 20.8 18.2" width="20.8" height="18.2"><polygon points="0,0 20.8,0 10.4,18.2" fill="#c42613"/></svg>';
   let root = null;
   let stage = null;
   let live = false;
@@ -112,7 +133,7 @@
   }
   const imageUrl = src => (/^https?:\/\//i.test(src) ? `/api/image-proxy?url=${encodeURIComponent(src)}` : src);
 
-  // Texto que diminui para caber (a letra continua centrada na mesma altura).
+  // Texto que diminui para caber na largura disponível (mantendo o centro vertical da altura original).
   function fit(node, size, top, width) {
     node.style.fontSize = `${size}px`;
     const real = Math.min(size, size * width / (node.offsetWidth || 1));
@@ -120,67 +141,106 @@
     node.style.top = `${top + (size - real) / 2}px`;
   }
 
+  // Sincroniza a transformação da cena (.geo-scene) para que a faixa acompanhe x/y/escala do placar nas Cenas.
+  function syncSceneTransform() {
+    if (!root) return;
+    const geoScene = document.querySelector('.geo-scene');
+    root.style.transform = geoScene && geoScene.style.transform ? geoScene.style.transform : '';
+  }
+
   function build(strip) {
-    // Cor do time clara (ex.: branco): barras preto/branco; o texto por cima ganha contorno preto para aparecer.
-    const box = make(`gs-strip is-${strip.kind}${light(strip.colors[1]) > 0.6 ? ' is-light' : ''}`, stage);
-    const lead = make('gs-lead', box);
+    syncSceneTransform();
+    const box = make(`gs-strip is-${strip.kind}`, stage);
+    // 1. Bloco branco à esquerda
+    const whiteClip = make('gs-white-clip', box);
+    const white = make('gs-white', whiteClip);
+    const badge = make('gs-badge', white);
+    if (strip.badge === 'var') {
+      const varLabel = make('gs-var-label', badge, 'span');
+      varLabel.textContent = 'VAR';
+    } else if (strip.badge === 'ball') {
+      const ball = make('gs-ball', badge);
+      ball.innerHTML = BALL_SVG;
+    } else if (strip.crest) {
+      const img = make('gs-crest', badge, 'img');
+      img.src = imageUrl(strip.crest);
+      img.onerror = () => {
+        badge.textContent = '';
+        const fallback = make('gs-abbr-fallback', badge, 'span');
+        fallback.textContent = strip.abbr || '';
+      };
+    } else {
+      const fallback = make('gs-abbr-fallback', badge, 'span');
+      fallback.textContent = strip.abbr || '';
+    }
+
+    // 2. Corpo à direita: 10 barrinhas nas cores do time + barra preta por cima
+    const right = make('gs-right', box);
     const bars = [];
-    for (let index = 1; index < COUNT; index += 1) {
-      const bar = make('gs-bar', box);
-      bar.style.left = `${X + index * W}px`;
+    for (let index = 0; index < BAR_COUNT; index += 1) {
+      const bar = make('gs-bar', right);
+      bar.style.left = `${index * BAR_W}px`;
+      bar.style.width = `${BAR_W + 0.6}px`;
       bar.style.background = strip.colors[index % 2];
       bars.push(bar);
     }
-    const top = make('gs-top', box);
-    const topText = make('gs-top-text', top, 'span');
+
+    const black = make('gs-black', right);
+    const topText = make('gs-top-text', black, 'span');
     topText.textContent = strip.top;
-    let photo = null;
-    if (strip.photo) {
-      photo = make('gs-photo', box, 'img');
-      photo.src = imageUrl(strip.photo);
-      photo.onerror = () => { photo.style.display = 'none'; };
-    }
-    const body = make('gs-body', box);
-    const room = (strip.photo ? PHOTO.left + 20 : X + LONG) - X;
-    body.style.width = `${room}px`;
+    fit(topText, 18.4, 8.2, RIGHT_W - 14);
+
     if (strip.lines.length) {
       strip.lines.forEach((item, index) => {
-        const arrow = make(`gs-arrow is-${item.dir}`, body, 'span');
-        arrow.textContent = item.dir === 'in' ? '▲' : '▼';
-        arrow.style.top = `${17 + index * 58}px`;
-        const text = make('gs-text is-small', body, 'span');
+        const arrow = make(`gs-arrow is-${item.dir}`, black);
+        arrow.style.top = `${31.7 + index * 27}px`;
+        arrow.innerHTML = item.dir === 'in' ? UP_SVG : DOWN_SVG;
+        const text = make('gs-text is-sub', black, 'span');
+        text.style.left = '33.5px';
         text.textContent = item.text;
-        fit(text, 54.55, 17.64 + index * 58, room - 104 - 16);
+        fit(text, 18.4, 32.5 + index * 26.5, RIGHT_W - 33.5 - 8);
       });
-    } else {
-      let left = 53.1;
-      if (strip.card) { make(`gs-card is-${strip.card}`, body); left += 70; }
-      const text = make('gs-text', body, 'span');
+    } else if (strip.card) {
+      let left = 31.8;
+      if (strip.card === 'secondYellow') {
+        make('gs-card is-yellow is-double-back', black);
+        make('gs-card is-red is-double-front', black);
+        left = 35.3;
+      } else {
+        make(`gs-card is-${strip.card}`, black);
+      }
+      const text = make('gs-text is-card', black, 'span');
       text.style.left = `${left}px`;
       text.textContent = strip.line;
-      fit(text, 112.58, 20.89, room - left - 16);
+      fit(text, 21.3, 39.2, RIGHT_W - left - 8);
+    } else {
+      const text = make('gs-text is-main', black, 'span');
+      text.style.left = '6px';
+      text.textContent = strip.line;
+      fit(text, 28.5, 34.5, RIGHT_W - 14);
     }
-    fit(topText, 48.79, 4.4, LONG - 7.1 - 20 - (strip.photo ? X + LONG - PHOTO.left : 0));
-    return { box, lead, bars, top, photo, body };
+
+    return { box, white, badge, bars, black };
   }
 
-  // Entrada (~2 s): barras sobem → a primeira sobe mais → estica com o texto de cima → foto e texto grande.
+  // Entrada (~1,35 s):
+  // 1) Bloco branco desce de trás do placar (0..300 ms);
+  // 2) Escudo / bola / VAR aparece no bloco branco (250..450 ms);
+  // 3) Barrinhas nas cores do time sobem à direita (400..850 ms);
+  // 4) Barra preta desliza da esquerda por cima das barrinhas (800..1300 ms).
   function enter(parts) {
-    once(parts.lead, [{ transform: `translateY(${H}px)` }, { transform: 'translateY(0)' }], 350, 0, { transform: 'translateY(0)' });
-    parts.bars.forEach((bar, index) => once(bar, [{ transform: `translateY(${H}px)` }, { transform: 'translateY(0)' }], 350, (index + 1) * 30, { transform: 'translateY(0)' }));
-    once(parts.lead, [{ top: `${TOP}px`, width: `${W}px` }, { top: `${BAR}px`, width: `${W}px`, offset: 0.375 }, { top: `${BAR}px`, width: `${LONG}px` }], 800, 800, { top: `${BAR}px`, width: `${LONG}px` });
-    once(parts.top, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], 500, 1100, { clipPath: 'inset(0 0% 0 0)' });
-    if (parts.photo) once(parts.photo, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 400, 1500, { transform: 'translateY(0)', opacity: '1' });
-    once(parts.body, [{ transform: 'translateX(-30px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], 400, 1600, { transform: 'translateX(0)', opacity: '1' });
+    once(parts.white, [{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0)' }], 300, 0, { transform: 'translateY(0)' });
+    once(parts.badge, [{ opacity: 0, transform: 'scale(0.86)' }, { opacity: 1, transform: 'scale(1)' }], 220, 250, { opacity: '1', transform: 'scale(1)' });
+    parts.bars.forEach((bar, index) => once(bar, [{ transform: `translateY(${H}px)` }, { transform: 'translateY(0)' }], 320, 400 + index * 22, { transform: 'translateY(0)' }));
+    once(parts.black, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 -2px 0 0)' }], 480, 820, { clipPath: 'inset(0 -2px 0 0)' });
   }
 
-  // Saída (~700 ms): o inverso.
+  // Saída (~850 ms): movimento inverso (barra preta recolhe → barrinhas descem → escudo some → bloco branco sobe).
   function leave(parts) {
-    once(parts.body, [{ opacity: 1 }, { opacity: 0 }], 200, 0, { opacity: '0' });
-    if (parts.photo) once(parts.photo, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(60px)', opacity: 0 }], 250, 0, { transform: 'translateY(60px)', opacity: '0' });
-    once(parts.top, [{ clipPath: 'inset(0 0% 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], 250, 150, { clipPath: 'inset(0 100% 0 0)' });
-    once(parts.lead, [{ top: `${BAR}px`, width: `${LONG}px` }, { top: `${BAR}px`, width: `${W}px`, offset: 0.6 }, { top: `${TOP + H}px`, width: `${W}px` }], 500, 150, { top: `${TOP + H}px`, width: `${W}px` });
-    parts.bars.forEach((bar, index) => once(bar, [{ transform: 'translateY(0)' }, { transform: `translateY(${H}px)` }], 250, 400 + (COUNT - index) * 8, { transform: `translateY(${H}px)` }));
+    once(parts.black, [{ clipPath: 'inset(0 0% 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], 320, 0, { clipPath: 'inset(0 100% 0 0)' });
+    parts.bars.forEach((bar, index) => once(bar, [{ transform: 'translateY(0)' }, { transform: `translateY(${H}px)` }], 240, 220 + (BAR_COUNT - 1 - index) * 16, { transform: `translateY(${H}px)` }));
+    once(parts.badge, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.86)' }], 180, 480, { opacity: '0', transform: 'scale(0.86)' });
+    once(parts.white, [{ transform: 'translateY(0)' }, { transform: `translateY(${-H}px)` }], 260, 560, { transform: `translateY(${-H}px)` });
   }
 
   function show(strip) {
@@ -201,9 +261,14 @@
 
   function next() {
     if (current || !live || !queue.length) return;
-    // A animação do gol do placar toca primeiro; a faixa espera.
+    // A animação do gol do placar ou placar aberto têm prioridade; a faixa espera o compacto ficar livre.
     const placar = window.PlacarGeometrico;
-    if (placar && placar.isBusy && placar.isBusy()) { clearTimeout(waitTimer); waitTimer = setTimeout(next, 250); return; }
+    const dbg = placar && placar.debug ? placar.debug() : null;
+    if ((placar && placar.isBusy && placar.isBusy()) || (dbg && (dbg.open || dbg.phase !== 'idle'))) {
+      clearTimeout(waitTimer);
+      waitTimer = setTimeout(next, 250);
+      return;
+    }
     show(queue.shift());
   }
 
@@ -221,17 +286,20 @@
   }
 
   function setLive(value) {
+    syncSceneTransform();
     live = Boolean(value);
     if (live) next();
     else if (current) dismiss();
   }
 
   function setPosition(x, y) {
+    syncSceneTransform();
     if (stage) stage.style.transform = `translate(${Number(x) || 0}px, ${Number(y) || 0}px)`;
   }
 
   function clear() {
     clearTimeout(timer);
+    clearTimeout(waitTimer);
     queue = [];
     if (current) current.parts.box.remove();
     current = null;
@@ -243,5 +311,8 @@
     stage = make('gs-stage', root);
   }
 
-  window.PlacarGeoStrips = { attach, play, setLive, setPosition, clear, debug: () => ({ showing: current ? current.strip.key : null, leaving: Boolean(current && current.leaving), queue: queue.length, live }) };
+  window.PlacarGeoStrips = {
+    attach, play, setLive, setPosition, clear,
+    debug: () => ({ showing: current ? current.strip.key : null, leaving: Boolean(current && current.leaving), queue: queue.length, live, width: LEFT_W + RIGHT_W, height: H })
+  };
 })();

@@ -1,8 +1,9 @@
 'use strict';
 
-// Faixas do Modelo Geométrico no navegador: entrada do gol (barras, primeira barra que sobe e estica, texto), medidas
-// do SVG, posição pelas Cenas, gol da central virando faixa (depois da animação do placar), VAR parado até a decisão
-// e saída com o placar.
+// Faixas do Modelo Geométrico coladas embaixo do placar no navegador:
+// entrada (bloco branco desce, escudo/bola/VAR, barrinhas nas cores do time sobem, barra preta desliza da esquerda),
+// medidas contra o SVG, posição pelas Cenas, gol da central virando faixa (depois da animação do placar),
+// cartões (amarelo, vermelho, segundo amarelo), substituição, VAR parado até a decisão e saída reversa.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -67,56 +68,64 @@ const near = (actual, expected, label) => actual.forEach((value, index) => asser
 // Faixa feita pelas regras com o jogo do estado (no navegador).
 const play = (type, data) => `(async () => { const st = await (await fetch('/api/state')).json(); const g = st.games.items.find(item => item.id === 'game_1'); window.PlacarGeoStripRules.fromEvent({ id: 1, gameId: g.id, type: '${type}', minute: "21'", data: ${JSON.stringify(data)} }, g, {}).forEach(window.PlacarGeoStrips.play); return true; })()`;
 
-test('Geométrico: faixa do gol, posição, gol da central, VAR parado e saída', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+test('Geométrico: faixa colada no placar (gol, cartões, substituição, VAR, posição e saída)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
   const geo = await open();
   await wait(4500);
   await geo.run(play('goal', { side: 'home', scorer: { number: '9', name: 'Pedro' } }));
-  await wait(300);
+  await wait(250);
   assert.equal((await strips(geo)).showing, 'goal');
-  assert.equal(await geo.run("document.querySelectorAll('.gs-bar').length"), 15, '16 barras com a primeira');
-  await wait(2100);
-  near(await box(geo, '.gs-lead'), [60.3, 895.8, 764.5, 184.2], 'primeira barra subiu e esticou');
-  near(await box(geo, '.gs-bar'), [108.05, 940.6, 48.25, 139.4], 'segunda barra');
-  assert.equal(await geo.run("getComputedStyle(document.querySelector('.gs-bar')).backgroundColor"), await geo.run("(async () => { const st = await (await fetch('/api/state')).json(); const c = window.PlacarGeoStripRules.teamColors(st.games.items.find(i => i.id === 'game_1').teams.home)[1]; const d = document.createElement('div'); d.style.color = c; document.body.appendChild(d); const v = getComputedStyle(d).color; d.remove(); return v; })()"), 'cor do time');
-  assert.equal(await geo.run("document.querySelector('.gs-text').textContent"), "PEDRO 21'");
+  assert.equal(await geo.run("document.querySelectorAll('.gs-bar').length"), 10, '10 barrinhas nas cores do time');
+  await wait(1400);
+  near(await box(geo, '.gs-strip'), [54.1, 171.9, 336.7, 84.5], 'faixa colada sob o relógio do placar');
+  near(await box(geo, '.gs-white'), [54.1, 171.9, 84.6, 84.5], 'bloco branco à esquerda');
+  near(await box(geo, '.gs-black'), [138.7, 171.9, 252.2, 84.5], 'barra preta à direita');
+  assert.ok(await geo.run("Boolean(document.querySelector('.gs-ball svg'))"), 'bola no bloco branco no autor do gol');
+  assert.equal(await geo.run("document.querySelector('.gs-top-text').textContent"), 'AUTOR');
+  assert.equal(await geo.run("document.querySelector('.gs-text').textContent"), 'PEDRO - 9');
   const text = await box(geo, '.gs-text');
-  assert.ok(text[0] + text[2] <= 60.3 + 764.5, `texto cabe (${text})`);
-  assert.ok((await geo.run("document.querySelector('.gs-top-text').textContent")).length > 0, 'nome do time em cima');
+  assert.ok(text[0] + text[2] <= 54.13 + 336.74, `texto cabe (${text})`);
 
-  // Time de cor clara (branco): o texto por cima das barras ganha contorno preto para aparecer no branco.
-  await geo.run("(() => { window.PlacarGeoStrips.clear(); window.PlacarGeoStrips.play({ key: 'goal', kind: 'goal', colors: ['#000000', '#ffffff'], top: 'REAL MADRID', line: 'MBAPPÉ 58', lines: [], card: '', photo: '', hold: 6000 }); return true; })()");
-  await wait(2300);
-  assert.notEqual(await geo.run("getComputedStyle(document.querySelector('.gs-text')).webkitTextStrokeWidth"), '0px', 'contorno no time claro');
-  await geo.run("(() => { window.PlacarGeoStrips.clear(); window.PlacarGeoStrips.play({ key: 'goal', kind: 'goal', colors: ['#000000', '#c3281e'], top: 'FLAMENGO', line: 'PEDRO 21', lines: [], card: '', photo: '', hold: 6000 }); return true; })()");
-  await wait(300);
-  assert.equal(await geo.run("getComputedStyle(document.querySelector('.gs-text')).webkitTextStrokeWidth"), '0px', 'cor viva: sem contorno');
-  await wait(2000);
+  // Segundo amarelo: dois cartões sobrepostos e NOME - Nº.
+  await geo.run('window.PlacarGeoStrips.clear()');
+  await geo.run(play('card', { side: 'home', type: 'secondYellow', number: '27', name: 'Bruno Henrique' }));
+  await wait(1500);
+  assert.equal(await geo.run("document.querySelector('.gs-top-text').textContent"), 'SEGUNDO AMARELO');
+  assert.equal(await geo.run("document.querySelectorAll('.gs-card').length"), 2, 'dois cartões no segundo amarelo');
+  assert.equal(await geo.run("document.querySelector('.gs-text').textContent"), 'BRUNO HENRIQUE - 27');
 
-  // Posição pelas Cenas.
-  await patchScene({ stripX: 100, stripY: -50 });
+  // Substituição: duas setas SVG (entra verde, sai vermelho) e dois nomes.
+  await geo.run('window.PlacarGeoStrips.clear()');
+  await geo.run(play('sub', { events: [{ side: 'home', pairs: [{ inName: 'De Arrascaeta', outName: 'Bruno Henrique' }] }] }));
+  await wait(1500);
+  assert.equal(await geo.run("document.querySelector('.gs-top-text').textContent"), 'SUBSTITUIÇÃO');
+  assert.deepEqual(await geo.run("[...document.querySelectorAll('.gs-text.is-sub')].map(n => n.textContent)"), ['DE ARRASCAETA', 'BRUNO HENRIQUE']);
+
+  // Posição pelas Cenas (stripX / stripY).
+  await patchScene({ stripX: 100, stripY: 30 });
   await wait(700);
-  near(await box(geo, '.gs-lead'), [160.3, 845.8, 764.5, 184.2], 'faixa deslocada');
+  near(await box(geo, '.gs-strip'), [154.1, 201.9, 336.7, 84.5], 'faixa deslocada');
   await geo.run('window.PlacarGeoStrips.clear()');
   await patchScene({ stripX: 0, stripY: 0 });
 
-  // Gol pela central (autor no painel): vira faixa.
-  let state = await call('/api/state');
+  // Gol pela central (autor no painel): vira faixa depois da animação do placar.
+  const state = await call('/api/state');
   await call('/api/patch', { visual: { scorerShow: { id: Date.now(), side: 'home', withGoal: true, number: '9', name: 'Pedro' } }, games: { ...state.games, items: state.games.items.map(game => game.id === 'game_1' ? { ...game, match: { ...game.match, scoreHome: (Number(game.match.scoreHome) || 0) + 1 } } : game) } });
   await wait(1200);
-  // Primeiro a animação do gol no placar; a faixa do autor espera e entra depois.
   assert.equal(await geo.run('window.PlacarGeometrico.debug().phase'), 'goal', 'gol no placar');
   assert.deepEqual([(await strips(geo)).showing, (await strips(geo)).queue], [null, 1], 'faixa espera');
   await wait(5300);
   assert.equal((await strips(geo)).showing, 'goal', 'gol da central vira faixa depois');
   await geo.run('window.PlacarGeoStrips.clear()');
 
-  // VAR checando fica no ar; a decisão tira.
+  // VAR checando fica no ar (VAR no bloco branco); a decisão tira.
   await geo.run(play('var', { phase: 'check', kind: 'check', motive: 'Possível pênalti', side: 'home' }));
-  await wait(8500);
+  await wait(8000);
   assert.equal((await strips(geo)).showing, 'varCheck', 'checagem continua');
-  assert.equal(await geo.run("document.querySelector('.gs-text').textContent"), 'CHECANDO POSSÍVEL PÊNALTI');
+  assert.equal(await geo.run("document.querySelector('.gs-var-label').textContent"), 'VAR');
+  assert.equal(await geo.run("document.querySelector('.gs-top-text').textContent"), 'CHECAGEM');
+  assert.equal(await geo.run("document.querySelector('.gs-text').textContent"), 'POSSÍVEL PÊNALTI');
   await geo.run(play('var', { phase: 'decision', side: 'home', decision: 'penaltyAwarded' }));
-  await wait(1000);
+  await wait(1200);
   assert.equal((await strips(geo)).showing, 'varDecision');
 
   // Placar retirado: a faixa sai.

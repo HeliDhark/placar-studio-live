@@ -1,6 +1,6 @@
 'use strict';
 
-// Faixas do Modelo Geométrico (gol, cartão, substituição, VAR): regras puras e posição guardada na cena.
+// Faixas do Modelo Geométrico coladas no placar (gol, cartão, substituição, VAR): regras puras e posição guardada na cena.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,19 +18,22 @@ const game = (teams = {}) => ({
   id: 'game_1',
   match: { scoreHome: 1, scoreAway: 0, period: 'FIRST_HALF' },
   teams: {
-    home: { abbr: 'FLA', name: 'Flamengo', primary: '#c3281e', secondary: '#000000', ...(teams.home || {}) },
-    away: { abbr: 'PAL', name: 'Palmeiras', primary: '#006437', secondary: '#ffffff', ...(teams.away || {}) }
+    home: { abbr: 'FLA', name: 'Flamengo', primary: '#c3281e', secondary: '#000000', crest: '/fla.png', ...(teams.home || {}) },
+    away: { abbr: 'PAL', name: 'Palmeiras', primary: '#006437', secondary: '#ffffff', crest: '/pal.png', ...(teams.away || {}) }
   },
   lineups: { home: { starters: [{ number: '9', name: 'Pedro', photo: '/pedro.png' }], bench: [{ number: '27', name: 'Bruno Henrique', photo: '/bh.png' }] }, away: { starters: [], bench: [] } }
 });
 const ev = (type, data, extra = {}) => ({ id: 5, gameId: 'game_1', type, minute: "21'", data, ...extra });
 
-test('gol: faixa de cima com o time, autor e minuto, foto, barras preto + cor do time', () => {
+test('gol: bola no bloco branco, AUTOR em cima, nome - número embaixo, barras preto + cor do time', () => {
   const [strip] = plain(R().fromEvent(ev('goal', { side: 'home', scorer: { number: '9', name: 'Pedro' } }), game(), {}));
-  assert.deepEqual(strip, { key: 'goal', kind: 'goal', colors: ['#000000', '#c3281e'], top: 'FLAMENGO', line: "PEDRO 21'", lines: [], card: '', photo: '/pedro.png', hold: 6000 });
+  assert.deepEqual(strip, {
+    key: 'goal', kind: 'goal', badge: 'ball', crest: '/fla.png', abbr: 'FLA',
+    colors: ['#000000', '#c3281e'], top: 'AUTOR', line: 'PEDRO - 9', lines: [], card: '', hold: 6000
+  });
   assert.deepEqual(plain(R().fromEvent(ev('goal', { side: 'home' }), game(), {})), [], 'gol sem autor: sem faixa');
   const [scorer] = plain(R().fromEvent(ev('scorer', { side: 'away', number: '10', name: '' }), game(), {}));
-  assert.deepEqual([scorer.top, scorer.line, scorer.photo], ['PALMEIRAS', "Nº 10 21'", '']);
+  assert.deepEqual([scorer.badge, scorer.top, scorer.line], ['ball', 'AUTOR', 'Nº 10']);
 });
 
 test('time escuro: as barras usam a secundária; secundária também escura vira cinza escuro', () => {
@@ -38,29 +41,33 @@ test('time escuro: as barras usam a secundária; secundária também escura vira
   assert.deepEqual(plain(R().teamColors({ primary: '#0a0a0a', secondary: '#111111' })), ['#000000', '#363636']);
 });
 
-test('cartão: amarelo, vermelho e segundo amarelo (vermelho)', () => {
-  const card = type => plain(R().fromEvent(ev('card', { side: 'home', type, number: '9', name: 'Pedro' }), game(), {}))[0];
-  assert.deepEqual([card('yellow').kind, card('yellow').card, card('yellow').line, card('yellow').photo], ['card', 'yellow', "PEDRO 21'", '/pedro.png']);
-  assert.equal(card('red').card, 'red');
-  assert.equal(card('secondYellow').card, 'red');
+test('cartão: amarelo, vermelho e segundo amarelo (dois cartões sobrepostos), escudo no bloco branco e NOME - Nº', () => {
+  const card = (type, player = { number: '27', name: 'Bruno Henrique' }) => plain(R().fromEvent(ev('card', { side: 'home', type, ...player }), game(), {}))[0];
+  assert.deepEqual(
+    [card('yellow').kind, card('yellow').badge, card('yellow').crest, card('yellow').top, card('yellow').card, card('yellow').line],
+    ['card', 'crest', '/fla.png', 'CARTÃO AMARELO', 'yellow', 'BRUNO HENRIQUE - 27']
+  );
+  assert.deepEqual([card('red').top, card('red').card], ['CARTÃO VERMELHO', 'red']);
+  assert.deepEqual([card('secondYellow').top, card('secondYellow').card], ['SEGUNDO AMARELO', 'secondYellow']);
+  assert.equal(card('yellow', { number: '', name: 'Pedro' }).line, 'PEDRO');
 });
 
-test('substituição: entra ▲ e sai ▼, sem foto; várias trocas viram faixas em sequência', () => {
-  const strips = plain(R().fromEvent(ev('sub', { events: [{ side: 'home', pairs: [{ inNumber: '27', inName: 'Bruno Henrique', outNumber: '9', outName: 'Pedro' }] }] }, { minute: "60'" }), game(), {}));
+test('substituição: escudo no bloco branco, SUBSTITUIÇÃO em cima, entra ▲ e sai ▼', () => {
+  const strips = plain(R().fromEvent(ev('sub', { events: [{ side: 'home', pairs: [{ inNumber: '14', inName: 'De Arrascaeta', outNumber: '27', outName: 'Bruno Henrique' }] }] }, { minute: "60'" }), game(), {}));
   assert.equal(strips.length, 1);
-  assert.deepEqual([strips[0].kind, strips[0].top, strips[0].photo, strips[0].hold], ['sub', "FLAMENGO · SUBSTITUIÇÃO 60'", '', 7000]);
-  assert.deepEqual(strips[0].lines, [{ dir: 'in', text: 'BRUNO HENRIQUE' }, { dir: 'out', text: 'PEDRO' }]);
+  assert.deepEqual([strips[0].kind, strips[0].badge, strips[0].crest, strips[0].top, strips[0].hold], ['sub', 'crest', '/fla.png', 'SUBSTITUIÇÃO', 7000]);
+  assert.deepEqual(strips[0].lines, [{ dir: 'in', text: 'DE ARRASCAETA' }, { dir: 'out', text: 'BRUNO HENRIQUE' }]);
   const two = plain(R().fromEvent(ev('sub', { events: [{ side: 'home', pairs: [{ inName: 'A', outName: 'B' }, { inName: 'C', outName: 'D' }] }] }), game(), {}));
   assert.deepEqual(two.map(item => item.lines[0].text), ['A', 'C']);
 });
 
-test('VAR: checando fica no ar (cinza, sem foto), decisão some sozinha, decisão de vermelho emenda o cartão', () => {
+test('VAR: texto VAR no bloco branco, CHECAGEM/DECISÃO em cima, motivo/decisão embaixo, decisão de vermelho emenda o cartão', () => {
   const [check] = plain(R().fromEvent(ev('var', { phase: 'check', kind: 'check', motive: 'Possível pênalti', side: 'home' }), game(), {}));
-  assert.deepEqual([check.kind, check.top, check.line, check.colors[1], check.photo, check.sticky], ['var', 'VAR · FLAMENGO', 'CHECANDO POSSÍVEL PÊNALTI', '#737373', '', true]);
+  assert.deepEqual([check.kind, check.badge, check.top, check.line, check.colors[1], check.sticky], ['var', 'var', 'CHECAGEM', 'POSSÍVEL PÊNALTI', '#c3281e', true]);
   const [neutral] = plain(R().fromEvent(ev('var', { phase: 'check', kind: 'monitor' }), game(), {}));
-  assert.deepEqual([neutral.top, neutral.line], ['VAR', 'REVISÃO NO MONITOR']);
+  assert.deepEqual([neutral.badge, neutral.top, neutral.line, neutral.colors[1]], ['var', 'REVISÃO NO MONITOR', 'REVISÃO NO MONITOR', '#737373']);
   const decided = plain(R().fromEvent(ev('var', { phase: 'decision', side: 'home', decision: 'redCard', number: '9', name: 'Pedro' }), game(), {}));
-  assert.deepEqual(decided.map(item => [item.kind, item.line]), [['var', 'CARTÃO VERMELHO'], ['card', "PEDRO 21'"]]);
+  assert.deepEqual(decided.map(item => [item.kind, item.top, item.line]), [['var', 'DECISÃO DO VAR', 'CARTÃO VERMELHO'], ['card', 'CARTÃO VERMELHO', 'PEDRO - 9']]);
   assert.equal(decided[0].hold, 5000);
   assert.deepEqual(plain(R().fromEvent(ev('var', { phase: 'clear' }), game(), {})).map(item => item.clear), [true]);
 });

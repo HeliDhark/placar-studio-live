@@ -39,23 +39,32 @@
 .geo-open-crest.is-round{background:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 28px/1 Anton,Impact,sans-serif;color:#fff}
 .geo-comp{position:absolute;left:168.37px;top:146.92px;width:518.2px;height:31.76px;padding-top:4px;box-sizing:border-box;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font:700 29.75px/1 'League Spartan',Arial,sans-serif;white-space:nowrap;transform:translateX(-50%);clip-path:inset(0 0 100% 0);z-index:0}
 .geo-comp[hidden]{display:none}
-/* Faixas (gol, cartão, substituição, VAR) no canto de baixo: barras do time, a primeira (preta) sobe e estica com o
-   texto de cima, foto do jogador e texto grande por cima das barras. Px de tela (SVG "GOL PARTE 1/2"). */
-.gs-root{position:absolute;inset:0;z-index:23;pointer-events:none;overflow:hidden}
+/* Faixas coladas embaixo do placar (gol, cartão, substituição, VAR; arte "MODELO NOVO INFORMAÇÕES"):
+   bloco branco à esquerda (escudo, bola ou VAR), barrinhas nas cores do time à direita e barra preta por cima. */
+.gs-root{position:absolute;inset:0;z-index:21;pointer-events:none;overflow:hidden;transform-origin:0 0}
 .gs-stage{position:absolute;left:0;top:0;width:1920px;height:1080px}
-.gs-strip{position:absolute;inset:0}
-.gs-lead{position:absolute;left:60.3px;top:940.6px;width:47.75px;bottom:0;background:#000;z-index:1}
-.gs-bar{position:absolute;top:940.6px;width:48.25px;height:139.4px;z-index:2}
-.gs-top{position:absolute;left:60.3px;top:895.8px;width:764.5px;height:44.8px;overflow:hidden;z-index:3;clip-path:inset(0 100% 0 0)}
-.gs-top-text{position:absolute;left:7.1px;top:4.4px;font:700 48.79px/1 'League Spartan',Arial,sans-serif;color:#fff;white-space:nowrap}
-.gs-photo{position:absolute;left:630.2px;top:667px;width:287px;height:413px;object-fit:contain;object-position:center bottom;z-index:4;opacity:0}
-.gs-body{position:absolute;left:60.3px;top:940.6px;height:139.4px;overflow:hidden;z-index:5;opacity:0}
-.gs-text{position:absolute;left:104px;font:700 112.58px/1 'League Spartan',Arial,sans-serif;color:#fff;white-space:nowrap}
-.gs-text.is-small{font-size:54.55px}
-.gs-arrow{position:absolute;left:53.1px;font:700 40px/1 'League Spartan',Arial,sans-serif}
-.gs-arrow.is-in{color:#27d17f}.gs-arrow.is-out{color:#ff4d4d}
-.gs-card{position:absolute;left:53.1px;top:29.9px;width:52px;height:74.3px;border-radius:4px}
-.gs-card.is-yellow{background:#f5c400}.gs-card.is-red{background:#e0242b}
+.gs-strip{position:absolute;left:54.13px;top:171.91px;width:336.74px;height:84.53px}
+.gs-white-clip{position:absolute;left:0;top:0;width:84.57px;height:84.53px;overflow:hidden;z-index:1}
+.gs-white{position:absolute;left:0;top:0;width:84.57px;height:84.53px;background:#fff;display:flex;align-items:center;justify-content:center}
+.gs-badge{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;opacity:0}
+.gs-crest{width:48px;height:60px;object-fit:contain;display:block}
+.gs-ball{width:46px;height:46px;display:flex;align-items:center;justify-content:center}
+.gs-var-label{font:700 30px/1 'League Spartan',Arial,sans-serif;color:#000;padding-top:4px}
+.gs-abbr-fallback{font:400 34px/1 Anton,Impact,sans-serif;color:#000}
+.gs-right{position:absolute;left:84.57px;top:0;width:252.17px;height:84.53px;overflow:hidden;z-index:2}
+.gs-bar{position:absolute;top:0;height:84.53px;z-index:1;transform:translateY(84.53px)}
+.gs-black{position:absolute;left:0;top:0;right:0;bottom:0;background:#000;overflow:hidden;z-index:2;clip-path:inset(0 100% 0 0)}
+.gs-top-text{position:absolute;left:6px;top:8.2px;font:700 18.4px/1 'League Spartan',Arial,sans-serif;color:#fff;white-space:nowrap}
+.gs-text{position:absolute;font:700 28.5px/1 'League Spartan',Arial,sans-serif;color:#fff;white-space:nowrap}
+.gs-text.is-card{font-size:21.3px;top:39.2px}
+.gs-text.is-sub{font-size:18.4px}
+.gs-text.is-main{font-size:28.5px;top:34.5px;left:6px}
+.gs-arrow{position:absolute;left:6.3px;width:20.8px;height:18.2px}
+.gs-arrow svg{display:block;width:100%;height:100%}
+.gs-card{position:absolute;left:6.3px;top:34.7px;width:19.5px;height:27.5px}
+.gs-card.is-yellow{background:#faff00}.gs-card.is-red{background:#ff3131}
+.gs-card.is-double-back{left:2.9px;background:#faff00}
+.gs-card.is-double-front{left:10.3px;background:#c42613}
 /* Animação do gol: camada sobre o placar (escudo à esquerda, barra do time cobrindo o placar, GOL frenético). */
 .geo-goal{position:absolute;inset:0;z-index:5;visibility:hidden}
 .geo-goal-bar{position:absolute;top:13.21px;height:74.4px;background:#000;overflow:hidden;opacity:0}
@@ -67,5 +76,4 @@
 .geo-goal-crest svg{width:100%;height:100%;display:block}
 .geo-goal-round{width:100%;height:100%;border-radius:50%;background:#000;border:3px solid #fff;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:400 34px/1 Anton,Impact,sans-serif;color:#fff}
 .geo-goal-back{position:absolute;left:84.57px;top:13.21px;width:167.6px;height:74.4px;background:#000;z-index:1;visibility:hidden}
-.gs-strip.is-light .gs-text{-webkit-text-stroke:5px #000;paint-order:stroke fill}
 .geo-goal-word.is-outline.is-dark{-webkit-text-stroke-color:#111}

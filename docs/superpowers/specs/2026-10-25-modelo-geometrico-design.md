@@ -112,23 +112,29 @@ em `left 54.13, top 39.32`.
   cabendo em 309,2 − 28; faixa da competição 518,2 × 31,76, 14,33 abaixo do relógio, League Spartan 29,75 px; palco
   `translate(320.4px, -4px) scale(0.928)`.
 
-## Faixas (gol, substituição, cartão, VAR) — 2026-10-25, aprovado
+## Faixas coladas no placar (gol, substituição, cartão, VAR) — 2026-10-25, aprovado
 
-Arte: `GOL PARTE 1/2 ANIMAÇÃO.svg`; conceito: `imagens-geometrico/faixas-conceito.png`. Canto de baixo à esquerda
-(tela), com deslocamento próprio nas Cenas (`stripX`, `stripY` no módulo do placar; padrão 0).
+Arte: `MODELO NOVO INFORMAÇÕES.svg`, `CARTÃO AMARELO.svg`, `CARTÃO VERMELHO.svg`, `SEGUNDO AMARELO.svg`, `SUBSTITUIÇÃO.svg` e referência do VAR; conceito: `imagens-geometrico/novo-info-conceito.png`. Substitui a faixa antiga do canto de baixo. Fica **colada direto embaixo do relógio do placar** (`top 132,59` dentro de `.geo-placar`, na tela `left 54,13, top 171,9`, largura total `336,74 × 84,53 px`), acompanhando o x/y/escala do placar nas Cenas (e deslocamento extra opcional `stripX`/`stripY`).
 
-- 16 barras de 47,75 × 139,4 a partir de x 60,3, encostadas no pé da tela, alternando preto e a cor do time (preto/
-  muito escura → secundária; VAR: cinza `#737373`).
-- Entrada: barras sobem da esquerda para a direita (~600 ms) → a primeira (preta) sobe até 895,8 (~300 ms) → estica
-  para a direita até 737 de largura trazendo o texto da faixa de cima (League Spartan, letra 32,2, a 7,1 da ponta)
-  (~500 ms) → foto (287 × 413 em x 630,2, pé na tela) e texto grande (League Spartan, letra 74,3, a 53,1 da ponta)
-  entram (~400 ms). Fica no ar (gol/cartão 6 s, substituição 7 s, VAR decisão 5 s; VAR checando fica até a decisão).
-  Saída: o inverso (~700 ms). Uma faixa por vez, em fila; só toca com o placar no ar.
-- Gol: faixa de cima = nome do time; texto = autor + minuto. Cartão: o cartão (amarelo/vermelho) antes do nome.
-  Substituição: faixa de cima "TIME · SUBSTITUIÇÃO minuto"; duas linhas ▲ verde entra / ▼ vermelho sai; sem foto (pedido do usuário; antes: foto de quem
-  entra). VAR: "VAR · TIME" e "CHECANDO …"/decisão, sem foto. Sem foto: só barras e texto. Textos longos diminuem para
-  caber antes da foto.
-- Dados: acontecimentos da central (gol com autor, autor, cartão, substituição, VAR), fotos do Banco.
+- **Bloco branco à esquerda** (`0..84,57 × 84,53 px`):
+  - **Cartão e Substituição:** escudo do time centralizado (`48 × 60 px` em `left 18,1, top 12,3`); sem escudo, a sigla em Anton preta.
+  - **Autor do gol:** ícone de bola de futebol centralizado no bloco branco (`46 × 46 px`).
+  - **VAR:** texto `VAR` em League Spartan 700 preto centralizado no bloco branco.
+- **Corpo à direita** (`left 84,57, width 252,17 × 84,53 px`):
+  - 10 barrinhas verticais (`25,22 × 84,53 px`) alternando preto `#000000` e a cor do time (time escuro → secundária; VAR sem time → `#737373`).
+  - Barra preta (`252,17 × 84,53 px`) por cima das barrinhas, com os textos em League Spartan 700 branco:
+    - **Cartão (`CARTÃO AMARELO`, `CARTÃO VERMELHO`, `SEGUNDO AMARELO`):** título no topo (`left 6, cap 12,9 px`); cartão em `top 34,7` (`19,5 × 27,5 px`: amarelo `#faff00`, vermelho `#ff3131`, ou no segundo amarelo os dois sobrepostos em `left 2,9` e `left 10,3` `#c42613`) + jogador `NOME - Nº` (ou só `NOME` se sem número, `cap 14,9 px`).
+    - **Substituição (`SUBSTITUIÇÃO`):** título no topo (`left 6, cap 12,9 px`); linha 1 com triângulo verde `#7ed957` (`20,8 × 18,2 px` ▲ em `top 31,7`) + quem entra (`cap 12,9 px`); linha 2 com triângulo vermelho `#c42613` (`20,8 × 18,2 px` ▼ em `top 58,7`) + quem sai (`cap 12,9 px`). Sem foto.
+    - **Autor do gol (`AUTOR`):** título `AUTOR` no topo (`left 6, cap 12,9 px`) e na linha de baixo `NOME - Nº` (ou `NOME`, `cap 20 px`).
+    - **VAR:** título `CHECAGEM` (ou `REVISÃO NO MONITOR` / `DECISÃO DO VAR`) no topo (`left 6, cap 12,9 px`) e motivo/decisão embaixo (`POSSÍVEL PÊNALTI`, `PÊNALTI CONFIRMADO`, etc., `cap 20 px`).
+  - Textos longos diminuem para caber na largura da barra preta (`252,17 px`).
+- **Entrada (~1,35 s):**
+  1. O bloco branco desce de trás do placar (~300 ms);
+  2. O escudo / bola / `VAR` aparece no bloco branco (~200 ms);
+  3. As 10 barrinhas nas cores do time sobem à direita (~350 ms);
+  4. A barra preta desliza da esquerda para a direita por cima das barrinhas trazendo a informação (~450 ms).
+- **Saída (~850 ms):** movimento exatamente inverso (barra preta recolhe para a esquerda → barrinhas descem → escudo/ícone apaga → bloco branco sobe para trás do placar).
+- **Fila e regras:** uma por vez; só toca com o placar compacto no ar (espera a animação do gol ou o placar aberto fechar); VAR checando fica até a decisão ou limpar.
 
 ## Animação do gol no placar — 2026-10-25, aprovado
 
