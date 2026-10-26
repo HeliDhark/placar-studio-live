@@ -146,14 +146,11 @@
     if (document.activeElement !== $('#visualScoreboardTemplate')) $('#visualScoreboardTemplate').value = geo ? 'geometrico' : linha ? 'linha' : 'tv';
     $('#visualTvOptions').classList.toggle('field-hidden', linha || geo);
     $('#visualTemplateHint').textContent = geo
-      ? 'Placar geométrico (Modelo Geométrico). Posição 0/0 e escala 1 = como na arte, no canto superior esquerdo. Abrir placar mostra os nomes completos, os escudos e o campeonato.'
+      ? 'Placar geométrico (Modelo Geométrico). Posição 0/0 e escala 1 = como na arte, no canto superior esquerdo. Nome no placar mostra os nomes completos, os escudos e o campeonato.'
       : linha
-        ? 'Placar em barra única (Modelo Linha). Posição 0/0 e escala 1 = como na arte, no canto superior esquerdo.'
+        ? 'Placar em barra única (Modelo Linha). Posição 0/0 e escala 1 = como na arte, no canto superior esquerdo. Nome no placar mostra os nomes completos dos times.'
         : 'Placar de TV (Modelo 3). Posição 0/0 e escala 1 = canto superior esquerdo, como na TV.';
-    // Abrir/fechar o placar (só no Modelo Geométrico).
-    $('#visualGeoOpen').hidden = !geo;
     $('#visualGeoStrips').hidden = !geo;
-    $('#visualGeoOpen').textContent = module.open ? 'Fechar placar' : 'Abrir placar';
     if (!linha && !geo) renderTvOptions(module);
     $$('[data-visual-field]').forEach(input => {
       const value = module[input.dataset.visualField];
@@ -219,7 +216,6 @@
       if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
       Object.assign(visual.modules.scoreboard, { template: ['linha', 'geometrico'].includes(event.target.value) ? event.target.value : 'tv', x: 0, y: 0, scale: 1 });
     }));
-    $('#visualGeoOpen').addEventListener('click', () => patchActiveVisual(visual => { visual.modules.scoreboard.open = !visual.modules.scoreboard.open; }));
     $('#visualTvOpenOnEnter').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.openOnEnter = event.target.checked; }));
     $('#visualTvTextFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.textFont = event.target.value; }));
     $('#visualTvNumberFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.numberFont = event.target.value; }));

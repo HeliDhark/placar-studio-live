@@ -161,8 +161,37 @@
     }
   }
 
+  // Super-Sampling 2× global: aplica em todos os canvas, DOM, SVG e textos presentes ou futuros no overlayRoot.
+  function applyOverlaySupersampling() {
+    const enabled = Boolean(state && state.settings && state.settings.supersampling);
+    const root = $('#overlayRoot');
+    if (root) {
+      root.classList.toggle('is-supersampled', enabled);
+      if (window.Placar && window.Placar.applyCanvasSupersampling) {
+        root.querySelectorAll('canvas').forEach(canvas => window.Placar.applyCanvasSupersampling(canvas, enabled));
+      }
+    }
+    if (window.PlacarModel3 && window.PlacarModel3.setSupersampling) window.PlacarModel3.setSupersampling(enabled);
+    if (window.PlacarModel3Table && window.PlacarModel3Table.setSupersampling) window.PlacarModel3Table.setSupersampling(enabled);
+    if (window.PlacarModel3Cup && window.PlacarModel3Cup.setSupersampling) window.PlacarModel3Cup.setSupersampling(enabled);
+  }
+  if (typeof MutationObserver !== 'undefined' && $('#overlayRoot')) {
+    new MutationObserver(() => { if (state) applyOverlaySupersampling(); }).observe($('#overlayRoot'), { childList: true, subtree: true });
+  }
+
+  // Nome no placar unificado: funciona no Modelo 3, Modelo Linha e Modelo Geométrico.
+  let revealMemory = null;
+  let revealTimer = 0;
+  function currentNameRevealOpen() {
+    const visual = (state && state.visual) || {};
+    const step = nameRevealStep(revealMemory, visual.nameReveal, Date.now(), visual.nameRevealSeconds);
+    revealMemory = step.memory;
+    clearTimeout(revealTimer);
+    if (step.endsAt) revealTimer = setTimeout(renderScoreboard, Math.max(20, step.endsAt - Date.now() + 30));
+    return step.sides.length > 0;
+  }
+
   // Modelo 3 (TV): o overlay-model3.js desenha o pacote; escalação, apresentação, tabela e copa têm canvas/ligação própria.
-  let model3RevealMemory = null;
   // Escalação do Modelo 3: tira o placar, toca no mesmo canvas e devolve o placar no fim (com os gols guardados).
   const model3LineupLink = window.PlacarModel3LineupLink ? window.PlacarModel3LineupLink.create({ onDone: () => renderScoreboard() }) : null;
   const model3IntroLink = window.PlacarModel3IntroLink ? window.PlacarModel3IntroLink.create({ onDone: () => renderScoreboard() }) : null;
@@ -174,29 +203,22 @@
   // Escalação, apresentação dos times, tabela completa ou copa no ar: o placar espera.
   const model3LineupBusy = () => Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy())
     || Boolean(model3TableLink && model3TableLink.busy()) || Boolean(model3CupLink && model3CupLink.busy());
-  let model3RevealTimer = 0;
   function renderModel3(game, module, shouldShow) {
     const model3 = window.PlacarModel3;
     if (!model3) return;
     model3.mount($('#model3Root'));
-    if (model3.setSupersampling) {
-      model3.setSupersampling(Boolean(state && state.settings && state.settings.supersampling));
-    }
+    applyOverlaySupersampling();
     model3.render(model3Snapshot(game), module);
     // Durante a escalação quem manda no canvas é ela; o placar volta quando ela termina.
     if (model3LineupBusy()) return;
     if (shouldShow) model3.show();
     else model3.hide();
-    const visual = state.visual || {};
-    const step = nameRevealStep(model3RevealMemory, visual.nameReveal, Date.now(), visual.nameRevealSeconds);
-    model3RevealMemory = step.memory;
-    clearTimeout(model3RevealTimer);
-    if (step.endsAt) model3RevealTimer = setTimeout(renderScoreboard, step.endsAt - Date.now() + 30);
-    model3.setOpen(step.sides.length > 0);
+    model3.setOpen(currentNameRevealOpen());
   }
 
   function renderScoreboard() {
     if (!state) return;
+    applyOverlaySupersampling();
     const { visual: selectedVisual, module: scoreboardModule, game } = selectedOutput();
     if (!selectedVisual || !game) return;
     const { match } = game;
@@ -369,11 +391,11 @@
     if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(null, false);
   }
 
-  // Modelo Geométrico: abrir/fechar pelo campo open da cena; ao reabrir o OBS com ele aberto, aparece aberto, parado.
+  // Modelo Geométrico: abrir/fechar pelo Nome no placar (ou campo open da cena); ao reabrir o OBS com ele aberto, aparece aberto, parado.
   function renderGeo(game, module, shown, firstRender) {
     const geo = window.PlacarGeometrico;
     geo.mount($('#geoRoot'));
-    const open = module.open === true;
+    const open = Boolean(module.open) || currentNameRevealOpen();
     if (firstRender) geo.setOpen(open, true);
     geo.render(window.PlacarGeometricoRules.geoSnapshot(game), module, shown, { still: firstRender && open });
     geo.setOpen(open);
@@ -385,7 +407,8 @@
     const shootout = linhaShootout(game);
     const barShown = linhaBarShown(game, shown);
     const barWasUp = window.PlacarLinha.debug().shown;
-    window.PlacarLinha.render(window.PlacarLinhaRules.linhaSnapshot(game), module, barShown);
+    const revealOpen = currentNameRevealOpen();
+    window.PlacarLinha.render(window.PlacarLinhaRules.linhaSnapshot(game, Date.now(), revealOpen), module, barShown, revealOpen);
     if (window.PlacarLinhaStrips) window.PlacarLinhaStrips.setLive(barShown);
     // Gols guardados durante a tabela completa: tocam com a barra de volta.
     if (barShown && window.PlacarLinhaStage) {
@@ -405,6 +428,7 @@
   // Escalação do Modelo 3: sai no visual do pacote (overlay-model3-lineup.js).
   function renderLineupModule() {
     if (!state) return;
+    applyOverlaySupersampling();
     const { lineupModule: module, lineupGame: game } = selectedOutput();
     const { module: scoreboardModule } = selectedOutput();
     if (model3LineupLink) model3LineupLink.update(module || {}, game, (scoreboardModule && scoreboardModule.template) || 'tv');
@@ -420,10 +444,12 @@
       if (!state || Number(next.revision) !== lastRevision) {
         state = next;
         lastRevision = Number(next.revision) || 0;
+        applyOverlaySupersampling();
         renderBackgroundModule();
         renderScoreboard();
         renderLineupModule();
       } else {
+        applyOverlaySupersampling();
         const { game, module } = selectedOutput();
         // Relógio andando sem estado novo: a barra do Linha também acompanha.
         if (game && module.template === 'linha' && window.PlacarLinha) {
@@ -431,9 +457,6 @@
         } else if (game && module.template === 'geometrico' && window.PlacarGeometrico) {
           renderGeo(game, module, Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false, false);
         } else if (game && window.PlacarModel3) {
-          if (window.PlacarModel3.setSupersampling) {
-            window.PlacarModel3.setSupersampling(Boolean(state && state.settings && state.settings.supersampling));
-          }
           window.PlacarModel3.render(model3Snapshot(game), module);
         }
       }

@@ -40,9 +40,10 @@
   function crestFallback(abbr) {
     if (crests.has(abbr)) return crests.get(abbr);
     const element = document.createElement('canvas');
-    element.width = 240;
-    element.height = 240;
+    element.width = 480;
+    element.height = 480;
     const g = element.getContext('2d');
+    g.scale(2, 2);
     g.fillStyle = '#ffffff';
     g.font = 'bold 96px "Segoe UI", Arial, sans-serif';
     g.textAlign = 'center';
@@ -189,6 +190,7 @@
 
   window.PlacarModel3Intro = {
     start, stop,
+    redraw() { if (run) draw(); },
     active: () => Boolean(run),
     setTimeScale(value) { scale = Number(value) > 0 ? Number(value) : 1; },
     // Conferência com o pacote: desenha um instante fixo (não altera o estado).

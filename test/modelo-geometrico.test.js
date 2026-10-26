@@ -17,11 +17,15 @@ test('servidor: cena aceita o Modelo Geométrico e guarda se o placar está aber
   assert.deepEqual([second.template, second.open], ['geometrico', false], 'sem o campo: fechado');
 });
 
-test('painel: opção do modelo e botões de abrir/fechar', () => {
+test('painel: opção do modelo e botão único de Nome no placar', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'control.html'), 'utf8');
   assert.ok(html.includes('<option value="geometrico">Modelo Geométrico</option>'));
-  assert.ok(html.includes('id="visualGeoOpen"'));
-  assert.ok(html.includes('id="liveGeoOpen"'));
+  assert.ok(!html.includes('id="visualGeoOpen"'));
+  assert.ok(!html.includes('id="liveGeoOpen"'));
+  assert.ok(html.includes('id="nameRevealShow"'));
+  assert.ok(html.includes('data-name-reveal="both"'));
+  assert.ok(!html.includes('data-name-reveal="home"'));
+  assert.ok(!html.includes('data-name-reveal="away"'));
   // .button é inline-flex: sem esta regra o atributo hidden não esconde os botões nos outros modelos.
   const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'control-base.css'), 'utf8');
   assert.ok(css.includes('.button[hidden]{display:none}'), 'botão escondido de verdade');

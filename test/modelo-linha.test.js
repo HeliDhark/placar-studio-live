@@ -31,6 +31,9 @@ test('formato 90 minutos: relógio corrido, sem período; times com sigla, cores
   assert.equal(snap.showPeriod, false);
   assert.equal(snap.contextual, false);
   assert.equal(snap.added, 0);
+  const opened = plain(linhaSnapshot(game({ period: 'SECOND_HALF', clock: { seconds: 70 * 60 + 5, running: false, mode: 'countup', displayMode: 'continuous' } }), NOW, true));
+  assert.equal(opened.home.abbr, 'FLAMENGO');
+  assert.equal(opened.away.abbr, 'PALMEIRAS');
 });
 
 test('formato 45 minutos: período antes do relógio; acréscimo só com minutos e período com relógio', () => {

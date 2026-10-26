@@ -226,6 +226,8 @@
   }
 
   function drawScene(ctx, scene, ms, bind = {}, tint = null) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     let clipBase = null;
     const outlines = [];
     const mask = maskOutline(ctx, scene, ms);

@@ -1137,6 +1137,7 @@
     const targetDpr = supersamplingEnabled ? 2 : 1;
     if (targetDpr === currentDpr) return;
     currentDpr = targetDpr;
+    canvas._ssDpr = currentDpr;
 
     canvas.width = 1920 * currentDpr;
     canvas.height = 1080 * currentDpr;
@@ -1199,7 +1200,11 @@
       };
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     if (visible || playing) draw();
+    if (window.PlacarModel3Lineup && window.PlacarModel3Lineup.redraw) window.PlacarModel3Lineup.redraw();
+    if (window.PlacarModel3Intro && window.PlacarModel3Intro.redraw) window.PlacarModel3Intro.redraw();
   }
 
   function mount(element) {

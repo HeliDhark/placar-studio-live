@@ -105,6 +105,17 @@ test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e a
   const backToLinha = await linha.run("(() => { const s = getComputedStyle(document.querySelector('.lp-score')); const h = getComputedStyle(document.querySelector('.lp-digit-home')); return { op: s.opacity, clip: s.clipPath, digitOp: h.opacity, text: document.querySelector('.lp-digit-home').textContent }; })()");
   assert.deepEqual(backToLinha, { op: '1', clip: 'none', digitOp: '1', text: '1' });
 
+  // Nome no placar: abre os nomes completos também no Modelo Linha e volta para a sigla ao destravar.
+  await call('/api/patch', { visual: { nameReveal: { id: Date.now(), sides: ['home', 'away'], locked: true } } });
+  await wait(900);
+  const openLinha = await linha.run("(() => ({ open: window.PlacarLinha.debug().open, home: document.querySelector('.lp-home .lp-abbr').textContent, homeW: window.PlacarLinha.debug().layout.homeW }))()");
+  assert.equal(openLinha.open, true);
+  assert.ok(openLinha.home.length > 3, 'mostra o nome completo em vez da sigla');
+  assert.ok(openLinha.homeW > 127, 'alarga a pílula do time');
+  await call('/api/patch', { visual: { nameReveal: { id: 0, sides: [], locked: false } } });
+  await wait(900);
+  assert.equal(await linha.run('window.PlacarLinha.debug().open'), false);
+
   linha.ws.close();
   tv.ws.close();
 });

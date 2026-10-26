@@ -23,6 +23,7 @@
   const GAMES = [[/^Jogo (\d) \(Quartas\)$/, 'qf'], [/^Jogo (\d) \(Semi\)$/, 'sf'], [/^Jogo final$/, 'final']];
 
   let element = null;
+  let supersamplingEnabled = false;
   let scale = 1;
   let run = null;
   let frame = 0;
@@ -165,9 +166,10 @@
   function crestFallback(abbr) {
     if (crests.has(abbr)) return crests.get(abbr);
     const canvas = document.createElement('canvas');
-    canvas.width = 240;
-    canvas.height = 240;
+    canvas.width = 480;
+    canvas.height = 480;
     const g = canvas.getContext('2d');
+    g.scale(2, 2);
     g.fillStyle = '#ffffff';
     g.font = 'bold 96px "Segoe UI", Arial, sans-serif';
     g.textAlign = 'center';
@@ -374,6 +376,15 @@
       element.height = 1080;
       element.className = 'model3-table-canvas';
       root.appendChild(element);
+      if (supersamplingEnabled && window.Placar && window.Placar.applyCanvasSupersampling) {
+        window.Placar.applyCanvasSupersampling(element, true);
+      }
+    },
+    setSupersampling(enabled) {
+      supersamplingEnabled = Boolean(enabled);
+      if (element && window.Placar && window.Placar.applyCanvasSupersampling) {
+        if (window.Placar.applyCanvasSupersampling(element, supersamplingEnabled) && run) draw();
+      }
     },
     start, stop, timing,
     active: () => Boolean(run),

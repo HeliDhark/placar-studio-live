@@ -38,9 +38,10 @@
     if (silhouetteCanvas) return silhouetteCanvas;
     const element = document.createElement('canvas');
     // Mais estreita que a foto típica: na linha de 5 do pacote os espaços ficam a ~250 px.
-    element.width = 240;
-    element.height = 380;
+    element.width = 480;
+    element.height = 760;
     const g = element.getContext('2d');
+    g.scale(2, 2);
     g.fillStyle = 'rgba(190,198,208,0.55)';
     g.beginPath();
     g.arc(120, 120, 62, 0, Math.PI * 2);
@@ -74,9 +75,10 @@
   function pitch() {
     if (pitchCanvas) return pitchCanvas;
     const element = document.createElement('canvas');
-    element.width = 1920;
-    element.height = 1080;
+    element.width = 3840;
+    element.height = 2160;
     const g = element.getContext('2d');
+    g.scale(2, 2);
     g.strokeStyle = 'rgba(255,255,255,0.85)';
     g.lineWidth = 2;
     g.strokeRect(682, 264, 556, 686);
@@ -97,9 +99,10 @@
   function crestFallback(abbr) {
     if (crests.has(abbr)) return crests.get(abbr);
     const element = document.createElement('canvas');
-    element.width = 240;
-    element.height = 240;
+    element.width = 480;
+    element.height = 480;
     const g = element.getContext('2d');
+    g.scale(2, 2);
     g.fillStyle = '#ffffff';
     g.font = 'bold 96px "Segoe UI", Arial, sans-serif';
     g.textAlign = 'center';
@@ -595,6 +598,7 @@
 
   window.PlacarModel3Lineup = {
     start, advance, stop,
+    redraw() { if (run) draw(); },
     setAuto(auto) { if (run) run.auto = auto !== false; },
     active: () => Boolean(run),
     imageFor,

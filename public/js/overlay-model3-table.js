@@ -27,6 +27,7 @@
   const inEndOf = (kind, rows) => (kind === 'full' ? fullInEnd((rows || []).length) : TIMES.mini.inEnd);
 
   let element = null;
+  let supersamplingEnabled = false;
   let scale = 1;
   let run = null;
   let frame = 0;
@@ -302,6 +303,15 @@
       element.height = 1080;
       element.className = 'model3-table-canvas';
       root.appendChild(element);
+      if (supersamplingEnabled && window.Placar && window.Placar.applyCanvasSupersampling) {
+        window.Placar.applyCanvasSupersampling(element, true);
+      }
+    },
+    setSupersampling(enabled) {
+      supersamplingEnabled = Boolean(enabled);
+      if (element && window.Placar && window.Placar.applyCanvasSupersampling) {
+        if (window.Placar.applyCanvasSupersampling(element, supersamplingEnabled) && run) draw();
+      }
     },
     start, stop,
     timing: (snapshot, pageIndex = 0) => ({ inEnd: inEndOf(snapshot.kind, (snapshot.pages || [])[pageIndex]) }),

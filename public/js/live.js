@@ -213,10 +213,6 @@
     const visible = state().visual && state().visual.scoreboardVisible !== false;
     $('#showScoreboard').classList.toggle('is-current', visible);
     $('#hideScoreboard').classList.toggle('is-current', !visible);
-    // Modelo Geométrico: abrir/fechar o placar de todas as cenas que usam esse modelo.
-    const geoScenes = ((state().visuals && state().visuals.items) || []).filter(item => ((item.modules || {}).scoreboard || {}).template === 'geometrico');
-    $('#liveGeoOpen').hidden = !geoScenes.length;
-    $('#liveGeoOpen').textContent = geoScenes.some(item => item.modules.scoreboard.open) ? 'Fechar placar' : 'Abrir placar';
     const reveal = nameReveal();
     const lock = $('#nameRevealLock');
     lock.classList.toggle('is-current', reveal.locked);
@@ -1229,12 +1225,6 @@
       control.queuePatch({ visual: { nameReveal: { ...current, sides, locked: !current.locked } } });
     });
     $('#hideScoreboard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: false } }));
-    $('#liveGeoOpen').addEventListener('click', () => {
-      const visuals = state().visuals || { items: [] };
-      const geo = item => ((item.modules || {}).scoreboard || {}).template === 'geometrico';
-      const open = !visuals.items.filter(geo).some(item => item.modules.scoreboard.open);
-      control.queuePatch({ visuals: { ...visuals, items: visuals.items.map(item => geo(item) ? { ...item, modules: { ...item.modules, scoreboard: { ...item.modules.scoreboard, open } } } : item) } });
-    });
     $$('[data-var-side]').forEach(button => button.addEventListener('click', () => {
       varSide = ['home', 'away'].includes(button.dataset.varSide) ? button.dataset.varSide : 'none';
       varToken = '';

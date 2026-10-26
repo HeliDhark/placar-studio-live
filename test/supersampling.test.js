@@ -32,14 +32,29 @@ test('server.js migrateState normaliza e preserva settings.supersampling', () =>
 test('public/control.html possui os inputs vinculados a settings.supersampling', () => {
   const html = fs.readFileSync(path.join(root, 'public', 'control.html'), 'utf8');
 
-  // Em Cenas do OBS -> Modelo 3 (TV)
-  const tvSection = html.slice(html.indexOf('id="visualTvOptions"'), html.indexOf('id="visualPresetGrid"'));
-  assert.ok(tvSection.includes('data-bind="settings.supersampling"'), 'Deve conter input data-bind="settings.supersampling" em visualTvOptions');
+  // Em Cenas do OBS -> Placar (visível para todos os modelos)
+  const scoreboardSection = html.slice(html.indexOf('data-scene-panel-content="scoreboard"'), html.indexOf('data-scene-panel-content="background"'));
+  assert.ok(scoreboardSection.includes('data-bind="settings.supersampling"'), 'Deve conter input data-bind="settings.supersampling" no painel do Placar em Cenas');
 
   // Em Ajustes -> Avançado
   const advancedSection = html.slice(html.indexOf('id="settingsAdvanced"'));
   assert.ok(advancedSection.includes('data-bind="settings.supersampling"'), 'Deve conter input data-bind="settings.supersampling" em settingsAdvanced');
   assert.ok(advancedSection.includes('Anti-serrilhado do placar (Super-Sampling 2×)'), 'Card de qualidade deve ter título claro');
+});
+
+test('supersampling global cobre overlay.js, common.js, tabelas, copas e CSS para todos os modelos atuais e futuros', () => {
+  const commonCode = fs.readFileSync(path.join(root, 'public', 'js', 'common.js'), 'utf8');
+  const overlayCode = fs.readFileSync(path.join(root, 'public', 'js', 'overlay.js'), 'utf8');
+  const tableCode = fs.readFileSync(path.join(root, 'public', 'js', 'overlay-model3-table.js'), 'utf8');
+  const cupCode = fs.readFileSync(path.join(root, 'public', 'js', 'overlay-model3-cup.js'), 'utf8');
+  const overlayCss = fs.readFileSync(path.join(root, 'public', 'css', 'overlay.css'), 'utf8');
+
+  assert.ok(commonCode.includes('function applyCanvasSupersampling'), 'common.js deve definir applyCanvasSupersampling');
+  assert.ok(overlayCode.includes('function applyOverlaySupersampling'), 'overlay.js deve aplicar supersampling globalmente');
+  assert.ok(overlayCode.includes("classList.toggle('is-supersampled'"), 'overlay.js deve alternar classe is-supersampled no #overlayRoot');
+  assert.ok(tableCode.includes('setSupersampling('), 'overlay-model3-table.js deve suportar setSupersampling');
+  assert.ok(cupCode.includes('setSupersampling('), 'overlay-model3-cup.js deve suportar setSupersampling');
+  assert.ok(overlayCss.includes('#overlayRoot.is-supersampled'), 'overlay.css deve ter regras globais para #overlayRoot.is-supersampled');
 });
 
 test('overlay-model3.js implementa e exporta setSupersampling com redimensionamento de canvas e transformações', () => {

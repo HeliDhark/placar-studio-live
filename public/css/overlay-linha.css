@@ -11,10 +11,12 @@
 .lp-clock.is-context .lp-text{font-size:32px}
 .lp-ord{display:inline-block;width:9px;height:9px;margin:0 1px 0 2px;border-radius:50%;background:currentColor;vertical-align:top;transform:translateY(3px)}
 .lp-period{z-index:3;background:#545454;padding-left:34px}
+.linha-bar.is-shown .lp{transition:left .45s cubic-bezier(.42,0,0,1),width .45s cubic-bezier(.42,0,0,1)}
 .lp-team{z-index:4}
 .lp-home{padding-right:17px}
 .lp-away{padding-left:17px}
 .lp-abbr{display:block;font:700 48px/1 'League Spartan',Arial,sans-serif;white-space:nowrap;transform:translateY(4px)}
+.lp-team.is-open .lp-abbr{font-size:36px;transform:translateY(3px)}
 .lp-score{z-index:6;background:#000;border-radius:0}
 .lp-digit{position:absolute;top:-30px;height:112px;width:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;transition:opacity .2s}
 .lp-digit-home{left:0}.lp-digit-away{right:0}

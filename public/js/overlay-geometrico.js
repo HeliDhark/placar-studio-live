@@ -170,8 +170,8 @@
     svg.setAttribute('height', 0);
     svg.style.position = 'absolute';
     svg.innerHTML = ring
-      ? `<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.8" result="d"/><feComposite in="d" in2="SourceAlpha" operator="out" result="r"/><feFlood flood-color="${color}"/><feComposite in2="r" operator="in"/></filter>`
-      : `<filter id="${id}"><feFlood flood-color="${color}"/><feComposite in2="SourceAlpha" operator="in"/></filter>`;
+      ? `<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="1.8" result="d"/><feComposite in="d" in2="SourceAlpha" operator="out" result="r"/><feGaussianBlur in="r" stdDeviation="0.25" result="b"/><feComponentTransfer in="b" result="r2"><feFuncA type="linear" slope="2" intercept="-0.15"/></feComponentTransfer><feFlood flood-color="${color}"/><feComposite in2="r2" operator="in"/></filter>`
+      : `<filter id="${id}" color-interpolation-filters="sRGB"><feFlood flood-color="${color}"/><feComposite in2="SourceAlpha" operator="in"/></filter>`;
     return svg;
   }
 

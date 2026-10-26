@@ -513,6 +513,65 @@
   const VAR_DECISIONS = { goalConfirmed: 'GOL CONFIRMADO', goalCancelled: 'GOL ANULADO', penaltyAwarded: 'PÊNALTI MARCADO', penaltyCancelled: 'PÊNALTI CANCELADO', redCard: 'CARTÃO VERMELHO', cardCancelled: 'CARTÃO CANCELADO', identity: 'ERRO DE IDENTIDADE', cornerCorrected: 'ESCANTEIO CORRIGIDO', decisionKept: 'DECISÃO MANTIDA', custom: '' };
   const CARD_PROJECTS = { yellow: 'cartaoAmarelo', red: 'cartaoVermelho', secondYellow: 'cartaoVermelho' };
 
+  function applyCanvasSupersampling(canvas, enabled) {
+    if (!canvas || typeof canvas.getContext !== 'function') return false;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    const targetDpr = enabled ? 2 : 1;
+    if ((canvas._ssDpr || 1) === targetDpr) return false;
+    const baseW = canvas._ssBaseWidth || 1920;
+    const baseH = canvas._ssBaseHeight || 1080;
+    canvas._ssBaseWidth = baseW;
+    canvas._ssBaseHeight = baseH;
+    canvas._ssDpr = targetDpr;
+    canvas.width = baseW * targetDpr;
+    canvas.height = baseH * targetDpr;
+    if (canvas.style) {
+      canvas.style.width = `${baseW}px`;
+      canvas.style.height = `${baseH}px`;
+    }
+    if (!canvas._ssRawGetTransform) {
+      canvas._ssRawGetTransform = ctx.getTransform;
+      canvas._ssRawSetTransform = ctx.setTransform;
+    }
+    const rawGetTransform = canvas._ssRawGetTransform;
+    const rawSetTransform = canvas._ssRawSetTransform;
+    if (targetDpr === 1) {
+      ctx.getTransform = rawGetTransform;
+      ctx.setTransform = rawSetTransform;
+      delete ctx.resetTransform;
+      rawSetTransform.call(ctx, 1, 0, 0, 1, 0, 0);
+    } else {
+      ctx.getTransform = function () {
+        const m = rawGetTransform.call(this);
+        if (typeof DOMMatrix !== 'undefined') {
+          return new DOMMatrix([m.a / targetDpr, m.b / targetDpr, m.c / targetDpr, m.d / targetDpr, m.e / targetDpr, m.f / targetDpr]);
+        }
+        return { a: m.a / targetDpr, b: m.b / targetDpr, c: m.c / targetDpr, d: m.d / targetDpr, e: m.e / targetDpr, f: m.f / targetDpr };
+      };
+      ctx.setTransform = function (a, b, c1, d, e, f) {
+        if (arguments.length === 6) {
+          return rawSetTransform.call(this, a * targetDpr, b * targetDpr, c1 * targetDpr, d * targetDpr, e * targetDpr, f * targetDpr);
+        }
+        if (arguments.length === 1 && arguments[0] && typeof arguments[0] === 'object') {
+          const m = arguments[0];
+          return rawSetTransform.call(this, (m.a != null ? m.a : 1) * targetDpr, (m.b != null ? m.b : 0) * targetDpr, (m.c != null ? m.c : 0) * targetDpr, (m.d != null ? m.d : 1) * targetDpr, (m.e != null ? m.e : 0) * targetDpr, (m.f != null ? m.f : 0) * targetDpr);
+        }
+        if (arguments.length === 0) {
+          return rawSetTransform.call(this, targetDpr, 0, 0, targetDpr, 0, 0);
+        }
+        return rawSetTransform.apply(this, arguments);
+      };
+      ctx.resetTransform = function () {
+        rawSetTransform.call(this, targetDpr, 0, 0, targetDpr, 0, 0);
+      };
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    return true;
+  }
+
   window.Placar = {
     CARD_LABELS, CARD_PROJECTS, VAR_KINDS, VAR_MOTIVES, VAR_DECISIONS,
     STAT_KEYS, STAT_LABELS, possessionPair, model3StatSnapshot,
@@ -520,6 +579,7 @@
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, goalEvents, nameRevealStep,
-    model3PeriodLabel, model3TeamColors, model3Clock, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot, model3Aggregate
+    model3PeriodLabel, model3TeamColors, model3Clock, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot, model3Aggregate,
+    applyCanvasSupersampling
   };
 })();

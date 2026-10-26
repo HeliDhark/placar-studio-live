@@ -26,15 +26,17 @@
     return contrast('#ffffff', primary) >= contrast('#111111', primary) ? '#ffffff' : '#111111';
   }
 
-  function linhaSnapshot(game, now = Date.now()) {
+  function linhaSnapshot(game, now = Date.now(), open = false) {
     const P = window.Placar;
     const match = (game && game.match) || {};
     const teams = (game && game.teams) || {};
     const team = side => {
       const value = teams[side] || {};
       const primary = hex(value.primary) || (side === 'home' ? '#e33b2f' : '#1769d2');
+      const abbr = String(value.abbr || '').trim().toLocaleUpperCase('pt-BR') || (side === 'home' ? 'CAS' : 'FOR');
+      const fullName = String(value.name || '').trim().toLocaleUpperCase('pt-BR') || abbr;
       return {
-        abbr: String(value.abbr || '').trim().toLocaleUpperCase('pt-BR') || (side === 'home' ? 'CAS' : 'FOR'),
+        abbr: open ? fullName : abbr,
         primary,
         secondary: hex(value.secondary),
         text: teamTextColor(primary, hex(value.textColor) || '#ffffff', hex(value.secondary)),
@@ -84,6 +86,7 @@
   let root = null;
   let el = {};
   let shown = false;
+  let isOpen = false;
   let current = null;
   let displayed = { home: null, away: null };
   let queue = [];
@@ -145,28 +148,32 @@
 
   // Posições na tela (px): cada peça visível começa onde a anterior termina; a parte escondida fica por baixo.
   function place(snap) {
+    const homeW = isOpen ? Math.max(TEAM_W, textWidth(el.homeText) + 44) : TEAM_W;
+    const awayW = isOpen ? Math.max(TEAM_W, textWidth(el.awayText) + 44) : TEAM_W;
     const scoreW = Math.max(SCORE_W, 78 * Math.max(String(snap.home.score).length, String(snap.away.score).length) + 0);
     const clockW = Math.max(108, clockSlotWidth(snap.clockText) + 34);
     const periodW = snap.showPeriod ? Math.max(SIDE_W, textWidth(el.periodText) + 30) : 0;
     const addedW = snap.added ? Math.max(SIDE_W, textWidth(el.addedText) + 30) : 0;
     const homeX = X0;
-    const scoreX = homeX + TEAM_W;
-    const awayEnd = scoreX + scoreW + TEAM_W;
+    const scoreX = homeX + homeW;
+    const awayEnd = scoreX + scoreW + awayW;
     const periodEnd = awayEnd + periodW;
     const clockEnd = periodEnd + clockW;
     const set = (node, left, width) => { node.style.left = `${left}px`; node.style.width = `${width}px`; };
-    set(el.home, homeX, TEAM_W + 17);
+    set(el.home, homeX, homeW + 17);
     set(el.score, scoreX, scoreW);
-    set(el.away, scoreX + scoreW - 17, TEAM_W + 17);
+    set(el.away, scoreX + scoreW - 17, awayW + 17);
     set(el.period, awayEnd - TUCK, (periodW || SIDE_W) + TUCK);
     set(el.clock, periodEnd - TUCK, clockW + TUCK);
     set(el.added, clockEnd - TUCK - 40, (addedW || SIDE_W) + TUCK + 40);
     el.homeText.style.left = '0px';
-    layout = { ...layout, scoreW, periodW, clockW, addedW, end: clockEnd + addedW, awayEnd, periodEnd, clockEnd };
+    layout = { ...layout, homeW, awayW, scoreW, periodW, clockW, addedW, end: clockEnd + addedW, awayEnd, periodEnd, clockEnd };
     return layout;
   }
 
   function paint(snap) {
+    el.home.classList.toggle('is-open', isOpen);
+    el.away.classList.toggle('is-open', isOpen);
     el.home.style.background = snap.home.primary;
     el.away.style.background = snap.away.primary;
     el.homeText.style.color = snap.home.text;
@@ -247,8 +254,10 @@
     else once(node, [{ transform: 'translateX(0)', opacity: 1 }, { transform: away, opacity: 1, offset: 0.999 }, { transform: away, opacity: 0 }], 550, 0, { transform: away, opacity: '0' });
   }
 
-  function render(snap, module = {}, wantShown = true) {
+  function render(snap, module = {}, wantShown = true, open = false) {
     if (!root || !snap) return;
+    isOpen = Boolean(open);
+    if (shown) el.bar.classList.add('is-shown');
     const scale = Math.min(4, Math.max(0.1, Number(module.scale) || 1));
     layout = { ...(layout || {}), scale };
     el.stage.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${scale})`;
@@ -270,6 +279,7 @@
   function enter() {
     shown = true;
     clearTimeout(leaveTimer);
+    el.bar.classList.remove('is-shown');
     el.stage.style.visibility = 'visible';
     [el.homeDigit, el.awayDigit].forEach(box => { box.style.opacity = '1'; });
     const spot = layout;
@@ -290,8 +300,8 @@
       0,
       { transform: 'none', opacity: '1', clipPath: 'none' }
     );
-    slide(el.home, TEAM_W, 1150, 600);
-    slide(el.away, -TEAM_W, 1150, 600);
+    slide(el.home, spot.homeW || TEAM_W, 1150, 600);
+    slide(el.away, -(spot.awayW || TEAM_W), 1150, 600);
     const periodOn = el.period.dataset.on === '1';
     if (periodOn) slide(el.period, -spot.periodW - TUCK, 450, 1750);
     slide(el.clock, -spot.clockW - TUCK - (periodOn ? spot.periodW : 0), 550, periodOn ? 1950 : 1750);
@@ -302,6 +312,7 @@
   function leave() {
     shown = false;
     clearTimeout(leaveTimer);
+    if (el.bar) el.bar.classList.remove('is-shown');
     if (playing) { cancelGoals(); finishGoal(); }
     const spot = layout;
     const hideUnder = (node, to, duration, delay) => {
@@ -311,8 +322,8 @@
     if (el.added.dataset.on === '1') hideUnder(el.added, -spot.addedW - TUCK - 40, 250, 0);
     hideUnder(el.clock, -spot.clockW - TUCK - spot.periodW, 300, 100);
     if (el.period.dataset.on === '1') hideUnder(el.period, -spot.periodW - TUCK, 250, 250);
-    hideUnder(el.home, TEAM_W, 350, 350);
-    hideUnder(el.away, -TEAM_W, 350, 350);
+    hideUnder(el.home, spot.homeW || TEAM_W, 350, 350);
+    hideUnder(el.away, -(spot.awayW || TEAM_W), 350, 350);
     el.score.getAnimations().forEach(animation => animation.cancel());
     const closing = once(
       el.score,
@@ -425,5 +436,5 @@
   const layer = name => (['strips', 'shootout', 'table', 'screen'].includes(name) ? el[name] || null : null);
   const isBusy = () => Boolean(playing);
 
-  window.PlacarLinha = { mount, render, goal, testGoal: goal, cancelGoals, hide, layer, isBusy, debug: () => ({ shown, playing: Boolean(playing), queue: queue.length, displayed: { ...displayed }, layout: layout && { ...layout } }) };
+  window.PlacarLinha = { mount, render, goal, testGoal: goal, cancelGoals, hide, layer, isBusy, debug: () => ({ shown, open: isOpen, playing: Boolean(playing), queue: queue.length, displayed: { ...displayed }, layout: layout && { ...layout } }) };
 })();
