@@ -39,7 +39,7 @@
       return { abbr, name: upper(value.name) || abbr, crest: value.crest || '', strip: L.liftBlack(primary), ring: ringColors(primary, hex(value.secondary)) };
     };
     const score = value => Math.max(0, Math.floor(Number(value) || 0));
-    return { home: team('home'), away: team('away'), homeScore: score(match.scoreHome), awayScore: score(match.scoreAway), clock: clockLabel(match, now), competition: upper(match.competition) };
+    return { gameId: (game && game.id) || null, home: team('home'), away: team('away'), homeScore: score(match.scoreHome), awayScore: score(match.scoreAway), clock: clockLabel(match, now), competition: upper(match.competition) };
   }
 
   window.PlacarGeometricoRules = { geoSnapshot, digitScale, ringColors, clockLabel };
@@ -67,7 +67,8 @@
   let shown = false;
   let phase = 'idle';
   let current = null;
-  let displayed = { home: null, away: null };
+  let displayed = { gameId: null, home: null, away: null };
+  let goalQueue = [];
   let timers = [];
   let run = 0;
   let filterSeq = 0;
@@ -81,10 +82,23 @@
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; run += 1; };
   // O fim fica no estilo (a animação só cobre o caminho): o navegador do OBS redesenha bem.
   function once(node, frames, duration, delay, end) {
+    clearTimeout(node._onceTimer);
+    const applyEnd = () => {
+      Object.assign(node.style, end);
+    };
     node.getAnimations().forEach(animation => animation.cancel());
     const animation = node.animate(frames, { duration, delay, easing: EASE, fill: 'backwards' });
-    Object.assign(node.style, end);
-    animation.finished.then(() => { Object.assign(node.style, end); animation.cancel(); }).catch(() => {});
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(node._onceTimer);
+      applyEnd();
+      try { animation.cancel(); } catch {}
+    };
+    animation.finished.then(done).catch(() => { finished = true; clearTimeout(node._onceTimer); });
+    node._onceTimer = setTimeout(done, delay + duration + 50);
+    applyEnd();
     return animation;
   }
   function settle(node, end) {
@@ -144,7 +158,14 @@
         round.textContent = team.abbr;
         return round;
       },
-      onEnd: () => { phase = 'idle'; if (wantOpen !== opened) applyOpen(wantOpen, true); }
+      onEnd: () => {
+        phase = 'idle';
+        if (goalQueue.length) {
+          processGoalQueue();
+        } else if (wantOpen !== opened) {
+          applyOpen(wantOpen, true);
+        }
+      }
     });
   }
 
@@ -271,8 +292,10 @@
 
   // Número: o antigo sai para cima, o novo entra de baixo; dois dígitos diminuem para caber.
   function setDigit(side, value, animate) {
-    if (displayed[side] === value) return;
     const box = side === 'home' ? el.homeDig : el.awayDig;
+    if (!box) return;
+    const existing = box.querySelector('span');
+    if (displayed[side] === value && existing) return;
     const spans = [...box.querySelectorAll('span')];
     const previous = spans.pop() || null;
     spans.forEach(span => span.remove());
@@ -412,6 +435,9 @@
 
   function render(snap, module = {}, wantShown = true, options = {}) {
     if (!root || !snap) return;
+    if (displayed.gameId !== (snap.gameId || null)) {
+      displayed = { gameId: snap.gameId || null, home: null, away: null };
+    }
     current = snap;
     const scale = Math.min(4, Math.max(0.1, Number(module.scale) || 1));
     el.scene.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${scale})`;
@@ -421,15 +447,44 @@
     else if (!wantShown && shown) leave();
   }
 
-  function hide() { if (shown) leave(); }
+  function hideImmediate() {
+    if (goalAnim) goalAnim.stop(false);
+    clearTimers();
+    goalQueue = [];
+    shown = false;
+    phase = 'idle';
+    applyOpen(false, false);
+    if (el.scene) el.scene.style.visibility = 'hidden';
+  }
+
+  function hide(immediate = false) {
+    if (immediate) return hideImmediate();
+    if (shown) leave();
+  }
+
+  function processGoalQueue() {
+    if (!goalQueue.length || !goalAnim || !current || !shown || phase !== 'idle' || opened) return;
+    const targetSide = goalQueue.shift();
+    phase = 'goal';
+    goalAnim.play(current[targetSide], targetSide);
+  }
 
   // Gol: só com o placar compacto parado no ar (aberto: só troca o número).
   function goal(side) {
-    if (!goalAnim || !current || !shown || phase !== 'idle' || opened) return;
+    if (!goalAnim || !current || !shown || opened) return;
+    const targetSide = side === 'away' ? 'away' : 'home';
+    if (phase !== 'idle') {
+      goalQueue.push(targetSide);
+      return;
+    }
     phase = 'goal';
-    goalAnim.play(current[side === 'away' ? 'away' : 'home'], side);
+    goalAnim.play(current[targetSide], targetSide);
   }
-  function cancelGoal() { if (goalAnim && phase === 'goal') goalAnim.stop(true); }
 
-  window.PlacarGeometrico = { mount, render, setOpen, hide, goal, cancelGoal, isBusy: () => phase === 'goal', debug: () => ({ shown, open: wantOpen, phase, home: displayed.home, away: displayed.away }) };
+  function cancelGoal() {
+    goalQueue = [];
+    if (goalAnim && phase === 'goal') goalAnim.stop(true);
+  }
+
+  window.PlacarGeometrico = { mount, render, setOpen, hide, hideImmediate, goal, cancelGoal, isBusy: () => phase === 'goal', debug: () => ({ shown, open: wantOpen, opened, phase, home: displayed.home, away: displayed.away }) };
 })();

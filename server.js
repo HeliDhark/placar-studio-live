@@ -83,9 +83,11 @@ function atomicWrite() {
     if (['EPERM', 'EBUSY'].includes(err.code)) {
       try {
         fs.copyFileSync(temporary, statePath);
-        fs.unlinkSync(temporary);
-      } catch {}
+      } finally {
+        try { fs.unlinkSync(temporary); } catch {}
+      }
     } else {
+      try { fs.unlinkSync(temporary); } catch {}
       throw err;
     }
   }
@@ -3598,10 +3600,12 @@ if (require.main === module) {
 
   process.on('exit', cleanup);
   process.on('SIGINT', async () => {
+    cleanup();
     await remotePanelTunnel.stop({ emit: false });
     server.close(() => process.exit(0));
   });
   process.on('SIGTERM', async () => {
+    cleanup();
     await remotePanelTunnel.stop({ emit: false });
     server.close(() => process.exit(0));
   });

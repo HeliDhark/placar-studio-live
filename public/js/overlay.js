@@ -9,8 +9,10 @@
   let lastRevision = -1;
   let polling = false;
   let lastBackgroundToken = '';
-  // Último acontecimento visto (central do servidor); null = ainda não leu o estado.
-  let lastEventId = null;
+  // Últimos acontecimentos vistos por jogo (central do servidor).
+  const lastEventByGame = new Map();
+  let lastEventSeq = null;
+  let lastScoreboardTemplate = null;
   let lastStatShowId = null;
   // Faixa "Confronto do jogo": troca de linha a cada 3 s (entrada da faixa: 1716 ms).
   const TIE_STRIP_IN = 1716;
@@ -176,7 +178,7 @@
     if (window.PlacarModel3Cup && window.PlacarModel3Cup.setSupersampling) window.PlacarModel3Cup.setSupersampling(enabled);
   }
   if (typeof MutationObserver !== 'undefined' && $('#overlayRoot')) {
-    new MutationObserver(() => { if (state) applyOverlaySupersampling(); }).observe($('#overlayRoot'), { childList: true, subtree: true });
+    new MutationObserver(() => { if (state) applyOverlaySupersampling(); }).observe($('#overlayRoot'), { childList: true });
   }
 
   // Nome no placar unificado: funciona no Modelo 3, Modelo Linha e Modelo Geométrico.
@@ -246,14 +248,32 @@
     }
     const shown = Boolean(visual.scoreboardVisible) && scoreboardModule.enabled !== false;
     const model3 = window.PlacarModel3;
+    const template = scoreboardModule.template || 'tv';
+    const templateChanged = lastScoreboardTemplate !== null && lastScoreboardTemplate !== template;
+    if (templateChanged) {
+      if (lastScoreboardTemplate === 'geometrico') {
+        if (window.PlacarGeometrico) window.PlacarGeometrico.hide(true);
+        if (window.PlacarGeoStrips) window.PlacarGeoStrips.clear();
+      } else if (lastScoreboardTemplate === 'linha') {
+        leaveLinha(visual, game, true);
+      } else if (lastScoreboardTemplate === 'tv') {
+        if (model3) model3.deactivate();
+      }
+    }
+    lastScoreboardTemplate = template;
     // Acontecimentos novos da central (servidor): só os do jogo desta cena (teste de gol: desta cena), em ordem.
     // Ao abrir, só marca a referência: nada antigo toca de novo.
     const list = state.events && Array.isArray(state.events.items) ? state.events.items : [];
-    // Número menor que o último visto (estado trocado por backup antigo): recomeça dali, sem tocar nada.
-    if (lastEventId !== null && Number(state.events && state.events.seq) < lastEventId) lastEventId = Number(state.events.seq) || 0;
-    const firstRender = lastEventId === null;
-    const fresh = firstRender ? [] : list.filter(event => event.id > lastEventId && (event.type === 'goalTest' ? event.data.visualId === selectedVisual.id : event.gameId === game.id));
-    lastEventId = list.reduce((max, event) => Math.max(max, Number(event.id) || 0), lastEventId || 0);
+    const seq = Number(state.events && state.events.seq) || 0;
+    if (lastEventSeq !== null && seq < lastEventSeq) lastEventByGame.clear();
+    lastEventSeq = seq;
+    const gameKey = game.id;
+    const isNewGameForOverlay = !lastEventByGame.has(gameKey);
+    const lastGameEventId = lastEventByGame.get(gameKey) || 0;
+    const fresh = isNewGameForOverlay ? [] : list.filter(event => Number(event.id) > lastGameEventId && (event.type === 'goalTest' ? event.data.visualId === selectedVisual.id : event.gameId === game.id));
+    const maxGameEventId = list.filter(e => e.gameId === game.id || (e.type === 'goalTest' && (e.data || {}).visualId === selectedVisual.id)).reduce((max, e) => Math.max(max, Number(e.id) || 0), lastGameEventId);
+    lastEventByGame.set(gameKey, maxGameEventId);
+    const firstRender = isNewGameForOverlay;
     const photo = (side, player) => scorerPhoto(game, state.catalog, side, player || {});
     // Modelo Linha: o Modelo 3 sai de cena; gol (só com o placar exibido), correção e teste de gol vão para a barra.
     const linha = window.PlacarLinha;
@@ -264,7 +284,7 @@
     const geo = window.PlacarGeometrico;
     if (scoreboardModule.template === 'geometrico' && geo) {
       if (model3) model3.deactivate();
-      leaveLinha(visual, game);
+      leaveLinha(visual, game, templateChanged);
       // Gol (e teste de gol) com o placar no ar: animação antes do número novo; gol desfeito para.
       fresh.forEach(event => {
         const side = (event.data || {}).side;
@@ -317,7 +337,7 @@
       renderLinha(game, scoreboardModule, shown);
       return;
     }
-    leaveLinha(visual, game);
+    leaveLinha(visual, game, templateChanged);
     // Antes do placar: VAR, cartão e substituição entram na fila antes de o placar tocar a animação do cartão
     // vermelho somado (assim ela vem depois do GC).
     if (model3) fresh.forEach(event => {
@@ -355,8 +375,10 @@
           || (model3IntroLink && model3IntroLink.goal(data.side, data.from, data.to))
           || (model3TableLink && model3TableLink.goal(data.side, data.from, data.to))
           || (model3CupLink && model3CupLink.goal(data.side, data.from, data.to));
-        if (!held) model3.playGoal(data.side, data.from, data.to);
-        if (scorer) model3.playScorer(data.side, scorer);
+        if (!held) {
+          model3.playGoal(data.side, data.from, data.to);
+          if (scorer) model3.playScorer(data.side, scorer);
+        }
       } else if (event.type === 'scorer') model3.playScorer(data.side, { number: data.number, name: data.name, photo: photo(data.side, data) });
       else if (event.type === 'goalTest') model3.testGoal(data.side);
     });
@@ -380,14 +402,17 @@
   let linhaWasShown = false;
   const LINHA_BAR_LEAVE = 900;
   // Cena em outro modelo: o Linha sai com as telas e faixas dele.
-  function leaveLinha(visual, game) {
+  function leaveLinha(visual, game, immediate = false) {
     if (!window.PlacarLinha) return;
-    window.PlacarLinha.hide();
+    window.PlacarLinha.hide(immediate);
     linhaWasShown = false;
     if (window.PlacarLinhaTable) window.PlacarLinhaTable.update(visual.tableShow || {}, game, {}, false);
     if (window.PlacarLinhaIntro) window.PlacarLinhaIntro.update(visual.introShow || {}, game, {}, false);
     if (window.PlacarLinhaStage) window.PlacarLinhaStage.reset();
-    if (window.PlacarLinhaStrips) window.PlacarLinhaStrips.clear();
+    if (window.PlacarLinhaStrips) {
+      window.PlacarLinhaStrips.clear();
+      window.PlacarLinhaStrips.setLive(false);
+    }
     if (window.PlacarLinhaShootout) window.PlacarLinhaShootout.render(null, false);
   }
 

@@ -1564,6 +1564,15 @@
     playing = null;
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
+    if (statFrame) cancelAnimationFrame(statFrame);
+    statFrame = 0;
+    clearTimeout(statTimer);
+    statTimer = 0;
+    stat = null;
+    if (growFrame) cancelAnimationFrame(growFrame);
+    growFrame = 0;
+    clearTimeout(growTimer);
+    growTimer = 0;
     clearTimeout(playTimer);
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (root) root.hidden = true;

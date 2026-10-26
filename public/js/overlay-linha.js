@@ -47,6 +47,7 @@
     const contextual = !PERIODS[match.period];
     const clock = match.clock || {};
     return {
+      gameId: (game && game.id) || null,
       home: team('home'), away: team('away'), contextual,
       clockText: contextual ? (CONTEXT[match.period] || 'PRÉ-JOGO') : P.formatClock(P.displayClockSeconds(match.period, clock, now), clock),
       period: PERIODS[match.period] || '',
@@ -88,7 +89,7 @@
   let shown = false;
   let isOpen = false;
   let current = null;
-  let displayed = { home: null, away: null };
+  let displayed = { gameId: null, home: null, away: null };
   let queue = [];
   let playing = null;
   let layout = null;
@@ -195,7 +196,10 @@
   // Número do placar: o antigo sai para cima e o novo entra por baixo.
   function setDigit(side, value, animate) {
     const box = side === 'home' ? el.homeDigit : el.awayDigit;
-    if (displayed[side] === value) return;
+    if (!box) return;
+    box.style.opacity = '1';
+    const existingSpan = box.querySelector('span');
+    if (displayed[side] === value && existingSpan) return;
     // Só o número mais recente conta como "anterior"; sobras de trocas rápidas saem na hora.
     const spans = [...box.querySelectorAll('span')];
     const previous = spans.pop() || null;
@@ -256,6 +260,9 @@
 
   function render(snap, module = {}, wantShown = true, open = false) {
     if (!root || !snap) return;
+    if (displayed.gameId !== (snap.gameId || null)) {
+      displayed = { gameId: snap.gameId || null, home: null, away: null };
+    }
     isOpen = Boolean(open);
     if (shown) el.bar.classList.add('is-shown');
     const scale = Math.min(4, Math.max(0.1, Number(module.scale) || 1));
@@ -313,7 +320,7 @@
     shown = false;
     clearTimeout(leaveTimer);
     if (el.bar) el.bar.classList.remove('is-shown');
-    if (playing) { cancelGoals(); finishGoal(); }
+    if (playing) { const item = playing; cancelGoals(); finishGoal(item); }
     const spot = layout;
     const hideUnder = (node, to, duration, delay) => {
       node.getAnimations().forEach(animation => animation.cancel());
@@ -361,9 +368,9 @@
     stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], 330, index * step));
     // As pontas dos números (que saem da barra) somem enquanto as faixas cobrem a barra.
     clearTimeout(hideDigitsTimer);
-    hideDigitsTimer = setTimeout(() => { if (playing === item && !item.cancelled) [el.homeDigit, el.awayDigit].forEach(box => { box.style.opacity = '0'; }); }, 120);
+    hideDigitsTimer = setTimeout(() => { if (playing === item && !item.cancelled) [el.homeDigit, el.awayDigit].forEach(box => { if (box) box.style.opacity = '0'; }); }, 120);
     await wait(600);
-    if (item.cancelled || playing !== item) return finishGoal();
+    if (item.cancelled || playing !== item) return finishGoal(item);
     let crestEnd = 18;
     if (team.crest) {
       const crest = make('lg-crest', box, 'img');
@@ -373,10 +380,10 @@
       const center = width / 2 - 20;
       run(crest, [{ transform: `translate(${center}px, 30px)`, opacity: 0 }, { transform: `translate(${center}px, 0)`, opacity: 1 }], 250);
       await wait(250);
-      if (item.cancelled || playing !== item) return finishGoal();
+      if (item.cancelled || playing !== item) return finishGoal(item);
       run(crest, [{ transform: `translate(${center}px, 0)` }, { transform: 'translate(14px, 0)' }], 250);
       await wait(250);
-      if (item.cancelled || playing !== item) return finishGoal();
+      if (item.cancelled || playing !== item) return finishGoal(item);
       crestEnd = 14 + 40 + 14;
     }
     const word = make('lg-word', box, 'span');
@@ -393,21 +400,23 @@
     word.style.paintOrder = 'stroke fill';
     run(word, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 500);
     await wait(500 + 2000);
-    if (item.cancelled || playing !== item) return finishGoal(stripes);
+    if (item.cancelled || playing !== item) return finishGoal(item);
     [...box.querySelectorAll('.lg-word, .lg-crest')].forEach(node => run(node, [{ opacity: 1, transform: getComputedStyle(node).transform === 'none' ? 'none' : getComputedStyle(node).transform }, { opacity: 0 }], 200));
     await wait(200);
-    if (item.cancelled || playing !== item) return finishGoal(stripes);
+    if (item.cancelled || playing !== item) return finishGoal(item);
     stripes.forEach((stripe, index) => run(stripe, [{ transform: 'translateY(0)' }, { transform: 'translateY(101%)' }], 330, index * step));
     await wait(600);
     if (playing !== item) return;
-    finishGoal(stripes);
+    finishGoal(item);
   }
 
-  function finishGoal() {
+  function finishGoal(item) {
+    if (item && item.finished) return;
+    if (item) item.finished = true;
     clearTimeout(hideDigitsTimer);
     el.goal.textContent = '';
     el.goal.style.display = 'none';
-    [el.homeDigit, el.awayDigit].forEach(box => { box.style.opacity = '1'; });
+    [el.homeDigit, el.awayDigit].forEach(box => { if (box) box.style.opacity = '1'; });
     playing = null;
     if (current) ['home', 'away'].forEach(side => setDigit(side, current[side].score, shown));
     next();
@@ -416,7 +425,7 @@
   function next() {
     if (playing || !queue.length || !current || !layout) return;
     playing = queue.shift();
-    playGoal(playing).catch(() => finishGoal());
+    playGoal(playing).catch(() => finishGoal(playing));
   }
 
   function goal(side) {
@@ -429,12 +438,22 @@
     if (playing) playing.cancelled = true;
   }
 
-  function hide() {
+  function hideImmediate() {
+    shown = false;
+    clearTimeout(leaveTimer);
+    if (playing) { const item = playing; cancelGoals(); finishGoal(item); }
+    if (el.bar) el.bar.classList.remove('is-shown');
+    if (el.stage) el.stage.style.visibility = 'hidden';
+    [el.homeDigit, el.awayDigit].forEach(box => { if (box) box.style.opacity = '1'; });
+  }
+
+  function hide(immediate = false) {
+    if (immediate) return hideImmediate();
     if (shown) leave();
   }
 
   const layer = name => (['strips', 'shootout', 'table', 'screen'].includes(name) ? el[name] || null : null);
   const isBusy = () => Boolean(playing);
 
-  window.PlacarLinha = { mount, render, goal, testGoal: goal, cancelGoals, hide, layer, isBusy, debug: () => ({ shown, open: isOpen, playing: Boolean(playing), queue: queue.length, displayed: { ...displayed }, layout: layout && { ...layout } }) };
+  window.PlacarLinha = { mount, render, goal, testGoal: goal, cancelGoals, hide, hideImmediate, layer, isBusy, debug: () => ({ shown, open: isOpen, playing: Boolean(playing), queue: queue.length, displayed: { home: displayed.home, away: displayed.away }, layout: layout && { ...layout } }) };
 })();

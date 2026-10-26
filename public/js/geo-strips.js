@@ -126,10 +126,24 @@
   const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; if (parent) parent.appendChild(node); return node; };
   // O fim fica no estilo (a animação só cobre o caminho): o navegador do OBS redesenha bem.
   function once(node, frames, duration, delay, end) {
+    clearTimeout(node._onceTimer);
+    const applyEnd = () => {
+      Object.assign(node.style, end);
+    };
     node.getAnimations().forEach(animation => animation.cancel());
     const animation = node.animate(frames, { duration, delay, easing: EASE, fill: 'backwards' });
-    Object.assign(node.style, end);
-    animation.finished.then(() => { Object.assign(node.style, end); animation.cancel(); }).catch(() => {});
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(node._onceTimer);
+      applyEnd();
+      try { animation.cancel(); } catch {}
+    };
+    animation.finished.then(done).catch(() => { finished = true; clearTimeout(node._onceTimer); });
+    node._onceTimer = setTimeout(done, delay + duration + 50);
+    applyEnd();
+    return animation;
   }
   const imageUrl = src => (/^https?:\/\//i.test(src) ? `/api/image-proxy?url=${encodeURIComponent(src)}` : src);
 
@@ -303,6 +317,7 @@
     queue = [];
     if (current) current.parts.box.remove();
     current = null;
+    live = false;
   }
 
   function attach(node) {
