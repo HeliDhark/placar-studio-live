@@ -43,13 +43,20 @@ test('gateway do painel exige a chave, cria cookie protegido e bloqueia alteraç
 
     const authorization = await fetch(`${gatewayOrigin}/remote-access?token=${token}`, { redirect: 'manual' });
     assert.equal(authorization.status, 303);
-    assert.equal(authorization.headers.get('location'), '/control.html');
+    assert.equal(authorization.headers.get('location'), `/control.html?token=${encodeURIComponent(token)}`);
     const setCookie = authorization.headers.get('set-cookie');
     assert.match(setCookie, /placar_operator=/);
     assert.match(setCookie, /HttpOnly/i);
     assert.match(setCookie, /Secure/i);
-    assert.match(setCookie, /SameSite=Strict/i);
+    assert.match(setCookie, /SameSite=Lax/i);
     const cookie = setCookie.split(';')[0];
+
+    // Mesmo se o navegador do celular bloquear o cookie no redirecionamento 303 vindo de outro app,
+    // a chegada em /control.html?token=... autentica e grava o cookie na resposta 200.
+    const directWithToken = await fetch(`${gatewayOrigin}/control.html?token=${token}`);
+    assert.equal(directWithToken.status, 200);
+    assert.match(directWithToken.headers.get('set-cookie') || '', /placar_operator=/);
+    assert.deepEqual(await directWithToken.json(), { method: 'GET', path: '/control.html', body: '', origin: null });
 
     const allowed = await fetch(`${gatewayOrigin}/api/state`, { headers: { Cookie: cookie } });
     assert.equal(allowed.status, 200);

@@ -47,7 +47,9 @@ function sameOriginRequest(request) {
   if (!origin) return true;
   try {
     const parsed = new URL(origin);
-    return parsed.protocol === 'https:' && parsed.host === String(request.headers.host || '');
+    const host = String(request.headers.host || '').trim();
+    const forwardedHost = String(request.headers['x-forwarded-host'] || '').split(',')[0].trim();
+    return parsed.protocol === 'https:' && (parsed.host === host || (Boolean(forwardedHost) && parsed.host === forwardedHost));
   } catch {
     return false;
   }
@@ -57,23 +59,33 @@ function createAuthenticatedGateway({ originPort, token }) {
   if (!Number.isInteger(originPort) || originPort < 1 || originPort > 65535) throw new Error('Porta local inválida.');
   if (!token || String(token).length < 32) throw new Error('Chave de acesso inválida.');
 
+  const cookieHeader = `${ACCESS_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+
   const server = http.createServer((request, response) => {
     let url;
     try { url = new URL(request.url, 'http://127.0.0.1'); }
     catch { return send(response, 400, 'Requisição inválida.'); }
 
     const suppliedToken = url.searchParams.get('token');
-    if (request.method === 'GET' && url.pathname === '/remote-access' && safeEqual(suppliedToken, token)) {
+    const validTokenQuery = safeEqual(suppliedToken, token);
+    if (['GET', 'HEAD'].includes(request.method) && url.pathname === '/remote-access' && validTokenQuery) {
       return send(response, 303, 'Acesso autorizado.', {
-        Location: '/control.html',
-        'Set-Cookie': `${ACCESS_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Strict`
+        Location: `/control.html?token=${encodeURIComponent(token)}`,
+        'Set-Cookie': cookieHeader
       });
     }
 
-    const authenticated = safeEqual(cookieValue(request.headers.cookie, ACCESS_COOKIE), token);
+    const authenticated = (['GET', 'HEAD'].includes(request.method) && validTokenQuery)
+      || safeEqual(cookieValue(request.headers.cookie, ACCESS_COOKIE), token);
     if (!authenticated) return send(response, 403, 'Link de controle inválido ou expirado.');
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !sameOriginRequest(request)) {
       return send(response, 403, 'Origem da alteração não autorizada.');
+    }
+
+    let upstreamPath = request.url;
+    if (validTokenQuery) {
+      url.searchParams.delete('token');
+      upstreamPath = `${url.pathname}${url.search}`;
     }
 
     const headers = { ...request.headers, host: `127.0.0.1:${originPort}` };
@@ -88,7 +100,7 @@ function createAuthenticatedGateway({ originPort, token }) {
     const upstream = http.request({
       host: '127.0.0.1',
       port: originPort,
-      path: request.url,
+      path: upstreamPath,
       method: request.method,
       headers
     }, incoming => {
@@ -99,7 +111,8 @@ function createAuthenticatedGateway({ originPort, token }) {
         'referrer-policy': 'no-referrer',
         'x-content-type-options': 'nosniff'
       };
-      delete responseHeaders['set-cookie'];
+      if (validTokenQuery) responseHeaders['set-cookie'] = cookieHeader;
+      else delete responseHeaders['set-cookie'];
       response.writeHead(incoming.statusCode || 502, responseHeaders);
       incoming.pipe(response);
     });
