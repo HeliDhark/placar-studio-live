@@ -254,6 +254,8 @@
       if (lastScoreboardTemplate === 'geometrico') {
         if (window.PlacarGeometrico) window.PlacarGeometrico.hide(true);
         if (window.PlacarGeoStrips) window.PlacarGeoStrips.clear();
+        if (window.PlacarGeoIntro) window.PlacarGeoIntro.stop(false);
+        if (window.PlacarGeoTable) window.PlacarGeoTable.stop(false);
       } else if (lastScoreboardTemplate === 'linha') {
         leaveLinha(visual, game, true);
       } else if (lastScoreboardTemplate === 'tv') {
@@ -285,20 +287,25 @@
     if (scoreboardModule.template === 'geometrico' && geo) {
       if (model3) model3.deactivate();
       leaveLinha(visual, game, templateChanged);
+      if (window.PlacarGeoIntro) window.PlacarGeoIntro.update(visual.introShow || {}, game, true, () => renderScoreboard());
+      if (window.PlacarGeoTable) window.PlacarGeoTable.update(visual.tableShow || {}, game, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, true, () => renderScoreboard());
+      const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy());
+      const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'));
+      const geoShown = shown && !introBusy && !tableBusy;
       // Gol (e teste de gol) com o placar no ar: animação antes do número novo; gol desfeito para.
       fresh.forEach(event => {
         const side = (event.data || {}).side;
         if (event.type === 'goalCancel') geo.cancelGoal();
-        else if ((event.type === 'goal' || event.type === 'goalTest') && shown && (side === 'home' || side === 'away')) geo.goal(side);
+        else if ((event.type === 'goal' || event.type === 'goalTest') && geoShown && (side === 'home' || side === 'away')) geo.goal(side);
       });
-      renderGeo(game, scoreboardModule, shown, firstRender);
+      renderGeo(game, scoreboardModule, geoShown, firstRender);
       // Faixas do Geométrico (gol com autor, cartão, substituição, VAR) pelos acontecimentos novos da central.
       const geoStrips = window.PlacarGeoStrips;
       const geoRules = window.PlacarGeoStripRules;
       if (geoStrips && geoRules) {
         geoStrips.attach($('#geoStripsRoot'));
         geoStrips.setPosition(scoreboardModule.stripX, scoreboardModule.stripY);
-        geoStrips.setLive(shown);
+        geoStrips.setLive(geoShown);
         fresh.forEach(event => geoRules.fromEvent(event, game, { events: list, catalog: state.catalog }).forEach(geoStrips.play));
         // Ao abrir com uma checagem de VAR em andamento, ela volta.
         const varNow = visual.varShow || {};
@@ -308,6 +315,8 @@
     }
     if (geo) geo.hide();
     if (window.PlacarGeoStrips) window.PlacarGeoStrips.clear();
+    if (window.PlacarGeoIntro) window.PlacarGeoIntro.stop(false);
+    if (window.PlacarGeoTable) window.PlacarGeoTable.stop(false);
     if (scoreboardModule.template === 'linha' && linha) {
       if (model3) model3.deactivate();
       linha.mount($('#linhaRoot'));
@@ -480,7 +489,10 @@
         if (game && module.template === 'linha' && window.PlacarLinha) {
           renderLinha(game, module, Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false);
         } else if (game && module.template === 'geometrico' && window.PlacarGeometrico) {
-          renderGeo(game, module, Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false, false);
+          const shown = Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false;
+          const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy());
+          const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'));
+          renderGeo(game, module, shown && !introBusy && !tableBusy, false);
         } else if (game && window.PlacarModel3) {
           window.PlacarModel3.render(model3Snapshot(game), module);
         }
