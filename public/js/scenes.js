@@ -216,6 +216,31 @@
       if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
       visual.modules.scoreboard.template = ['linha', 'geometrico'].includes(event.target.value) ? event.target.value : 'tv';
     }));
+    function resetScoreboardPosition() {
+      patchActiveVisual(visual => {
+        if (!visual.modules) visual.modules = {};
+        if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
+        visual.modules.scoreboard.x = 0;
+        visual.modules.scoreboard.y = 0;
+        visual.modules.scoreboard.scale = 1;
+        if (visual.modules.scoreboard.stripX !== undefined) visual.modules.scoreboard.stripX = 0;
+        if (visual.modules.scoreboard.stripY !== undefined) visual.modules.scoreboard.stripY = 0;
+      });
+      $$('[data-visual-field]').forEach(input => {
+        const field = input.dataset.visualField;
+        if (field === 'x' || field === 'y' || field === 'stripX' || field === 'stripY') input.value = 0;
+        if (field === 'scale') {
+          input.value = 1;
+          const output = input.parentElement && input.parentElement.querySelector('output');
+          if (output) output.textContent = formatVisualOutput('scale', 1);
+        }
+      });
+      toast('Posição do placar resetada para o padrão.');
+    }
+    const resetScoreboardBtn = $('#resetScoreboardPosition');
+    if (resetScoreboardBtn) resetScoreboardBtn.addEventListener('click', resetScoreboardPosition);
+    const resetScoreboardPreciseBtn = $('#resetScoreboardPositionPrecise');
+    if (resetScoreboardPreciseBtn) resetScoreboardPreciseBtn.addEventListener('click', resetScoreboardPosition);
     $('#visualTvOpenOnEnter').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.openOnEnter = event.target.checked; }));
     $('#visualTvTextFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.textFont = event.target.value; }));
     $('#visualTvNumberFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.numberFont = event.target.value; }));

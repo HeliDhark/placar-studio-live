@@ -107,3 +107,22 @@ test('Bug 3: Notação de minutos em SofaScore não adianta cronômetro em 1 min
   const rZero = parseClockReading("00:00");
   assert.equal(rZero.seconds, 0, "00:00 deve ser 0s");
 });
+
+test('Feature: Botão de resetar posição do placar (x: 0, y: 0, scale: 1)', () => {
+  const controlHtml = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
+  const scenesJs = fs.readFileSync(path.join(__dirname, '../public/js/scenes.js'), 'utf8');
+
+  // Verifica elementos no HTML do painel
+  assert.match(controlHtml, /id="resetScoreboardPosition"/, 'deve possuir o botão #resetScoreboardPosition no cabeçalho do card');
+  assert.match(controlHtml, /id="resetScoreboardPositionPrecise"/, 'deve possuir o botão #resetScoreboardPositionPrecise no detalhe de ajuste fino');
+
+  // Verifica handler no scenes.js
+  assert.match(scenesJs, /function resetScoreboardPosition\(\)/, 'deve declarar a função resetScoreboardPosition');
+  assert.match(scenesJs, /visual\.modules\.scoreboard\.x\s*=\s*0/, 'deve resetar x para 0');
+  assert.match(scenesJs, /visual\.modules\.scoreboard\.y\s*=\s*0/, 'deve resetar y para 0');
+  assert.match(scenesJs, /visual\.modules\.scoreboard\.scale\s*=\s*1/, 'deve resetar scale para 1');
+  assert.match(scenesJs, /\$\('#resetScoreboardPosition'\)/, 'deve selecionar o botão principal');
+  assert.match(scenesJs, /\$\('#resetScoreboardPositionPrecise'\)/, 'deve selecionar o botão secundário');
+  assert.match(scenesJs, /resetScoreboardBtn\.addEventListener\('click',\s*resetScoreboardPosition\)/, 'deve conectar o listener no botão principal');
+  assert.match(scenesJs, /resetScoreboardPreciseBtn\.addEventListener\('click',\s*resetScoreboardPosition\)/, 'deve conectar o listener no botão secundário');
+});
