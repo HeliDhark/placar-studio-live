@@ -210,11 +210,11 @@
       ensureBackgroundModule(visual).enabled = event.target.checked;
     }));
     $('#visualBackgroundEnabled').addEventListener('focus', () => setScenePanel('background'));
-    // Trocar o modelo da cena: posição e escala voltam ao lugar de cada modelo (0/0 e 1).
+    // Trocar o modelo da cena: preserva a posição e escala configuradas pelo usuário.
     $('#visualScoreboardTemplate').addEventListener('change', event => patchActiveVisual(visual => {
       if (!visual.modules) visual.modules = {};
       if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
-      Object.assign(visual.modules.scoreboard, { template: ['linha', 'geometrico'].includes(event.target.value) ? event.target.value : 'tv', x: 0, y: 0, scale: 1 });
+      visual.modules.scoreboard.template = ['linha', 'geometrico'].includes(event.target.value) ? event.target.value : 'tv';
     }));
     $('#visualTvOpenOnEnter').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.openOnEnter = event.target.checked; }));
     $('#visualTvTextFont').addEventListener('change', event => patchActiveVisual(visual => { visual.modules.scoreboard.textFont = event.target.value; }));

@@ -1231,6 +1231,7 @@
   }
 
   let lastPeriod = null;
+  let lastGameId = null;
   const PERIOD_TRANSITION_MS = 550;
   function playPeriodTransition(fromPeriod, toPeriod, onEnd) {
     const scene = timelines.placar;
@@ -1258,6 +1259,17 @@
 
   function render(nextSnapshot, nextModule = {}) {
     active = true;
+    const gameChanged = Boolean(nextSnapshot.gameId && lastGameId && nextSnapshot.gameId !== lastGameId);
+    lastGameId = nextSnapshot.gameId || null;
+    if (gameChanged) {
+      extras = { rc: false, added: false };
+      if (playing && /^acrescimo/.test(playing.key)) {
+        playing = null;
+        clearTimeout(playTimer);
+      }
+      goalQueue.length = 0;
+      steady = closedSteady();
+    }
     const oldPeriod = lastPeriod || (snapshot && snapshot.period);
     lastPeriod = nextSnapshot.period;
     snapshot = nextSnapshot;
@@ -1327,7 +1339,7 @@
   function stepExtras() {
     const want = {
       rc: Boolean(snapshot.home.redCards || snapshot.away.redCards),
-      added: Boolean(Number(snapshot.added) > 0 || (snapshot.stoppage && snapshot.stoppage.active))
+      added: Boolean(Number(snapshot.added) > 0)
     };
     let key = null;
     let next = null;
@@ -1564,6 +1576,7 @@
     visible = false;
     extras = { rc: false, added: false };
     lastPeriod = null;
+    lastGameId = null;
     // Gol ou autor pedido antes de sair do modelo não toca quando a cena voltar.
     goalQueue.length = 0;
     varHold = null;

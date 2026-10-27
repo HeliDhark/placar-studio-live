@@ -1688,8 +1688,14 @@ function parseClockReading(value, precisionHint = '') {
   const minutesOnly = raw.match(/^(\d{1,3})\s*(?:['’′]|min(?:uto)?s?\.?)?$/i);
   if (!minutesOnly || (precisionHint && precisionHint !== 'minutes')) return null;
   const baseMinutes = Number(minutesOnly[1]);
+  // No futebol, a notação de minuto (ex.: 1', 46', 91') indica o minuto corrente em andamento:
+  // 1' = 00:00 a 00:59 (início em 00:00)
+  // 46' = 45:00 a 45:59 (início em 45:00)
+  // 91' = 90:00 a 90:59 (início em 90:00)
+  // Utilizar baseMinutes * 60 adiantava o cronômetro em 1 minuto inteiro na saída.
+  const secondBase = baseMinutes > 0 ? (baseMinutes - 1) * 60 : 0;
   return {
-    seconds: Math.max(0, baseMinutes * 60),
+    seconds: Math.max(0, secondBase),
     precision: 'minutes',
     baseMinutes,
     stoppageSeconds: 0
