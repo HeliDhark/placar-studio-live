@@ -153,11 +153,11 @@ test('Geométrico no Chrome: Apresentação da Partida (Full Screen, modelo trap
   assert.equal(await client.run("Boolean(document.querySelector('.geo-intro-stage'))"), true, 'Stage intro montado');
   assert.equal(await client.run("Boolean(document.querySelector('.geo-intro-matchup'))"), true, 'Matchup row montado');
 
-  // Verificar dimensões dos escudos (240px no canvas 1920x1080)
+  // Verificar dimensões dos escudos (380x370px no canvas 1920x1080)
   const crestW = await client.run("document.querySelector('.geo-intro-crest-wrap').offsetWidth");
   const crestH = await client.run("document.querySelector('.geo-intro-crest-wrap').offsetHeight");
-  assert.equal(crestW, 240, 'Largura do escudo deve ser 240px');
-  assert.equal(crestH, 240, 'Altura do escudo deve ser 240px');
+  assert.equal(crestW, 380, 'Largura do escudo deve ser 380px');
+  assert.equal(crestH, 370, 'Altura do escudo deve ser 370px');
 
   // Verificar pilares de listras (15 listras de cada lado = 30 no total)
   assert.equal(await client.run("document.querySelectorAll('.geo-intro-pillar-inner').length"), 2, 'Dois pilares de listras');

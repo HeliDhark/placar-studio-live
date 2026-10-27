@@ -316,12 +316,11 @@
 
     // 03 | ESCUDOS SOBEM DE BAIXO PARA CIMA + LOSANGO 'X' GIRA DO FUNDO (0.42 -> 0.62)
     const crestT = easeOutCubic((p - 0.42) / 0.18);
-    const crestAdjustY = lerp(8, -2, toTrapT);
     homeWing.crestMover.style.opacity = String(crestT);
-    homeWing.crestMover.style.transform = `translateY(${lerp(115, crestAdjustY, crestT).toFixed(1)}%)`;
+    homeWing.crestMover.style.transform = `translateY(${lerp(115, 0, crestT).toFixed(1)}%)`;
 
     awayWing.crestMover.style.opacity = String(crestT);
-    awayWing.crestMover.style.transform = `translateY(${lerp(115, crestAdjustY, crestT).toFixed(1)}%)`;
+    awayWing.crestMover.style.transform = `translateY(${lerp(115, 0, crestT).toFixed(1)}%)`;
 
     const diamondT = easeOutCubic((p - 0.44) / 0.18);
     diamond.style.opacity = String(diamondT);
