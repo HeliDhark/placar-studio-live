@@ -65,6 +65,24 @@ test('Geométrico Telas: geoIntroSnapshot extrai dados sem cidades/estados e com
   // Garante que city/estado NÃO é exibido
   assert.equal(snap.home.city, undefined, 'não deve expor estado/cidade para a casa');
   assert.equal(snap.away.city, undefined, 'não deve expor estado/cidade para o visitante');
+  assert.equal(typeof snap.home.secondary, 'string', 'deve expor secondary para a casa');
+  assert.equal(typeof snap.away.secondary, 'string', 'deve expor secondary para o visitante');
+  assert.notEqual(snap.home.primary.toLowerCase(), snap.home.secondary.toLowerCase(), 'cores das listras da casa devem ser contrastantes');
+  assert.notEqual(snap.away.primary.toLowerCase(), snap.away.secondary.toLowerCase(), 'cores das listras do visitante devem ser contrastantes');
+  assert.equal(snap.competitionLogo, '', 'deve expor competitionLogo vazio por padrão');
+
+  const gameWithLogo = {
+    ...game,
+    match: { ...game.match, competitionLogo: '/assets/liberta.png' },
+    teams: {
+      home: { name: 'Flamengo', abbr: 'FLA', primary: '#c3281e', secondary: '#c3281e' },
+      away: { name: 'Boca Juniors', abbr: 'CABJ', primary: '#003399', secondary: '#ffcc00' }
+    }
+  };
+  const snapLogo = geoIntroSnapshot(gameWithLogo);
+  assert.equal(snapLogo.competitionLogo, '/assets/liberta.png');
+  assert.notEqual(snapLogo.home.primary.toLowerCase(), snapLogo.home.secondary.toLowerCase(), 'quando secondary == primary, deve gerar cor contrastante automática');
+  assert.equal(snapLogo.away.secondary, '#ffcc00');
 });
 
 test('Geométrico Telas: geoTableSnapshot suporta tabela cheia e mini tabela com pilar vertical', () => {
