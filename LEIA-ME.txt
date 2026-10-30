@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.67
+PLACAR STUDIO LIVE 1.0.68
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,14 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Programa do placar (1.0.68): dê dois cliques em CRIAR-PROGRAMA.bat uma vez. Ele
+gera o "Placar Studio Live.exe" nesta pasta e um atalho na área de trabalho. Pelo
+atalho, o placar abre sem janela de cmd e fica um ícone perto do relógio do
+Windows com: Abrir painel, Liberar acesso remoto (pede a permissão de
+administrador do Windows), Iniciar com o Windows e Encerrar placar. Abrir de novo
+só abre o painel. Os arquivos INICIAR, ENCERRAR e LIBERAR-ACESSO-REMOTO
+continuam funcionando como reserva.
 
 Painel com visual novo (1.0.67): tema escuro mais limpo, com destaque azul no
 lugar do vermelho, fonte Segoe UI (mais nítida no Windows) no lugar da Anton,

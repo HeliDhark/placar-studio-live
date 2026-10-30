@@ -24,3 +24,6 @@ data/prof-check-*/
 data/shot-prof-*/
 .swarm/
 .claude-flow/
+
+# Programa gerado no PC por CRIAR-PROGRAMA.bat
+Placar Studio Live.exe
