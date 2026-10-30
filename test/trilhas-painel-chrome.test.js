@@ -288,6 +288,37 @@ test('Cenas: chave Tocar trilhas nesta cena', { skip: !browserPath && 'sem Chrom
   assert.equal(await page.run("document.querySelector('#visualPlayTracks').checked"), false, 'chave mostra a cena em edição');
 });
 
+test('trocar de jogo não toca gol antigo ao voltar', { skip: !browserPath && 'sem Chrome/Edge', timeout: 60000 }, async () => {
+  await openPage('live');
+  await page.run("(() => { window.__plays = []; window.__playOriginal = window.PlacarTrackPanel.play; window.PlacarTrackPanel.play = url => { window.__plays.push(url); return Promise.resolve(true); }; })()");
+  const state = await call('/api/state');
+  const first = state.games.items[0];
+  const second = JSON.parse(JSON.stringify(first));
+  second.id = 'game_outro';
+  second.name = 'Outro jogo';
+  await call('/api/patch', { games: { ...state.games, items: [first, second] } });
+  await wait(1200);
+  const goalIn = async (id) => {
+    const current = await call('/api/state');
+    await call('/api/patch', { games: { ...current.games, items: current.games.items.map(game => (game.id === id ? { ...game, match: { ...game.match, scoreHome: (game.match.scoreHome || 0) + 1 } } : game)) } });
+  };
+  // Troca para B, sai um gol em A (fora de vista) e volta para A: o gol de A é antigo, não toca.
+  await call('/api/patch', { games: { activeId: 'game_outro' } });
+  await wait(1500);
+  await goalIn(first.id);
+  await wait(1500);
+  await call('/api/patch', { games: { activeId: first.id } });
+  await wait(1800);
+  assert.deepEqual(await page.run('window.__plays'), [], 'nada tocou ao voltar para o jogo');
+  // Um gol novo no jogo em edição continua tocando.
+  await goalIn(first.id);
+  await wait(1800);
+  assert.equal((await page.run('window.__plays')).length, 1, 'gol novo no jogo em edição toca');
+  await page.run('window.PlacarTrackPanel.play = window.__playOriginal');
+  const after = await call('/api/state');
+  await call('/api/patch', { games: { ...after.games, activeId: first.id, items: after.games.items.filter(game => game.id === first.id) } });
+});
+
 test('aviso de som bloqueado', { skip: !browserPath && 'sem Chrome/Edge', timeout: 60000 }, async () => {
   await openPage('live');
   assert.equal(await visible('#trackSoundNotice'), false, 'sem aviso no começo');

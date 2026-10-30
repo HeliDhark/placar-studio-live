@@ -1066,20 +1066,23 @@
 
   // Trilhas de gol: o painel toca como o overlay, só nos acontecimentos novos do jogo em edição (gol e ▶ tocam a trilha
   // do lado; gol anulado e ■ param). Ao abrir o painel ou trocar de jogo, só marca a referência: nada antigo toca.
-  const trackSeen = new Map();
+  let trackGameId = null;
+  let trackBaseline = 0;
   let trackSeq = null;
   function playTrackEvents() {
     const panel = window.PlacarTrackPanel;
     if (!panel) return;
     const events = state().events || {};
     const seq = Number(events.seq) || 0;
-    if (trackSeq !== null && seq < trackSeq) trackSeen.clear();
-    trackSeq = seq;
     const current = game();
     const mine = (Array.isArray(events.items) ? events.items : []).filter(event => event.gameId === current.id);
-    const last = trackSeen.get(current.id) || 0;
-    const fresh = trackSeen.has(current.id) ? mine.filter(event => Number(event.id) > last) : [];
-    trackSeen.set(current.id, mine.reduce((max, event) => Math.max(max, Number(event.id) || 0), last));
+    const top = mine.reduce((max, event) => Math.max(max, Number(event.id) || 0), 0);
+    // Jogo diferente do anterior (ou a central reiniciou a contagem): só marca a referência, nada antigo toca.
+    const reset = trackGameId !== current.id || (trackSeq !== null && seq < trackSeq);
+    const fresh = reset ? [] : mine.filter(event => Number(event.id) > trackBaseline);
+    trackGameId = current.id;
+    trackSeq = seq;
+    trackBaseline = reset ? top : Math.max(trackBaseline, top);
     fresh.forEach(event => {
       const data = event.data || {};
       if (event.type === 'goalCancel' || (event.type === 'track' && data.action === 'stop')) panel.stop();

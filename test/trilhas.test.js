@@ -59,7 +59,7 @@ const trackFiles = () => (fs.existsSync(tracksDir) ? fs.readdirSync(tracksDir) :
 test.before(async () => {
   child = spawn(process.execPath, ['server.js'], {
     cwd: projectRoot,
-    env: { ...process.env, PORT: String(port), NO_OPEN: '1', PLACAR_DATA_ROOT: dataRoot },
+    env: { ...process.env, PORT: String(port), NO_OPEN: '1', NO_WINDOWS_FEEDER: '1', PLACAR_DATA_ROOT: dataRoot, PLACAR_DISCOVERY_PORT: String(port + 1) },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   await waitForServer();

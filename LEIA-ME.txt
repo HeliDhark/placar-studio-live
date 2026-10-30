@@ -129,15 +129,15 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
 
-Trilhas de gol (1.0.71): no Banco, cada time pode ter uma trilha (mp3) e há uma
-lista de Trilhas gerais com uma padrão. No Preparar jogo, cada lado escolhe: Do
-time, Uma geral, De outro time ou Nenhuma (time sem trilha usa a geral padrão). A
+Trilhas de gol (1.0.71): no Banco, cada time pode ter uma trilha (mp3) e há uma lista
+de Trilhas gerais com uma marcada como padrão. No Preparar jogo, cada lado escolhe:
+Do time, Uma geral, De outro time ou Nenhuma (time sem trilha usa a geral padrão). A
 trilha toca inteira no gol (pelo painel ou automático) e para no gol anulado; no Ao
-vivo há ▶ Casa, ▶ Visitante, ■ Parar trilha, volume do OBS, volume do painel
-e mudo. Nas Cenas, a chave "Tocar trilhas nesta cena" evita som duplicado (vem
-ligada só na primeira cena). No OBS, marque "Controlar áudio pelo OBS" na fonte do
-placar para ouvir e ajustar no mixer. As trilhas ficam em data/trilhas, dentro da
-pasta do programa.
+vivo há ▶ Casa, ▶ Visitante, ■ Parar trilha, volume do OBS, volume do painel e mudo.
+Nas Cenas, a chave "Tocar trilhas nesta cena" evita som duplicado (vem ligada só na
+primeira cena). No OBS, marque "Controlar áudio pelo OBS" na fonte do placar para
+ouvir e ajustar no mixer. As trilhas ficam em data/trilhas, dentro da pasta do
+programa.
 
 Ao vivo reorganizado (1.0.70): no computador, Autor do gol, Cartão e Substituição
 ficam lado a lado logo abaixo do placar, sem rolar. A prévia do OBS ficou menor (16:9)
