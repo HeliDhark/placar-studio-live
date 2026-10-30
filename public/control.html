@@ -96,24 +96,6 @@
                 <label class="switch"><input id="subAuto" data-bind="sofascore.sync.subAuto" type="checkbox" checked><span></span>Automático</label>
               </div>
             </div>
-            <div id="varRow" class="added-row scorer-row var-row">
-              <b>VAR</b>
-              <div class="var-block"><span class="var-title">1. Lance</span>
-                <span class="var-label">Time</span><button class="chip is-current" data-var-side="none">Sem time</button><button class="chip" data-var-side="home">Casa</button><button class="chip" data-var-side="away">Visitante</button>
-                <select id="varPlayer" class="scorer-player" aria-label="Jogador do lance (VAR)"></select>
-              </div>
-              <div class="var-block"><span class="var-title">2. Checagem</span>
-                <span class="var-label">Tipo</span><button class="chip is-current" data-var-kind="check">Checagem</button><button class="chip" data-var-kind="monitor">Revisão no monitor</button>
-                <span class="var-break"></span><span class="var-label">Motivo (põe no ar)</span><button class="chip" data-var-motive="POSSÍVEL GOL">Possível gol</button><button class="chip" data-var-motive="POSSÍVEL PÊNALTI">Possível pênalti</button><button class="chip" data-var-motive="POSSÍVEL CARTÃO VERMELHO">Possível vermelho</button><button class="chip" data-var-motive="SEGUNDO AMARELO">2º amarelo</button><button class="chip" data-var-motive="ERRO DE IDENTIDADE">Erro de identidade</button><button class="chip" data-var-motive="ESCANTEIO">Escanteio</button><button class="chip" data-var-motive="IMPEDIMENTO">Impedimento</button>
-                <input id="varMotiveText" class="var-text" maxlength="40" placeholder="Outro motivo"><button id="varMotiveSend" class="chip">Mostrar</button>
-              </div>
-              <div class="var-block" id="varDecisionBlock"><span class="var-title">3. Decisão<span id="varLive" class="var-live" hidden></span></span>
-                <button class="chip" data-var-decision="goalConfirmed">Gol confirmado</button><button class="chip" data-var-decision="goalCancelled">Gol anulado</button><button class="chip" data-var-decision="penaltyAwarded">Pênalti marcado</button><button class="chip" data-var-decision="penaltyCancelled">Pênalti cancelado</button><button class="chip" data-var-decision="redCard">Cartão vermelho</button><button class="chip" data-var-decision="cardCancelled">Cartão cancelado</button><button class="chip" data-var-decision="identity">Erro de identidade</button><button class="chip" data-var-decision="cornerCorrected">Escanteio corrigido</button><button class="chip" data-var-decision="decisionKept">Decisão mantida</button>
-                <input id="varDecisionText" class="var-text" maxlength="40" placeholder="Outra decisão"><button id="varDecisionSend" class="chip">Mostrar</button>
-                <label class="var-label">Cartão <select id="varCardType" class="scorer-player"><option value="yellow">Amarelo</option><option value="red">Vermelho</option><option value="secondYellow">2º amarelo</option></select></label>
-                <button id="varClear" class="chip">Retirar checagem</button>
-              </div>
-            </div>
           </article>
 
           <div class="live-right">
@@ -137,8 +119,30 @@
           </div>
         </div>
 
+        <div class="live-tabbar" role="tablist" aria-label="Mais do Ao vivo"><button type="button" data-live-section="var">VAR</button><button type="button" data-live-section="lineup">Escalação</button><button type="button" data-live-section="penalties">Pênaltis</button><button type="button" data-live-section="table">Tabelas</button><button type="button" data-live-section="intro">Apresentação</button><button type="button" data-live-section="cup">Copa</button><button type="button" data-live-section="events">Acontecimentos</button><button type="button" data-live-section="stats">Estatísticas</button></div>
         <div class="live-bottom">
-          <article class="card live-lineup-card">
+          <article class="card live-var-card" data-live-section="var">
+            <div class="live-board-head"><span class="eyebrow">VAR</span></div>
+            <div id="varRow" class="added-row scorer-row var-row">
+              <b>VAR</b>
+              <div class="var-block"><span class="var-title">1. Lance</span>
+                <span class="var-label">Time</span><button class="chip is-current" data-var-side="none">Sem time</button><button class="chip" data-var-side="home">Casa</button><button class="chip" data-var-side="away">Visitante</button>
+                <select id="varPlayer" class="scorer-player" aria-label="Jogador do lance (VAR)"></select>
+              </div>
+              <div class="var-block"><span class="var-title">2. Checagem</span>
+                <span class="var-label">Tipo</span><button class="chip is-current" data-var-kind="check">Checagem</button><button class="chip" data-var-kind="monitor">Revisão no monitor</button>
+                <span class="var-break"></span><span class="var-label">Motivo (põe no ar)</span><button class="chip" data-var-motive="POSSÍVEL GOL">Possível gol</button><button class="chip" data-var-motive="POSSÍVEL PÊNALTI">Possível pênalti</button><button class="chip" data-var-motive="POSSÍVEL CARTÃO VERMELHO">Possível vermelho</button><button class="chip" data-var-motive="SEGUNDO AMARELO">2º amarelo</button><button class="chip" data-var-motive="ERRO DE IDENTIDADE">Erro de identidade</button><button class="chip" data-var-motive="ESCANTEIO">Escanteio</button><button class="chip" data-var-motive="IMPEDIMENTO">Impedimento</button>
+                <input id="varMotiveText" class="var-text" maxlength="40" placeholder="Outro motivo"><button id="varMotiveSend" class="chip">Mostrar</button>
+              </div>
+              <div class="var-block" id="varDecisionBlock"><span class="var-title">3. Decisão<span id="varLive" class="var-live" hidden></span></span>
+                <button class="chip" data-var-decision="goalConfirmed">Gol confirmado</button><button class="chip" data-var-decision="goalCancelled">Gol anulado</button><button class="chip" data-var-decision="penaltyAwarded">Pênalti marcado</button><button class="chip" data-var-decision="penaltyCancelled">Pênalti cancelado</button><button class="chip" data-var-decision="redCard">Cartão vermelho</button><button class="chip" data-var-decision="cardCancelled">Cartão cancelado</button><button class="chip" data-var-decision="identity">Erro de identidade</button><button class="chip" data-var-decision="cornerCorrected">Escanteio corrigido</button><button class="chip" data-var-decision="decisionKept">Decisão mantida</button>
+                <input id="varDecisionText" class="var-text" maxlength="40" placeholder="Outra decisão"><button id="varDecisionSend" class="chip">Mostrar</button>
+                <label class="var-label">Cartão <select id="varCardType" class="scorer-player"><option value="yellow">Amarelo</option><option value="red">Vermelho</option><option value="secondYellow">2º amarelo</option></select></label>
+                <button id="varClear" class="chip">Retirar checagem</button>
+              </div>
+            </div>
+          </article>
+          <article class="card live-lineup-card" data-live-section="lineup">
             <div class="live-board-head"><span class="eyebrow">ESCALAÇÃO</span>
               <span class="inline-selects"><select id="lineupQuickSide" aria-label="Equipe"><option value="home">Casa</option><option value="away">Visitante</option><option value="both">Casa e visitante</option></select><select id="lineupTargetScene" aria-label="Cena da escalação"></select></span>
             </div>
@@ -152,7 +156,7 @@
               <label class="switch"><input id="lineupAuto" type="checkbox" checked><span></span>Automático</label>
             </div>
           </article>
-          <article class="card live-penalty-card">
+          <article class="card live-penalty-card" data-live-section="penalties">
             <details id="livePenaltyPanel" class="live-penalty-panel">
               <summary><span class="eyebrow">PÊNALTIS</span><span id="penaltyLiveSummary" class="context-badge">Aguardando</span><strong class="button">Abrir disputa</strong></summary>
               <div id="penaltyWorkspace" class="penalty-workspace">
@@ -168,7 +172,7 @@
               </div>
             </details>
           </article>
-          <article class="card live-table-card">
+          <article class="card live-table-card" data-live-section="table">
             <span class="eyebrow">MODELO 3</span><h2>Tabelas</h2>
             <p class="hint">Classificação das competições do Banco esportivo. A mini entra com o placar no ar; a completa tira o placar e devolve no fim.</p>
             <div class="table-controls">
@@ -190,12 +194,12 @@
             </div>
             <div class="stat-footer"><button id="tableShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="tableSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="tableFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="tableHide" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-intro-card">
+          <article class="card live-intro-card" data-live-section="intro">
             <span class="eyebrow">MODELO 3</span><h2>Apresentação dos times</h2>
             <p class="hint">Quadro do pré-jogo em tela cheia: escudos, nomes, campeonato, rodada, estádio e cidade (Preparar jogo &gt; Competição). O placar sai e volta no fim.</p>
             <div class="stat-footer"><button id="introShow" class="button success">Mostrar</button><label>Tempo (s)<input id="introSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="introFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="introHide" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-cup-card">
+          <article class="card live-cup-card" data-live-section="cup">
             <span class="eyebrow">MODELO 3</span><h2>Copa</h2>
             <p class="hint">Mata-mata das competições do Banco: a chave (quartas até a final) ou os confrontos de uma fase. O placar sai e volta no fim.</p>
             <div class="table-controls">
@@ -208,12 +212,12 @@
             <div id="cupTiesField" class="cup-ties"><b>Confrontos (nenhum marcado = todos)</b><div id="cupTies" class="cup-tie-list"></div></div>
             <div class="stat-footer"><button id="cupShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="cupSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="cupFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="cupHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-events-card">
+          <article class="card live-events-card" data-live-section="events">
             <div class="live-board-head"><span class="eyebrow">ACONTECIMENTOS</span><span id="eventsInfo" class="hint"></span></div>
             <div class="events-filters"><button type="button" class="chip is-on" data-event-filter="goals">Gols</button><button type="button" class="chip is-on" data-event-filter="cards">Cartões</button><button type="button" class="chip is-on" data-event-filter="subs">Substituições</button><button type="button" class="chip is-on" data-event-filter="var">VAR</button><button type="button" class="chip is-on" data-event-filter="screens">Telas</button><button type="button" class="chip is-on" data-event-filter="other">Outros</button></div>
             <ol id="eventsList" class="events-list"></ol>
           </article>
-          <article class="card live-stats-card">
+          <article class="card live-stats-card" data-live-section="stats">
             <div class="live-board-head">
               <span class="eyebrow">ESTATÍSTICAS</span>
               <label class="switch"><input id="statSyncAuto" data-bind="sofascore.sync.stats" type="checkbox" checked><span></span>Automático</label>

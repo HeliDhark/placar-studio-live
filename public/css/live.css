@@ -113,6 +113,15 @@ body[data-active-page="live"] .page-heading p{display:none}
   .clock-row #clockSetPrompt{display:inline-flex;align-items:center;justify-content:center}
   .live-preview-card .live-overlay-preview{flex:none;height:auto;aspect-ratio:16/9}
 }
+.live-tabbar{display:flex;gap:4px;margin:0 0 10px;padding:4px;overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.live-tabbar button{flex:1 0 auto;min-height:34px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--muted);font:600 13px var(--panel-font);cursor:pointer;white-space:nowrap}
+.live-tabbar button:hover{color:var(--text)}
+.live-tabbar button.active{background:var(--primary);color:#fff}
+.live-var-card #varRow{margin-top:0;padding-top:0;border-top:0}
+@media(min-width:781px){
+  .live-bottom{display:block}
+  .live-bottom > .is-tab-hidden{display:none}
+}
 @media(min-width:781px) and (max-width:1100px){
   .live-main{grid-template-columns:minmax(0,1fr)}
   .live-actions{grid-template-columns:minmax(0,1fr)}
@@ -160,7 +169,10 @@ body[data-active-page="live"] .page-heading p{display:none}
   .live-board > .live-board-head{min-height:0;margin-bottom:0}
   .clock-row.set{display:none}
   #clockSetPrompt{display:inline-flex;align-items:center;justify-content:center}
-  body[data-live-tab="score"] .live-bottom,body[data-live-tab="preview"] .live-bottom,
+  .live-tabbar{display:none}
+  body[data-live-tab="score"] .live-bottom > :not(.live-var-card),
+  body[data-live-tab="lineup"] .live-var-card,body[data-live-tab="penalties"] .live-var-card,
+  body[data-live-tab="preview"] .live-bottom,
   body:not([data-live-tab="preview"]) .live-preview-card{display:none}
   body[data-live-tab="lineup"] .live-penalty-card,
   body[data-live-tab="penalties"] .live-lineup-card{display:none}

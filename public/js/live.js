@@ -1290,6 +1290,20 @@
       renderSceneOptions();
       requestAnimationFrame(control.resizePreview);
     });
+    // Abas do computador abaixo do placar (VAR, Escalação, Pênaltis…): uma por vez, lembrada neste navegador.
+    const selectLiveSection = name => {
+      $$('.live-bottom > [data-live-section]').forEach(card => card.classList.toggle('is-tab-hidden', card.dataset.liveSection !== name));
+      $$('.live-tabbar [data-live-section]').forEach(button => button.classList.toggle('active', button.dataset.liveSection === name));
+      try { localStorage.setItem('placar.liveTab', name); } catch {}
+    };
+    let savedSection = null;
+    try { savedSection = localStorage.getItem('placar.liveTab'); } catch {}
+    selectLiveSection($(`.live-tabbar [data-live-section="${savedSection}"]`) ? savedSection : 'lineup');
+    $('.live-tabbar').addEventListener('click', event => {
+      const button = event.target.closest('[data-live-section]');
+      if (button) selectLiveSection(button.dataset.liveSection);
+    });
+    $('#livePenaltyPanel').addEventListener('toggle', () => { if ($('#livePenaltyPanel').open) selectLiveSection('penalties'); });
     $('#clockSetPrompt').addEventListener('click', () => {
       const value = prompt('Tempo exato (MM:SS)', $('#liveClock').textContent);
       if (value == null) return;
