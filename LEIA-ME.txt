@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.69
+PLACAR STUDIO LIVE 1.0.70
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Ao vivo reorganizado (1.0.70): no computador, Autor do gol, Cartão e Substituição
+ficam lado a lado logo abaixo do placar, sem rolar. A prévia do OBS ficou menor (16:9)
+e tem Acréscimo e Nome no placar embaixo. VAR, Escalação, Pênaltis, Tabelas,
+Apresentação, Copa, Acontecimentos e Estatísticas viraram abas (o painel lembra a
+última). O tempo exato se define pelo botão ✎. No celular continua como antes.
 
 Acréscimo como antes (1.0.69): aos 45:00 o relógio para e a caixa verde entra na
 hora com + 00:00, mesmo antes de os minutos serem anunciados. Leitura do SofaScore
