@@ -306,8 +306,11 @@ body[data-active-page="live"] .page-heading p{display:none}
 .events-empty{opacity:.6;font-size:13px;padding:6px 2px}
 
 /* Trilha de gol: ▶, ■, volumes e mudo no cartão lateral; aviso de som bloqueado à vista em qualquer página. */
-.track-row{align-items:center}
-.track-row .track-volume{flex-direction:row;align-items:center;gap:10px;width:100%;font-size:12px}
-.track-row .track-volume input[type=range]{flex:1;min-width:0}
+.track-row{align-items:center;gap:6px 8px}
+.track-row .chip{padding:5px 10px}
+.track-row .track-volume{flex-direction:row;align-items:center;gap:8px;width:100%;font-size:12px;line-height:1}
+.track-row .track-volume input[type=range]{flex:1;min-width:0;width:auto;min-height:0;height:16px;margin:0}
+.track-row .track-panel-line{display:flex;align-items:center;gap:8px;width:100%}
+.track-row .track-panel-line .track-volume{flex:1;width:auto}
 .track-notice{position:fixed;left:50%;bottom:24px;z-index:130;transform:translateX(-50%);box-shadow:var(--shadow)}
 .track-notice[hidden]{display:none}

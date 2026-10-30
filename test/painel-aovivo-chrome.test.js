@@ -77,6 +77,12 @@ test('computador: gol, cartão e substituição à vista sem rolar', { skip: !br
     assert.ok(Math.abs(boxes[0].top - boxes[1].top) <= 2 && Math.abs(boxes[1].top - boxes[2].top) <= 2, 'três blocos na mesma linha');
     assert.ok(boxes[0].left < boxes[1].left && boxes[1].left < boxes[2].left, 'gol, cartão, substituição da esquerda para a direita');
     assert.ok(await noSideScroll(), `sem rolagem horizontal em ${width}`);
+    // Trilha de gol compacta: a barra de abas do Ao vivo continua à vista.
+    const tabbar = await rect('.live-tabbar');
+    if (height === 900) {
+      assert.ok(tabbar.top < inner, `barra de abas começa à vista em ${width}×${height} (topo ${tabbar.top} de ${inner})`);
+      assert.ok(tabbar.bottom <= inner, `barra de abas inteira à vista em ${width}×${height} (base ${tabbar.bottom} de ${inner})`);
+    }
     // Par da substituição: Sai em cima, Entra embaixo, tudo dentro do bloco.
     const pair = await page.run(`(() => { const row = document.querySelector('#subRow').getBoundingClientRect(); const s = [...document.querySelectorAll('#subPairs .sub-pair select')].map(el => el.getBoundingClientRect()); return { inside: s.every(r => r.right <= row.right + 0.5), stacked: s.length >= 2 && s[1].top > s[0].bottom - 1 }; })()`);
     assert.ok(pair.inside && pair.stacked, `par da substituição em ${width}: ${JSON.stringify(pair)}`);
