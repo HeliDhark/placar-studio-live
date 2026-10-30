@@ -70,7 +70,7 @@ test('Ao vivo: Segoe UI semibold nos títulos, nomes e placar; botão principal 
     const dangerRgb = getComputedStyle(probe).color; probe.remove();
     return { h1: read('.topbar h1'), name: read('.team-name'), score: read('.score-row b'), clock: read('.live-clock > b'), start: read('#clockStart'), hide: read('#hideScoreboard'), dangerRgb };
   })()`);
-  for (const [key, size] of [['h1', '20px'], ['name', '24px'], ['score', '54px'], ['clock', '46px']]) {
+  for (const [key, size] of [['h1', '20px'], ['name', '20px'], ['score', '46px'], ['clock', '40px']]) {
     assert.match(styles[key].family, /^"?Segoe UI/, `${key} em Segoe UI`);
     assert.equal(styles[key].weight, '600', `${key} semibold`);
     assert.equal(styles[key].size, size, `${key} ${size}`);
