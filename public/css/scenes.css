@@ -7,7 +7,7 @@
 .scene-thumb{display:grid;place-items:center;border-radius:8px;background:repeating-conic-gradient(var(--surface-3) 0 25%,var(--surface) 0 50%) 0 0/16px 16px}
 .scene-card-title{display:flex;align-items:center;gap:8px;min-width:0}
 .scene-card-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.main-badge{padding:2px 8px;border-radius:999px;background:var(--success);color:#04170d;font:700 10px var(--panel-font);letter-spacing:.6px}
+.main-badge{padding:2px 8px;border-radius:999px;background:var(--success);color:#04170d;font:600 10px var(--panel-font);letter-spacing:.6px}
 .scene-card small{color:var(--muted)}
 .scene-card .button.small{justify-self:start}
 .scene-editor-head{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2fr) auto;align-items:end;gap:12px;margin-bottom:14px}

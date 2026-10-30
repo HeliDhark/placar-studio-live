@@ -10,7 +10,7 @@
 .catalog-summary span { color: #8992a1; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
 .catalog-tabs { display: flex; flex-direction: row; gap: 8px; margin: 16px 0; padding: 5px; overflow-x: auto; overflow-y: hidden; border: 1px solid #292f3a; border-radius: 10px; background: #121720; }
 .catalog-tabs button { flex: 1; min-height: 42px; border: 0; border-radius: 7px; color: #949cab; background: transparent; cursor: pointer; font: inherit; font-weight: 700; }
-.catalog-tabs button.active { color: #fff; background: linear-gradient(135deg, #e43d31, #b82825); box-shadow: 0 5px 18px rgba(218, 52, 43, .2); }
+.catalog-tabs button.active { color: #fff; background: var(--primary); }
 .catalog-panel { display: none; }
 .catalog-panel.active { display: block; }
 .catalog-guide { margin-bottom: 16px; color: #aab2bf; }
@@ -19,7 +19,7 @@
 .catalog-editor.wide { width: 100%; }
 .catalog-editor fieldset { margin: 14px 0 0; padding: 12px; border: 1px solid #2c3340; border-radius: 9px; }
 .catalog-editor legend { padding: 0 7px; color: #c4cad4; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-.catalog-team-import { margin: 14px 0; padding: 14px; border: 1px solid #334154; border-radius: 10px; background: linear-gradient(135deg, #121a25, #10151d); }
+.catalog-team-import { margin: 14px 0; padding: 14px; border: 1px solid #334154; border-radius: 10px; background: var(--surface-2); }
 .catalog-team-import-head, .catalog-team-import-summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .catalog-team-import-head h3 { margin: 3px 0 0; color: #fff; font-size: 18px; }
 .catalog-team-import-badge { padding: 6px 9px; border-radius: 999px; background: #1d2938; color: #9fb2c9; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
@@ -40,7 +40,7 @@
 .catalog-team-import-coach { margin-top: 9px; padding: 8px; border-radius: 7px; background: #151b24; color: #cbd2dd; }
 .catalog-team-import-coach label { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .catalog-image-field { display: flex; gap: 10px; align-items: center; margin-top: 14px; padding: 10px; border-radius: 9px; background: #11161f; border: 1px solid #29303c; }
-.catalog-image-field.required { border-left: 3px solid #e33b2f; }
+.catalog-image-field.required { border-left: 3px solid var(--primary); }
 .catalog-image-field img { width: 58px; height: 58px; object-fit: contain; border-radius: 7px; background: repeating-conic-gradient(#202632 0 25%, #181d26 0 50%) 50% / 12px 12px; }
 .catalog-image-field img:not([src]) { opacity: .28; }
 .catalog-check-list, .catalog-roster-list, .catalog-membership-list { display: grid; gap: 7px; min-height: 34px; }
@@ -83,7 +83,7 @@
 .catalog-tree { display: grid; gap: 2px; }
 .catalog-tree-node { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 10px 6px calc(10px + var(--depth, 0) * 16px); border: 0; border-radius: 7px; color: #cfd5df; background: transparent; cursor: pointer; font: inherit; text-align: left; }
 .catalog-tree-node:hover { background: #1a202b; }
-.catalog-tree-node.active { color: #fff; background: linear-gradient(135deg, #e43d31, #b82825); }
+.catalog-tree-node.active { color: #fff; background: var(--primary); }
 .catalog-tree-node img { width: 20px; height: 14px; object-fit: cover; border-radius: 2px; }
 .catalog-place-area { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .catalog-place-area > .card { min-width: 0; overflow-x: auto; }
@@ -94,7 +94,7 @@
 .catalog-place-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .catalog-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .catalog-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 12px; border: 1px solid #333b48; border-radius: 8px; color: #e8ecf2; background: #161c26; cursor: pointer; font: inherit; }
-.catalog-chip:hover { border-color: #e43d31; }
+.catalog-chip:hover { border-color: var(--primary); }
 .catalog-chip img { width: 22px; height: 22px; object-fit: contain; }
 .catalog-competition-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 6px; }
 .catalog-competition-tools input[type="search"] { flex: 1; min-width: 180px; }

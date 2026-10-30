@@ -33,3 +33,12 @@ test('forma: raios e alturas', () => {
   assert.ok(rule(base, '}input,select').includes('min-height:38px'));
   assert.ok(rule(base, '.topbar').includes('height:64px'));
 });
+
+test('nenhuma folha do painel usa Anton nem #e33b2f fixo', () => {
+  for (const name of ['control-base', 'live', 'scenes', 'prepare', 'catalog']) {
+    const source = css(name);
+    assert.ok(!source.includes('Anton'), `${name} usa Anton`);
+    assert.ok(!/#e33b2f|#e43d31|#b82825/i.test(source), `${name} com vermelho fixo de destaque`);
+    assert.ok(!/font:\s*(\d+px[^;}]*)var\(--panel-font\)/.test(source), `${name}: fonte do painel sem peso explícito`);
+  }
+});
