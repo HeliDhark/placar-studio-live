@@ -16,7 +16,8 @@
     return Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : volume;
   };
 
-  // Toca o arquivo inteiro desde o início. Devolve uma promessa: true se começou, false se o navegador barrou (sem clique) ou o arquivo falhou.
+  // Toca o arquivo inteiro desde o início. Devolve uma promessa: true se começou; 'blocked' se o navegador barrou o som
+  // (NotAllowedError, falta um clique); false para qualquer outra falha (interrompido por stop()/novo play(), arquivo ausente).
   function play(url, level) {
     if (!url) return Promise.resolve(false);
     const el = element();
@@ -25,7 +26,7 @@
     el.pause();
     el.src = url;
     el.currentTime = 0;
-    return el.play().then(() => true, () => false);
+    return el.play().then(() => true, error => (error && error.name === 'NotAllowedError' ? 'blocked' : false));
   }
   function stop() {
     if (!audio) return;

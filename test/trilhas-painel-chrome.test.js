@@ -322,10 +322,15 @@ test('trocar de jogo não toca gol antigo ao voltar', { skip: !browserPath && 's
 test('aviso de som bloqueado', { skip: !browserPath && 'sem Chrome/Edge', timeout: 60000 }, async () => {
   await openPage('live');
   assert.equal(await visible('#trackSoundNotice'), false, 'sem aviso no começo');
-  // O navegador barra o som: play() devolve false.
-  await page.run('window.PlacarTracks.play = () => Promise.resolve(false)');
+  // Parar logo depois de tocar (AbortError) ou arquivo que não carrega não é som barrado: sem aviso.
+  const url = `/trilhas/${generalFile}`;
+  assert.equal(await page.run(`(async () => { const pending = window.PlacarTrackPanel.play('${url}'); window.PlacarTrackPanel.stop(); await pending; return document.querySelector('#trackSoundNotice').hidden; })()`), true, 'stop() logo após play() não mostra o aviso');
+  assert.equal(await page.run("(async () => { await window.PlacarTrackPanel.play('/trilhas/nao-existe.wav'); return document.querySelector('#trackSoundNotice').hidden; })()"), true, 'arquivo ausente não mostra o aviso');
+  // O navegador barra o som de verdade (NotAllowedError): aviso.
+  await page.run("(() => { window.__nativePlay = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('barrado', 'NotAllowedError')); })()");
   await click('#trackPlayAway');
   await wait(1800);
+  await page.run('HTMLMediaElement.prototype.play = window.__nativePlay');
   assert.ok(await visible('#trackSoundNotice'), 'aviso à vista');
   assert.match(await page.run("document.querySelector('#trackSoundNotice').textContent"), /Clique para ativar o som/);
   await click('#trackSoundNotice');

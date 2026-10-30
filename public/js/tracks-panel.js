@@ -41,10 +41,10 @@
     if (muted && players()) players().stop();
   }
 
-  // Toca no painel (acontecimentos de gol e ▶). Mudo: não toca. Se o navegador barrar, mostra o aviso.
+  // Toca no painel (acontecimentos de gol e ▶). Mudo: não toca. Só o som barrado pelo navegador mostra o aviso.
   function play(url) {
     if (muted || !url || !players()) return Promise.resolve(false);
-    return players().play(url, volume / 100).then(ok => { if (!ok) showNotice(true); return ok; });
+    return players().play(url, volume / 100).then(result => { if (result === 'blocked') showNotice(true); return result === true; });
   }
   // Ouvir no Banco: o clique é do usuário, então toca mesmo no mudo.
   function listen(url) {
