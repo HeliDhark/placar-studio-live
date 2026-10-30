@@ -176,3 +176,17 @@ test('celular: VAR na aba Placar, abas do computador escondidas', { skip: !brows
   assert.equal(await visible('.live-var-card'), false);
   await viewport(1600, 900);
 });
+
+test('770 px: abas funcionam (sem faixa morta entre celular e computador)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  await openPanel();
+  await viewport(770, 800);
+  await goLive();
+  if (await visible('.live-tabbar')) {
+    await page.run(`document.querySelector('.live-tabbar [data-live-section="lineup"]').click()`);
+    await wait(200);
+    assert.deepEqual(await shownSections(), ['lineup'], 'barra visível precisa esconder os outros cartões');
+  } else {
+    assert.ok(await visible('#liveMobileTabs'), 'sem barra de abas, as abas do celular precisam aparecer');
+  }
+  await viewport(1600, 900);
+});
