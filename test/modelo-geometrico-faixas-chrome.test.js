@@ -86,7 +86,7 @@ test('Geométrico: faixa colada no placar (gol, cartões, substituição, VAR, p
   assert.ok(text[0] + text[2] <= 54.13 + 336.74, `texto cabe (${text})`);
 
   // Segundo amarelo: dois cartões sobrepostos e NOME - Nº.
-  await geo.run('window.PlacarGeoStrips.clear()');
+  await geo.run('window.PlacarGeoStrips.clear(); window.PlacarGeoStrips.setLive(true)');
   await geo.run(play('card', { side: 'home', type: 'secondYellow', number: '27', name: 'Bruno Henrique' }));
   await wait(1500);
   assert.equal(await geo.run("document.querySelector('.gs-top-text').textContent"), 'SEGUNDO AMARELO');
@@ -94,7 +94,7 @@ test('Geométrico: faixa colada no placar (gol, cartões, substituição, VAR, p
   assert.equal(await geo.run("document.querySelector('.gs-text').textContent"), 'BRUNO HENRIQUE - 27');
 
   // Substituição: duas setas SVG (entra verde, sai vermelho) e dois nomes.
-  await geo.run('window.PlacarGeoStrips.clear()');
+  await geo.run('window.PlacarGeoStrips.clear(); window.PlacarGeoStrips.setLive(true)');
   await geo.run(play('sub', { events: [{ side: 'home', pairs: [{ inName: 'De Arrascaeta', outName: 'Bruno Henrique' }] }] }));
   await wait(1500);
   assert.equal(await geo.run("document.querySelector('.gs-top-text').textContent"), 'SUBSTITUIÇÃO');
@@ -104,7 +104,7 @@ test('Geométrico: faixa colada no placar (gol, cartões, substituição, VAR, p
   await patchScene({ stripX: 100, stripY: 30 });
   await wait(700);
   near(await box(geo, '.gs-strip'), [154.1, 201.9, 336.7, 84.5], 'faixa deslocada');
-  await geo.run('window.PlacarGeoStrips.clear()');
+  await geo.run('window.PlacarGeoStrips.clear(); window.PlacarGeoStrips.setLive(true)');
   await patchScene({ stripX: 0, stripY: 0 });
 
   // Gol pela central (autor no painel): vira faixa depois da animação do placar.
@@ -115,7 +115,7 @@ test('Geométrico: faixa colada no placar (gol, cartões, substituição, VAR, p
   assert.deepEqual([(await strips(geo)).showing, (await strips(geo)).queue], [null, 1], 'faixa espera');
   await wait(5300);
   assert.equal((await strips(geo)).showing, 'goal', 'gol da central vira faixa depois');
-  await geo.run('window.PlacarGeoStrips.clear()');
+  await geo.run('window.PlacarGeoStrips.clear(); window.PlacarGeoStrips.setLive(true)');
 
   // VAR checando fica no ar (VAR no bloco branco); a decisão tira.
   await geo.run(play('var', { phase: 'check', kind: 'check', motive: 'Possível pênalti', side: 'home' }));

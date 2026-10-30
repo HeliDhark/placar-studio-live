@@ -1339,7 +1339,7 @@
   function stepExtras() {
     const want = {
       rc: Boolean(snapshot.home.redCards || snapshot.away.redCards),
-      added: Boolean(Number(snapshot.added) > 0)
+      added: Boolean(Number(snapshot.added) > 0 || (snapshot.stoppage && snapshot.stoppage.active))
     };
     let key = null;
     let next = null;

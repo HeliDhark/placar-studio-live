@@ -216,7 +216,7 @@
   }
 
   // Acréscimo como na transmissão: no fim do tempo regulamentar o relógio para (45:00, ou 90:00 no modo contínuo)
-  // e o tempo corrido do acréscimo vai para a caixa verde. Só ativa quando há acréscimo informado (> 0).
+  // e o tempo corrido do acréscimo vai para a caixa verde, mesmo antes de os minutos serem anunciados.
   function model3Clock(match, now) {
     if (['HALF_TIME', 'EXTRA_INTERVAL', 'FINISHED'].includes(match.period)) {
       return { clock: '', stoppage: { active: false, elapsed: '00:00' } };
@@ -227,11 +227,10 @@
     const offsets = { FIRST_HALF: 0, SECOND_HALF: 45 * 60, EXTRA_FIRST: 90 * 60, EXTRA_SECOND: 105 * 60 };
     const length = /^EXTRA/.test(match.period) ? 15 * 60 : 45 * 60;
     const total = clockSeconds(clock, now);
-    const mode = clockDisplayMode(clock);
     const offset = offsets[match.period] || 0;
-    const inPeriod = mode === 'period' ? total : Math.max(0, total - offset);
-    const hasAdded = Number(match.additionalTime) > 0;
-    if (inPeriod < length || !hasAdded) return normal;
+    // Relógio reiniciado no zero no começo do tempo: conta a partir daí.
+    const inPeriod = total >= offset ? total - offset : total;
+    if (inPeriod < length) return normal;
     const frozen = { ...clock, seconds: total - (inPeriod - length), running: false };
     return {
       clock: formatClock(displayClockSeconds(match.period, frozen, now), clock),

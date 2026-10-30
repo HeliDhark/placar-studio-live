@@ -45,7 +45,9 @@ test('Bug 2: Acréscimo limpo e não travado no Modelo 3', () => {
     clock: { seconds: 46 * 60, running: false, mode: 'countup', displayMode: 'continuous' }
   };
   const clockResultNoAdded = model3Clock(matchNoAdded, 1000);
-  assert.equal(clockResultNoAdded.stoppage.active, false, 'sem acréscimo (>0), stoppage.active deve ser falso');
+  // Pedido do usuário (2026-10-30): a caixa entra aos 45:00 mesmo sem os minutos anunciados, com o relógio parado.
+  assert.equal(clockResultNoAdded.stoppage.active, true, 'sem acréscimo anunciado a caixa entra do mesmo jeito');
+  assert.equal(clockResultNoAdded.clock, '45:00', 'relógio para no fim do tempo regulamentar');
 
   // Cenário 2: Jogo aos 46 minutos com acréscimo de 3 minutos
   const matchWithAdded = {
@@ -68,7 +70,7 @@ test('Bug 2: Acréscimo limpo e não travado no Modelo 3', () => {
   const gameCleared = { id: 'game_1', match: matchNoAdded, teams: {} };
   const snapCleared = model3Snapshot(gameCleared, 1000);
   assert.equal(snapCleared.added, 0, 'added deve ser 0 quando additionalTime for 0');
-  assert.equal(snapCleared.stoppage.active, false, 'stoppage deve desativar imediatamente');
+  assert.equal(snapCleared.stoppage.active, true, 'sem minutos anunciados a caixa continua (+ 00:00)');
 });
 
 test('Bug 3: Notação de minutos em SofaScore não adianta cronômetro em 1 minuto', () => {

@@ -246,12 +246,12 @@ test('Resiliência: Anti-jitter de relógio (leitura com precisão de minutos pr
   assert.equal(state.match.clock.seconds, 984);
   const startedAt = state.match.clock.startedAt;
 
-  // SofaScore envia leitura com precisão de minutos: "16'"
+  // SofaScore envia leitura com precisão de minutos: "17'" (16:24 está no 17º minuto)
   await send({
     homeName: 'Fluminense',
     awayName: 'Santos',
     period: '1º tempo',
-    clock: "16'",
+    clock: "17'",
     clockPrecision: 'minutes'
   });
 

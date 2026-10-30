@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.68
+PLACAR STUDIO LIVE 1.0.69
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,10 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Acréscimo como antes (1.0.69): aos 45:00 o relógio para e a caixa verde entra na
+hora com + 00:00, mesmo antes de os minutos serem anunciados. Leitura do SofaScore
+só em minutos: 46' começa em 45:00 (o 46º minuto em andamento).
 
 Programa do placar (1.0.68): dê dois cliques em CRIAR-PROGRAMA.bat uma vez. Ele
 gera o "Placar Studio Live.exe" nesta pasta e um atalho na área de trabalho. Pelo
