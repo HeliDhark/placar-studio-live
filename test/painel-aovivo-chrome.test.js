@@ -77,6 +77,9 @@ test('computador: gol, cartão e substituição à vista sem rolar', { skip: !br
     assert.ok(Math.abs(boxes[0].top - boxes[1].top) <= 2 && Math.abs(boxes[1].top - boxes[2].top) <= 2, 'três blocos na mesma linha');
     assert.ok(boxes[0].left < boxes[1].left && boxes[1].left < boxes[2].left, 'gol, cartão, substituição da esquerda para a direita');
     assert.ok(await noSideScroll(), `sem rolagem horizontal em ${width}`);
+    // Par da substituição: Sai em cima, Entra embaixo, tudo dentro do bloco.
+    const pair = await page.run(`(() => { const row = document.querySelector('#subRow').getBoundingClientRect(); const s = [...document.querySelectorAll('#subPairs .sub-pair select')].map(el => el.getBoundingClientRect()); return { inside: s.every(r => r.right <= row.right + 0.5), stacked: s.length >= 2 && s[1].top > s[0].bottom - 1 }; })()`);
+    assert.ok(pair.inside && pair.stacked, `par da substituição em ${width}: ${JSON.stringify(pair)}`);
   }
 });
 
@@ -110,6 +113,9 @@ test('celular continua com acréscimo e nome no placar na aba Placar', { skip: !
   assert.ok(await visible('#liveAddedInput'), 'acréscimo');
   assert.ok(await visible('#nameRevealShow'), 'nome no placar');
   assert.ok(await noSideScroll());
+  const lefts = [];
+  for (const selector of ['#scorerRow', '#cardRow', '#subRow']) lefts.push((await rect(selector)).left);
+  assert.ok(Math.abs(lefts[0] - lefts[1]) <= 2 && Math.abs(lefts[1] - lefts[2]) <= 2, `celular em uma coluna (${lefts})`);
   await viewport(1600, 900);
 });
 

@@ -87,20 +87,21 @@ body[data-active-page="live"] .page-heading p{display:none}
 .live-side-card .added-row{justify-content:flex-start}
 .live-side-card .added-row:first-child{margin-top:0;padding-top:0;border-top:0}
 .live-side-card .added-row > b{width:100%}
-.live-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.live-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
 .live-actions .added-row{justify-content:flex-start;align-content:flex-start;margin:0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
 .live-actions .added-row > b{width:100%;color:var(--muted);font-size:13px;letter-spacing:.8px;text-transform:uppercase}
 .live-actions .chip{background:var(--surface-3)}
 .live-actions .scorer-player{width:100%;max-width:none}
-.live-actions .sub-pair{display:grid;grid-template-columns:44px minmax(0,1fr) 28px;gap:6px}
-.live-actions .sub-pair select{width:100%;min-width:0;max-width:none;grid-column:2}
-.live-actions .sub-pair .sub-mark.out{grid-column:1;grid-row:1}
-.live-actions .sub-pair .sub-mark.in{grid-column:1;grid-row:2}
-.live-actions .sub-pair select:nth-of-type(2){grid-row:2}
-.live-actions .sub-pair button{grid-column:3;grid-row:1/3}
+.live-actions .sub-row .sub-pair{display:grid;grid-template-columns:44px minmax(0,1fr) 28px;gap:6px}
+.live-actions .sub-row .sub-pair select{width:100%;min-width:0;max-width:none;grid-column:2}
+.live-actions .sub-row .sub-pair .sub-mark.out{grid-column:1;grid-row:1}
+.live-actions .sub-row .sub-pair .sub-mark.in{grid-column:1;grid-row:2}
+.live-actions .sub-row .sub-pair select:nth-of-type(2){grid-row:2}
+.live-actions .sub-row .sub-pair button{grid-column:3;grid-row:1/3}
 @media(min-width:781px){
   .live-main{grid-template-columns:minmax(0,1fr) 400px;align-items:start}
   .live-board{padding:14px 18px}
+  .live-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
   .live-score-grid{grid-template-columns:minmax(0,1fr) minmax(220px,260px) minmax(0,1fr);gap:8px}
   .live-team{gap:4px}
   .live-team img{width:36px;height:36px}
