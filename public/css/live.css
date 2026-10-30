@@ -304,3 +304,10 @@ body[data-active-page="live"] .page-heading p{display:none}
 .events-item.is-goals{border-left-color:#22c55e}.events-item.is-cards{border-left-color:#eab308}.events-item.is-subs{border-left-color:#38bdf8}
 .events-item.is-var{border-left-color:#a855f7}.events-item.is-screens{border-left-color:#f97316}
 .events-empty{opacity:.6;font-size:13px;padding:6px 2px}
+
+/* Trilha de gol: ▶, ■, volumes e mudo no cartão lateral; aviso de som bloqueado à vista em qualquer página. */
+.track-row{align-items:center}
+.track-row .track-volume{flex-direction:row;align-items:center;gap:10px;width:100%;font-size:12px}
+.track-row .track-volume input[type=range]{flex:1;min-width:0}
+.track-notice{position:fixed;left:50%;bottom:24px;z-index:130;transform:translateX(-50%);box-shadow:var(--shadow)}
+.track-notice[hidden]{display:none}

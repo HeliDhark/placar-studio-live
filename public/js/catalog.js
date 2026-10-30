@@ -461,6 +461,120 @@
     renderTeamRosterAddSelect(team);
   }
 
+  // Trilha de gol do time: só depois de salvo (a trilha fica no cadastro). Ouvir toca no painel; remover apaga o arquivo.
+  function renderTeamTrack(team) {
+    const saved = Boolean(team.id);
+    const track = team.goalTrack;
+    const name = track ? window.PlacarTrackPanel.nameOf(track.id) : '';
+    $('#catalogTeamTrackFile').disabled = !saved;
+    $('#catalogTeamTrackName').textContent = !saved ? 'Salve o time para enviar uma trilha.' : track ? `Trilha enviada${name ? `: ${name}` : ''}` : 'Sem trilha: toca a trilha padrão do Banco.';
+    $('#catalogTeamTrackPlay').disabled = !track;
+    $('#catalogTeamTrackClear').disabled = !track;
+  }
+
+  // Trilhas gerais: nome, ouvir, padrão e remover.
+  function renderTracks() {
+    const list = $('#catalogTrackList');
+    const items = catalog().tracks || [];
+    const token = JSON.stringify([items, catalog().defaultTrackId || '']);
+    if (list.dataset.token === token) return;
+    list.dataset.token = token;
+    list.textContent = '';
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'catalog-empty';
+      empty.textContent = 'Nenhuma trilha geral enviada.';
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach(track => {
+      const isDefault = track.id === catalog().defaultTrackId;
+      const row = document.createElement('div');
+      row.className = 'catalog-track-row';
+      row.dataset.trackId = track.id;
+      const name = document.createElement('b');
+      name.textContent = track.name;
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'button small';
+      play.dataset.trackPlay = '';
+      play.textContent = '▶ Ouvir';
+      const standard = document.createElement('button');
+      standard.type = 'button';
+      standard.className = `button small${isDefault ? ' primary' : ''}`;
+      standard.dataset.trackDefault = '';
+      standard.setAttribute('aria-pressed', String(isDefault));
+      standard.textContent = isDefault ? 'Padrão' : 'Tornar padrão';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'button small danger ghost';
+      remove.dataset.trackRemove = '';
+      remove.textContent = 'Remover';
+      row.append(name, play, standard, remove);
+      list.appendChild(row);
+    });
+  }
+
+  function bindTracks() {
+    const panel = () => window.PlacarTrackPanel;
+    $('#catalogTrackFile').addEventListener('change', async event => {
+      const file = event.target.files[0];
+      try {
+        if (!file) return;
+        const data = await panel().upload(file);
+        const next = clone(catalog());
+        next.tracks = [...(next.tracks || []), { id: data.id, name: data.name, file: data.file }];
+        persist(next, 'Trilha enviada.');
+      } catch (error) { control.toast(error.message, true); }
+      event.target.value = '';
+    });
+    $('#catalogTrackList').addEventListener('click', event => {
+      const button = event.target.closest('button');
+      const row = button && button.closest('[data-track-id]');
+      const track = row && (catalog().tracks || []).find(item => item.id === row.dataset.trackId);
+      if (!track) return;
+      if (button.hasAttribute('data-track-play')) panel().listen(`/trilhas/${track.file}`);
+      else if (button.hasAttribute('data-track-default')) {
+        const next = clone(catalog());
+        next.defaultTrackId = next.defaultTrackId === track.id ? '' : track.id;
+        persist(next);
+      } else if (button.hasAttribute('data-track-remove')) {
+        if (!confirm(`Remover a trilha “${track.name}”? O arquivo é apagado e os jogos que a usavam voltam para a trilha padrão.`)) return;
+        const next = clone(catalog());
+        next.tracks = next.tracks.filter(item => item.id !== track.id);
+        if (next.defaultTrackId === track.id) next.defaultTrackId = '';
+        persist(next, 'Trilha removida.');
+        panel().removeFile(track.id);
+      }
+    });
+    $('#catalogTeamTrackFile').addEventListener('change', async event => {
+      const file = event.target.files[0];
+      const team = entity('teams');
+      try {
+        if (!file) return;
+        if (!team) throw new Error('Salve o time antes de enviar a trilha.');
+        const data = await panel().upload(file);
+        const next = clone(catalog());
+        next.teams.find(item => item.id === team.id).goalTrack = { id: data.id, file: data.file };
+        persist(next, 'Trilha do time enviada.');
+        if (team.goalTrack) panel().removeFile(team.goalTrack.id);
+      } catch (error) { control.toast(error.message, true); }
+      event.target.value = '';
+    });
+    $('#catalogTeamTrackPlay').addEventListener('click', () => {
+      const team = entity('teams');
+      if (team && team.goalTrack) panel().listen(`/trilhas/${team.goalTrack.file}`);
+    });
+    $('#catalogTeamTrackClear').addEventListener('click', () => {
+      const team = entity('teams');
+      if (!team || !team.goalTrack) return;
+      const next = clone(catalog());
+      delete next.teams.find(item => item.id === team.id).goalTrack;
+      persist(next, 'Trilha do time removida.');
+      panel().removeFile(team.goalTrack.id);
+    });
+  }
+
   function fillTeam() {
     const c = catalog();
     const team = entity('teams') || {};
@@ -485,6 +599,7 @@
       setTeamImportStatus();
       renderTeamImportPreview();
     }
+    renderTeamTrack(team);
     renderTeamRoster(team);
     renderChecks('#catalogTeamCoaches', c.coaches || [], team.coachIds || [], coach => countryName(coach.nationalityCountryId) || 'Nacionalidade não informada');
     const saveBtn = $('#catalogTeamSaveBtn') || $('[data-catalog-save="teams"]');
@@ -544,6 +659,7 @@
     if (tree) tree.render();
     fillCompetition();
     fillTeam();
+    renderTracks();
     fillPeople();
     kept.forEach(([name, snapshot]) => restoreForm(name, snapshot));
   }
@@ -633,10 +749,12 @@
     if (!confirm(`Excluir “${optionLabel(entity('teams'))}” do banco esportivo?${detail}`)) return;
     const next = clone(catalog());
     links.unlinkTeam(next, id);
+    const track = (entity('teams') || {}).goalTrack;
     next.teams = next.teams.filter(value => value.id !== id);
     selected.teams = '';
     editing.team = false;
     persist(next, 'Time excluído. Jogos já carregados mantêm sua cópia.');
+    if (track) window.PlacarTrackPanel.removeFile(track.id);
   }
 
   // Cadastro já existente: pelo ID do SofaScore em qualquer lugar; pelo nome, só no mesmo país (o Liverpool do
@@ -689,7 +807,8 @@
       sourceUrl: previous.sourceUrl || $('#catalogTeamImportUrl')?.value || '',
       externalId: previous.externalId || '',
       importedAt: previous.importedAt || 0,
-      externalIds: mergedExternalIds
+      externalIds: mergedExternalIds,
+      ...(previous.goalTrack ? { goalTrack: previous.goalTrack } : {})
     };
     const links = window.PlacarCatalogApply;
     const previousPlayerIds = links.rosterForTeam(next, previous.id ? previous : null).map(player => player.id);
@@ -917,6 +1036,7 @@
     bindImage('#catalogTeamCrest', '#catalogTeamCrestPreview', 'teamCrest', '#catalogTeamCrestClear');
     bindImage('#catalogPlayerPhoto', '#catalogPlayerPhotoPreview', 'playerPhoto', '#catalogPlayerPhotoClear');
     bindImage('#catalogCoachPhoto', '#catalogCoachPhotoPreview', 'coachPhoto', '#catalogCoachPhotoClear');
+    bindTracks();
     $('#catalogTeamImportPull').addEventListener('click', pullTeamImport);
     $('#catalogTeamImportUrl').addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;

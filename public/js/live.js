@@ -1060,6 +1060,54 @@
     renderSceneOptions();
     renderOtherGames();
     renderEvents();
+    playTrackEvents();
+    renderTrackControls();
+  }
+
+  // Trilhas de gol: o painel toca como o overlay, só nos acontecimentos novos do jogo em edição (gol e ▶ tocam a trilha
+  // do lado; gol anulado e ■ param). Ao abrir o painel ou trocar de jogo, só marca a referência: nada antigo toca.
+  const trackSeen = new Map();
+  let trackSeq = null;
+  function playTrackEvents() {
+    const panel = window.PlacarTrackPanel;
+    if (!panel) return;
+    const events = state().events || {};
+    const seq = Number(events.seq) || 0;
+    if (trackSeq !== null && seq < trackSeq) trackSeen.clear();
+    trackSeq = seq;
+    const current = game();
+    const mine = (Array.isArray(events.items) ? events.items : []).filter(event => event.gameId === current.id);
+    const last = trackSeen.get(current.id) || 0;
+    const fresh = trackSeen.has(current.id) ? mine.filter(event => Number(event.id) > last) : [];
+    trackSeen.set(current.id, mine.reduce((max, event) => Math.max(max, Number(event.id) || 0), last));
+    fresh.forEach(event => {
+      const data = event.data || {};
+      if (event.type === 'goalCancel' || (event.type === 'track' && data.action === 'stop')) panel.stop();
+      else if (event.type === 'goal' || (event.type === 'track' && data.action === 'play')) {
+        const track = window.Placar.resolveGoalTrack(current, data.side === 'away' ? 'away' : 'home', state().catalog);
+        if (track) panel.play(track.url);
+      }
+    });
+  }
+
+  function renderTrackControls() {
+    const panel = window.PlacarTrackPanel;
+    if (!panel) return;
+    const volume = $('#trackVolumePanel');
+    if (document.activeElement !== volume) volume.value = panel.getVolume();
+    const mute = $('#trackMute');
+    mute.setAttribute('aria-pressed', String(panel.isMuted()));
+    mute.classList.toggle('is-current', panel.isMuted());
+  }
+
+  function bindTracks() {
+    const panel = window.PlacarTrackPanel;
+    const request = (action, side) => control.queuePatch({ visual: { trackShow: { id: Date.now(), action, side } } });
+    $('#trackPlayHome').addEventListener('click', () => request('play', 'home'));
+    $('#trackPlayAway').addEventListener('click', () => request('play', 'away'));
+    $('#trackStop').addEventListener('click', () => request('stop', 'home'));
+    $('#trackVolumePanel').addEventListener('input', event => panel.setVolume(event.target.value));
+    $('#trackMute').addEventListener('click', () => { panel.setMuted(!panel.isMuted()); renderTrackControls(); });
   }
 
   // Acontecimentos (central do servidor): os últimos 50 do jogo em edição, do mais novo para o mais antigo; os
@@ -1133,6 +1181,7 @@
 
   function bind() {
     bindStats();
+    bindTracks();
     $$('[data-event-filter]').forEach(button => button.addEventListener('click', () => {
       eventFilters = { ...eventFilters, [button.dataset.eventFilter]: eventFilters[button.dataset.eventFilter] === false };
       try { localStorage.setItem(EVENT_FILTERS_KEY, JSON.stringify(eventFilters)); } catch {}

@@ -670,6 +670,45 @@
     }
   }
 
+  // Trilha de gol por lado: do time, uma geral, de outro time ou nenhuma. O que faltar cai na trilha padrão do Banco.
+  const TRACK_MODES = ['team', 'general', 'other', 'none'];
+  function fillSelect(select, options, value) {
+    const token = JSON.stringify(options);
+    if (select.dataset.token !== token) {
+      select.textContent = '';
+      options.forEach(([optionValue, label]) => select.appendChild(new Option(label, optionValue)));
+      select.dataset.token = token;
+    }
+    if (document.activeElement !== select) select.value = value;
+  }
+
+  function renderTrackChoice(side) {
+    const name = capital(side);
+    const current = game();
+    const bank = catalog();
+    const choice = current.teams[side].trackChoice || {};
+    const mode = TRACK_MODES.includes(choice.mode) ? choice.mode : 'team';
+    if (document.activeElement !== $(`#trackMode${name}`)) $(`#trackMode${name}`).value = mode;
+    $(`#trackGeneralField${name}`).hidden = mode !== 'general';
+    $(`#trackOtherField${name}`).hidden = mode !== 'other';
+    fillSelect($(`#trackGeneral${name}`), [['', 'Escolha uma trilha…'], ...(bank.tracks || []).map(track => [track.id, track.name])], choice.trackId || '');
+    fillSelect($(`#trackOther${name}`), [['', 'Escolha um time…'], ...(bank.teams || []).filter(team => team.goalTrack).map(team => [team.id, team.name])], choice.teamId || '');
+    const found = window.Placar.resolveGoalTrack(current, side, bank);
+    $(`#trackHint${name}`).textContent = mode === 'none' ? 'Neste lado o gol não toca trilha.' : found ? `Vai tocar: ${found.name || 'trilha padrão'}` : 'Sem trilha para este lado: não toca nada.';
+  }
+
+  function bindTrackChoice(side) {
+    const name = capital(side);
+    const save = choice => queuePatch({ teams: { [side]: { trackChoice: { mode: 'team', trackId: '', teamId: '', ...choice } } } });
+    $(`#trackMode${name}`).addEventListener('change', event => {
+      const previous = game().teams[side].trackChoice || {};
+      const mode = TRACK_MODES.includes(event.target.value) ? event.target.value : 'team';
+      save({ mode, trackId: mode === 'general' ? previous.trackId || '' : '', teamId: mode === 'other' ? previous.teamId || '' : '' });
+    });
+    $(`#trackGeneral${name}`).addEventListener('change', event => save({ mode: 'general', trackId: event.target.value }));
+    $(`#trackOther${name}`).addEventListener('change', event => save({ mode: 'other', teamId: event.target.value }));
+  }
+
   function stepDone(step) {
     const current = game();
     if (step === 'game') return Boolean(String(current.name || '').trim());
@@ -702,6 +741,7 @@
       control.displayImage($(`#prepare${capital(side)}Crest`), current.teams[side].crest);
       $(`#prepare${capital(side)}Title`).textContent = current.teams[side].name || (side === 'home' ? 'Casa' : 'Visitante');
       renderSuggestion(side);
+      renderTrackChoice(side);
       const saveBtn = $(`#saveTeamToCatalog${capital(side)}`);
       if (saveBtn) {
         const match = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
@@ -765,6 +805,7 @@
         const button = event.target.closest('[data-source]');
         if (button) setTeamSource(side, button.dataset.source);
       });
+      bindTrackChoice(side);
       $(`#teamSearch${capital(side)}`).addEventListener('input', () => renderTeamResults(side));
       $(`#teamResults${capital(side)}`).addEventListener('click', event => {
         const button = event.target.closest('.source-result');

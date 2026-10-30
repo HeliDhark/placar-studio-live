@@ -5,6 +5,7 @@
   const { api, visualItems, resolveGame, nameRevealStep, model3Snapshot, scorerPhoto, model3StatSnapshot } = window.Placar;
   const $ = selector => document.querySelector(selector);
   const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
+  const isPreviewFrame = new URLSearchParams(location.search).get('preview') === '1';
   let state;
   let lastRevision = -1;
   let polling = false;
@@ -277,7 +278,8 @@
     lastEventByGame.set(gameKey, maxGameEventId);
     const firstRender = isNewGameForOverlay;
     // Trilhas de gol: só nas cenas com a chave; gol toca a do lado, gol anulado e ■ param, ▶ toca a do lado.
-    if (window.PlacarTracks) {
+    // A prévia do painel (preview=1) não toca: quem toca no computador é o próprio painel.
+    if (window.PlacarTracks && !isPreviewFrame) {
       window.PlacarTracks.setVolume((Number(visual.trackVolume) || 0) / 100);
       if (selectedVisual.playTracks === true) {
         fresh.forEach(event => {

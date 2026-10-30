@@ -43,3 +43,7 @@ nav.prepare-steps{display:flex;flex-direction:row;gap:6px;flex-wrap:wrap;padding
 }
 
 .strip-pick{display:flex;align-items:center;gap:6px}.strip-pick input[type=color]{width:40px}.strip-pick input[type=checkbox]{width:18px;height:18px}.strip-pick input:disabled{opacity:.35}
+
+/* Trilha de gol por lado (Times). */
+.track-choice{display:grid;gap:8px;margin-top:12px}
+.track-choice[hidden],.track-choice label[hidden]{display:none}

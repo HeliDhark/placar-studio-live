@@ -115,6 +115,13 @@
                 <button id="nameRevealShow" class="chip" data-name-reveal="both">Mostrar nomes</button>
                 <button id="nameRevealLock" class="chip" aria-pressed="false">Travar nome</button>
               </div>
+              <div id="trackRow" class="added-row track-row">
+                <b>Trilha de gol</b>
+                <button id="trackPlayHome" class="chip" type="button">▶ Casa</button><button id="trackPlayAway" class="chip" type="button">▶ Visitante</button><button id="trackStop" class="chip" type="button">■ Parar trilha</button>
+                <label class="track-volume">Volume no OBS<input id="trackVolumeObs" data-bind="visual.trackVolume" type="range" min="0" max="100" step="1"></label>
+                <label class="track-volume">Volume no painel<input id="trackVolumePanel" type="range" min="0" max="100" step="1"></label>
+                <button id="trackMute" class="chip" type="button" aria-pressed="false">Mudo no painel</button>
+              </div>
             </article>
           </div>
         </div>
@@ -330,6 +337,12 @@
               <div id="teamSuggestHome" class="source-suggest" hidden><span></span><button class="button small" data-suggest-apply="home">Usar escudo, cores e elenco do Banco</button></div>
               <div class="identity-row"><img id="prepareHomeCrest" class="identity-image" alt=""><label class="identity-name">Nome<input data-bind="teams.home.name" data-manual-group="homeTeam" maxlength="100"></label></div>
               <div class="button-row image-actions"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.home.crest" data-manual-group="homeTeam"></label><button class="button ghost" data-clear-path="teams.home.crest" data-manual-group="homeTeam">Remover escudo</button><button type="button" class="button small save-catalog-btn" id="saveTeamToCatalogHome" data-save-team-side="home">Salvar no Banco</button></div>
+              <div class="track-choice" data-track-choice="home">
+                <label>Trilha de gol<select id="trackModeHome"><option value="team">Do time</option><option value="general">Uma geral</option><option value="other">De outro time</option><option value="none">Nenhuma</option></select></label>
+                <label id="trackGeneralFieldHome" hidden>Trilha geral<select id="trackGeneralHome"></select></label>
+                <label id="trackOtherFieldHome" hidden>Time da trilha<select id="trackOtherHome"></select></label>
+                <span id="trackHintHome" class="hint"></span>
+              </div>
               <label class="team-city">Cidade (apresentação)<input data-bind="teams.home.city" maxlength="60" placeholder="Ex.: Rio de Janeiro - RJ"></label>
               <div class="form-grid four"><label>Sigla<input data-bind="teams.home.abbr" data-manual-group="homeTeam" maxlength="5"></label><label>Cor principal<input data-bind="teams.home.primary" type="color"></label><label>Secundária<input data-bind="teams.home.secondary" type="color"></label><label>Texto<input data-bind="teams.home.textColor" type="color"></label><label class="strip-field">Faixinha (uniforme)<span class="strip-pick"><input type="color" data-strip-color="home" data-strip-index="0" aria-label="Cor de fora"><input type="color" data-strip-color="home" data-strip-index="1" aria-label="Cor de dentro"><input type="checkbox" data-strip-third="home" aria-label="Usar terceira cor"><input type="color" data-strip-color="home" data-strip-index="2" value="#ffffff" aria-label="Terceira cor"></span></label></div>
               <p class="hint">Sigla e cores valem só para este jogo e não alteram o Banco.</p>
@@ -342,6 +355,12 @@
               <div id="teamSuggestAway" class="source-suggest" hidden><span></span><button class="button small" data-suggest-apply="away">Usar escudo, cores e elenco do Banco</button></div>
               <div class="identity-row"><img id="prepareAwayCrest" class="identity-image" alt=""><label class="identity-name">Nome<input data-bind="teams.away.name" data-manual-group="awayTeam" maxlength="100"></label></div>
               <div class="button-row image-actions"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.away.crest" data-manual-group="awayTeam"></label><button class="button ghost" data-clear-path="teams.away.crest" data-manual-group="awayTeam">Remover escudo</button><button type="button" class="button small save-catalog-btn" id="saveTeamToCatalogAway" data-save-team-side="away">Salvar no Banco</button></div>
+              <div class="track-choice" data-track-choice="away">
+                <label>Trilha de gol<select id="trackModeAway"><option value="team">Do time</option><option value="general">Uma geral</option><option value="other">De outro time</option><option value="none">Nenhuma</option></select></label>
+                <label id="trackGeneralFieldAway" hidden>Trilha geral<select id="trackGeneralAway"></select></label>
+                <label id="trackOtherFieldAway" hidden>Time da trilha<select id="trackOtherAway"></select></label>
+                <span id="trackHintAway" class="hint"></span>
+              </div>
               <label class="team-city">Cidade (apresentação)<input data-bind="teams.away.city" maxlength="60" placeholder="Ex.: São Paulo - SP"></label>
               <div class="form-grid four"><label>Sigla<input data-bind="teams.away.abbr" data-manual-group="awayTeam" maxlength="5"></label><label>Cor principal<input data-bind="teams.away.primary" type="color"></label><label>Secundária<input data-bind="teams.away.secondary" type="color"></label><label>Texto<input data-bind="teams.away.textColor" type="color"></label><label class="strip-field">Faixinha (uniforme)<span class="strip-pick"><input type="color" data-strip-color="away" data-strip-index="0" aria-label="Cor de fora"><input type="color" data-strip-color="away" data-strip-index="1" aria-label="Cor de dentro"><input type="checkbox" data-strip-third="away" aria-label="Usar terceira cor"><input type="color" data-strip-color="away" data-strip-index="2" value="#ffffff" aria-label="Terceira cor"></span></label></div>
               <p class="hint">Sigla e cores valem só para este jogo e não alteram o Banco.</p>
@@ -461,6 +480,11 @@
             <div class="form-grid three"><label>Nome<input id="catalogTeamName" maxlength="120"></label><label>Sigla<input id="catalogTeamAbbr" maxlength="8"></label><label>Cidade<input id="catalogTeamCity" maxlength="60" placeholder="Ex.: Rio de Janeiro - RJ"></label><label>Tipo<select id="catalogTeamType"><option value="club">Clube</option><option value="national">Seleção</option></select></label><label>Categoria<select id="catalogTeamCategory"><option value="principal">Principal</option><option value="feminino">Feminino</option><option value="sub-23">Sub-23</option><option value="sub-20">Sub-20</option><option value="sub-17">Sub-17</option><option value="sub-15">Sub-15</option></select></label><label>Formação padrão<input id="catalogTeamFormation" maxlength="20" placeholder="4-3-3"></label><label>Cor principal<input id="catalogTeamPrimary" type="color"></label><label>Cor secundária<input id="catalogTeamSecondary" type="color"></label><label>Cor do texto<input id="catalogTeamTextColor" type="color"></label></div>
             <div class="form-grid three platform-ids"><label>ID no SofaScore<input id="catalogTeamIdSofascore" maxlength="100" placeholder="Ex.: 5981"></label></div>
             <div class="catalog-image-field"><img id="catalogTeamCrestPreview" alt=""><label class="button file-button">Escudo<input id="catalogTeamCrest" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogTeamCrestClear" class="button ghost">Remover</button></div>
+            <div class="catalog-image-field catalog-track-field" id="catalogTeamTrackField">
+              <div class="catalog-track-info"><b>Trilha de gol do time</b><span id="catalogTeamTrackName" class="hint">Sem trilha. Salve o time para enviar uma.</span></div>
+              <label class="button file-button">Enviar trilha<input id="catalogTeamTrackFile" type="file" accept=".mp3,.m4a,.ogg,.wav,audio/*"></label>
+              <button type="button" id="catalogTeamTrackPlay" class="button">▶ Ouvir</button><button type="button" id="catalogTeamTrackClear" class="button ghost">Remover</button>
+            </div>
             <div class="catalog-participants">
               <fieldset>
                 <legend>Elenco e titulares padrão</legend>
@@ -479,6 +503,11 @@
               </fieldset>
             </div>
             <div class="button-row"><button class="button primary" id="catalogTeamSaveBtn" data-catalog-save="teams">Salvar time</button><button class="button danger ghost" data-catalog-delete="teams">Excluir</button></div>
+          </article>
+          <article class="card catalog-tracks" id="catalogTracksCard">
+            <div class="card-head"><div><span class="eyebrow">TRILHAS DE GOL</span><h2>Trilhas gerais</h2></div><label class="button file-button">Enviar trilha<input id="catalogTrackFile" type="file" accept=".mp3,.m4a,.ogg,.wav,audio/*"></label></div>
+            <p class="hint">MP3, M4A, OGG ou WAV, até 30 MB. A trilha marcada como padrão toca quando o time não tem a sua. Cada time pode ter a própria trilha no cadastro dele.</p>
+            <div id="catalogTrackList" class="catalog-track-list"></div>
           </article>
             </div>
           </div>
@@ -516,6 +545,7 @@
           <label>Nome da cena em edição<input id="visualName" maxlength="60"></label>
           <div class="visual-url-box"><span>Link do OBS</span><code id="visualUrl"></code><button id="copyVisualUrl" class="button">Copiar link</button></div>
           <button id="makeMainScene" class="button">Tornar principal</button>
+          <label class="switch scene-track-switch"><input id="visualPlayTracks" type="checkbox"><span></span>Tocar trilhas nesta cena</label>
         </article>
 
         <div class="scene-workspace">
@@ -632,6 +662,7 @@
     </main>
   </div>
   <div id="toast" class="toast"></div>
+  <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
   <script src="js/common.js?v=1.0.70"></script>
   <script src="js/standings.js?v=1.0.70"></script>
   <script src="js/round-feed.js?v=1.0.70"></script>
@@ -643,6 +674,8 @@
   <script src="js/catalog-knockout.js?v=1.0.70"></script>
   <script src="js/sofascore-import.js?v=1.0.70"></script>
   <script src="js/catalog-tree.js?v=1.0.70"></script>
+  <script src="js/tracks-player.js?v=1.0.70"></script>
+  <script src="js/tracks-panel.js?v=1.0.70"></script>
   <script src="js/catalog.js?v=1.0.70"></script>
   <script src="js/control-core.js?v=1.0.70"></script>
   <script src="js/live.js?v=1.0.70"></script>

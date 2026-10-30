@@ -85,6 +85,7 @@
     select.value = visual.id;
     if (document.activeElement !== $('#visualName')) $('#visualName').value = visual.name || '';
     $('#visualScoreboardEnabled').checked = module.enabled !== false;
+    $('#visualPlayTracks').checked = visual.playTracks === true;
     $('#visualLineupEnabled').checked = lineup.enabled === true;
     $('#visualBackgroundEnabled').checked = background.enabled === true;
     const enabledByPanel = { scoreboard: module.enabled !== false, background: background.enabled === true, lineup: lineup.enabled === true };
@@ -199,6 +200,8 @@
       visual.modules.scoreboard.enabled = event.target.checked;
     }));
     $('#visualScoreboardEnabled').addEventListener('focus', () => setScenePanel('scoreboard'));
+    // Trilhas de gol: só as cenas com a chave ligada tocam no OBS (duas cenas abertas não tocam em dobro).
+    $('#visualPlayTracks').addEventListener('change', event => patchActiveVisual(visual => { visual.playTracks = event.target.checked; }));
     $('#visualLineupEnabled').addEventListener('change', event => patchActiveVisual(visual => {
       if (!visual.modules) visual.modules = {};
       if (!visual.modules.lineup) visual.modules.lineup = {};
@@ -358,6 +361,8 @@
       const duplicate = JSON.parse(JSON.stringify(source));
       duplicate.id = `visual_${Date.now().toString(36)}`;
       duplicate.name = `${String(source.name || 'Cena').slice(0, 52)} — cópia`;
+      // A cópia nasce com as trilhas desligadas; senão as duas cenas tocariam juntas.
+      duplicate.playTracks = false;
       items.push(duplicate);
       queuePatch({ visuals: { activeId: duplicate.id, items } });
     });

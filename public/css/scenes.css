@@ -15,3 +15,5 @@
 @media (max-width: 900px){
   .scene-editor-head{grid-template-columns:1fr}
 }
+
+.scene-editor-head .scene-track-switch{grid-column:1/-1}
