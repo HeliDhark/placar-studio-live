@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.66
+PLACAR STUDIO LIVE 1.0.67
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Painel com visual novo (1.0.67): tema escuro mais limpo, com destaque azul no
+lugar do vermelho, fonte Segoe UI (mais nítida no Windows) no lugar da Anton,
+cartões e botões mais baixos e sem degradês. O vermelho ficou só para Retirar e
+Excluir. Os placares do OBS não mudaram.
 
 Faixas coladas no placar no Modelo Geométrico (1.0.66): as faixas de informações
 (autor do gol, cartão amarelo, cartão vermelho, segundo amarelo, substituição e
