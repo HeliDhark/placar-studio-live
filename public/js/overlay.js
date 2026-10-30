@@ -276,6 +276,21 @@
     const maxGameEventId = list.filter(e => e.gameId === game.id || (e.type === 'goalTest' && (e.data || {}).visualId === selectedVisual.id)).reduce((max, e) => Math.max(max, Number(e.id) || 0), lastGameEventId);
     lastEventByGame.set(gameKey, maxGameEventId);
     const firstRender = isNewGameForOverlay;
+    // Trilhas de gol: só nas cenas com a chave; gol toca a do lado, gol anulado e ■ param, ▶ toca a do lado.
+    if (window.PlacarTracks) {
+      window.PlacarTracks.setVolume((Number(visual.trackVolume) || 0) / 100);
+      if (selectedVisual.playTracks === true) {
+        fresh.forEach(event => {
+          const data = event.data || {};
+          const side = data.side === 'away' ? 'away' : 'home';
+          if (event.type === 'goalCancel' || (event.type === 'track' && data.action === 'stop')) window.PlacarTracks.stop();
+          else if (event.type === 'goal' || (event.type === 'track' && data.action === 'play')) {
+            const track = window.Placar.resolveGoalTrack(game, side, state.catalog);
+            if (track) window.PlacarTracks.play(track.url, (Number(visual.trackVolume) || 0) / 100);
+          }
+        });
+      }
+    }
     const photo = (side, player) => scorerPhoto(game, state.catalog, side, player || {});
     // Modelo Linha: o Modelo 3 sai de cena; gol (só com o placar exibido), correção e teste de gol vão para a barra.
     const linha = window.PlacarLinha;
