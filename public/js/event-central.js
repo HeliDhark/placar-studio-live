@@ -5,7 +5,7 @@
   // com o jogo, a origem (painel, sofascore, sistema) e o minuto. O servidor numera e guarda; os placares só leem.
   // Gol pelo número do placar (3→5 são dois gols), nunca por tempo. Ordem: VAR, cartão, substituição, gols,
   // autor sem gol, período, pênaltis, telas e teste de gol.
-  const REQUESTS = ['var', 'card', 'sub', 'scorer', 'stat', 'intro', 'table', 'cup'];
+  const REQUESTS = ['var', 'card', 'sub', 'scorer', 'stat', 'intro', 'table', 'cup', 'track'];
   const SCREENS = ['stat', 'intro', 'table', 'cup'];
   const number = value => Math.max(0, Math.floor(Number(value) || 0));
   const games = state => (state && state.games && Array.isArray(state.games.items) ? state.games.items : []);
@@ -111,6 +111,11 @@
       })));
     });
 
+    // Trilha de gol tocada ou parada à mão pelo painel.
+    if (isNew('track')) {
+      const value = request(state, 'track');
+      add('track', contextGame, { action: value.action === 'play' ? 'play' : 'stop', side: value.side === 'away' ? 'away' : 'home' });
+    }
     SCREENS.forEach(key => {
       if (!isNew(key)) return;
       const value = request(state, key);

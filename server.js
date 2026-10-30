@@ -19,6 +19,10 @@ const dataRoot = process.env.PLACAR_DATA_ROOT ? path.resolve(process.env.PLACAR_
 const statePath = path.join(dataRoot, 'state.json');
 const fontsRoot = path.join(dataRoot, 'fonts');
 const fontTypes = { '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2' };
+// Trilhas de gol: áudio enviado pelo painel (nome gerado trk_<hex>.<ext>), até 30 MB cada.
+const tracksRoot = path.join(dataRoot, 'trilhas');
+const trackTypes = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
+const TRACK_LIMIT = 30 * 1024 * 1024;
 const defaultStatePath = path.join(root, 'data', 'default-state.json');
 const pidPath = path.join(dataRoot, 'server.pid');
 const port = Math.max(1, Math.min(65535, Number(process.env.PORT) || 4567));
@@ -54,6 +58,7 @@ const isMain = require.main === module;
 if (isMain) {
   fs.mkdirSync(dataRoot, { recursive: true });
   fs.mkdirSync(fontsRoot, { recursive: true });
+  fs.mkdirSync(tracksRoot, { recursive: true });
   if (!fs.existsSync(statePath)) fs.copyFileSync(defaultStatePath, statePath);
 }
 
@@ -524,6 +529,15 @@ function cupTournamentForGame(game, target = state) {
   return live && live.cup && live.cup.enabled === true && /^\d+$/.test(tournamentId) ? tournamentId : '';
 }
 
+// Trilha de gol: id trk_<hex> e arquivo <id><extensão de áudio>; qualquer outra coisa vira nada.
+function normalizeTrackRef(id, file) {
+  const cleanTrackId = String(id || '');
+  const name = String(file || '');
+  const ext = path.extname(name).toLowerCase();
+  return /^trk_[0-9a-f]{1,32}$/.test(cleanTrackId) && trackTypes[ext] && name === cleanTrackId + ext
+    ? { id: cleanTrackId, file: name } : null;
+}
+
 function normalizeCatalog(source) {
   const value = safeObject(source) ? source : {};
   const normalizeList = (name, maximum, mapper) => {
@@ -535,7 +549,7 @@ function normalizeCatalog(source) {
       return mapper(item, id);
     });
   };
-  const catalog = { version: 2, places: [], competitions: [], teams: [], players: [], coaches: [] };
+  const catalog = { version: 2, places: [], competitions: [], teams: [], players: [], coaches: [], tracks: [], defaultTrackId: '' };
   catalog.places = normalizeList('places', 500, (item, id) => ({
     id, kind: item.kind === 'country' ? 'country' : 'continent', name: cleanText(item.name, 100),
     flag: cleanImage(item.flag), parentId: cleanId(item.parentId), code: cleanText(item.code, 2).toUpperCase()
@@ -570,8 +584,16 @@ function normalizeCatalog(source) {
     secondary: /^#[0-9a-f]{6}$/i.test(item.secondary) ? item.secondary : '#111111',
     textColor: /^#[0-9a-f]{6}$/i.test(item.textColor) ? item.textColor : '#ffffff',
     formation: cleanText(item.formation, 20) || '4-3-3', playerIds: uniqueIds(item.playerIds, 120),
-    defaultStarterIds: uniqueIds(item.defaultStarterIds, 11), coachIds: uniqueIds(item.coachIds, 12)
+    defaultStarterIds: uniqueIds(item.defaultStarterIds, 11), coachIds: uniqueIds(item.coachIds, 12),
+    ...(() => { const ref = safeObject(item.goalTrack) && normalizeTrackRef(item.goalTrack.id, item.goalTrack.file); return ref ? { goalTrack: ref } : {}; })()
   }));
+  // Trilhas gerais (sem repetir id) e a padrão, que precisa ser uma delas.
+  const usedTrackIds = new Set();
+  catalog.tracks = (Array.isArray(value.tracks) ? value.tracks : []).slice(0, 200).filter(safeObject).map(item => {
+    const ref = normalizeTrackRef(item.id, item.file);
+    return ref && !usedTrackIds.has(ref.id) && usedTrackIds.add(ref.id) ? { id: ref.id, name: cleanText(item.name, 60) || 'Trilha', file: ref.file } : null;
+  }).filter(Boolean);
+  catalog.defaultTrackId = usedTrackIds.has(String(value.defaultTrackId || '')) ? String(value.defaultTrackId) : '';
   catalog.players = normalizeList('players', 12000, (item, id) => ({
     id, name: cleanText(item.name, 100), nationalityCountryId: cleanId(item.nationalityCountryId),
     sourceProvider: item.sourceProvider === 'sofascore' ? 'sofascore' : '', sourceUrl: cleanText(item.sourceUrl, 2000),
@@ -746,7 +768,13 @@ function normalizeStats(source) {
 
 // Cidade de cada time (apresentação do Modelo Linha), opcional.
 function normalizeTeamCities(teams) {
-  ['home', 'away'].forEach(side => { teams[side].city = cleanText(teams[side].city, 60); });
+  ['home', 'away'].forEach(side => {
+    teams[side].city = cleanText(teams[side].city, 60);
+    // Trilha do gol deste lado: do time (padrão), uma geral, a de outro time ou nenhuma.
+    const choice = safeObject(teams[side].trackChoice) ? teams[side].trackChoice : {};
+    const mode = ['team', 'general', 'other', 'none'].includes(choice.mode) ? choice.mode : 'team';
+    teams[side].trackChoice = { mode, trackId: mode === 'general' ? cleanId(choice.trackId) : '', teamId: mode === 'other' ? cleanId(choice.teamId) : '' };
+  });
   return teams;
 }
 
@@ -1070,7 +1098,9 @@ function migrateState(value) {
     if (!normalizedGames.some(game => game.id === normalizedLineup.gameId)) normalizedLineup.gameId = normalizedGames[0].id;
     const normalizedBackground = defaultBackgroundModule(safeObject(modules.background) ? modules.background : {});
     if (!normalizedGames.some(game => game.id === normalizedBackground.gameId)) normalizedBackground.gameId = normalizedGames[0].id;
-    return { ...visual, id, name, modules: { ...modules, scoreboard: normalizedScoreboard, lineup: normalizedLineup, background: normalizedBackground } };
+    // Trilhas de gol: ausente → só a primeira cena toca (a cena duplicada pelo painel nasce desligada).
+    const playTracks = typeof visual.playTracks === 'boolean' ? visual.playTracks : index === 0;
+    return { ...visual, id, name, playTracks, modules: { ...modules, scoreboard: normalizedScoreboard, lineup: normalizedLineup, background: normalizedBackground } };
   });
   if (!value.visuals.items.some(visual => visual.id === value.visuals.activeId)) {
     value.visuals.activeId = value.visuals.items[0].id;
@@ -1205,6 +1235,15 @@ function migrateState(value) {
     // Gol com autor: o mesmo pedido soma o gol e toca o gol já com o jogador.
     withGoal: Boolean(scorer.withGoal)
   };
+  // Trilhas de gol: volume do overlay (0–100) e pedido de tocar ou parar do painel.
+  const trackVolume = value.visual.trackVolume === '' || value.visual.trackVolume === null ? NaN : Number(value.visual.trackVolume);
+  value.visual.trackVolume = Number.isFinite(trackVolume) ? Math.min(100, Math.max(0, Math.round(trackVolume))) : 80;
+  const trackRequest = safeObject(value.visual.trackShow) ? value.visual.trackShow : {};
+  value.visual.trackShow = {
+    id: Math.max(0, Math.floor(Number(trackRequest.id) || 0)),
+    action: trackRequest.action === 'play' ? 'play' : 'stop',
+    side: trackRequest.side === 'away' ? 'away' : 'home'
+  };
   const revealSeconds = Number(value.visual.nameRevealSeconds);
   value.visual.nameRevealSeconds = Number.isFinite(revealSeconds) ? Math.min(30, Math.max(2, Math.round(revealSeconds))) : 6;
   if (!safeObject(value.remote)) {
@@ -1271,7 +1310,7 @@ const localOrigins = new Set([...localHosts].map(host => `http://${host}`));
 
 function allowCors(res, origin) {
   res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
   if (origin !== '*') res.setHeader('Vary', 'Origin');
@@ -1308,6 +1347,20 @@ function readBody(req, limit = 20 * 1024 * 1024) {
       chunks.push(chunk);
     });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+// Corpo binário com limite: passando dele, o resto é descartado (sem derrubar a conexão) e o resultado avisa.
+function readBodyBuffer(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size <= limit) chunks.push(chunk);
+    });
+    req.on('end', () => resolve({ tooLarge: size > limit, body: size > limit ? Buffer.alloc(0) : Buffer.concat(chunks) }));
     req.on('error', reject);
   });
 }
@@ -3355,6 +3408,50 @@ const server = http.createServer(async (req, res) => {
       const file = safeFontName(name) ? path.join(fontsRoot, name) : '';
       if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, 'Fonte não encontrada.');
       res.writeHead(200, { 'Content-Type': fontTypes[path.extname(name).toLowerCase()], 'Cache-Control': 'no-store, max-age=0' });
+      return res.end(fs.readFileSync(file));
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tracks') {
+      const ext = '.' + String(req.headers['x-track-ext'] || '').replace(/^\./, '').toLowerCase();
+      if (!trackTypes[ext]) {
+        req.resume();
+        return sendJson(res, 400, { ok: false, message: 'Formato não aceito. Use MP3, M4A, OGG ou WAV.' });
+      }
+      const { tooLarge, body } = await readBodyBuffer(req, TRACK_LIMIT);
+      if (tooLarge) return sendJson(res, 413, { ok: false, message: 'Arquivo grande demais (máximo de 30 MB).' });
+      if (!body.length) return sendJson(res, 400, { ok: false, message: 'O arquivo veio vazio.' });
+      let name = '';
+      try { name = decodeURIComponent(String(req.headers['x-track-name'] || '')); } catch { name = ''; }
+      name = cleanText(name.replace(/\.(mp3|m4a|ogg|wav)$/i, ''), 60) || 'Trilha';
+      const id = 'trk_' + crypto.randomBytes(6).toString('hex');
+      fs.mkdirSync(tracksRoot, { recursive: true });
+      fs.writeFileSync(path.join(tracksRoot, id + ext), body);
+      return sendJson(res, 200, { ok: true, id, file: id + ext, name });
+    }
+    if (req.method === 'DELETE' && url.pathname.startsWith('/api/tracks/')) {
+      let id = '';
+      try { id = decodeURIComponent(url.pathname.slice('/api/tracks/'.length)); } catch { id = ''; }
+      if (!/^trk_[0-9a-f]{1,32}$/.test(id)) return sendJson(res, 400, { ok: false, message: 'Trilha inválida.' });
+      // Arquivo (qualquer extensão aceita) e todas as referências: Banco, time, padrão e escolha dos jogos.
+      Object.keys(trackTypes).forEach(ext => { try { fs.unlinkSync(path.join(tracksRoot, id + ext)); } catch {} });
+      const catalog = state.catalog || {};
+      if (Array.isArray(catalog.tracks)) catalog.tracks = catalog.tracks.filter(item => item.id !== id);
+      if (catalog.defaultTrackId === id) catalog.defaultTrackId = '';
+      (catalog.teams || []).forEach(team => { if (team.goalTrack && team.goalTrack.id === id) delete team.goalTrack; });
+      gameItems().forEach(game => ['home', 'away'].forEach(side => {
+        const choice = game.teams[side].trackChoice;
+        if (choice && choice.trackId === id) game.teams[side].trackChoice = { mode: 'team', trackId: '', teamId: '' };
+      }));
+      commit('painel');
+      return sendJson(res, 200, { ok: true });
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/trilhas/')) {
+      let name = '';
+      try { name = decodeURIComponent(url.pathname.slice('/trilhas/'.length)); } catch { name = ''; }
+      const type = trackTypes[path.extname(name).toLowerCase()];
+      const file = /^trk_[0-9a-f]{1,32}\.[a-z0-9]{3,4}$/.test(name) && type ? path.join(tracksRoot, name) : '';
+      if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, 'Trilha não encontrada.');
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store, max-age=0' });
       return res.end(fs.readFileSync(file));
     }
 

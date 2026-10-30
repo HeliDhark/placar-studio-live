@@ -596,7 +596,31 @@
     return true;
   }
 
+  // Trilha de gol do lado: nenhuma / geral / de outro time / do próprio time; o que faltar cai na trilha padrão do Banco.
+  function resolveGoalTrack(game, side, catalog) {
+    const teams = game && game.teams && game.teams[side];
+    if (!teams) return null;
+    const bank = catalog || {};
+    const choice = teams.trackChoice || {};
+    const file = (name, track) => (track && track.file ? { url: `/trilhas/${track.file}`, name } : null);
+    const teamTrack = id => {
+      const team = (bank.teams || []).find(item => item.id === id);
+      return team && team.goalTrack ? file(team.name || '', team.goalTrack) : null;
+    };
+    if (choice.mode === 'none') return null;
+    let found = null;
+    if (choice.mode === 'general') {
+      const general = (bank.tracks || []).find(item => item.id === choice.trackId);
+      found = general ? file(general.name, general) : null;
+    } else if (choice.mode === 'other') found = teamTrack(choice.teamId);
+    else found = teamTrack(teams.catalogTeamId);
+    if (found) return found;
+    const fallback = (bank.tracks || []).find(item => item.id === bank.defaultTrackId);
+    return fallback ? file(fallback.name, fallback) : null;
+  }
+
   window.Placar = {
+    resolveGoalTrack,
     CARD_LABELS, CARD_PROJECTS, VAR_KINDS, VAR_MOTIVES, VAR_DECISIONS,
     STAT_KEYS, STAT_LABELS, possessionPair, model3StatSnapshot,
     lineupLines, lineupPitch, benchLayout, model3LineupSnapshot, shortPlayerName,
