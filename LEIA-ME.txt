@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.72
+PLACAR STUDIO LIVE 1.0.73
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,9 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Pênaltis do Linha (1.0.73): as siglas ficam no meio da pílula do time e o pênalti
+perdido é só a bolinha vermelha, sem o X.
 
 Exportar pacote (1.0.72): em Ajustes > Compartilhar programa, o botão Exportar pacote
 baixa um .zip com o programa, o banco e as trilhas, sem os seus jogos, eventos e
