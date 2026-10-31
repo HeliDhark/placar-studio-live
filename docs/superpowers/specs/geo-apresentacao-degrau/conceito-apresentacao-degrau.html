@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url('../Placar-Studio-Live-1.0.27/public/fonts/anton-latin-400-normal.woff2')}
+@font-face{font-family:'League Spartan';font-weight:700;src:url('../Placar-Studio-Live-1.0.27/public/fonts/league-spartan-latin-700-normal.woff2')}
+html,body{margin:0;background:#2b2b2b}
+.stage{position:relative;width:1920px;height:1080px;background:#585858;overflow:hidden}
+.panel{position:absolute;width:486px;height:667px;background:#000;overflow:hidden}
+.panel img{position:absolute;left:50%;top:50%;width:420px;height:420px;object-fit:contain;transform:translate(-50%,-50%)}
+.L{left:471px;top:150px}.R{left:957px;top:288px}
+/* cortina da cor do time (animação) */
+.curtain{position:absolute;left:0;width:100%;height:100%}
+/* base do Geométrico: linha branca fina + faixa metade cor / metade preta */
+.base{position:absolute;width:486px;height:22px}
+.base i{position:absolute;left:0;right:0;height:4px;background:#fff}
+.base b{position:absolute;width:50%;height:18px}
+.name{position:absolute;width:486px;height:96px;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:400 64px/1 Anton,Impact,sans-serif;letter-spacing:1px}
+.city{position:absolute;height:40px;padding:0 18px;background:#fff;color:#111;display:flex;align-items:center;font:700 22px/1 'League Spartan',Arial,sans-serif;letter-spacing:.5px}
+.seam{position:absolute;left:955px;width:4px;background:#fff}
+.vs{position:absolute;left:907px;width:100px;height:100px;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:400 60px/1 Anton,Impact,sans-serif;box-shadow:0 0 0 4px #fff}
+.info{position:absolute;height:52px;padding:0 22px;background:#fff;color:#111;display:flex;align-items:center;gap:16px;font:700 26px/1 'League Spartan',Arial,sans-serif;white-space:nowrap}
+.info em{font-style:normal;color:#737373}
+.tag{position:absolute;left:24px;top:20px;color:#fff;font:700 28px 'League Spartan',Arial}
+</style></head><body>
+<div id="root"></div>
+<script>
+const P = new URLSearchParams(location.search);
+const frame = P.get('f') || 'final';
+const T = {
+  L: { name: 'CRUZEIRO', city: 'BELO HORIZONTE · MG', color: '#0033cc', crest: 'https://img.sofascore.com/api/v1/team/1954/image' },
+  R: { name: 'BOCA JUNIORS', city: 'BUENOS AIRES · ARG', color: '#0d47a1', crest: 'https://img.sofascore.com/api/v1/team/3202/image' }
+};
+T.R.color = '#f5c400';
+function el(cls, parent, style = {}, html = '') { const n = document.createElement('div'); n.className = cls; Object.assign(n.style, style); n.innerHTML = html; parent.appendChild(n); return n; }
+const stage = el('stage', document.getElementById('root'));
+// estados da animação: 1 painel E desce | 2 cortina cor E cobre | 3 cortina E volta e revela | 4 direito sobe/cortina | final
+const show = { L: true, R: true, Lcur: 0, Rcur: 0, extras: true, Lh: 1, Rh: 1 };
+if (frame === '1') Object.assign(show, { R: false, extras: false, Lh: .55 });
+if (frame === '2') Object.assign(show, { R: false, extras: false, Lcur: 1 });
+if (frame === '3') Object.assign(show, { R: false, extras: false, Lcur: .4 });
+if (frame === '4') Object.assign(show, { extras: false, Rcur: 1, Rh: 1 });
+if (frame === '5') Object.assign(show, { extras: 'half' });
+['L', 'R'].forEach(k => {
+  if (!show[k]) return;
+  const p = el(`panel ${k}`, stage);
+  const h = show[k + 'h'];
+  if (h < 1) { p.style.height = `${667 * h}px`; if (k === 'R') p.style.top = `${288 + 667 * (1 - h)}px`; }
+  const img = document.createElement('img'); img.src = T[k].crest; p.appendChild(img);
+  const cur = show[k + 'cur'];
+  if (cur) el('curtain', p, { background: T[k].color, height: `${cur * 100}%`, [k === 'L' ? 'top' : 'bottom']: 0 });
+});
+if (show.extras) {
+  // linha branca na emenda dos dois painéis + X (eco da linha central do placar)
+  el('seam', stage, { top: '288px', height: '529px' });
+  el('vs', stage, { top: '502px' }, 'X');
+  // esquerdo: base + nome embaixo; direito: base + nome em cima (diagonal espelhada)
+  const baseL = el('base', stage, { left: '471px', top: '817px' }); el('', baseL).outerHTML; baseL.innerHTML = `<i style="top:0"></i><b style="left:0;top:4px;background:${T.L.color}"></b><b style="right:0;top:4px;background:#000"></b>`;
+  el('name', stage, { left: '471px', top: '839px' }, T.L.name);
+  el('city', stage, { left: '471px', top: '935px' }, T.L.city);
+  const baseR = el('base', stage, { left: '957px', top: '266px' }); baseR.innerHTML = `<b style="left:0;top:0;background:#000"></b><b style="right:0;top:0;background:${T.R.color}"></b><i style="top:18px"></i>`;
+  el('name', stage, { left: '957px', top: '170px' }, T.R.name);
+  el('city', stage, { top: '130px', right: '477px' }, T.R.city);
+  if (show.extras !== 'half') {
+    el('info', stage, { left: '471px', top: '78px' }, 'COPA LIBERTADORES <em>·</em> OITAVAS DE FINAL');
+    el('info', stage, { top: '975px', right: '477px' }, 'QUA 30/10 <em>·</em> 21:30 <em>·</em> MINEIRÃO');
+  }
+}
+if (frame !== 'final') el('tag', stage, {}, `quadro ${frame}`);
+</script>
+</body></html>
