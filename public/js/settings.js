@@ -221,6 +221,14 @@
   }
 
   function bind() {
+    // O pacote leva o programa inteiro: só o PC do placar pode baixar.
+    if (!['127.0.0.1', 'localhost', '[::1]', '::1'].includes(location.hostname)) {
+      const exportLink = $('#exportPackage');
+      exportLink.removeAttribute('href');
+      exportLink.setAttribute('aria-disabled', 'true');
+      exportLink.classList.add('disabled');
+      $('#exportPackageRemote').hidden = false;
+    }
     $('[data-bind="remote.enabled"]').addEventListener('change', () => setTimeout(pollRemote, 180));
     $('[data-bind="windowsFeeder.enabled"]').addEventListener('change', () => setTimeout(pollWindowsFeeder, 500));
 
