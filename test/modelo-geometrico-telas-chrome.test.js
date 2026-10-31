@@ -139,7 +139,7 @@ test('Geométrico no Chrome: apresentação em degrau (posições, conteúdo, co
   assert.deepEqual(await rect('.geo-intro-panel.is-home'), { x: 471, y: 150, w: 486, h: 667, r: 957 });
   assert.deepEqual(await rect('.geo-intro-panel.is-away'), { x: 957, y: 288, w: 486, h: 667, r: 1443 });
   assert.deepEqual(await rect('.geo-intro-seam'), { x: 955, y: 288, w: 4, h: 529, r: 959 });
-  assert.deepEqual(await rect('.geo-intro-vs'), { x: 907, y: 502, w: 100, h: 100, r: 1007 });
+  assert.equal(await client.run("document.querySelectorAll('.geo-intro-vs').length"), 0, 'sem o X');
   assert.deepEqual(await rect('.geo-intro-base.is-home'), { x: 471, y: 817, w: 486, h: 22, r: 957 });
   assert.deepEqual(await rect('.geo-intro-name.is-home'), { x: 471, y: 839, w: 486, h: 96, r: 957 });
   assert.deepEqual(await rect('.geo-intro-base.is-away'), { x: 957, y: 266, w: 486, h: 22, r: 1443 });
@@ -155,39 +155,45 @@ test('Geométrico no Chrome: apresentação em degrau (posições, conteúdo, co
   // Conteúdo.
   assert.equal(await textOf('.geo-intro-name.is-home'), 'CRUZEIRO');
   assert.equal(await textOf('.geo-intro-name.is-away'), 'BOCA JUNIORS');
-  assert.equal(await textOf('.geo-intro-vs'), 'X');
   assert.equal(await textOf('.geo-intro-info.is-head'), 'COPA LIBERTADORES·OITAVAS DE FINAL');
   assert.equal(await textOf('.geo-intro-info.is-foot'), 'QUA 30/10·21:30·MINEIRÃO');
   assert.equal(await textOf('.geo-intro-panel.is-home .geo-intro-fallback'), 'CRU', 'sem escudo: sigla no painel');
   // Faixa: metade de fora na cor do time.
   assert.match(await client.run("getComputedStyle(document.querySelector('.geo-intro-base.is-home .geo-intro-base-stripe')).backgroundImage"), /rgb\(0, 51, 204\) 50%, rgb\(0, 0, 0\) 50%/);
   assert.match(await client.run("getComputedStyle(document.querySelector('.geo-intro-base.is-away .geo-intro-base-stripe')).backgroundImage"), /rgb\(0, 0, 0\) 50%, rgb\(245, 196, 0\) 50%/);
-  // Fim da entrada: tudo aceso, sem deslocamento pendente, cortinas recolhidas.
-  const finalState = JSON.parse(await client.run("JSON.stringify([...document.querySelectorAll('.geo-intro-stage > *')].map(n => [n.className, getComputedStyle(n).opacity, n.style.transform || 'none']))"));
-  finalState.forEach(([name, opacity, transform]) => {
+  // Fim da entrada: tudo aceso, sem deslocamento nem recorte pendente, cortinas recolhidas.
+  const finalState = JSON.parse(await client.run("JSON.stringify([...document.querySelectorAll('.geo-intro-stage > *')].map(n => [n.className, getComputedStyle(n).opacity, n.style.transform || 'none', n.style.clipPath || 'none']))"));
+  finalState.forEach(([name, opacity, transform, clip]) => {
     assert.equal(opacity, '1', `${name} aceso`);
-    assert.ok(transform === 'none' || transform === 'scale(1)', `${name} sem deslocamento (${transform})`);
+    assert.equal(transform, 'none', `${name} sem deslocamento (${transform})`);
+    assert.equal(clip, 'none', `${name} sem recorte (${clip})`);
   });
   assert.equal(await style('.geo-intro-panel.is-home .geo-intro-curtain', 'height'), '0%');
-  // Os dois painéis animam juntos (pedido do usuário). 0,25 s: os dois crescendo pela metade.
-  await client.run('window.PlacarGeoIntro.setProgress(250 / 2400)');
+  // Entrada em 1,6 s, os dois lados juntos. A faixa na cor do time vai na frente e passa direto (não volta).
+  const at = ms => client.run(`window.PlacarGeoIntro.setProgress(${ms} / 1600)`);
+  const pct = async (selector, prop) => parseFloat(await style(selector, prop));
+  await at(300);
+  for (const key of ['home', 'away']) {
+    const h = await pct(`.geo-intro-panel.is-${key} .geo-intro-curtain`, 'height');
+    assert.ok(h > 20, `faixa ${key} varrendo (${h})`);
+  }
   const hiddenPart = async key => Number((await style(`.geo-intro-panel.is-${key}`, 'clipPath')).match(/([\d.]+)%/)[1]);
   const [homeHidden, awayHidden] = [await hiddenPart('home'), await hiddenPart('away')];
-  assert.ok(homeHidden > 10 && homeHidden < 90 && homeHidden === awayHidden, `os dois crescendo juntos (${homeHidden} / ${awayHidden})`);
-  assert.equal(await style('.geo-intro-panel.is-away', 'opacity'), '1');
-  // 0,7 s: os dois inteiros, as duas cortinas cobrindo metade.
-  await client.run('window.PlacarGeoIntro.setProgress(700 / 2400)');
-  assert.match(await style('.geo-intro-panel.is-home', 'clipPath'), /^inset\((0(px|%)? ?)+\)$/);
-  assert.match(await style('.geo-intro-panel.is-away', 'clipPath'), /^inset\((0(px|%)? ?)+\)$/);
-  for (const key of ['home', 'away']) {
-    const curtain = parseFloat(await style(`.geo-intro-panel.is-${key} .geo-intro-curtain`, 'height'));
-    assert.ok(curtain > 40 && curtain < 60, `cortina ${key} no meio (${curtain})`);
-  }
-  // 1,3 s: os dois revelados; nomes ainda apagados.
-  await client.run('window.PlacarGeoIntro.setProgress(1300 / 2400)');
-  assert.equal(await style('.geo-intro-panel.is-home .geo-intro-curtain', 'height'), '0%', 'casa revelada');
-  assert.equal(await style('.geo-intro-panel.is-away .geo-intro-curtain', 'height'), '0%', 'visitante revelado');
-  assert.equal(await style('.geo-intro-name.is-home', 'opacity'), '0');
+  assert.ok(homeHidden > 0 && homeHidden < 100 && homeHidden === awayHidden, `os dois crescendo juntos (${homeHidden} / ${awayHidden})`);
+  const homeTop300 = await pct('.geo-intro-panel.is-home .geo-intro-curtain', 'top');
+  await at(650);
+  const homeTop650 = await pct('.geo-intro-panel.is-home .geo-intro-curtain', 'top');
+  const awayBottom650 = await pct('.geo-intro-panel.is-away .geo-intro-curtain', 'bottom');
+  assert.ok(homeTop650 > 50 && homeTop650 > homeTop300, `faixa da casa segue descendo (${homeTop300} → ${homeTop650})`);
+  assert.ok(awayBottom650 > 50, `faixa do visitante segue subindo (${awayBottom650})`);
+  await at(900);
+  assert.equal(await style('.geo-intro-panel.is-home .geo-intro-curtain', 'height'), '0%', 'faixa da casa já saiu');
+  assert.equal(await style('.geo-intro-panel.is-away .geo-intro-curtain', 'height'), '0%', 'faixa do visitante já saiu');
+  // Nomes saem de trás do painel deslizando (recortados), sem esmaecer.
+  assert.match(await style('.geo-intro-name.is-home', 'transform'), /^translateY\(-[\d.]+%\)$/);
+  assert.match(await style('.geo-intro-name.is-away', 'transform'), /^translateY\([\d.]+%\)$/);
+  assert.equal(await style('.geo-intro-name.is-home', 'opacity'), '1');
+  assert.equal(await style('.geo-intro-info.is-head', 'opacity'), '0', 'caixas ainda fora');
   await client.run('window.PlacarGeoIntro.setProgress(1)');
   await client.run('window.PlacarGeoIntro.stop(false)');
 

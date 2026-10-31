@@ -60,7 +60,7 @@
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
-  const ENTRY_DURATION_MS = 2400;
+  const ENTRY_DURATION_MS = 1600;
   const EXIT_DURATION_MS = 380;
   const NAME_MAX = 64;
   const NAME_MIN = 36;
@@ -79,9 +79,17 @@
   let currentProgress = 0;
 
   const clamp01 = v => Math.max(0, Math.min(1, v));
+  // Curva do pacote da Globo, cubic-bezier(.42,0,0,1): arranque rápido e freada longa.
   const ease = t => {
     t = clamp01(t);
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    if (t === 0 || t === 1) return t;
+    let lo = 0, hi = 1, u = t;
+    for (let i = 0; i < 30; i += 1) {
+      u = (lo + hi) / 2;
+      const x = 3 * (1 - u) * (1 - u) * u * 0.42 + u * u * u;
+      if (x < t) lo = u; else hi = u;
+    }
+    return 3 * (1 - u) * u * u + u * u * u;
   };
   // Trecho [from, to] da entrada (em ms) virado em 0..1 com suavização.
   const span = (ms, from, to) => ease((ms - from) / (to - from));
@@ -161,8 +169,6 @@
       refs[key] = { panel, curtain, extras: [base, name, city].filter(Boolean), names: [name] };
     });
     refs.seam = make('geo-intro-seam', container);
-    refs.vs = make('geo-intro-vs', container);
-    refs.vs.textContent = 'X';
     refs.boxes = [infoBox(container, 'is-head', snap.head), infoBox(container, 'is-foot', snap.info)].filter(Boolean);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (sceneRefs === refs) [refs.home, refs.away].forEach(side => side.names.forEach(fitName)); });
     return refs;
@@ -173,27 +179,38 @@
     currentProgress = clamp01(progress);
     if (!sceneRefs) return;
     const ms = currentProgress * ENTRY_DURATION_MS;
-    const { home, away, seam, vs, boxes } = sceneRefs;
-    // Painel cresce (casa a partir de cima, visitante a partir de baixo); cortina cobre e volta.
-    const panelStep = (side, grow, cover, back, fromTop) => {
-      const shown = span(ms, grow, grow + 500);
-      const hidden = ((1 - shown) * 100).toFixed(2);
-      side.panel.style.clipPath = fromTop ? `inset(0 0 ${hidden}% 0)` : `inset(${hidden}% 0 0 0)`;
-      side.panel.style.opacity = shown > 0 ? '1' : '0';
-      const covered = ms < back ? span(ms, cover, cover + 400) : 1 - span(ms, back, back + 400);
-      side.curtain.style.height = `${(covered * 100).toFixed(2)}%`;
+    const { home, away, seam, boxes } = sceneRefs;
+    // Painel: a faixa na cor do time vai na frente e passa direto; o preto com o escudo vem logo atrás.
+    // Casa varre de cima para baixo, visitante de baixo para cima, os dois juntos.
+    const panelStep = (side, fromTop) => {
+      const lead = span(ms, 0, 600);
+      const trail = span(ms, 250, 850);
+      const hidden = ((1 - lead) * 100).toFixed(2);
+      side.panel.style.clipPath = lead >= 1 ? '' : (fromTop ? `inset(0 0 ${hidden}% 0)` : `inset(${hidden}% 0 0 0)`);
+      side.panel.style.opacity = lead > 0 ? '1' : '0';
+      side.curtain.style[fromTop ? 'top' : 'bottom'] = `${(trail * 100).toFixed(2)}%`;
+      side.curtain.style.height = `${(Math.max(0, lead - trail) * 100).toFixed(2)}%`;
     };
-    panelStep(home, 0, 500, 900, true);
-    panelStep(away, 0, 500, 900, false);
-    const extras = span(ms, 1300, 1900);
-    seam.style.opacity = String(extras);
-    vs.style.opacity = String(extras);
-    vs.style.transform = `scale(${(0.6 + 0.4 * extras).toFixed(3)})`;
-    // Peças dos nomes saem de trás do painel: as da casa descem, as do visitante sobem.
-    home.extras.forEach(node => { node.style.opacity = String(extras); node.style.transform = extras >= 1 ? 'none' : `translateY(${(-24 * (1 - extras)).toFixed(1)}px)`; });
-    away.extras.forEach(node => { node.style.opacity = String(extras); node.style.transform = extras >= 1 ? 'none' : `translateY(${(24 * (1 - extras)).toFixed(1)}px)`; });
-    const info = span(ms, 1900, 2400);
-    boxes.forEach(node => { node.style.opacity = String(info); node.style.transform = info >= 1 ? 'none' : `translateY(${(16 * (1 - info)).toFixed(1)}px)`; });
+    panelStep(home, true);
+    panelStep(away, false);
+    const seamIn = span(ms, 500, 900);
+    seam.style.opacity = seamIn > 0 ? '1' : '0';
+    seam.style.clipPath = seamIn >= 1 ? '' : `inset(0 0 ${((1 - seamIn) * 100).toFixed(2)}% 0)`;
+    // Base, nome e cidade saem de trás do painel deslizando (recortados na linha de chegada), em cascata.
+    const slide = (node, p, axis, sign) => {
+      const off = ((1 - p) * 100).toFixed(2);
+      node.style.opacity = p > 0 ? '1' : '0';
+      node.style.transform = p >= 1 ? '' : `translate${axis}(${sign < 0 ? '-' : ''}${off}%)`;
+      const clip = { Y: sign < 0 ? `inset(${off}% 0 0 0)` : `inset(0 0 ${off}% 0)`, X: sign < 0 ? `inset(0 0 0 ${off}%)` : `inset(0 ${off}% 0 0)` };
+      node.style.clipPath = p >= 1 ? '' : clip[axis];
+    };
+    home.extras.forEach((node, i) => slide(node, span(ms, 650 + 70 * i, 1100 + 70 * i), 'Y', -1));
+    away.extras.forEach((node, i) => slide(node, span(ms, 650 + 70 * i, 1100 + 70 * i), 'Y', 1));
+    // Campeonato entra pela esquerda, data/estádio pela direita.
+    boxes.forEach(node => {
+      const head = node.classList.contains('is-head');
+      slide(node, head ? span(ms, 1000, 1500) : span(ms, 1100, 1600), 'X', head ? -1 : 1);
+    });
   }
 
   function clearHandles() {

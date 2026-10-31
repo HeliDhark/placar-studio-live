@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.75
+PLACAR STUDIO LIVE 1.0.76
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Apresentação do Geométrico (1.0.76): movimento novo, inspirado no da Globo. A faixa na
+cor do time vai na frente e passa direto, com o painel e o escudo logo atrás; nomes, bases
+e cidades saem de trás do painel deslizando, e as caixas entram pelos lados. Sem o X entre
+os painéis. Tudo numa curva só, sem pausas, em cerca de 1,6 s.
 
 Apresentação do Geométrico (1.0.75): os dois painéis entram ao mesmo tempo (casa de
 cima, visitante de baixo); a entrada ficou com cerca de 2,4 s.

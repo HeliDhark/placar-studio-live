@@ -85,3 +85,13 @@ Saída: igual à atual (apaga em `EXIT_DURATION_MS`).
 5. Animação: no meio do passo 2 a cortina da casa cobre o painel; ao final, todas as peças com opacidade 1 e sem
    transform pendente.
 6. Fotos: final e quadros com o mesmo jogo do conceito, lado a lado com o conceito.
+
+## Ajuste 2026-10-31 — movimento estilo Globo (1.0.76)
+
+O usuário achou o movimento estranho (etapas que param e recomeçam; cortina que vai e volta). Novo movimento:
+curva `cubic-bezier(.42,0,0,1)` em todas as peças, etapas sobrepostas, 1,6 s.
+- 0–0,6 s: frente da faixa (cor do time) varre o painel; 0,25–0,85 s: o fim da faixa passa e revela o painel preto
+  com o escudo (casa de cima para baixo, visitante de baixo para cima). A faixa não volta.
+- 0,5–0,9 s: emenda branca desenha de cima para baixo. **O X foi removido.**
+- 0,65–1,24 s: base, nome e cidade saem de trás do painel deslizando, recortados, em cascata de 70 ms.
+- 1,0–1,5 s campeonato entra pela esquerda; 1,1–1,6 s data/estádio pela direita.
