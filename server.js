@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const dgram = require('dgram');
 const { exec, spawn } = require('child_process');
 const { RemotePanelTunnel } = require('./remote-panel-tunnel');
+const { createZipStream } = require('./zip-export');
 const RoundFeed = require('./public/js/round-feed');
 const CupFeed = require('./public/js/cup-feed');
 const EventCentral = require('./public/js/event-central');
@@ -1429,6 +1430,51 @@ function clientAddress(req) {
 function isLoopback(req) {
   const address = clientAddress(req);
   return address === '::1' || address === '127.0.0.1' || address.startsWith('127.');
+}
+
+// Exportar pacote: programa + banco limpo para compartilhar. Só entra o que está nestas listas.
+const PACKAGE_ROOT = 'Placar-Studio-Live';
+const PACKAGE_FILES = ['server.js', 'zip-export.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
+  'LEIA-ME.txt', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'ANTON-OFL.txt', 'Placar Studio Live.exe', 'tools/cloudflared.exe'];
+const PACKAGE_FOLDERS = ['public', 'runtime', 'node_modules', 'windows-feeder', 'launcher', 'licenses'];
+
+function packageState(current, defaults) {
+  const value = structuredClone(defaults);
+  value.catalog = structuredClone(current.catalog || {});
+  value.officialNames = structuredClone(current.officialNames || []);
+  value.remote = { ...(value.remote || {}), enabled: false, devices: [] };
+  return value;
+}
+
+function packageEntries() {
+  const entries = [];
+  const addFile = (source, name) => {
+    if (fs.existsSync(source) && fs.statSync(source).isFile()) entries.push({ name: `${PACKAGE_ROOT}/${name}`, path: source });
+  };
+  const addFolder = (source, name) => {
+    if (!fs.existsSync(source)) return;
+    for (const item of fs.readdirSync(source, { withFileTypes: true })) {
+      const child = path.join(source, item.name);
+      if (item.isDirectory()) addFolder(child, `${name}/${item.name}`);
+      else if (item.isFile()) addFile(child, `${name}/${item.name}`);
+    }
+  };
+  PACKAGE_FILES.forEach(name => addFile(path.join(root, ...name.split('/')), name));
+  fs.readdirSync(root).filter(name => /\.(bat|ps1)$/i.test(name)).forEach(name => addFile(path.join(root, name), name));
+  PACKAGE_FOLDERS.forEach(name => addFolder(path.join(root, name), name));
+  addFile(defaultStatePath, 'data/default-state.json');
+  addFolder(fontsRoot, 'data/fonts');
+  addFolder(tracksRoot, 'data/trilhas');
+  const clean = packageState(state, readJson(defaultStatePath));
+  entries.push({ name: `${PACKAGE_ROOT}/data/state.json`, data: Buffer.from(JSON.stringify(clean, null, 2)) });
+  return entries;
+}
+
+function packageFileName() {
+  const version = readJson(path.join(root, 'package.json')).version;
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  return `${PACKAGE_ROOT}-${version}-pacote-${day}.zip`;
 }
 
 function networkAddresses() {
@@ -3244,6 +3290,19 @@ const server = http.createServer(async (req, res) => {
     if (!access) return send(res, 403, 'Origem da requisição não autorizada.');
     if (access.cors) allowCors(res, access.cors);
 
+    if (req.method === 'GET' && url.pathname === '/api/export/package') {
+      if (req.headers['x-placar-remote-panel']) return sendJson(res, 403, { ok: false, message: 'Disponível só no PC do placar.' });
+      const entries = packageEntries();
+      res.writeHead(200, headers({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${packageFileName()}"` }));
+      try {
+        await createZipStream(entries, res);
+        return res.end();
+      } catch (error) {
+        console.error('Falha ao exportar o pacote:', error && error.message);
+        return res.destroy(error);
+      }
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/remote-panel/status') {
       return sendJson(res, 200, { ok: true, ...remotePanelTunnel.snapshot() });
     }
@@ -3718,5 +3777,5 @@ module.exports = {
   normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge,
   sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, applyCupFeed, applyOfficials, cupTournamentForGame, normalizeLiveRounds,
   namesCompatible, findBestPlayerMatch, applyAutomaticCards, applyAutomaticStats, restoreGameStats, applyTeamIdentities,
-  applySofaScore, resetSofaScoreMatch, linkGameToCatalog, buildPenaltyRounds, applyPenaltyShootout
+  packageState, applySofaScore, resetSofaScoreMatch, linkGameToCatalog, buildPenaltyRounds, applyPenaltyShootout
 };
