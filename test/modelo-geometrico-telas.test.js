@@ -27,62 +27,31 @@ function createContext() {
   return { window, context };
 }
 
-test('Geométrico Telas: geoIntroSnapshot extrai dados sem cidades/estados e com cores corretas', () => {
+test('Geométrico Telas: geoIntroSnapshot da apresentação em degrau', () => {
   const { window, context } = createContext();
-  const geoRulesJs = fs.readFileSync(path.join(__dirname, '../public/js/overlay-geometrico.js'), 'utf8');
-  vm.runInContext(geoRulesJs, context);
-
-  const geoIntroJs = fs.readFileSync(path.join(__dirname, '../public/js/geo-intro.js'), 'utf8');
-  vm.runInContext(geoIntroJs, context);
-
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/js/geo-intro.js'), 'utf8'), context);
   const { geoIntroSnapshot } = window.PlacarGeoIntroRules;
-  assert.equal(typeof geoIntroSnapshot, 'function', 'deve exportar geoIntroSnapshot');
-
   const game = {
-    id: 'game_1',
-    match: {
-      competition: 'Campeonato Brasileiro',
-      round: 'Rodada 15',
-      stadium: 'Maracanã',
-      date: '26/04/2025',
-      time: '16:00'
-    },
+    match: { competition: 'Copa Libertadores', round: 'Oitavas de final', stadium: 'Mineirão', date: 'Qua 30/10', time: '21:30' },
     teams: {
-      home: { name: 'Flamengo', abbr: 'FLA', primary: '#c3281e', city: 'Rio de Janeiro - RJ' },
-      away: { name: 'Palmeiras', abbr: 'PAL', primary: '#006437', city: 'São Paulo - SP' }
+      home: { name: 'Cruzeiro', abbr: 'CRU', primary: '#0033cc', city: 'Belo Horizonte · MG', crest: '/c.png' },
+      away: { name: 'Boca Juniors', abbr: 'BOC', primary: '#000000', city: '' }
     }
   };
-
   const snap = geoIntroSnapshot(game);
-  assert.equal(snap.competition, 'CAMPEONATO BRASILEIRO');
-  assert.equal(snap.round, 'RODADA 15');
-  assert.equal(snap.stadium, 'MARACANÃ');
-  assert.equal(snap.time, '16:00');
-  assert.equal(snap.home.name, 'FLAMENGO');
-  assert.equal(snap.away.name, 'PALMEIRAS');
-  assert.equal(snap.home.primary, '#c3281e');
-  assert.equal(snap.away.primary, '#006437');
-  // Garante que city/estado NÃO é exibido
-  assert.equal(snap.home.city, undefined, 'não deve expor estado/cidade para a casa');
-  assert.equal(snap.away.city, undefined, 'não deve expor estado/cidade para o visitante');
-  assert.equal(typeof snap.home.secondary, 'string', 'deve expor secondary para a casa');
-  assert.equal(typeof snap.away.secondary, 'string', 'deve expor secondary para o visitante');
-  assert.notEqual(snap.home.primary.toLowerCase(), snap.home.secondary.toLowerCase(), 'cores das listras da casa devem ser contrastantes');
-  assert.notEqual(snap.away.primary.toLowerCase(), snap.away.secondary.toLowerCase(), 'cores das listras do visitante devem ser contrastantes');
-  assert.equal(snap.competitionLogo, '', 'deve expor competitionLogo vazio por padrão');
+  assert.deepEqual([...snap.head], ['COPA LIBERTADORES', 'OITAVAS DE FINAL']);
+  assert.deepEqual([...snap.info], ['QUA 30/10', '21:30', 'MINEIRÃO']);
+  assert.equal(snap.home.name, 'CRUZEIRO');
+  assert.equal(snap.home.city, 'BELO HORIZONTE · MG');
+  assert.equal(snap.home.crest, '/c.png');
+  assert.equal(snap.home.primary, '#0033cc');
+  assert.equal(snap.away.city, '');
+  assert.equal(snap.away.primary, '#111111', 'preto puro vira #111 para aparecer');
 
-  const gameWithLogo = {
-    ...game,
-    match: { ...game.match, competitionLogo: '/assets/liberta.png' },
-    teams: {
-      home: { name: 'Flamengo', abbr: 'FLA', primary: '#c3281e', secondary: '#c3281e' },
-      away: { name: 'Boca Juniors', abbr: 'CABJ', primary: '#003399', secondary: '#ffcc00' }
-    }
-  };
-  const snapLogo = geoIntroSnapshot(gameWithLogo);
-  assert.equal(snapLogo.competitionLogo, '/assets/liberta.png');
-  assert.notEqual(snapLogo.home.primary.toLowerCase(), snapLogo.home.secondary.toLowerCase(), 'quando secondary == primary, deve gerar cor contrastante automática');
-  assert.equal(snapLogo.away.secondary, '#ffcc00');
+  const empty = geoIntroSnapshot({ match: { stadium: 'Mineirão' }, teams: {} });
+  assert.deepEqual([...empty.head], [], 'sem campeonato nem fase: caixa some');
+  assert.deepEqual([...empty.info], ['MINEIRÃO'], 'só o que existe, sem separador sobrando');
+  assert.equal(empty.home.name, 'CAS');
 });
 
 test('Geométrico Telas: geoTableSnapshot suporta tabela cheia e mini tabela com pilar vertical', () => {

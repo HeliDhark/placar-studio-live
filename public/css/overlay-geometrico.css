@@ -81,33 +81,27 @@
 /* Apresentação dos times do Modelo Geométrico (Sequência 01 Cores -> 02 Base Preta -> 03 Escudos+X -> 04 Ajuste Trapezoidal + Informações) */
 #overlayRoot:has(.geo-intro-stage) .geo-scene,#overlayRoot:has(.geo-intro-stage) #model3Root,#overlayRoot:has(.geo-intro-stage) #linhaRoot,#overlayRoot:has(.geo-table-stage.is-full) .geo-scene,#overlayRoot:has(.geo-table-stage.is-full) #model3Root,#overlayRoot:has(.geo-table-stage.is-full) #linhaRoot{opacity:0!important;visibility:hidden!important}
 .geo-intro-stage{position:absolute;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;background:rgba(20,20,20,0.88)}
-.geo-intro-comp-wrap{position:absolute;top:82px;left:0;right:0;display:flex;justify-content:center;z-index:40;pointer-events:none}
-.geo-intro-comp-bar{background:#000;color:#fff;font:400 46px/1 Anton,Impact,sans-serif;letter-spacing:5px;text-transform:uppercase;padding:15px 92px;min-width:940px;text-align:center;clip-path:polygon(0% 0%,100% 0%,96.5% 100%,3.5% 100%);box-shadow:0 12px 32px rgba(0,0,0,0.8);will-change:transform,opacity}
-.geo-intro-matchup{position:relative;width:1520px;height:560px;display:flex;align-items:center;justify-content:space-between;z-index:20}
-.geo-intro-team-card{position:relative;width:720px;height:100%;overflow:hidden}
-.geo-intro-pillar{position:absolute;inset:0;overflow:hidden;z-index:1;will-change:clip-path}
-.geo-intro-pillar-inner{position:absolute;left:-10%;right:-10%;top:-18%;bottom:-18%;display:flex;flex-direction:column;transform-origin:center center;will-change:transform}
-.geo-intro-pillar-stripe{flex:1;width:100%;will-change:transform,opacity}
-.geo-intro-slab{position:absolute;inset:0;background:#000;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 56px;box-shadow:0 20px 50px rgba(0,0,0,0.9);will-change:clip-path,opacity}
-.geo-intro-crest-wrap{width:380px;height:370px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
-.geo-intro-crest-mover{width:100%;height:100%;display:flex;align-items:center;justify-content:center;will-change:transform,opacity}
-.geo-intro-crest-img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 24px rgba(0,0,0,0.85))}
-.geo-intro-fallback-crest{width:280px;height:280px;background:#111;border:4px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 86px/1 Anton,Impact,sans-serif;color:#fff}
-.geo-intro-name-mask{overflow:hidden;margin-top:12px;padding:2px 12px;max-width:92%}
-.geo-intro-tname{font:400 54px/1.05 Anton,Impact,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:transform,opacity}
-.geo-intro-vs-wrap{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:35;pointer-events:none}
-.geo-intro-vs-diamond{width:164px;height:164px;background:#000;box-shadow:0 16px 40px rgba(0,0,0,0.95);transform:rotate(45deg);position:relative;display:flex;align-items:center;justify-content:center;flex-shrink:0;will-change:transform,opacity}
-.geo-intro-vs-inner{transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;width:100%;height:100%}
-.geo-intro-vs-diamond span{font:900 84px/1 'League Spartan',Anton,Impact,sans-serif;color:#fff;line-height:1;transform:translateY(3px)}
-.geo-intro-vs-diamond img{max-width:66%;max-height:66%;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.75))}
-.geo-intro-footer-wrap{position:absolute;bottom:56px;left:0;right:0;display:flex;justify-content:center;z-index:40;pointer-events:none}
-.geo-intro-footer{width:1060px;display:flex;align-items:center;justify-content:center;gap:26px}
-.geo-intro-footer-line{flex:1;height:2px;background:rgba(255,255,255,0.78);will-change:transform,opacity}
-.geo-intro-footer-line.left{transform-origin:right center}
-.geo-intro-footer-line.right{transform-origin:left center}
-.geo-intro-stadium-center{display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 10px;will-change:transform,opacity}
-.geo-intro-stadium-icon{width:126px;height:auto;display:block;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.8))}
-.geo-intro-stadium-name{background:#000;color:#fff;padding:8px 36px 7px;font:800 24px/1 'League Spartan',Arial,sans-serif;letter-spacing:3px;text-transform:uppercase;box-shadow:0 6px 18px rgba(0,0,0,0.75);white-space:nowrap}
+.geo-intro-panel{position:absolute;width:486px;height:667px;background:#000;overflow:hidden;will-change:clip-path}
+.geo-intro-panel.is-home{left:471px;top:150px}.geo-intro-panel.is-away{left:957px;top:288px}
+.geo-intro-crest{position:absolute;left:50%;top:50%;width:420px;height:420px;object-fit:contain;transform:translate(-50%,-50%)}
+.geo-intro-fallback{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font:400 160px/1 Anton,Impact,sans-serif}
+.geo-intro-curtain{position:absolute;left:0;width:100%;height:0}
+.geo-intro-panel.is-home .geo-intro-curtain{top:0}.geo-intro-panel.is-away .geo-intro-curtain{bottom:0}
+.geo-intro-seam{position:absolute;left:955px;top:288px;width:4px;height:529px;background:#fff}
+.geo-intro-vs{position:absolute;left:907px;top:502px;width:100px;height:100px;box-sizing:border-box;background:#000;color:#fff;box-shadow:0 0 0 4px #fff;display:flex;align-items:center;justify-content:center;font:400 60px/1 Anton,Impact,sans-serif}
+.geo-intro-base{position:absolute;width:486px;height:22px}
+.geo-intro-base.is-home{left:471px;top:817px}.geo-intro-base.is-away{left:957px;top:266px}
+.geo-intro-base-line{position:absolute;left:0;right:0;height:4px;background:#fff}
+.geo-intro-base-stripe{position:absolute;left:0;right:0;height:18px}
+.geo-intro-base.is-home .geo-intro-base-line{top:0}.geo-intro-base.is-home .geo-intro-base-stripe{top:4px}
+.geo-intro-base.is-away .geo-intro-base-stripe{top:0}.geo-intro-base.is-away .geo-intro-base-line{top:18px}
+.geo-intro-name{position:absolute;width:486px;height:96px;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:400 64px/1 Anton,Impact,sans-serif;letter-spacing:1px;white-space:nowrap;overflow:hidden}
+.geo-intro-name.is-home{left:471px;top:839px}.geo-intro-name.is-away{left:957px;top:170px}
+.geo-intro-city{position:absolute;height:40px;padding:0 18px;background:#fff;color:#111;display:flex;align-items:center;font:700 22px/1 'League Spartan',Arial,sans-serif;letter-spacing:.5px;white-space:nowrap}
+.geo-intro-city.is-home{left:471px;top:935px}.geo-intro-city.is-away{right:477px;top:130px}
+.geo-intro-info{position:absolute;height:52px;padding:0 22px;background:#fff;color:#111;display:flex;align-items:center;gap:16px;font:700 26px/1 'League Spartan',Arial,sans-serif;white-space:nowrap}
+.geo-intro-info.is-head{left:471px;top:78px}.geo-intro-info.is-foot{right:477px;top:975px}
+.geo-intro-dot{font-style:normal;color:#737373}
 
 /* Tabela de Classificação do Modelo Geométrico */
 .geo-table-stage{position:absolute;inset:0;z-index:24;pointer-events:none}

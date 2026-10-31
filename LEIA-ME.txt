@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.73
+PLACAR STUDIO LIVE 1.0.74
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Apresentação do Geométrico (1.0.74): nova tela "em degrau". Dois painéis pretos com o
+escudo (casa mais acima, visitante mais abaixo); uma cortina na cor do time cobre e revela
+cada um; depois entram o X, os nomes com a cidade e as caixas com campeonato/fase e
+data/hora/estádio. Substitui a apresentação anterior do Geométrico.
 
 Pênaltis do Linha (1.0.73): as siglas ficam no meio da pílula do time e o pênalti
 perdido é só a bolinha vermelha, sem o X.

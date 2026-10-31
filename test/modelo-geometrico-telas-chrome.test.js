@@ -117,100 +117,80 @@ async function openPage() {
   return client;
 }
 
-test('Geométrico no Chrome: Apresentação da Partida (Full Screen, modelo trapezoidal, pilares, losango X/logo, sem cidades)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+test('Geométrico no Chrome: apresentação em degrau (posições, conteúdo, cortinas)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
   const client = await openPage();
-
-  // Verifica que módulos globais foram expostos
   assert.equal(await client.run('Boolean(window.PlacarGeoIntro)'), true, 'PlacarGeoIntro exposto no window');
   assert.equal(await client.run('Boolean(window.PlacarGeoTable)'), true, 'PlacarGeoTable exposto no window');
+  const startIntro = game => client.run(`(() => { window.PlacarGeoIntro.start(window.PlacarGeoIntroRules.geoIntroSnapshot(${JSON.stringify(game)}), { fixed: true, instant: true }); return true; })()`);
+  const rect = selector => client.run(`(() => { const n = document.querySelector('${selector}'); if (!n) return null; const r = n.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), r: Math.round(r.right) }; })()`);
+  const textOf = selector => client.run(`(document.querySelector('${selector}') || {}).textContent || ''`);
+  const style = (selector, prop) => client.run(`document.querySelector('${selector}').style.${prop}`);
 
-  // Iniciar Apresentação da Partida (Modo Padrão: X de versus)
-  const startIntroExpr = `(() => {
-    const game = {
-      id: 'game_test',
-      teams: {
-        home: { name: 'Flamengo', abbr: 'FLA', primary: '#c3281e', secondary: '#111111', crest: '' },
-        away: { name: 'Palmeiras', abbr: 'PAL', primary: '#006437', secondary: '#ffffff', crest: '' }
-      },
-      match: {
-        competition: 'Campeonato Brasileiro',
-        competitionLogo: '',
-        round: 'Rodada 38',
-        stadium: 'Maracanã',
-        dateText: 'Domingo, 16:00'
-      }
-    };
-    const snap = window.PlacarGeoIntroRules.geoIntroSnapshot(game);
-    window.PlacarGeoIntro.start(snap, { fixed: true, instant: true });
-    return true;
-  })()`;
+  await startIntro({
+    match: { competition: 'Copa Libertadores', round: 'Oitavas de final', stadium: 'Mineirão', date: 'Qua 30/10', time: '21:30' },
+    teams: {
+      home: { name: 'Cruzeiro', abbr: 'CRU', primary: '#0033cc', city: 'Belo Horizonte · MG', crest: '' },
+      away: { name: 'Boca Juniors', abbr: 'BOC', primary: '#f5c400', city: 'Buenos Aires · ARG', crest: '' }
+    }
+  });
+  await wait(300);
+  assert.equal(await client.run('window.PlacarGeoIntro.busy()'), true);
+  // Medidas do conceito aprovado (1920×1080).
+  assert.deepEqual(await rect('.geo-intro-panel.is-home'), { x: 471, y: 150, w: 486, h: 667, r: 957 });
+  assert.deepEqual(await rect('.geo-intro-panel.is-away'), { x: 957, y: 288, w: 486, h: 667, r: 1443 });
+  assert.deepEqual(await rect('.geo-intro-seam'), { x: 955, y: 288, w: 4, h: 529, r: 959 });
+  assert.deepEqual(await rect('.geo-intro-vs'), { x: 907, y: 502, w: 100, h: 100, r: 1007 });
+  assert.deepEqual(await rect('.geo-intro-base.is-home'), { x: 471, y: 817, w: 486, h: 22, r: 957 });
+  assert.deepEqual(await rect('.geo-intro-name.is-home'), { x: 471, y: 839, w: 486, h: 96, r: 957 });
+  assert.deepEqual(await rect('.geo-intro-base.is-away'), { x: 957, y: 266, w: 486, h: 22, r: 1443 });
+  assert.deepEqual(await rect('.geo-intro-name.is-away'), { x: 957, y: 170, w: 486, h: 96, r: 1443 });
+  const cityHome = await rect('.geo-intro-city.is-home');
+  assert.deepEqual([cityHome.x, cityHome.y, cityHome.h], [471, 935, 40]);
+  const cityAway = await rect('.geo-intro-city.is-away');
+  assert.deepEqual([cityAway.r, cityAway.y, cityAway.h], [1443, 130, 40]);
+  const head = await rect('.geo-intro-info.is-head');
+  assert.deepEqual([head.x, head.y, head.h], [471, 78, 52]);
+  const foot = await rect('.geo-intro-info.is-foot');
+  assert.deepEqual([foot.r, foot.y, foot.h], [1443, 975, 52]);
+  // Conteúdo.
+  assert.equal(await textOf('.geo-intro-name.is-home'), 'CRUZEIRO');
+  assert.equal(await textOf('.geo-intro-name.is-away'), 'BOCA JUNIORS');
+  assert.equal(await textOf('.geo-intro-vs'), 'X');
+  assert.equal(await textOf('.geo-intro-info.is-head'), 'COPA LIBERTADORES·OITAVAS DE FINAL');
+  assert.equal(await textOf('.geo-intro-info.is-foot'), 'QUA 30/10·21:30·MINEIRÃO');
+  assert.equal(await textOf('.geo-intro-panel.is-home .geo-intro-fallback'), 'CRU', 'sem escudo: sigla no painel');
+  // Faixa: metade de fora na cor do time.
+  assert.match(await client.run("getComputedStyle(document.querySelector('.geo-intro-base.is-home .geo-intro-base-stripe')).backgroundImage"), /rgb\(0, 51, 204\) 50%, rgb\(0, 0, 0\) 50%/);
+  assert.match(await client.run("getComputedStyle(document.querySelector('.geo-intro-base.is-away .geo-intro-base-stripe')).backgroundImage"), /rgb\(0, 0, 0\) 50%, rgb\(245, 196, 0\) 50%/);
+  // Fim da entrada: tudo aceso, sem deslocamento pendente, cortinas recolhidas.
+  const finalState = JSON.parse(await client.run("JSON.stringify([...document.querySelectorAll('.geo-intro-stage > *')].map(n => [n.className, getComputedStyle(n).opacity, n.style.transform || 'none']))"));
+  finalState.forEach(([name, opacity, transform]) => {
+    assert.equal(opacity, '1', `${name} aceso`);
+    assert.ok(transform === 'none' || transform === 'scale(1)', `${name} sem deslocamento (${transform})`);
+  });
+  assert.equal(await style('.geo-intro-panel.is-home .geo-intro-curtain', 'height'), '0%');
+  // 0,7 s: painel da casa inteiro, cortina cobrindo metade, visitante ainda fechado.
+  await client.run('window.PlacarGeoIntro.setProgress(700 / 3400)');
+  assert.match(await style('.geo-intro-panel.is-home', 'clipPath'), /^inset\((0(px|%)? ?)+\)$/);
+  const curtain = parseFloat(await style('.geo-intro-panel.is-home .geo-intro-curtain', 'height'));
+  assert.ok(curtain > 40 && curtain < 60, `cortina no meio (${curtain})`);
+  assert.equal(await style('.geo-intro-panel.is-away', 'opacity'), '0');
+  // 2,0 s: casa já revelada; visitante com a cortina subindo; nomes ainda apagados.
+  await client.run('window.PlacarGeoIntro.setProgress(2000 / 3400)');
+  assert.equal(await style('.geo-intro-panel.is-home .geo-intro-curtain', 'height'), '0%', 'casa já revelada');
+  assert.equal(parseFloat(await style('.geo-intro-panel.is-away .geo-intro-curtain', 'height')) > 90, true, 'visitante coberto');
+  assert.equal(await style('.geo-intro-name.is-home', 'opacity'), '0');
+  await client.run('window.PlacarGeoIntro.setProgress(1)');
+  await client.run('window.PlacarGeoIntro.stop(false)');
 
-  await client.run(startIntroExpr);
-  await wait(200);
-
-  // Verificar elemento raiz e dimensões
-  assert.equal(await client.run('window.PlacarGeoIntro.busy()'), true, 'PlacarGeoIntro deve estar busy');
-  assert.equal(await client.run("Boolean(document.querySelector('.geo-intro-stage'))"), true, 'Stage intro montado');
-  assert.equal(await client.run("Boolean(document.querySelector('.geo-intro-matchup'))"), true, 'Matchup row montado');
-
-  // Verificar dimensões dos escudos (380x370px no canvas 1920x1080)
-  const crestW = await client.run("document.querySelector('.geo-intro-crest-wrap').offsetWidth");
-  const crestH = await client.run("document.querySelector('.geo-intro-crest-wrap').offsetHeight");
-  assert.equal(crestW, 380, 'Largura do escudo deve ser 380px');
-  assert.equal(crestH, 370, 'Altura do escudo deve ser 370px');
-
-  // Verificar pilares de listras (15 listras de cada lado = 30 no total)
-  assert.equal(await client.run("document.querySelectorAll('.geo-intro-pillar-inner').length"), 2, 'Dois pilares de listras');
-  assert.equal(await client.run("document.querySelectorAll('.geo-intro-pillar-stripe').length"), 30, '30 listras no total (15 de cada lado)');
-
-  // Verificar que NÃO há cidades ou estados renderizados
-  assert.equal(await client.run("document.querySelectorAll('.geo-intro-state, .geo-intro-city').length"), 0, 'Sem cidades ou estados');
-
-  // Verificar nomes dos times e losango central X
-  assert.equal(await client.run("document.querySelector('.geo-intro-team-card.home .geo-intro-tname').textContent"), 'FLAMENGO');
-  assert.equal(await client.run("document.querySelector('.geo-intro-team-card.away .geo-intro-tname').textContent"), 'PALMEIRAS');
-  assert.equal(await client.run("document.querySelector('.geo-intro-vs-diamond').textContent.trim()"), 'X');
-
-  // Verificar barra superior da competição e rodapé com estádio centralizados
-  assert.match(await client.run("document.querySelector('.geo-intro-comp-bar').textContent"), /CAMPEONATO BRASILEIRO/);
-  assert.match(await client.run("document.querySelector('.geo-intro-footer').textContent"), /MARACANÃ/);
-  assert.equal(await client.run("Boolean(document.querySelector('.geo-intro-stadium-icon'))"), true, 'Ícone do estádio presente');
-
-  const compRect = await client.run("(() => { const r = document.querySelector('.geo-intro-comp-bar').getBoundingClientRect(); return { left: r.left, right: r.right, center: r.left + r.width / 2 }; })()");
-  assert.ok(Math.abs(compRect.center - 960) < 10, `Barra da competição deve estar centralizada em 960px (atual: ${compRect.center})`);
-
-  const footerRect = await client.run("(() => { const r = document.querySelector('.geo-intro-footer').getBoundingClientRect(); return { left: r.left, right: r.right, center: r.left + r.width / 2 }; })()");
-  assert.ok(Math.abs(footerRect.center - 960) < 10, `Rodapé do estádio deve estar centralizado em 960px (atual: ${footerRect.center})`);
-
-  // Verificar determinismo das 4 fases da animação via PlacarGeoIntro.setProgress(p)
-  // Fase 01 (p = 0.22): Cores entraram, base preta ainda recolhida, escudos ocultos
-  await client.run('window.PlacarGeoIntro.setProgress(0.22)');
-  const phase1State = await client.run("(() => ({ slabClip: document.querySelector('.geo-intro-team-card.home .geo-intro-slab').style.clipPath, crestOp: Number(document.querySelector('.geo-intro-team-card.home .geo-intro-crest-mover').style.opacity), vsOp: Number(document.querySelector('.geo-intro-vs-diamond').style.opacity) }))()");
-  assert.match(phase1State.slabClip, /polygon\(14(\.0)?% 0%, 14(\.0)?% 0%, 14(\.0)?% 100%, 14(\.0)?% 100%\)/, 'Na Fase 01 a base preta da casa ainda está recolhida em largura zero');
-  assert.equal(phase1State.crestOp, 0, 'Na Fase 01 o escudo ainda está oculto');
-  assert.equal(phase1State.vsOp, 0, 'Na Fase 01 o losango X ainda está oculto');
-
-  // Fase 02 (p = 0.39): Base preta formada em retângulo reto (14% a 84%), escudos ainda ocultos
-  await client.run('window.PlacarGeoIntro.setProgress(0.39)');
-  const phase2State = await client.run("(() => ({ slabClip: document.querySelector('.geo-intro-team-card.home .geo-intro-slab').style.clipPath, crestOp: Number(document.querySelector('.geo-intro-team-card.home .geo-intro-crest-mover').style.opacity) }))()");
-  assert.match(phase2State.slabClip, /polygon\(14(\.0)?% 0%, 8[34](\.\d+)?% 0%, 8[34](\.\d+)?% 100%, 14(\.0)?% 100%\)/, 'Na Fase 02 a base preta forma um retângulo reto sobre as listras');
-  assert.equal(phase2State.crestOp, 0, 'Na Fase 02 o escudo ainda não subiu');
-
-  // Fase 03 (p = 0.60): Escudos subiram e X girou para 45deg, mas barra ainda reta e textos ocultos
-  await client.run('window.PlacarGeoIntro.setProgress(0.60)');
-  const phase3State = await client.run("(() => ({ crestOp: Number(document.querySelector('.geo-intro-team-card.home .geo-intro-crest-mover').style.opacity), vsOp: Number(document.querySelector('.geo-intro-vs-diamond').style.opacity), compOp: Number(document.querySelector('.geo-intro-comp-bar').style.opacity) }))()");
-  assert.ok(phase3State.crestOp > 0.95, 'Na Fase 03 o escudo já subiu');
-  assert.ok(phase3State.vsOp > 0.95, 'Na Fase 03 o losango X já apareceu');
-  assert.equal(phase3State.compOp, 0, 'Na Fase 03 o topo da competição ainda não apareceu');
-
-  // Fase 04 (p = 1.0): Barra ajustada em trapézio (11% topo, 84% topo, 96% base, 18% base) e informações visíveis
-  await client.run('window.PlacarGeoIntro.setProgress(1.0)');
-  const phase4State = await client.run("(() => ({ slabClip: document.querySelector('.geo-intro-team-card.home .geo-intro-slab').style.clipPath, compOp: Number(document.querySelector('.geo-intro-comp-bar').style.opacity), footerOp: Number(document.querySelector('.geo-intro-stadium-center').style.opacity) }))()");
-  assert.match(phase4State.slabClip, /polygon\(11(\.0)?% 0%, 84(\.0)?% 0%, 96(\.0)?% 100%, 18(\.0)?% 100%\)/, 'Na Fase 04 a base preta está ajustada em trapézio');
-  assert.equal(phase4State.compOp, 1, 'Na Fase 04 o topo da competição está 100% visível');
-  assert.equal(phase4State.footerOp, 1, 'Na Fase 04 o rodapé do estádio está 100% visível');
-
-  // Parar apresentação e verificar desmontagem
+  // Sem cidade, fase, data e estádio: só o que existe; nome longo cabe.
+  await startIntro({ match: { competition: 'Amistoso' }, teams: { home: { name: 'Club Atlético Tucumán', abbr: 'ATU', primary: '#7ab8e8' }, away: { name: 'Boca', abbr: 'BOC', primary: '#0d47a1' } } });
+  await wait(300);
+  assert.equal(await client.run("document.querySelectorAll('.geo-intro-city').length"), 0);
+  assert.equal(await client.run("document.querySelectorAll('.geo-intro-info.is-foot').length"), 0);
+  assert.equal(await textOf('.geo-intro-info.is-head'), 'AMISTOSO');
+  const fits = await client.run("(() => { const n = document.querySelector('.geo-intro-name.is-home'); return n.firstChild.scrollWidth <= 438 && parseFloat(n.style.fontSize) >= 36 && parseFloat(n.style.fontSize) < 64; })()");
+  assert.equal(fits, true, 'nome longo cabe');
   await client.run('window.PlacarGeoIntro.stop(false)');
   await wait(100);
   assert.equal(await client.run('window.PlacarGeoIntro.busy()'), false, 'PlacarGeoIntro não deve mais estar busy');
