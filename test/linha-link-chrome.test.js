@@ -138,6 +138,10 @@ test('central → Linha: cartão, autor, VAR parado ao reabrir, copa, troca de c
   assert.equal(await linha.run('window.PlacarLinha.debug().shown'), false, 'barra fora nos pênaltis');
   assert.equal(await linha.run('window.PlacarLinhaShootout.debug().shown'), true);
   assert.equal(await linha.run("document.querySelectorAll('.linha-shootout .lso-k').length"), 10);
+  // Pênalti perdido é só a bolinha vermelha, sem o X; a sigla fica no meio da pílula do time.
+  assert.equal(await linha.run("[...document.querySelectorAll('.linha-shootout .lso-k.is-miss')].map(ball => ball.textContent).join('|')"), '');
+  const gaps = JSON.parse(await linha.run("JSON.stringify([...document.querySelectorAll('.linha-shootout .lso-abbr')].map(abbr => { const a = abbr.getBoundingClientRect(); const p = abbr.parentNode.getBoundingClientRect(); return Math.abs((a.left - p.left) - (p.right - a.right)); }))"));
+  gaps.forEach(gap => assert.ok(gap <= 2, `sigla fora do centro (${gap}px)`));
   await patchVisual({ cardShow: { id: Date.now(), side: 'home', type: 'yellow', number: '5', name: 'Pulgar' } });
   await wait(1200);
   assert.equal((await debug(linha)).showing, null, 'nada por cima da disputa');

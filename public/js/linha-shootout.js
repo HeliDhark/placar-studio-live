@@ -79,8 +79,7 @@
       kicks.firstChild.textContent = '';
       snap[key].marks.forEach((mark, slot) => {
         const isNext = snap.next && snap.next.side === key && snap.next.index === slot;
-        const ball = make(`lso-k ${mark === 'hit' ? 'is-hit' : mark === 'miss' ? 'is-miss' : isNext ? 'is-next' : 'is-wait'}`, kicks.firstChild, 'span');
-        if (mark === 'miss') ball.textContent = '✕';
+        make(`lso-k ${mark === 'hit' ? 'is-hit' : mark === 'miss' ? 'is-miss' : isNext ? 'is-next' : 'is-wait'}`, kicks.firstChild, 'span');
       });
     });
   }

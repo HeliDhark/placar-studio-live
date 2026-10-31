@@ -57,7 +57,7 @@
 .lso-line{display:flex;height:52px;margin-bottom:6px}
 .lso-pill{position:relative;height:52px;border-radius:17px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:0 26px;color:#fff;white-space:nowrap}
 .lso-pill+.lso-pill{margin-left:-17px;padding-left:43px}
-.lso-team{width:144px;justify-content:flex-start;padding-left:22px}
+.lso-team{width:144px;padding:0}
 .lso-abbr{display:block;font:700 44px/1 'League Spartan',Arial,sans-serif;transform:translateY(4px)}
 .lso-score{width:109px;background:#0b0b0b}
 .lso-score.is-won{box-shadow:inset 0 -4px 0 #ffd400}
