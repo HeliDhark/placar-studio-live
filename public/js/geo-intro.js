@@ -116,13 +116,17 @@
   }
 
   // O nome encolhe até caber nos 486 px do painel (24 px de folga de cada lado).
+  // Se nem no mínimo couber, o nome se comprime na largura em vez de ser cortado.
   function fitName(node) {
+    const label = node.firstChild;
     let size = NAME_MAX;
+    label.style.transform = '';
     node.style.fontSize = `${size}px`;
-    while (size > NAME_MIN && node.firstChild.scrollWidth > NAME_ROOM) {
+    while (size > NAME_MIN && label.scrollWidth > NAME_ROOM) {
       size -= 2;
       node.style.fontSize = `${size}px`;
     }
+    if (label.scrollWidth > NAME_ROOM) label.style.transform = `scaleX(${(NAME_ROOM / label.scrollWidth).toFixed(4)})`;
   }
 
   function infoBox(parent, className, parts) {

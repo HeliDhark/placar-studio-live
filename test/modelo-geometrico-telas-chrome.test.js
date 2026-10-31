@@ -192,6 +192,13 @@ test('Geométrico no Chrome: apresentação em degrau (posições, conteúdo, co
   const fits = await client.run("(() => { const n = document.querySelector('.geo-intro-name.is-home'); return n.firstChild.scrollWidth <= 438 && parseFloat(n.style.fontSize) >= 36 && parseFloat(n.style.fontSize) < 64; })()");
   assert.equal(fits, true, 'nome longo cabe');
   await client.run('window.PlacarGeoIntro.stop(false)');
+  // Nome que não cabe nem no tamanho mínimo: a fonte fica no mínimo e o nome se comprime na largura.
+  await startIntro({ match: {}, teams: { home: { name: 'Clube de Regatas do Flamengo', abbr: 'FLA', primary: '#c3281e' }, away: { name: 'Boca', abbr: 'BOC', primary: '#0d47a1' } } });
+  await wait(300);
+  const squeezed = JSON.parse(await client.run("(() => { const n = document.querySelector('.geo-intro-name.is-home'); const t = n.firstChild.getBoundingClientRect(); const box = n.getBoundingClientRect(); return JSON.stringify({ size: parseFloat(n.style.fontSize), left: t.left - box.left, right: box.right - t.right }); })()"));
+  assert.equal(squeezed.size, 36);
+  assert.ok(squeezed.left >= 23 && squeezed.right >= 23, `nome comprimido dentro da caixa (${JSON.stringify(squeezed)})`);
+  await client.run('window.PlacarGeoIntro.stop(false)');
   await wait(100);
   assert.equal(await client.run('window.PlacarGeoIntro.busy()'), false, 'PlacarGeoIntro não deve mais estar busy');
   assert.equal(await client.run("Boolean(document.querySelector('.geo-intro-stage'))"), false, 'Stage intro desmontado');

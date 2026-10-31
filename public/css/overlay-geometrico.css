@@ -97,6 +97,7 @@
 .geo-intro-base.is-away .geo-intro-base-stripe{top:0}.geo-intro-base.is-away .geo-intro-base-line{top:18px}
 .geo-intro-name{position:absolute;width:486px;height:96px;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:400 64px/1 Anton,Impact,sans-serif;letter-spacing:1px;white-space:nowrap;overflow:hidden}
 .geo-intro-name.is-home{left:471px;top:839px}.geo-intro-name.is-away{left:957px;top:170px}
+.geo-intro-name>span{flex:none}
 .geo-intro-city{position:absolute;height:40px;padding:0 18px;background:#fff;color:#111;display:flex;align-items:center;font:700 22px/1 'League Spartan',Arial,sans-serif;letter-spacing:.5px;white-space:nowrap}
 .geo-intro-city.is-home{left:471px;top:935px}.geo-intro-city.is-away{right:477px;top:130px}
 .geo-intro-info{position:absolute;height:52px;padding:0 22px;background:#fff;color:#111;display:flex;align-items:center;gap:16px;font:700 26px/1 'League Spartan',Arial,sans-serif;white-space:nowrap}
