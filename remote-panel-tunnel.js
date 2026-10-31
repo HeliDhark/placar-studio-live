@@ -96,6 +96,8 @@ function createAuthenticatedGateway({ originPort, token }) {
     for (const name of Object.keys(headers)) {
       if (name.startsWith('cf-') || name.startsWith('x-forwarded-')) delete headers[name];
     }
+    // Pelo túnel o pedido chega ao servidor como local; esta marca diz que veio de fora.
+    headers['x-placar-remote-panel'] = '1';
 
     const upstream = http.request({
       host: '127.0.0.1',

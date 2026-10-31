@@ -81,3 +81,23 @@ test('gateway do painel exige a chave, cria cookie protegido e bloqueia alteraç
     await close(origin);
   }
 });
+
+test('gateway marca os pedidos do túnel para o servidor saber que vieram de fora', async () => {
+  let seen = null;
+  const origin = http.createServer((request, response) => {
+    seen = request.headers;
+    response.end('ok');
+  });
+  const originPort = await listen(origin);
+  const token = 'b'.repeat(43);
+  const gateway = createAuthenticatedGateway({ originPort, token });
+  const gatewayPort = await gateway.listen();
+  try {
+    const response = await fetch(`http://127.0.0.1:${gatewayPort}/api/state?token=${token}`, { headers: { 'x-placar-remote-panel': '0' } });
+    assert.equal(response.status, 200);
+    assert.equal(seen['x-placar-remote-panel'], '1');
+  } finally {
+    await gateway.close();
+    await close(origin);
+  }
+});
