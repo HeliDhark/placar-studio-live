@@ -169,16 +169,24 @@ test('Geométrico no Chrome: apresentação em degrau (posições, conteúdo, co
     assert.ok(transform === 'none' || transform === 'scale(1)', `${name} sem deslocamento (${transform})`);
   });
   assert.equal(await style('.geo-intro-panel.is-home .geo-intro-curtain', 'height'), '0%');
-  // 0,7 s: painel da casa inteiro, cortina cobrindo metade, visitante ainda fechado.
-  await client.run('window.PlacarGeoIntro.setProgress(700 / 3400)');
+  // Os dois painéis animam juntos (pedido do usuário). 0,25 s: os dois crescendo pela metade.
+  await client.run('window.PlacarGeoIntro.setProgress(250 / 2400)');
+  const hiddenPart = async key => Number((await style(`.geo-intro-panel.is-${key}`, 'clipPath')).match(/([\d.]+)%/)[1]);
+  const [homeHidden, awayHidden] = [await hiddenPart('home'), await hiddenPart('away')];
+  assert.ok(homeHidden > 10 && homeHidden < 90 && homeHidden === awayHidden, `os dois crescendo juntos (${homeHidden} / ${awayHidden})`);
+  assert.equal(await style('.geo-intro-panel.is-away', 'opacity'), '1');
+  // 0,7 s: os dois inteiros, as duas cortinas cobrindo metade.
+  await client.run('window.PlacarGeoIntro.setProgress(700 / 2400)');
   assert.match(await style('.geo-intro-panel.is-home', 'clipPath'), /^inset\((0(px|%)? ?)+\)$/);
-  const curtain = parseFloat(await style('.geo-intro-panel.is-home .geo-intro-curtain', 'height'));
-  assert.ok(curtain > 40 && curtain < 60, `cortina no meio (${curtain})`);
-  assert.equal(await style('.geo-intro-panel.is-away', 'opacity'), '0');
-  // 2,0 s: casa já revelada; visitante com a cortina subindo; nomes ainda apagados.
-  await client.run('window.PlacarGeoIntro.setProgress(2000 / 3400)');
-  assert.equal(await style('.geo-intro-panel.is-home .geo-intro-curtain', 'height'), '0%', 'casa já revelada');
-  assert.equal(parseFloat(await style('.geo-intro-panel.is-away .geo-intro-curtain', 'height')) > 90, true, 'visitante coberto');
+  assert.match(await style('.geo-intro-panel.is-away', 'clipPath'), /^inset\((0(px|%)? ?)+\)$/);
+  for (const key of ['home', 'away']) {
+    const curtain = parseFloat(await style(`.geo-intro-panel.is-${key} .geo-intro-curtain`, 'height'));
+    assert.ok(curtain > 40 && curtain < 60, `cortina ${key} no meio (${curtain})`);
+  }
+  // 1,3 s: os dois revelados; nomes ainda apagados.
+  await client.run('window.PlacarGeoIntro.setProgress(1300 / 2400)');
+  assert.equal(await style('.geo-intro-panel.is-home .geo-intro-curtain', 'height'), '0%', 'casa revelada');
+  assert.equal(await style('.geo-intro-panel.is-away .geo-intro-curtain', 'height'), '0%', 'visitante revelado');
   assert.equal(await style('.geo-intro-name.is-home', 'opacity'), '0');
   await client.run('window.PlacarGeoIntro.setProgress(1)');
   await client.run('window.PlacarGeoIntro.stop(false)');

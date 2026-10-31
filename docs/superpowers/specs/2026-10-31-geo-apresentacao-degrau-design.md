@@ -39,7 +39,10 @@ Regras de conteúdo:
 - Cor da faixa: a cor primária do time como a apresentação atual já calcula (`liftBlack`).
 - Escudo ausente: o painel fica preto com a sigla em Anton 160 px branca no centro.
 
-## Animação de entrada (~3,4 s)
+## Animação de entrada (~2,4 s)
+
+**Ajuste 2026-10-31 (usuário):** os dois painéis animam ao mesmo tempo — passos 1–3 valem para os dois lados juntos
+(casa de cima, visitante de baixo); passo 5 em 1,3–1,9 s e passo 6 em 1,9–2,4 s. O texto abaixo é o original.
 
 1. **0–0,5 s** painel da casa desce de cima (cresce de altura 0 a 667, ancorado no topo), já com o escudo.
 2. **0,5–0,9 s** cortina na cor do time desce de cima até embaixo e cobre o painel.

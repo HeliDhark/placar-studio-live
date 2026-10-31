@@ -60,7 +60,7 @@
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
-  const ENTRY_DURATION_MS = 3400;
+  const ENTRY_DURATION_MS = 2400;
   const EXIT_DURATION_MS = 380;
   const NAME_MAX = 64;
   const NAME_MIN = 36;
@@ -184,15 +184,15 @@
       side.curtain.style.height = `${(covered * 100).toFixed(2)}%`;
     };
     panelStep(home, 0, 500, 900, true);
-    panelStep(away, 1000, 1500, 1900, false);
-    const extras = span(ms, 2300, 2900);
+    panelStep(away, 0, 500, 900, false);
+    const extras = span(ms, 1300, 1900);
     seam.style.opacity = String(extras);
     vs.style.opacity = String(extras);
     vs.style.transform = `scale(${(0.6 + 0.4 * extras).toFixed(3)})`;
     // Peças dos nomes saem de trás do painel: as da casa descem, as do visitante sobem.
     home.extras.forEach(node => { node.style.opacity = String(extras); node.style.transform = extras >= 1 ? 'none' : `translateY(${(-24 * (1 - extras)).toFixed(1)}px)`; });
     away.extras.forEach(node => { node.style.opacity = String(extras); node.style.transform = extras >= 1 ? 'none' : `translateY(${(24 * (1 - extras)).toFixed(1)}px)`; });
-    const info = span(ms, 2900, 3400);
+    const info = span(ms, 1900, 2400);
     boxes.forEach(node => { node.style.opacity = String(info); node.style.transform = info >= 1 ? 'none' : `translateY(${(16 * (1 - info)).toFixed(1)}px)`; });
   }
 
