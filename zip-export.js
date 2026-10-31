@@ -15,12 +15,14 @@ function dosDateTime(date) {
   };
 }
 
-function write(output, chunk) {
+// Se quem baixa cancela, a saída fecha sem 'drain': 'aborted' rejeita e tudo é solto.
+function write(output, chunk, aborted) {
+  if (output.destroyed) return Promise.reject(new Error('Saída fechada antes do fim do pacote.'));
   if (output.write(chunk)) return Promise.resolve();
-  return new Promise(resolve => output.once('drain', resolve));
+  return Promise.race([new Promise(resolve => output.once('drain', resolve)), aborted]);
 }
 
-async function writeEntry(output, entry, offset) {
+async function writeEntry(output, entry, offset, aborted) {
   const name = Buffer.from(entry.name, 'utf8');
   const stamp = dosDateTime(entry.path ? fs.statSync(entry.path).mtime : new Date());
   const header = Buffer.alloc(30);
@@ -31,8 +33,8 @@ async function writeEntry(output, entry, offset) {
   header.writeUInt16LE(stamp.time, 10);
   header.writeUInt16LE(stamp.date, 12);
   header.writeUInt16LE(name.length, 26);
-  await write(output, header);
-  await write(output, name);
+  await write(output, header, aborted);
+  await write(output, name, aborted);
 
   let crc = 0;
   let size = 0;
@@ -59,14 +61,20 @@ async function writeEntry(output, entry, offset) {
     take(entry.data);
     deflate.end(entry.data);
   }
-  await done;
+  try {
+    await Promise.race([done, aborted]);
+  } catch (error) {
+    if (source) source.destroy();
+    deflate.destroy();
+    throw error;
+  }
 
   const descriptor = Buffer.alloc(16);
   descriptor.writeUInt32LE(0x08074b50, 0);
   descriptor.writeUInt32LE(crc >>> 0, 4);
   descriptor.writeUInt32LE(compressed, 8);
   descriptor.writeUInt32LE(size, 12);
-  await write(output, descriptor);
+  await write(output, descriptor, aborted);
 
   const central = Buffer.alloc(46);
   central.writeUInt32LE(0x02014b50, 0);
@@ -85,10 +93,17 @@ async function writeEntry(output, entry, offset) {
 }
 
 async function createZipStream(entries, output) {
+  let fail;
+  const aborted = new Promise((resolve, reject) => {
+    fail = () => reject(new Error('Saída fechada antes do fim do pacote.'));
+    output.once('close', fail);
+    output.once('error', fail);
+  });
+  aborted.catch(() => {});
   const records = [];
   let offset = 0;
   for (const entry of entries) {
-    const { record, length } = await writeEntry(output, entry, offset);
+    const { record, length } = await writeEntry(output, entry, offset, aborted);
     records.push(record);
     offset += length;
   }
@@ -99,8 +114,10 @@ async function createZipStream(entries, output) {
   end.writeUInt16LE(records.length, 10);
   end.writeUInt32LE(directory.length, 12);
   end.writeUInt32LE(offset, 16);
-  await write(output, directory);
-  await write(output, end);
+  await write(output, directory, aborted);
+  await write(output, end, aborted);
+  output.off('close', fail);
+  output.off('error', fail);
 }
 
 module.exports = { createZipStream };

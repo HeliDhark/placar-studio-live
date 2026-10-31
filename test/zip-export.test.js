@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { PassThrough } = require('node:stream');
+const { PassThrough, Writable } = require('node:stream');
 const { createZipStream } = require('../zip-export');
 const { readZip } = require('./zip-reader');
 
@@ -46,3 +46,23 @@ test('arquivo inexistente rejeita', async () => {
   await assert.rejects(zipToBuffer([{ name: 'x', path: path.join(os.tmpdir(), 'nao-existe-placar-zip.bin') }]));
 });
 
+
+test('download cancelado no meio encerra e solta o arquivo', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'placar-zip-test-'));
+  try {
+    const bigPath = path.join(dir, 'grande.bin');
+    fs.writeFileSync(bigPath, crypto.randomBytes(4 * 1024 * 1024));
+    // Saída que nunca escoa, como um navegador parado; depois é fechada.
+    const output = new Writable({ highWaterMark: 1024, write() {} });
+    const zipping = createZipStream([{ name: 'a.bin', path: bigPath }, { name: 'b.txt', data: Buffer.from('x') }], output);
+    setTimeout(() => output.destroy(), 100);
+    const outcome = await Promise.race([
+      zipping.then(() => 'terminou', () => 'rejeitou'),
+      new Promise(resolve => setTimeout(() => resolve('pendurado'), 3000))
+    ]);
+    assert.equal(outcome, 'rejeitou');
+    fs.renameSync(bigPath, `${bigPath}.movido`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
