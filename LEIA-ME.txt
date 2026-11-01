@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.85
+PLACAR STUDIO LIVE 1.0.86
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,10 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Promo de evento do Modelo TV (1.0.86): nova aba "Promo" no Ao vivo. Logo do evento (imagem
+enviada pelo painel, até 2 MB; fica lembrado no navegador) e duas linhas de texto, no canto
+superior direito. Divide o canto com os próximos jogos: o último que entrar fica.
 
 Próximos jogos do Modelo TV (1.0.85): nova aba "Próximos jogos" no Ao vivo. Um ou dois jogos
 com os times do Banco (busca pelo nome; escudo e cor vêm do Banco), campeonato e dia/hora, no
