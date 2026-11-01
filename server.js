@@ -1244,6 +1244,19 @@ function migrateState(value) {
   };
   value.visual.nameShow = textRequest(value.visual.nameShow, { name: 60, line: 80 });
   value.visual.textShow = textRequest(value.visual.textShow, { topic: 50, body: 160 });
+  // Próximos jogos (Modelo TV): até dois jogos com times do Banco, campeonato e dia/hora.
+  const nextShow = safeObject(value.visual.nextShow) ? value.visual.nextShow : {};
+  const nextSeconds = Math.round(Number(nextShow.seconds) || 0);
+  value.visual.nextShow = {
+    id: Math.max(0, Math.floor(Number(nextShow.id) || 0)),
+    action: nextShow.action === 'show' ? 'show' : 'hide',
+    seconds: nextSeconds ? Math.max(1, Math.min(120, nextSeconds)) : 10,
+    fixed: Boolean(nextShow.fixed),
+    games: (Array.isArray(nextShow.games) ? nextShow.games : []).filter(safeObject).slice(0, 2)
+      .map(game => ({ homeId: cleanId(game.homeId), awayId: cleanId(game.awayId) })),
+    title: cleanText(nextShow.title, 40),
+    when: cleanText(nextShow.when, 40)
+  };
   // VAR (Modelo 3): checagem, decisão ou retirar; lado opcional e jogador para os casos de cartão.
   const varRequest = safeObject(value.visual.varShow) ? value.visual.varShow : {};
   const varDecisions = ['goalConfirmed', 'goalCancelled', 'penaltyAwarded', 'penaltyCancelled', 'redCard', 'cardCancelled', 'identity', 'cornerCorrected', 'decisionKept', 'custom'];

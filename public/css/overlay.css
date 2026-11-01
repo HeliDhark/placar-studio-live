@@ -58,3 +58,11 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .tvt-body{position:absolute;top:940px;height:72px;background:linear-gradient(90deg,rgba(10,22,40,.9),rgba(10,30,52,.8));color:#d9f5a8;font-weight:600;line-height:1.2;padding:0 26px;box-sizing:border-box;display:flex;align-items:center;overflow:hidden}
 .tvt-body .tvt-label{white-space:normal;max-height:2.4em;overflow:hidden}
 .tvt-block{position:absolute;top:940px;height:72px;background:#cdf79d;display:none}
+
+/* Próximos jogos do Modelo TV: canto superior direito, escudos e faixas dos times, campeonato e dia/hora embaixo. */
+.tvn-box{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:18;pointer-events:none;font-family:"Segoe UI",Arial,sans-serif}
+.tvn-band{position:absolute;width:120px;height:64px}
+.tvn-crest{position:absolute;width:92px;height:92px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+.tvn-crest.is-fallback{border-radius:50%;background:#111;color:#fff;font-weight:700;font-size:26px;line-height:92px;text-align:center}
+.tvn-info{position:absolute;color:#fff;font-weight:700;font-size:20px;line-height:1.25;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.7);letter-spacing:.3px}
+.tvn-when{font-weight:600;font-size:17px;color:#e9f7d2}

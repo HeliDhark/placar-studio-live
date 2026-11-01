@@ -280,6 +280,8 @@
     const maxGameEventId = list.filter(e => e.gameId === game.id || (e.type === 'goalTest' && (e.data || {}).visualId === selectedVisual.id)).reduce((max, e) => Math.max(max, Number(e.id) || 0), lastGameEventId);
     lastEventByGame.set(gameKey, maxGameEventId);
     const firstRender = isNewGameForOverlay;
+    // Próximos jogos (Modelo TV): canto superior direito; as telas cheias do Modelo 3 têm a vez.
+    if (window.PlacarTvNext) window.PlacarTvNext.update(visual.nextShow || {}, state.catalog || {}, scoreboardModule.template === 'tv', { blocked: model3LineupBusy() });
     // Textos (Modelo TV): GC de nome e lower third; as telas cheias do Modelo 3 têm a vez.
     if (window.PlacarTvTexts) window.PlacarTvTexts.update({ name: visual.nameShow, text: visual.textShow }, scoreboardModule.template === 'tv', { blocked: model3LineupBusy() });
     // Placar embaixo (Modelo TV): pedido do painel e o automático no intervalo e no fim de jogo (chave ligada).

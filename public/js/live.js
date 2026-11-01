@@ -1056,6 +1056,28 @@
       control.queuePatch({ visual: { officialsShow: { id: Date.now(), action: 'show', seconds, fixed: $('#officialsFixed').checked } } });
       control.toast('Arbitragem no ar.');
     });
+    // Próximos jogos (Modelo TV): times do Banco pelo nome (lista com busca), pelo tempo ou fixo até Retirar.
+    $('#nextShowButton').addEventListener('click', () => {
+      const teams = (state().catalog && state().catalog.teams) || [];
+      const byName = value => {
+        const wanted = String(value || '').trim().toLocaleLowerCase('pt-BR');
+        return wanted ? teams.find(team => team.name.toLocaleLowerCase('pt-BR') === wanted) : null;
+      };
+      const games = [];
+      for (const index of [1, 2]) {
+        const homeText = $('#nextHome' + index).value.trim();
+        const awayText = $('#nextAway' + index).value.trim();
+        if (!homeText && !awayText) continue;
+        const home = byName(homeText);
+        const away = byName(awayText);
+        if (!home || !away) return control.toast('Jogo ' + index + ': escolha os dois times da lista do Banco.', true);
+        games.push({ homeId: home.id, awayId: away.id });
+      }
+      if (!games.length) return control.toast('Escolha os times de pelo menos um jogo.', true);
+      const seconds = Math.max(1, Math.min(120, Math.round(Number($('#nextSeconds').value) || 10)));
+      control.queuePatch({ visual: { nextShow: { id: Date.now(), action: 'show', seconds, fixed: $('#nextFixed').checked, games, title: $('#nextTitle').value.trim(), when: $('#nextWhen').value.trim() } } });
+    });
+    $('#nextHideButton').addEventListener('click', () => control.queuePatch({ visual: { nextShow: { id: Date.now(), action: 'hide' } } }));
     // Textos (Modelo TV): GC de nome e lower third, pelo tempo ou fixos até Retirar.
     const textSeconds = id => Math.max(1, Math.min(120, Math.round(Number($(id).value) || 10)));
     $('#nameShowButton').addEventListener('click', () => {
@@ -1092,6 +1114,18 @@
     playTrackEvents();
     renderTrackControls();
     renderOfficials();
+    renderNextTeams();
+  }
+
+  // Lista dos times do Banco para a busca dos próximos jogos (refeita só quando o Banco muda).
+  let nextTeamsKey = '';
+  function renderNextTeams() {
+    const teams = ((state().catalog && state().catalog.teams) || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const key = teams.map(team => team.id + team.name).join('|');
+    if (key === nextTeamsKey) return;
+    nextTeamsKey = key;
+    const list = $('#nextTeamList');
+    list.replaceChildren(...teams.map(team => { const option = document.createElement('option'); option.value = team.name; return option; }));
   }
 
   // Aviso da arbitragem: nenhum árbitro preenchido no jogo ativo.
