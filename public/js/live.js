@@ -1056,6 +1056,21 @@
       control.queuePatch({ visual: { officialsShow: { id: Date.now(), action: 'show', seconds, fixed: $('#officialsFixed').checked } } });
       control.toast('Arbitragem no ar.');
     });
+    // Textos (Modelo TV): GC de nome e lower third, pelo tempo ou fixos até Retirar.
+    const textSeconds = id => Math.max(1, Math.min(120, Math.round(Number($(id).value) || 10)));
+    $('#nameShowButton').addEventListener('click', () => {
+      const name = $('#nameShowName').value.trim();
+      if (!name) return control.toast('Escreva o nome.', true);
+      control.queuePatch({ visual: { nameShow: { id: Date.now(), action: 'show', seconds: textSeconds('#nameShowSeconds'), fixed: $('#nameShowFixed').checked, name, line: $('#nameShowLine').value.trim() } } });
+    });
+    $('#nameHideButton').addEventListener('click', () => control.queuePatch({ visual: { nameShow: { id: Date.now(), action: 'hide' } } }));
+    $('#textShowButton').addEventListener('click', () => {
+      const topic = $('#textShowTopic').value.trim();
+      const body = $('#textShowBody').value.trim();
+      if (!topic && !body) return control.toast('Escreva o assunto ou o texto.', true);
+      control.queuePatch({ visual: { textShow: { id: Date.now(), action: 'show', seconds: textSeconds('#textShowSeconds'), fixed: $('#textShowFixed').checked, topic, body } } });
+    });
+    $('#textHideButton').addEventListener('click', () => control.queuePatch({ visual: { textShow: { id: Date.now(), action: 'hide' } } }));
     // Placar embaixo (Modelo TV): pelo tempo ou fixa até Retirar.
     $('#lowScoreShow').addEventListener('click', () => {
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#lowScoreSeconds').value) || 10)));

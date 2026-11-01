@@ -1230,6 +1230,20 @@ function migrateState(value) {
     fixed: Boolean(lowScoreShow.fixed)
   };
   value.visual.lowScoreAuto = value.visual.lowScoreAuto !== false;
+  // Textos (Modelo TV): GC de nome (nome + segunda linha) e lower third de uso geral (assunto + texto).
+  const textRequest = (source, fields) => {
+    const request = safeObject(source) ? source : {};
+    const seconds = Math.round(Number(request.seconds) || 0);
+    return {
+      id: Math.max(0, Math.floor(Number(request.id) || 0)),
+      action: request.action === 'show' ? 'show' : 'hide',
+      seconds: seconds ? Math.max(1, Math.min(120, seconds)) : 10,
+      fixed: Boolean(request.fixed),
+      ...Object.fromEntries(Object.entries(fields).map(([key, max]) => [key, cleanText(request[key], max)]))
+    };
+  };
+  value.visual.nameShow = textRequest(value.visual.nameShow, { name: 60, line: 80 });
+  value.visual.textShow = textRequest(value.visual.textShow, { topic: 50, body: 160 });
   // VAR (Modelo 3): checagem, decisão ou retirar; lado opcional e jogador para os casos de cartão.
   const varRequest = safeObject(value.visual.varShow) ? value.visual.varShow : {};
   const varDecisions = ['goalConfirmed', 'goalCancelled', 'penaltyAwarded', 'penaltyCancelled', 'redCard', 'cardCancelled', 'identity', 'cornerCorrected', 'decisionKept', 'custom'];

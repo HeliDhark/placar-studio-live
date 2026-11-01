@@ -491,7 +491,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.83'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.84'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -2400,7 +2400,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.83'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.84'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });
@@ -2482,4 +2482,18 @@ test('placar embaixo (Modelo TV): servidor normaliza o pedido e a chave do autom
   for (const pattern of [/data-live-section="lowscore"/, /id="lowScoreShow"/, /id="lowScoreSeconds"/, /id="lowScoreFixed"/, /id="lowScoreHide"/, /data-bind="visual.lowScoreAuto"/]) assert.match(control, pattern);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.match(overlay, /tv-lowscore.js/);
+});
+
+test('textos (Modelo TV): servidor normaliza o GC de nome e o lower third; painel tem a aba e os cartões', async () => {
+  const post = body => json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const saved = await post({ visual: {
+    nameShow: { id: 3, action: 'show', seconds: 500, fixed: 1, name: 'N'.repeat(90), line: 'L'.repeat(120) },
+    textShow: { id: 4, action: 'x', seconds: 0, fixed: false, topic: 'T'.repeat(80), body: 'B'.repeat(300) }
+  } });
+  assert.deepEqual(saved.visual.nameShow, { id: 3, action: 'show', seconds: 120, fixed: true, name: 'N'.repeat(60), line: 'L'.repeat(80) });
+  assert.deepEqual(saved.visual.textShow, { id: 4, action: 'hide', seconds: 10, fixed: false, topic: 'T'.repeat(50), body: 'B'.repeat(160) });
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/data-live-section="texts"/, /id="nameShowName"/, /id="nameShowLine"/, /id="nameShowButton"/, /id="nameHideButton"/, /id="textShowTopic"/, /id="textShowBody"/, /id="textShowButton"/, /id="textHideButton"/]) assert.match(control, pattern);
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.match(overlay, /tv-texts.js/);
 });
