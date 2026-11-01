@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:1080px;overflow:hidden;position:relative;font-family:"Segoe UI",Arial,sans-serif;
+ background:linear-gradient(160deg,#2f6b34 0%,#3d8a42 40%,#2b5e30 100%)}
+body:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 120px,transparent 120px 240px)}
+#box{position:absolute;left:120px;width:780px}
+.head{height:48px;background:#1b2a6b;color:#fff;font:700 26px/48px "Segoe UI",Arial,sans-serif;padding-left:22px;letter-spacing:.5px;border-right:5px solid #cdf79d}
+.row{position:relative;height:50px;margin-top:4px;background:linear-gradient(90deg,rgba(10,22,40,.88),rgba(10,30,52,.78));color:#fff;font:700 25px/50px "Segoe UI",Arial,sans-serif;padding-left:22px;white-space:nowrap;overflow:hidden}
+.row .uf{color:#cdd6e6}
+.ico{position:absolute;right:6px;top:5px;width:52px;height:40px;background:#cdf79d;border-radius:2px}
+.ico svg{position:absolute;inset:0;margin:auto}
+.blk{position:absolute;height:40px;background:#cdf79d}
+</style>
+<div id="box"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const six = q.get('avar') !== '0';
+const ICONS = {
+  apito: '<svg width="40" height="30" viewBox="0 0 40 30" fill="none" stroke="#14254f" stroke-width="3"><path d="M4 9h18l10-4v8"/><circle cx="20" cy="17" r="9"/><circle cx="20" cy="17" r="3" fill="#14254f"/></svg>',
+  bandeira: '<svg width="40" height="30" viewBox="0 0 40 30"><rect x="5" y="4" width="30" height="22" fill="none" stroke="#14254f" stroke-width="3"/><rect x="5" y="4" width="15" height="11" fill="#14254f"/><rect x="20" y="15" width="15" height="11" fill="#14254f"/></svg>',
+  placa: '<svg width="40" height="30" viewBox="0 0 40 30" fill="none" stroke="#14254f" stroke-width="3"><rect x="3" y="3" width="34" height="24"/><path d="M14 8v13M10 17l4 4 4-4M26 22V9M22 13l4-4 4 4"/></svg>',
+  var: '<svg width="44" height="30" viewBox="0 0 44 30"><rect x="3" y="3" width="38" height="24" fill="none" stroke="#14254f" stroke-width="3"/><text x="22" y="20" text-anchor="middle" font-family="Segoe UI,Arial" font-weight="800" font-size="13" fill="#14254f">VAR</text></svg>',
+  avar: '<svg width="44" height="30" viewBox="0 0 44 30"><rect x="3" y="3" width="38" height="24" fill="none" stroke="#14254f" stroke-width="3"/><text x="22" y="20" text-anchor="middle" font-family="Segoe UI,Arial" font-weight="800" font-size="11" fill="#14254f">AVAR</text></svg>'
+};
+const PEOPLE = [['CARLOS MENDES', 'SP', 'apito'], ['RENATA SOUZA', 'RJ', 'bandeira'], ['MARCOS VIEIRA LIMA', 'RJ', 'bandeira'], ['JOÃO PAULO ARAÚJO', 'MG', 'placa'], ['FERNANDO COSTA RIBEIRO', 'RS', 'var'], ['ANA BEATRIZ PRADO', 'PR', 'avar']].slice(0, six ? 6 : 5);
+const box = document.getElementById('box');
+box.style.top = (1080 - 90 - (48 + PEOPLE.length * 54)) + 'px';
+const head = document.createElement('div'); head.className = 'head'; head.textContent = 'ARBITRAGEM'; box.appendChild(head);
+const rows = PEOPLE.map(([name, uf, icon]) => {
+  const r = document.createElement('div'); r.className = 'row';
+  r.innerHTML = name + ' <span class="uf">- ' + uf + '</span><div class="ico">' + ICONS[icon] + '</div>';
+  box.appendChild(r); return r;
+});
+const ease = t => { t = Math.max(0, Math.min(1, t)); if (t === 0 || t === 1) return t; let lo = 0, hi = 1, u = t; for (let i = 0; i < 30; i++) { u = (lo + hi) / 2; const x = 3*(1-u)*(1-u)*u*.42 + u*u*u; if (x < t) lo = u; else hi = u; } return 3*(1-u)*u*u + u*u*u; };
+const span = (ms, a, b) => ease((ms - a) / (b - a));
+// Blocos verdes em escada: um por linha (e o do cabeçalho), da esquerda para a direita; cada bloco puxa a linha.
+const blocks = [head, ...rows].map((node, i) => { const b = document.createElement('div'); b.className = 'blk'; box.appendChild(b); return { node, b, i }; });
+function at(ms) {
+  blocks.forEach(({ node, b, i }) => {
+    const d = i * 70;
+    const lead = span(ms, d, d + 500), trail = span(ms, d + 180, d + 680);
+    const top = node.offsetTop + (node === head ? 4 : 5);
+    node.style.clipPath = 'inset(0 ' + ((1 - trail) * 100).toFixed(2) + '% 0 0)';
+    const left = trail * 780, right = lead * 780;
+    b.style.top = top + 'px'; b.style.left = left + 'px'; b.style.width = Math.max(0, right - left - (lead >= 1 ? 9999 : 0)) + 'px';
+    b.style.display = lead > 0 && trail < 1 ? 'block' : 'none';
+    const ico = node.querySelector('.ico');
+    if (ico) { const p = span(ms, d + 600, d + 900); ico.style.opacity = p; ico.style.transform = 'scale(' + (0.6 + 0.4 * p) + ')'; }
+  });
+}
+at(Number(q.get('t') || 9999));
+</script>
