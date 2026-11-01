@@ -879,9 +879,21 @@
         return CARD_NAME_WIDTH / (Math.abs(context.getTransform().a) || 1);
       },
       font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
-      weight: (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold '
+      // Proporção da transmissão (Globo, cartão amarelo de 2026): o nome um pouco menor e a linha do cartão fina e
+      // menor (na reserva saía tudo em negrito e grande).
+      weight: (layer, family) => isClockFont(layer) || isCardLabel(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold ',
+      capHeight(layer, ctx) {
+        const scale = isCardLabel(layer) ? CARD_LABEL_SCALE : String(layer.text.content).trim() === '00 NOME' ? CARD_NAME_SCALE : 0;
+        if (!scale) return 0;
+        const family = this.font(layer);
+        ctx.font = `${this.weight(layer, family)}${layer.text.size * 3}px ${family}`;
+        return (ctx.measureText('H').actualBoundingBoxAscent || layer.text.size * 2.1) * scale;
+      }
     };
   }
+  const CARD_NAME_SCALE = 0.875;
+  const CARD_LABEL_SCALE = 0.91;
+  const isCardLabel = layer => ['CARTÃO AMARELO', 'CARTÃO VERMELHO'].includes(String(layer.text && layer.text.content || '').trim());
 
   // GC de substituição (projeto "Substituição"): o texto sem rótulo (triângulo vermelho) é quem sai e aparece
   // sozinho primeiro; o "3 LÉO ORTIZ Copy" (triângulo verde) é quem entra e fica sozinho no fim.
