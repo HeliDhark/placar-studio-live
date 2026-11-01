@@ -1056,6 +1056,33 @@
       control.queuePatch({ visual: { officialsShow: { id: Date.now(), action: 'show', seconds, fixed: $('#officialsFixed').checked } } });
       control.toast('Arbitragem no ar.');
     });
+    // Promo de evento (Modelo TV): logo (fica guardado no navegador até trocar) e duas linhas.
+    let promoLogo = '';
+    try { promoLogo = localStorage.getItem('placar.promoLogo') || ''; } catch {}
+    const showPromoLogo = () => { $('#promoLogoPreview').hidden = !promoLogo; if (promoLogo) $('#promoLogoPreview').src = promoLogo; };
+    showPromoLogo();
+    $('#promoLogoFile').addEventListener('change', async event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) { event.target.value = ''; return control.toast('Logo grande demais (até 2 MB).', true); }
+      promoLogo = await window.Placar.fileToDataUrl(file);
+      try { localStorage.setItem('placar.promoLogo', promoLogo); } catch {}
+      showPromoLogo();
+    });
+    $('#promoLogoClear').addEventListener('click', () => {
+      promoLogo = '';
+      $('#promoLogoFile').value = '';
+      try { localStorage.removeItem('placar.promoLogo'); } catch {}
+      showPromoLogo();
+    });
+    $('#promoShowButton').addEventListener('click', () => {
+      const title = $('#promoTitle').value.trim();
+      const line = $('#promoLine').value.trim();
+      if (!promoLogo && !title && !line) return control.toast('Escolha o logo ou escreva o texto.', true);
+      const seconds = Math.max(1, Math.min(120, Math.round(Number($('#promoSeconds').value) || 10)));
+      control.queuePatch({ visual: { promoShow: { id: Date.now(), action: 'show', seconds, fixed: $('#promoFixed').checked, logo: promoLogo, title, line } } });
+    });
+    $('#promoHideButton').addEventListener('click', () => control.queuePatch({ visual: { promoShow: { id: Date.now(), action: 'hide' } } }));
     // Próximos jogos (Modelo TV): times do Banco pelo nome (lista com busca), pelo tempo ou fixo até Retirar.
     $('#nextShowButton').addEventListener('click', () => {
       const teams = (state().catalog && state().catalog.teams) || [];

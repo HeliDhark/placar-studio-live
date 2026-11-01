@@ -2507,3 +2507,16 @@ test('próximos jogos (Modelo TV): servidor normaliza o pedido; painel tem a aba
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.match(overlay, /tv-next.js/);
 });
+
+test('promo de evento (Modelo TV): servidor normaliza o pedido; painel tem a aba e o cartão', async () => {
+  const post = body => json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const saved = await post({ visual: { promoShow: { id: 11, action: 'show', seconds: 999, fixed: 0, logo, title: 'T'.repeat(60), line: 'L'.repeat(70) } } });
+  assert.deepEqual(saved.visual.promoShow, { id: 11, action: 'show', seconds: 120, fixed: false, logo, title: 'T'.repeat(40), line: 'L'.repeat(50) });
+  const bad = await post({ visual: { promoShow: { id: 12, action: 'show', logo: 'javascript:alert(1)' } } });
+  assert.equal(bad.visual.promoShow.logo, '', 'logo que não é imagem é descartado');
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/data-live-section="promo"/, /id="promoLogoFile"/, /id="promoTitle"/, /id="promoLine"/, /id="promoShowButton"/, /id="promoHideButton"/]) assert.match(control, pattern);
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.match(overlay, /tv-promo.js/);
+});

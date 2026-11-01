@@ -125,7 +125,7 @@
           </div>
         </div>
 
-        <div class="live-tabbar" role="tablist" aria-label="Mais do Ao vivo"><button type="button" data-live-section="var">VAR</button><button type="button" data-live-section="lineup">Escalação</button><button type="button" data-live-section="penalties">Pênaltis</button><button type="button" data-live-section="table">Tabelas</button><button type="button" data-live-section="intro">Apresentação</button><button type="button" data-live-section="officials">Arbitragem</button><button type="button" data-live-section="lowscore">Placar embaixo</button><button type="button" data-live-section="texts">Textos</button><button type="button" data-live-section="next">Próximos jogos</button><button type="button" data-live-section="cup">Copa</button><button type="button" data-live-section="events">Acontecimentos</button><button type="button" data-live-section="stats">Estatísticas</button></div>
+        <div class="live-tabbar" role="tablist" aria-label="Mais do Ao vivo"><button type="button" data-live-section="var">VAR</button><button type="button" data-live-section="lineup">Escalação</button><button type="button" data-live-section="penalties">Pênaltis</button><button type="button" data-live-section="table">Tabelas</button><button type="button" data-live-section="intro">Apresentação</button><button type="button" data-live-section="officials">Arbitragem</button><button type="button" data-live-section="lowscore">Placar embaixo</button><button type="button" data-live-section="texts">Textos</button><button type="button" data-live-section="next">Próximos jogos</button><button type="button" data-live-section="promo">Promo</button><button type="button" data-live-section="cup">Copa</button><button type="button" data-live-section="events">Acontecimentos</button><button type="button" data-live-section="stats">Estatísticas</button></div>
         <div class="live-bottom">
           <article class="card live-var-card" data-live-section="var">
             <div class="live-board-head"><span class="eyebrow">VAR</span></div>
@@ -237,6 +237,13 @@
             <div class="form-grid two"><label>Jogo 2 · casa (opcional)<input id="nextHome2" list="nextTeamList" placeholder="Buscar time"></label><label>Jogo 2 · visitante<input id="nextAway2" list="nextTeamList" placeholder="Buscar time"></label></div>
             <div class="form-grid two"><label>Campeonato<input id="nextTitle" maxlength="40" placeholder="Ex.: Brasileirão"></label><label>Dia e hora<input id="nextWhen" maxlength="40" placeholder="Ex.: Quarta 21:30"></label></div>
             <div class="stat-footer"><button id="nextShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="nextSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="nextFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="nextHideButton" class="button ghost">Retirar</button></div>
+          </article>
+          <article class="card live-promo-card" data-live-section="promo">
+            <span class="eyebrow">MODELO 3</span><h2>Promo de evento</h2>
+            <p class="hint">Canto superior direito: o logo do evento (PNG com fundo transparente fica melhor) e duas linhas. Divide o canto com os próximos jogos: o último que entrar fica.</p>
+            <div class="form-grid two"><label>Logo<input id="promoLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><div class="promo-logo-preview"><img id="promoLogoPreview" alt="" hidden><button id="promoLogoClear" class="button ghost small" type="button">Sem logo</button></div></div>
+            <div class="form-grid two"><label>Linha grande<input id="promoTitle" maxlength="40" placeholder="Ex.: GP do Brasil"></label><label>Linha pequena<input id="promoLine" maxlength="50" placeholder="Ex.: Próximo domingo · 13:00"></label></div>
+            <div class="stat-footer"><button id="promoShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="promoSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="promoFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="promoHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-cup-card" data-live-section="cup">
             <span class="eyebrow">MODELO 3</span><h2>Copa</h2>

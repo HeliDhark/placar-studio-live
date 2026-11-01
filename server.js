@@ -1257,6 +1257,19 @@ function migrateState(value) {
     title: cleanText(nextShow.title, 40),
     when: cleanText(nextShow.when, 40)
   };
+  // Promo de evento (Modelo TV): logo (imagem) e duas linhas de texto.
+  const promoShow = safeObject(value.visual.promoShow) ? value.visual.promoShow : {};
+  const promoSeconds = Math.round(Number(promoShow.seconds) || 0);
+  const promoLogo = cleanImage(promoShow.logo);
+  value.visual.promoShow = {
+    id: Math.max(0, Math.floor(Number(promoShow.id) || 0)),
+    action: promoShow.action === 'show' ? 'show' : 'hide',
+    seconds: promoSeconds ? Math.max(1, Math.min(120, promoSeconds)) : 10,
+    fixed: Boolean(promoShow.fixed),
+    logo: promoLogo.length <= 3 * 1024 * 1024 ? promoLogo : '',
+    title: cleanText(promoShow.title, 40),
+    line: cleanText(promoShow.line, 50)
+  };
   // VAR (Modelo 3): checagem, decisão ou retirar; lado opcional e jogador para os casos de cartão.
   const varRequest = safeObject(value.visual.varShow) ? value.visual.varShow : {};
   const varDecisions = ['goalConfirmed', 'goalCancelled', 'penaltyAwarded', 'penaltyCancelled', 'redCard', 'cardCancelled', 'identity', 'cornerCorrected', 'decisionKept', 'custom'];

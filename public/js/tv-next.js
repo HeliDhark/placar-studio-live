@@ -219,7 +219,7 @@
     if (!request.id || request.id === lastRequestId) return;
     lastRequestId = request.id;
     if (request.action !== 'show') { if (box) stop(true); return; }
-    if (!options.blocked) start(request, catalog, { seconds: request.seconds, fixed: Boolean(request.fixed) });
+    if (!options.blocked && start(request, catalog, { seconds: request.seconds, fixed: Boolean(request.fixed) }) && options.onEnter) options.onEnter();
   }
 
   window.PlacarTvNext = {

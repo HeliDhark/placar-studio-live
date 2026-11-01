@@ -281,7 +281,9 @@
     lastEventByGame.set(gameKey, maxGameEventId);
     const firstRender = isNewGameForOverlay;
     // Próximos jogos (Modelo TV): canto superior direito; as telas cheias do Modelo 3 têm a vez.
-    if (window.PlacarTvNext) window.PlacarTvNext.update(visual.nextShow || {}, state.catalog || {}, scoreboardModule.template === 'tv', { blocked: model3LineupBusy() });
+    // Próximos jogos e promo dividem o canto superior direito: quem entra por último fica.
+    if (window.PlacarTvNext) window.PlacarTvNext.update(visual.nextShow || {}, state.catalog || {}, scoreboardModule.template === 'tv', { blocked: model3LineupBusy(), onEnter: () => { if (window.PlacarTvPromo) window.PlacarTvPromo.stop(true); } });
+    if (window.PlacarTvPromo) window.PlacarTvPromo.update(visual.promoShow || {}, scoreboardModule.template === 'tv', { blocked: model3LineupBusy(), onEnter: () => { if (window.PlacarTvNext) window.PlacarTvNext.stop(true); } });
     // Textos (Modelo TV): GC de nome e lower third; as telas cheias do Modelo 3 têm a vez.
     if (window.PlacarTvTexts) window.PlacarTvTexts.update({ name: visual.nameShow, text: visual.textShow }, scoreboardModule.template === 'tv', { blocked: model3LineupBusy() });
     // Placar embaixo (Modelo TV): pedido do painel e o automático no intervalo e no fim de jogo (chave ligada).
