@@ -1,0 +1,80 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url(../../placar-trabalho/public/fonts/anton-latin-400-normal.woff2)}
+@font-face{font-family:Spartan;font-weight:700;src:url(../../placar-trabalho/public/fonts/league-spartan-latin-700-normal.woff2)}
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:1080px;overflow:hidden;position:relative;font-family:Spartan;
+ background:linear-gradient(160deg,#2f6b34 0%,#3d8a42 40%,#2b5e30 100%)}
+body:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 120px,transparent 120px 240px)}
+.bg{position:absolute;inset:0;background:rgba(14,14,14,.74);backdrop-filter:blur(6px)}
+.abs{position:absolute}
+.box{background:#fff;color:#111;font:700 26px/52px Spartan;height:52px;padding:0 22px;white-space:nowrap}
+.box em{font-style:normal;color:#737373;margin:0 12px}
+.panel{left:120px;top:150px;width:440px;height:700px;background:#000;overflow:hidden}
+.panel img{position:absolute;left:50%;top:44px;width:290px;height:290px;object-fit:contain;transform:translateX(-50%)}
+.panel .tname{position:absolute;left:24px;right:24px;top:372px;color:#fff;font:400 64px/1.02 Anton;text-align:center}
+.panel .form{position:absolute;left:0;right:0;bottom:40px;text-align:center;color:#fff;font:400 92px/1 Anton;letter-spacing:2px}
+.panel .formlbl{position:absolute;left:0;right:0;bottom:140px;text-align:center;color:#8a8a8a;font:700 20px Spartan;letter-spacing:3px}
+.curtain{position:absolute;left:0;width:100%;top:0;height:0}
+.base{left:120px;top:850px;width:440px;height:22px}
+.base i{display:block;height:4px;background:#fff}.base b{display:block;height:18px}
+.coach{left:120px;top:872px;width:440px;height:96px;background:#000;color:#fff;padding:14px 24px}
+.coach small{display:block;color:#8a8a8a;font:700 18px Spartan;letter-spacing:3px}
+.coach span{font:400 42px/1.1 Anton}
+.field{left:600px;top:150px;width:640px;height:818px;background:rgba(0,0,0,.55)}
+.field svg{position:absolute;inset:0}
+.tok{position:absolute;width:150px;margin-left:-75px;text-align:center}
+.tok .sq{width:64px;height:64px;margin:0 auto;background:#000;box-shadow:0 0 0 3px #fff;color:#fff;font:400 34px/58px Anton;position:relative}
+.tok .sq:after{content:"";position:absolute;left:0;right:0;bottom:0;height:7px;background:var(--c)}
+.tok .cap{position:absolute;right:-12px;top:-12px;width:26px;height:26px;background:#fff;color:#111;font:700 16px/28px Spartan}
+.tok .nm{display:inline-block;margin-top:10px;background:#fff;color:#111;font:700 17px/28px Spartan;padding:0 10px;white-space:nowrap}
+.list{left:1280px;top:150px;width:520px}
+.row{position:relative;height:56px;margin-bottom:8px;display:flex;background:#000}
+.row .n{width:64px;background:var(--c);color:#111;font:400 32px/56px Anton;text-align:center}
+.row .p{flex:1;color:#fff;font:400 32px/56px Anton;padding-left:20px;white-space:nowrap;overflow:hidden}
+.row .r{width:70px;color:#8a8a8a;font:700 18px/56px Spartan;text-align:center}
+.bench{left:1280px;top:872px;width:520px;background:#000;color:#fff;padding:14px 20px;height:96px}
+.bench small{display:block;color:#8a8a8a;font:700 18px Spartan;letter-spacing:3px;margin-bottom:4px}
+.bench span{font:400 28px/1.15 Anton}
+</style>
+<div class="bg" id="bg"></div>
+<div class="abs box" id="head" style="left:120px;top:78px">ESCALAÇÃO<em>·</em>USL CHAMPIONSHIP</div>
+<div class="abs panel" id="panel"><img src="https://img.sofascore.com/api/v1/team/22004/image"><div class="tname">CHARLESTON<br>BATTERY</div><div class="formlbl">ESQUEMA</div><div class="form">4-4-2</div><div class="curtain" id="curtain"></div></div>
+<div class="abs base" id="base"><i></i><b style="background:linear-gradient(90deg,#fddf12 50%,#000 50%)"></b></div>
+<div class="abs coach" id="coach"><small>TÉCNICO</small><span>BEN PIRMANN</span></div>
+<div class="abs field" id="field"><svg width="640" height="818" viewBox="0 0 640 818" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3">
+<rect x="20" y="20" width="600" height="778"/><line x1="20" y1="409" x2="620" y2="409"/><circle cx="320" cy="409" r="80"/>
+<rect x="150" y="20" width="340" height="130"/><rect x="230" y="20" width="180" height="50"/>
+<rect x="150" y="668" width="340" height="130"/><rect x="230" y="748" width="180" height="50"/></svg></div>
+<div class="abs list" id="list"></div>
+<div class="abs bench" id="bench"><small>RESERVAS</small><span>NATHAN DOSSANTOS · LELAND ARCHER</span></div>
+<script>
+const C = '#fddf12'; document.documentElement.style.setProperty('--c', C);
+const P = [[1,'John Berner','GK'],[42,'Douglas Martínez','DF'],[16,'Graham Smith','DF'],[22,'Joey Akpunonu','DF'],[5,'Sean Suber','DF'],[7,'Langston Blackstock','MF'],[91,'Houssou Landru','MF'],[8,'Emilio Ycaza','MF',1],[29,'Jeremy Kelly','MF'],[90,'Miguel Berry','FW'],[9,'Camilo Sánchez','FW']];
+const RL = { GK: 'GOL', DF: 'DEF', MF: 'MEI', FW: 'ATA' };
+const lines = [[0],[1,2,3,4],[5,6,7,8],[9,10]]; const ys = [735,560,355,165];
+const field = document.getElementById('field'), list = document.getElementById('list'); const toks = [], rows = [];
+lines.forEach((ids, li) => ids.forEach((id, k) => {
+  const p = P[id]; const t = document.createElement('div'); t.className = 'tok';
+  t.style.left = (320 + (k - (ids.length - 1) / 2) * (ids.length > 3 ? 140 : 170)) + 'px'; t.style.top = (ys[li] - 40) + 'px';
+  t.innerHTML = '<div class="sq">' + p[0] + (p[3] ? '<span class="cap">C</span>' : '') + '</div><div class="nm">' + p[1].split(' ').slice(-1)[0].toUpperCase() + '</div>';
+  field.appendChild(t); toks.push([t, li]);
+}));
+P.forEach(p => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<div class="n">' + p[0] + '</div><div class="p">' + p[1].toUpperCase() + (p[3] ? ' (C)' : '') + '</div><div class="r">' + RL[p[2]] + '</div>'; list.appendChild(r); rows.push(r); });
+const ease = t => { t = Math.max(0, Math.min(1, t)); if (t === 0 || t === 1) return t; let lo = 0, hi = 1, u = t; for (let i = 0; i < 30; i++) { u = (lo + hi) / 2; const x = 3*(1-u)*(1-u)*u*.42 + u*u*u; if (x < t) lo = u; else hi = u; } return 3*(1-u)*u*u + u*u*u; };
+const span = (ms, a, b) => ease((ms - a) / (b - a));
+const slide = (n, p, ax, s) => { const o = ((1 - p) * 100).toFixed(2); n.style.opacity = p > 0 ? 1 : 0; n.style.transform = p >= 1 ? '' : 'translate' + ax + '(' + (s < 0 ? '-' : '') + o + '%)'; n.style.clipPath = p >= 1 ? '' : (ax === 'Y' ? (s < 0 ? 'inset(' + o + '% 0 0 0)' : 'inset(0 0 ' + o + '% 0)') : (s < 0 ? 'inset(0 0 0 ' + o + '%)' : 'inset(0 ' + o + '% 0 0)')); };
+function at(ms) {
+  document.getElementById('bg').style.opacity = span(ms, 0, 400);
+  const lead = span(ms, 100, 700), trail = span(ms, 350, 950), pn = document.getElementById('panel'), cu = document.getElementById('curtain');
+  pn.style.clipPath = 'inset(0 0 ' + (1 - lead) * 100 + '% 0)'; cu.style.background = C; cu.style.top = trail * 100 + '%'; cu.style.height = Math.max(0, lead - trail) * 100 + '%';
+  slide(document.getElementById('base'), span(ms, 750, 1150), 'Y', -1);
+  const f = span(ms, 300, 900); field.style.clipPath = 'inset(' + (1 - f) * 100 + '% 0 0 0)';
+  toks.forEach(([t, li], i) => { const p = span(ms, 800 + li * 160 + i * 20, 1250 + li * 160 + i * 20); t.style.opacity = p > 0 ? 1 : 0; t.style.transform = 'translateY(' + (1 - p) * 30 + 'px) scale(' + (.7 + .3 * p) + ')'; });
+  rows.forEach((r, i) => slide(r, span(ms, 700 + i * 55, 1150 + i * 55), 'X', -1));
+  slide(document.getElementById('coach'), span(ms, 1400, 1850), 'Y', -1);
+  slide(document.getElementById('bench'), span(ms, 1550, 2000), 'Y', -1);
+  slide(document.getElementById('head'), span(ms, 1700, 2200), 'X', -1);
+}
+at(Number(new URLSearchParams(location.search).get('t') || 9999));
+</script>

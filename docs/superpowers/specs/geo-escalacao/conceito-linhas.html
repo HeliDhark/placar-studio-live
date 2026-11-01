@@ -1,0 +1,82 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url(../../placar-trabalho/public/fonts/anton-latin-400-normal.woff2)}
+@font-face{font-family:Spartan;font-weight:700;src:url(../../placar-trabalho/public/fonts/league-spartan-latin-700-normal.woff2)}
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:1080px;overflow:hidden;position:relative;font-family:Spartan;
+ background:linear-gradient(160deg,#2f6b34 0%,#3d8a42 40%,#2b5e30 100%)}
+body:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 120px,transparent 120px 240px)}
+.bg{position:absolute;inset:0;background:rgba(14,14,14,.74)}
+.abs{position:absolute}
+.box{background:#fff;color:#111;font:700 26px/52px Spartan;height:52px;padding:0 22px;white-space:nowrap}
+.box em{font-style:normal;color:#737373;margin:0 12px}
+.title{left:120px;top:140px;color:#fff;font:400 96px/1 Anton;letter-spacing:1px}
+.crest{left:1680px;top:60px;width:120px;height:120px;object-fit:contain}
+.card{position:absolute;width:300px}
+.pn{position:relative;width:300px;height:480px;background:#000;overflow:hidden}
+.pn .num{position:absolute;left:0;right:0;top:70px;text-align:center;color:#fff;font:400 230px/1 Anton}
+.pn .ghost{display:none;position:absolute;left:0;right:0;bottom:-40px;text-align:center;color:rgba(255,255,255,.06);font:400 360px/1 Anton}
+.pn .cap{position:absolute;right:18px;top:18px;width:48px;height:48px;background:#fff;color:#111;font:400 32px/48px Anton;text-align:center}
+.pn .cards{position:absolute;left:18px;top:18px;display:flex;gap:8px}
+.pn .cards i{width:30px;height:42px;border-radius:3px;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
+.pn .curtain{position:absolute;left:0;width:100%;height:0}
+.bs{height:22px}.bs i{display:block;height:4px;background:#fff}.bs b{display:block;height:18px}
+.nm{background:#000;color:#fff;padding:12px 18px 14px;height:104px}
+.nm small{display:block;color:#9a9a9a;font:700 19px Spartan;letter-spacing:1px;text-transform:uppercase}
+.nm span{display:block;font:400 50px/1.1 Anton;white-space:nowrap}
+.fn{position:absolute;left:18px;bottom:20px;background:#fff;color:#111;font:700 21px/40px Spartan;padding:0 16px;white-space:nowrap}
+.pos{position:absolute;left:20px;bottom:68px;color:#9a9a9a;font:700 17px/24px Spartan;letter-spacing:3px}
+.steps{right:270px;top:84px;display:flex;gap:6px}
+.steps div{width:96px;height:40px;background:#000;color:#8a8a8a;font:700 18px/40px Spartan;text-align:center;letter-spacing:2px}
+.steps div.on{background:var(--c);color:#111}
+</style>
+<div class="bg" id="bg"></div>
+<div class="abs box" id="head" style="left:120px;top:78px">ESCALAÇÃO<em>·</em>CHARLESTON BATTERY<em>·</em>4-4-2</div>
+<div class="abs title" id="title"></div>
+<img class="abs crest" id="crest" src="https://img.sofascore.com/api/v1/team/22004/image">
+<div id="row"></div>
+<div class="abs steps" id="steps"></div>
+<script>
+const C = '#fddf12'; document.documentElement.style.setProperty('--c', C);
+const LINES = [
+  { label: 'GOLEIRO', pos: 'GOLEIRO', players: [['John', 'Berner', 1, 'GOLEIRO']] },
+  { label: 'DEFESA', pos: 'DEFENSOR', players: [['Douglas', 'Martínez', 42, 'LATERAL-DIREITO'], ['Graham', 'Smith', 16, 'ZAGUEIRO', 0, ['yellow']], ['Joey', 'Akpunonu', 22, 'ZAGUEIRO'], ['Sean', 'Suber', 5, 'LATERAL-ESQUERDO']] },
+  { label: 'MEIO-CAMPO', pos: 'MEIO-CAMPO', players: [['Langston', 'Blackstock', 7, 'MEIA PELA DIREITA'], ['Houssou', 'Landru', 91, 'VOLANTE', 0, ['yellow', 'red']], ['Emilio', 'Ycaza', 8, 'VOLANTE', 1], ['Jeremy', 'Kelly', 29, 'MEIA PELA ESQUERDA']] },
+  { label: 'ATAQUE', pos: 'ATACANTE', players: [['Miguel', 'Berry', 90, 'ATACANTE'], ['Camilo', 'Sánchez', 9, 'CENTROAVANTE']] }
+];
+const q = new URLSearchParams(location.search); const L = LINES[Number(q.get('line') || 1)];
+document.getElementById('title').textContent = L.label;
+document.getElementById('steps').innerHTML = ['GOL', 'DEF', 'MEI', 'ATA'].map((s, i) => '<div class="' + (LINES[i] === L ? 'on' : '') + '">' + s + '</div>').join('');
+const n = L.players.length, W = 300, GAP = 4, total = n * W + (n - 1) * GAP, x0 = 960 - total / 2;
+const row = document.getElementById('row'); const cards = [];
+L.players.forEach((p, i) => {
+  const up = i % 2 === 0; const top = up ? 250 : 310;
+  const c = document.createElement('div'); c.className = 'card'; c.style.left = (x0 + i * (W + GAP)) + 'px'; c.style.top = top + 'px';
+  c.innerHTML = '<div class="pn"><div class="ghost">' + p[2] + '</div><div class="num">' + p[2] + '</div>' + (p[4] ? '<div class="cap">C</div>' : '') +
+    '<div class="fn">' + L.pos + '</div><div class="cards">' + (p[5] || []).map(k => '<i style="background:' + (k === 'red' ? '#e10600' : '#f5c400') + '"></i>').join('') + '</div><div class="curtain"></div></div>' +
+    '<div class="bs"><i></i><b style="background:linear-gradient(90deg,' + (i % 2 ? '#000 50%,' + C + ' 50%' : C + ' 50%,#000 50%') + ')"></b></div>' +
+    '<div class="nm"><small>' + p[0] + '</small><span>' + p[1].toUpperCase() + '</span></div>';
+  row.appendChild(c); cards.push([c, up]);
+});
+const ease = t => { t = Math.max(0, Math.min(1, t)); if (t === 0 || t === 1) return t; let lo = 0, hi = 1, u = t; for (let i = 0; i < 30; i++) { u = (lo + hi) / 2; const x = 3*(1-u)*(1-u)*u*.42 + u*u*u; if (x < t) lo = u; else hi = u; } return 3*(1-u)*u*u + u*u*u; };
+const span = (ms, a, b) => ease((ms - a) / (b - a));
+const slide = (nd, p, ax, s) => { const o = ((1 - p) * 100).toFixed(2); nd.style.opacity = p > 0 ? 1 : 0; nd.style.transform = p >= 1 ? '' : 'translate' + ax + '(' + (s < 0 ? '-' : '') + o + '%)'; nd.style.clipPath = p >= 1 ? '' : (ax === 'Y' ? (s < 0 ? 'inset(' + o + '% 0 0 0)' : 'inset(0 0 ' + o + '% 0)') : (s < 0 ? 'inset(0 0 0 ' + o + '%)' : 'inset(0 ' + o + '% 0 0)')); };
+function at(ms) {
+  document.getElementById('bg').style.opacity = span(ms, 0, 300);
+  slide(document.getElementById('title'), span(ms, 100, 600), 'X', -1);
+  cards.forEach(([c, up], i) => {
+    const d = 250 + i * 120; const pn = c.querySelector('.pn'), cu = c.querySelector('.curtain');
+    const lead = span(ms, d, d + 550), trail = span(ms, d + 220, d + 770);
+    pn.style.clipPath = up ? 'inset(0 0 ' + (1 - lead) * 100 + '% 0)' : 'inset(' + (1 - lead) * 100 + '% 0 0 0)';
+    cu.style.background = C; cu.style.top = up ? trail * 100 + '%' : 'auto'; cu.style.bottom = up ? 'auto' : trail * 100 + '%'; cu.style.height = Math.max(0, lead - trail) * 100 + '%';
+    pn.style.opacity = lead > 0 ? 1 : 0;
+    [c.querySelector('.bs'), c.querySelector('.nm')].forEach((nd, k) => slide(nd, span(ms, d + 650 + k * 70, d + 1100 + k * 70), 'Y', -1));
+    [c.querySelector('.fn'), c.querySelector('.pos')].filter(Boolean).forEach(nd => slide(nd, span(ms, d + 850, d + 1300), 'X', -1));
+    const marks = [...c.querySelectorAll('.cap, .cards i')];
+    marks.forEach((m, k) => { const p = span(ms, d + 950 + k * 80, d + 1250 + k * 80); m.style.transform = 'scale(' + p + ')'; });
+  });
+  slide(document.getElementById('head'), span(ms, 1200, 1700), 'X', -1);
+  slide(document.getElementById('steps'), span(ms, 1300, 1800), 'X', 1);
+}
+at(Number(q.get('t') || 9999));
+</script>
