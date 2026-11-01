@@ -233,6 +233,8 @@
     if (model3TableLink) model3TableLink.update(visual.tableShow || {}, game, scoreboardModule.template, tableState);
     // Copa (Modelo 3): espera escalação, apresentação e tabela completa.
     if (model3CupLink) model3CupLink.update(visual.cupShow || {}, game, scoreboardModule.template, { catalog: state.catalog, blocked: Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy()) || Boolean(model3TableLink && model3TableLink.busy()) });
+    // Arbitragem (Modelo TV): canto inferior esquerdo; as telas cheias do Modelo 3 têm a vez.
+    if (window.PlacarTvOfficials) window.PlacarTvOfficials.update(visual.officialsShow || {}, game, scoreboardModule.template === 'tv', { blocked: model3LineupBusy() });
     // Aviso automático: um time do jogo mudou de posição na classificação ao vivo → mini "Times do jogo" ao vivo.
     const auto = visual.tableAuto || {};
     if (model3TableLink && scoreboardModule.template === 'tv' && auto.enabled && window.PlacarStandings) {

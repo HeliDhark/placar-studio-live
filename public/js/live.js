@@ -1050,6 +1050,13 @@
       control.toast('Apresentação dos times no ar.');
     });
     $('#introHide').addEventListener('click', () => control.queuePatch({ visual: { introShow: { id: Date.now(), action: 'hide', seconds: 8, fixed: false } } }));
+    // Arbitragem (Modelo TV): pelo tempo ou fixa até Retirar.
+    $('#officialsShow').addEventListener('click', () => {
+      const seconds = Math.max(1, Math.min(120, Math.round(Number($('#officialsSeconds').value) || 10)));
+      control.queuePatch({ visual: { officialsShow: { id: Date.now(), action: 'show', seconds, fixed: $('#officialsFixed').checked } } });
+      control.toast('Arbitragem no ar.');
+    });
+    $('#officialsHide').addEventListener('click', () => control.queuePatch({ visual: { officialsShow: { id: Date.now(), action: 'hide', seconds: 10, fixed: false } } }));
   }
 
   function render() {
@@ -1062,6 +1069,14 @@
     renderEvents();
     playTrackEvents();
     renderTrackControls();
+    renderOfficials();
+  }
+
+  // Aviso da arbitragem: nenhum árbitro preenchido no jogo ativo.
+  function renderOfficials() {
+    const officials = ((game() || {}).match || {}).officials || {};
+    const filled = ['referee', 'assistant1', 'assistant2', 'fourth', 'var', 'avar'].some(role => String(officials[role] || '').trim());
+    $('#officialsEmpty').hidden = filled;
   }
 
   // Trilhas de gol: o painel toca como o overlay, só nos acontecimentos novos do jogo em edição (gol e ▶ tocam a trilha

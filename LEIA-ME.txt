@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.77
+PLACAR STUDIO LIVE 1.0.78
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Arbitragem do Modelo TV (1.0.78): nova aba Arbitragem no Ao vivo (Mostrar, Tempo, Fixa,
+Retirar). Canto inferior esquerdo: árbitro (com o país), assistentes, quarto árbitro, VAR e,
+se preenchido, AVAR, cada um com o ícone da função. Quem estiver vazio não aparece; para
+mostrar o estado, escreva no nome ("NOME - SP"). Telas cheias do Modelo TV têm a vez.
 
 Escalação do Geométrico (1.0.77): tela cheia com fundo translúcido. Por time, uma tela por
 linha (goleiro, defesa, meio-campo, ataque) com painéis em degrau: número ou foto, posição,

@@ -491,7 +491,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.77'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.78'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -2400,7 +2400,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.77'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.78'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });
@@ -2413,4 +2413,15 @@ test('apresentação: data, hora e cidade do time limpas no jogo; cidade guardad
   assert.deepEqual([game.match.date, game.match.time, game.teams.home.city, game.teams.away.city], ['SÁB 26 ABR 2025', '16:00', 'Rio de Janeiro - RJ', '']);
   const withTeam = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog: { teams: [{ id: 'pal', name: 'Palmeiras', abbr: 'PAL', city: ' São Paulo - SP ' }] } }) });
   assert.equal(withTeam.catalog.teams.find(team => team.id === 'pal').city, 'São Paulo - SP');
+});
+
+test('arbitragem (Modelo TV): servidor normaliza o pedido e o painel tem a aba e o cartão', async () => {
+  const odd = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { officialsShow: { id: 5, action: 'x', seconds: 500, fixed: 1 } } }) });
+  assert.deepEqual(odd.visual.officialsShow, { id: 5, action: 'hide', seconds: 120, fixed: true });
+  const plain = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { officialsShow: { id: 6, action: 'show', seconds: 0, fixed: false } } }) });
+  assert.deepEqual(plain.visual.officialsShow, { id: 6, action: 'show', seconds: 10, fixed: false });
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/data-live-section="officials"/, /id="officialsShow"/, /id="officialsSeconds"/, /id="officialsFixed"/, /id="officialsHide"/, /id="officialsEmpty"/]) assert.match(control, pattern);
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.match(overlay, /tv-officials.js/);
 });

@@ -1177,6 +1177,15 @@ function migrateState(value) {
     seconds: introSeconds ? Math.max(1, Math.min(120, introSeconds)) : 8,
     fixed: Boolean(intro.fixed)
   };
+  // Arbitragem (Modelo TV): mostrar (pelo tempo ou fixa) ou retirar.
+  const officialsShow = safeObject(value.visual.officialsShow) ? value.visual.officialsShow : {};
+  const officialsSeconds = Math.round(Number(officialsShow.seconds) || 0);
+  value.visual.officialsShow = {
+    id: Math.max(0, Math.floor(Number(officialsShow.id) || 0)),
+    action: officialsShow.action === 'show' ? 'show' : 'hide',
+    seconds: officialsSeconds ? Math.max(1, Math.min(120, officialsSeconds)) : 10,
+    fixed: Boolean(officialsShow.fixed)
+  };
   // VAR (Modelo 3): checagem, decisão ou retirar; lado opcional e jogador para os casos de cartão.
   const varRequest = safeObject(value.visual.varShow) ? value.visual.varShow : {};
   const varDecisions = ['goalConfirmed', 'goalCancelled', 'penaltyAwarded', 'penaltyCancelled', 'redCard', 'cardCancelled', 'identity', 'cornerCorrected', 'decisionKept', 'custom'];

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.77">
-  <link rel="stylesheet" href="css/live.css?v=1.0.77">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.77">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.77">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.77">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.78">
+  <link rel="stylesheet" href="css/live.css?v=1.0.78">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.78">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.78">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.78">
 </head>
 <body>
   <div class="app-shell">
@@ -125,7 +125,7 @@
           </div>
         </div>
 
-        <div class="live-tabbar" role="tablist" aria-label="Mais do Ao vivo"><button type="button" data-live-section="var">VAR</button><button type="button" data-live-section="lineup">Escalação</button><button type="button" data-live-section="penalties">Pênaltis</button><button type="button" data-live-section="table">Tabelas</button><button type="button" data-live-section="intro">Apresentação</button><button type="button" data-live-section="cup">Copa</button><button type="button" data-live-section="events">Acontecimentos</button><button type="button" data-live-section="stats">Estatísticas</button></div>
+        <div class="live-tabbar" role="tablist" aria-label="Mais do Ao vivo"><button type="button" data-live-section="var">VAR</button><button type="button" data-live-section="lineup">Escalação</button><button type="button" data-live-section="penalties">Pênaltis</button><button type="button" data-live-section="table">Tabelas</button><button type="button" data-live-section="intro">Apresentação</button><button type="button" data-live-section="officials">Arbitragem</button><button type="button" data-live-section="cup">Copa</button><button type="button" data-live-section="events">Acontecimentos</button><button type="button" data-live-section="stats">Estatísticas</button></div>
         <div class="live-bottom">
           <article class="card live-var-card" data-live-section="var">
             <div class="live-board-head"><span class="eyebrow">VAR</span></div>
@@ -204,6 +204,12 @@
             <span class="eyebrow">MODELO 3</span><h2>Apresentação dos times</h2>
             <p class="hint">Quadro do pré-jogo em tela cheia: escudos, nomes, campeonato, rodada, estádio e cidade (Preparar jogo &gt; Competição). O placar sai e volta no fim.</p>
             <div class="stat-footer"><button id="introShow" class="button success">Mostrar</button><label>Tempo (s)<input id="introSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="introFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="introHide" class="button ghost">Retirar</button></div>
+          </article>
+          <article class="card live-officials-card" data-live-section="officials">
+            <span class="eyebrow">MODELO 3</span><h2>Arbitragem</h2>
+            <p class="hint">Canto inferior esquerdo: árbitro, assistentes, quarto árbitro, VAR e AVAR (Preparar jogo &gt; Arbitragem). Quem estiver vazio não aparece; para mostrar o estado, escreva no nome ("NOME - SP").</p>
+            <p id="officialsEmpty" class="hint warning" hidden>Nenhum árbitro preenchido neste jogo.</p>
+            <div class="stat-footer"><button id="officialsShow" class="button success">Mostrar</button><label>Tempo (s)<input id="officialsSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="officialsFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="officialsHide" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-cup-card" data-live-section="cup">
             <span class="eyebrow">MODELO 3</span><h2>Copa</h2>
@@ -669,24 +675,24 @@
   </div>
   <div id="toast" class="toast"></div>
   <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
-  <script src="js/common.js?v=1.0.77"></script>
-  <script src="js/standings.js?v=1.0.77"></script>
-  <script src="js/round-feed.js?v=1.0.77"></script>
-  <script src="js/control-rules.js?v=1.0.77"></script>
-  <script src="js/cup-feed.js?v=1.0.77"></script>
-  <script src="js/catalog-apply.js?v=1.0.77"></script>
-  <script src="js/catalog-standings.js?v=1.0.77"></script>
-  <script src="js/knockout.js?v=1.0.77"></script>
-  <script src="js/catalog-knockout.js?v=1.0.77"></script>
-  <script src="js/sofascore-import.js?v=1.0.77"></script>
-  <script src="js/catalog-tree.js?v=1.0.77"></script>
-  <script src="js/tracks-player.js?v=1.0.77"></script>
-  <script src="js/tracks-panel.js?v=1.0.77"></script>
-  <script src="js/catalog.js?v=1.0.77"></script>
-  <script src="js/control-core.js?v=1.0.77"></script>
-  <script src="js/live.js?v=1.0.77"></script>
-  <script src="js/prepare.js?v=1.0.77"></script>
-  <script src="js/scenes.js?v=1.0.77"></script>
-  <script src="js/settings.js?v=1.0.77"></script>
+  <script src="js/common.js?v=1.0.78"></script>
+  <script src="js/standings.js?v=1.0.78"></script>
+  <script src="js/round-feed.js?v=1.0.78"></script>
+  <script src="js/control-rules.js?v=1.0.78"></script>
+  <script src="js/cup-feed.js?v=1.0.78"></script>
+  <script src="js/catalog-apply.js?v=1.0.78"></script>
+  <script src="js/catalog-standings.js?v=1.0.78"></script>
+  <script src="js/knockout.js?v=1.0.78"></script>
+  <script src="js/catalog-knockout.js?v=1.0.78"></script>
+  <script src="js/sofascore-import.js?v=1.0.78"></script>
+  <script src="js/catalog-tree.js?v=1.0.78"></script>
+  <script src="js/tracks-player.js?v=1.0.78"></script>
+  <script src="js/tracks-panel.js?v=1.0.78"></script>
+  <script src="js/catalog.js?v=1.0.78"></script>
+  <script src="js/control-core.js?v=1.0.78"></script>
+  <script src="js/live.js?v=1.0.78"></script>
+  <script src="js/prepare.js?v=1.0.78"></script>
+  <script src="js/scenes.js?v=1.0.78"></script>
+  <script src="js/settings.js?v=1.0.78"></script>
 </body>
 </html>
