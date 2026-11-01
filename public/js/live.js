@@ -1246,12 +1246,14 @@
     }));
     $('#clockStart').addEventListener('click', startClock);
     $('#clockPause').addEventListener('click', pauseClock);
+    // Zerar: para e volta ao começo do tempo atual (relógio que correu sozinho, medições).
+    $('#clockReset').addEventListener('click', () => setClock(rules.clockResetPatch(game().match, Date.now())));
     $$('[data-clock-delta]').forEach(button => button.addEventListener('click', () => {
       setClock(rules.clockAdjustPatch(game().match.clock, Number(button.dataset.clockDelta), Date.now()));
     }));
     $('#clockSet').addEventListener('click', () => {
       const typed = parseClock($('#clockSetValue').value);
-      if (typed == null) return control.toast('Informe o tempo no formato MM:SS.', true);
+      if (typed == null) return control.toast('Informe o tempo em minutos (20) ou no formato MM:SS (20:30).', true);
       // No formato de 45 minutos, o valor vale dentro do tempo atual (ex.: 45:00 no 2º tempo = fim do 2º tempo).
       const { period, clock } = game().match;
       const seconds = rules.clockInputSeconds(period, clock, typed, matchDurations(game().match));
@@ -1372,7 +1374,7 @@
     });
     $('#livePenaltyPanel').addEventListener('toggle', () => { if ($('#livePenaltyPanel').open) selectLiveSection('penalties'); });
     $('#clockSetPrompt').addEventListener('click', () => {
-      const value = prompt('Tempo exato (MM:SS)', $('#liveClock').textContent);
+      const value = prompt('Tempo exato: minutos (0, 20) ou MM:SS (20:30)', $('#liveClock').textContent);
       if (value == null) return;
       $('#clockSetValue').value = value.trim();
       $('#clockSet').click();

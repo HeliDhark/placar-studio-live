@@ -133,9 +133,10 @@
     return !isTimedPeriod(period) || clockDisplayMode(clock) === 'period';
   }
 
+  // Tempo digitado: "MM:SS" (também com espaço ou ponto) ou só os minutos ("0" = 00:00, "20" = 20:00).
   function parseClock(value) {
-    const match = String(value || '').match(/^(\d{1,3}):([0-5]\d)$/);
-    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+    const match = String(value || '').trim().match(/^(\d{1,3})(?:[:. ]([0-5]?\d))?$/);
+    return match ? Number(match[1]) * 60 + Number(match[2] || 0) : null;
   }
 
   const periods = {

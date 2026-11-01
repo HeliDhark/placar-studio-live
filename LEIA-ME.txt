@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.79
+PLACAR STUDIO LIVE 1.0.80
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,10 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Relógio (1.0.80): voltou o botão "Zerar" no Ao vivo (para o relógio e volta ao começo do
+tempo atual: 1º tempo 00:00, 2º tempo no fim do 1º). O "Definir" (e a janela de editar o tempo)
+aceita só os minutos ("0", "20") além de MM:SS, e também "20 30" ou "20.30".
 
 Duração do jogo (1.0.79): em Preparar jogo, "Duração do tempo (min)" e "Duração da
 prorrogação (min)", de 1 a 60 (padrão 45 e 15), por jogo. O relógio, o acréscimo, o intervalo,

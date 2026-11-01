@@ -209,6 +209,15 @@
     return seconds + (offsets[period] || 0);
   }
 
+  // Zerar: para o relógio no começo do tempo atual (1º tempo 00:00, 2º tempo no fim do 1º, pela duração do jogo);
+  // fora dos tempos, zero.
+  function clockResetPatch(match, now = Date.now()) {
+    const clock = (match && match.clock) || {};
+    const { starts } = periodBounds(matchDurations(match));
+    const seconds = Object.prototype.hasOwnProperty.call(starts, match && match.period) ? starts[match.period] : 0;
+    return { ...clock, seconds, running: false, startedAt: null };
+  }
+
   function clockAdjustPatch(clock, deltaSeconds, now) {
     return {
       ...clock,
@@ -225,6 +234,6 @@
 
   window.PlacarRules = {
     PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, varDecisionEffect, varChainedCard, manualOverride, restoreAuto, syncBadge,
-    mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, clockInputSeconds, normalizeName
+    mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, clockResetPatch, clockInputSeconds, normalizeName
   };
 })();
