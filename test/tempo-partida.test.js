@@ -80,3 +80,14 @@ test('painel: mínimos do intervalo e do fim de jogo e "Definir" seguem a duraç
   assert.equal(rules.clockInputSeconds('EXTRA_SECOND', { displayMode: 'period' }, 60, SHORT), 2760);
   assert.equal(rules.clockInputSeconds('SECOND_HALF', { displayMode: 'period' }, 300), 3000, 'sem a duração: 45 minutos');
 });
+
+test('cores: com a regra ligada o texto prefere branco quando o branco é legível', () => {
+  const { P } = load();
+  // Palmeiras do SofaScore: texto igual à secundária, os dois verdes (sem contraste).
+  P.setTeamTextRule(false);
+  assert.equal(P.teamContrastColor('#339966', '#336633', '#336633'), '#111111', 'desligada: como antes (o mais contrastado)');
+  P.setTeamTextRule(true);
+  assert.equal(P.teamContrastColor('#339966', '#336633', '#336633'), '#ffffff');
+  assert.equal(P.teamContrastColor('#ffffff', '#000000', '#000000'), '#000000', 'texto legível digitado fica');
+  assert.equal(P.teamContrastColor('#f5e663', '#f5e663', ''), '#111111', 'cor clara: preto');
+});

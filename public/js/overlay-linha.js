@@ -20,6 +20,8 @@
 
   // Sigla sobre a cor do time: a cor escolhida se ela se lê no quadro; senão a secundária; senão branco ou escuro.
   function teamTextColor(primary, text, secondary) {
+    // Mesma regra do resto do overlay (inclui a de Ajustes > Cores dos times).
+    if (window.Placar && window.Placar.teamContrastColor) return window.Placar.teamContrastColor(primary, text, secondary);
     const READABLE = 3;
     if (text && contrast(text, primary) >= READABLE) return text;
     if (secondary && contrast(secondary, primary) >= READABLE) return secondary;

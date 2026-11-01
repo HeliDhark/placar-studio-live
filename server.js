@@ -709,6 +709,22 @@ function matchBounds(match) {
   };
 }
 
+// Cores do Banco nos jogos: cada time de jogo ligado a um time do Banco recebe as cores dele. Devolve se mudou algo.
+function applyBankColors(value) {
+  const bank = new Map(((value.catalog && value.catalog.teams) || []).map(team => [team.id, team]));
+  const valid = color => /^#[0-9a-f]{6}$/i.test(color || '');
+  let changed = false;
+  ((value.games && value.games.items) || []).forEach(game => ['home', 'away'].forEach(side => {
+    const team = game && game.teams && game.teams[side];
+    const source = team && team.catalogTeamId && bank.get(team.catalogTeamId);
+    if (!source) return;
+    ['primary', 'secondary', 'textColor'].forEach(key => {
+      if (valid(source[key]) && team[key] !== source[key]) { team[key] = source[key]; changed = true; }
+    });
+  }));
+  return changed;
+}
+
 // Acréscimo: minutos inteiros de 0 a 99.
 function normalizeMatchTimes(match) {
   match.additionalTime = Math.max(0, Math.min(99, Math.floor(Number(match.additionalTime) || 0)));
@@ -1316,6 +1332,12 @@ function migrateState(value) {
     value.settings.supersampling = false;
     changed = true;
   }
+  // Cores dos times: com a chave ligada (padrão), time do jogo ligado ao Banco usa as cores do Banco.
+  if (typeof value.settings.teamColorsBank !== 'boolean') {
+    value.settings.teamColorsBank = true;
+    changed = true;
+  }
+  if (value.settings.teamColorsBank && applyBankColors(value)) changed = true;
   if (Number(value.version) < 15) changed = true;
   value.version = 15;
   syncLegacyPrimary(value);
@@ -2993,7 +3015,9 @@ function applyTeamIdentities(game, payload) {
     if (crest && sync.crests !== false) teams[side].crest = crest;
 
     const colors = payload[`${side}Colors`];
-    if (colors && safeObject(colors) && sync.colors !== false && shouldFeedModule(game, provider, 'teamColors')) {
+    // Time ligado ao Banco com a chave das cores ligada: as cores vêm do Banco, não do SofaScore.
+    const bankColors = Boolean(state.settings && state.settings.teamColorsBank !== false && teams[side].catalogTeamId);
+    if (colors && safeObject(colors) && !bankColors && sync.colors !== false && shouldFeedModule(game, provider, 'teamColors')) {
       if (/^#[0-9a-f]{6}$/i.test(colors.primary)) teams[side].primary = colors.primary;
       if (/^#[0-9a-f]{6}$/i.test(colors.secondary)) teams[side].secondary = colors.secondary;
       if (/^#[0-9a-f]{6}$/i.test(colors.text)) teams[side].textColor = colors.text;

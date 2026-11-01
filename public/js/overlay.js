@@ -500,6 +500,8 @@
       if (!state || Number(next.revision) !== lastRevision) {
         state = next;
         lastRevision = Number(next.revision) || 0;
+        // Ajustes > Cores dos times: texto branco quando legível (vale para todos os modelos).
+        if (window.Placar && window.Placar.setTeamTextRule) window.Placar.setTeamTextRule(!next.settings || next.settings.teamColorsBank !== false);
         applyOverlaySupersampling();
         renderBackgroundModule();
         renderScoreboard();

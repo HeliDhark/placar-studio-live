@@ -280,10 +280,16 @@
     return (hi + 0.05) / (lo + 0.05);
   };
 
+  // Regra das cores (Ajustes > Cores dos times): ligada, o texto sem contraste vira branco sempre que o branco for
+  // legível na cor do time, como na TV; desligada, o mais contrastado (como antes).
+  let preferWhiteText = false;
+  function setTeamTextRule(enabled) { preferWhiteText = Boolean(enabled); }
+
   function teamContrastColor(primary, text, secondary) {
     const READABLE = 3;
     if (text && colorContrast(text, primary) >= READABLE) return text;
     if (secondary && colorContrast(secondary, primary) >= READABLE) return secondary;
+    if (preferWhiteText && colorContrast('#ffffff', primary) >= READABLE) return '#ffffff';
     return colorContrast('#ffffff', primary) >= colorContrast('#111111', primary) ? '#ffffff' : '#111111';
   }
 
@@ -650,7 +656,7 @@
     isTimedPeriod, displayClockSeconds, matchDurations, periodBounds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, goalEvents, nameRevealStep,
     model3PeriodLabel, model3TeamColors, model3Clock, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot, model3Aggregate,
-    colorLuminance, colorContrast, teamContrastColor,
+    colorLuminance, colorContrast, teamContrastColor, setTeamTextRule,
     applyCanvasSupersampling
   };
 })();

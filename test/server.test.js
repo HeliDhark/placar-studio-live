@@ -491,7 +491,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.80'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.81'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -2400,7 +2400,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.80'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.81'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });
@@ -2440,4 +2440,32 @@ test('duração do tempo e da prorrogação: servidor guarda por jogo (1 a 60, p
   assert.deepEqual([match.halfMinutes, match.extraMinutes], [45, 15]);
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/data-bind="match.halfMinutes"/, /data-bind="match.extraMinutes"/]) assert.match(control, pattern);
+});
+
+test('cores dos times: com a chave ligada o Banco manda (SofaScore não sobrescreve e o jogo segue o Banco)', async () => {
+  const post = body => json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let state = await json('/api/state');
+  assert.equal(state.settings.teamColorsBank, true, 'ligada por padrão');
+  const bankTeam = { id: 'team_cores', name: 'Time Cores', abbr: 'TCO', primary: '#112233', secondary: '#445566', textColor: '#ffffff', crest: '', placeId: 'world' };
+  state = await post({ catalog: { ...state.catalog, teams: [...state.catalog.teams, bankTeam] } });
+  const url = 'https://www.sofascore.com/pt/football/match/time-cores-outro/xyz#id:777001';
+  const items = state.games.items.map((game, index) => index === 0 ? { ...game, sofascore: { ...game.sofascore, url }, teams: { ...game.teams, home: { ...game.teams.home, name: 'Time Cores', catalogTeamId: 'team_cores', source: 'catalog', primary: '#000000' } } } : game);
+  state = await post({ games: { ...state.games, items } });
+  const home = () => state.games.items[0].teams.home;
+  assert.deepEqual([home().primary, home().secondary, home().textColor], ['#112233', '#445566', '#ffffff'], 'jogo ligado puxa as cores do Banco');
+  const feed = { url, provider: 'sofascore', homeName: 'Time Cores', awayName: 'Outro', homeColors: { primary: '#ff0000', secondary: '#00ff00', text: '#00ff00' } };
+  await json('/api/sofascore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(feed) });
+  state = await json('/api/state');
+  assert.equal(home().primary, '#112233', 'SofaScore não sobrescreve time ligado ao Banco');
+  // Corrigir no Banco: o jogo acompanha.
+  state = await post({ catalog: { ...state.catalog, teams: state.catalog.teams.map(team => team.id === 'team_cores' ? { ...team, primary: '#000000' } : team) } });
+  assert.equal(home().primary, '#000000');
+  // Chave desligada: como antes (o SofaScore escreve as cores no jogo).
+  state = await post({ settings: { ...state.settings, teamColorsBank: false } });
+  await json('/api/sofascore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(feed) });
+  state = await json('/api/state');
+  assert.equal(home().primary, '#ff0000');
+  await post({ settings: { ...state.settings, teamColorsBank: true } });
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /data-bind="settings.teamColorsBank"/);
 });
