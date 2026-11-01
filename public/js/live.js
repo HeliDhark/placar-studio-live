@@ -1056,6 +1056,13 @@
       control.queuePatch({ visual: { officialsShow: { id: Date.now(), action: 'show', seconds, fixed: $('#officialsFixed').checked } } });
       control.toast('Arbitragem no ar.');
     });
+    // Placar embaixo (Modelo TV): pelo tempo ou fixa até Retirar.
+    $('#lowScoreShow').addEventListener('click', () => {
+      const seconds = Math.max(1, Math.min(120, Math.round(Number($('#lowScoreSeconds').value) || 10)));
+      control.queuePatch({ visual: { lowScoreShow: { id: Date.now(), action: 'show', seconds, fixed: $('#lowScoreFixed').checked } } });
+      control.toast('Placar embaixo no ar.');
+    });
+    $('#lowScoreHide').addEventListener('click', () => control.queuePatch({ visual: { lowScoreShow: { id: Date.now(), action: 'hide', seconds: 10, fixed: false } } }));
     $('#officialsHide').addEventListener('click', () => control.queuePatch({ visual: { officialsShow: { id: Date.now(), action: 'hide', seconds: 10, fixed: false } } }));
   }
 

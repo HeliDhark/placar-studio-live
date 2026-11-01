@@ -214,7 +214,8 @@
     model3.render(model3Snapshot(game), module);
     // Durante a escalação quem manda no canvas é ela; o placar volta quando ela termina.
     if (model3LineupBusy()) return;
-    if (shouldShow) model3.show();
+    // Placar embaixo no ar: o de cima sai e volta quando ele some.
+    if (shouldShow && !(window.PlacarTvLowScore && window.PlacarTvLowScore.busy())) model3.show();
     else model3.hide();
     model3.setOpen(currentNameRevealOpen());
   }
@@ -279,6 +280,15 @@
     const maxGameEventId = list.filter(e => e.gameId === game.id || (e.type === 'goalTest' && (e.data || {}).visualId === selectedVisual.id)).reduce((max, e) => Math.max(max, Number(e.id) || 0), lastGameEventId);
     lastEventByGame.set(gameKey, maxGameEventId);
     const firstRender = isNewGameForOverlay;
+    // Placar embaixo (Modelo TV): pedido do painel e o automático no intervalo e no fim de jogo (chave ligada).
+    if (window.PlacarTvLowScore) {
+      const reached = fresh.filter(event => event.type === 'period' && event.gameId === game.id).map(event => (event.data || {}).to).pop();
+      window.PlacarTvLowScore.update(visual.lowScoreShow || {}, game, scoreboardModule.template === 'tv', {
+        blocked: model3LineupBusy(),
+        autoPeriod: visual.lowScoreAuto !== false ? reached : '',
+        onChange: () => renderScoreboard()
+      });
+    }
     // Trilhas de gol: só nas cenas com a chave; gol toca a do lado, gol anulado e ■ param, ▶ toca a do lado.
     // A prévia do painel (preview=1) não toca: quem toca no computador é o próprio painel.
     if (window.PlacarTracks && !isPreviewFrame) {

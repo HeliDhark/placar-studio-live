@@ -1220,6 +1220,16 @@ function migrateState(value) {
     seconds: officialsSeconds ? Math.max(1, Math.min(120, officialsSeconds)) : 10,
     fixed: Boolean(officialsShow.fixed)
   };
+  // Placar embaixo (Modelo TV): mostrar (pelo tempo ou fixa) ou retirar; automático no intervalo e no fim (ligado).
+  const lowScoreShow = safeObject(value.visual.lowScoreShow) ? value.visual.lowScoreShow : {};
+  const lowScoreSeconds = Math.round(Number(lowScoreShow.seconds) || 0);
+  value.visual.lowScoreShow = {
+    id: Math.max(0, Math.floor(Number(lowScoreShow.id) || 0)),
+    action: lowScoreShow.action === 'show' ? 'show' : 'hide',
+    seconds: lowScoreSeconds ? Math.max(1, Math.min(120, lowScoreSeconds)) : 10,
+    fixed: Boolean(lowScoreShow.fixed)
+  };
+  value.visual.lowScoreAuto = value.visual.lowScoreAuto !== false;
   // VAR (Modelo 3): checagem, decisão ou retirar; lado opcional e jogador para os casos de cartão.
   const varRequest = safeObject(value.visual.varShow) ? value.visual.varShow : {};
   const varDecisions = ['goalConfirmed', 'goalCancelled', 'penaltyAwarded', 'penaltyCancelled', 'redCard', 'cardCancelled', 'identity', 'cornerCorrected', 'decisionKept', 'custom'];

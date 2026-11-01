@@ -491,7 +491,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.82'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.83'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -2400,7 +2400,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.82'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.83'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });
@@ -2468,4 +2468,18 @@ test('cores dos times: com a chave ligada o Banco manda (SofaScore não sobrescr
   await post({ settings: { ...state.settings, teamColorsBank: true } });
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   assert.match(control, /data-bind="settings.teamColorsBank"/);
+});
+
+test('placar embaixo (Modelo TV): servidor normaliza o pedido e a chave do automático; painel tem a aba e o cartão', async () => {
+  const post = body => json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const odd = await post({ visual: { lowScoreShow: { id: 7, action: 'x', seconds: 500, fixed: 1 } } });
+  assert.deepEqual(odd.visual.lowScoreShow, { id: 7, action: 'hide', seconds: 120, fixed: true });
+  assert.equal(odd.visual.lowScoreAuto, true, 'automático ligado por padrão');
+  const off = await post({ visual: { lowScoreAuto: false, lowScoreShow: { id: 8, action: 'show', seconds: 0 } } });
+  assert.deepEqual([off.visual.lowScoreAuto, off.visual.lowScoreShow.seconds], [false, 10]);
+  await post({ visual: { lowScoreAuto: true } });
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/data-live-section="lowscore"/, /id="lowScoreShow"/, /id="lowScoreSeconds"/, /id="lowScoreFixed"/, /id="lowScoreHide"/, /data-bind="visual.lowScoreAuto"/]) assert.match(control, pattern);
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.match(overlay, /tv-lowscore.js/);
 });
