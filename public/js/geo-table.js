@@ -243,6 +243,8 @@
     stop(false);
     running = true;
     currentKind = snap.kind || 'full';
+    // Tabela cheia tira a escalação (uma tela cheia por vez).
+    if (currentKind === 'full' && window.PlacarGeoLineup && window.PlacarGeoLineup.busy()) window.PlacarGeoLineup.stop(false);
     done = onDone || null;
     currentPageIndex = 0;
 

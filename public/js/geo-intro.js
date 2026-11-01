@@ -228,6 +228,8 @@
 
   function start(snap, options = {}, onDone) {
     stop(false);
+    // Uma tela cheia por vez: a escalação sai.
+    if (window.PlacarGeoLineup && window.PlacarGeoLineup.busy()) window.PlacarGeoLineup.stop(false);
     running = true;
     done = onDone || null;
 

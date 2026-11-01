@@ -307,7 +307,8 @@
       if (window.PlacarGeoIntro) window.PlacarGeoIntro.update(visual.introShow || {}, game, true, () => renderScoreboard());
       if (window.PlacarGeoTable) window.PlacarGeoTable.update(visual.tableShow || {}, game, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, true, () => renderScoreboard());
       const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy());
-      const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'));
+      const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
+        || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
       const geoShown = shown && !introBusy && !tableBusy;
       // Gol (e teste de gol) com o placar no ar: animação antes do número novo; gol desfeito para.
       fresh.forEach(event => {
@@ -485,6 +486,8 @@
     if (model3LineupLink) model3LineupLink.update(module || {}, game, (scoreboardModule && scoreboardModule.template) || 'tv');
     // Escalação do Modelo Linha: mesmo módulo da cena; cartões do jogo pela lista da central.
     if (window.PlacarLinhaLineup) window.PlacarLinhaLineup.update(module || {}, game, { events: (state.events && state.events.items) || [] }, Boolean(scoreboardModule && scoreboardModule.template === 'linha'));
+    // Escalação do Geométrico: o mesmo módulo; ao sair, o placar volta.
+    if (window.PlacarGeoLineup) window.PlacarGeoLineup.update(module || {}, game, { events: (state.events && state.events.items) || [] }, Boolean(scoreboardModule && scoreboardModule.template === 'geometrico'), () => renderScoreboard());
   }
 
   async function poll() {
@@ -508,7 +511,8 @@
         } else if (game && module.template === 'geometrico' && window.PlacarGeometrico) {
           const shown = Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false;
           const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy());
-          const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'));
+          const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
+        || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
           renderGeo(game, module, shown && !introBusy && !tableBusy, false);
         } else if (game && window.PlacarModel3) {
           window.PlacarModel3.render(model3Snapshot(game), module);

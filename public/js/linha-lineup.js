@@ -65,7 +65,7 @@
     };
   }
 
-  window.PlacarLinhaLineupRules = { linhaLineupSnapshot };
+  window.PlacarLinhaLineupRules = { linhaLineupSnapshot, cardsFor, matchStart };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho: uma tela por vez (linhas, técnico, lista com campo); automático ou com Avançar ----
