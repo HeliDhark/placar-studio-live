@@ -179,3 +179,68 @@ test('Modelo TV no Chrome: textos pelo painel (tempo, fixo, um de cada vez, reti
   await wait(800);
   assert.equal(await client.run('window.PlacarTvTexts.busy()'), false, 'Retirar tira');
 });
+
+const resultGame = (home, away) => ({
+  id: 'game_1',
+  match: { scoreHome: home, scoreAway: away },
+  teams: { home: { name: 'Palmeiras', abbr: 'PAL', primary: '#1f9d4c', crest: '' }, away: { name: 'Vasco da Gama', abbr: 'VAS', primary: '#111111', crest: '' } }
+});
+
+test('Modelo TV no Chrome: lower third de resultado (escudos no fim das barras, distâncias, dois dígitos)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce = pageOnce || openPage());
+  const measure = () => client.run(`(() => {
+    const r = n => n.getBoundingClientRect();
+    const crests = [...document.querySelectorAll('.tvt-crest.is-result')].map(r);
+    const bands = [...document.querySelectorAll('.tvt-band')].map(r);
+    const abbr = [...document.querySelectorAll('.tvt-abbr')].map(r);
+    const nums = [...document.querySelectorAll('.tvt-num')].map(r);
+    const body = document.querySelector('.tvt-body.is-result');
+    return {
+      crestCenters: crests.map(c => Math.round(c.left + c.width / 2)), bandEnds: [Math.round(bands[0].left), Math.round(bands[1].right)],
+      crestMiddle: crests.map(c => Math.round(c.top + c.height / 2)), bandMiddle: Math.round(bands[0].top + bands[0].height / 2),
+      bandHeight: Math.round(bands[0].height), crestSize: Math.round(crests[0].width), gapBands: Math.round(bands[1].left - bands[0].right),
+      abbrToNum: nums.length ? [Math.round(nums[0].left - abbr[0].right), Math.round(abbr[1].left - nums[1].right)] : null,
+      numToGap: nums.length ? [Math.round(bands[0].right - nums[0].right), Math.round(nums[1].left - bands[1].left)] : null,
+      bodyGap: body ? Math.round(r(body).left - crests[1].right) : null, text: [...document.querySelectorAll('.tvt-band')].map(n => n.textContent)
+    };
+  })()`);
+  await client.run(`window.PlacarTvTexts.start('result', { mode: 'game', body: 'Palmeiras vence o jogo de ida' }, { game: ${JSON.stringify(resultGame(1, 0))}, fixed: true, instant: true })`);
+  const one = await measure();
+  assert.deepEqual(one.crestCenters, one.bandEnds, 'centro de cada escudo no fim da sua barra');
+  assert.deepEqual(one.crestMiddle, [one.bandMiddle, one.bandMiddle], 'escudos no meio da altura');
+  assert.deepEqual([one.bandHeight, one.crestSize, one.gapBands, one.bodyGap], [65, 76, 5, 5]);
+  assert.deepEqual(one.abbrToNum, [16, 16]);
+  assert.deepEqual(one.numToGap, [13, 13]);
+  assert.deepEqual(one.text, ['PAL1', '0VAS']);
+  // Dois dígitos: a barra cresce e as distâncias continuam iguais.
+  await client.run(`window.PlacarTvTexts.start('result', { mode: 'game', body: 'x' }, { game: ${JSON.stringify(resultGame(10, 12))}, fixed: true, instant: true })`);
+  const two = await measure();
+  assert.deepEqual(two.crestCenters, two.bandEnds);
+  assert.deepEqual([two.abbrToNum, two.numToGap], [[16, 16], [13, 13]]);
+  // Outro jogo, com times do Banco e sem placar digitado: só as siglas.
+  const catalog = { teams: [{ id: 't1', name: 'China', abbr: 'CHN', primary: '#c8102e', crest: '' }, { id: 't2', name: 'Brasil', abbr: 'BRA', primary: '#009c3b', crest: '' }] };
+  await client.run(`window.PlacarTvTexts.start('result', { mode: 'other', homeId: 't1', awayId: 't2', homeScore: '', awayScore: '', body: 'Sem placar' }, { catalog: ${JSON.stringify(catalog)}, fixed: true, instant: true })`);
+  const other = await measure();
+  assert.deepEqual([other.text, other.abbrToNum], [['CHN', 'BRA'], null]);
+  assert.deepEqual(other.crestCenters, other.bandEnds);
+  assert.deepEqual(await client.run("[...document.querySelectorAll('.tvt-box *')].filter(n => n.style.clipPath || n.style.transform && !n.classList.contains('tvt-label')).map(n => n.className)"), [], 'fim da entrada sem pendência');
+  await client.run('window.PlacarTvTexts.stop(false)');
+});
+
+test('Modelo TV no Chrome: GC de entrevista (escudo da altura do bloco, centrado, dentro da caixa)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce = pageOnce || openPage());
+  await client.run(`window.PlacarTvTexts.start('interview', { side: 'away', name: 'Santiago Sosa', role: 'Meia' }, { game: ${JSON.stringify(resultGame(1, 0))}, fixed: true, instant: true })`);
+  const m = await client.run(`(() => {
+    const r = s => document.querySelector(s).getBoundingClientRect();
+    const crest = r('.tvt-crest.is-interview'), name = r('.tvt-name.is-interview'), role = r('.tvt-line.is-interview');
+    const label = document.querySelector('.tvt-name.is-interview .tvt-label').getBoundingClientRect();
+    return { crest: [Math.round(crest.left), Math.round(crest.width), Math.round(crest.top + crest.height / 2)], block: [Math.round(name.top), Math.round(role.bottom)], boxLeft: Math.round(name.left), labelAfterCrest: Math.round(label.left - crest.right), texts: [document.querySelector('.tvt-name.is-interview').textContent, document.querySelector('.tvt-line.is-interview').textContent, document.querySelector('.tvt-crest.is-interview').textContent] };
+  })()`);
+  assert.deepEqual(m.block, [914, 1012], 'bloco termina na mesma linha do lower third');
+  assert.equal(m.crest[1], 104);
+  assert.equal(m.crest[2], Math.round((914 + 1012) / 2), 'escudo centrado na altura do bloco');
+  assert.ok(m.crest[0] < m.boxLeft && m.crest[0] + 104 > m.boxLeft, 'escudo entra na caixa');
+  assert.ok(m.labelAfterCrest >= 8, `nome não encosta no escudo (${m.labelAfterCrest})`);
+  assert.deepEqual(m.texts, ['SANTIAGO SOSA', 'MEIA', 'VAS'], 'sem escudo: a sigla do time do lado');
+  await client.run('window.PlacarTvTexts.stop(false)');
+});

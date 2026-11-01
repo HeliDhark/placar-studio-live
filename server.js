@@ -1244,6 +1244,18 @@ function migrateState(value) {
   };
   value.visual.nameShow = textRequest(value.visual.nameShow, { name: 60, line: 80 });
   value.visual.textShow = textRequest(value.visual.textShow, { topic: 50, body: 160 });
+  // GC de entrevista (lado, nome, função) e lower third de resultado (jogo da cena ou outro jogo do Banco + texto).
+  value.visual.interviewShow = { ...textRequest(value.visual.interviewShow, { name: 60, role: 40 }), side: safeObject(value.visual.interviewShow) && value.visual.interviewShow.side === 'away' ? 'away' : 'home' };
+  const resultRaw = safeObject(value.visual.resultShow) ? value.visual.resultShow : {};
+  const resultScore = raw => (raw === '' || raw === null || raw === undefined || !Number.isFinite(Number(raw)) ? '' : Math.max(0, Math.min(99, Math.floor(Number(raw)))));
+  value.visual.resultShow = {
+    ...textRequest(resultRaw, { body: 160 }),
+    mode: resultRaw.mode === 'other' ? 'other' : 'game',
+    homeId: cleanId(resultRaw.homeId),
+    awayId: cleanId(resultRaw.awayId),
+    homeScore: resultScore(resultRaw.homeScore),
+    awayScore: resultScore(resultRaw.awayScore)
+  };
   // Próximos jogos (Modelo TV): até dois jogos com times do Banco, campeonato e dia/hora.
   const nextShow = safeObject(value.visual.nextShow) ? value.visual.nextShow : {};
   const nextSeconds = Math.round(Number(nextShow.seconds) || 0);

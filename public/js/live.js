@@ -1083,6 +1083,46 @@
       control.queuePatch({ visual: { promoShow: { id: Date.now(), action: 'show', seconds, fixed: $('#promoFixed').checked, logo: promoLogo, title, line } } });
     });
     $('#promoHideButton').addEventListener('click', () => control.queuePatch({ visual: { promoShow: { id: Date.now(), action: 'hide' } } }));
+    const textSeconds = id => Math.max(1, Math.min(120, Math.round(Number($(id).value) || 10)));
+    // GC de entrevista (Modelo TV): jogador da escalação do lado escolhido (função pela posição) ou à mão.
+    const interviewPlayers = () => {
+      const lineup = ((game() || {}).lineups || {})[$('#interviewSide').value] || {};
+      return [...(lineup.starters || []), ...(lineup.bench || [])].filter(player => player && String(player.name || '').trim());
+    };
+    const fillInterviewPlayers = () => {
+      const select = $('#interviewPlayer');
+      select.replaceChildren(new Option('Escolher da escalação…', ''), ...interviewPlayers().map((player, index) => new Option([player.number, player.name].filter(Boolean).join(' '), String(index))));
+    };
+    $('#interviewSide').addEventListener('change', fillInterviewPlayers);
+    $('#interviewPlayer').addEventListener('focus', fillInterviewPlayers);
+    $('#interviewPlayer').addEventListener('change', event => {
+      const player = interviewPlayers()[Number(event.target.value)];
+      if (!player) return;
+      $('#interviewName').value = player.name;
+      $('#interviewRole').value = (window.PlacarTvTextsRules && window.PlacarTvTextsRules.roleFor(player.position)) || { GK: 'Goleiro', DF: 'Defensor', MF: 'Meia', FW: 'Atacante' }[player.position] || '';
+    });
+    $('#interviewShowButton').addEventListener('click', () => {
+      const name = $('#interviewName').value.trim();
+      if (!name) return control.toast('Escreva o nome (ou escolha o jogador).', true);
+      control.queuePatch({ visual: { interviewShow: { id: Date.now(), action: 'show', seconds: textSeconds('#interviewSeconds'), fixed: $('#interviewFixed').checked, side: $('#interviewSide').value, name, role: $('#interviewRole').value.trim() } } });
+    });
+    $('#interviewHideButton').addEventListener('click', () => control.queuePatch({ visual: { interviewShow: { id: Date.now(), action: 'hide' } } }));
+    // Resultado (Modelo TV): jogo da cena ou outro jogo com times do Banco.
+    $('#resultMode').addEventListener('change', event => { $('.result-other').forEach(row => { row.hidden = event.target.value !== 'other'; }); });
+    $('#resultShowButton').addEventListener('click', () => {
+      const mode = $('#resultMode').value;
+      const request = { id: Date.now(), action: 'show', seconds: textSeconds('#resultSeconds'), fixed: $('#resultFixed').checked, mode, body: $('#resultBody').value.trim() };
+      if (mode === 'other') {
+        const teams = (state().catalog && state().catalog.teams) || [];
+        const byName = value => { const wanted = String(value || '').trim().toLocaleLowerCase('pt-BR'); return wanted ? teams.find(team => team.name.toLocaleLowerCase('pt-BR') === wanted) : null; };
+        const home = byName($('#resultHome').value);
+        const away = byName($('#resultAway').value);
+        if (!home || !away) return control.toast('Outro jogo: escolha os dois times da lista do Banco.', true);
+        Object.assign(request, { homeId: home.id, awayId: away.id, homeScore: $('#resultHomeScore').value, awayScore: $('#resultAwayScore').value });
+      }
+      control.queuePatch({ visual: { resultShow: request } });
+    });
+    $('#resultHideButton').addEventListener('click', () => control.queuePatch({ visual: { resultShow: { id: Date.now(), action: 'hide' } } }));
     // Próximos jogos (Modelo TV): times do Banco pelo nome (lista com busca), pelo tempo ou fixo até Retirar.
     $('#nextShowButton').addEventListener('click', () => {
       const teams = (state().catalog && state().catalog.teams) || [];
@@ -1106,7 +1146,6 @@
     });
     $('#nextHideButton').addEventListener('click', () => control.queuePatch({ visual: { nextShow: { id: Date.now(), action: 'hide' } } }));
     // Textos (Modelo TV): GC de nome e lower third, pelo tempo ou fixos até Retirar.
-    const textSeconds = id => Math.max(1, Math.min(120, Math.round(Number($(id).value) || 10)));
     $('#nameShowButton').addEventListener('click', () => {
       const name = $('#nameShowName').value.trim();
       if (!name) return control.toast('Escreva o nome.', true);

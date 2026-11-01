@@ -491,7 +491,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.86'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.87'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -2400,7 +2400,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.86'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.87'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });
@@ -2519,4 +2519,18 @@ test('promo de evento (Modelo TV): servidor normaliza o pedido; painel tem a aba
   for (const pattern of [/data-live-section="promo"/, /id="promoLogoFile"/, /id="promoTitle"/, /id="promoLine"/, /id="promoShowButton"/, /id="promoHideButton"/]) assert.match(control, pattern);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.match(overlay, /tv-promo.js/);
+});
+
+test('entrevista e resultado (Modelo TV): servidor normaliza os pedidos; painel tem os cartões', async () => {
+  const post = body => json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const saved = await post({ visual: {
+    interviewShow: { id: 21, action: 'show', side: 'x', name: 'N'.repeat(80), role: 'R'.repeat(60), seconds: 0, fixed: 1 },
+    resultShow: { id: 22, action: 'show', mode: 'other', homeId: 'team_a', awayId: 'team_b', homeScore: '150', awayScore: 'x', body: 'B'.repeat(200), seconds: 5 }
+  } });
+  assert.deepEqual(saved.visual.interviewShow, { id: 21, action: 'show', seconds: 10, fixed: true, name: 'N'.repeat(60), role: 'R'.repeat(40), side: 'home' });
+  assert.deepEqual(saved.visual.resultShow, { id: 22, action: 'show', seconds: 5, fixed: false, body: 'B'.repeat(160), mode: 'other', homeId: 'team_a', awayId: 'team_b', homeScore: 99, awayScore: '' });
+  const plain = await post({ visual: { resultShow: { id: 23, action: 'show', mode: 'qualquer' } } });
+  assert.equal(plain.visual.resultShow.mode, 'game');
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="interviewSide"/, /id="interviewPlayer"/, /id="interviewName"/, /id="interviewRole"/, /id="interviewShowButton"/, /id="resultMode"/, /id="resultHome"/, /id="resultBody"/, /id="resultShowButton"/, /id="resultHideButton"/]) assert.match(control, pattern);
 });

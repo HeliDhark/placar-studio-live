@@ -1,8 +1,9 @@
 (function () {
   'use strict';
 
-  // Textos do Modelo TV (conceito aprovado): GC de nome (caixa azul com o nome e a faixa escura da segunda linha) e
-  // lower third de uso geral (caixa azul do assunto e a faixa escura do texto em até duas linhas). Um de cada vez.
+  // Textos do Modelo TV (conceitos aprovados): GC de nome (caixa azul com o nome e a faixa escura da segunda linha),
+  // lower third de uso geral (caixa azul do assunto e a faixa escura do texto em até duas linhas), GC de entrevista
+  // (escudo do time + nome + função) e lower third de resultado (escudos, siglas e placar + texto). Um de cada vez.
 
   // ---- Regras puras ----
   const text = value => String(value === undefined || value === null ? '' : value).trim();
@@ -10,7 +11,44 @@
   const nameSnapshot = request => ({ name: upper(request && request.name), line: upper(request && request.line) });
   const textSnapshot = request => ({ topic: upper(request && request.topic), body: upper(request && request.body) });
 
-  window.PlacarTvTextsRules = { nameSnapshot, textSnapshot };
+  const validHex = value => (/^#[0-9a-f]{6}$/i.test(text(value)) ? text(value).toLowerCase() : '');
+  const POSITION_ROLES = { GK: 'GOLEIRO', DF: 'DEFENSOR', MF: 'MEIA', FW: 'ATACANTE' };
+  const roleFor = position => POSITION_ROLES[position] || '';
+
+  // Entrevista: nome e função digitados (ou do jogador escolhido), escudo do time do lado no jogo da cena.
+  function interviewSnapshot(request, game) {
+    const side = request && request.side === 'away' ? 'away' : 'home';
+    const team = (game && game.teams && game.teams[side]) || {};
+    return { name: upper(request && request.name), role: upper(request && request.role), crest: text(team.crest), abbr: upper(team.abbr) || (side === 'home' ? 'CAS' : 'FOR') };
+  }
+
+  // Resultado: o jogo da cena (times e placar atuais) ou outro jogo (times do Banco e placar digitado).
+  function resultSnapshot(request, game, catalog) {
+    const req = request || {};
+    const fromTeam = (team, fallback) => ({ abbr: upper(team.abbr) || upper(team.name).slice(0, 3) || fallback, crest: text(team.crest), color: validHex(team.primary) || '#333333' });
+    let home;
+    let away;
+    let scores;
+    if (req.mode === 'other') {
+      const teams = (catalog && catalog.teams) || [];
+      const h = teams.find(item => item.id === req.homeId);
+      const a = teams.find(item => item.id === req.awayId);
+      if (!h || !a) return null;
+      home = fromTeam(h, 'CAS');
+      away = fromTeam(a, 'FOR');
+      scores = [req.homeScore, req.awayScore];
+    } else {
+      const teams = (game && game.teams) || {};
+      const match = (game && game.match) || {};
+      home = fromTeam(teams.home || {}, 'CAS');
+      away = fromTeam(teams.away || {}, 'FOR');
+      scores = [match.scoreHome, match.scoreAway];
+    }
+    const score = value => (value === '' || value === null || value === undefined || !Number.isFinite(Number(value)) ? '' : String(Math.max(0, Math.floor(Number(value)))));
+    return { home: { ...home, score: score(scores[0]) }, away: { ...away, score: score(scores[1]) }, body: upper(req.body) };
+  }
+
+  window.PlacarTvTextsRules = { nameSnapshot, textSnapshot, interviewSnapshot, resultSnapshot, roleFor };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -20,7 +58,13 @@
   const TOPIC_WIDTH = 340;
   const TEXT_RIGHT = 1760;
   const EXIT_MS = 300;
-  const DURATION = { name: 800, text: 1100 };
+  const DURATION = { name: 800, text: 1100, interview: 800, result: 1200 };
+  const KINDS = ['name', 'text', 'interview', 'result'];
+  // Resultado (medidas do original): barras de 65 px, escudo de 76 px com o centro no fim da sua barra, sigla a 16 px
+  // do escudo, número a 16 px da sigla e a 13 px do vão de 5 px entre as barras; texto a 5 px do escudo do visitante.
+  const RESULT = { top: 947, height: 65, crest: 76, gap: 5 };
+  // Entrevista: escudo da altura do bloco (nome + função), centrado na altura e entrando na caixa.
+  const INTERVIEW_CREST = 104;
   const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   const clamp01 = v => Math.max(0, Math.min(1, v));
   // Curva do pacote da Globo, cubic-bezier(.42,0,0,1).
@@ -115,6 +159,115 @@
     };
   }
 
+  function crestNode(parent, className, team, size) {
+    const fallback = () => {
+      const node = make(`${className} is-fallback`, null);
+      node.textContent = team.abbr;
+      node.style.width = node.style.height = node.style.lineHeight = `${size}px`;
+      return node;
+    };
+    if (!team.crest) return parent.appendChild(fallback());
+    const img = make(className, parent, 'img');
+    img.alt = team.abbr;
+    img.referrerPolicy = 'no-referrer';
+    img.style.width = img.style.height = `${size}px`;
+    img.onerror = () => {
+      if (/^https?:\/\//i.test(team.crest) && !img.dataset.proxy) {
+        img.dataset.proxy = '1';
+        img.src = `/api/image-proxy?url=${encodeURIComponent(team.crest)}`;
+        return;
+      }
+      img.style.visibility = 'hidden';
+    };
+    img.src = team.crest;
+    return img;
+  }
+
+  function popCrests(nodes, ms) {
+    const pop = span(ms, 0, 300);
+    nodes.forEach(node => {
+      node.style.opacity = pop > 0 ? '1' : '0';
+      node.style.transform = pop >= 1 ? '' : `scale(${(0.5 + 0.5 * pop).toFixed(3)})`;
+    });
+  }
+
+  function buildInterview(snap, root) {
+    const crest = crestNode(root, 'tvt-crest is-interview', snap, INTERVIEW_CREST);
+    const nameBox = make('tvt-name is-interview', root);
+    const nameLabel = make('tvt-label', nameBox, 'span');
+    nameLabel.textContent = snap.name;
+    const roleBox = snap.role ? make('tvt-line is-interview', root) : null;
+    const roleLabel = roleBox ? make('tvt-label', roleBox, 'span') : null;
+    if (roleLabel) roleLabel.textContent = snap.role;
+    // Mesma regra do GC de nome; o texto começa depois do escudo (92 px de recuo).
+    const natural = Math.max(nameLabel.scrollWidth + 127, roleLabel ? roleLabel.scrollWidth + 122 : 0);
+    const width = Math.max(440, Math.min(NAME_MAX, natural));
+    [nameBox, roleBox].filter(Boolean).forEach(node => { node.style.width = `${width}px`; });
+    squeeze(nameLabel, width - 127);
+    if (roleLabel) squeeze(roleLabel, width - 122);
+    return ms => {
+      popCrests([crest], ms);
+      if (roleBox) wipe(roleBox, span(ms, 100, 450));
+      wipe(nameBox, span(ms, 200, 600));
+      const enter = span(ms, 350, 750);
+      nameLabel.style.opacity = String(span(ms, 350, 650));
+      nameLabel.style.marginLeft = enter >= 1 ? '' : `${(40 * (1 - enter)).toFixed(1)}px`;
+    };
+  }
+
+  function buildResult(snap, root) {
+    const { top, height, crest: size, gap } = RESULT;
+    const band = (side, team) => {
+      const node = make(`tvt-band is-${side}`, root);
+      node.style.background = side === 'home' ? `linear-gradient(90deg, ${team.color}, ${team.color}cc)` : 'linear-gradient(90deg, #1c1c1c, #3d3d3d)';
+      const abbr = make('tvt-abbr', null, 'span');
+      abbr.textContent = team.abbr;
+      const num = team.score ? make('tvt-num', null, 'span') : null;
+      if (num) num.textContent = team.score;
+      (side === 'home' ? [abbr, num] : [num, abbr]).filter(Boolean).forEach(child => node.appendChild(child));
+      return node;
+    };
+    const homeBand = band('home', snap.home);
+    const awayBand = band('away', snap.away);
+    const crestHome = crestNode(root, 'tvt-crest is-result', snap.home, size);
+    const crestAway = crestNode(root, 'tvt-crest is-result', snap.away, size);
+    // As barras acompanham o conteúdo; os escudos ficam com o centro no fim de cada barra.
+    const bandLeft = LEFT + size / 2;
+    homeBand.style.left = `${bandLeft}px`;
+    const awayLeft = bandLeft + homeBand.getBoundingClientRect().width + gap;
+    awayBand.style.left = `${awayLeft}px`;
+    const awayEnd = awayLeft + awayBand.getBoundingClientRect().width;
+    crestHome.style.left = `${LEFT}px`;
+    crestAway.style.left = `${awayEnd - size / 2}px`;
+    [crestHome, crestAway].forEach(node => { node.style.top = `${top + height / 2 - size / 2}px`; });
+    let body = null;
+    let bodyLabel = null;
+    if (snap.body) {
+      body = make('tvt-body is-result', root);
+      const left = awayEnd + size / 2 + 5;
+      body.style.left = `${left}px`;
+      body.style.width = `${TEXT_RIGHT - left}px`;
+      bodyLabel = make('tvt-label', body, 'span');
+      bodyLabel.textContent = snap.body;
+      // Até duas linhas: a fonte desce até caber (mínimo 17 px).
+      let font = 23;
+      bodyLabel.style.fontSize = `${font}px`;
+      while (font > 17 && bodyLabel.scrollHeight > font * 1.2 * 2 + 2) {
+        font -= 1;
+        bodyLabel.style.fontSize = `${font}px`;
+      }
+    }
+    return ms => {
+      popCrests([crestHome, crestAway], ms);
+      wipe(homeBand, span(ms, 200, 600));
+      wipe(awayBand, span(ms, 300, 700));
+      if (body) {
+        wipe(body, span(ms, 600, 1000));
+        bodyLabel.style.opacity = String(span(ms, 900, 1200));
+      }
+    };
+  }
+
   let box = null;
   let current = null;
   let progress = null;
@@ -123,7 +276,7 @@
   let holdTimer = null;
   let exitTimer = null;
   let seeded = false;
-  const lastIds = { name: 0, text: 0 };
+  const lastIds = { name: 0, text: 0, interview: 0, result: 0 };
 
   function clearHandles() {
     if (rafId) cancelAnimationFrame(rafId);
@@ -134,17 +287,25 @@
     entryTimer = holdTimer = exitTimer = null;
   }
 
-  // kind: 'name' (GC de nome) ou 'text' (lower third). Um de cada vez: o que estava no ar sai.
+  // kind: 'name' (GC de nome), 'text' (lower third), 'interview' (GC de entrevista) ou 'result' (resultado).
+  // Um de cada vez: o que estava no ar sai. options.game e options.catalog alimentam entrevista e resultado.
+  function snapshotFor(kind, request, options) {
+    if (kind === 'name') { const snap = nameSnapshot(request); return snap.name ? snap : null; }
+    if (kind === 'text') { const snap = textSnapshot(request); return snap.topic || snap.body ? snap : null; }
+    if (kind === 'interview') { const snap = interviewSnapshot(request, options.game); return snap.name ? snap : null; }
+    return resultSnapshot(request, options.game, options.catalog);
+  }
+
   function start(kind, request, options = {}) {
-    const snap = kind === 'name' ? nameSnapshot(request) : textSnapshot(request);
-    if (kind === 'name' ? !snap.name : !snap.topic && !snap.body) return false;
+    const snap = snapshotFor(kind, request, options);
+    if (!snap) return false;
     stop(false);
     const root = document.getElementById('overlayRoot') || document.body;
     box = make(`tvt-box is-${kind}`, root);
     const family = textFont();
     if (family) box.style.fontFamily = family;
     current = kind;
-    progress = kind === 'name' ? buildName(snap, box) : buildText(snap, box);
+    progress = { name: buildName, text: buildText, interview: buildInterview, result: buildResult }[kind](snap, box);
     const duration = DURATION[kind];
     const hold = () => {
       if (!options.fixed) holdTimer = setTimeout(() => stop(true), Math.max(1, Number(options.seconds) || 10) * 1000);
@@ -187,28 +348,28 @@
     exitTimer = setTimeout(() => old.remove(), EXIT_MS);
   }
 
-  // Pedidos do painel (visual.nameShow e visual.textShow). blocked: uma tela cheia do Modelo 3 está no ar.
+  // Pedidos do painel (visual.nameShow, textShow, interviewShow e resultShow). blocked: uma tela cheia do Modelo 3
+  // está no ar. options.game e options.catalog: jogo da cena e Banco (entrevista e resultado).
   function update(requests = {}, active = false, options = {}) {
-    const name = requests.name || {};
-    const textReq = requests.text || {};
+    const list = KINDS.map(kind => [kind, requests[kind] || {}]);
+    const extra = { game: options.game, catalog: options.catalog };
     if (box && (!active || options.blocked)) stop(false);
     if (!active || !seeded) {
       seeded = true;
-      lastIds.name = name.id || 0;
-      lastIds.text = textReq.id || 0;
+      list.forEach(([kind, req]) => { lastIds[kind] = req.id || 0; });
       // Abrir o overlay com um texto fixo já no ar: aparece sem animar.
       if (active && !options.blocked) {
-        const open = [['name', name], ['text', textReq]].filter(([, req]) => req.action === 'show' && req.fixed && req.id).sort((a, b) => b[1].id - a[1].id)[0];
-        if (open) start(open[0], open[1], { fixed: true, instant: true });
+        const open = list.filter(([, req]) => req.action === 'show' && req.fixed && req.id).sort((a, b) => b[1].id - a[1].id)[0];
+        if (open) start(open[0], open[1], { ...extra, fixed: true, instant: true });
       }
       return;
     }
     // O pedido mais recente vale (um de cada vez).
-    [['name', name], ['text', textReq]].sort((a, b) => (a[1].id || 0) - (b[1].id || 0)).forEach(([kind, req]) => {
+    list.sort((a, b) => (a[1].id || 0) - (b[1].id || 0)).forEach(([kind, req]) => {
       if (!req.id || req.id === lastIds[kind]) return;
       lastIds[kind] = req.id;
       if (req.action !== 'show') { if (current === kind) stop(true); return; }
-      if (!options.blocked) start(kind, req, { seconds: req.seconds, fixed: Boolean(req.fixed) });
+      if (!options.blocked) start(kind, req, { ...extra, seconds: req.seconds, fixed: Boolean(req.fixed) });
     });
   }
 
