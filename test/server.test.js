@@ -491,7 +491,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.78'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.79'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -2400,7 +2400,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.78'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.79'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });
@@ -2424,4 +2424,20 @@ test('arbitragem (Modelo TV): servidor normaliza o pedido e o painel tem a aba e
   for (const pattern of [/data-live-section="officials"/, /id="officialsShow"/, /id="officialsSeconds"/, /id="officialsFixed"/, /id="officialsHide"/, /id="officialsEmpty"/]) assert.match(control, pattern);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.match(overlay, /tv-officials.js/);
+});
+
+test('duração do tempo e da prorrogação: servidor guarda por jogo (1 a 60, padrão 45 e 15) e o painel tem os campos', async () => {
+  const save = async match => {
+    const state = await json('/api/state');
+    const items = state.games.items.map((item, index) => index === 0 ? { ...item, match: { ...item.match, ...match } } : item);
+    return (await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ games: { ...state.games, items } }) })).games.items[0].match;
+  };
+  let match = await save({ halfMinutes: 20, extraMinutes: 5 });
+  assert.deepEqual([match.halfMinutes, match.extraMinutes], [20, 5]);
+  match = await save({ halfMinutes: 99, extraMinutes: 'x' });
+  assert.deepEqual([match.halfMinutes, match.extraMinutes], [60, 15]);
+  match = await save({ halfMinutes: 0, extraMinutes: -3 });
+  assert.deepEqual([match.halfMinutes, match.extraMinutes], [45, 15]);
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/data-bind="match.halfMinutes"/, /data-bind="match.extraMinutes"/]) assert.match(control, pattern);
 });

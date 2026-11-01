@@ -78,32 +78,52 @@
     return ['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST', 'EXTRA_SECOND'].includes(period);
   }
 
-  function displayClockSeconds(period, clock, now = Date.now()) {
+  // Duração do tempo e da prorrogação do jogo (minutos de 1 a 60, padrão 45 e 15), em segundos.
+  const DEFAULT_DURATIONS = { half: 45 * 60, extra: 15 * 60 };
+  function matchDurations(match) {
+    const minutes = (value, fallback) => {
+      const number = Math.floor(Number(value));
+      return number >= 1 ? Math.min(60, number) * 60 : fallback;
+    };
+    return { half: minutes(match && match.halfMinutes, DEFAULT_DURATIONS.half), extra: minutes(match && match.extraMinutes, DEFAULT_DURATIONS.extra) };
+  }
+
+  // Começo e fim regulamentar de cada tempo para a duração do jogo.
+  function periodBounds(durations = DEFAULT_DURATIONS) {
+    const { half, extra } = durations;
+    return {
+      starts: { FIRST_HALF: 0, SECOND_HALF: half, EXTRA_FIRST: 2 * half, EXTRA_SECOND: 2 * half + extra },
+      ends: { FIRST_HALF: half, SECOND_HALF: 2 * half, EXTRA_FIRST: 2 * half + extra, EXTRA_SECOND: 2 * half + 2 * extra }
+    };
+  }
+
+  function displayClockSeconds(period, clock, now = Date.now(), durations = DEFAULT_DURATIONS) {
     const total = clockSeconds(clock, now);
     if (clock && clock.mode === 'countdown') return total;
     const mode = clockDisplayMode(clock);
+    const { half, extra } = durations;
+    const { starts } = periodBounds(durations);
     if (isTimedPeriod(period)) {
       if (mode !== 'period') return total;
-      const offsets = { FIRST_HALF: 0, SECOND_HALF: 45 * 60, EXTRA_FIRST: 90 * 60, EXTRA_SECOND: 105 * 60 };
-      const offset = offsets[period] || 0;
+      const offset = starts[period] || 0;
       return offset > 0 && total >= offset ? total - offset : total;
     }
     if (period === 'HALF_TIME') {
-      return total >= 45 * 60 ? 45 * 60 : total;
+      return total >= half ? half : total;
     }
     if (period === 'EXTRA_INTERVAL') {
-      if (mode === 'period') return total >= 105 * 60 ? 15 * 60 : (total >= 90 * 60 ? total - 90 * 60 : total);
-      return total >= 105 * 60 ? 105 * 60 : total;
+      if (mode === 'period') return total >= starts.EXTRA_SECOND ? extra : (total >= starts.EXTRA_FIRST ? total - starts.EXTRA_FIRST : total);
+      return total >= starts.EXTRA_SECOND ? starts.EXTRA_SECOND : total;
     }
     // Fim de jogo: tempo real (com acréscimo), com o fim do tempo regulamentar como mínimo.
     if (period === 'FINISHED') {
       if (mode === 'period') {
-        if (total >= 105 * 60) return Math.max(total - 105 * 60, 15 * 60);
-        if (total >= 45 * 60) return Math.max(total - 45 * 60, 45 * 60);
+        if (total >= starts.EXTRA_SECOND) return Math.max(total - starts.EXTRA_SECOND, extra);
+        if (total >= half) return Math.max(total - half, half);
         return total;
       }
-      if (total >= 105 * 60) return Math.max(total, 120 * 60);
-      if (total >= 45 * 60) return Math.max(total, 90 * 60);
+      if (total >= starts.EXTRA_SECOND) return Math.max(total, starts.EXTRA_SECOND + extra);
+      if (total >= half) return Math.max(total, 2 * half);
       return total;
     }
     return total;
@@ -215,25 +235,26 @@
     return { slots: Math.min(5, pair + 1), home: marks(home), away: marks(away) };
   }
 
-  // Acréscimo como na transmissão: no fim do tempo regulamentar o relógio para (45:00, ou 90:00 no modo contínuo)
+  // Acréscimo como na transmissão: no fim do tempo regulamentar o relógio para (45:00, ou 90:00 no modo contínuo;
+  // nos jogos mais curtos, no fim do tempo do jogo)
   // e o tempo corrido do acréscimo vai para a caixa verde, mesmo antes de os minutos serem anunciados.
   function model3Clock(match, now) {
     if (['HALF_TIME', 'EXTRA_INTERVAL', 'FINISHED'].includes(match.period)) {
       return { clock: '', stoppage: { active: false, elapsed: '00:00' } };
     }
     const clock = match.clock || {};
-    const normal = { clock: formatClock(displayClockSeconds(match.period, clock, now), clock), stoppage: { active: false, elapsed: '00:00' } };
+    const durations = matchDurations(match);
+    const normal = { clock: formatClock(displayClockSeconds(match.period, clock, now, durations), clock), stoppage: { active: false, elapsed: '00:00' } };
     if (!isTimedPeriod(match.period) || clock.mode === 'countdown') return normal;
-    const offsets = { FIRST_HALF: 0, SECOND_HALF: 45 * 60, EXTRA_FIRST: 90 * 60, EXTRA_SECOND: 105 * 60 };
-    const length = /^EXTRA/.test(match.period) ? 15 * 60 : 45 * 60;
+    const length = /^EXTRA/.test(match.period) ? durations.extra : durations.half;
     const total = clockSeconds(clock, now);
-    const offset = offsets[match.period] || 0;
+    const offset = periodBounds(durations).starts[match.period] || 0;
     // Relógio reiniciado no zero no começo do tempo: conta a partir daí.
     const inPeriod = total >= offset ? total - offset : total;
     if (inPeriod < length) return normal;
     const frozen = { ...clock, seconds: total - (inPeriod - length), running: false };
     return {
-      clock: formatClock(displayClockSeconds(match.period, frozen, now), clock),
+      clock: formatClock(displayClockSeconds(match.period, frozen, now, durations), clock),
       stoppage: { active: true, elapsed: formatClock(inPeriod - length) }
     };
   }
@@ -625,7 +646,7 @@
     STAT_KEYS, STAT_LABELS, possessionPair, model3StatSnapshot,
     lineupLines, lineupPitch, benchLayout, model3LineupSnapshot, shortPlayerName,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
-    isTimedPeriod, displayClockSeconds, showPeriodLabel, parseClock, periods,
+    isTimedPeriod, displayClockSeconds, matchDurations, periodBounds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, goalEvents, nameRevealStep,
     model3PeriodLabel, model3TeamColors, model3Clock, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot, model3Aggregate,
     colorLuminance, colorContrast, teamContrastColor,

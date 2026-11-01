@@ -304,7 +304,7 @@
       name: `Jogo ${index}`,
       match: {
         competition: 'CAMPEONATO', competitionLogo: '', catalogCompetitionId: '', period: 'PRE_GAME', scoreHome: 0, scoreAway: 0,
-        aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0,
+        aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0, halfMinutes: 45, extraMinutes: 15,
         clock: { seconds: 0, running: false, startedAt: null, mode: 'countup', precision: 'seconds', displayMode: 'continuous' }
       },
       teams: {

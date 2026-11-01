@@ -119,7 +119,7 @@ function clone(value) {
 function defaultMatch() {
   return {
     competition: 'CAMPEONATO', competitionLogo: '', catalogCompetitionId: '', period: 'PRE_GAME', scoreHome: 0, scoreAway: 0,
-    aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0,
+    aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0, halfMinutes: 45, extraMinutes: 15,
     // Confronto da copa cuja ida já virou a base do agregado (o painel aplica uma vez só).
     aggregateCupTie: '',
     clock: { seconds: 0, running: false, startedAt: null, mode: 'countup', precision: 'seconds', displayMode: 'continuous' }
@@ -693,9 +693,27 @@ function defaultWindowsFeeder() {
   return { enabled: false, autoStart: true, maxConcurrent: 6 };
 }
 
+// Duração do tempo e da prorrogação do jogo: minutos inteiros de 1 a 60 (padrão 45 e 15); vazio ou inválido = padrão.
+function durationMinutes(value, fallback) {
+  const number = Math.floor(Number(value));
+  return number >= 1 ? Math.min(60, number) : fallback;
+}
+
+// Começo e fim regulamentar de cada tempo (em segundos) para a duração do jogo.
+function matchBounds(match) {
+  const half = durationMinutes(match && match.halfMinutes, 45) * 60;
+  const extra = durationMinutes(match && match.extraMinutes, 15) * 60;
+  return {
+    starts: { FIRST_HALF: 0, SECOND_HALF: half, EXTRA_FIRST: 2 * half, EXTRA_SECOND: 2 * half + extra },
+    ends: { FIRST_HALF: half, SECOND_HALF: 2 * half, EXTRA_FIRST: 2 * half + extra, EXTRA_SECOND: 2 * half + 2 * extra }
+  };
+}
+
 // Acréscimo: minutos inteiros de 0 a 99.
 function normalizeMatchTimes(match) {
   match.additionalTime = Math.max(0, Math.min(99, Math.floor(Number(match.additionalTime) || 0)));
+  match.halfMinutes = durationMinutes(match.halfMinutes, 45);
+  match.extraMinutes = durationMinutes(match.extraMinutes, 15);
   // Apresentação dos times (Modelo 3): estádio, cidade e rodada/fase digitados por jogo.
   match.stadium = cleanText(match.stadium, 60);
   match.city = cleanText(match.city, 60);
@@ -1699,7 +1717,7 @@ function abbreviation(name, fallback) {
   return words.slice(0, 4).map(word => word[0]).join('').toUpperCase();
 }
 
-function normalizePeriod(value, clockSeconds = null) {
+function normalizePeriod(value, clockSeconds = null, secondExtraStart = 105 * 60) {
   const raw = cleanText(value, 80);
   const normalized = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (/apos.*penalt|after.*penalt/.test(normalized)) return 'FINISHED';
@@ -1707,9 +1725,9 @@ function normalizePeriod(value, clockSeconds = null) {
   if (/int.*prorrog|intervalo.*prorrog|intervalo.*extra/.test(normalized)) return 'EXTRA_INTERVAL';
   if (/(2|segundo).*(prorrog|extra)/.test(normalized)) return 'EXTRA_SECOND';
   if (/(1|primeiro).*(prorrog|extra)/.test(normalized)) return 'EXTRA_FIRST';
-  if (/intervalo|half.?time/.test(normalized) && Number.isFinite(clockSeconds) && clockSeconds >= 105 * 60) return 'EXTRA_INTERVAL';
+  if (/intervalo|half.?time/.test(normalized) && Number.isFinite(clockSeconds) && clockSeconds >= secondExtraStart) return 'EXTRA_INTERVAL';
   if (/prorrog|extra.?time/.test(normalized)) {
-    return Number.isFinite(clockSeconds) && clockSeconds >= 105 * 60 ? 'EXTRA_SECOND' : 'EXTRA_FIRST';
+    return Number.isFinite(clockSeconds) && clockSeconds >= secondExtraStart ? 'EXTRA_SECOND' : 'EXTRA_FIRST';
   }
   if (/intervalo|half.?time/.test(normalized)) return 'HALF_TIME';
   if (/(2|segundo).*tempo|second half/.test(normalized)) return 'SECOND_HALF';
@@ -3084,7 +3102,8 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
   // Período e Pênaltis
   const observedClock = parseClockReading(payload.clock, cleanText(payload.clockPrecision, 20));
   const observedClockSeconds = observedClock ? observedClock.seconds : null;
-  let normalizedObservedPeriod = normalizePeriod(payload.period || payload.periodLabel || payload.status, observedClockSeconds);
+  const bounds = matchBounds(game.match);
+  let normalizedObservedPeriod = normalizePeriod(payload.period || payload.periodLabel || payload.status, observedClockSeconds, bounds.starts.EXTRA_SECOND);
   const shootoutResult = applyPenaltyShootout(game, payload, config, 'sofascore');
   if (shootoutResult) {
     normalizedObservedPeriod = shootoutResult.observedPeriod;
@@ -3107,10 +3126,7 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
 
     if (timedPeriod) {
       if (observedClock !== null) {
-        const regulationThreshold = match.period === 'FIRST_HALF' ? 45 * 60
-          : match.period === 'SECOND_HALF' ? 90 * 60
-          : match.period === 'EXTRA_FIRST' ? 105 * 60
-          : 120 * 60;
+        const regulationThreshold = bounds.ends[match.period] || bounds.ends.EXTRA_SECOND;
         const inStoppageTime = currentTotal >= regulationThreshold && observedClock.seconds >= regulationThreshold && observedClock.stoppageSeconds === 0;
         const sameMinuteReading = observedClock.precision === 'minutes'
           && current.running
@@ -3129,12 +3145,12 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
       }
     } else {
       let finalSeconds = currentTotal;
-      if (match.period === 'HALF_TIME') finalSeconds = Math.max(finalSeconds, 45 * 60);
-      else if (match.period === 'EXTRA_INTERVAL') finalSeconds = Math.max(finalSeconds, 105 * 60);
+      if (match.period === 'HALF_TIME') finalSeconds = Math.max(finalSeconds, bounds.ends.FIRST_HALF);
+      else if (match.period === 'EXTRA_INTERVAL') finalSeconds = Math.max(finalSeconds, bounds.ends.EXTRA_FIRST);
       else if (match.period === 'FINISHED') {
-        // Tempo real do jogo, com 90:00 (ou 120:00 depois da prorrogação: AET/pênaltis) como mínimo.
-        const extraTime = finalSeconds >= 105 * 60 || [110, 120].includes(Number(payload.statusCode));
-        finalSeconds = Math.max(finalSeconds, extraTime ? 120 * 60 : 90 * 60);
+        // Tempo real do jogo, com o fim do 2º tempo (ou da prorrogação: AET/pênaltis) como mínimo; 90:00/120:00 no padrão.
+        const extraTime = finalSeconds >= bounds.ends.EXTRA_FIRST || [110, 120].includes(Number(payload.statusCode));
+        finalSeconds = Math.max(finalSeconds, extraTime ? bounds.ends.EXTRA_SECOND : bounds.ends.SECOND_HALF);
       }
       if (observedClock !== null && observedClock.seconds > 0 && match.period !== 'FINISHED') {
         finalSeconds = Math.max(finalSeconds, observedClock.seconds);

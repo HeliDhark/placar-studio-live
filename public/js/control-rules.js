@@ -2,7 +2,7 @@
   'use strict';
 
   // Regras puras do painel, sem DOM, para poderem ser testadas no Node.
-  const { clockSeconds, visualItems, resolveVisual } = window.Placar;
+  const { clockSeconds, visualItems, resolveVisual, matchDurations, periodBounds } = window.Placar;
 
   const PERIOD_ORDER = [
     'PRE_GAME', 'WARMUP', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'EXTRA_FIRST',
@@ -128,11 +128,13 @@
         ? Math.max(0, Math.floor((now - Number(clock.startedAt)) / 1000))
         : 0;
       let totalSeconds = (Number(clock.seconds) || 0) + currentElapsed;
-      if (period === 'HALF_TIME') totalSeconds = Math.max(totalSeconds, 45 * 60);
-      else if (period === 'EXTRA_INTERVAL') totalSeconds = Math.max(totalSeconds, 105 * 60);
+      // Mínimos pela duração do jogo (45/15 por padrão): fim do 1º tempo, da 1ª prorrogação, do jogo.
+      const { ends } = periodBounds(matchDurations(match));
+      if (period === 'HALF_TIME') totalSeconds = Math.max(totalSeconds, ends.FIRST_HALF);
+      else if (period === 'EXTRA_INTERVAL') totalSeconds = Math.max(totalSeconds, ends.EXTRA_FIRST);
       else if (period === 'FINISHED') {
-        const extraTime = currentPeriod === 'EXTRA_SECOND' || totalSeconds >= 105 * 60;
-        totalSeconds = Math.max(totalSeconds, extraTime ? 120 * 60 : 90 * 60);
+        const extraTime = currentPeriod === 'EXTRA_SECOND' || totalSeconds >= ends.EXTRA_FIRST;
+        totalSeconds = Math.max(totalSeconds, extraTime ? ends.EXTRA_SECOND : ends.SECOND_HALF);
       }
       patch.clock = {
         ...clock,
@@ -193,17 +195,18 @@
     };
   }
 
-  // "Definir" tempo: no formato de 45 minutos o valor digitado vale dentro do tempo atual (2º tempo soma 45:00,
-  // prorrogação soma 90:00/105:00); no de 90 minutos e na contagem regressiva, é o tempo total como sempre.
-  const CLOCK_INPUT_OFFSETS = {
-    SECOND_HALF: 45 * 60, FINISHED: 45 * 60,
-    EXTRA_FIRST: 90 * 60, EXTRA_INTERVAL: 90 * 60,
-    EXTRA_SECOND: 105 * 60, PENALTY_WAIT: 105 * 60, PENALTIES: 105 * 60
-  };
-  function clockInputSeconds(period, clock, typedSeconds) {
+  // "Definir" tempo: no formato por tempo o valor digitado vale dentro do tempo atual (2º tempo soma a duração do
+  // tempo, prorrogação soma o começo dela); no contínuo e na contagem regressiva, é o tempo total como sempre.
+  function clockInputSeconds(period, clock, typedSeconds, durations) {
     const seconds = Math.max(0, Math.floor(Number(typedSeconds) || 0));
     if (!clock || clock.mode === 'countdown' || clock.displayMode !== 'period') return seconds;
-    return seconds + (CLOCK_INPUT_OFFSETS[period] || 0);
+    const { starts } = periodBounds(durations || matchDurations(null));
+    const offsets = {
+      SECOND_HALF: starts.SECOND_HALF, FINISHED: starts.SECOND_HALF,
+      EXTRA_FIRST: starts.EXTRA_FIRST, EXTRA_INTERVAL: starts.EXTRA_FIRST,
+      EXTRA_SECOND: starts.EXTRA_SECOND, PENALTY_WAIT: starts.EXTRA_SECOND, PENALTIES: starts.EXTRA_SECOND
+    };
+    return seconds + (offsets[period] || 0);
   }
 
   function clockAdjustPatch(clock, deltaSeconds, now) {

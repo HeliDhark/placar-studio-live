@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.78
+PLACAR STUDIO LIVE 1.0.79
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,10 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Duração do jogo (1.0.79): em Preparar jogo, "Duração do tempo (min)" e "Duração da
+prorrogação (min)", de 1 a 60 (padrão 45 e 15), por jogo. O relógio, o acréscimo, o intervalo,
+o fim de jogo, o "Definir" e a leitura do SofaScore seguem a duração escolhida.
 
 Arbitragem do Modelo TV (1.0.78): nova aba Arbitragem no Ao vivo (Mostrar, Tempo, Fixa,
 Retirar). Canto inferior esquerdo: árbitro (com o país), assistentes, quarto árbitro, VAR e,

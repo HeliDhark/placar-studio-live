@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.78">
-  <link rel="stylesheet" href="css/live.css?v=1.0.78">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.78">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.78">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.78">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.79">
+  <link rel="stylesheet" href="css/live.css?v=1.0.79">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.79">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.79">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.79">
 </head>
 <body>
   <div class="app-shell">
@@ -383,6 +383,7 @@
             <div class="button-row image-actions"><label class="button file-button">Carregar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="match.competitionLogo" data-manual-group="competition"></label><button class="button ghost" data-clear-path="match.competitionLogo" data-manual-group="competition">Remover logo</button></div>
             <div class="form-grid three intro-fields"><label>Rodada/Fase<input data-bind="match.round" maxlength="60" placeholder="Ex.: Rodada 12"></label><label>Estádio<input data-bind="match.stadium" maxlength="60" placeholder="Ex.: Maracanã"></label><label>Cidade<input data-bind="match.city" maxlength="60" placeholder="Ex.: Rio de Janeiro"></label><label>Data<input data-bind="match.date" maxlength="30" placeholder="Ex.: SÁB 26 ABR 2025"></label><label>Hora<input data-bind="match.time" maxlength="30" placeholder="Ex.: 16:00"></label></div>
             <div class="form-grid two"><label class="switch"><input data-bind="match.aggregateEnabled" type="checkbox"><span></span>Mostrar placar agregado</label></div>
+            <div class="form-grid two duration-fields"><label>Duração do tempo (min)<input data-bind="match.halfMinutes" type="number" min="1" max="60" placeholder="45"></label><label>Duração da prorrogação (min)<input data-bind="match.extraMinutes" type="number" min="1" max="60" placeholder="15"></label></div>
             <div class="form-grid two aggregate-fields"><label>Agregado anterior da casa<input data-bind="match.aggregateHomeBase" type="number" min="0"></label><label>Agregado anterior do visitante<input data-bind="match.aggregateAwayBase" type="number" min="0"></label></div>
           </article>
           <article class="card officials-card">
@@ -675,24 +676,24 @@
   </div>
   <div id="toast" class="toast"></div>
   <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
-  <script src="js/common.js?v=1.0.78"></script>
-  <script src="js/standings.js?v=1.0.78"></script>
-  <script src="js/round-feed.js?v=1.0.78"></script>
-  <script src="js/control-rules.js?v=1.0.78"></script>
-  <script src="js/cup-feed.js?v=1.0.78"></script>
-  <script src="js/catalog-apply.js?v=1.0.78"></script>
-  <script src="js/catalog-standings.js?v=1.0.78"></script>
-  <script src="js/knockout.js?v=1.0.78"></script>
-  <script src="js/catalog-knockout.js?v=1.0.78"></script>
-  <script src="js/sofascore-import.js?v=1.0.78"></script>
-  <script src="js/catalog-tree.js?v=1.0.78"></script>
-  <script src="js/tracks-player.js?v=1.0.78"></script>
-  <script src="js/tracks-panel.js?v=1.0.78"></script>
-  <script src="js/catalog.js?v=1.0.78"></script>
-  <script src="js/control-core.js?v=1.0.78"></script>
-  <script src="js/live.js?v=1.0.78"></script>
-  <script src="js/prepare.js?v=1.0.78"></script>
-  <script src="js/scenes.js?v=1.0.78"></script>
-  <script src="js/settings.js?v=1.0.78"></script>
+  <script src="js/common.js?v=1.0.79"></script>
+  <script src="js/standings.js?v=1.0.79"></script>
+  <script src="js/round-feed.js?v=1.0.79"></script>
+  <script src="js/control-rules.js?v=1.0.79"></script>
+  <script src="js/cup-feed.js?v=1.0.79"></script>
+  <script src="js/catalog-apply.js?v=1.0.79"></script>
+  <script src="js/catalog-standings.js?v=1.0.79"></script>
+  <script src="js/knockout.js?v=1.0.79"></script>
+  <script src="js/catalog-knockout.js?v=1.0.79"></script>
+  <script src="js/sofascore-import.js?v=1.0.79"></script>
+  <script src="js/catalog-tree.js?v=1.0.79"></script>
+  <script src="js/tracks-player.js?v=1.0.79"></script>
+  <script src="js/tracks-panel.js?v=1.0.79"></script>
+  <script src="js/catalog.js?v=1.0.79"></script>
+  <script src="js/control-core.js?v=1.0.79"></script>
+  <script src="js/live.js?v=1.0.79"></script>
+  <script src="js/prepare.js?v=1.0.79"></script>
+  <script src="js/scenes.js?v=1.0.79"></script>
+  <script src="js/settings.js?v=1.0.79"></script>
 </body>
 </html>

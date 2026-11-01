@@ -24,7 +24,7 @@
     const continuous = P.clockDisplayMode(clock) !== 'period';
     if (!PERIODS[match.period]) return { text: CONTEXT[match.period] || 'PRÉ-JOGO', added: '', continuous };
     const added = Math.max(0, Math.floor(Number(match.additionalTime) || 0));
-    const time = P.formatClock(P.displayClockSeconds(match.period, clock, now), clock);
+    const time = P.formatClock(P.displayClockSeconds(match.period, clock, now, P.matchDurations(match)), clock);
     return { text: continuous ? time : `${PERIODS[match.period]} ${time}`, added: added ? `+${added}` : '', continuous };
   }
 

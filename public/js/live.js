@@ -3,7 +3,7 @@
 
   const control = window.PlacarControl;
   const rules = window.PlacarRules;
-  const { clockSeconds, formatClock, displayClockSeconds, showPeriodLabel, parseClock, periods, gameItems, visualItems } = window.Placar;
+  const { clockSeconds, formatClock, displayClockSeconds, matchDurations, showPeriodLabel, parseClock, periods, gameItems, visualItems } = window.Placar;
   const { $, $$ } = control;
   const FEED_FRESH_MS = 15000;
   const badgeLabels = { auto: 'AUTO', manual: 'MANUAL · voltar ao automático' };
@@ -890,7 +890,7 @@
     const period = $('#livePeriod');
     period.textContent = periods[match.period] || match.period;
     period.classList.toggle('muted', !showPeriodLabel(match.period, match.clock));
-    $('#liveClock').textContent = formatClock(displayClockSeconds(match.period, match.clock), match.clock);
+    $('#liveClock').textContent = formatClock(displayClockSeconds(match.period, match.clock, Date.now(), matchDurations(match)), match.clock);
     // Campo livre do acréscimo: não sobrescreve enquanto você digita.
     if (document.activeElement !== $('#liveAddedInput')) $('#liveAddedInput').value = String(Number(match.additionalTime) || 0);
     renderBadges(current);
@@ -1254,7 +1254,7 @@
       if (typed == null) return control.toast('Informe o tempo no formato MM:SS.', true);
       // No formato de 45 minutos, o valor vale dentro do tempo atual (ex.: 45:00 no 2º tempo = fim do 2º tempo).
       const { period, clock } = game().match;
-      const seconds = rules.clockInputSeconds(period, clock, typed);
+      const seconds = rules.clockInputSeconds(period, clock, typed, matchDurations(game().match));
       setClock({ ...clock, seconds, running: false, startedAt: null, precision: 'seconds' });
     });
     $$('[data-added-delta]').forEach(button => button.addEventListener('click', () => {
