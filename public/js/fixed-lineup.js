@@ -164,7 +164,10 @@
   }
 
   const markKey = player => [player.goals, player.yellow, player.red, player.inMinute, player.outMinute].join('|');
-  const personKey = (side, player) => `${side}:${plainNumber(player.number)}:${plainName(player.name)}`;
+  // Chave da linha: lado, onde está (s = em campo, b = reservas), número e nome. A mesma pessoa nos dois lugares
+  // (dado duplicado) não vira uma linha só, nem fica piscando trocando as marcas de uma com a outra.
+  const personKey = (side, player, list) => `${side}:${list}:${plainNumber(player.number)}:${plainName(player.name)}`;
+  const placed = (team, side) => [...team.starters.map(player => [player, personKey(side, player, 's')]), ...team.bench.map(player => [player, personKey(side, player, 'b')])];
 
   function buildPanel(team, parent, animate) {
     const panel = make(`flu-panel is-${team.side}`, parent);
@@ -174,7 +177,7 @@
     team.starters.forEach((player, index) => {
       const row = make('flu-row', rows);
       if (player.red) row.classList.add('is-sent');
-      row.dataset.key = personKey(team.side, player);
+      row.dataset.key = personKey(team.side, player, 's');
       make('flu-num', row, 'span').textContent = player.number;
       const name = make('flu-name', row, 'span');
       const label = make('flu-label', name, 'span');
@@ -190,7 +193,7 @@
     list.classList.toggle('is-denser', team.bench.length > 14);
     team.bench.forEach(player => {
       const item = make(`flu-item${player.outMinute ? ' is-off' : ''}`, list);
-      item.dataset.key = personKey(team.side, player);
+      item.dataset.key = personKey(team.side, player, 'b');
       make('flu-num', item, 'span').textContent = player.number;
       const name = make('flu-name', item, 'span');
       make('flu-label', name, 'span').textContent = player.name;
@@ -235,8 +238,7 @@
   // Lances novos: a linha acende na cor do time e as marcas aparecem com um "pop".
   function flashChanges(view, sides, first) {
     const next = {};
-    sides.forEach(side => [...view[side].starters, ...view[side].bench].forEach(player => {
-      const key = personKey(side, player);
+    sides.forEach(side => placed(view[side], side).forEach(([player, key]) => {
       next[key] = markKey(player);
       if (first || marksSeen[key] === undefined || marksSeen[key] === next[key]) return;
       const node = root.querySelector(`[data-key="${CSS.escape(key)}"]`);
@@ -295,8 +297,8 @@
       else root.classList.add('is-in');
     } else {
       // Mesmos jogadores: troca só as marcas.
-      sides.forEach(side => [...view[side].starters, ...view[side].bench].forEach(player => {
-        const node = root.querySelector(`[data-key="${CSS.escape(personKey(side, player))}"]`);
+      sides.forEach(side => placed(view[side], side).forEach(([player, key]) => {
+        const node = root.querySelector(`[data-key="${CSS.escape(key)}"]`);
         if (!node) return;
         node.classList.toggle('is-sent', Boolean(player.red) && node.classList.contains('flu-row'));
         const old = node.querySelector('.flu-marks');

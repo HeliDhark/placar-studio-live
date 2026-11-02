@@ -528,6 +528,22 @@ test('Bateria 2 - Cenário 4e: lista de gols do SofaScore guardada já na primei
   assert.deepEqual(game.sofascore.goalList.map(goal => [goal.side, goal.name, goal.minute]), [['home', 'Ganso', "38'"]]);
 });
 
+test('Bateria 2 - Cenário 4f: trocas chegam da mais nova para a mais antiga — quem entrou e depois saiu não fica em dois lugares', async () => {
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
+  const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };
+  await jsonPost('/api/sofascore', { ...base, lineups: matchLineups, substitutions: [] });
+  // Como o SofaScore manda: 77' (Ganso sai) antes de 46' (Ganso entra no lugar de Acosta).
+  await jsonPost('/api/sofascore', { ...base, substitutions: [
+    { key: 'sub_77', side: 'home', minute: 77, outNumber: '10', outName: 'Ganso', inNumber: '9', inName: 'John Kennedy' },
+    { key: 'sub_46', side: 'home', minute: 46, outNumber: '32', outName: 'Acosta L.', inNumber: '10', inName: 'Ganso' }
+  ] });
+  const home = (await json('/api/state')).lineups.home;
+  const names = home.starters.map(player => player.name);
+  assert.ok(names.includes('John Kennedy'), JSON.stringify(names));
+  assert.ok(!names.includes('Ganso') && !names.includes('Acosta L.'), JSON.stringify(names));
+  assert.deepEqual(home.subbedOff.map(player => player.name), ['Acosta L.', 'Ganso']);
+});
+
 test('Bateria 2 - Cenário 4c: máximo de reservas (começa em 12; aumentar deixa entrar mais na próxima leitura)', async () => {
   await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
   const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };

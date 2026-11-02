@@ -2804,7 +2804,13 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
   const isInitialSync = isFirstReading || !config.initialSubsSynced;
 
   for (const side of ['home', 'away']) {
-    const sideSubs = newSubs.filter(sub => sub.side === side).slice(0, 5);
+    // O SofaScore manda da troca mais nova para a mais antiga: aplica em ordem de minuto (quem entrou e depois
+    // saiu precisa entrar primeiro, senão fica em campo e em "saíram" ao mesmo tempo).
+    const minuteOrder = sub => {
+      const [base, extra] = String(sub.minute === undefined || sub.minute === null ? '' : sub.minute).split('+');
+      return (parseInt(base, 10) || 0) * 100 + (parseInt(extra, 10) || Number(sub.extraMinute) || 0);
+    };
+    const sideSubs = newSubs.filter(sub => sub.side === side).sort((a, b) => minuteOrder(a) - minuteOrder(b)).slice(0, 6);
     if (!sideSubs.length) continue;
     sideSubs.forEach(sub => {
       const key = cleanText(sub.key, 160);
@@ -2828,9 +2834,10 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
       if (isSubAlreadyApplied(lineup, sub)) continue;
 
       const outResolved = enrichLineupPlayerWithCatalog({ number: sub.outNumber, name: sub.outName, externalId: sub.outExternalId }, {}, catalogTeam, catalog);
-      const availableStarters = lineup.starters.filter((starter, index) => !usedSlots.has(index) && starter && starter.name);
+      // A mesma posição pode trocar de novo na mesma leitura (entrou e depois saiu): cada troca já atualiza a escalação.
+      const availableStarters = lineup.starters.filter(starter => starter && starter.name);
       const matchedOut = findBestPlayerMatch(sub.outName, sub.outExternalId, outResolved.catalogPlayerId, availableStarters, { number: sub.outNumber });
-      const slot = matchedOut ? lineup.starters.findIndex((starter, index) => !usedSlots.has(index) && starter === matchedOut) : -1;
+      const slot = matchedOut ? lineup.starters.indexOf(matchedOut) : -1;
 
       const inResolved = enrichLineupPlayerWithCatalog(
         { number: sub.inNumber, name: sub.inName, externalId: sub.inExternalId },

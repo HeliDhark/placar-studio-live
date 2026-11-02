@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.101
+PLACAR STUDIO LIVE 1.0.102
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,10 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Trocas do SofaScore em ordem de minuto (1.0.102): o SofaScore manda da troca mais nova para a mais antiga; agora o
+programa aplica na ordem do jogo, então quem entrou e depois saiu (ex.: Lucas Paquetá, 46' e 77') não fica em campo
+e em "saíram" ao mesmo tempo, e a escalação fixa não fica piscando.
 
 Escalação fixa com os lances do SofaScore (1.0.101): os minutos das substituições são os do SofaScore (antes
 vinham com o minuto da hora em que o programa ficou sabendo, como 91' em todas). Gols com autor, cartões e trocas

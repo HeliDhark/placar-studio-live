@@ -122,6 +122,15 @@ test('Escalação fixa: painéis, cartão pela central e placar no centro', { sk
   assert.equal(after.williamYellow, 1, 'cartão da central aparece na linha');
   assert.equal(after.williamFlash, true, 'a linha acende');
 
+  // Dado duplicado (mesmo jogador em campo e em "saíram"): atualizações seguidas não fazem nada piscar.
+  const dup = (await (await fetch(`${origin}/api/state`)).json()).lineups.home;
+  const pairs = [{ outNumber: '2', outName: 'William', inNumber: '81', inName: 'Otávio', minute: "77'" }];
+  await post({ lineups: { home: { ...dup, subbedOff: [{ ...dup.starters[1], yellowCards: 0 }] } }, visual: { subShow: { id: Date.now(), side: 'home', pairs, events: [{ side: 'home', pairs }] } } });
+  await wait(3500);
+  for (let index = 0; index < 3; index += 1) { await post({ match: { additionalTime: index + 1 } }); await wait(500); }
+  const flashing = await client.run(`document.querySelectorAll('.flu-root .is-flash').length`);
+  assert.equal(flashing, 0, 'nada piscando');
+
   const off = JSON.parse(JSON.stringify((await (await fetch(`${origin}/api/state`)).json()).visuals));
   off.items[0].modules.fixedLineup.enabled = false;
   await post({ visuals: off });
