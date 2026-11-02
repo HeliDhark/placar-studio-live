@@ -1192,7 +1192,7 @@ function migrateState(value) {
     id: Math.max(0, Math.floor(Number(cup.id) || 0)),
     action: cup.action === 'show' ? 'show' : 'hide',
     competitionId: cleanId(cup.competitionId),
-    kind: cup.kind === 'phase' ? 'phase' : 'bracket',
+    kind: ['phase', 'full'].includes(cup.kind) ? cup.kind : 'bracket',
     phase: ['r64', 'r32', 'r16', 'qf', 'sf', 'final', 'third'].includes(cup.phase) ? cup.phase : '',
     tieIds: uniqueIds(cup.tieIds, 32),
     seconds: cupSeconds ? Math.max(1, Math.min(120, cupSeconds)) : 10,

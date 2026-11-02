@@ -119,6 +119,33 @@
     return { kind: 'bracket', title: titleOf(competition), phaseTitle, ties };
   }
 
+  // Chave completa (Modelo TV): das oitavas à final; cada time com a ida e a volta separadas e eliminado ("lost")
+  // quando o confronto já tem vencedor. Só para copas que passam pelas oitavas (começando antes, mostra das oitavas).
+  function fullSlot(tie, side, legs, catalog) {
+    const view = slotView(tie, side, legs, catalog);
+    if (!view) return null;
+    const winnerId = tie.result.winnerId;
+    return {
+      teamId: view.teamId, abbr: view.abbr, crest: view.crest,
+      leg1: tie.leg1 ? String(tie.leg1[side]) : '',
+      leg2: legs === 2 && tie.leg2 ? String(tie.leg2[side]) : '',
+      penalties: view.penalties,
+      lost: Boolean(winnerId) && winnerId !== view.teamId
+    };
+  }
+
+  function fullBracketSnapshot(competition, catalog) {
+    if (!competition || !competition.knockout || !competition.knockout.enabled) return null;
+    const phases = resolveKnockout(competition).phases;
+    if (!phases.some(phase => phase.key === 'r16')) return null;
+    const rounds = {};
+    ['r16', 'qf', 'sf', 'final'].forEach(key => {
+      const phase = phases.find(item => item.key === key);
+      rounds[key] = phase.ties.map(tie => ({ id: tie.id, legs: phase.legs, home: fullSlot(tie, 'home', phase.legs, catalog), away: fullSlot(tie, 'away', phase.legs, catalog) }));
+    });
+    return { kind: 'full', title: titleOf(competition), rounds };
+  }
+
   // Lista de confrontos de uma fase (todos ou os escolhidos), em páginas de 16.
   function phaseSnapshot(competition, catalog, phaseKey, tieIds = []) {
     if (!competition || !competition.knockout || !competition.knockout.enabled) return null;
@@ -221,5 +248,5 @@
     return { tieId: found.tieId, home: found.flipped ? tie.leg1.away : tie.leg1.home, away: found.flipped ? tie.leg1.home : tie.leg1.away };
   }
 
-  window.PlacarKnockout = { PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout, slotView, bracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
+  window.PlacarKnockout = { PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout, slotView, bracketSnapshot, fullBracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
 })();

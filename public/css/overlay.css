@@ -73,6 +73,28 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .tvp-title,.tvp-line{position:absolute;left:1480px;width:360px;text-align:center;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.7);white-space:nowrap}
 .tvp-title{top:166px;font-weight:700;font-size:34px;line-height:42px}
 .tvp-line{top:210px;font-weight:600;font-size:22px;line-height:28px}
+/* Chave completa do Modelo TV (das oitavas à final), tela cheia. */
+.tvb-box{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:19;pointer-events:none;font-family:"Segoe UI",Arial,sans-serif;color:#fff}
+.tvb-frame{position:absolute;left:66px;top:76px;width:1788px;height:864px;background:rgba(10,16,22,.62)}
+.tvb-title{position:absolute;left:66px;top:76px;width:1788px;height:62px;background:#1b2a6b;border-bottom:4px solid #cdf79d;box-sizing:border-box;text-align:center;white-space:nowrap;overflow:hidden}
+.tvb-title-text{display:inline-block;line-height:58px;transform-origin:center}
+.tvb-title-name{color:#cdf79d;font-weight:700;font-size:40px;letter-spacing:.5px}
+.tvb-title-kind{font-weight:400;font-size:32px;margin-left:16px}
+.tvb-lines{position:absolute;left:0;top:0;fill:none;stroke:#cdf79d;stroke-width:3}
+.tvb-layer{position:absolute;inset:0}
+.tvb-phase{position:absolute;top:196px;width:200px;margin-left:-100px;text-align:center;color:#cdf79d;font-weight:700;font-size:22px;letter-spacing:1px}
+.tvb-slot{position:absolute;width:150px;height:44px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:26px;line-height:1}
+.tvb-slot.is-right{flex-direction:row-reverse}
+.tvb-slot.is-lost>*,.tvb-final-team.is-lost>*{opacity:.55}
+.tvb-crest,.tvb-badge{width:44px;height:44px;flex:none;object-fit:contain}
+.tvb-badge{border-radius:50%;background:#111;font-size:12px;line-height:44px;text-align:center;overflow:hidden}
+.tvb-empty{width:44px;height:44px;border-radius:50%;border:2px dashed rgba(205,247,157,.35);box-sizing:border-box}
+.tvb-goals{min-width:24px;text-align:center}
+.tvb-leg2{width:28px;height:30px;line-height:30px;text-align:center;background:rgba(255,255,255,.14)}
+.tvb-pens{font-size:17px;font-weight:600;color:#cdf79d}
+.tvb-final{position:absolute;border:3px solid #cdf79d;background:rgba(205,247,157,.06);box-sizing:border-box;display:flex;align-items:center;justify-content:space-around}
+.tvb-final-team{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;font-size:24px;line-height:1}
+.tvb-final-score{display:flex;align-items:center;gap:6px}
 .tvp-label{display:inline-block;transform-origin:center}
 
 /* GC de entrevista e lower third de resultado do Modelo TV (medidas no tv-texts.js). */

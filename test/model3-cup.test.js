@@ -134,3 +134,19 @@ test('ligação: placar ao vivo entra no confronto da chave', () => {
   assert.equal(shots[0].ties.qf[0].home.score, '2');
   assert.equal(shots[0].ties.qf[0].away.score, '1');
 });
+
+test('ligação: chave completa vai para a tela nova do Modelo TV (e é ela que sai)', () => {
+  const { link, calls, catalog, game, win } = loadCupLink();
+  const full = [];
+  win.PlacarTvBracket = { start: (snapshot, options, onDone) => { full.push(snapshot.kind); win.fullDone = onDone; }, stop: animated => full.push('stop:' + animated) };
+  catalog.competitions[0].knockout.startPhase = 'r16';
+  const req = (id, extra) => ({ id, action: 'show', competitionId: 'copa', kind: 'full', phase: '', tieIds: [], seconds: 8, fixed: false, ...extra });
+  link.update(req(1), game, 'tv', { catalog });
+  link.update(req(2), game, 'tv', { catalog });
+  assert.deepEqual(plain(full), ['full']);
+  assert.equal(calls.some(call => String(call).startsWith('start:')), false, 'a chave do pacote não entra');
+  link.update(req(3, { action: 'hide' }), game, 'tv', { catalog });
+  assert.deepEqual(plain(full), ['full', 'stop:true'], 'Retirar tira a tela nova');
+  win.fullDone();
+  assert.equal(link.busy(), false);
+});

@@ -5,7 +5,9 @@
   // repassando os gols guardados (como a tabela completa).
   function create(options = {}) {
     const model3 = () => window.PlacarModel3;
-    const cup = () => window.PlacarModel3Cup;
+    // Chave completa (desde as oitavas) é a tela nova em DOM; a chave do pacote e a lista ficam no canvas.
+    const engineFor = snapshot => (snapshot.kind === 'full' ? window.PlacarTvBracket : window.PlacarModel3Cup);
+    let engine = null;
     let running = false;
     let seeded = false;
     let lastId = 0;
@@ -18,6 +20,7 @@
       const stored = ((catalog && catalog.competitions) || []).find(item => item.id === request.competitionId);
       if (!K || !stored) return null;
       const competition = K.liveKnockout(stored, game);
+      if (request.kind === 'full') return K.fullBracketSnapshot(competition, catalog);
       return request.kind === 'phase' ? K.phaseSnapshot(competition, catalog, request.phase, request.tieIds || []) : K.bracketSnapshot(competition, catalog);
     }
 
@@ -32,13 +35,14 @@
 
     function start(request, game, state, instant) {
       const snapshot = snapshotFor(request, state.catalog, game);
-      if (!snapshot) return;
+      if (!snapshot || !engineFor(snapshot)) return;
       running = true;
+      engine = engineFor(snapshot);
       gameId = game.id;
       const go = () => {
         if (!running) return;
         model3().suspend(true);
-        cup().start(snapshot, { seconds: request.seconds, fixed: Boolean(request.fixed), instant }, finished);
+        engine.start(snapshot, { seconds: request.seconds, fixed: Boolean(request.fixed), instant }, finished);
       };
       if (instant) go();
       else model3().hide(go);
@@ -46,7 +50,7 @@
 
     // Chamado a cada atualização: pedido (visual.cupShow), jogo da cena, modelo do placar e o Banco.
     function update(request = {}, game = null, template = '', state = {}) {
-      if (running && (template !== 'tv' || !game || game.id !== gameId || state.blocked)) cup().stop(false);
+      if (running && (template !== 'tv' || !game || game.id !== gameId || state.blocked)) engine.stop(false);
       if (template !== 'tv') return;
       // Primeira leitura (overlay acabou de abrir): só anota; copa fixa ainda no ar volta parada.
       if (!seeded) {
@@ -58,11 +62,11 @@
       if (!request.id || request.id === lastId) return;
       lastId = request.id;
       if (request.action !== 'show') {
-        if (running) cup().stop(true);
+        if (running) engine.stop(true);
         return;
       }
       if (!game || state.blocked) return;
-      if (running) cup().stop(false);
+      if (running) engine.stop(false);
       start(request, game, state, false);
     }
 

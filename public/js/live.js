@@ -519,15 +519,15 @@
     }
     const competition = cupCompetition();
     if (!K || !competition) return control.toast('Escolha uma competição com mata-mata (ou ligue o jogo a ela em Preparar jogo).', true);
-    const kind = $('#cupKind').value === 'phase' ? 'phase' : 'bracket';
+    const kind = ['phase', 'full'].includes($('#cupKind').value) ? $('#cupKind').value : 'bracket';
     const phase = kind === 'phase' ? $('#cupPhase').value : '';
     const valid = new Set(((K.resolveKnockout(competition).phases.find(item => item.key === phase)) || { ties: [] }).ties.map(tie => tie.id));
     const tieIds = [...cupChecked].filter(id => valid.has(id));
     const seconds = Math.max(1, Math.min(120, Math.round(Number($('#cupSeconds').value) || 10)));
-    const snapshot = kind === 'phase' ? K.phaseSnapshot(competition, state().catalog, phase, tieIds) : K.bracketSnapshot(competition, state().catalog);
-    if (!snapshot) return control.toast('Essa copa não tem o que mostrar.', true);
+    const snapshot = kind === 'phase' ? K.phaseSnapshot(competition, state().catalog, phase, tieIds) : kind === 'full' ? K.fullBracketSnapshot(competition, state().catalog) : K.bracketSnapshot(competition, state().catalog);
+    if (!snapshot) return control.toast(kind === 'full' ? 'A chave completa é para copas que passam pelas oitavas (veja a fase de início no Banco).' : 'Essa copa não tem o que mostrar.', true);
     control.queuePatch({ visual: { cupShow: { id: Date.now(), action: 'show', competitionId: competition.id, kind, phase, tieIds, seconds, fixed: $('#cupFixed').checked } } });
-    control.toast(kind === 'phase' ? 'Confrontos da fase no ar.' : 'Chave da copa no ar.');
+    control.toast(kind === 'phase' ? 'Confrontos da fase no ar.' : kind === 'full' ? 'Chave completa no ar.' : 'Chave da copa no ar.');
   }
 
   function showTable() {

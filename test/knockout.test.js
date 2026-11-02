@@ -140,3 +140,28 @@ test('liveKnockout, tieStripRows, recordBroadcast e aggregateBase', () => {
   const single = plain(K.tieStripRows(liveCup({ qf: [qfTie(0, 'a', 'b')] }, { qf: 1, sf: 1, final: 1 }), liveGame('a', 'b', 1, 0)));
   assert.deepEqual(single.rows, [{ label: 'PLACAR', home: '1', away: '0' }]);
 });
+
+test('fullBracketSnapshot: oitavas à final, ida e volta separadas, eliminados e copa sem oitavas', () => {
+  const r16Tie = (i, homeId, awayId, extra = {}) => ({ ...K.emptyTie('r16', i), homeId, awayId, ...extra });
+  const r16 = [
+    r16Tie(0, 'a', 'b', { leg1: { home: 3, away: 0 }, leg2: { home: 2, away: 3 } }),
+    r16Tie(1, 'c', 'd', { leg1: { home: 0, away: 1 } }),
+    r16Tie(2, 'e', 'f', { leg1: { home: 1, away: 1 }, leg2: { home: 0, away: 0 }, penalties: { home: 3, away: 4 } })
+  ];
+  const snap = plain(K.fullBracketSnapshot(cup({ r16 }, { startPhase: 'r16', legs: { r16: 2, qf: 2, sf: 2, final: 1 } }), cat));
+  assert.equal(snap.kind, 'full');
+  assert.equal(snap.title, 'COPA DO BRASIL');
+  assert.deepEqual(['r16', 'qf', 'sf', 'final'].map(key => snap.rounds[key].length), [8, 4, 2, 1]);
+  assert.deepEqual(snap.rounds.r16[0].home, { teamId: 'a', abbr: 'AX', crest: 'data:a', leg1: '3', leg2: '2', penalties: '', lost: false });
+  assert.deepEqual(snap.rounds.r16[0].away, { teamId: 'b', abbr: 'BX', crest: 'data:b', leg1: '0', leg2: '3', penalties: '', lost: true });
+  assert.deepEqual([snap.rounds.r16[1].home.leg1, snap.rounds.r16[1].home.leg2, snap.rounds.r16[1].home.lost], ['0', '', false], 'só a ida: ninguém eliminado');
+  assert.deepEqual([snap.rounds.r16[2].home.penalties, snap.rounds.r16[2].home.lost, snap.rounds.r16[2].away.lost], ['3', true, false], 'pênaltis');
+  assert.equal(snap.rounds.qf[0].home.abbr, 'AX', 'vencedor sobe para as quartas');
+  assert.deepEqual([snap.rounds.qf[0].home.leg1, snap.rounds.qf[0].away], ['', null]);
+  assert.equal(snap.rounds.qf[1].home.abbr, 'FX');
+  assert.equal(snap.rounds.r16[3].home, null, 'confronto sem times');
+  assert.equal(snap.rounds.final[0].legs, 1);
+  assert.equal(K.fullBracketSnapshot(cup({}), cat), null, 'copa que começa nas quartas');
+  assert.equal(K.fullBracketSnapshot({ name: 'X', knockout: { enabled: false, startPhase: 'r16' } }, cat), null);
+  assert.equal(plain(K.fullBracketSnapshot(cup({}, { startPhase: 'r32' }), cat)).rounds.r16.length, 8, 'começando antes, mostra das oitavas');
+});
