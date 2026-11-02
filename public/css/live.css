@@ -47,6 +47,10 @@ body[data-active-page="live"] .page-heading p{display:none}
 .period-row{display:flex;align-items:center;gap:8px}
 .period-row span{min-width:150px;text-align:center;font:600 13px var(--panel-font);letter-spacing:.5px;white-space:nowrap}
 .period-row span.muted{color:var(--muted)}
+/* Período por lista (1.0.98): clicar no rótulo abre a lista de períodos; as setas continuam. */
+.period-pick{position:relative;display:inline-flex;cursor:pointer;border-radius:6px}
+.period-pick:hover span{text-decoration:underline dotted;text-underline-offset:3px}
+.period-pick select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .live-clock > b{font:600 46px/1 var(--panel-font);font-variant-numeric:tabular-nums}
 .clock-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .clock-row .button{min-height:36px}

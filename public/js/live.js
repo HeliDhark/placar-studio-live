@@ -890,6 +890,7 @@
     const period = $('#livePeriod');
     period.textContent = periods[match.period] || match.period;
     period.classList.toggle('muted', !showPeriodLabel(match.period, match.clock));
+    if (document.activeElement !== $('#livePeriodSelect')) $('#livePeriodSelect').value = match.period || 'PRE_GAME';
     $('#liveClock').textContent = formatClock(displayClockSeconds(match.period, match.clock, Date.now(), matchDurations(match)), match.clock);
     // Campo livre do acréscimo: não sobrescreve enquanto você digita.
     if (document.activeElement !== $('#liveAddedInput')) $('#liveAddedInput').value = String(Number(match.additionalTime) || 0);
@@ -1407,14 +1408,19 @@
         control.toast(err.message, true);
       }
     }));
-    $$('[data-period-step]').forEach(button => button.addEventListener('click', () => {
-      const patch = rules.periodStepPatch(game().match, Number(button.dataset.periodStep), Date.now());
+    // Período por lista: o rótulo do período é uma lista (mesmo caminho das setas, com o período escolhido).
+    const periodSelect = $('#livePeriodSelect');
+    rules.PERIOD_ORDER.forEach(key => periodSelect.appendChild(new Option(periods[key] || key, key)));
+    periodSelect.addEventListener('change', () => stepPeriodTo(periodSelect.value));
+    $$('[data-period-step]').forEach(button => button.addEventListener('click', () => stepPeriodTo(Number(button.dataset.periodStep))));
+    function stepPeriodTo(direction) {
+      const patch = rules.periodStepPatch(game().match, direction, Date.now());
       if (patch.clock) {
         control.queuePatch(manualPatch('clock', manualPatch('period', { match: patch })));
       } else {
         patchMatch('period', patch);
       }
-    }));
+    }
     $('#clockStart').addEventListener('click', startClock);
     $('#clockPause').addEventListener('click', pauseClock);
     // Zerar: para e volta ao começo do tempo atual (relógio que correu sozinho, medições).

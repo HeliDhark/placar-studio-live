@@ -59,7 +59,7 @@
                 <div class="red-card-row"><button class="step small" data-red-card="home" data-delta="-1" aria-label="Tirar expulsão da casa">−</button><span id="liveHomeRedCards" class="red-cards" aria-label="Expulsões da casa"></span><button class="step small" data-red-card="home" data-delta="1" aria-label="Expulsão na casa">+</button></div>
               </section>
               <section class="live-clock">
-                <div class="period-row"><button class="step small" data-period-step="-1" aria-label="Período anterior">◀</button><span id="livePeriod">PRÉ-JOGO</span><button class="step small" data-period-step="1" aria-label="Próximo período">▶</button></div>
+                <div class="period-row"><button class="step small" data-period-step="-1" aria-label="Período anterior">◀</button><label class="period-pick" title="Clique para escolher o período"><span id="livePeriod">PRÉ-JOGO</span><select id="livePeriodSelect" aria-label="Escolher o período"></select></label><button class="step small" data-period-step="1" aria-label="Próximo período">▶</button></div>
                 <b id="liveClock">00:00</b>
                 <div class="clock-row"><button id="clockStart" class="button primary">▶ Iniciar</button><button id="clockPause" class="button">❚❚ Pausar</button><button id="clockReset" class="button" title="Para o relógio e volta ao começo do tempo atual">⟲ Zerar</button></div>
                 <div class="clock-row chips"><button class="chip" data-clock-delta="-60">−1 min</button><button class="chip" data-clock-delta="-1">−1 s</button><button class="chip" data-clock-delta="1">+1 s</button><button class="chip" data-clock-delta="60">+1 min</button><button id="clockSetPrompt" class="chip" aria-label="Definir tempo exato">✎</button></div>
