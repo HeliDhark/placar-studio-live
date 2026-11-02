@@ -211,19 +211,19 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 
 /* Cena live (1.0.103): campo ao vivo, QR de doação e alerta de doação no visual do Modelo TV. */
 .lw-root{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:16;pointer-events:none;font-family:"Segoe UI",Arial,sans-serif;color:#fff}
-.lw-box{position:absolute;background:#161616;border-radius:6px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.lw-box{position:absolute;background:#161616;border-radius:0;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .lw-bar{position:relative;height:34px;line-height:34px;padding:0 14px;font-weight:800;font-size:18px;letter-spacing:.6px;white-space:nowrap}
 .lw-accent{color:#c9f36f}
 .lw-strip{height:6px;background:#c4161c}
-.lw-live{position:absolute;right:12px;top:8px;font-size:13px;line-height:18px;padding:0 7px;border-radius:3px;background:#e1251b;color:#fff;font-weight:800}
+.lw-live{position:absolute;right:12px;top:8px;font-size:13px;line-height:18px;padding:0 7px;border-radius:0;background:#e1251b;color:#fff;font-weight:800}
 .lw-field-body{position:relative;background:#101010;overflow:hidden}
 .lw-field-frame{position:absolute;left:0;border:0;background:transparent;transform-origin:0 0}
 .lw-empty{position:absolute;inset:0;display:grid;place-items:center;color:#8a93a6;font-size:18px;text-align:center;padding:0 16px}
 .lw-qr-body{position:relative;display:grid;place-items:center;padding:12px}
-.lw-qr-code{display:block;border-radius:4px}
-.lw-qr-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);object-fit:contain;padding:6px;border-radius:8px;box-sizing:border-box}
+.lw-qr-code{display:block;border-radius:0}
+.lw-qr-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);object-fit:contain;padding:6px;border-radius:0;box-sizing:border-box}
 .lw-qr-caption{padding:0 12px 12px;text-align:center;font-size:16px;font-weight:700;color:#d8e0ea;line-height:1.25}
-.lw-alert{position:absolute;width:560px;transform:translate(-50%,0) translateY(30px);opacity:0;background:#161616;border-radius:6px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.55);transition:transform .5s cubic-bezier(.42,0,0,1),opacity .35s}
+.lw-alert{position:absolute;width:560px;transform:translate(-50%,0) translateY(30px);opacity:0;background:#161616;border-radius:0;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.55);transition:transform .5s cubic-bezier(.42,0,0,1),opacity .35s}
 .lw-alert.is-in{transform:translate(-50%,0);opacity:1}
 .lw-alert.is-out{transform:translate(-50%,0) translateY(20px);opacity:0;transition:transform .45s ease-in,opacity .45s ease-in}
 .lw-alert-head{height:40px;line-height:40px;padding:0 18px;font-weight:800;font-size:22px;letter-spacing:.8px}
