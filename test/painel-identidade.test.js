@@ -30,7 +30,7 @@ test('forma: raios e alturas', () => {
   assert.ok(!card.includes('gradient(') && !card.includes('box-shadow:0 16px'));
   const button = rule(base, '.button');
   assert.ok(button.includes('min-height:36px') && button.includes('border-radius:8px'));
-  assert.ok(rule(base, '}input,select').includes('min-height:38px'));
+  assert.ok(rule(base, '}input,select,textarea').includes('min-height:38px'));
   assert.ok(rule(base, '.topbar').includes('height:64px'));
 });
 
