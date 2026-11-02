@@ -1369,13 +1369,13 @@ function migrateState(value) {
   const sub = safeObject(value.visual.subShow) ? value.visual.subShow : {};
   const normalizedSubPairs = (Array.isArray(sub.pairs) ? sub.pairs : []).filter(safeObject).slice(0, 5).map(pair => ({
     outNumber: cleanText(pair.outNumber, 4), outName: cleanText(pair.outName, 80),
-    inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80), minute: cleanText(pair.minute, 8)
+    inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80), ...(cleanText(pair.minute, 8) ? { minute: cleanText(pair.minute, 8) } : {})
   }));
   const rawSubEvents = (Array.isArray(sub.events) ? sub.events : []).filter(safeObject).slice(0, 10).map(event => ({
     side: event.side === 'away' ? 'away' : 'home',
     pairs: (Array.isArray(event.pairs) ? event.pairs : []).filter(safeObject).slice(0, 5).map(pair => ({
       outNumber: cleanText(pair.outNumber, 4), outName: cleanText(pair.outName, 80),
-      inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80), minute: cleanText(pair.minute, 8)
+      inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80), ...(cleanText(pair.minute, 8) ? { minute: cleanText(pair.minute, 8) } : {})
     }))
   }));
   const normalizedSubEvents = rawSubEvents.length > 0
