@@ -2429,6 +2429,8 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
       target.coachId = matchedCoach.id;
       if (matchedCoach.photo) target.coachPhoto = cleanImage(matchedCoach.photo);
     }
+    // Sem foto no Banco, vale a do SofaScore (proxy de imagens).
+    if (!(matchedCoach && matchedCoach.photo) && cleanImage(source.coachPhoto)) target.coachPhoto = cleanImage(source.coachPhoto);
     changed = true;
   }
   // Só uma substituição que já trocou alguém no time (slot >= 0) protege a escalação de ser sobrescrita.

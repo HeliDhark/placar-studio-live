@@ -327,3 +327,17 @@ test('placar depois dos pênaltis: gols do jogo sem as cobranças; agregado tamb
   assert.deepEqual([payload.penaltyScoreHome, payload.penaltyScoreAway], [5, 3]);
   assert.deepEqual([payload.aggregateHomeBase, payload.aggregateAwayBase], [2, 1]);
 });
+
+test('sofascore-reader: escalação pelo link já traz a foto do jogador e do técnico (proxy de imagens)', () => {
+  const { extractLineups } = require('../windows-feeder/sofascore-reader');
+  const proxy = (kind, id) => `/api/image-proxy?url=${encodeURIComponent(`https://img.sofascore.com/api/v1/${kind}/${id}/image`)}`;
+  const players = [{ player: { id: 11, name: 'Dani Martín', jerseyNumber: '1' }, position: 'G', substitute: false }, { player: { id: 22, name: 'Marc Mateu', jerseyNumber: '21' }, position: 'M', substitute: true }, { player: { name: 'Sem ID', jerseyNumber: '9' }, position: 'F', substitute: true }];
+  const nextData = { props: { pageProps: { lineups: { home: { formation: '4-4-2', players }, away: { formation: '4-3-3', players: [] } } } } };
+  const event = { homeTeam: { manager: { id: 77, name: 'Alvaro Cervera' } }, awayTeam: { manager: { name: 'Sem ID' } } };
+  const lineups = extractLineups(nextData, { querySelectorAll: () => [], querySelector: () => null }, event);
+  assert.equal(lineups.home.starters[0].photo, proxy('player', 11));
+  assert.equal(lineups.home.bench[0].photo, proxy('player', 22));
+  assert.equal(lineups.home.bench[1].photo, '');
+  assert.equal(lineups.home.coachPhoto, proxy('manager', 77));
+  assert.equal(lineups.away.coachPhoto, '');
+});

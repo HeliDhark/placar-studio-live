@@ -513,6 +513,12 @@
       (lineupsData && lineupsData.home && lineupsData.home.manager && lineupsData.home.manager.name) || '');
     const awayCoach = clean((event && event.awayTeam && event.awayTeam.manager && event.awayTeam.manager.name) ||
       (lineupsData && lineupsData.away && lineupsData.away.manager && lineupsData.away.manager.name) || '');
+    // Fotos pelo proxy de imagens do placar (como os escudos), a partir do ID do SofaScore.
+    const sofaPhoto = (kind, id) => (id ? `/api/image-proxy?url=${encodeURIComponent(`https://img.sofascore.com/api/v1/${kind}/${id}/image`)}` : '');
+    const managerId = side => String((event && event[`${side}Team`] && event[`${side}Team`].manager && event[`${side}Team`].manager.id) ||
+      (lineupsData && lineupsData[side] && lineupsData[side].manager && lineupsData[side].manager.id) || '');
+    const homeCoachPhoto = sofaPhoto('manager', managerId('home'));
+    const awayCoachPhoto = sofaPhoto('manager', managerId('away'));
 
     if (!lineupsData || (!lineupsData.home && !lineupsData.away)) {
       const domLineups = extractLineupsFromDoc(doc, homeCoach, awayCoach);
@@ -521,8 +527,8 @@
       if (homeCoach || awayCoach) {
         return {
           source: 'sofascore',
-          home: { source: 'sofascore', formation: '', coach: homeCoach, coachId: '', coachPhoto: '', starters: defaultStarters(), bench: [] },
-          away: { source: 'sofascore', formation: '', coach: awayCoach, coachId: '', coachPhoto: '', starters: defaultStarters(), bench: [] }
+          home: { source: 'sofascore', formation: '', coach: homeCoach, coachId: '', coachPhoto: homeCoachPhoto, starters: defaultStarters(), bench: [] },
+          away: { source: 'sofascore', formation: '', coach: awayCoach, coachId: '', coachPhoto: awayCoachPhoto, starters: defaultStarters(), bench: [] }
         };
       }
       return null;
@@ -540,7 +546,8 @@
             position: normalizePlayerPosition(p.position || pl.position),
             captain: Boolean(p.captain || pl.captain),
             yellowCards: 0,
-            externalId: pl.id ? String(pl.id) : ''
+            externalId: pl.id ? String(pl.id) : '',
+            photo: sofaPhoto('player', pl.id)
           };
         });
     };
@@ -557,7 +564,7 @@
         formation: clean(lineupsData.home && lineupsData.home.formation),
         coach: homeCoach,
         coachId: '',
-        coachPhoto: '',
+        coachPhoto: homeCoachPhoto,
         starters: homeStarters.length >= 11 ? homeStarters.slice(0, 11) : (homeStarters.concat(defaultStarters().slice(homeStarters.length))),
         bench: homeBench
       },
@@ -566,7 +573,7 @@
         formation: clean(lineupsData.away && lineupsData.away.formation),
         coach: awayCoach,
         coachId: '',
-        coachPhoto: '',
+        coachPhoto: awayCoachPhoto,
         starters: awayStarters.length >= 11 ? awayStarters.slice(0, 11) : (awayStarters.concat(defaultStarters().slice(awayStarters.length))),
         bench: awayBench
       }
@@ -982,6 +989,7 @@
       extractGoals,
       extractCards,
       extractSubstitutions,
+      extractLineups,
       normalizePlayerPosition,
       normalizeStatCategory,
       parseStatNumber,

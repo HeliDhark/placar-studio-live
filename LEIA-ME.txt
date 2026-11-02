@@ -134,6 +134,8 @@ Fotos dos jogadores (1.0.96): importar um time do SofaScore já traz a foto de c
 ao lado de "Limpar elenco") põe a foto em quem veio do SofaScore e está sem foto; foto posta à mão nunca é
 trocada. Nos jogos já preparados, escolha o time de novo para levar as fotos. Quem não tem foto no SofaScore
 aparece com a silhueta padrão dele.
+O jogo puxado pelo link do SofaScore também traz a foto dos jogadores e dos técnicos. Na escalação do
+Modelo TV, nome comprido de reserva encolhe, fica só o sobrenome ou é cortado com "…", sem invadir a outra coluna.
 
 Limpar elenco (1.0.95): em Banco esportivo > time, o botão "Limpar elenco" abre a lista do elenco por número,
 com "manter" marcado em todos. Botões rápidos: "Tirar os sem número", "Tirar números repetidos (fica o de cima)",
