@@ -133,6 +133,7 @@ Período por lista e máximo de reservas (1.0.98): no Ao vivo, clicar no períod
 para escolher qualquer estágio; as setas continuam. No Preparar > Escalação, "Máximo de reservas" (começa em 12):
 o time do Banco entra com os primeiros por número (sem número por último); mudar o número refaz os reservas sem
 mexer nos titulares. Vale também para a escalação do SofaScore.
+No GC de entrevista, as barras do nome e da função começam no centro do escudo (sem pontinha por baixo).
 
 Ajustes da escalação (1.0.97): no Modelo TV, o goleiro fica na mesma coluna do zagueiro do meio e do
 centroavante; a foto do técnico cabe no painel; o escudo fica no meio da faixa do nome; a faixa na cor do time
