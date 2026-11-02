@@ -637,8 +637,8 @@ test('Bateria 2 - Cenário 5: Verificação visual e renderização real no Goog
       returnByValue: true
     });
 
-    // Como 'show()' iniciou 'entrando', a fila de substituição tripla tem 3 itens guardados
-    assert.equal(queueDebug.result.value.goalsRemaining, 3, 'Os 3 pares da substituição tripla estão aguardando na fila');
+    // Como 'show()' iniciou 'entrando', a substituição tripla aguarda na fila como um GC só (3 barras empilhadas, 1.0.92)
+    assert.equal(queueDebug.result.value.goalsRemaining, 1, 'Os 3 pares da substituição tripla aguardam num GC só');
 
     // Agora forçamos o final da transição para que a primeira substituição comece imediatamente
     await client.call('Runtime.evaluate', {
