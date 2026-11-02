@@ -168,7 +168,7 @@
         },
         lineup: { enabled: false, gameId: 'game_1', mode: 'home', presentation: 'board', playId: 0, showBench: true, showCoach: true },
         fixedLineup: { enabled: false, gameId: '', sides: 'both', x: 0, y: 0, scale: 1, centerScoreboard: true },
-        liveScene: { field: { enabled: false, x: 566, y: 548, width: 556 }, qr: { enabled: false, x: 1138, y: 548, size: 216, link: '', title: 'MANDE SEU', accent: 'PIX', caption: '', fg: '#111111', bg: '#ffffff', logo: 'none' }, alert: { enabled: false, x: 960, y: 300 } },
+        liveScene: { field: { enabled: false, x: 566, y: 548, width: 556 }, qr: { enabled: false, x: 1138, y: 548, size: 216, link: '', title: 'MANDE SEU', accent: 'PIX', caption: '', fg: '#111111', bg: '#ffffff', logo: 'none' }, alert: { enabled: false, x: 960, y: 300 }, chat: { enabled: false, url: '', x: 36, y: 880, width: 1848, height: 180, surface: '#161616' } },
         background: {
           enabled: false, gameId: 'game_1', followScoreboardGame: true,
           image: 'assets/background-default.png', imageFit: 'cover', brightness: 1,

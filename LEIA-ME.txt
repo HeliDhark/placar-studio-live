@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.103
+PLACAR STUDIO LIVE 1.0.104
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Chat da cena live e tabelas (1.0.104): o chat entra na cena live como peça própria no visual do placar (barra CHAT,
+faixa na cor dos times, posição, tamanho e cor do fundo); sem link próprio usa o do Background e chat. Na tabela completa
+do Modelo TV o nome comprido não invade mais a coluna dos pontos. Nova opção "Todos os grupos" na tabela: cada grupo
+entra numa página, com o seu título (ex.: LIBERTADORES · GRUPO A, depois GRUPO B...).
 
 Cena live (1.0.103, tudo opcional): em Cenas do OBS > Cena live. "Montar cena live" sobe a escalação fixa, centraliza o
 placar e liga o campo ao vivo, o QR e o alerta. Campo ao vivo: o rastreador do lance do SofaScore (Sportradar), do jogo

@@ -512,7 +512,7 @@
     const fixed = (visual && visual.modules && visual.modules.fixedLineup) || {};
     window.PlacarFixedLineup.update(fixed, visual ? resolveGame(state, fixed.gameId || module.gameId) : null, (state.events && state.events.items) || []);
     // Cena live: campo ao vivo, QR de doação e alerta (jogo do placar da cena).
-    if (window.PlacarLiveWidgets) window.PlacarLiveWidgets.update((visual && visual.modules && visual.modules.liveScene) || {}, visual ? resolveGame(state, module.gameId) : null, (state.visual && state.visual.donationShow) || {});
+    if (window.PlacarLiveWidgets) window.PlacarLiveWidgets.update((visual && visual.modules && visual.modules.liveScene) || {}, visual ? resolveGame(state, module.gameId) : null, (state.visual && state.visual.donationShow) || {}, ((visual && visual.modules && visual.modules.background) || {}).chatUrl || '');
   }
 
   // Escalação do Modelo 3: sai no visual do pacote (overlay-model3-lineup.js).

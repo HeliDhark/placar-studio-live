@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.103">
-  <link rel="stylesheet" href="css/live.css?v=1.0.103">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.103">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.103">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.103">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.104">
+  <link rel="stylesheet" href="css/live.css?v=1.0.104">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.104">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.104">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.104">
 </head>
 <body>
   <div class="app-shell">
@@ -681,6 +681,9 @@
               <article class="card"><span class="eyebrow">DOAÇÃO</span><h2>QR code</h2><p class="hint">Gerado aqui a partir do link (ex.: livepix.gg/seu-nome).</p>
                 <label class="switch summary-switch"><input data-live-switch="qr" type="checkbox"><span></span>Mostrar o QR</label>
                 <div class="form-grid two"><label class="span-all">Link da doação<input data-live-field="qr.link" type="text" maxlength="300" placeholder="https://livepix.gg/seu-nome"></label><label>Texto de cima<input data-live-field="qr.title" type="text" maxlength="30"></label><label>Destaque (verde)<input data-live-field="qr.accent" type="text" maxlength="20"></label><label>Legenda embaixo<input data-live-field="qr.caption" type="text" maxlength="80"></label><label>Tamanho (px)<input data-live-field="qr.size" type="number" min="140" max="600" step="4"></label><label>Cor dos quadradinhos<input data-live-field="qr.fg" type="color"></label><label>Cor do fundo<input data-live-field="qr.bg" type="color"></label><label>Logo no meio<select data-live-field="qr.logo"><option value="none">Nenhum</option><option value="home">Escudo da casa</option><option value="away">Escudo do visitante</option></select></label><label>Posição X<input data-live-field="qr.x" type="number" step="1"></label><label>Posição Y<input data-live-field="qr.y" type="number" step="1"></label></div></article>
+              <article class="card"><span class="eyebrow">CHAT</span><h2>Chat da live</h2><p class="hint">O chat no estilo do placar. Sem link aqui, usa o link do chat do módulo "Background e chat".</p>
+                <label class="switch summary-switch"><input data-live-switch="chat" type="checkbox"><span></span>Mostrar o chat</label>
+                <div class="form-grid two"><label class="span-all">Link do chat (opcional)<input data-live-field="chat.url" type="text" maxlength="1000" placeholder="https://… (popout do chat)"></label><label>Posição X<input data-live-field="chat.x" type="number" step="1"></label><label>Posição Y<input data-live-field="chat.y" type="number" step="1"></label><label>Largura (px)<input data-live-field="chat.width" type="number" min="200" max="1920" step="10"></label><label>Altura (px)<input data-live-field="chat.height" type="number" min="80" max="1080" step="10"></label><label>Cor do fundo<input data-live-field="chat.surface" type="color"></label></div></article>
               <article class="card"><span class="eyebrow">DOAÇÃO</span><h2>Alerta de doação</h2><p class="hint">Nome, valor e mensagem no visual do placar, por 9 segundos. Vem do LivePix (se configurado) ou do botão de teste.</p>
                 <label class="switch summary-switch"><input data-live-switch="alert" type="checkbox"><span></span>Mostrar o alerta</label>
                 <div class="form-grid two"><label>Centro X<input data-live-field="alert.x" type="number" step="1"></label><label>Topo Y<input data-live-field="alert.y" type="number" step="1"></label></div>
@@ -797,26 +800,26 @@
   </div>
   <div id="toast" class="toast"></div>
   <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
-  <script src="js/common.js?v=1.0.103"></script>
-  <script src="js/standings.js?v=1.0.103"></script>
-  <script src="js/round-feed.js?v=1.0.103"></script>
-  <script src="js/control-rules.js?v=1.0.103"></script>
-  <script src="js/cup-feed.js?v=1.0.103"></script>
-  <script src="js/catalog-apply.js?v=1.0.103"></script>
-  <script src="js/catalog-standings.js?v=1.0.103"></script>
-  <script src="js/knockout.js?v=1.0.103"></script>
-  <script src="js/catalog-knockout.js?v=1.0.103"></script>
-  <script src="js/sofascore-import.js?v=1.0.103"></script>
-  <script src="js/catalog-tree.js?v=1.0.103"></script>
-  <script src="js/tracks-player.js?v=1.0.103"></script>
-  <script src="js/tracks-panel.js?v=1.0.103"></script>
-  <script src="js/flag-shield.js?v=1.0.103"></script>
-  <script src="js/catalog.js?v=1.0.103"></script>
-  <script src="js/control-core.js?v=1.0.103"></script>
-  <script src="js/live.js?v=1.0.103"></script>
-  <script src="js/prepare-tree.js?v=1.0.103"></script>
-  <script src="js/prepare.js?v=1.0.103"></script>
-  <script src="js/scenes.js?v=1.0.103"></script>
-  <script src="js/settings.js?v=1.0.103"></script>
+  <script src="js/common.js?v=1.0.104"></script>
+  <script src="js/standings.js?v=1.0.104"></script>
+  <script src="js/round-feed.js?v=1.0.104"></script>
+  <script src="js/control-rules.js?v=1.0.104"></script>
+  <script src="js/cup-feed.js?v=1.0.104"></script>
+  <script src="js/catalog-apply.js?v=1.0.104"></script>
+  <script src="js/catalog-standings.js?v=1.0.104"></script>
+  <script src="js/knockout.js?v=1.0.104"></script>
+  <script src="js/catalog-knockout.js?v=1.0.104"></script>
+  <script src="js/sofascore-import.js?v=1.0.104"></script>
+  <script src="js/catalog-tree.js?v=1.0.104"></script>
+  <script src="js/tracks-player.js?v=1.0.104"></script>
+  <script src="js/tracks-panel.js?v=1.0.104"></script>
+  <script src="js/flag-shield.js?v=1.0.104"></script>
+  <script src="js/catalog.js?v=1.0.104"></script>
+  <script src="js/control-core.js?v=1.0.104"></script>
+  <script src="js/live.js?v=1.0.104"></script>
+  <script src="js/prepare-tree.js?v=1.0.104"></script>
+  <script src="js/prepare.js?v=1.0.104"></script>
+  <script src="js/scenes.js?v=1.0.104"></script>
+  <script src="js/settings.js?v=1.0.104"></script>
 </body>
 </html>

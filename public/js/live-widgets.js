@@ -52,6 +52,8 @@
   let qrKey = '';
   let alertSeen = null;
   let alertTimer = null;
+  let chatKey = '';
+  const safeUrl = value => (/^https?:\/\/[^\s]+$/i.test(text(value)) ? text(value) : '');
 
   const make = (className, parent, tag = 'div') => {
     const node = document.createElement(tag);
@@ -203,15 +205,48 @@
     }, ALERT_MS);
   }
 
-  // module: modules.liveScene da cena; game: jogo do placar da cena; donation: visual.donationShow.
-  function update(module = {}, game = null, donation = {}) {
+  // Chat: o link do chat (YouTube, Twitch etc.) num quadro no estilo do placar; sem link próprio, o do "Background e chat".
+  function renderChat(module, game, fallbackUrl) {
+    const old = root.querySelector('.lw-chat');
+    const url = safeUrl(module.url) || safeUrl(fallbackUrl);
+    if (!module.enabled) { if (old) old.remove(); chatKey = ''; return; }
+    const width = Math.max(200, Math.min(1920, Number(module.width) || 1848));
+    const height = Math.max(80, Math.min(1080, Number(module.height) || 180));
+    let node = old;
+    if (chatKey !== url || !node) {
+      if (old) old.remove();
+      node = box('lw-chat', 'CHAT', '');
+      const body = make('lw-chat-body', node);
+      if (url) {
+        const frame = make('lw-chat-frame', body, 'iframe');
+        frame.title = 'Chat da transmissão';
+        frame.setAttribute('scrolling', 'no');
+        frame.setAttribute('referrerpolicy', 'no-referrer');
+        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+        frame.src = url;
+      } else make('lw-empty', body).textContent = 'Coloque o link do chat';
+      chatKey = url;
+    }
+    node.style.left = `${Number(module.x) || 0}px`;
+    node.style.top = `${Number(module.y) || 0}px`;
+    node.style.width = `${width}px`;
+    node.style.height = `${height}px`;
+    node.querySelector('.lw-chat-body').style.background = hex(module.surface, '#161616');
+    node.querySelector('.lw-strip').style.background = teamStrip(game);
+  }
+
+  // module: modules.liveScene da cena; game: jogo do placar da cena; donation: visual.donationShow;
+  // chatUrl: link do chat do módulo "Background e chat" (usado quando o chat da cena live não tem link próprio).
+  function update(module = {}, game = null, donation = {}, chatUrl = '') {
     const field = module.field || {};
     const qr = module.qr || {};
     const alert = module.alert || {};
-    if (!field.enabled && !qr.enabled && !alert.enabled && !root) { alertSeen = Number(donation && donation.id) || 0; return; }
+    const chat = module.chat || {};
+    if (!field.enabled && !qr.enabled && !alert.enabled && !chat.enabled && !root) { alertSeen = Number(donation && donation.id) || 0; return; }
     ensureRoot();
     renderField(field, game);
     renderQr(qr, game);
+    renderChat(chat, game, chatUrl);
     renderAlert(alert, donation || {}, game);
   }
 

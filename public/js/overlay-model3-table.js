@@ -9,7 +9,8 @@
   const TIMES = { mini: { inEnd: 1720, outFrom: 12950, rest: 6000 }, full: { inEnd: 2049, outFrom: null, rest: 1900 } };
   const FADE_MS = 400;
   const NEUTRAL = '#ff545356';
-  const NAME_WIDTH = 280;
+  // Largura do nome: na mini 280; na completa o nome tem que parar antes da caixa dos pontos (nome grande comprime).
+  const NAME_WIDTH = { mini: 280, full: 222 };
   const ZONE_COLORS = ['#ff17bc4b', '#ff1cbd8f', '#ff0c70b3', '#ff545356', '#ff605f61', '#ffb6001b'];
   const TITLES = ['BRASILEIRÃO', 'NOME DO CAMPEONATO'];
   const ARROW_UP = '#24b801';
@@ -139,7 +140,7 @@
         // Título da mini (com " · GRUPO A" ou " · AO VIVO") encolhe para caber na barra.
         if (kind === 'mini' && TITLES.includes(original)) return MINI_TITLE_WIDTH / (Math.abs(context.getTransform().a) || 1);
         if (original !== 'NOME DO TIME') return 0;
-        return NAME_WIDTH / (Math.abs(context.getTransform().a) || 1);
+        return NAME_WIDTH[kind] / (Math.abs(context.getTransform().a) || 1);
       },
       font: fonts.font,
       weight: fonts.weight
@@ -194,7 +195,9 @@
     if (run.fade) ctx.globalAlpha = Math.max(0, 1 - (performance.now() - run.fade.startedAt) / (FADE_MS * scale));
     const rows = run.snapshot.pages[run.page] || [];
     const marks = {};
-    paint(ctx, run.kind, run.snapshot, rows, currentMs(), marks);
+    // Todos os grupos: cada página com o título do seu grupo.
+    const title = (run.snapshot.pageTitles || [])[run.page] || run.snapshot.title;
+    paint(ctx, run.kind, { ...run.snapshot, title }, rows, currentMs(), marks);
     if (run.phase === 'hold') drawBadges(ctx, marks, rows);
     ctx.restore();
   }

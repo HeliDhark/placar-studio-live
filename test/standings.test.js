@@ -131,6 +131,21 @@ test('retrato da tabela para a tela: competição do jogo, grupo, recortes e pá
   assert.equal(S.tableSnapshot(catalog, { kind: 'mini', mode: 'page', competitionId: 'nada' }, game), null);
 });
 
+test('todos os grupos: uma página por grupo, cada uma com o seu título (grupo vazio fica de fora)', () => {
+  const ids = ['a1', 'a2', 'b1', 'b2', 'c1'];
+  const catalog = { ...catalogOf(ids), competitions: [
+    { id: 'copa', name: 'Libertadores', ...competition([], { groups: [{ id: 'ga', name: 'Grupo A' }, { id: 'gb', name: 'Grupo B' }, { id: 'gc', name: 'Grupo C' }, { id: 'gd', name: 'Grupo D' }] }),
+      standings: { ga: [row('a1', 2, 0, 0, 4, 0), row('a2', 0, 0, 2, 0, 4)], gb: [row('b2', 1, 1, 0, 3, 2), row('b1', 1, 0, 1, 2, 2)], gc: [row('c1', 0, 1, 0, 1, 1)], gd: [] } }
+  ] };
+  const all = plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'page', competitionId: 'copa', groupId: 'all' }, null));
+  assert.equal(all.pages.length, 3);
+  assert.deepEqual(all.pageTitles, ['LIBERTADORES · GRUPO A', 'LIBERTADORES · GRUPO B', 'LIBERTADORES · GRUPO C']);
+  assert.equal(all.title, 'LIBERTADORES · GRUPO A');
+  assert.deepEqual(all.pages.map(list => list.map(item => item.name)), [['A1', 'A2'], ['B2', 'B1'], ['C1']]);
+  const mini = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'top', top: 1, competitionId: 'copa', groupId: 'all' }, null));
+  assert.deepEqual(mini.pages.map(list => list.length), [1, 1, 1], 'o recorte vale em cada grupo');
+});
+
 test('"Ao redor do jogo": janela de 5 com os dois times, ou dois blocos de 3 com tracinho; retrato detalhado', () => {
   const ids = Array.from({ length: 24 }, (_, index) => `t${String(index + 1).padStart(2, '0')}`);
   const catalog = { ...catalogOf(ids), competitions: [

@@ -251,14 +251,17 @@
       const previousGroup = groupSelect.value;
       groupSelect.textContent = '';
       groups.forEach(group => groupSelect.appendChild(new Option(group.name, group.id)));
-      if (groups.some(group => group.id === previousGroup)) groupSelect.value = previousGroup;
+      // Todos os grupos: uma página por grupo, um depois do outro.
+      if (groups.length > 1) groupSelect.appendChild(new Option('Todos os grupos', 'all'));
+      if (groups.some(group => group.id === previousGroup) || (previousGroup === 'all' && groups.length > 1)) groupSelect.value = previousGroup;
     }
     $('#tableGroupField').style.display = groups.length ? '' : 'none';
     const mode = $('#tableMode').value;
     $('#tablePageField').style.display = mode === 'page' ? '' : 'none';
     $('#tableTopField').style.display = mode === 'top' ? '' : 'none';
     $('#tableTeamsField').style.display = mode === 'teams' ? '' : 'none';
-    renderRoundGames(competition, groups.length ? (groupSelect.value || groups[0].id) : 'main');
+    const roundGroup = groupSelect.value && groupSelect.value !== 'all' ? groupSelect.value : (groups[0] && groups[0].id);
+    renderRoundGames(competition, groups.length ? roundGroup : 'main');
     const auto = state().visual.tableAuto || {};
     if (document.activeElement !== $('#tableAuto')) $('#tableAuto').checked = Boolean(auto.enabled);
     const teamsSelect = $('#tableTeams');
@@ -370,7 +373,8 @@
     const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
     if (!competition) return control.toast('Escolha uma competição com tabela.', true);
     const groups = (competition.format && competition.format.groups) || [];
-    const groupId = groups.length ? ($('#tableGroup').value || groups[0].id) : 'main';
+    const picked = $('#tableGroup').value;
+    const groupId = groups.length ? (picked && picked !== 'all' ? picked : groups[0].id) : 'main';
     const teams = (((competition.standings || {})[groupId]) || []).map(row => row.teamId);
     if (teams.length < 2) return control.toast('A tabela precisa de pelo menos dois times.', true);
     patchRound(competition.id, [...roundGames(competition.id), { id: `jogo_${Date.now()}`, groupId, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live' }]);

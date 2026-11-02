@@ -199,24 +199,31 @@
     const competition = competitions.find(item => item.id === id);
     if (!competition) return null;
     const groups = ((competition.format || {}).groups) || [];
+    // "Todos os grupos": uma página por grupo (cada uma com o seu título), com o mesmo recorte em cada grupo.
+    const allGroups = request.groupId === 'all' && groups.length > 0;
     const group = groups.find(item => item.id === request.groupId) || groups[0] || null;
     const live = (liveRounds || {})[competition.id] || {};
     const round = request.live ? liveRound(competition, live.games || [], game, live.closedGameId || '', live.feed || null, live.closedEventIds || [], live.official || null) : null;
-    const rows = standingsTable(competition, catalog, group ? group.id : 'main', round);
-    if (!rows.length) return null;
     const size = request.kind === 'full' ? 20 : 10;
     const teams = side => game && game.teams && game.teams[side] && game.teams[side].catalogTeamId;
-    let pages;
-    if (request.mode === 'all') pages = Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));
-    else if (request.mode === 'top') pages = [tableSlice(rows, { mode: 'top', top: Math.min(size, number(request.top) || 4) })];
-    // "Ao redor do jogo" é recorte da mini; na completa vale a página inteira.
-    else if (request.mode === 'around' && request.kind !== 'full') pages = [aroundSlice(rows, [teams('home'), teams('away')].filter(Boolean))];
-    else if (request.mode === 'match') pages = [tableSlice(rows, { mode: 'teams', teamIds: [teams('home'), teams('away')].filter(Boolean) })];
-    else if (request.mode === 'teams') pages = [tableSlice(rows, { mode: 'teams', teamIds: request.teamIds || [] }).slice(0, size)];
-    else pages = [tableSlice(rows, { mode: 'page', page: request.page || 1, size })];
-    pages = pages.filter(list => list.length);
-    if (!pages.length) return null;
+    const pagesOf = rows => {
+      let list;
+      if (request.mode === 'all') list = Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));
+      else if (request.mode === 'top') list = [tableSlice(rows, { mode: 'top', top: Math.min(size, number(request.top) || 4) })];
+      // "Ao redor do jogo" é recorte da mini; na completa vale a página inteira.
+      else if (request.mode === 'around' && request.kind !== 'full') list = [aroundSlice(rows, [teams('home'), teams('away')].filter(Boolean))];
+      else if (request.mode === 'match') list = [tableSlice(rows, { mode: 'teams', teamIds: [teams('home'), teams('away')].filter(Boolean) })];
+      else if (request.mode === 'teams') list = [tableSlice(rows, { mode: 'teams', teamIds: request.teamIds || [] }).slice(0, size)];
+      else list = [tableSlice(rows, { mode: 'page', page: allGroups ? 1 : request.page || 1, size })];
+      return list.filter(page => page.length);
+    };
     const upper = value => String(value || '').toLocaleUpperCase('pt-BR');
+    const titleOf = item => upper(competition.name) + (item ? ` · ${upper(item.name)}` : '') + (request.live ? ' · AO VIVO' : '');
+    const parts = (allGroups ? groups : [group]).map(item => ({ group: item, pages: pagesOf(standingsTable(competition, catalog, item ? item.id : 'main', round)) }))
+      .filter(part => part.pages.length);
+    const pages = parts.flatMap(part => part.pages);
+    if (!pages.length) return null;
+    const pageTitles = parts.flatMap(part => part.pages.map(() => titleOf(part.group)));
     const teamOf = id => ((catalog && catalog.teams) || []).find(team => team.id === id) || {};
     const hex = (value, fallback) => (/^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback);
     const extra = item => {
@@ -226,7 +233,8 @@
     };
     const snapshot = {
       kind: request.kind === 'full' ? 'full' : 'mini',
-      title: upper(competition.name) + (group ? ` · ${upper(group.name)}` : '') + (request.live ? ' · AO VIVO' : ''),
+      title: pageTitles[0],
+      pageTitles,
       pages: pages.map(list => list.map(item => ({ position: item.position, abbr: item.abbr, name: item.name, p: item.p, j: item.j, w: item.w, sg: item.sg, gf: item.gf, color: item.zone ? item.zone.color : '', guaranteed: item.guaranteed, delta: item.delta, ...extra(item) })))
     };
     if (options.detail) {

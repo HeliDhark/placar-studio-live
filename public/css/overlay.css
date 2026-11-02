@@ -232,3 +232,6 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .lw-alert-name{font-size:26px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lw-alert-message{padding:0 18px 16px;font-size:21px;line-height:1.35;color:#e6ecf3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .lw-alert.is-in .lw-alert-amount{animation:flu-pop .5s cubic-bezier(.42,0,0,1) .25s both}
+.lw-chat{display:flex;flex-direction:column}
+.lw-chat-body{position:relative;flex:1;min-height:0;background:#161616}
+.lw-chat-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}

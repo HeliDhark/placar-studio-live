@@ -904,6 +904,7 @@ function defaultLiveSceneModule(source = {}) {
   const field = part('field');
   const qr = part('qr');
   const alert = part('alert');
+  const chat = part('chat');
   return {
     field: { enabled: field.enabled === true, x: bounded(field.x, -1920, 1920, 566), y: bounded(field.y, -1080, 1080, 548), width: bounded(field.width, 320, 1600, 556) },
     qr: {
@@ -911,7 +912,12 @@ function defaultLiveSceneModule(source = {}) {
       link: cleanText(qr.link, 300), title: cleanText(qr.title, 30), accent: cleanText(qr.accent, 20), caption: cleanText(qr.caption, 80),
       fg: color(qr.fg, '#111111'), bg: color(qr.bg, '#ffffff'), logo: ['home', 'away'].includes(qr.logo) ? qr.logo : 'none'
     },
-    alert: { enabled: alert.enabled === true, x: bounded(alert.x, -1920, 1920, 960), y: bounded(alert.y, -1080, 1080, 300) }
+    alert: { enabled: alert.enabled === true, x: bounded(alert.x, -1920, 1920, 960), y: bounded(alert.y, -1080, 1080, 300) },
+    // Chat: link próprio (vazio = o do módulo "Background e chat"), posição, tamanho e cor do fundo.
+    chat: {
+      enabled: chat.enabled === true, url: cleanText(chat.url, 1000), x: bounded(chat.x, -1920, 1920, 36), y: bounded(chat.y, -1080, 1080, 880),
+      width: bounded(chat.width, 200, 1920, 1848), height: bounded(chat.height, 80, 1080, 180), surface: color(chat.surface, '#161616')
+    }
   };
 }
 

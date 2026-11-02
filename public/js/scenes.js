@@ -99,14 +99,14 @@
     });
     $('#visualFixedScaleOut').textContent = `${Math.round((Number(fixed.scale) || 1) * 100)}%`;
     const liveScene = visual.modules && visual.modules.liveScene ? visual.modules.liveScene : {};
-    ['field', 'qr', 'alert'].forEach(part => { const box = document.querySelector(`[data-live-switch="${part}"]`); if (box) box.checked = Boolean((liveScene[part] || {}).enabled); });
+    ['field', 'qr', 'alert', 'chat'].forEach(part => { const box = document.querySelector(`[data-live-switch="${part}"]`); if (box) box.checked = Boolean((liveScene[part] || {}).enabled); });
     $$('[data-live-field]').forEach(input => {
       if (document.activeElement === input) return;
       const [part, key] = input.dataset.liveField.split('.');
       const value = (liveScene[part] || {})[key];
       if (value !== undefined && value !== null) input.value = String(value);
     });
-    const enabledByPanel = { scoreboard: module.enabled !== false, background: background.enabled === true, lineup: lineup.enabled === true, fixed: fixed.enabled === true, live: ['field', 'qr', 'alert'].some(part => (liveScene[part] || {}).enabled) };
+    const enabledByPanel = { scoreboard: module.enabled !== false, background: background.enabled === true, lineup: lineup.enabled === true, fixed: fixed.enabled === true, live: ['field', 'qr', 'alert', 'chat'].some(part => (liveScene[part] || {}).enabled) };
     $$('[data-scene-panel]').forEach(button => button.classList.toggle('module-off', !enabledByPanel[button.dataset.scenePanel]));
     $('#visualLineupMode').value = ['home', 'away', 'both'].includes(lineup.mode) ? lineup.mode : 'home';
     // Modelo 3: "Sequência completa" ou "Quadro tático".
@@ -244,7 +244,7 @@
     })));
     $('#visualFixedReset').addEventListener('click', () => patchFixed(fixed => { Object.assign(fixed, { x: 0, y: 0, scale: 1 }); }));
     // Cena live: campo ao vivo, QR e alerta (cada um liga sozinho) e a montagem pronta.
-    const LIVE_DEFAULTS = { field: { enabled: false, x: 594, y: 548, width: 500 }, qr: { enabled: false, x: 1110, y: 548, size: 216, link: '', title: 'MANDE SEU', accent: 'PIX', caption: '', fg: '#111111', bg: '#ffffff', logo: 'none' }, alert: { enabled: false, x: 960, y: 300 } };
+    const LIVE_DEFAULTS = { field: { enabled: false, x: 594, y: 548, width: 500 }, qr: { enabled: false, x: 1110, y: 548, size: 216, link: '', title: 'MANDE SEU', accent: 'PIX', caption: '', fg: '#111111', bg: '#ffffff', logo: 'none' }, alert: { enabled: false, x: 960, y: 300 }, chat: { enabled: false, url: '', x: 36, y: 880, width: 1848, height: 180, surface: '#161616' } };
     const patchLive = change => patchActiveVisual(visual => {
       if (!visual.modules) visual.modules = {};
       const current = visual.modules.liveScene || {};
@@ -261,8 +261,8 @@
       Object.assign(live.qr, { enabled: true, x: 1110, y: 548, size: 216 });
       Object.assign(live.alert, { enabled: true, x: 960, y: 300 });
       visual.modules.fixedLineup = { sides: 'both', x: 0, scale: 1, ...(visual.modules.fixedLineup || {}), enabled: true, y: -147, centerScoreboard: true };
-      if (visual.modules.background) Object.assign(visual.modules.background, { chatX: 36, chatY: 880, chatWidth: 1848, chatHeight: 180 });
-      toast('Cena live montada. O chat fica na faixa de baixo quando o módulo "Background e chat" estiver ligado.');
+      Object.assign(live.chat, { enabled: true, x: 36, y: 880, width: 1848, height: 180 });
+      toast('Cena live montada.');
     }));
     $('#liveAlertTest').addEventListener('click', () => fetch('/api/livepix/test', { method: 'POST' }).then(() => toast('Alerta de teste enviado.')));
     function showLivepix(status) {

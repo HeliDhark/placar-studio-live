@@ -95,6 +95,7 @@ test('Cena live: montar pelo painel; campo 16:9 com o rastreador do jogo, QR e a
   assert.equal(built.tab, true);
   assert.deepEqual([built.live.field.enabled, built.live.field.x, built.live.field.y, built.live.field.width], [true, 594, 548, 500]);
   assert.deepEqual([built.live.qr.enabled, built.live.qr.link, built.live.alert.enabled], [true, 'https://livepix.gg/samengo', true]);
+  assert.deepEqual([built.live.chat.enabled, built.live.chat.x, built.live.chat.y, built.live.chat.width, built.live.chat.height], [true, 36, 880, 1848, 180]);
   assert.deepEqual([built.fixed.enabled, built.fixed.y, built.fixed.centerScoreboard], [true, -147, true]);
 
   await client.cdp('Page.navigate', { url: `${origin}/overlay.html` });
@@ -104,7 +105,7 @@ test('Cena live: montar pelo painel; campo 16:9 com o rastreador do jogo, QR e a
     const field = document.querySelector('.lw-field');
     const frame = document.querySelector('.lw-field-frame');
     const qr = document.querySelector('.lw-qr-code');
-    return { field: field && r(field), body: r(document.querySelector('.lw-field-body')), src: frame && frame.src, frame: frame && [frame.style.width, frame.style.transform], qr: qr && [qr.width, qr.height], qrBox: r(document.querySelector('.lw-qr')), title: document.querySelector('.lw-qr .lw-bar').textContent, alert: Boolean(document.querySelector('.lw-alert')) };
+    return { field: field && r(field), body: r(document.querySelector('.lw-field-body')), src: frame && frame.src, frame: frame && [frame.style.width, frame.style.transform], qr: qr && [qr.width, qr.height], qrBox: r(document.querySelector('.lw-qr')), title: document.querySelector('.lw-qr .lw-bar').textContent, chat: document.querySelector('.lw-chat') && r(document.querySelector('.lw-chat')), chatTitle: document.querySelector('.lw-chat .lw-bar') && document.querySelector('.lw-chat .lw-bar').textContent.trim(), alert: Boolean(document.querySelector('.lw-alert')) };
   })()`);
   assert.deepEqual(view.field, [594, 548, 500, 40 + 281]);
   assert.equal(view.body[3], 281, 'corpo 16:9');
@@ -113,6 +114,8 @@ test('Cena live: montar pelo painel; campo 16:9 com o rastreador do jogo, QR e a
   assert.deepEqual(view.qr, [384, 384]);
   assert.deepEqual(view.qrBox.slice(0, 3), [1110, 548, 216]);
   assert.match(view.title, /MANDE SEU\s*PIX/);
+  assert.deepEqual(view.chat, [36, 880, 1848, 180], 'chat na faixa de baixo');
+  assert.equal(view.chatTitle, 'CHAT');
   assert.equal(view.alert, false, 'sem doação, sem alerta');
 
   await post('/api/livepix/test', {});
