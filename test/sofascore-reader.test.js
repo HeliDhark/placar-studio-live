@@ -341,3 +341,13 @@ test('sofascore-reader: escalação pelo link já traz a foto do jogador e do t�
   assert.equal(lineups.home.coachPhoto, proxy('manager', 77));
   assert.equal(lineups.away.coachPhoto, '');
 });
+
+test('sofascore-reader: nome do reserva sem a nota que o SofaScore cola depois que ele entra', () => {
+  const { cleanPlayerName } = require('../windows-feeder/sofascore-reader');
+  assert.equal(cleanPlayerName('Mauricio6.5'), 'Mauricio');
+  assert.equal(cleanPlayerName('Evangelista 6,8'), 'Evangelista');
+  assert.equal(cleanPlayerName('Barboza7.1'), 'Barboza');
+  assert.equal(cleanPlayerName('Felipe Anderson'), 'Felipe Anderson');
+  assert.equal(cleanPlayerName('J. López'), 'J. López');
+  assert.equal(cleanPlayerName('Luis Pacheco 10'), 'Luis Pacheco');
+});

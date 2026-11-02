@@ -11,6 +11,8 @@
   const BOARD_FROM = 27000;
   const BOARD_PART = 27600;
   const BOARD_HOLD = 33800;
+  const COACH_PANEL = 418.6;
+  const CREST_LIFT = 18;
   // Deslocamento vertical entre duas chaves [ms, px], preso nas pontas.
   function liftAt(keys, ms) {
     const [[t0, v0], [t1, v1]] = keys;
@@ -80,8 +82,19 @@
       if (content === 'NOME DO TIME') layer.lineupRole = 'teamName';
       else if (layer.kind === 'text' && /^\d(-\d)+$/.test(content)) layer.lineupRole = 'formation';
       else if (content === 'RESERVAS') layer.lineupRole = 'benchTitle';
-      else if (layer.fill && layer.fill.type === 'image' && /logo/i.test(layer.label)) layer.lineupRole = 'crest';
-      else if (layer.fill && layer.fill.type === 'image' && /técnico/i.test(layer.label)) layer.lineupRole = 'coachPhoto';
+      else if (layer.fill && layer.fill.type === 'image' && /logo/i.test(layer.label)) {
+        layer.lineupRole = 'crest';
+        // No pacote o escudo fica 18 px abaixo do meio da faixa do nome do time: sobe até o meio (y 170).
+        (layer.tracks.location || []).forEach(key => { key.v[1] -= CREST_LIFT; });
+      } else if (layer.fill && layer.fill.type === 'image' && /técnico/i.test(layer.label)) {
+        layer.lineupRole = 'coachPhoto';
+        // A caixa da foto do pacote (427 px) é mais larga que o painel do técnico (418 px): encolhe até o painel,
+        // mantendo o centro e a base (sem sobrar pelos lados nem embaixo da faixa).
+        const before = 2 * layer.size[0] * ((layer.tracks.scale || [])[0] || { v: [1] }).v[0];
+        const factor = COACH_PANEL / before;
+        (layer.tracks.scale || []).forEach(key => { key.v = key.v.map(value => value * factor); });
+        (layer.tracks.location || []).forEach(key => { key.v[1] += (before - COACH_PANEL) / 2; });
+      }
       else if (layer.fill && layer.fill.type === 'image' && /^301/.test(layer.label)) layer.lineupRole = 'pitch';
       else if (layer.kind === 'shape' && String(layer.fill && layer.fill.color).toLowerCase() === '#ff161616' && Math.abs(firstX(layer) - 1477) < 20) layer.lineupRole = 'benchPanel';
       else if (layer.kind === 'group' && layer.label === 'Goleiro') markSlot(layer, players[0] || null);

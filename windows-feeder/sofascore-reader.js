@@ -387,6 +387,11 @@
     return Object.keys(stats).length > 0 ? stats : null;
   }
 
+  // O link do jogador que já entrou traz a nota colada no nome ("Mauricio6.5"): tira a nota do fim.
+  function cleanPlayerName(name) {
+    return String(name || '').replace(/\s*\d{1,2}(?:[.,]\d)?\s*$/, '').trim();
+  }
+
   function extractLineupsFromDoc(doc, homeCoach = '', awayCoach = '') {
     if (!doc || !doc.body) return null;
     const text = doc.body.innerText || '';
@@ -449,7 +454,7 @@
             const id = a.href.split('/').filter(Boolean).pop();
             return {
               number: m[1],
-              name: m[2].trim(),
+              name: cleanPlayerName(m[2]),
               externalId: id || '',
               position: 'BENCH',
               captain: /\(c\)/i.test(t),
@@ -990,6 +995,7 @@
       extractCards,
       extractSubstitutions,
       extractLineups,
+      cleanPlayerName,
       normalizePlayerPosition,
       normalizeStatCategory,
       parseStatNumber,

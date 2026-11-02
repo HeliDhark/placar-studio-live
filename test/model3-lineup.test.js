@@ -43,14 +43,24 @@ test('lineupLines: 4-2-3-1, 4-3-3, 3-5-2, vazio por posições, 6 numa linha div
   assert.deepEqual(counts(lineupLines(team('4-4-3'))), [1, 4, 4, 2]);
 });
 
-test('lineupPitch: 4-2-3-1 igual ao pacote; 4-3-3 dentro do campo sem sobreposição', () => {
+test('lineupPitch: 4-2-3-1 do pacote centrado no campo; 4-3-3 dentro do campo sem sobreposição', () => {
   assert.deepEqual(plain(lineupPitch(lineupLines(team('4-2-3-1')))), [
-    { x: 0, y: 0 },
-    { x: -220, y: -91 }, { x: -99, y: -85 }, { x: 72, y: -85 }, { x: 189, y: -91 },
-    { x: -99, y: -266 }, { x: 72, y: -266 },
-    { x: -208, y: -442 }, { x: -17, y: -411 }, { x: 179, y: -442 },
-    { x: -17, y: -555 }
+    { x: -10, y: 0 },
+    { x: -213, y: -91 }, { x: -92, y: -85 }, { x: 79, y: -85 }, { x: 196, y: -91 },
+    { x: -92, y: -266 }, { x: 79, y: -266 },
+    { x: -201, y: -442 }, { x: -10, y: -411 }, { x: 186, y: -442 },
+    { x: -10, y: -555 }
   ]);
+  // Goleiro na mesma coluna do jogador do meio das linhas ímpares (3 zagueiros, centroavante).
+  for (const formation of ['3-4-2-1', '4-3-3', '5-3-2', '4-4-1-1']) {
+    const lines = lineupLines(team(formation));
+    const spots = lineupPitch(lines);
+    let index = 1;
+    lines.slice(1).forEach(line => {
+      if (line.length % 2) assert.equal(spots[index + (line.length - 1) / 2].x, spots[0].x, formation);
+      index += line.length;
+    });
+  }
   for (const formation of ['4-3-3', '3-5-2', '4-4-2', '5-3-2']) {
     const spots = lineupPitch(lineupLines(team(formation)));
     assert.equal(spots.length, 11, formation);
@@ -84,6 +94,18 @@ test('buildLineupScene: versão de 5 na 2ª linha vem deslocada de outra janela'
   // O original vem da janela 1 (6633): todas as trilhas de topo andaram junto.
   const keys = Object.values(second.tracks).flat().map(key => key.t);
   assert.ok(keys.every(t => t >= second.start - 1));
+});
+
+test('buildLineupScene: foto do técnico dentro do painel e escudo no meio da faixa do nome', () => {
+  const { scene } = buildLineupScene(base, { lines: lineupLines(team('4-3-3')) });
+  const photo = scene.layers.find(layer => layer.lineupRole === 'coachPhoto');
+  const crest = scene.layers.find(layer => layer.lineupRole === 'crest');
+  const last = keys => keys[keys.length - 1].v;
+  const width = 2 * photo.size[0] * last(photo.tracks.scale)[0];
+  assert.ok(Math.abs(width - 418.6) < 1, String(width));
+  const [x, y] = last(photo.tracks.location);
+  assert.ok(Math.abs(x - 435.09) < 0.5 && Math.abs(y + width / 2 - 807.1) < 1, `${x} ${y}`);
+  assert.ok(Math.abs(last(crest.tracks.location)[1] - 170.25) < 0.5, String(last(crest.tracks.location)[1]));
 });
 
 test('buildLineupScene: marca cada camada com o dado', () => {

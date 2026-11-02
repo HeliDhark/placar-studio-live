@@ -444,7 +444,9 @@
 
   // Posições no campo (deslocamento em relação ao goleiro). 4-2-3-1 = exatamente as do pacote; outros esquemas:
   // linhas de y -88 a -555 e jogadores espaçados como no pacote.
-  const PITCH_4231 = [[0, 0], [-220, -91], [-99, -85], [72, -85], [189, -91], [-99, -266], [72, -266], [-208, -442], [-17, -411], [179, -442], [-17, -555]];
+  // O marcador desenha ~10 px à direita do ponto: x = -10 fica no meio do campo (goleiro alinhado ao zagueiro/centroavante do meio).
+  const PITCH_CENTER = -10;
+  const PITCH_4231 = [[0, 0], [-203, -91], [-82, -85], [89, -85], [206, -91], [-82, -266], [89, -266], [-191, -442], [0, -411], [196, -442], [0, -555]].map(([x, y]) => [x + PITCH_CENTER, y]);
   const PITCH_STEP = { 1: 0, 2: 171, 3: 193, 4: 136, 5: 102 };
   // Nome curto para a TV: o sobrenome, com partículas (VAN DIJK, DE LA CRUZ) e sufixos (CENI FILHO).
   // Nome de duas palavras com sufixo (VINÍCIUS JÚNIOR) fica inteiro.
@@ -468,11 +470,11 @@
     const counts = lines.map(line => line.length);
     if (counts.join('-') === '1-4-2-3-1') return PITCH_4231.map(([x, y]) => ({ x, y }));
     const outfield = lines.length - 1;
-    const spots = [{ x: 0, y: 0 }];
+    const spots = [{ x: PITCH_CENTER, y: 0 }];
     lines.slice(1).forEach((line, k) => {
       const y = Math.round(outfield > 1 ? -88 - k * (555 - 88) / (outfield - 1) : -555);
       const step = PITCH_STEP[line.length] || 102;
-      line.forEach((player, j) => spots.push({ x: Math.round(-16 + (j - (line.length - 1) / 2) * step), y }));
+      line.forEach((player, j) => spots.push({ x: Math.round(PITCH_CENTER + (j - (line.length - 1) / 2) * step), y }));
     });
     return spots;
   }
