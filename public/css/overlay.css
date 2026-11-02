@@ -103,3 +103,19 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .tvt-mu-box.is-bottom{top:995px;height:40px;line-height:40px}
 .tvt-mu-box.is-now{background:linear-gradient(90deg,#cdf79d,#b9ec7e);color:#14254f;letter-spacing:1px}
 .tvt-mu-tag{display:inline-block;background:#cdf79d;color:#14254f;padding:0 10px;margin-right:12px;line-height:28px;border-radius:2px}
+
+/* Enquete do Modelo TV. */
+.tvt-poll-panel{position:absolute;left:160px;top:752px;height:184px;background:linear-gradient(90deg,rgba(10,22,40,.92),rgba(10,30,52,.84));display:flex}
+.tvt-poll-col{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;text-align:center;padding:0 12px}
+.tvt-poll-col + .tvt-poll-col{border-left:2px solid rgba(255,255,255,.08)}
+.tvt-poll-label{font-weight:700;font-size:22px;line-height:1.12;min-height:50px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.tvt-poll-pct{font-weight:700;font-size:52px;line-height:1;color:#cdf79d}
+.tvt-poll-pct.is-win{text-shadow:0 0 12px rgba(205,247,157,.35)}
+.tvt-poll-bar{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(255,255,255,.08)}
+.tvt-poll-bar i{display:block;height:100%;background:#cdf79d}
+.tvt-poll-question{position:absolute;left:160px;top:940px;height:72px;background:#1b2a6b;color:#fff;font-weight:700;font-size:28px;line-height:72px;padding-left:26px;box-sizing:border-box;border-right:5px solid #cdf79d;overflow:hidden}
+.tvt-poll-qr{position:absolute;left:1144px;top:752px;width:260px;height:260px;background:linear-gradient(90deg,rgba(10,22,40,.92),rgba(10,30,52,.84));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.tvt-poll-code{width:176px;height:176px;object-fit:contain;background:#fff;padding:10px;box-sizing:border-box}
+.tvt-poll-call{color:#cdf79d;font-weight:700;font-size:18px;letter-spacing:.5px}
+.tvt-poll-label{flex-wrap:wrap;gap:0 .3em}
+.tvt-poll-word{white-space:nowrap}

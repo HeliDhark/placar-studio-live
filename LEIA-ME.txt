@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.90
+PLACAR STUDIO LIVE 1.0.91
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Enquete do Modelo TV (1.0.91): cartão "Enquete" na aba Textos. Mostra o resultado de uma
+enquete feita em outra plataforma: pergunta, até quatro opções com a porcentagem digitada (vírgula ou
+ponto) e o QR code opcional (imagem enviada, lembrada no navegador) com uma chamada. Os números contam
+até o valor na entrada; a maior ganha destaque. Um texto de baixo de cada vez.
 
 Próximo jogo no centro do Modelo TV (1.0.90): cartão na aba Próximos jogos. Os dois times do
 Banco (nomes podem ser trocados), a linha de cima livre (vem com a competição e a fase) e a de

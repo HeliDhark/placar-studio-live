@@ -317,3 +317,5 @@ body[data-active-page="live"] .page-heading p{display:none}
 
 .promo-logo-preview{display:flex;align-items:center;gap:10px}
 .promo-logo-preview img{max-height:48px;max-width:160px;object-fit:contain;background:repeating-conic-gradient(#555 0 25%,#333 0 50%) 0 0/12px 12px;border-radius:4px}
+
+.poll-rows{display:grid;gap:4px;margin:6px 0}

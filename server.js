@@ -1259,6 +1259,14 @@ function migrateState(value) {
     awayId: cleanId(matchupRaw.awayId),
     bottomMode: ['when', 'now', 'free'].includes(matchupRaw.bottomMode) ? matchupRaw.bottomMode : 'when'
   };
+  // Enquete: pergunta, até 4 opções (rótulo + porcentagem digitada), QR code (imagem, até 1 MB) e a chamada.
+  const pollRaw = safeObject(value.visual.pollShow) ? value.visual.pollShow : {};
+  const pollQr = cleanImage(pollRaw.qr);
+  value.visual.pollShow = {
+    ...textRequest(pollRaw, { question: 80, qrText: 30 }),
+    options: (Array.isArray(pollRaw.options) ? pollRaw.options : []).filter(safeObject).slice(0, 4).map(option => ({ label: cleanText(option.label, 40), value: cleanText(option.value, 8) })),
+    qr: pollQr.length <= 1024 * 1024 ? pollQr : ''
+  };
   // Público no estádio: título, linha e o número (só dígitos, até 7).
   value.visual.crowdShow = textRequest(value.visual.crowdShow, { title: 40, line: 30, number: 12 });
   const resultRaw = safeObject(value.visual.resultShow) ? value.visual.resultShow : {};

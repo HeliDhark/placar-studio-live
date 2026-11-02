@@ -491,7 +491,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.90'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.91'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -2400,7 +2400,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.90'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.91'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });
@@ -2565,4 +2565,14 @@ test('próximo jogo no centro (Modelo TV): servidor normaliza o pedido; painel t
   assert.deepEqual(saved.visual.matchupShow, { id: 41, action: 'show', seconds: 10, fixed: false, homeName: 'H'.repeat(40), awayName: '', top: 'T'.repeat(60), when: 'Domingo', tag: 'Ao vivo', free: 'Livre', homeId: 'a', awayId: 'b', bottomMode: 'when' });
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="muHome"/, /id="muAway"/, /id="muHomeName"/, /id="muTop"/, /id="muBottomMode"/, /value="now">Agora/, /id="muTag"/, /id="muFree"/, /id="muShowButton"/]) assert.match(control, pattern);
+});
+
+test('enquete (Modelo TV): servidor normaliza o pedido; painel tem o cartão', async () => {
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { pollShow: { id: 51, action: 'show', question: 'Q'.repeat(90), options: [{ label: 'A', value: '43,16' }, { label: 'B', value: '34,15' }, { label: 'C', value: '1' }, { label: 'D', value: '2' }, { label: 'E', value: '3' }], qr: 'javascript:x', qrText: 'Vote' } } }) });
+  assert.equal(saved.visual.pollShow.question, 'Q'.repeat(80));
+  assert.equal(saved.visual.pollShow.options.length, 4, 'no máximo 4 opções');
+  assert.deepEqual(saved.visual.pollShow.options[0], { label: 'A', value: '43,16' });
+  assert.equal(saved.visual.pollShow.qr, '', 'QR que não é imagem é descartado');
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="pollQuestion"/, /id="pollLabel4"/, /id="pollValue4"/, /id="pollQrFile"/, /id="pollQrText"/, /id="pollShowButton"/, /id="pollHideButton"/]) assert.match(control, pattern);
 });

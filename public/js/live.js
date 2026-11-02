@@ -1144,6 +1144,27 @@
       control.queuePatch({ visual: { matchupShow: { id: Date.now(), action: 'show', seconds: textSeconds('#muSeconds'), fixed: $('#muFixed').checked, homeId: home.id, awayId: away.id, homeName: $('#muHomeName').value.trim(), awayName: $('#muAwayName').value.trim(), top: $('#muTop').value.trim(), bottomMode: $('#muBottomMode').value, when: $('#muWhen').value.trim(), tag: $('#muTag').value.trim(), free: $('#muFree').value.trim() } } });
     });
     $('#muHideButton').addEventListener('click', () => control.queuePatch({ visual: { matchupShow: { id: Date.now(), action: 'hide' } } }));
+    // Enquete (Modelo TV): resultado digitado; o QR code fica guardado neste navegador até trocar.
+    let pollQr = '';
+    try { pollQr = localStorage.getItem('placar.pollQr') || ''; } catch {}
+    const showPollQr = () => { $('#pollQrPreview').hidden = !pollQr; if (pollQr) $('#pollQrPreview').src = pollQr; };
+    showPollQr();
+    $('#pollQrFile').addEventListener('change', async event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (file.size > 700 * 1024) { event.target.value = ''; return control.toast('QR code grande demais (até 700 KB).', true); }
+      pollQr = await window.Placar.fileToDataUrl(file);
+      try { localStorage.setItem('placar.pollQr', pollQr); } catch {}
+      showPollQr();
+    });
+    $('#pollQrClear').addEventListener('click', () => { pollQr = ''; $('#pollQrFile').value = ''; try { localStorage.removeItem('placar.pollQr'); } catch {} showPollQr(); });
+    $('#pollShowButton').addEventListener('click', () => {
+      const options = [1, 2, 3, 4].map(index => ({ label: $('#pollLabel' + index).value.trim(), value: $('#pollValue' + index).value.trim() })).filter(option => option.label);
+      if (!options.length) return control.toast('Preencha pelo menos uma opção.', true);
+      if (options.some(option => !option.value || !Number.isFinite(Number(option.value.replace('%', '').replace(',', '.'))))) return control.toast('Digite a porcentagem de cada opção (ex.: 43,16).', true);
+      control.queuePatch({ visual: { pollShow: { id: Date.now(), action: 'show', seconds: textSeconds('#pollSeconds'), fixed: $('#pollFixed').checked, question: $('#pollQuestion').value.trim(), options, qr: pollQr, qrText: $('#pollQrText').value.trim() } } });
+    });
+    $('#pollHideButton').addEventListener('click', () => control.queuePatch({ visual: { pollShow: { id: Date.now(), action: 'hide' } } }));
     // Público no estádio (Modelo TV).
     $('#crowdShowButton').addEventListener('click', () => {
       const number = $('#crowdNumber').value.replace(/\D/g, '');

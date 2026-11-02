@@ -282,3 +282,33 @@ test('Modelo TV no Chrome: próximo jogo no centro (medidas, nomes trocados, as 
   assert.equal(await start({ homeId: 'm1', awayId: 'nada' }), false, 'time fora do Banco não entra');
   await client.run('window.PlacarTvTexts.stop(false)');
 });
+
+test('Modelo TV no Chrome: enquete (colunas, porcentagens com vírgula, vencedora, com e sem QR)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce = pageOnce || openPage());
+  const QR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const options = [{ label: 'Palmeiras x Atlético-MG', value: '43,16' }, { label: 'Vasco x Atlético-MG', value: '34.15' }, { label: 'Palmeiras x Grêmio', value: '12,86%' }, { label: 'Vasco x Grêmio', value: '9,83' }];
+  const start = request => client.run(`window.PlacarTvTexts.start('poll', ${JSON.stringify(request)}, { fixed: true, instant: true })`);
+  const rect = selector => client.run(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })()`);
+  assert.equal(await start({ question: 'Qual será a final da Copa do Brasil?', options, qr: QR, qrText: 'Vote no site' }), true);
+  assert.deepEqual(await rect('.tvt-poll-panel'), [160, 752, 980, 184]);
+  assert.deepEqual(await rect('.tvt-poll-question'), [160, 940, 980, 72]);
+  assert.deepEqual(await rect('.tvt-poll-qr'), [1144, 752, 260, 260]);
+  assert.deepEqual(await client.run("[...document.querySelectorAll('.tvt-poll-pct')].map(n => n.textContent)"), ['43,16%', '34,15%', '12,86%', '9,83%']);
+  assert.deepEqual(await client.run("[...document.querySelectorAll('.tvt-poll-pct')].map(n => n.classList.contains('is-win'))"), [true, false, false, false]);
+  assert.equal(await client.run("document.querySelector('.tvt-poll-question').textContent"), 'QUAL SERÁ A FINAL DA COPA DO BRASIL?');
+  await client.run('window.PlacarTvTexts.setProgress(900)');
+  assert.notEqual(await client.run("document.querySelector('.tvt-poll-pct').textContent"), '43,16%', 'contando na entrada');
+  // Sem QR: o painel ocupa o lugar dele.
+  await start({ question: '', options: options.slice(0, 2) });
+  assert.deepEqual([(await rect('.tvt-poll-panel'))[2], await client.run("document.querySelectorAll('.tvt-poll-qr, .tvt-poll-question').length"), await client.run("document.querySelectorAll('.tvt-poll-col').length")], [1244, 0, 2]);
+  assert.equal(await start({ options: [{ label: 'A', value: 'x' }] }), false, 'sem porcentagem válida não entra');
+  await client.run('window.PlacarTvTexts.stop(false)');
+});
+
+test('Modelo TV no Chrome: enquete não quebra palavra com hífen', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce = pageOnce || openPage());
+  await client.run(`window.PlacarTvTexts.start('poll', ${JSON.stringify({ options: [{ label: 'Vasco x Atlético-MG', value: '1' }, { label: 'B', value: '2' }, { label: 'C', value: '3' }, { label: 'D', value: '4' }] })}, { fixed: true, instant: true })`);
+  const word = await client.run("(() => { const w = [...document.querySelectorAll('.tvt-poll-word')].find(n => n.textContent === 'ATLÉTICO-MG'); return w ? w.getClientRects().length : -1; })()");
+  assert.equal(word, 1, 'ATLÉTICO-MG numa linha só');
+  await client.run('window.PlacarTvTexts.stop(false)');
+});

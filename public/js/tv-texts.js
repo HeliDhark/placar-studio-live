@@ -75,7 +75,23 @@
     return { home, away, top: upper(req.top), mode, bottom, tag: mode === 'free' ? upper(req.tag) : '' };
   }
 
-  window.PlacarTvTextsRules = { nameSnapshot, textSnapshot, interviewSnapshot, resultSnapshot, crowdSnapshot, matchupSnapshot, thousands, roleFor };
+  // Enquete: a pergunta, até 4 opções com a porcentagem digitada (vírgula ou ponto) e o QR code opcional.
+  function pollNumber(value) {
+    const number = Number(text(value).replace('%', '').replace(',', '.'));
+    return Number.isFinite(number) ? Math.max(0, Math.min(100, number)) : null;
+  }
+  const pollLabel = value => `${value.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })}%`;
+  function pollSnapshot(request) {
+    const req = request || {};
+    const options = (Array.isArray(req.options) ? req.options : []).slice(0, 4)
+      .map(option => ({ label: upper(option && option.label), value: pollNumber(option && option.value) }))
+      .filter(option => option.label && option.value !== null);
+    if (!options.length) return null;
+    const top = Math.max(...options.map(option => option.value));
+    return { question: upper(req.question), options: options.map(option => ({ ...option, text: pollLabel(option.value), win: option.value === top })), qr: text(req.qr), qrText: upper(req.qrText) };
+  }
+
+  window.PlacarTvTextsRules = { nameSnapshot, textSnapshot, interviewSnapshot, resultSnapshot, crowdSnapshot, matchupSnapshot, pollSnapshot, thousands, roleFor };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -85,8 +101,8 @@
   const TOPIC_WIDTH = 340;
   const TEXT_RIGHT = 1760;
   const EXIT_MS = 300;
-  const DURATION = { name: 800, text: 1100, interview: 800, result: 1200, crowd: 1200, matchup: 1050 };
-  const KINDS = ['name', 'text', 'interview', 'result', 'crowd', 'matchup'];
+  const DURATION = { name: 800, text: 1100, interview: 800, result: 1200, crowd: 1200, matchup: 1050, poll: 1700 };
+  const KINDS = ['name', 'text', 'interview', 'result', 'crowd', 'matchup', 'poll'];
   // Resultado (medidas do original): barras de 65 px, escudo de 76 px com o centro no fim da sua barra, sigla a 16 px
   // do escudo, número a 16 px da sigla e a 13 px do vão de 5 px entre as barras; texto a 5 px do escudo do visitante.
   const RESULT = { top: 947, height: 65, crest: 76, gap: 5 };
@@ -356,6 +372,52 @@
     };
   }
 
+  // Enquete: painel escuro com as colunas (rótulo + porcentagem verde-limão + barrinha), a pergunta na faixa azul e o
+  // QR code à direita; sem QR, o painel fica mais largo. Os números contam de 0 até o valor na entrada.
+  function buildPoll(snap, root) {
+    const width = snap.qr ? 980 : 1244;
+    const panel = make('tvt-poll-panel', root);
+    panel.style.width = `${width}px`;
+    const cols = snap.options.map(option => {
+      const col = make('tvt-poll-col', panel);
+      const label = make('tvt-poll-label', col);
+      // Palavra com hífen (ATLÉTICO-MG) não quebra no meio: cada palavra fica inteira na linha.
+      option.label.split(' ').forEach(word => { make('tvt-poll-word', label, 'span').textContent = word; });
+      const pct = make(`tvt-poll-pct${option.win ? ' is-win' : ''}`, col);
+      const bar = make('tvt-poll-bar', col);
+      const fill = make('', bar, 'i');
+      return { option, pct, fill };
+    });
+    const question = snap.question ? make('tvt-poll-question', root) : null;
+    if (question) {
+      question.style.width = `${width}px`;
+      make('tvt-label', question, 'span').textContent = snap.question;
+      squeeze(question.firstChild, width - 57);
+    }
+    let qr = null;
+    if (snap.qr) {
+      qr = make('tvt-poll-qr', root);
+      const code = make('tvt-poll-code', qr, 'img');
+      code.alt = '';
+      code.src = snap.qr;
+      if (snap.qrText) make('tvt-poll-call', qr).textContent = snap.qrText;
+    }
+    return ms => {
+      if (question) wipe(question, span(ms, 0, 450));
+      wipe(panel, span(ms, 200, 650));
+      if (qr) {
+        const p = span(ms, 500, 850);
+        qr.style.opacity = String(p);
+        qr.style.transform = p >= 1 ? '' : `translateX(${(30 * (1 - p)).toFixed(1)}px)`;
+      }
+      cols.forEach(({ option, pct, fill }, index) => {
+        const p = span(ms, 650 + index * 90, 1350 + index * 90);
+        pct.textContent = p >= 1 ? option.text : pollLabel(Math.round(option.value * p * 100) / 100);
+        fill.style.width = `${(option.value * p).toFixed(2)}%`;
+      });
+    };
+  }
+
   let box = null;
   let current = null;
   let progress = null;
@@ -364,7 +426,7 @@
   let holdTimer = null;
   let exitTimer = null;
   let seeded = false;
-  const lastIds = { name: 0, text: 0, interview: 0, result: 0, crowd: 0, matchup: 0 };
+  const lastIds = { name: 0, text: 0, interview: 0, result: 0, crowd: 0, matchup: 0, poll: 0 };
 
   function clearHandles() {
     if (rafId) cancelAnimationFrame(rafId);
@@ -383,6 +445,7 @@
     if (kind === 'interview') { const snap = interviewSnapshot(request, options.game); return snap.name ? snap : null; }
     if (kind === 'crowd') return crowdSnapshot(request);
     if (kind === 'matchup') return matchupSnapshot(request, options.catalog);
+    if (kind === 'poll') return pollSnapshot(request);
     return resultSnapshot(request, options.game, options.catalog);
   }
 
@@ -395,7 +458,7 @@
     const family = textFont();
     if (family) box.style.fontFamily = family;
     current = kind;
-    progress = { name: buildName, text: buildText, interview: buildInterview, result: buildResult, crowd: buildCrowd, matchup: buildMatchup }[kind](snap, box);
+    progress = { name: buildName, text: buildText, interview: buildInterview, result: buildResult, crowd: buildCrowd, matchup: buildMatchup, poll: buildPoll }[kind](snap, box);
     const duration = DURATION[kind];
     const hold = () => {
       if (!options.fixed) holdTimer = setTimeout(() => stop(true), Math.max(1, Number(options.seconds) || 10) * 1000);
