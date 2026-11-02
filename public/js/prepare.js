@@ -616,10 +616,41 @@
     return button;
   }
 
+  // Escolhido neste jogo (faixa verde no alto) e a árvore quando a busca está vazia; digitando, a lista de antes.
+  const trees = {};
+  function renderPickNow(box, item, meta) {
+    box.hidden = !item;
+    if (!item) return;
+    box.textContent = '';
+    const img = document.createElement('img');
+    img.alt = '';
+    if (item.crest || item.logo) img.src = item.crest || item.logo;
+    const name = document.createElement('b');
+    name.textContent = item.name;
+    const info = document.createElement('span');
+    info.textContent = meta;
+    const mark = document.createElement('small');
+    mark.textContent = '✓ NESTE JOGO';
+    box.append(img, name, info, mark);
+  }
+
+  function showTreeOrResults(results, tree, query) {
+    const searching = Boolean(String(query || '').trim());
+    results.hidden = !searching;
+    tree.root.hidden = searching;
+    if (!searching) tree.render();
+    return searching;
+  }
+
   function renderTeamResults(side) {
     const root = $(`#teamResults${capital(side)}`);
     const data = catalog();
     const query = $(`#teamSearch${capital(side)}`).value;
+    const chosenId = game().teams[side].catalogTeamId;
+    const chosen = (data.teams || []).find(team => team.id === chosenId);
+    const placeNames = new Map((data.places || []).map(place => [place.id, place.name]));
+    renderPickNow($(`#teamPickNow${capital(side)}`), chosen, chosen ? [chosen.abbr, placeNames.get(chosen.placeId), `${apply.rosterForTeam(data, chosen).length} jogadores`].filter(Boolean).join(' · ') : '');
+    if (!showTreeOrResults(root, trees[side], query)) return;
     const countries = new Map((data.places || []).filter(place => place.kind === 'country').map(country => [country.id, country.name]));
     const teams = apply.searchTeams(data, query, 8);
     root.textContent = '';
@@ -638,11 +669,17 @@
       meta: [team.abbr, countries.get(team.placeId), `${apply.rosterForTeam(data, team).length} jogadores`].filter(Boolean).join(' · '),
       attribute: `teamPick${capital(side)}`
     })));
+    root.querySelectorAll('.source-result').forEach(button => button.classList.toggle('chosen', button.dataset[`teamPick${capital(side)}`] === chosenId));
   }
 
   function renderCompetitionResults() {
     const root = $('#competitionResults');
     const data = catalog();
+    const chosenId = game().match.catalogCompetitionId;
+    const chosen = (data.competitions || []).find(item => item.id === chosenId);
+    const placeName = chosen && (apply.findPlace(data, chosen.placeId || 'other') || {}).name;
+    renderPickNow($('#competitionPickNow'), chosen, chosen ? [placeName, `${(chosen.participantIds || []).length} times`].filter(Boolean).join(' · ') : '');
+    if (!showTreeOrResults(root, trees.competition, $('#competitionSearch').value)) return;
     const term = rules.normalizeName($('#competitionSearch').value);
     const found = (data.competitions || []).filter(item => !term || rules.normalizeName(item.name).includes(term)).slice(0, 8);
     root.textContent = '';
@@ -651,6 +688,7 @@
       return;
     }
     found.forEach(item => root.appendChild(resultButton({ id: item.id, image: item.logo, name: item.name, meta: '', attribute: 'competitionPick' })));
+    root.querySelectorAll('.source-result').forEach(button => button.classList.toggle('chosen', button.dataset.competitionPick === chosenId));
   }
 
   function renderSourceSwitch(root, source) {
@@ -755,7 +793,7 @@
     });
     renderSourceSwitch($('[data-source-competition]'), competitionSource());
     control.displayImage($('#prepareCompetitionLogo'), current.match.competitionLogo);
-    const token = JSON.stringify([teamSource('home'), teamSource('away'), competitionSource(), (catalog().teams || []).length, (catalog().competitions || []).length]);
+    const token = JSON.stringify([teamSource('home'), teamSource('away'), competitionSource(), (catalog().teams || []).length, (catalog().competitions || []).length, (catalog().places || []).length, current.teams.home.catalogTeamId, current.teams.away.catalogTeamId, current.match.catalogCompetitionId]);
     if (force || token !== lastResultsToken) {
       lastResultsToken = token;
       if (teamSource('home') === 'catalog') renderTeamResults('home');
@@ -806,6 +844,8 @@
         if (button) setTeamSource(side, button.dataset.source);
       });
       bindTrackChoice(side);
+      trees[side] = window.PlacarPrepareTree.create({ root: $(`#teamTree${capital(side)}`), kind: 'team', getCatalog: catalog, getSelectedId: () => game().teams[side].catalogTeamId, onPick: id => chooseTeam(side, id) });
+      trees[side].bind();
       $(`#teamSearch${capital(side)}`).addEventListener('input', () => renderTeamResults(side));
       $(`#teamResults${capital(side)}`).addEventListener('click', event => {
         const button = event.target.closest('.source-result');
@@ -820,6 +860,8 @@
       const button = event.target.closest('[data-source]');
       if (button) setCompetitionSource(button.dataset.source);
     });
+    trees.competition = window.PlacarPrepareTree.create({ root: $('#competitionTree'), kind: 'competition', getCatalog: catalog, getSelectedId: () => game().match.catalogCompetitionId, onPick: id => chooseCompetition(id) });
+    trees.competition.bind();
     $('#competitionSearch').addEventListener('input', renderCompetitionResults);
     $('#competitionResults').addEventListener('click', event => {
       const button = event.target.closest('.source-result');

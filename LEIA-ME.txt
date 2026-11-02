@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.93
+PLACAR STUDIO LIVE 1.0.94
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Escolha em árvore no Preparar (1.0.94): em Preparar jogo > Times e > Competição, com a fonte Banco, a busca vazia
+mostra a árvore do Banco (lugares à esquerda; no time, as competições do lugar abrem com os escudos e "Times sem
+competição"). Um clique escolhe. O escolhido neste jogo aparece numa faixa verde no alto ("✓ NESTE JOGO") e fica
+marcado na árvore e na lista. Digitando na busca, volta a lista de antes. A árvore abre no lugar do escolhido.
 
 Chave completa do Modelo TV (1.0.93): em Ao vivo > Copa, a tela "Chave completa (desde as oitavas)" mostra
 das oitavas à final em tela cheia, os dois lados espelhados e a final no centro. Cada time tem o escudo, o

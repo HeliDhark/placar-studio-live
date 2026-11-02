@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.93">
-  <link rel="stylesheet" href="css/live.css?v=1.0.93">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.93">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.93">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.93">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.94">
+  <link rel="stylesheet" href="css/live.css?v=1.0.94">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.94">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.94">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.94">
 </head>
 <body>
   <div class="app-shell">
@@ -418,7 +418,7 @@
               <div class="card-head"><div><span class="eyebrow">CASA</span><h2 id="prepareHomeTitle">Casa</h2></div>
                 <div class="source-switch" data-source-side="home" role="group" aria-label="Fonte do time casa"><button data-source="sofascore">SofaScore</button><button data-source="catalog">Banco</button><button data-source="manual">Manual</button></div>
               </div>
-              <div class="source-catalog" data-source-pane="catalog"><input id="teamSearchHome" class="source-search" type="search" placeholder="Buscar time no Banco" autocomplete="off"><div id="teamResultsHome" class="source-results"></div></div>
+              <div class="source-catalog" data-source-pane="catalog"><div id="teamPickNowHome" class="pick-now" hidden></div><input id="teamSearchHome" class="source-search" type="search" placeholder="Buscar time no Banco (ou escolha na árvore)" autocomplete="off"><div id="teamResultsHome" class="source-results"></div><div id="teamTreeHome" class="prepare-tree"></div></div>
               <div id="teamSuggestHome" class="source-suggest" hidden><span></span><button class="button small" data-suggest-apply="home">Usar escudo, cores e elenco do Banco</button></div>
               <div class="identity-row"><img id="prepareHomeCrest" class="identity-image" alt=""><label class="identity-name">Nome<input data-bind="teams.home.name" data-manual-group="homeTeam" maxlength="100"></label></div>
               <div class="button-row image-actions"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.home.crest" data-manual-group="homeTeam"></label><button class="button ghost" data-clear-path="teams.home.crest" data-manual-group="homeTeam">Remover escudo</button><button type="button" class="button small save-catalog-btn" id="saveTeamToCatalogHome" data-save-team-side="home">Salvar no Banco</button></div>
@@ -436,7 +436,7 @@
               <div class="card-head"><div><span class="eyebrow">VISITANTE</span><h2 id="prepareAwayTitle">Visitante</h2></div>
                 <div class="source-switch" data-source-side="away" role="group" aria-label="Fonte do time visitante"><button data-source="sofascore">SofaScore</button><button data-source="catalog">Banco</button><button data-source="manual">Manual</button></div>
               </div>
-              <div class="source-catalog" data-source-pane="catalog"><input id="teamSearchAway" class="source-search" type="search" placeholder="Buscar time no Banco" autocomplete="off"><div id="teamResultsAway" class="source-results"></div></div>
+              <div class="source-catalog" data-source-pane="catalog"><div id="teamPickNowAway" class="pick-now" hidden></div><input id="teamSearchAway" class="source-search" type="search" placeholder="Buscar time no Banco (ou escolha na árvore)" autocomplete="off"><div id="teamResultsAway" class="source-results"></div><div id="teamTreeAway" class="prepare-tree"></div></div>
               <div id="teamSuggestAway" class="source-suggest" hidden><span></span><button class="button small" data-suggest-apply="away">Usar escudo, cores e elenco do Banco</button></div>
               <div class="identity-row"><img id="prepareAwayCrest" class="identity-image" alt=""><label class="identity-name">Nome<input data-bind="teams.away.name" data-manual-group="awayTeam" maxlength="100"></label></div>
               <div class="button-row image-actions"><label class="button file-button">Carregar escudo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="teams.away.crest" data-manual-group="awayTeam"></label><button class="button ghost" data-clear-path="teams.away.crest" data-manual-group="awayTeam">Remover escudo</button><button type="button" class="button small save-catalog-btn" id="saveTeamToCatalogAway" data-save-team-side="away">Salvar no Banco</button></div>
@@ -458,7 +458,7 @@
             <div class="card-head"><div><span class="eyebrow">COMPETIÇÃO</span><h2>Nome, logo e agregado</h2></div>
               <div class="source-switch" data-source-competition role="group" aria-label="Fonte da competição"><button data-source="sofascore">SofaScore</button><button data-source="catalog">Banco</button><button data-source="manual">Manual</button></div>
             </div>
-            <div class="source-catalog" data-source-pane="catalog"><input id="competitionSearch" class="source-search" type="search" placeholder="Buscar competição no Banco" autocomplete="off"><div id="competitionResults" class="source-results"></div></div>
+            <div class="source-catalog" data-source-pane="catalog"><div id="competitionPickNow" class="pick-now" hidden></div><input id="competitionSearch" class="source-search" type="search" placeholder="Buscar competição no Banco (ou escolha na árvore)" autocomplete="off"><div id="competitionResults" class="source-results"></div><div id="competitionTree" class="prepare-tree"></div></div>
             <div class="identity-row"><img id="prepareCompetitionLogo" class="identity-image" alt=""><label class="identity-name">Nome da competição<input data-bind="match.competition" data-manual-group="competition" maxlength="100"></label></div>
             <div class="button-row image-actions"><label class="button file-button">Carregar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-path="match.competitionLogo" data-manual-group="competition"></label><button class="button ghost" data-clear-path="match.competitionLogo" data-manual-group="competition">Remover logo</button></div>
             <div class="form-grid three intro-fields"><label>Rodada/Fase<input data-bind="match.round" maxlength="60" placeholder="Ex.: Rodada 12"></label><label>Estádio<input data-bind="match.stadium" maxlength="60" placeholder="Ex.: Maracanã"></label><label>Cidade<input data-bind="match.city" maxlength="60" placeholder="Ex.: Rio de Janeiro"></label><label>Data<input data-bind="match.date" maxlength="30" placeholder="Ex.: SÁB 26 ABR 2025"></label><label>Hora<input data-bind="match.time" maxlength="30" placeholder="Ex.: 16:00"></label></div>
@@ -763,25 +763,26 @@
   </div>
   <div id="toast" class="toast"></div>
   <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
-  <script src="js/common.js?v=1.0.93"></script>
-  <script src="js/standings.js?v=1.0.93"></script>
-  <script src="js/round-feed.js?v=1.0.93"></script>
-  <script src="js/control-rules.js?v=1.0.93"></script>
-  <script src="js/cup-feed.js?v=1.0.93"></script>
-  <script src="js/catalog-apply.js?v=1.0.93"></script>
-  <script src="js/catalog-standings.js?v=1.0.93"></script>
-  <script src="js/knockout.js?v=1.0.93"></script>
-  <script src="js/catalog-knockout.js?v=1.0.93"></script>
-  <script src="js/sofascore-import.js?v=1.0.93"></script>
-  <script src="js/catalog-tree.js?v=1.0.93"></script>
-  <script src="js/tracks-player.js?v=1.0.93"></script>
-  <script src="js/tracks-panel.js?v=1.0.93"></script>
-  <script src="js/flag-shield.js?v=1.0.93"></script>
-  <script src="js/catalog.js?v=1.0.93"></script>
-  <script src="js/control-core.js?v=1.0.93"></script>
-  <script src="js/live.js?v=1.0.93"></script>
-  <script src="js/prepare.js?v=1.0.93"></script>
-  <script src="js/scenes.js?v=1.0.93"></script>
-  <script src="js/settings.js?v=1.0.93"></script>
+  <script src="js/common.js?v=1.0.94"></script>
+  <script src="js/standings.js?v=1.0.94"></script>
+  <script src="js/round-feed.js?v=1.0.94"></script>
+  <script src="js/control-rules.js?v=1.0.94"></script>
+  <script src="js/cup-feed.js?v=1.0.94"></script>
+  <script src="js/catalog-apply.js?v=1.0.94"></script>
+  <script src="js/catalog-standings.js?v=1.0.94"></script>
+  <script src="js/knockout.js?v=1.0.94"></script>
+  <script src="js/catalog-knockout.js?v=1.0.94"></script>
+  <script src="js/sofascore-import.js?v=1.0.94"></script>
+  <script src="js/catalog-tree.js?v=1.0.94"></script>
+  <script src="js/tracks-player.js?v=1.0.94"></script>
+  <script src="js/tracks-panel.js?v=1.0.94"></script>
+  <script src="js/flag-shield.js?v=1.0.94"></script>
+  <script src="js/catalog.js?v=1.0.94"></script>
+  <script src="js/control-core.js?v=1.0.94"></script>
+  <script src="js/live.js?v=1.0.94"></script>
+  <script src="js/prepare-tree.js?v=1.0.94"></script>
+  <script src="js/prepare.js?v=1.0.94"></script>
+  <script src="js/scenes.js?v=1.0.94"></script>
+  <script src="js/settings.js?v=1.0.94"></script>
 </body>
 </html>
