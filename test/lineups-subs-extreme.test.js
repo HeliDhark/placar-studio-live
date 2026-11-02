@@ -544,6 +544,24 @@ test('Bateria 2 - Cenário 4f: trocas chegam da mais nova para a mais antiga —
   assert.deepEqual(home.subbedOff.map(player => player.name), ['Acosta L.', 'Ganso']);
 });
 
+test('Bateria 2 - Cenário 4g: relógio correndo não pula com a leitura do SofaScore (diferença pequena); acerto grande corrige', async () => {
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
+  const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB', period: '1º tempo' };
+  await jsonPost('/api/sofascore', { ...base, clock: '20:00' });
+  await jsonPost('/api/sofascore', { ...base, clock: '20:00' });
+  const first = (await json('/api/state')).match.clock;
+  assert.equal(first.running, true);
+  await new Promise(resolve => setTimeout(resolve, 1300));
+  // Leitura um segundo "adiantada" (o SofaScore mostra segundos inteiros): o relógio segue contando sozinho.
+  await jsonPost('/api/sofascore', { ...base, clock: '20:02' });
+  const kept = (await json('/api/state')).match.clock;
+  assert.deepEqual([kept.seconds, kept.startedAt], [first.seconds, first.startedAt], 'não reinicia por 1 segundo');
+  // Diferença grande (acerto de verdade): corrige.
+  await jsonPost('/api/sofascore', { ...base, clock: '25:00' });
+  const fixed = (await json('/api/state')).match.clock;
+  assert.equal(fixed.seconds, 25 * 60);
+});
+
 test('Bateria 2 - Cenário 4c: máximo de reservas (começa em 12; aumentar deixa entrar mais na próxima leitura)', async () => {
   await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
   const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };

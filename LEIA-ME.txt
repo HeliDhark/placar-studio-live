@@ -131,6 +131,8 @@ blocos quando estão longe na tabela; vale também para o Modelo 3.
 
 Ajustes da cena live (1.0.105): o campo ao vivo aparece inteiro (o widget é 16:9 com 620 px; antes ficava cortado
 embaixo). O QR passou a ser desenhado em vetor (SVG): com o anti-serrilhado ligado ele esticava e descia além do quadro.
+Cronômetro pelo SofaScore: com o relógio correndo, diferenças de até 2 segundos na leitura não reiniciam mais a
+contagem (antes o cronômetro pulava 1 segundo de vez em quando).
 
 Chat da cena live e tabelas (1.0.104): o chat entra na cena live como peça própria no visual do placar (barra CHAT,
 faixa na cor dos times, posição, tamanho e cor do fundo); sem link próprio usa o do Background e chat. Na tabela completa

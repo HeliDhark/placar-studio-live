@@ -3359,7 +3359,12 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
           && current.startedAt
           && current.mode === 'countup'
           && Math.floor(currentTotal / 60) === Math.floor(observedClock.seconds / 60);
-        const keepRunning = current.running && current.startedAt && current.mode === 'countup' && (sameMinuteReading || inStoppageTime);
+        // A página mostra segundos inteiros e a leitura cai em qualquer ponto do segundo: com o relógio correndo, uma
+        // diferença de até 2 s não reinicia a contagem (senão o cronômetro pula 1 s de vez em quando).
+        const exactTotal = (Number(current.seconds) || 0) + (current.running && current.startedAt ? Math.max(0, (now - Number(current.startedAt)) / 1000) : 0);
+        const smallDrift = observedClock.precision !== 'minutes' && current.running && current.startedAt && current.mode === 'countup'
+          && Math.abs(observedClock.seconds - exactTotal) <= 2;
+        const keepRunning = current.running && current.startedAt && current.mode === 'countup' && (sameMinuteReading || inStoppageTime || smallDrift);
         match.clock = {
           seconds: keepRunning ? current.seconds : observedClock.seconds,
           running: true,
