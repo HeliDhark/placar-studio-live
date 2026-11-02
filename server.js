@@ -880,6 +880,21 @@ function defaultLineupModule(source = {}) {
   }, clone(source || {}));
 }
 
+// Escalação fixa (modo persistente): lados, posição e escala dos painéis e a chave de centralizar o placar.
+function defaultFixedLineupModule(source = {}) {
+  const value = safeObject(source) ? source : {};
+  const bounded = (number, min, max, fallback) => (Number.isFinite(Number(number)) ? Math.max(min, Math.min(max, Number(number))) : fallback);
+  return {
+    enabled: value.enabled === true,
+    gameId: cleanText(value.gameId, 40),
+    sides: ['home', 'away', 'both'].includes(value.sides) ? value.sides : 'both',
+    x: Math.round(bounded(value.x, -1920, 1920, 0)),
+    y: Math.round(bounded(value.y, -1080, 1080, 0)),
+    scale: Math.round(bounded(value.scale, 0.5, 1.5, 1) * 100) / 100,
+    centerScoreboard: value.centerScoreboard !== false
+  };
+}
+
 function defaultBackgroundModule(source = {}) {
   const defaults = {
     enabled: false,
@@ -1147,7 +1162,9 @@ function migrateState(value) {
     if (!normalizedGames.some(game => game.id === normalizedBackground.gameId)) normalizedBackground.gameId = normalizedGames[0].id;
     // Trilhas de gol: ausente → só a primeira cena toca (a cena duplicada pelo painel nasce desligada).
     const playTracks = typeof visual.playTracks === 'boolean' ? visual.playTracks : index === 0;
-    return { ...visual, id, name, playTracks, modules: { ...modules, scoreboard: normalizedScoreboard, lineup: normalizedLineup, background: normalizedBackground } };
+    const normalizedFixed = defaultFixedLineupModule(modules.fixedLineup);
+    if (normalizedFixed.gameId && !normalizedGames.some(game => game.id === normalizedFixed.gameId)) normalizedFixed.gameId = '';
+    return { ...visual, id, name, playTracks, modules: { ...modules, scoreboard: normalizedScoreboard, lineup: normalizedLineup, background: normalizedBackground, fixedLineup: normalizedFixed } };
   });
   if (!value.visuals.items.some(visual => visual.id === value.visuals.activeId)) {
     value.visuals.activeId = value.visuals.items[0].id;

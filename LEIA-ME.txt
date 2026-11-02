@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.99
+PLACAR STUDIO LIVE 1.0.100
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Escalação fixa (1.0.100): em Cenas do OBS > Escalação fixa, painéis da casa (esquerda) e do visitante (direita)
+com nome, escudo, titulares, reservas e técnico, no visual do Modelo TV. Fica no ar até desligar e acompanha
+sozinha os gols (com autor e contagem), cartões amarelos, expulsões (linha apagada e riscada) e substituições
+(quem entra com ▲ e o minuto; quem sai vai para as reservas com ▼). A linha do lance acende na cor do time.
+Opções: os dois times ou um só, deslocar X/Y, escala e "Centralizar o placar enquanto estiver ligada".
 
 GC de nome e de entrevista com até 3 pessoas (1.0.99): no Ao vivo > Textos, "+ pessoa" acrescenta a 2ª e a
 3ª pessoa (cada uma com nome e função, ou time e jogador). Posição: Automática (1 à esquerda; 2 esquerda e

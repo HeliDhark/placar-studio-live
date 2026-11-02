@@ -1,0 +1,81 @@
+'use strict';
+
+// Escalação fixa (modo persistente): painéis laterais com titulares e reservas que acompanham gols, cartões,
+// expulsões e substituições pela lista de acontecimentos do jogo.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const window = {};
+const context = vm.createContext({ window, Math, JSON, Number, String, Object, Array, Set, Map });
+for (const file of ['public/js/common.js', 'public/js/fixed-lineup.js']) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context, { filename: file });
+}
+const rules = window.PlacarFixedLineupRules;
+const plain = value => JSON.parse(JSON.stringify(value));
+
+const p = (number, name, position = 'MF', extra = {}) => ({ number, name, position, captain: false, yellowCards: 0, ...extra });
+function game() {
+  return {
+    id: 'game_1',
+    teams: { home: { name: 'Cruzeiro', abbr: 'CRU', crest: 'cru.png', primary: '#2f5fd0', secondary: '#ffffff' }, away: { name: 'Flamengo', abbr: 'FLA', crest: 'fla.png', primary: '#c4161c', secondary: '#111111' } },
+    lineups: {
+      home: { coach: 'Leonardo Jardim', starters: [p('1', 'Cássio', 'GK'), p('29', 'Romero'), p('7', 'M. Henrique'), p('10', 'Matheus Pereira', 'MF', { captain: true }), p('17', 'Gabigol', 'FW'), p('', '', 'FW')], bench: [p('81', 'Otávio'), p('', '')], subbedOff: [p('67', 'João Costa', 'FW')] },
+      away: { coach: 'Filipe Luís', starters: [p('1', 'Rossi', 'GK'), p('10', 'Arrascaeta', 'MF', { yellowCards: 1 })], bench: [], subbedOff: [] }
+    }
+  };
+}
+const ev = (type, data, minute = "10'", gameId = 'game_1') => ({ type, gameId, minute, data });
+
+test('fixedLineupView: titulares e reservas com marcas de gol, cartão, expulsão e substituição', () => {
+  const events = [
+    ev('goal', { side: 'home', from: 0, to: 1, scorer: { number: '10', name: 'Matheus Pereira' } }, "12'"),
+    ev('card', { side: 'home', type: 'yellow', number: '29', name: 'Romero' }, "20'"),
+    ev('goal', { side: 'home', from: 1, to: 2 }, "30'"),
+    ev('scorer', { side: 'home', number: '10', name: 'Matheus Pereira' }, "31'"),
+    ev('card', { side: 'home', type: 'secondYellow', number: '29', name: 'Romero' }, "40'"),
+    ev('card', { side: 'home', type: 'red', number: '7', name: 'M. Henrique' }, "44'"),
+    ev('goal', { side: 'away', from: 0, to: 1, scorer: { number: '10', name: 'Arrascaeta' } }, "50'"),
+    ev('sub', { events: [{ side: 'home', pairs: [{ outNumber: '67', outName: 'João Costa', inNumber: '17', inName: 'Gabigol' }] }] }, "62'"),
+    ev('goal', { side: 'home', from: 2, to: 3, scorer: { number: '17', name: 'Gabigol' } }, "70'"),
+    ev('goalCancel', { side: 'home', from: 3, to: 2 }, "71'"),
+    ev('card', { side: 'home', type: 'red', number: '1', name: 'Cássio' }, "80'", 'game_2')
+  ];
+  const view = rules.fixedLineupView(game(), events);
+  const row = (side, name) => view[side].starters.find(item => item.name === name);
+  assert.deepEqual(plain(view.home.starters.map(item => item.name)), ['CÁSSIO', 'ROMERO', 'M. HENRIQUE', 'MATHEUS PEREIRA', 'GABIGOL']);
+  assert.equal(row('home', 'MATHEUS PEREIRA').goals, 2, 'gol com autor + autor depois do gol');
+  assert.equal(row('home', 'GABIGOL').goals, 0, 'gol anulado sai');
+  assert.equal(row('home', 'GABIGOL').inMinute, "62'");
+  assert.deepEqual(plain([row('home', 'ROMERO').yellow, row('home', 'ROMERO').red]), [2, true]);
+  assert.deepEqual(plain([row('home', 'M. HENRIQUE').yellow, row('home', 'M. HENRIQUE').red]), [0, true]);
+  assert.equal(row('home', 'CÁSSIO').red, false, 'cartão de outro jogo não conta');
+  assert.equal(row('home', 'CÁSSIO').position, 'GK');
+  assert.equal(row('home', 'MATHEUS PEREIRA').captain, true);
+  assert.deepEqual(plain(view.home.bench.map(item => [item.number, item.name, item.outMinute || ''])), [['67', 'JOÃO COSTA', "62'"], ['81', 'OTÁVIO', '']]);
+  assert.equal(row('away', 'ARRASCAETA').goals, 1);
+  assert.equal(row('away', 'ARRASCAETA').yellow, 1, 'amarelo marcado na escalação vale sem acontecimento');
+  assert.deepEqual(plain([view.home.name, view.home.abbr, view.home.crest, view.home.coach]), ['CRUZEIRO', 'CRU', 'cru.png', 'LEONARDO JARDIM']);
+});
+
+test('fixedLineupView: autor sem gol pendente não conta; amarelo não passa de 2', () => {
+  const events = [
+    ev('scorer', { side: 'home', number: '10', name: 'Matheus Pereira' }),
+    ev('card', { side: 'home', type: 'yellow', number: '10', name: 'Matheus Pereira' }),
+    ev('card', { side: 'home', type: 'yellow', number: '10', name: 'Matheus Pereira' }),
+    ev('card', { side: 'home', type: 'yellow', number: '10', name: 'Matheus Pereira' })
+  ];
+  const view = rules.fixedLineupView(game(), events);
+  const row = view.home.starters.find(item => item.number === '10');
+  assert.equal(row.goals, 0);
+  assert.equal(row.yellow, 2);
+});
+
+test('scoreboardCenterX: desloca o placar do Modelo TV para o meio da tela', () => {
+  // O placar gira em torno de (163, 37) (overlay-model3.css): centro do placar fechado em x 318 na tela com x 0.
+  const center = (x, scale) => 163 + scale * (rules.TV_SCOREBOARD_CENTER - 163) + x;
+  assert.equal(center(rules.scoreboardCenterX({ x: 0, scale: 1 }), 1), 960);
+  assert.equal(center(rules.scoreboardCenterX({ x: 50, scale: 0.8 }), 0.8), 960);
+});

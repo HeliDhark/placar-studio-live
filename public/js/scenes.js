@@ -88,7 +88,17 @@
     $('#visualPlayTracks').checked = visual.playTracks === true;
     $('#visualLineupEnabled').checked = lineup.enabled === true;
     $('#visualBackgroundEnabled').checked = background.enabled === true;
-    const enabledByPanel = { scoreboard: module.enabled !== false, background: background.enabled === true, lineup: lineup.enabled === true };
+    const fixed = visual.modules && visual.modules.fixedLineup ? visual.modules.fixedLineup : {};
+    $('#visualFixedEnabled').checked = fixed.enabled === true;
+    $('#visualFixedSides').value = ['home', 'away'].includes(fixed.sides) ? fixed.sides : 'both';
+    $('#visualFixedCenter').checked = fixed.centerScoreboard !== false;
+    $$('[data-fixed-field]').forEach(input => {
+      if (document.activeElement === input) return;
+      const field = input.dataset.fixedField;
+      input.value = String(field === 'scale' ? Number(fixed.scale) || 1 : Number(fixed[field]) || 0);
+    });
+    $('#visualFixedScaleOut').textContent = `${Math.round((Number(fixed.scale) || 1) * 100)}%`;
+    const enabledByPanel = { scoreboard: module.enabled !== false, background: background.enabled === true, lineup: lineup.enabled === true, fixed: fixed.enabled === true };
     $$('[data-scene-panel]').forEach(button => button.classList.toggle('module-off', !enabledByPanel[button.dataset.scenePanel]));
     $('#visualLineupMode').value = ['home', 'away', 'both'].includes(lineup.mode) ? lineup.mode : 'home';
     // Modelo 3: "Sequência completa" ou "Quadro tático".
@@ -180,7 +190,7 @@
   }
 
   function setScenePanel(name) {
-    if (!['scoreboard', 'lineup', 'background'].includes(name)) name = 'scoreboard';
+    if (!['scoreboard', 'lineup', 'fixed', 'background'].includes(name)) name = 'scoreboard';
     activeScenePanel = name;
     $$('[data-scene-panel]').forEach(button => button.classList.toggle('active', button.dataset.scenePanel === name));
     $$('[data-scene-panel-content]').forEach(panel => panel.classList.toggle('active', panel.dataset.scenePanelContent === name));
@@ -209,6 +219,22 @@
       if (event.target.checked) visual.modules.lineup.playId = Date.now();
     }));
     $('#visualLineupEnabled').addEventListener('focus', () => setScenePanel('lineup'));
+    // Escalação fixa: liga/desliga, lados, centralizar o placar e posição dos painéis.
+    const patchFixed = change => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      visual.modules.fixedLineup = { enabled: false, sides: 'both', x: 0, y: 0, scale: 1, centerScoreboard: true, ...(visual.modules.fixedLineup || {}) };
+      change(visual.modules.fixedLineup);
+    });
+    $('#visualFixedEnabled').addEventListener('change', event => patchFixed(fixed => { fixed.enabled = event.target.checked; }));
+    $('#visualFixedEnabled').addEventListener('focus', () => setScenePanel('fixed'));
+    $('#visualFixedSides').addEventListener('change', event => patchFixed(fixed => { fixed.sides = event.target.value; }));
+    $('#visualFixedCenter').addEventListener('change', event => patchFixed(fixed => { fixed.centerScoreboard = event.target.checked; }));
+    $$('[data-fixed-field]').forEach(input => input.addEventListener('input', () => patchFixed(fixed => {
+      const value = Number(input.value);
+      fixed[input.dataset.fixedField] = Number.isFinite(value) ? value : 0;
+      if (input.dataset.fixedField === 'scale') $('#visualFixedScaleOut').textContent = `${Math.round(value * 100)}%`;
+    })));
+    $('#visualFixedReset').addEventListener('click', () => patchFixed(fixed => { Object.assign(fixed, { x: 0, y: 0, scale: 1 }); }));
     $('#visualBackgroundEnabled').addEventListener('change', event => patchActiveVisual(visual => {
       ensureBackgroundModule(visual).enabled = event.target.checked;
     }));

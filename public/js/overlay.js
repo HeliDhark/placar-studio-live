@@ -402,7 +402,7 @@
         }
       }
     });
-    renderModel3(game, scoreboardModule, shown);
+    renderModel3(game, scoreboardPlacement(scoreboardModule), shown);
     // Ao abrir com uma checagem de VAR em andamento, ela volta parada.
     const varShow = visual.varShow || {};
     if (firstRender && model3 && varShow.phase === 'check' && varShow.id) {
@@ -497,8 +497,25 @@
     linhaWasShown = barShown;
   }
 
+  // Escalação fixa ligada (com a chave "centralizar o placar"): o placar do Modelo TV vai para o meio da tela.
+  function scoreboardPlacement(module) {
+    const { visual } = selectedOutput();
+    const fixed = visual && visual.modules && visual.modules.fixedLineup;
+    if (!fixed || !fixed.enabled || fixed.centerScoreboard === false || !window.PlacarFixedLineupRules) return module;
+    return { ...module, x: window.PlacarFixedLineupRules.scoreboardCenterX(module) };
+  }
+
+  // Escalação fixa (modo persistente): painéis laterais que acompanham os lances pela lista da central.
+  function renderFixedLineup() {
+    if (!state || !window.PlacarFixedLineup) return;
+    const { visual, module } = selectedOutput();
+    const fixed = (visual && visual.modules && visual.modules.fixedLineup) || {};
+    window.PlacarFixedLineup.update(fixed, visual ? resolveGame(state, fixed.gameId || module.gameId) : null, (state.events && state.events.items) || []);
+  }
+
   // Escalação do Modelo 3: sai no visual do pacote (overlay-model3-lineup.js).
   function renderLineupModule() {
+    renderFixedLineup();
     if (!state) return;
     applyOverlaySupersampling();
     const { lineupModule: module, lineupGame: game } = selectedOutput();
@@ -538,7 +555,7 @@
         || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
           renderGeo(game, module, shown && !introBusy && !tableBusy, false);
         } else if (game && window.PlacarModel3) {
-          window.PlacarModel3.render(model3Snapshot(game), module);
+          window.PlacarModel3.render(model3Snapshot(game), scoreboardPlacement(module));
         }
       }
     } catch (err) {

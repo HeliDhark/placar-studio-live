@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.99">
-  <link rel="stylesheet" href="css/live.css?v=1.0.99">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.99">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.99">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.99">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.100">
+  <link rel="stylesheet" href="css/live.css?v=1.0.100">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.100">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.100">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.100">
 </head>
 <body>
   <div class="app-shell">
@@ -648,8 +648,8 @@
           <div class="scene-inspector">
             <article class="card scene-modules-card">
               <span class="eyebrow">CONTEÚDO DA CENA</span><h2>Módulos</h2>
-              <div class="scene-module-switches"><label class="switch"><input id="visualScoreboardEnabled" type="checkbox"><span></span>Placar</label><label class="switch"><input id="visualBackgroundEnabled" type="checkbox"><span></span>Background e chat</label><label class="switch"><input id="visualLineupEnabled" type="checkbox"><span></span>Escalação</label></div>
-              <nav class="scene-module-tabs" aria-label="Módulo em edição"><button class="active" data-scene-panel="scoreboard">Placar</button><button data-scene-panel="lineup">Escalação</button><button data-scene-panel="background">Background e chat</button></nav>
+              <div class="scene-module-switches"><label class="switch"><input id="visualScoreboardEnabled" type="checkbox"><span></span>Placar</label><label class="switch"><input id="visualBackgroundEnabled" type="checkbox"><span></span>Background e chat</label><label class="switch"><input id="visualLineupEnabled" type="checkbox"><span></span>Escalação</label><label class="switch"><input id="visualFixedEnabled" type="checkbox"><span></span>Escalação fixa</label></div>
+              <nav class="scene-module-tabs" aria-label="Módulo em edição"><button class="active" data-scene-panel="scoreboard">Placar</button><button data-scene-panel="lineup">Escalação</button><button data-scene-panel="fixed">Escalação fixa</button><button data-scene-panel="background">Background e chat</button></nav>
             </article>
 
             <div class="scene-panel active" data-scene-panel-content="scoreboard">
@@ -667,6 +667,12 @@
             </div>
 
 
+            <div class="scene-panel" data-scene-panel-content="fixed">
+              <article class="card"><span class="eyebrow">ESCALAÇÃO FIXA</span><h2>Modo persistente</h2><p class="hint">Painel da casa à esquerda e do visitante à direita, com titulares, reservas e técnico. Fica no ar até desligar e acompanha gols, cartões, expulsões e substituições.</p>
+                <div class="form-grid two"><label>Times<select id="visualFixedSides"><option value="both">Os dois</option><option value="home">Só a casa</option><option value="away">Só o visitante</option></select></label><label class="switch summary-switch"><input id="visualFixedCenter" type="checkbox"><span></span>Centralizar o placar enquanto estiver ligada</label></div>
+                <div class="form-grid two"><label>Deslocar X<input data-fixed-field="x" type="number" min="-1920" max="1920" step="1"></label><label>Deslocar Y<input data-fixed-field="y" type="number" min="-1080" max="1080" step="1"></label><label>Escala<input data-fixed-field="scale" type="range" min="0.5" max="1.5" step="0.01"><output id="visualFixedScaleOut">100%</output></label><div class="button-row"><button type="button" id="visualFixedReset" class="button ghost small">Resetar posição</button></div></div>
+              </article>
+            </div>
             <div class="scene-panel" data-scene-panel-content="background">
               <article class="card background-visual-card">
                 <div class="card-head"><div><span class="eyebrow">BACKGROUND</span><h2>Fundo e faixas</h2></div><button id="syncBackgroundVisuals" class="button">Aplicar em todas as cenas</button></div>
@@ -772,26 +778,26 @@
   </div>
   <div id="toast" class="toast"></div>
   <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
-  <script src="js/common.js?v=1.0.99"></script>
-  <script src="js/standings.js?v=1.0.99"></script>
-  <script src="js/round-feed.js?v=1.0.99"></script>
-  <script src="js/control-rules.js?v=1.0.99"></script>
-  <script src="js/cup-feed.js?v=1.0.99"></script>
-  <script src="js/catalog-apply.js?v=1.0.99"></script>
-  <script src="js/catalog-standings.js?v=1.0.99"></script>
-  <script src="js/knockout.js?v=1.0.99"></script>
-  <script src="js/catalog-knockout.js?v=1.0.99"></script>
-  <script src="js/sofascore-import.js?v=1.0.99"></script>
-  <script src="js/catalog-tree.js?v=1.0.99"></script>
-  <script src="js/tracks-player.js?v=1.0.99"></script>
-  <script src="js/tracks-panel.js?v=1.0.99"></script>
-  <script src="js/flag-shield.js?v=1.0.99"></script>
-  <script src="js/catalog.js?v=1.0.99"></script>
-  <script src="js/control-core.js?v=1.0.99"></script>
-  <script src="js/live.js?v=1.0.99"></script>
-  <script src="js/prepare-tree.js?v=1.0.99"></script>
-  <script src="js/prepare.js?v=1.0.99"></script>
-  <script src="js/scenes.js?v=1.0.99"></script>
-  <script src="js/settings.js?v=1.0.99"></script>
+  <script src="js/common.js?v=1.0.100"></script>
+  <script src="js/standings.js?v=1.0.100"></script>
+  <script src="js/round-feed.js?v=1.0.100"></script>
+  <script src="js/control-rules.js?v=1.0.100"></script>
+  <script src="js/cup-feed.js?v=1.0.100"></script>
+  <script src="js/catalog-apply.js?v=1.0.100"></script>
+  <script src="js/catalog-standings.js?v=1.0.100"></script>
+  <script src="js/knockout.js?v=1.0.100"></script>
+  <script src="js/catalog-knockout.js?v=1.0.100"></script>
+  <script src="js/sofascore-import.js?v=1.0.100"></script>
+  <script src="js/catalog-tree.js?v=1.0.100"></script>
+  <script src="js/tracks-player.js?v=1.0.100"></script>
+  <script src="js/tracks-panel.js?v=1.0.100"></script>
+  <script src="js/flag-shield.js?v=1.0.100"></script>
+  <script src="js/catalog.js?v=1.0.100"></script>
+  <script src="js/control-core.js?v=1.0.100"></script>
+  <script src="js/live.js?v=1.0.100"></script>
+  <script src="js/prepare-tree.js?v=1.0.100"></script>
+  <script src="js/prepare.js?v=1.0.100"></script>
+  <script src="js/scenes.js?v=1.0.100"></script>
+  <script src="js/settings.js?v=1.0.100"></script>
 </body>
 </html>

@@ -167,6 +167,7 @@
           template: 'tv', x: 0, y: 0, scale: 1
         },
         lineup: { enabled: false, gameId: 'game_1', mode: 'home', presentation: 'board', playId: 0, showBench: true, showCoach: true },
+        fixedLineup: { enabled: false, gameId: '', sides: 'both', x: 0, y: 0, scale: 1, centerScoreboard: true },
         background: {
           enabled: false, gameId: 'game_1', followScoreboardGame: true,
           image: 'assets/background-default.png', imageFit: 'cover', brightness: 1,
