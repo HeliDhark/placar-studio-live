@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.102">
-  <link rel="stylesheet" href="css/live.css?v=1.0.102">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.102">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.102">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.102">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.103">
+  <link rel="stylesheet" href="css/live.css?v=1.0.103">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.103">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.103">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.103">
 </head>
 <body>
   <div class="app-shell">
@@ -649,7 +649,7 @@
             <article class="card scene-modules-card">
               <span class="eyebrow">CONTEÚDO DA CENA</span><h2>Módulos</h2>
               <div class="scene-module-switches"><label class="switch"><input id="visualScoreboardEnabled" type="checkbox"><span></span>Placar</label><label class="switch"><input id="visualBackgroundEnabled" type="checkbox"><span></span>Background e chat</label><label class="switch"><input id="visualLineupEnabled" type="checkbox"><span></span>Escalação</label><label class="switch"><input id="visualFixedEnabled" type="checkbox"><span></span>Escalação fixa</label></div>
-              <nav class="scene-module-tabs" aria-label="Módulo em edição"><button class="active" data-scene-panel="scoreboard">Placar</button><button data-scene-panel="lineup">Escalação</button><button data-scene-panel="fixed">Escalação fixa</button><button data-scene-panel="background">Background e chat</button></nav>
+              <nav class="scene-module-tabs" aria-label="Módulo em edição"><button class="active" data-scene-panel="scoreboard">Placar</button><button data-scene-panel="lineup">Escalação</button><button data-scene-panel="fixed">Escalação fixa</button><button data-scene-panel="live">Cena live</button><button data-scene-panel="background">Background e chat</button></nav>
             </article>
 
             <div class="scene-panel active" data-scene-panel-content="scoreboard">
@@ -672,6 +672,25 @@
                 <div class="form-grid two"><label>Times<select id="visualFixedSides"><option value="both">Os dois</option><option value="home">Só a casa</option><option value="away">Só o visitante</option></select></label><label class="switch summary-switch"><input id="visualFixedCenter" type="checkbox"><span></span>Centralizar o placar enquanto estiver ligada</label></div>
                 <div class="form-grid two"><label>Deslocar X<input data-fixed-field="x" type="number" min="-1920" max="1920" step="1"></label><label>Deslocar Y<input data-fixed-field="y" type="number" min="-1080" max="1080" step="1"></label><label>Escala<input data-fixed-field="scale" type="range" min="0.5" max="1.5" step="0.01"><output id="visualFixedScaleOut">100%</output></label><div class="button-row"><button type="button" id="visualFixedReset" class="button ghost small">Resetar posição</button></div></div>
               </article>
+            </div>
+            <div class="scene-panel" data-scene-panel-content="live">
+              <article class="card"><span class="eyebrow">CENA LIVE</span><h2>Montagem pronta</h2><p class="hint">Escalação fixa no alto, placar no centro, campo ao vivo e QR embaixo da câmera, alerta de doação e o chat na faixa de baixo. Cada peça continua ligando e desligando sozinha.</p><div class="button-row"><button type="button" id="liveSceneBuild" class="button primary">Montar cena live</button></div></article>
+              <article class="card"><span class="eyebrow">CAMPO AO VIVO</span><h2>Rastreador do lance</h2><p class="hint">Campo do SofaScore (Sportradar) com a bola e o lance, num quadro 16:9. Usa o link do jogo colado no Preparar. Nem todo jogo tem.</p>
+                <label class="switch summary-switch"><input data-live-switch="field" type="checkbox"><span></span>Mostrar o campo ao vivo</label>
+                <div class="form-grid two"><label>Posição X<input data-live-field="field.x" type="number" step="1"></label><label>Posição Y<input data-live-field="field.y" type="number" step="1"></label><label>Largura (px)<input data-live-field="field.width" type="number" min="320" max="1600" step="10"></label></div></article>
+              <article class="card"><span class="eyebrow">DOAÇÃO</span><h2>QR code</h2><p class="hint">Gerado aqui a partir do link (ex.: livepix.gg/seu-nome).</p>
+                <label class="switch summary-switch"><input data-live-switch="qr" type="checkbox"><span></span>Mostrar o QR</label>
+                <div class="form-grid two"><label class="span-all">Link da doação<input data-live-field="qr.link" type="text" maxlength="300" placeholder="https://livepix.gg/seu-nome"></label><label>Texto de cima<input data-live-field="qr.title" type="text" maxlength="30"></label><label>Destaque (verde)<input data-live-field="qr.accent" type="text" maxlength="20"></label><label>Legenda embaixo<input data-live-field="qr.caption" type="text" maxlength="80"></label><label>Tamanho (px)<input data-live-field="qr.size" type="number" min="140" max="600" step="4"></label><label>Cor dos quadradinhos<input data-live-field="qr.fg" type="color"></label><label>Cor do fundo<input data-live-field="qr.bg" type="color"></label><label>Logo no meio<select data-live-field="qr.logo"><option value="none">Nenhum</option><option value="home">Escudo da casa</option><option value="away">Escudo do visitante</option></select></label><label>Posição X<input data-live-field="qr.x" type="number" step="1"></label><label>Posição Y<input data-live-field="qr.y" type="number" step="1"></label></div></article>
+              <article class="card"><span class="eyebrow">DOAÇÃO</span><h2>Alerta de doação</h2><p class="hint">Nome, valor e mensagem no visual do placar, por 9 segundos. Vem do LivePix (se configurado) ou do botão de teste.</p>
+                <label class="switch summary-switch"><input data-live-switch="alert" type="checkbox"><span></span>Mostrar o alerta</label>
+                <div class="form-grid two"><label>Centro X<input data-live-field="alert.x" type="number" step="1"></label><label>Topo Y<input data-live-field="alert.y" type="number" step="1"></label></div>
+                <div class="button-row"><button type="button" id="liveAlertTest" class="button">Testar alerta</button></div>
+                <details class="advanced-settings"><summary>LivePix (chaves da sua conta)</summary>
+                  <p class="hint">Crie um aplicativo em LivePix › Configurações › API e cole aqui o Client ID e o Client Secret. As chaves ficam só neste computador (não vão para o placar nem para o controle remoto).</p>
+                  <div class="form-grid two"><label>Client ID<input id="livepixClientId" type="text" maxlength="200" autocomplete="off"></label><label>Client Secret<input id="livepixClientSecret" type="password" maxlength="400" autocomplete="new-password" placeholder="(guardado; deixe vazio para manter)"></label><label>Permissão (scope)<input id="livepixScope" type="text" maxlength="200" placeholder="messages:read"></label><label class="switch summary-switch"><input id="livepixEnabled" type="checkbox"><span></span>Receber doações do LivePix</label></div>
+                  <div class="button-row"><button type="button" id="livepixSave" class="button primary">Salvar</button></div>
+                  <p id="livepixStatus" class="hint">Não configurado.</p>
+                </details></article>
             </div>
             <div class="scene-panel" data-scene-panel-content="background">
               <article class="card background-visual-card">
@@ -778,26 +797,26 @@
   </div>
   <div id="toast" class="toast"></div>
   <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
-  <script src="js/common.js?v=1.0.102"></script>
-  <script src="js/standings.js?v=1.0.102"></script>
-  <script src="js/round-feed.js?v=1.0.102"></script>
-  <script src="js/control-rules.js?v=1.0.102"></script>
-  <script src="js/cup-feed.js?v=1.0.102"></script>
-  <script src="js/catalog-apply.js?v=1.0.102"></script>
-  <script src="js/catalog-standings.js?v=1.0.102"></script>
-  <script src="js/knockout.js?v=1.0.102"></script>
-  <script src="js/catalog-knockout.js?v=1.0.102"></script>
-  <script src="js/sofascore-import.js?v=1.0.102"></script>
-  <script src="js/catalog-tree.js?v=1.0.102"></script>
-  <script src="js/tracks-player.js?v=1.0.102"></script>
-  <script src="js/tracks-panel.js?v=1.0.102"></script>
-  <script src="js/flag-shield.js?v=1.0.102"></script>
-  <script src="js/catalog.js?v=1.0.102"></script>
-  <script src="js/control-core.js?v=1.0.102"></script>
-  <script src="js/live.js?v=1.0.102"></script>
-  <script src="js/prepare-tree.js?v=1.0.102"></script>
-  <script src="js/prepare.js?v=1.0.102"></script>
-  <script src="js/scenes.js?v=1.0.102"></script>
-  <script src="js/settings.js?v=1.0.102"></script>
+  <script src="js/common.js?v=1.0.103"></script>
+  <script src="js/standings.js?v=1.0.103"></script>
+  <script src="js/round-feed.js?v=1.0.103"></script>
+  <script src="js/control-rules.js?v=1.0.103"></script>
+  <script src="js/cup-feed.js?v=1.0.103"></script>
+  <script src="js/catalog-apply.js?v=1.0.103"></script>
+  <script src="js/catalog-standings.js?v=1.0.103"></script>
+  <script src="js/knockout.js?v=1.0.103"></script>
+  <script src="js/catalog-knockout.js?v=1.0.103"></script>
+  <script src="js/sofascore-import.js?v=1.0.103"></script>
+  <script src="js/catalog-tree.js?v=1.0.103"></script>
+  <script src="js/tracks-player.js?v=1.0.103"></script>
+  <script src="js/tracks-panel.js?v=1.0.103"></script>
+  <script src="js/flag-shield.js?v=1.0.103"></script>
+  <script src="js/catalog.js?v=1.0.103"></script>
+  <script src="js/control-core.js?v=1.0.103"></script>
+  <script src="js/live.js?v=1.0.103"></script>
+  <script src="js/prepare-tree.js?v=1.0.103"></script>
+  <script src="js/prepare.js?v=1.0.103"></script>
+  <script src="js/scenes.js?v=1.0.103"></script>
+  <script src="js/settings.js?v=1.0.103"></script>
 </body>
 </html>

@@ -895,6 +895,26 @@ function defaultFixedLineupModule(source = {}) {
   };
 }
 
+// Cena live: campo ao vivo (posição e largura), QR de doação (link, tamanho, cores, logo, textos) e alerta (posição).
+function defaultLiveSceneModule(source = {}) {
+  const value = safeObject(source) ? source : {};
+  const part = key => (safeObject(value[key]) ? value[key] : {});
+  const bounded = (number, min, max, fallback) => (Number.isFinite(Number(number)) ? Math.round(Math.max(min, Math.min(max, Number(number)))) : fallback);
+  const color = (raw, fallback) => (/^#[0-9a-f]{6}$/i.test(String(raw || '')) ? String(raw).toLowerCase() : fallback);
+  const field = part('field');
+  const qr = part('qr');
+  const alert = part('alert');
+  return {
+    field: { enabled: field.enabled === true, x: bounded(field.x, -1920, 1920, 566), y: bounded(field.y, -1080, 1080, 548), width: bounded(field.width, 320, 1600, 556) },
+    qr: {
+      enabled: qr.enabled === true, x: bounded(qr.x, -1920, 1920, 1138), y: bounded(qr.y, -1080, 1080, 548), size: bounded(qr.size, 140, 600, 216),
+      link: cleanText(qr.link, 300), title: cleanText(qr.title, 30), accent: cleanText(qr.accent, 20), caption: cleanText(qr.caption, 80),
+      fg: color(qr.fg, '#111111'), bg: color(qr.bg, '#ffffff'), logo: ['home', 'away'].includes(qr.logo) ? qr.logo : 'none'
+    },
+    alert: { enabled: alert.enabled === true, x: bounded(alert.x, -1920, 1920, 960), y: bounded(alert.y, -1080, 1080, 300) }
+  };
+}
+
 function defaultBackgroundModule(source = {}) {
   const defaults = {
     enabled: false,
@@ -1177,7 +1197,7 @@ function migrateState(value) {
     const playTracks = typeof visual.playTracks === 'boolean' ? visual.playTracks : index === 0;
     const normalizedFixed = defaultFixedLineupModule(modules.fixedLineup);
     if (normalizedFixed.gameId && !normalizedGames.some(game => game.id === normalizedFixed.gameId)) normalizedFixed.gameId = '';
-    return { ...visual, id, name, playTracks, modules: { ...modules, scoreboard: normalizedScoreboard, lineup: normalizedLineup, background: normalizedBackground, fixedLineup: normalizedFixed } };
+    return { ...visual, id, name, playTracks, modules: { ...modules, scoreboard: normalizedScoreboard, lineup: normalizedLineup, background: normalizedBackground, fixedLineup: normalizedFixed, liveScene: defaultLiveSceneModule(modules.liveScene) } };
   });
   if (!value.visuals.items.some(visual => visual.id === value.visuals.activeId)) {
     value.visuals.activeId = value.visuals.items[0].id;
@@ -1389,6 +1409,14 @@ function migrateState(value) {
   };
   // GC de cartão (Modelo 3): lado, tipo (amarelo, vermelho, segundo amarelo) e jogador.
   const card = safeObject(value.visual.cardShow) ? value.visual.cardShow : {};
+  // Alerta de doação (LivePix ou teste do painel): nome, valor em centavos e mensagem.
+  const donation = safeObject(value.visual.donationShow) ? value.visual.donationShow : {};
+  value.visual.donationShow = {
+    id: Math.max(0, Math.floor(Number(donation.id) || 0)),
+    action: donation.action === 'show' ? 'show' : 'hide',
+    name: cleanText(donation.name, 60), message: cleanText(donation.message, 240),
+    amount: Math.max(0, Math.min(100000000, Math.round(Number(donation.amount) || 0))), currency: cleanText(donation.currency, 6) || 'BRL'
+  };
   value.visual.cardShow = {
     id: Math.max(0, Math.floor(Number(card.id) || 0)),
     side: card.side === 'away' ? 'away' : 'home',
@@ -3674,6 +3702,30 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/api/state') return sendJson(res, 200, state);
+
+    // LivePix: status para o painel (sem o segredo); gravar as chaves só no próprio computador; testar o alerta.
+    if (req.method === 'GET' && url.pathname === '/api/livepix') return sendJson(res, 200, livepixStatus());
+    if (req.method === 'POST' && url.pathname === '/api/livepix') {
+      if (!isLoopback(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'As chaves do LivePix só podem ser gravadas no computador do placar.' });
+      const body = JSON.parse(await readBody(req, 16 * 1024) || '{}');
+      const current = livepixConfig();
+      const next = {
+        enabled: body.enabled === true,
+        clientId: body.clientId !== undefined ? cleanText(body.clientId, 200) : current.clientId,
+        clientSecret: cleanText(body.clientSecret, 400) || current.clientSecret,
+        scope: cleanText(body.scope, 200) || current.scope
+      };
+      fs.mkdirSync(path.dirname(LIVEPIX_FILE), { recursive: true });
+      fs.writeFileSync(LIVEPIX_FILE, JSON.stringify(next, null, 2));
+      Object.assign(livepix, { token: '', tokenUntil: 0, seen: null, lastError: '' });
+      startLivepix();
+      return sendJson(res, 200, { ok: true, ...livepixStatus() });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/livepix/test') {
+      state.visual.donationShow = { id: nextEventId(), action: 'show', name: 'Torcedor de teste', message: 'Vai, time! Mensagem de teste do alerta.', amount: 1000, currency: 'BRL' };
+      commit('painel');
+      return sendJson(res, 200, { ok: true });
+    }
     if (req.method === 'GET' && url.pathname === '/api/fonts') {
       const fonts = fs.readdirSync(fontsRoot).filter(name => safeFontName(name) && fs.statSync(path.join(fontsRoot, name)).isFile()).sort((a, b) => a.localeCompare(b));
       return sendJson(res, 200, { fonts });
@@ -3924,6 +3976,82 @@ function syncWindowsFeederProcess(forceRestart = false) {
   });
 }
 
+// LivePix (opcional): alerta de doação no visual do placar. As chaves ficam em livepix.json (fora do estado que vai
+// para o painel, o placar e o controle remoto). O servidor consulta as mensagens novas a cada poucos segundos; a
+// primeira leitura só marca as que já existiam. Mensagem marcada pela moderação (flagged) não aparece.
+const LIVEPIX_FILE = path.join(dataRoot, 'livepix.json');
+const LIVEPIX_OAUTH = process.env.LIVEPIX_OAUTH_URL || 'https://oauth.livepix.gg/oauth2/token';
+const LIVEPIX_API = process.env.LIVEPIX_API_URL || 'https://api.livepix.gg/v2';
+const LIVEPIX_POLL_MS = Math.max(500, Number(process.env.LIVEPIX_POLL_MS) || 6000);
+const livepix = { token: '', tokenUntil: 0, seen: null, timer: null, busy: false, lastCheck: 0, lastError: '', lastCount: 0 };
+
+function livepixConfig() {
+  try {
+    const value = JSON.parse(fs.readFileSync(LIVEPIX_FILE, 'utf8'));
+    return { enabled: value.enabled === true, clientId: cleanText(value.clientId, 200), clientSecret: cleanText(value.clientSecret, 400), scope: cleanText(value.scope, 200) || 'messages:read' };
+  } catch {
+    return { enabled: false, clientId: '', clientSecret: '', scope: 'messages:read' };
+  }
+}
+
+function livepixStatus() {
+  const config = livepixConfig();
+  return { enabled: config.enabled, configured: Boolean(config.clientId && config.clientSecret), clientId: config.clientId, scope: config.scope, lastCheck: livepix.lastCheck, lastError: livepix.lastError, lastCount: livepix.lastCount };
+}
+
+// Doação da lista da API → pedido do alerta (valor em centavos).
+function livepixDonation(item) {
+  const cents = Math.max(0, Math.round(Number(item && item.amount) || 0));
+  return { name: cleanText(item && item.username, 60) || 'Anônimo', message: cleanText(item && item.message, 240), amount: cents, currency: cleanText(item && item.currency, 6) || 'BRL' };
+}
+
+async function livepixToken(config) {
+  if (livepix.token && Date.now() < livepix.tokenUntil) return livepix.token;
+  const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: config.clientId, client_secret: config.clientSecret, scope: config.scope });
+  const response = await fetch(LIVEPIX_OAUTH, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(10000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) throw new Error(`LivePix recusou as chaves (${response.status}${data.error ? `: ${data.error}` : ''}).`);
+  livepix.token = data.access_token;
+  livepix.tokenUntil = Date.now() + Math.max(60, Number(data.expires_in) || 3600) * 1000 - 60000;
+  return livepix.token;
+}
+
+async function livepixPoll() {
+  const config = livepixConfig();
+  if (livepix.busy || !config.enabled || !config.clientId || !config.clientSecret) return;
+  livepix.busy = true;
+  try {
+    const token = await livepixToken(config);
+    const response = await fetch(`${LIVEPIX_API}/messages?page=1&limit=20`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
+    if (response.status === 401) { livepix.token = ''; throw new Error('LivePix: acesso expirado; tentando de novo.'); }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(`LivePix respondeu ${response.status}${data && data.error ? `: ${data.error}` : ''}.`);
+    const items = (Array.isArray(data.data) ? data.data : []).filter(item => item && item.id);
+    livepix.lastCheck = Date.now();
+    livepix.lastError = '';
+    livepix.lastCount = items.length;
+    if (!livepix.seen) { livepix.seen = new Set(items.map(item => String(item.id))); return; }
+    // Mais antiga primeiro; uma de cada vez no alerta (a última vence se chegarem várias juntas).
+    const fresh = items.filter(item => !livepix.seen.has(String(item.id))).reverse();
+    fresh.forEach(item => livepix.seen.add(String(item.id)));
+    const shown = fresh.filter(item => !item.flagged);
+    if (shown.length) {
+      state.visual.donationShow = { id: nextEventId(), action: 'show', ...livepixDonation(shown[shown.length - 1]) };
+      commit('livepix');
+    }
+  } catch (error) {
+    livepix.lastError = cleanText(error && error.message, 200) || 'Falha ao consultar o LivePix.';
+  } finally {
+    livepix.busy = false;
+  }
+}
+
+function startLivepix() {
+  clearInterval(livepix.timer);
+  livepix.timer = setInterval(() => { livepixPoll(); }, LIVEPIX_POLL_MS);
+  livepixPoll();
+}
+
 function cleanup() {
   if (hasPendingWrite) {
     try { atomicWrite(); } catch {}
@@ -3963,6 +4091,7 @@ if (require.main === module) {
     const control = `http://127.0.0.1:${port}/control.html`;
     startDiscovery();
     syncWindowsFeederProcess();
+    startLivepix();
     console.log(`Placar Studio Live 1.0.40\nControle: ${control}\nOverlay: http://127.0.0.1:${port}/overlay.html`);
     if (process.env.NO_OPEN !== '1') {
       const command = process.platform === 'win32' ? `start "" "${control}"` : process.platform === 'darwin' ? `open "${control}"` : `xdg-open "${control}"`;

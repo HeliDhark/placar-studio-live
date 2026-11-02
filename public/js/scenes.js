@@ -98,7 +98,15 @@
       input.value = String(field === 'scale' ? Number(fixed.scale) || 1 : Number(fixed[field]) || 0);
     });
     $('#visualFixedScaleOut').textContent = `${Math.round((Number(fixed.scale) || 1) * 100)}%`;
-    const enabledByPanel = { scoreboard: module.enabled !== false, background: background.enabled === true, lineup: lineup.enabled === true, fixed: fixed.enabled === true };
+    const liveScene = visual.modules && visual.modules.liveScene ? visual.modules.liveScene : {};
+    ['field', 'qr', 'alert'].forEach(part => { const box = document.querySelector(`[data-live-switch="${part}"]`); if (box) box.checked = Boolean((liveScene[part] || {}).enabled); });
+    $$('[data-live-field]').forEach(input => {
+      if (document.activeElement === input) return;
+      const [part, key] = input.dataset.liveField.split('.');
+      const value = (liveScene[part] || {})[key];
+      if (value !== undefined && value !== null) input.value = String(value);
+    });
+    const enabledByPanel = { scoreboard: module.enabled !== false, background: background.enabled === true, lineup: lineup.enabled === true, fixed: fixed.enabled === true, live: ['field', 'qr', 'alert'].some(part => (liveScene[part] || {}).enabled) };
     $$('[data-scene-panel]').forEach(button => button.classList.toggle('module-off', !enabledByPanel[button.dataset.scenePanel]));
     $('#visualLineupMode').value = ['home', 'away', 'both'].includes(lineup.mode) ? lineup.mode : 'home';
     // Modelo 3: "Sequência completa" ou "Quadro tático".
@@ -190,7 +198,7 @@
   }
 
   function setScenePanel(name) {
-    if (!['scoreboard', 'lineup', 'fixed', 'background'].includes(name)) name = 'scoreboard';
+    if (!['scoreboard', 'lineup', 'fixed', 'live', 'background'].includes(name)) name = 'scoreboard';
     activeScenePanel = name;
     $$('[data-scene-panel]').forEach(button => button.classList.toggle('active', button.dataset.scenePanel === name));
     $$('[data-scene-panel-content]').forEach(panel => panel.classList.toggle('active', panel.dataset.scenePanelContent === name));
@@ -235,6 +243,52 @@
       if (input.dataset.fixedField === 'scale') $('#visualFixedScaleOut').textContent = `${Math.round(value * 100)}%`;
     })));
     $('#visualFixedReset').addEventListener('click', () => patchFixed(fixed => { Object.assign(fixed, { x: 0, y: 0, scale: 1 }); }));
+    // Cena live: campo ao vivo, QR e alerta (cada um liga sozinho) e a montagem pronta.
+    const LIVE_DEFAULTS = { field: { enabled: false, x: 594, y: 548, width: 500 }, qr: { enabled: false, x: 1110, y: 548, size: 216, link: '', title: 'MANDE SEU', accent: 'PIX', caption: '', fg: '#111111', bg: '#ffffff', logo: 'none' }, alert: { enabled: false, x: 960, y: 300 } };
+    const patchLive = change => patchActiveVisual(visual => {
+      if (!visual.modules) visual.modules = {};
+      const current = visual.modules.liveScene || {};
+      visual.modules.liveScene = Object.fromEntries(Object.keys(LIVE_DEFAULTS).map(part => [part, { ...LIVE_DEFAULTS[part], ...(current[part] || {}) }]));
+      change(visual.modules.liveScene, visual);
+    });
+    $$('[data-live-switch]').forEach(box => box.addEventListener('change', () => patchLive(live => { live[box.dataset.liveSwitch].enabled = box.checked; })));
+    $$('[data-live-field]').forEach(input => input.addEventListener(input.tagName === 'SELECT' || input.type === 'color' ? 'change' : 'input', () => patchLive(live => {
+      const [part, key] = input.dataset.liveField.split('.');
+      live[part][key] = input.type === 'number' ? (Number.isFinite(Number(input.value)) ? Number(input.value) : 0) : input.value;
+    })));
+    $('#liveSceneBuild').addEventListener('click', () => patchLive((live, visual) => {
+      Object.assign(live.field, { enabled: true, x: 594, y: 548, width: 500 });
+      Object.assign(live.qr, { enabled: true, x: 1110, y: 548, size: 216 });
+      Object.assign(live.alert, { enabled: true, x: 960, y: 300 });
+      visual.modules.fixedLineup = { sides: 'both', x: 0, scale: 1, ...(visual.modules.fixedLineup || {}), enabled: true, y: -147, centerScoreboard: true };
+      if (visual.modules.background) Object.assign(visual.modules.background, { chatX: 36, chatY: 880, chatWidth: 1848, chatHeight: 180 });
+      toast('Cena live montada. O chat fica na faixa de baixo quando o módulo "Background e chat" estiver ligado.');
+    }));
+    $('#liveAlertTest').addEventListener('click', () => fetch('/api/livepix/test', { method: 'POST' }).then(() => toast('Alerta de teste enviado.')));
+    function showLivepix(status) {
+      const line = $('#livepixStatus');
+      if (!line || !status) return;
+      if (document.activeElement !== $('#livepixClientId')) $('#livepixClientId').value = status.clientId || '';
+      if (document.activeElement !== $('#livepixScope')) $('#livepixScope').value = status.scope || '';
+      $('#livepixEnabled').checked = Boolean(status.enabled);
+      line.textContent = !status.configured ? 'Não configurado.'
+        : status.lastError ? status.lastError
+          : status.enabled && status.lastCheck ? `Conectado. Última consulta: ${new Date(status.lastCheck).toLocaleTimeString('pt-BR')}.`
+            : status.enabled ? 'Conectando…' : 'Chaves salvas; recebimento desligado.';
+    }
+    const loadLivepix = () => fetch('/api/livepix').then(r => r.json()).then(showLivepix).catch(() => {});
+    $('#livepixSave').addEventListener('click', async () => {
+      const body = { clientId: $('#livepixClientId').value.trim(), clientSecret: $('#livepixClientSecret').value.trim(), scope: $('#livepixScope').value.trim(), enabled: $('#livepixEnabled').checked };
+      const response = await fetch('/api/livepix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const status = await response.json().catch(() => ({}));
+      $('#livepixClientSecret').value = '';
+      if (!response.ok) return toast(status.message || 'Não foi possível salvar.', true);
+      showLivepix(status);
+      toast('Chaves do LivePix salvas.');
+      setTimeout(loadLivepix, 4000);
+    });
+    loadLivepix();
+    setInterval(() => { if ($('[data-scene-panel-content="live"]').classList.contains('active')) loadLivepix(); }, 10000);
     $('#visualBackgroundEnabled').addEventListener('change', event => patchActiveVisual(visual => {
       ensureBackgroundModule(visual).enabled = event.target.checked;
     }));

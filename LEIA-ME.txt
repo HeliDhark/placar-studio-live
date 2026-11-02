@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.102
+PLACAR STUDIO LIVE 1.0.103
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,13 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Cena live (1.0.103, tudo opcional): em Cenas do OBS > Cena live. "Montar cena live" sobe a escalação fixa, centraliza o
+placar e liga o campo ao vivo, o QR e o alerta. Campo ao vivo: o rastreador do lance do SofaScore (Sportradar), do jogo
+do link colado no Preparar, num quadro 16:9 no visual do placar (nem todo jogo tem). QR de doação gerado pelo programa
+a partir do link (tamanho, cores, logo do time no meio, textos). Alerta de doação: nome, valor e mensagem por 9 segundos,
+vindo do LivePix (crie um aplicativo em LivePix > Configurações > API e cole o Client ID e o Client Secret no campo
+LivePix; as chaves ficam só neste computador) ou do botão Testar alerta. Mensagens moderadas no LivePix não aparecem.
 
 Trocas do SofaScore em ordem de minuto (1.0.102): o SofaScore manda da troca mais nova para a mais antiga; agora o
 programa aplica na ordem do jogo, então quem entrou e depois saiu (ex.: Lucas Paquetá, 46' e 77') não fica em campo
