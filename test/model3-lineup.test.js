@@ -112,6 +112,19 @@ test('buildLineupScene: marca cada camada com o dado', () => {
 
 const { benchLayout, model3LineupSnapshot } = window.Placar;
 
+test('fitBenchName: nome cabe na coluna (encolhe, depois só o sobrenome, depois corta com …)', () => {
+  const { fitBenchName } = window.Placar;
+  const measure = (text, size) => text.length * size * 0.5;
+  assert.deepEqual(plain(fitBenchName('Dudu', 200, measure)), { text: 'DUDU', size: 20 });
+  assert.deepEqual(plain(fitBenchName('Bryan Sant Ana', 120, measure)), { text: 'BRYAN SANT ANA', size: 17 });
+  const long = fitBenchName('Marcelo Gabriel Leal Souza Búfalo', 120, measure);
+  assert.equal(long.text, 'BÚFALO');
+  const cut = fitBenchName('Wenderson Rodrigues do Nascimento Galenooooooooooooooo', 90, measure);
+  assert.ok(cut.text.endsWith('…'));
+  assert.ok(measure(long.text, long.size) <= 120);
+  assert.ok(measure(cut.text, cut.size) <= 90, 'cortado cabe');
+});
+
 test('benchLayout: 1 coluna até 12, 2 colunas até 24, páginas acima', () => {
   assert.deepEqual(plain(benchLayout(12)), { columns: 1, pages: [[0, 12]] });
   assert.deepEqual(plain(benchLayout(13)), { columns: 2, pages: [[0, 13]] });

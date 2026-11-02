@@ -419,15 +419,12 @@
         drawGoalkeeperGlove(ctx, gloveX, y - gloveHeight / 2, gloveWidth, gloveHeight, '#ffffff', 1.5);
       }
 
-      const name = String(player.name || '').toLocaleUpperCase('pt-BR');
-      let size = 20;
-      ctx.font = `${size}px "Segoe UI", Arial, sans-serif`;
       const room = columnWidth - 52 - badgeSpace;
-      const width = ctx.measureText(name).width;
-      if (width > room) size = Math.max(10, Math.floor(size * room / width));
+      const measure = (text, size) => { ctx.font = `${size}px "Segoe UI", Arial, sans-serif`; return ctx.measureText(text).width; };
+      const { text, size } = window.Placar.fitBenchName(player.name, room, measure);
       ctx.font = `${size}px "Segoe UI", Arial, sans-serif`;
       ctx.textAlign = 'left';
-      ctx.fillText(name, x + 46, y);
+      ctx.fillText(text, x + 46, y);
     });
     ctx.restore();
   }

@@ -477,6 +477,22 @@
     return spots;
   }
 
+  // Nome do reserva na coluna: encolhe até 15px; senão só o sobrenome (até 12px); senão corta com "…".
+  function fitBenchName(name, room, measure) {
+    const upper = text => String(text || '').trim().toLocaleUpperCase('pt-BR');
+    const fit = (text, min) => {
+      const width = measure(text, 20);
+      const size = width > room ? Math.floor(20 * room / width) : 20;
+      return size >= min ? { text, size } : null;
+    };
+    const short = upper(shortPlayerName(name));
+    const found = fit(upper(name), 15) || fit(short, 12);
+    if (found) return found;
+    let text = short;
+    while (text.length > 1 && measure(`${text}…`, 12) > room) text = text.slice(0, -1);
+    return { text: `${text.trimEnd()}…`, size: 12 };
+  }
+
   // Reservas: 1 coluna até 12 (como no pacote); 13–24 em 2 colunas; acima de 24, páginas de 24.
   function benchLayout(count) {
     const total = Math.max(0, Array.isArray(count) ? count.length : Number(count) || 0);
@@ -651,7 +667,7 @@
     resolveGoalTrack,
     CARD_LABELS, CARD_PROJECTS, VAR_KINDS, VAR_MOTIVES, VAR_DECISIONS,
     STAT_KEYS, STAT_LABELS, possessionPair, model3StatSnapshot,
-    lineupLines, lineupPitch, benchLayout, model3LineupSnapshot, shortPlayerName,
+    lineupLines, lineupPitch, benchLayout, fitBenchName, model3LineupSnapshot, shortPlayerName,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, matchDurations, periodBounds, showPeriodLabel, parseClock, periods,
     gameItems, resolveGame, visualItems, resolveVisual, goalEvents, nameRevealStep,
