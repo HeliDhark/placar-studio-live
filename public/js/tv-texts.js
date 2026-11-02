@@ -16,7 +16,7 @@
   const positionOf = value => (GC_POSITIONS.includes(value) ? value : 'auto');
   const peopleOf = request => {
     const req = request || {};
-    const list = Array.isArray(req.people) ? req.people : [req];
+    const list = Array.isArray(req.people) && req.people.length ? req.people : [req];
     return list.filter(person => person && text(person.name)).slice(0, GC_MAX_PEOPLE);
   };
   function gcSlots(positions) {

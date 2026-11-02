@@ -48,7 +48,9 @@ test('snapshots: até 3 pessoas (sem nome ficam de fora); pedido antigo vira uma
     ['DANI MARTÍN', 'GOLEIRO', 'casa.png', 'auto'], ['CARLES MANSO', 'TÉCNICO', 'fora.png', 'center'], ['C', '', 'casa.png', 'auto']
   ]);
   assert.equal(many.name, 'DANI MARTÍN');
-  const old = rules.interviewSnapshot({ name: 'Sosa', role: 'Meia', side: 'away', position: 'right' }, game);
+  // O servidor manda "people: []" no pedido antigo: vale a pessoa dos campos de sempre.
+  assert.equal(rules.nameSnapshot({ name: 'Ana Ribeiro', line: 'Repórter', people: [] }).name, 'ANA RIBEIRO');
+  const old = rules.interviewSnapshot({ name: 'Sosa', role: 'Meia', side: 'away', position: 'right', people: [] }, game);
   assert.deepEqual(plain(old.people.map(p => [p.name, p.abbr, p.position])), [['SOSA', 'AND', 'right']]);
   const names = rules.nameSnapshot({ people: [{ name: 'Ana', line: 'Repórter' }, { name: 'Bia', line: 'Comentarista', position: 'right' }] });
   assert.deepEqual(plain(names.people.map(p => [p.name, p.line, p.position])), [['ANA', 'REPÓRTER', 'auto'], ['BIA', 'COMENTARISTA', 'right']]);
