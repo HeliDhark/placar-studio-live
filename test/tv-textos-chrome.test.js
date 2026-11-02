@@ -244,3 +244,18 @@ test('Modelo TV no Chrome: GC de entrevista (escudo da altura do bloco, centrado
   assert.deepEqual(m.texts, ['SANTIAGO SOSA', 'MEIA', 'VAS'], 'sem escudo: a sigla do time do lado');
   await client.run('window.PlacarTvTexts.stop(false)');
 });
+
+test('Modelo TV no Chrome: público no estádio (medidas, número com ponto, contagem na entrada)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce = pageOnce || openPage());
+  const rect = selector => client.run(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })()`);
+  assert.equal(await client.run("window.PlacarTvTexts.start('crowd', { title: '', line: '', number: '40570' }, { fixed: true, instant: true })"), true);
+  assert.deepEqual(await rect('.tvt-crowd-head'), [160, 924, 430, 44]);
+  assert.deepEqual(await rect('.tvt-crowd-band'), [160, 976, 430, 36]);
+  assert.deepEqual(await rect('.tvt-crowd-num'), [466, 976, 124, 36]);
+  assert.deepEqual(await client.run("['.tvt-crowd-head', '.tvt-crowd-band', '.tvt-crowd-num'].map(s => document.querySelector(s).textContent)"), ['PÚBLICO NO ESTÁDIO', 'PRESENTES', '40.570']);
+  await client.run('window.PlacarTvTexts.setProgress(800)');
+  const counting = await client.run("document.querySelector('.tvt-crowd-num').textContent");
+  assert.ok(counting !== '40.570' && counting !== '0', `contando (${counting})`);
+  assert.equal(await client.run("window.PlacarTvTexts.start('crowd', { number: 'abc' }, { fixed: true, instant: true })"), false, 'sem número não entra');
+  await client.run('window.PlacarTvTexts.stop(false)');
+});

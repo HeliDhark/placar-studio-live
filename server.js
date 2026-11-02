@@ -1250,6 +1250,8 @@ function migrateState(value) {
   value.visual.textShow = textRequest(value.visual.textShow, { topic: 50, body: 160 });
   // GC de entrevista (lado, nome, função) e lower third de resultado (jogo da cena ou outro jogo do Banco + texto).
   value.visual.interviewShow = { ...textRequest(value.visual.interviewShow, { name: 60, role: 40 }), side: safeObject(value.visual.interviewShow) && value.visual.interviewShow.side === 'away' ? 'away' : 'home' };
+  // Público no estádio: título, linha e o número (só dígitos, até 7).
+  value.visual.crowdShow = textRequest(value.visual.crowdShow, { title: 40, line: 30, number: 12 });
   const resultRaw = safeObject(value.visual.resultShow) ? value.visual.resultShow : {};
   const resultScore = raw => (raw === '' || raw === null || raw === undefined || !Number.isFinite(Number(raw)) ? '' : Math.max(0, Math.min(99, Math.floor(Number(raw)))));
   value.visual.resultShow = {

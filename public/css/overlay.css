@@ -88,3 +88,9 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .tvt-num{font-weight:700;font-size:46px;line-height:1}
 .tvt-body.is-result{position:absolute;top:947px;height:65px;background:linear-gradient(90deg,rgba(12,14,10,.88),rgba(24,26,20,.8));color:#e4f191;font-weight:700;line-height:1.2;padding:0 22px;box-sizing:border-box;display:flex;align-items:center;overflow:hidden}
 .tvt-body.is-result .tvt-label{white-space:normal;max-height:2.4em;overflow:hidden}
+
+/* Público no estádio do Modelo TV. */
+.tvt-crowd-head{position:absolute;left:160px;top:924px;width:430px;height:44px;background:#1b2a6b;color:#fff;font-weight:700;font-size:22px;line-height:44px;padding-left:18px;box-sizing:border-box;letter-spacing:.3px;overflow:hidden}
+.tvt-crowd-head svg{position:absolute;right:12px;top:6px}
+.tvt-crowd-band{position:absolute;left:160px;top:976px;width:430px;height:36px;background:linear-gradient(90deg,rgba(10,22,40,.92),rgba(10,30,52,.84));color:#e9f7d2;font-weight:700;font-size:24px;line-height:36px;padding-left:18px;box-sizing:border-box;overflow:hidden}
+.tvt-crowd-num{position:absolute;left:466px;top:976px;width:124px;height:36px;background:#cdf79d;color:#14254f;font-weight:700;font-size:24px;line-height:36px;text-align:center}

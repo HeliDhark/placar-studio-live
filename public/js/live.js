@@ -1123,6 +1123,13 @@
       control.queuePatch({ visual: { resultShow: request } });
     });
     $('#resultHideButton').addEventListener('click', () => control.queuePatch({ visual: { resultShow: { id: Date.now(), action: 'hide' } } }));
+    // Público no estádio (Modelo TV).
+    $('#crowdShowButton').addEventListener('click', () => {
+      const number = $('#crowdNumber').value.replace(/\D/g, '');
+      if (!number) return control.toast('Digite o público (ex.: 40570).', true);
+      control.queuePatch({ visual: { crowdShow: { id: Date.now(), action: 'show', seconds: textSeconds('#crowdSeconds'), fixed: $('#crowdFixed').checked, title: $('#crowdTitle').value.trim(), line: $('#crowdLine').value.trim(), number } } });
+    });
+    $('#crowdHideButton').addEventListener('click', () => control.queuePatch({ visual: { crowdShow: { id: Date.now(), action: 'hide' } } }));
     // Próximos jogos (Modelo TV): times do Banco pelo nome (lista com busca), pelo tempo ou fixo até Retirar.
     $('#nextShowButton').addEventListener('click', () => {
       const teams = (state().catalog && state().catalog.teams) || [];

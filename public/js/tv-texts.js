@@ -48,7 +48,15 @@
     return { home: { ...home, score: score(scores[0]) }, away: { ...away, score: score(scores[1]) }, body: upper(req.body) };
   }
 
-  window.PlacarTvTextsRules = { nameSnapshot, textSnapshot, interviewSnapshot, resultSnapshot, roleFor };
+  // Público no estádio: título e linha (padrões "PÚBLICO NO ESTÁDIO" e "PRESENTES") e o número com ponto de milhar.
+  function crowdSnapshot(request) {
+    const digits = text(request && request.number).replace(/\D/g, '').slice(0, 7);
+    if (!digits) return null;
+    return { title: upper(request && request.title) || 'PÚBLICO NO ESTÁDIO', line: upper(request && request.line) || 'PRESENTES', total: Number(digits) };
+  }
+  const thousands = value => String(Math.max(0, Math.round(value))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  window.PlacarTvTextsRules = { nameSnapshot, textSnapshot, interviewSnapshot, resultSnapshot, crowdSnapshot, thousands, roleFor };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -58,8 +66,8 @@
   const TOPIC_WIDTH = 340;
   const TEXT_RIGHT = 1760;
   const EXIT_MS = 300;
-  const DURATION = { name: 800, text: 1100, interview: 800, result: 1200 };
-  const KINDS = ['name', 'text', 'interview', 'result'];
+  const DURATION = { name: 800, text: 1100, interview: 800, result: 1200, crowd: 1200 };
+  const KINDS = ['name', 'text', 'interview', 'result', 'crowd'];
   // Resultado (medidas do original): barras de 65 px, escudo de 76 px com o centro no fim da sua barra, sigla a 16 px
   // do escudo, número a 16 px da sigla e a 13 px do vão de 5 px entre as barras; texto a 5 px do escudo do visitante.
   const RESULT = { top: 947, height: 65, crest: 76, gap: 5 };
@@ -268,6 +276,28 @@
     };
   }
 
+  const STADIUM_ICON = '<svg width="40" height="32" viewBox="0 0 40 32" fill="none" stroke="#cdf79d" stroke-width="2.4"><ellipse cx="20" cy="9" rx="16" ry="5"/><path d="M4 9v10c0 3 7 5.5 16 5.5S36 22 36 19V9"/><path d="M4 14c0 3 7 5.5 16 5.5S36 17 36 14"/><path d="M9 4V1M20 3V0M31 4V1"/></svg>';
+
+  // Público: caixa azul com o título e o ícone; embaixo a faixa escura com a linha e o número na caixa verde-limão.
+  function buildCrowd(snap, root) {
+    const head = make('tvt-crowd-head', root);
+    make('tvt-label', head, 'span').textContent = snap.title;
+    head.insertAdjacentHTML('beforeend', STADIUM_ICON);
+    squeeze(head.firstChild, 430 - 18 - 64);
+    const band = make('tvt-crowd-band', root);
+    make('tvt-label', band, 'span').textContent = snap.line;
+    squeeze(band.firstChild, 430 - 18 - 124 - 12);
+    const num = make('tvt-crowd-num', root);
+    num.textContent = thousands(snap.total);
+    return ms => {
+      wipe(head, span(ms, 0, 400));
+      wipe(band, span(ms, 200, 600));
+      wipe(num, span(ms, 450, 750));
+      // O número conta de 0 até o total enquanto a caixa verde abre.
+      num.textContent = thousands(snap.total * span(ms, 500, 1200));
+    };
+  }
+
   let box = null;
   let current = null;
   let progress = null;
@@ -276,7 +306,7 @@
   let holdTimer = null;
   let exitTimer = null;
   let seeded = false;
-  const lastIds = { name: 0, text: 0, interview: 0, result: 0 };
+  const lastIds = { name: 0, text: 0, interview: 0, result: 0, crowd: 0 };
 
   function clearHandles() {
     if (rafId) cancelAnimationFrame(rafId);
@@ -293,6 +323,7 @@
     if (kind === 'name') { const snap = nameSnapshot(request); return snap.name ? snap : null; }
     if (kind === 'text') { const snap = textSnapshot(request); return snap.topic || snap.body ? snap : null; }
     if (kind === 'interview') { const snap = interviewSnapshot(request, options.game); return snap.name ? snap : null; }
+    if (kind === 'crowd') return crowdSnapshot(request);
     return resultSnapshot(request, options.game, options.catalog);
   }
 
@@ -305,7 +336,7 @@
     const family = textFont();
     if (family) box.style.fontFamily = family;
     current = kind;
-    progress = { name: buildName, text: buildText, interview: buildInterview, result: buildResult }[kind](snap, box);
+    progress = { name: buildName, text: buildText, interview: buildInterview, result: buildResult, crowd: buildCrowd }[kind](snap, box);
     const duration = DURATION[kind];
     const hold = () => {
       if (!options.fixed) holdTimer = setTimeout(() => stop(true), Math.max(1, Number(options.seconds) || 10) * 1000);
