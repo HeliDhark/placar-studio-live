@@ -94,3 +94,12 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .tvt-crowd-head svg{position:absolute;right:12px;top:6px}
 .tvt-crowd-band{position:absolute;left:160px;top:976px;width:430px;height:36px;background:linear-gradient(90deg,rgba(10,22,40,.92),rgba(10,30,52,.84));color:#e9f7d2;font-weight:700;font-size:24px;line-height:36px;padding-left:18px;box-sizing:border-box;overflow:hidden}
 .tvt-crowd-num{position:absolute;left:466px;top:976px;width:124px;height:36px;background:#cdf79d;color:#14254f;font-weight:700;font-size:24px;line-height:36px;text-align:center}
+
+/* Próximo jogo no centro do Modelo TV. */
+.tvt-mu-band{position:absolute;top:934px;width:400px;height:56px;color:#fff;font-weight:700;font-size:30px;line-height:56px;text-align:center;white-space:nowrap;overflow:hidden}
+.tvt-mu-band .tvt-label{transform-origin:center}
+.tvt-mu-box{position:absolute;left:960px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(12,14,10,.9),rgba(24,26,20,.84));color:#e4f191;font-weight:700;font-size:24px;white-space:nowrap;text-align:center;padding:0 30px}
+.tvt-mu-box.is-top{top:890px;height:37px;line-height:37px}
+.tvt-mu-box.is-bottom{top:995px;height:40px;line-height:40px}
+.tvt-mu-box.is-now{background:linear-gradient(90deg,#cdf79d,#b9ec7e);color:#14254f;letter-spacing:1px}
+.tvt-mu-tag{display:inline-block;background:#cdf79d;color:#14254f;padding:0 10px;margin-right:12px;line-height:28px;border-radius:2px}

@@ -1250,6 +1250,15 @@ function migrateState(value) {
   value.visual.textShow = textRequest(value.visual.textShow, { topic: 50, body: 160 });
   // GC de entrevista (lado, nome, função) e lower third de resultado (jogo da cena ou outro jogo do Banco + texto).
   value.visual.interviewShow = { ...textRequest(value.visual.interviewShow, { name: 60, role: 40 }), side: safeObject(value.visual.interviewShow) && value.visual.interviewShow.side === 'away' ? 'away' : 'home' };
+  // Próximo jogo no centro: times do Banco (nomes podem ser trocados), linha de cima e a de baixo (dia e hora,
+  // agora ou texto livre com etiqueta).
+  const matchupRaw = safeObject(value.visual.matchupShow) ? value.visual.matchupShow : {};
+  value.visual.matchupShow = {
+    ...textRequest(matchupRaw, { homeName: 40, awayName: 40, top: 60, when: 50, tag: 20, free: 60 }),
+    homeId: cleanId(matchupRaw.homeId),
+    awayId: cleanId(matchupRaw.awayId),
+    bottomMode: ['when', 'now', 'free'].includes(matchupRaw.bottomMode) ? matchupRaw.bottomMode : 'when'
+  };
   // Público no estádio: título, linha e o número (só dígitos, até 7).
   value.visual.crowdShow = textRequest(value.visual.crowdShow, { title: 40, line: 30, number: 12 });
   const resultRaw = safeObject(value.visual.resultShow) ? value.visual.resultShow : {};

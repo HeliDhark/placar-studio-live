@@ -1123,6 +1123,27 @@
       control.queuePatch({ visual: { resultShow: request } });
     });
     $('#resultHideButton').addEventListener('click', () => control.queuePatch({ visual: { resultShow: { id: Date.now(), action: 'hide' } } }));
+    // Próximo jogo no centro (Modelo TV): linha de cima e dia/hora vêm preenchidos do jogo e podem ser trocados.
+    const muBottom = () => {
+      const mode = $('#muBottomMode').value;
+      $('.mu-when').hidden = mode !== 'when';
+      $('.mu-free').hidden = mode !== 'free';
+    };
+    $('#muBottomMode').addEventListener('change', muBottom);
+    $('[data-live-section="next"]') && document.querySelector('.live-tabbar').addEventListener('click', () => {
+      const match = (game() || {}).match || {};
+      if (!$('#muTop').value) $('#muTop').value = [match.competition, match.round].filter(Boolean).join(' · ');
+      if (!$('#muWhen').value) $('#muWhen').value = [match.date, match.time].filter(Boolean).join(' · ');
+    });
+    $('#muShowButton').addEventListener('click', () => {
+      const teams = (state().catalog && state().catalog.teams) || [];
+      const byName = value => { const wanted = String(value || '').trim().toLocaleLowerCase('pt-BR'); return wanted ? teams.find(team => team.name.toLocaleLowerCase('pt-BR') === wanted) : null; };
+      const home = byName($('#muHome').value);
+      const away = byName($('#muAway').value);
+      if (!home || !away) return control.toast('Escolha os dois times da lista do Banco.', true);
+      control.queuePatch({ visual: { matchupShow: { id: Date.now(), action: 'show', seconds: textSeconds('#muSeconds'), fixed: $('#muFixed').checked, homeId: home.id, awayId: away.id, homeName: $('#muHomeName').value.trim(), awayName: $('#muAwayName').value.trim(), top: $('#muTop').value.trim(), bottomMode: $('#muBottomMode').value, when: $('#muWhen').value.trim(), tag: $('#muTag').value.trim(), free: $('#muFree').value.trim() } } });
+    });
+    $('#muHideButton').addEventListener('click', () => control.queuePatch({ visual: { matchupShow: { id: Date.now(), action: 'hide' } } }));
     // Público no estádio (Modelo TV).
     $('#crowdShowButton').addEventListener('click', () => {
       const number = $('#crowdNumber').value.replace(/\D/g, '');

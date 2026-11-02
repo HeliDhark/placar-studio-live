@@ -259,3 +259,26 @@ test('Modelo TV no Chrome: público no estádio (medidas, número com ponto, con
   assert.equal(await client.run("window.PlacarTvTexts.start('crowd', { number: 'abc' }, { fixed: true, instant: true })"), false, 'sem número não entra');
   await client.run('window.PlacarTvTexts.stop(false)');
 });
+
+test('Modelo TV no Chrome: próximo jogo no centro (medidas, nomes trocados, as três linhas de baixo)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce = pageOnce || openPage());
+  const catalog = { teams: [{ id: 'm1', name: 'Vasco da Gama', abbr: 'VAS', primary: '#111111', crest: '' }, { id: 'm2', name: 'Palmeiras', abbr: 'PAL', primary: '#1f9d4c', crest: '' }] };
+  const start = request => client.run(`window.PlacarTvTexts.start('matchup', ${JSON.stringify(request)}, { catalog: ${JSON.stringify(catalog)}, fixed: true, instant: true })`);
+  const rects = selector => client.run(`[...document.querySelectorAll('${selector}')].map(n => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })`);
+  const texts = selector => client.run(`[...document.querySelectorAll('${selector}')].map(n => n.textContent)`);
+  assert.equal(await start({ homeId: 'm1', awayId: 'm2', homeName: 'Vasco', top: 'Copa do Brasil · Semifinal (volta)', bottomMode: 'when', when: 'Próximo domingo · 16:00' }), true);
+  assert.deepEqual(await rects('.tvt-mu-band'), [[557, 934, 400, 56], [962, 934, 400, 56]]);
+  const crests = await rects('.tvt-crest.is-matchup');
+  assert.deepEqual(crests.map(c => c[0] + c[2] / 2), [557, 1362], 'centro do escudo no fim de fora de cada barra');
+  assert.deepEqual(await texts('.tvt-mu-band'), ['VASCO', 'PALMEIRAS']);
+  assert.deepEqual(await texts('.tvt-mu-box'), ['COPA DO BRASIL · SEMIFINAL (VOLTA)', 'PRÓXIMO DOMINGO · 16:00']);
+  const top = (await rects('.tvt-mu-box.is-top'))[0];
+  assert.ok(Math.abs(top[0] + top[2] / 2 - 960) <= 1 && top[1] === 890, 'linha de cima centrada');
+  await start({ homeId: 'm1', awayId: 'm2', top: '', bottomMode: 'now' });
+  assert.deepEqual([await client.run("document.querySelectorAll('.tvt-mu-box.is-top').length"), await texts('.tvt-mu-box.is-now')], [0, ['AGORA']]);
+  await start({ homeId: 'm1', awayId: 'm2', bottomMode: 'free', tag: 'Ao vivo', free: 'Depois do GP' });
+  assert.deepEqual(await texts('.tvt-mu-tag'), ['AO VIVO']);
+  assert.equal(await client.run("document.querySelector('.tvt-mu-box.is-bottom').textContent"), 'AO VIVODEPOIS DO GP');
+  assert.equal(await start({ homeId: 'm1', awayId: 'nada' }), false, 'time fora do Banco não entra');
+  await client.run('window.PlacarTvTexts.stop(false)');
+});

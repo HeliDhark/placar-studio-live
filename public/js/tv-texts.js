@@ -56,7 +56,26 @@
   }
   const thousands = value => String(Math.max(0, Math.round(value))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
-  window.PlacarTvTextsRules = { nameSnapshot, textSnapshot, interviewSnapshot, resultSnapshot, crowdSnapshot, thousands, roleFor };
+  // Próximo jogo no centro: times do Banco (nomes podem ser trocados), linha de cima livre e a de baixo em três
+  // formas: dia e hora, "AGORA" ou texto livre com etiqueta opcional.
+  function matchupSnapshot(request, catalog) {
+    const req = request || {};
+    const teams = (catalog && catalog.teams) || [];
+    const side = (id, typed, fallback) => {
+      const team = teams.find(item => item.id === id);
+      if (!team) return null;
+      const darkColor = color => { const c = validHex(color); if (!c) return true; const n = parseInt(c.slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l < 0.12 || l > 0.85; };
+      return { name: upper(typed) || upper(team.name) || fallback, abbr: upper(team.abbr) || fallback, crest: text(team.crest), color: darkColor(team.primary) ? '' : validHex(team.primary) };
+    };
+    const home = side(req.homeId, req.homeName, 'CAS');
+    const away = side(req.awayId, req.awayName, 'FOR');
+    if (!home || !away) return null;
+    const mode = ['when', 'now', 'free'].includes(req.bottomMode) ? req.bottomMode : 'when';
+    const bottom = mode === 'now' ? 'AGORA' : mode === 'free' ? upper(req.free) : upper(req.when);
+    return { home, away, top: upper(req.top), mode, bottom, tag: mode === 'free' ? upper(req.tag) : '' };
+  }
+
+  window.PlacarTvTextsRules = { nameSnapshot, textSnapshot, interviewSnapshot, resultSnapshot, crowdSnapshot, matchupSnapshot, thousands, roleFor };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -66,8 +85,8 @@
   const TOPIC_WIDTH = 340;
   const TEXT_RIGHT = 1760;
   const EXIT_MS = 300;
-  const DURATION = { name: 800, text: 1100, interview: 800, result: 1200, crowd: 1200 };
-  const KINDS = ['name', 'text', 'interview', 'result', 'crowd'];
+  const DURATION = { name: 800, text: 1100, interview: 800, result: 1200, crowd: 1200, matchup: 1050 };
+  const KINDS = ['name', 'text', 'interview', 'result', 'crowd', 'matchup'];
   // Resultado (medidas do original): barras de 65 px, escudo de 76 px com o centro no fim da sua barra, sigla a 16 px
   // do escudo, número a 16 px da sigla e a 13 px do vão de 5 px entre as barras; texto a 5 px do escudo do visitante.
   const RESULT = { top: 947, height: 65, crest: 76, gap: 5 };
@@ -298,6 +317,45 @@
     };
   }
 
+  // Próximo jogo no centro (medidas do original): linha de cima 890–927, barras 934–990 (400 px cada, vão 5),
+  // escudo de 64 px com o centro no fim de fora da barra, linha de baixo 995–1035.
+  function buildMatchup(snap, root) {
+    const bar = (side, team, left) => {
+      const node = make(`tvt-mu-band is-${side}`, root);
+      node.style.left = `${left}px`;
+      node.style.background = team.color ? (side === 'home' ? `linear-gradient(90deg, ${team.color}cc, ${team.color})` : `linear-gradient(90deg, ${team.color}, ${team.color}cc)`) : 'linear-gradient(90deg, #1c1c1c, #3d3d3d)';
+      make('tvt-label', node, 'span').textContent = team.name;
+      squeeze(node.firstChild, 400 - 2 * 46);
+      return node;
+    };
+    const homeBar = bar('home', snap.home, 557);
+    const awayBar = bar('away', snap.away, 962);
+    const crestHome = crestNode(root, 'tvt-crest is-matchup', snap.home, 64);
+    const crestAway = crestNode(root, 'tvt-crest is-matchup', snap.away, 64);
+    crestHome.style.left = '525px';
+    crestAway.style.left = '1330px';
+    [crestHome, crestAway].forEach(node => { node.style.top = '930px'; });
+    const top = snap.top ? make('tvt-mu-box is-top', root) : null;
+    if (top) top.textContent = snap.top;
+    const bottom = snap.bottom || snap.tag ? make(`tvt-mu-box is-bottom${snap.mode === 'now' ? ' is-now' : ''}`, root) : null;
+    if (bottom) {
+      if (snap.tag) make('tvt-mu-tag', bottom, 'span').textContent = snap.tag;
+      bottom.appendChild(document.createTextNode(snap.bottom));
+    }
+    return ms => {
+      const open = span(ms, 0, 500);
+      homeBar.style.clipPath = open >= 1 ? '' : `inset(0 0 0 ${((1 - open) * 100).toFixed(2)}%)`;
+      awayBar.style.clipPath = open >= 1 ? '' : `inset(0 ${((1 - open) * 100).toFixed(2)}% 0 0)`;
+      popCrests([crestHome, crestAway], Math.max(0, ms - 350));
+      [[top, 550, 1], [bottom, 650, -1]].forEach(([node, from, dir]) => {
+        if (!node) return;
+        const p = span(ms, from, from + 400);
+        node.style.opacity = String(p);
+        node.style.transform = p >= 1 ? '' : `translate(-50%, ${(12 * dir * (1 - p)).toFixed(1)}px)`;
+      });
+    };
+  }
+
   let box = null;
   let current = null;
   let progress = null;
@@ -306,7 +364,7 @@
   let holdTimer = null;
   let exitTimer = null;
   let seeded = false;
-  const lastIds = { name: 0, text: 0, interview: 0, result: 0, crowd: 0 };
+  const lastIds = { name: 0, text: 0, interview: 0, result: 0, crowd: 0, matchup: 0 };
 
   function clearHandles() {
     if (rafId) cancelAnimationFrame(rafId);
@@ -324,6 +382,7 @@
     if (kind === 'text') { const snap = textSnapshot(request); return snap.topic || snap.body ? snap : null; }
     if (kind === 'interview') { const snap = interviewSnapshot(request, options.game); return snap.name ? snap : null; }
     if (kind === 'crowd') return crowdSnapshot(request);
+    if (kind === 'matchup') return matchupSnapshot(request, options.catalog);
     return resultSnapshot(request, options.game, options.catalog);
   }
 
@@ -336,7 +395,7 @@
     const family = textFont();
     if (family) box.style.fontFamily = family;
     current = kind;
-    progress = { name: buildName, text: buildText, interview: buildInterview, result: buildResult, crowd: buildCrowd }[kind](snap, box);
+    progress = { name: buildName, text: buildText, interview: buildInterview, result: buildResult, crowd: buildCrowd, matchup: buildMatchup }[kind](snap, box);
     const duration = DURATION[kind];
     const hold = () => {
       if (!options.fixed) holdTimer = setTimeout(() => stop(true), Math.max(1, Number(options.seconds) || 10) * 1000);
