@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.94
+PLACAR STUDIO LIVE 1.0.95
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Limpar elenco (1.0.95): em Banco esportivo > time, o botão "Limpar elenco" abre a lista do elenco por número,
+com "manter" marcado em todos. Botões rápidos: "Tirar os sem número", "Tirar números repetidos (fica o de cima)",
+"Marcar todos" e "Desmarcar todos". "Remover N do elenco" pede confirmação; quem não estiver em outro time sai também
+do Banco. Reimportar o time do SofaScore agora troca o elenco: sai quem veio do SofaScore e não está mais na lista
+(os cadastrados à mão ficam; se a importação vier sem jogadores, o elenco não é mexido).
 
 Escolha em árvore no Preparar (1.0.94): em Preparar jogo > Times e > Competição, com a fonte Banco, a busca vazia
 mostra a árvore do Banco (lugares à esquerda; no time, as competições do lugar abrem com os escudos e "Times sem

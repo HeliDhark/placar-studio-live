@@ -545,6 +545,13 @@
       const link = (player.memberships || []).find(value => value.teamId === team.id);
       if (link) Object.assign(link, { number: item.number || link.number || '', position: item.position || link.position || 'MF' });
     });
+    // Reimportar troca o elenco: sai quem veio do SofaScore e não está mais na lista (os cadastrados à mão ficam).
+    // Sem lista de jogadores (página sem elenco), não mexe.
+    const incoming = new Set((data.players || []).map(item => String(item.externalId || '')).filter(Boolean));
+    if (incoming.size) {
+      const gone = rosterForTeam(catalog, team).filter(player => player.externalId && player.sourceProvider === 'sofascore' && !incoming.has(String(player.externalId)));
+      removeFromRoster(catalog, team.id, gone.map(player => player.id));
+    }
     if (data.coach && data.coach.name) {
       let coach = catalog.coaches.find(value => (data.coach.externalId && String(value.externalId || '') === data.coach.externalId) || normalizeName(value.name) === normalizeName(data.coach.name));
       if (!coach) {
@@ -631,7 +638,38 @@
     return { catalog: next, created };
   }
 
+  // Limpar elenco: lista por número (sem número no fim), marcações rápidas e a remoção do time; quem fica sem time
+  // nenhum sai do Banco.
+  const rosterNumber = (player, teamId) => String(((player.memberships || []).find(item => item.teamId === teamId) || {}).number || player.number || '').trim();
+
+  function cleanRosterList(catalog, team) {
+    return rosterForTeam(catalog, team).map(player => ({ id: player.id, name: player.name, number: rosterNumber(player, team.id), position: player.position || 'MF' }))
+      .sort((a, b) => (a.number === '') - (b.number === '') || (Number(a.number) || 0) - (Number(b.number) || 0) || byName(a, b));
+  }
+
+  function cleanRosterMarks(catalog, team, rule) {
+    const rows = cleanRosterList(catalog, team);
+    if (rule === 'noNumber') return rows.filter(row => !row.number).map(row => row.id);
+    const seen = new Set();
+    const key = row => (/^\d+$/.test(row.number) ? String(Number(row.number)) : row.number);
+    return rows.filter(row => row.number && (seen.has(key(row)) || !seen.add(key(row)))).map(row => row.id);
+  }
+
+  function removeFromRoster(catalog, teamId, playerIds) {
+    const ids = new Set(playerIds);
+    ids.forEach(id => setPlayerLink(catalog, teamId, id, false));
+    const linked = new Set(list(catalog, 'teams').flatMap(team => team.playerIds || []));
+    catalog.players = list(catalog, 'players').filter(player => !ids.has(player.id) || (player.memberships || []).length || linked.has(player.id));
+  }
+
+  function cleanRoster(catalog, teamId, playerIds) {
+    const next = JSON.parse(JSON.stringify(catalog || {}));
+    removeFromRoster(next, teamId, playerIds);
+    return next;
+  }
+
   window.PlacarCatalogApply = {
+    cleanRosterList, cleanRosterMarks, cleanRoster,
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
     findPlace, placeChildren, placePath, countriesUnder, teamsForPlace, competitionsForPlace, placeUsage, importTeam, importCompetition,
     playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName,

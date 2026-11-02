@@ -458,10 +458,26 @@
     return row;
   }
 
+  // Limpar elenco: lista com "manter" marcado em todos; o que for desmarcado sai do time ao confirmar.
+  function openRosterClean(team) {
+    $('#catalogRosterCleanList').innerHTML = window.PlacarCatalogApply.cleanRosterList(catalog(), team).map(row =>
+      `<label class="catalog-clean-row"><input type="checkbox" checked data-clean-keep="${esc(row.id)}"><span class="pos">${esc(row.position)}</span><b>${esc(row.number)}</b><span>${esc(row.name)}</span></label>`).join('');
+    $('#catalogRosterClean').hidden = false;
+    updateRosterCleanCount();
+  }
+
+  function updateRosterCleanCount() {
+    const count = $$('#catalogRosterCleanList [data-clean-keep]').filter(input => !input.checked).length;
+    $('#catalogRosterCleanApply').textContent = `Remover ${count} do elenco`;
+    $('#catalogRosterCleanApply').disabled = !count;
+  }
+
   function renderTeamRoster(team) {
     const root = $('#catalogTeamRoster');
     if (!root) return;
     root.textContent = '';
+    $('#catalogRosterClean').hidden = true;
+    $('#catalogRosterCleanOpen').hidden = !team.id;
     const teamRoster = team.id ? rosterForTeam(team) : [];
     const starterIds = new Set(team.defaultStarterIds || []);
 
@@ -1106,6 +1122,29 @@
       const starters = $$('#catalogTeamRoster .roster-starter:checked');
       const summary = $('#catalogTeamRosterSummary');
       if (summary) summary.textContent = `${currentInputs.length} atleta(s) no elenco · ${starters.length} titular(es) padrão (máx. 11).`;
+    });
+    $('#catalogRosterCleanOpen').addEventListener('click', () => {
+      const team = entity('teams');
+      if (team) openRosterClean(team);
+    });
+    $('#catalogRosterCleanCancel').addEventListener('click', () => { $('#catalogRosterClean').hidden = true; });
+    $('#catalogRosterCleanList').addEventListener('change', updateRosterCleanCount);
+    $$('[data-clean-mark]').forEach(button => button.addEventListener('click', () => {
+      const rule = button.dataset.cleanMark;
+      const marked = new Set(['noNumber', 'dupNumber'].includes(rule) ? window.PlacarCatalogApply.cleanRosterMarks(catalog(), entity('teams'), rule) : []);
+      $$('#catalogRosterCleanList [data-clean-keep]').forEach(input => {
+        if (rule === 'all' || rule === 'none') input.checked = rule === 'all';
+        else if (marked.has(input.dataset.cleanKeep)) input.checked = false;
+      });
+      updateRosterCleanCount();
+    }));
+    $('#catalogRosterCleanApply').addEventListener('click', () => {
+      const team = entity('teams');
+      const ids = $$('#catalogRosterCleanList [data-clean-keep]').filter(input => !input.checked).map(input => input.dataset.cleanKeep);
+      if (!team || !ids.length) return;
+      if (!window.confirm(`Remover ${ids.length} do elenco de ${team.name}? Quem não estiver em outro time sai também do Banco.`)) return;
+      $('#catalogRosterClean').hidden = true;
+      persist(window.PlacarCatalogApply.cleanRoster(catalog(), team.id, ids), `${ids.length} removido(s) do elenco de ${team.name}.`);
     });
     $('#catalogTeamRoster').addEventListener('click', event => {
       const btn = event.target.closest('.roster-remove-btn');

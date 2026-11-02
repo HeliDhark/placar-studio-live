@@ -119,3 +119,14 @@
 .catalog-shield-field img{width:50px;height:60px;object-fit:contain;background:none}
 .catalog-shield-options{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
 .catalog-shield-options label:not(.switch){display:flex;align-items:center;gap:8px}
+
+/* Limpar elenco (1.0.95): lista com "manter" por jogador (uma coluna, por número) e as marcações rápidas. */
+.catalog-roster-clean { display: grid; gap: 8px; margin: 0 0 10px; padding: 10px; border: 1px solid #333b48; border-radius: 10px; background: #12171f; }
+.catalog-roster-clean[hidden] { display: none; }
+.catalog-roster-clean-list { display: grid; gap: 4px; max-height: 340px; overflow: hidden auto; }
+.catalog-roster-clean-list label.catalog-clean-row { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 28px; margin: 0; padding: 4px 8px; border-radius: 6px; background: #161c26; color: #e8ecf2; font-size: 13px; cursor: pointer; }
+.catalog-roster-clean-list label.catalog-clean-row input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; }
+.catalog-clean-row .pos { width: 26px; color: #8b95a5; font-size: 12px; }
+.catalog-clean-row b { width: 24px; text-align: right; }
+.catalog-clean-row > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catalog-clean-row:has(input:not(:checked)) { opacity: .5; text-decoration: line-through; }
