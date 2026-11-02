@@ -228,6 +228,7 @@
     bench.textContent = '';
     (team.bench || []).forEach((player, index) => bench.appendChild(lineupPlayerRow(player, index, 'bench')));
     $('#lineupBenchEmpty').hidden = Boolean((team.bench || []).length);
+    $('#lineupBenchMax').value = String(apply.benchMaxOf(team.benchMax));
     const lineupSaveBtn = $('#saveLineupToCatalog');
     if (lineupSaveBtn) {
       const match = window.PlacarCatalogApply ? window.PlacarCatalogApply.findTeamMatch(catalog(), {
@@ -489,9 +490,24 @@
     $('#lineupBenchList').addEventListener('input', editLineupPlayer);
     $('#lineupBenchList').addEventListener('change', editLineupPlayer);
     $('#lineupBenchList').addEventListener('click', handleLineupBadgeClick);
+    // Máximo de reservas: não muda a fonte. Time do Banco refaz os reservas (os titulares ficam); nos outros, só corta.
+    $('#lineupBenchMax').addEventListener('change', event => {
+      const lineups = editableLineups();
+      const team = lineups[lineupEditorSide];
+      const max = apply.benchMaxOf(event.target.value);
+      team.benchMax = max;
+      const catalogTeam = team.source === 'catalog' && (catalog().teams || []).find(item => item.id === team.catalogTeamId);
+      if (catalogTeam) team.bench = apply.catalogBench(catalog(), catalogTeam, (team.starters || []).map(player => player.catalogPlayerId).filter(Boolean), max);
+      else team.bench = (team.bench || []).slice(0, max);
+      lastLineupRender = '';
+      queuePatch({ lineups });
+    });
     $('#addLineupBench').addEventListener('click', () => patchLineup(lineups => {
-      const bench = lineups[lineupEditorSide].bench;
+      const team = lineups[lineupEditorSide];
+      const bench = team.bench;
       if (bench.length >= 24) return;
+      // Passou do máximo: o máximo sobe junto (senão o reserva novo some).
+      if (bench.length >= apply.benchMaxOf(team.benchMax)) team.benchMax = bench.length + 1;
       bench.push({ number: '', name: '', position: '', captain: false, yellowCards: 0 });
       lastLineupRender = '';
     }));

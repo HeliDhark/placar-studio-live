@@ -49,10 +49,40 @@ nav.prepare-steps{display:flex;flex-direction:row;gap:6px;flex-wrap:wrap;padding
 .track-choice[hidden],.track-choice label[hidden]{display:none}
 
 /* Escolha em árvore (1.0.94): escolhido neste jogo em verde; lugares à esquerda, competições/times à direita. */
+/* Máximo de reservas (1.0.98) */
+.bench-tools{display:flex;align-items:flex-end;gap:10px}
+.bench-max{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.bench-max input{width:84px}
+
 .pick-now{display:flex;align-items:center;gap:10px;padding:8px 12px;margin:0 0 10px;border:2px solid #4ade80;border-radius:10px;background:rgba(74,222,128,.08);color:var(--text)}
+/* Máximo de reservas (1.0.98) */
+.bench-tools{display:flex;align-items:flex-end;gap:10px}
+.bench-max{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.bench-max input{width:84px}
+
 .pick-now[hidden]{display:none}
-.pick-now img{width:30px;height:30px;object-fit:contain}.pick-now img:not([src]){visibility:hidden}
-.pick-now span{color:var(--muted);font-size:13px}.pick-now small{margin-left:auto;color:#4ade80;font-weight:700;white-space:nowrap}
+/* Máximo de reservas (1.0.98) */
+.bench-tools{display:flex;align-items:flex-end;gap:10px}
+.bench-max{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.bench-max input{width:84px}
+
+.pick-now img{width:30px;height:30px;object-fit:contain}/* Máximo de reservas (1.0.98) */
+.bench-tools{display:flex;align-items:flex-end;gap:10px}
+.bench-max{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.bench-max input{width:84px}
+
+.pick-now img:not([src]){visibility:hidden}
+/* Máximo de reservas (1.0.98) */
+.bench-tools{display:flex;align-items:flex-end;gap:10px}
+.bench-max{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.bench-max input{width:84px}
+
+.pick-now span{color:var(--muted);font-size:13px}/* Máximo de reservas (1.0.98) */
+.bench-tools{display:flex;align-items:flex-end;gap:10px}
+.bench-max{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.bench-max input{width:84px}
+
+.pick-now small{margin-left:auto;color:#4ade80;font-weight:700;white-space:nowrap}
 .source-result.chosen{border:2px solid #4ade80;background:rgba(74,222,128,.08)}
 .source-results[hidden]{display:none}
 .prepare-tree{display:grid;grid-template-columns:190px 1fr;gap:10px;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:10px;max-height:420px}

@@ -154,7 +154,7 @@ function defaultLineupStarters() {
 const lineupSources = ['sofascore', 'catalog', 'manual'];
 
 function defaultLineupTeam() {
-  return { source: 'sofascore', formation: '4-3-3', coach: '', coachId: '', coachPhoto: '', catalogTeamId: '', starters: defaultLineupStarters(), bench: [] };
+  return { source: 'sofascore', formation: '4-3-3', coach: '', coachId: '', coachPhoto: '', catalogTeamId: '', starters: defaultLineupStarters(), bench: [], benchMax: 12 };
 }
 
 function defaultLineups() {
@@ -187,13 +187,21 @@ function normalizeLineupPlayer(source, fallback = {}) {
   };
 }
 
+function lineupBenchMax(value) {
+  const number = parseInt(value, 10);
+  return Number.isInteger(number) && number >= 0 && number <= 24 ? number : 12;
+}
+
 function normalizeLineupTeam(source, fallbackSource = 'sofascore') {
   const value = safeObject(source) ? source : {};
   const defaults = defaultLineupTeam();
   const incomingStarters = Array.isArray(value.starters) ? value.starters.slice(0, 11) : [];
   const starters = defaults.starters.map((fallback, index) => normalizeLineupPlayer(incomingStarters[index], fallback));
-  const bench = (Array.isArray(value.bench) ? value.bench : []).slice(0, 24).map(player => normalizeLineupPlayer(player));
+  // Máximo de reservas (passo Escalação): 0 a 24, começa em 12.
+  const benchMax = lineupBenchMax(value.benchMax);
+  const bench = (Array.isArray(value.bench) ? value.bench : []).slice(0, benchMax).map(player => normalizeLineupPlayer(player));
   return {
+    benchMax,
     source: lineupSources.includes(value.source) ? value.source : fallbackSource,
     formation: cleanText(value.formation, 20) || defaults.formation,
     coach: cleanText(value.coach, 100),
@@ -2455,7 +2463,7 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
     filledStarters = true;
     changed = true;
   }
-  const rawBench = Array.isArray(source.bench) ? source.bench.slice(0, 24) : [];
+  const rawBench = Array.isArray(source.bench) ? source.bench.slice(0, lineupBenchMax(target.benchMax)) : [];
   const bench = rawBench
     .map(player => enrichLineupPlayerWithCatalog(player, {}, catalogTeam, catalog))
     .filter(player => player.name);

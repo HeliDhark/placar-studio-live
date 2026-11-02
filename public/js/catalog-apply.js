@@ -195,8 +195,8 @@
     const chosen = orderedIds.slice(0, 11).map(id => roster.find(player => player.id === id)).filter(Boolean);
     chosen.sort((a, b) => (positionOrder[playerSnapshot(a, team).position] ?? 9) - (positionOrder[playerSnapshot(b, team).position] ?? 9));
     const starters = fallbackPositions.map((position, index) => chosen[index] ? playerSnapshot(chosen[index], team) : { catalogPlayerId: '', number: '', name: '', position, photo: '', captain: false, yellowCards: 0 });
-    const chosenIds = new Set(chosen.map(player => player.id));
-    const bench = roster.filter(player => !chosenIds.has(player.id)).map(player => playerSnapshot(player, team));
+    const benchMax = benchMaxOf(game.lineups[side] && game.lineups[side].benchMax);
+    const bench = catalogBench(catalog, team, chosen.map(player => player.id), benchMax);
     const coach = coachesForTeam(catalog, team)[0] || null;
     game.teams[side] = {
       ...game.teams[side], name: team.name, abbr: team.abbr, primary: team.primary, secondary: team.secondary,
@@ -206,7 +206,7 @@
     game.lineups.lastStatus = `Elenco carregado do banco esportivo · ${team.name}`;
     game.lineups[side] = {
       source: 'catalog', formation: team.formation || '4-3-3', coach: coach ? coach.name : '', coachId: coach ? coach.id : '', coachPhoto: coach ? coach.photo || '' : '',
-      catalogTeamId: team.id, starters, bench
+      catalogTeamId: team.id, starters, bench, benchMax
     };
     if (game.sofascore && game.sofascore.sync) game.sofascore.sync[`${side}Team`] = false;
   }
@@ -652,6 +652,19 @@
       .sort((a, b) => (a.number === '') - (b.number === '') || (Number(a.number) || 0) - (Number(b.number) || 0) || byName(a, b));
   }
 
+  // Máximo de reservas do jogo (escolhido no passo Escalação): 0 a 24, começa em 12.
+  function benchMaxOf(value) {
+    const number = parseInt(value, 10);
+    return Number.isInteger(number) && number >= 0 && number <= 24 ? number : 12;
+  }
+
+  // Reservas vindos do Banco: o elenco sem os titulares, por número (sem número no fim), até o máximo.
+  function catalogBench(catalog, team, starterIds, max) {
+    const starters = new Set(starterIds || []);
+    const byId = new Map(rosterForTeam(catalog, team).map(player => [player.id, player]));
+    return cleanRosterList(catalog, team).filter(row => !starters.has(row.id)).slice(0, benchMaxOf(max)).map(row => playerSnapshot(byId.get(row.id), team));
+  }
+
   function cleanRosterMarks(catalog, team, rule) {
     const rows = cleanRosterList(catalog, team);
     if (rule === 'noNumber') return rows.filter(row => !row.number).map(row => row.id);
@@ -690,7 +703,7 @@
   }
 
   window.PlacarCatalogApply = {
-    sofaPhoto, fillSofaPhotos,
+    sofaPhoto, fillSofaPhotos, benchMaxOf, catalogBench,
     cleanRosterList, cleanRosterMarks, cleanRoster,
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
     findPlace, placeChildren, placePath, countriesUnder, teamsForPlace, competitionsForPlace, placeUsage, importTeam, importCompetition,

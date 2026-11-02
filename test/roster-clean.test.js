@@ -77,3 +77,27 @@ test('reimportação sem lista de jogadores não apaga o elenco', () => {
   const { catalog: next } = apply.importTeam(catalog, { externalId: '1967', name: 'Athletico', players: [] }, 'br');
   assert.equal(apply.rosterForTeam(next, next.teams.find(item => item.id === 'cap')).length, 6);
 });
+
+test('catalogBench: reservas do Banco até o máximo, por número (sem número no fim), fora os titulares', () => {
+  const catalog = fixture();
+  const team = catalog.teams[0];
+  assert.deepEqual(plain(apply.catalogBench(catalog, team, ['a'], 3).map(player => player.name)), ['Davi', 'Manual', 'Caio']);
+  assert.deepEqual(plain(apply.catalogBench(catalog, team, [], 0)), []);
+  assert.equal(apply.catalogBench(catalog, team, [], 99).length, 6);
+});
+
+test('applyTeamToGame: banco do jogo respeita o máximo de reservas (12 se não escolhido)', () => {
+  const catalog = fixture();
+  const players = Array.from({ length: 30 }, (_, index) => ({ id: `p${index}`, name: `Jogador ${index}`, number: String(index + 1), externalId: '', memberships: [member('cap', String(index + 1))] }));
+  catalog.players = players;
+  catalog.teams[0].playerIds = players.map(player => player.id);
+  catalog.teams[0].defaultStarterIds = [];
+  const game = { teams: { home: {} }, lineups: { home: {} }, match: {} };
+  apply.applyTeamToGame(catalog, catalog.teams[0], 'home', game);
+  assert.equal(game.lineups.home.bench.length, 12);
+  assert.equal(game.lineups.home.benchMax, 12);
+  const game2 = { teams: { home: {} }, lineups: { home: { benchMax: 5 } }, match: {} };
+  apply.applyTeamToGame(catalog, catalog.teams[0], 'home', game2);
+  assert.equal(game2.lineups.home.bench.length, 5);
+  assert.equal(game2.lineups.home.benchMax, 5);
+});

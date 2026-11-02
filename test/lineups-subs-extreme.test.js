@@ -505,6 +505,22 @@ test('Bateria 2 - Cenário 4b: voltar de Manual para SofaScore relê o time e re
   assert.ok(!home.bench.some(player => player.name === 'Ganso'), 'Ganso saiu do banco');
 });
 
+test('Bateria 2 - Cenário 4c: máximo de reservas (começa em 12; aumentar deixa entrar mais na próxima leitura)', async () => {
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
+  const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };
+  const bigBench = Array.from({ length: 15 }, (_, index) => ({ number: String(40 + index), name: `Reserva ${index + 1}`, position: 'MF' }));
+  const lineups = { home: { ...matchLineups.home, bench: bigBench }, away: matchLineups.away };
+  await jsonPost('/api/sofascore', { ...base, lineups, substitutions: [] });
+  let home = (await json('/api/state')).lineups.home;
+  assert.equal(home.benchMax, 12);
+  assert.equal(home.bench.length, 12);
+  await jsonPost('/api/patch', { lineups: { home: { ...home, benchMax: 15 } } });
+  await jsonPost('/api/sofascore', { ...base, lineups, substitutions: [] });
+  home = (await json('/api/state')).lineups.home;
+  assert.equal(home.benchMax, 15);
+  assert.equal(home.bench.length, 15);
+});
+
 test('Bateria 2 - Cenário 5: Verificação visual e renderização real no Google Chrome (CDP)', async t => {
   const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
   if (!fs.existsSync(chromePath)) {
