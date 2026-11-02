@@ -491,7 +491,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.87'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.88'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -2400,7 +2400,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.87'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.88'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });
@@ -2533,4 +2533,22 @@ test('entrevista e resultado (Modelo TV): servidor normaliza os pedidos; painel 
   assert.equal(plain.visual.resultShow.mode, 'game');
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/id="interviewSide"/, /id="interviewPlayer"/, /id="interviewName"/, /id="interviewRole"/, /id="interviewShowButton"/, /id="resultMode"/, /id="resultHome"/, /id="resultBody"/, /id="resultShowButton"/, /id="resultHideButton"/]) assert.match(control, pattern);
+});
+
+test('escudo de seleção: Banco guarda a chave (padrão nas seleções) e o corte da bandeira', async () => {
+  const state = await json('/api/state');
+  const teams = [...state.catalog.teams.filter(team => !['sel_a', 'sel_b', 'sel_c'].includes(team.id)),
+    { id: 'sel_a', name: 'China', abbr: 'CHN', type: 'national', placeId: 'other' },
+    { id: 'sel_b', name: 'Clube', abbr: 'CLU', type: 'club', placeId: 'other' },
+    { id: 'sel_c', name: 'Livre', abbr: 'LIV', type: 'club', placeId: 'other', flagShield: true, flagPosition: 'custom', flagPositionX: 150 },
+    { id: 'sel_d', name: 'Errado', abbr: 'ERR', type: 'national', placeId: 'other', flagShield: false, flagPosition: 'qualquer' }];
+  const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog: { ...state.catalog, teams } }) });
+  const pick = id => { const team = saved.catalog.teams.find(item => item.id === id); return [team.flagShield, team.flagPosition, team.flagPositionX]; };
+  assert.deepEqual(pick('sel_a'), [true, 'auto', 0]);
+  assert.deepEqual(pick('sel_b'), [false, 'auto', 0]);
+  assert.deepEqual(pick('sel_c'), [true, 'custom', 100]);
+  assert.deepEqual(pick('sel_d'), [false, 'auto', 0]);
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  for (const pattern of [/id="catalogTeamFlagShield"/, /id="catalogTeamFlagPosition"/, /value="right">Direita/, /value="custom">Livre/, /id="catalogTeamFlagX"/, /flag-shield.js/]) assert.match(control, pattern);
+  assert.match(await fetch(`${origin}/overlay.html`).then(response => response.text()), /flag-shield.js/);
 });

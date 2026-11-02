@@ -114,3 +114,8 @@
 .catalog-track-list{display:grid;gap:7px}
 .catalog-track-row{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 10px;border:1px solid #262d39;border-radius:7px;background:#151a23}
 .catalog-track-row b{flex:1;min-width:0;overflow:hidden;color:#e8ecf2;text-overflow:ellipsis;white-space:nowrap}
+
+.catalog-shield-field{align-items:center;gap:14px}
+.catalog-shield-field img{width:50px;height:60px;object-fit:contain;background:none}
+.catalog-shield-options{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.catalog-shield-options label:not(.switch){display:flex;align-items:center;gap:8px}

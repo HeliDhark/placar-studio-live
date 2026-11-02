@@ -119,6 +119,23 @@
     select.value = items.some(item => item.id === current) ? current : '';
   }
 
+  let shieldPreviewTimer = 0;
+  function renderShieldPreview() {
+    const on = $('#catalogTeamFlagShield').checked;
+    const position = $('#catalogTeamFlagPosition').value;
+    $('#catalogTeamFlagCustom').hidden = !on || position !== 'custom';
+    $('#catalogTeamFlagXOut').textContent = `${$('#catalogTeamFlagX').value}%`;
+    $('#catalogTeamFlagPosition').disabled = !on;
+    const preview = $('#catalogTeamShieldPreview');
+    const shields = window.PlacarFlagShield;
+    if (!on || !images.teamCrest || !shields) { preview.hidden = true; return; }
+    const x = window.PlacarFlagShieldRules.flagPositionX({ name: $('#catalogTeamName').value, flagPosition: position, flagPositionX: $('#catalogTeamFlagX').value });
+    const url = shields.shieldFor(images.teamCrest, x);
+    preview.hidden = !url;
+    if (url) preview.src = url;
+    else { clearTimeout(shieldPreviewTimer); shieldPreviewTimer = setTimeout(renderShieldPreview, 250); }
+  }
+
   function setPreview(selector, source) {
     const image = $(selector);
     if (!image) return;
@@ -594,6 +611,11 @@
     $('#catalogTeamTextColor').value = color(team.textColor, '#ffffff');
     images.teamCrest = team.crest || '';
     setPreview('#catalogTeamCrestPreview', images.teamCrest);
+    // Escudo de seleção: padrão ligado nas seleções; corte automático (esquerda para bandeiras com desenho no canto).
+    $('#catalogTeamFlagShield').checked = typeof team.flagShield === 'boolean' ? team.flagShield : ((team.type || editing.teamType) === 'national');
+    $('#catalogTeamFlagPosition').value = team.flagPosition || 'auto';
+    $('#catalogTeamFlagX').value = String(Number(team.flagPositionX) || 0);
+    renderShieldPreview();
     if (!teamImportPreview) {
       $('#catalogTeamImportUrl').value = team.sourceUrl || '';
       setTeamImportStatus();
@@ -798,6 +820,7 @@
       placeId: previous.placeId || editing.teamPlace || 'other', category: $('#catalogTeamCategory').value || 'principal',
       crest: images.teamCrest || '', primary: $('#catalogTeamPrimary').value, secondary: $('#catalogTeamSecondary').value,
       textColor: $('#catalogTeamTextColor').value, formation: clean($('#catalogTeamFormation').value) || '4-3-3',
+      flagShield: $('#catalogTeamFlagShield').checked, flagPosition: $('#catalogTeamFlagPosition').value, flagPositionX: Number($('#catalogTeamFlagX').value) || 0,
       playerIds: wasExistingTeam && !selected.teams
         ? [...new Set([...(previous.playerIds || []), ...selectedRosterIds])]
         : [...selectedRosterIds],
@@ -1034,6 +1057,10 @@
     $$('[data-catalog-delete]').forEach(button => button.addEventListener('click', () => removeEntity(button.dataset.catalogDelete)));
     bindImage('#catalogCompetitionLogo', '#catalogCompetitionLogoPreview', 'competitionLogo', '#catalogCompetitionLogoClear');
     bindImage('#catalogTeamCrest', '#catalogTeamCrestPreview', 'teamCrest', '#catalogTeamCrestClear');
+    ['#catalogTeamFlagShield', '#catalogTeamFlagPosition', '#catalogTeamFlagX', '#catalogTeamCrest', '#catalogTeamName', '#catalogTeamType'].forEach(selector => {
+      $(selector).addEventListener(selector === '#catalogTeamFlagX' || selector === '#catalogTeamName' ? 'input' : 'change', renderShieldPreview);
+    });
+    $('#catalogTeamCrestClear').addEventListener('click', () => setTimeout(renderShieldPreview, 0));
     bindImage('#catalogPlayerPhoto', '#catalogPlayerPhotoPreview', 'playerPhoto', '#catalogPlayerPhotoClear');
     bindImage('#catalogCoachPhoto', '#catalogCoachPhotoPreview', 'coachPhoto', '#catalogCoachPhotoClear');
     bindTracks();

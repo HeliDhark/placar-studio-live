@@ -584,6 +584,10 @@ function normalizeCatalog(source) {
     primary: /^#[0-9a-f]{6}$/i.test(item.primary) ? item.primary : '#e33b2f',
     secondary: /^#[0-9a-f]{6}$/i.test(item.secondary) ? item.secondary : '#111111',
     textColor: /^#[0-9a-f]{6}$/i.test(item.textColor) ? item.textColor : '#ffffff',
+    // Escudo de seleção: bandeira dentro do escudo padrão (ligado por padrão nas seleções) e o corte da bandeira.
+    flagShield: typeof item.flagShield === 'boolean' ? item.flagShield : item.type === 'national',
+    flagPosition: ['auto', 'center', 'left', 'right', 'custom'].includes(item.flagPosition) ? item.flagPosition : 'auto',
+    flagPositionX: Math.max(0, Math.min(100, Math.round(Number(item.flagPositionX) || 0))),
     formation: cleanText(item.formation, 20) || '4-3-3', playerIds: uniqueIds(item.playerIds, 120),
     defaultStarterIds: uniqueIds(item.defaultStarterIds, 11), coachIds: uniqueIds(item.coachIds, 12),
     ...(() => { const ref = safeObject(item.goalTrack) && normalizeTrackRef(item.goalTrack.id, item.goalTrack.file); return ref ? { goalTrack: ref } : {}; })()

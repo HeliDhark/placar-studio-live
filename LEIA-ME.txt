@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.87
+PLACAR STUDIO LIVE 1.0.88
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Escudo de seleção (1.0.88): no Banco, cada time tem "Mostrar como bandeira em escudo" (ligado
+por padrão nas seleções) e "Corte da bandeira" (Automático, Centro, Esquerda, Direita ou Livre,
+com prévia). A bandeira aparece dentro de um escudo padrão em todos os modelos e peças, nos times
+do Banco e nos jogos ligados a eles. Automático corta pela esquerda as bandeiras com desenho no
+canto (China, EUA, Chile, Uruguai, Austrália…).
 
 GC de entrevista e resultado do Modelo TV (1.0.87): na aba Textos, o GC de entrevista (escudo
 do time, nome e função; jogador da escalação ou à mão) e o lower third de resultado (escudos,

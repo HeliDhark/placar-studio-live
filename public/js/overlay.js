@@ -8,6 +8,8 @@
   const isPreviewFrame = new URLSearchParams(location.search).get('preview') === '1';
   let state;
   let lastRevision = -1;
+  // Uma imagem de escudo de seleção ficou pronta: na próxima leitura tudo é desenhado de novo com ela.
+  if (window.PlacarFlagShield) window.PlacarFlagShield.onReady(() => { lastRevision = -1; });
   let polling = false;
   let lastBackgroundToken = '';
   // Últimos acontecimentos vistos por jogo (central do servidor).
@@ -514,7 +516,8 @@
     try {
       const next = await api.state();
       if (!state || Number(next.revision) !== lastRevision) {
-        state = next;
+        // Escudo de seleção: troca o escudo dos times com a chave ligada pela bandeira no escudo padrão.
+        state = window.PlacarFlagShield ? window.PlacarFlagShield.apply(next) : next;
         lastRevision = Number(next.revision) || 0;
         // Ajustes > Cores dos times: texto branco quando legível (vale para todos os modelos).
         if (window.Placar && window.Placar.setTeamTextRule) window.Placar.setTeamTextRule(!next.settings || next.settings.teamColorsBank !== false);
