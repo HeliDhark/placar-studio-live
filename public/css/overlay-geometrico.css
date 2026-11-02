@@ -218,3 +218,25 @@
 .gso-total{width:50px;background:#fff;color:#000;font:400 36px/46px Anton,'Arial Narrow',sans-serif;text-align:center}
 .gso-total.is-won{box-shadow:inset 0 -5px 0 #f5c400}
 #overlayRoot:has(.geo-lineup-stage) .gso-box{visibility:hidden}
+/* Arbitragem em tela cheia (geo-officials.js). */
+.geo-officials-stage{position:absolute;inset:0;z-index:30;font-family:'League Spartan',Arial,sans-serif}
+.gof-bg{position:absolute;inset:0;background:rgba(14,14,14,.74)}
+.gof-head{position:absolute;left:120px;top:78px;height:52px;padding:0 22px;background:#fff;color:#111;font:700 26px/52px 'League Spartan',Arial,sans-serif;white-space:nowrap}
+.gof-head em{font-style:normal;color:#737373;margin:0 12px}
+.gof-title{position:absolute;left:120px;top:140px;color:#fff;font:400 96px/1 Anton,Impact,sans-serif;letter-spacing:1px}
+.gof-panel{position:absolute;background:#000;color:#fff}
+.gof-main{left:120px;top:270px;width:760px;height:582px}
+.gof-crew{width:440px;height:170px}
+.gof-role{position:absolute;left:22px;top:20px;background:#fff;color:#111;font:700 21px/40px 'League Spartan',Arial,sans-serif;padding:0 16px;white-space:nowrap}
+.gof-name{position:absolute;left:22px;right:22px;top:74px;white-space:nowrap;overflow:hidden}
+.gof-main .gof-name{top:112px}
+.gof-first{display:block;color:#9a9a9a;font:700 19px/1.2 'League Spartan',Arial,sans-serif;letter-spacing:1px}
+.gof-last{display:block;font:400 46px/1.08 Anton,Impact,sans-serif}
+.gof-last.is-big{font-size:72px;line-height:1.05}
+.gof-country{position:absolute;left:22px;top:228px;font:700 22px/1 'League Spartan',Arial,sans-serif;color:#fff;letter-spacing:1px}
+.gof-stats{position:absolute;left:22px;bottom:44px;display:flex;gap:6px}
+.gof-stat{background:#1c1c1c;padding:10px 14px}
+.gof-stat b{display:block;font:400 48px/1 Anton,Impact,sans-serif;color:#fff}
+.gof-stat span{display:block;color:#9a9a9a;font:700 16px/24px 'League Spartan',Arial,sans-serif;letter-spacing:2px}
+.gof-strip{position:absolute;left:0;right:0;bottom:0;height:18px;border-top:4px solid #fff}
+#overlayRoot:has(.geo-officials-stage) .geo-scene,#overlayRoot:has(.geo-officials-stage) #geoStripsRoot,#overlayRoot:has(.geo-officials-stage) .gso-box{opacity:0!important;visibility:hidden!important}
