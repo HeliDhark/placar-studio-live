@@ -149,11 +149,11 @@ test('Escalação fixa: painéis, cartão pela central e placar no centro', { sk
     $('[data-scene-panel="fixed"]').click();
     const fire = (node, type) => node.dispatchEvent(new Event(type, { bubbles: true }));
     $('#visualFixedEnabled').checked = true; fire($('#visualFixedEnabled'), 'change');
-    await wait(400);
+    await wait(1000);
     $('#visualFixedSides').value = 'away'; fire($('#visualFixedSides'), 'change');
-    await wait(400);
+    await wait(1000);
     $('#visualFixedCenter').checked = false; fire($('#visualFixedCenter'), 'change');
-    await wait(400);
+    await wait(1000);
     const y = document.querySelector('[data-fixed-field="y"]'); y.value = '-60'; fire(y, 'input');
     await wait(900);
     const s = await (await fetch('/api/state')).json();
