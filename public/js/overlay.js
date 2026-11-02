@@ -502,7 +502,7 @@
     const { visual } = selectedOutput();
     const fixed = visual && visual.modules && visual.modules.fixedLineup;
     if (!fixed || !fixed.enabled || fixed.centerScoreboard === false || !window.PlacarFixedLineupRules) return module;
-    return { ...module, x: window.PlacarFixedLineupRules.scoreboardCenterX(module) };
+    return { ...module, x: window.PlacarFixedLineupRules.scoreboardCenterX(module), openX: window.PlacarFixedLineupRules.scoreboardCenterX(module, true) };
   }
 
   // Escalação fixa (modo persistente): painéis laterais que acompanham os lances pela lista da central.
@@ -518,6 +518,11 @@
   // Escalação do Modelo 3: sai no visual do pacote (overlay-model3-lineup.js).
   function renderLineupModule() {
     renderFixedLineup();
+    // Fotos da escalação já baixadas antes da animação (o jogo da escalação e o do placar).
+    if (window.PlacarModel3Lineup && window.PlacarModel3Lineup.preload && state) {
+      const { lineupGame, game } = selectedOutput();
+      [lineupGame, game].filter(Boolean).forEach(item => window.PlacarModel3Lineup.preload(item));
+    }
     if (!state) return;
     applyOverlaySupersampling();
     const { lineupModule: module, lineupGame: game } = selectedOutput();

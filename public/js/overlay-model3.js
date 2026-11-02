@@ -1349,7 +1349,10 @@
   // Posição e escala do placar na cena; a escalação (tela cheia) usa o canvas sem elas.
   function applyPlacement() {
     if (!root) return;
-    root.style.transform = suspended ? 'none' : `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
+    // Com a escalação fixa centralizando, o placar aberto desliza para o centro dele e volta ao fechar.
+    const shift = module.openX !== undefined && (phase === 'opening' || phase === 'open');
+    root.style.transition = !suspended && module.openX !== undefined ? 'transform 600ms ease' : '';
+    root.style.transform = suspended ? 'none' : `translate(${Number(shift ? module.openX : module.x) || 0}px, ${Number(module.y) || 0}px) scale(${Number(module.scale) || 1})`;
   }
 
   const busy = () => Boolean(playing) || Boolean(varHold);
@@ -1562,11 +1565,13 @@
 
   function openNow() {
     phase = 'opening';
+    applyPlacement();
     play('aberto', { from: 0, to: OPEN_HOLD, onEnd: () => { phase = 'open'; steady = { key: 'aberto', ms: OPEN_HOLD }; settle(); } });
   }
 
   function closeNow(then) {
     phase = 'closing';
+    applyPlacement();
     play('aberto', { from: CLOSE_FROM, onEnd: () => { phase = 'closed'; steady = closedSteady(); if (then) then(); else settle(); } });
   }
 

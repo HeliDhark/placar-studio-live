@@ -562,6 +562,21 @@ test('Bateria 2 - Cenário 4g: relógio correndo não pula com a leitura do Sofa
   assert.equal(fixed.seconds, 25 * 60);
 });
 
+test('Bateria 2 - Cenário 4h: foto do Banco tem prioridade sobre a do SofaScore', async () => {
+  const state = await json('/api/state');
+  const photo = 'data:image/png;base64,iVBORw0KGgo=';
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL }, catalog: { ...state.catalog,
+    teams: [...(state.catalog.teams || []), { id: 'flu', name: 'Fluminense', type: 'club', placeId: 'other', externalId: 'EV9L3kU4', externalIds: { sofascore: 'EV9L3kU4' }, playerIds: ['ganso'] }],
+    players: [...(state.catalog.players || []), { id: 'ganso', name: 'Ganso', number: '10', position: 'MF', photo, memberships: [{ teamId: 'flu', number: '10', position: 'MF', photo: '' }] }] } });
+  const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };
+  const proxied = '/api/image-proxy?url=https%3A%2F%2Fimg.sofascore.com%2Fapi%2Fv1%2Fplayer%2F1%2Fimage';
+  const lineups = { home: { ...matchLineups.home, bench: matchLineups.home.bench.map(player => ({ ...player, photo: proxied })) }, away: matchLineups.away };
+  await jsonPost('/api/sofascore', { ...base, lineups, substitutions: [] });
+  const home = (await json('/api/state')).lineups.home;
+  assert.equal(home.bench.find(player => player.name === 'Ganso').photo, photo, 'a do Banco vale');
+  assert.equal(home.bench.find(player => player.name === 'John Kennedy').photo, proxied, 'sem foto no Banco, a do SofaScore');
+});
+
 test('Bateria 2 - Cenário 4c: máximo de reservas (começa em 12; aumentar deixa entrar mais na próxima leitura)', async () => {
   await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
   const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };

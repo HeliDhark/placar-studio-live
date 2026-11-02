@@ -114,3 +114,21 @@ test('LivePix: chaves fora do estado; primeira leitura não toca; doação nova 
   assert.equal(tested.ok, true);
   assert.equal((await json('/api/state')).visual.donationShow.name, 'Torcedor de teste');
 });
+
+test('proxy de imagens guarda a imagem: a segunda vez sai da pasta, mesmo sem a origem no ar', async () => {
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a9a30000000049454e44ae426082', 'hex');
+  let hits = 0;
+  const origin2 = http.createServer((req, res) => { hits += 1; res.writeHead(200, { 'Content-Type': 'image/png' }); res.end(png); }).listen(fakePort + 1);
+  await wait(200);
+  const url = `${origin}/api/image-proxy?url=${encodeURIComponent(`http://127.0.0.1:${fakePort + 1}/foto.png`)}`;
+  const first = await fetch(url);
+  assert.equal(first.status, 200);
+  assert.deepEqual(Buffer.from(await first.arrayBuffer()), png);
+  await new Promise(resolve => origin2.close(resolve));
+  const second = await fetch(url);
+  assert.equal(second.status, 200);
+  assert.equal(second.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await second.arrayBuffer()), png);
+  assert.equal(hits, 1, 'a origem foi chamada uma vez só');
+  assert.ok(fs.readdirSync(path.join(dataRoot, 'image-cache')).some(name => name.endsWith('.img')));
+});

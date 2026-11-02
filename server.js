@@ -17,6 +17,8 @@ const EVENTS_LIMIT = 200;
 const root = __dirname;
 const publicRoot = path.join(root, 'public');
 const dataRoot = process.env.PLACAR_DATA_ROOT ? path.resolve(process.env.PLACAR_DATA_ROOT) : path.join(root, 'data');
+// Imagens baixadas pelo proxy (escudos, fotos dos jogadores): reaproveitadas sem internet e sem esperar.
+const IMAGE_CACHE_DIR = path.join(dataRoot, 'image-cache');
 const statePath = path.join(dataRoot, 'state.json');
 const fontsRoot = path.join(dataRoot, 'fonts');
 const fontTypes = { '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2' };
@@ -2436,7 +2438,9 @@ function enrichLineupPlayerWithCatalog(rawPlayer, fallback = {}, catalogTeam = n
     base.catalogPlayerId = matched.id;
     if (!base.number) base.number = cleanText((membership && membership.number) || matched.number, 4);
     if (!base.position) base.position = normalizePlayerPosition((membership && membership.position) || matched.position, fallback.position);
-    if (!base.photo) base.photo = cleanImage((membership && membership.photo) || matched.photo);
+    // Foto do Banco tem prioridade sobre a do SofaScore; sem foto no Banco, fica a que veio.
+    const bancoPhoto = cleanImage((membership && membership.photo) || matched.photo);
+    if (bancoPhoto) base.photo = bancoPhoto;
   }
   return base;
 }
@@ -3512,6 +3516,15 @@ const server = http.createServer(async (req, res) => {
       } catch {
         return send(res, 400, 'URL inválida.');
       }
+      // Imagem já baixada (escudos, fotos): sai da pasta data/image-cache, sem esperar a internet.
+      const cacheKey = crypto.createHash('sha1').update(parsedTarget.href).digest('hex');
+      const cacheFile = path.join(IMAGE_CACHE_DIR, `${cacheKey}.img`);
+      try {
+        const cachedType = fs.readFileSync(`${cacheFile}.type`, 'utf8');
+        const cached = fs.readFileSync(cacheFile);
+        res.writeHead(200, { 'Content-Type': cachedType || 'image/png', 'Content-Length': cached.length, 'Cache-Control': 'public, max-age=604800', 'Access-Control-Allow-Origin': '*' });
+        return res.end(cached);
+      } catch {}
       try {
         const fetchHeaders = {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
@@ -3529,6 +3542,14 @@ const server = http.createServer(async (req, res) => {
         }
         const contentType = upstream.headers.get('content-type') || 'image/png';
         const buffer = Buffer.from(await upstream.arrayBuffer());
+        // Guarda só imagens de verdade e de tamanho razoável (até 5 MB).
+        if (/^image\//i.test(contentType) && buffer.length <= 5 * 1024 * 1024) {
+          try {
+            fs.mkdirSync(IMAGE_CACHE_DIR, { recursive: true });
+            fs.writeFileSync(cacheFile, buffer);
+            fs.writeFileSync(`${cacheFile}.type`, contentType);
+          } catch {}
+        }
         res.writeHead(200, {
           'Content-Type': contentType,
           'Content-Length': buffer.length,

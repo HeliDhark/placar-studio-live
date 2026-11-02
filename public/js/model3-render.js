@@ -121,10 +121,21 @@
     if (fill.type === 'image') {
       const image = bind.image ? bind.image(layer, ctx) : null;
       if (!image || !image.width || !image.height) return;
-      const ratio = Math.min(2 * w / image.width, 2 * h / image.height);
+      // A ligação pode encolher a imagem (scale), apoiá-la embaixo da caixa (anchor: 'bottom') e recortá-la na caixa
+      // (clip): fotos quadradas com fundo (SofaScore) no lugar dos recortes sem fundo do pacote.
+      const fit = (bind.imageFit && bind.imageFit(layer, image)) || {};
+      const ratio = Math.min(2 * w / image.width, 2 * h / image.height) * (fit.scale || 1);
       const iw = image.width * ratio;
       const ih = image.height * ratio;
-      ctx.drawImage(image, -iw / 2, -ih / 2, iw, ih);
+      const top = fit.anchor === 'bottom' ? h - ih : -ih / 2;
+      if (fit.clip) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-w, -h, 2 * w, 2 * h);
+        ctx.clip();
+      }
+      ctx.drawImage(image, -iw / 2, top, iw, ih);
+      if (fit.clip) ctx.restore();
       return;
     }
     if (fill.type === 'none') {

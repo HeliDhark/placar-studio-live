@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.105
+PLACAR STUDIO LIVE 1.0.106
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Fotos e escalação fixa (1.0.106): na escalação do Modelo TV as fotos do SofaScore ficam menores, apoiadas embaixo e
+recortadas dentro do quadro (não cobrem o vizinho; a do técnico não sai mais para fora). A foto do Banco esportivo tem
+prioridade sobre a do SofaScore. As imagens baixadas ficam guardadas na pasta image-cache e as fotos são carregadas
+antes da animação (sem silhueta piscando). Escalação fixa: nome grande do time é comprimido antes do escudo; com
+"centralizar o placar" ligado, o placar aberto (nome no placar) também fica no meio. Campo Texto escuro no painel.
 
 Ajustes da cena live (1.0.105): o campo ao vivo aparece inteiro (o widget é 16:9 com 620 px; antes ficava cortado
 embaixo). O QR passou a ser desenhado em vetor (SVG): com o anti-serrilhado ligado ele esticava e descia além do quadro.

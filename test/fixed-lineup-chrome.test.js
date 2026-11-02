@@ -122,6 +122,27 @@ test('Escalação fixa: painéis, cartão pela central e placar no centro', { sk
   assert.equal(after.williamYellow, 1, 'cartão da central aparece na linha');
   assert.equal(after.williamFlash, true, 'a linha acende');
 
+  // Placar aberto (nome no placar travado): o centro do aberto (x 530) vai para o meio; ao fechar, volta.
+  await post({ visual: { scoreboardVisible: true } });
+  await wait(3000);
+  await post({ visual: { nameReveal: { id: Date.now(), sides: ['home', 'away'], locked: true } } });
+  await wait(2500);
+  const opened = await client.run(`document.querySelector('.model3-root').style.transform`);
+  assert.match(opened, /translate\(430px, 0px\)/, 'aberto no centro: 960 - 163 - (530 - 163)');
+  await post({ visual: { nameReveal: { id: Date.now(), sides: [], locked: false } } });
+  await wait(9000);
+  assert.match(await client.run(`document.querySelector('.model3-root').style.transform`), /translate\(642px, 0px\)/, 'fechado volta ao centro do fechado');
+
+  // Nome grande do time: comprime e para antes do escudo (que entra 58 px no painel).
+  await post({ teams: { home: { name: 'Club Atlético Independiente de Avellaneda' }, away: { name: 'Sociedade Esportiva Palmeiras Paulista' } } });
+  await wait(1500);
+  const names = await client.run(`(() => [...document.querySelectorAll('.flu-panel')].map(panel => {
+    const label = panel.querySelector('.flu-team .flu-label').getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    return panel.classList.contains('is-home') ? Math.round(label.right - box.left) : Math.round(box.right - label.left);
+  }))()`);
+  assert.ok(names.every(width => width <= 22 + 328 + 1), JSON.stringify(names));
+
   // Dado duplicado (mesmo jogador em campo e em "saíram"): atualizações seguidas não fazem nada piscar.
   const dup = (await (await fetch(`${origin}/api/state`)).json()).lineups.home;
   const pairs = [{ outNumber: '2', outName: 'William', inNumber: '81', inName: 'Otávio', minute: "77'" }];

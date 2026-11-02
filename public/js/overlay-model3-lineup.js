@@ -208,6 +208,17 @@
         if (layer.lineupRole === 'pitch') return pitch();
         return null;
       },
+      // Foto quadrada com fundo (SofaScore, JPG/WEBP do Banco) no lugar do recorte sem fundo do pacote: o jogador fica a
+      // 62% da caixa, apoiado na faixa do nome (não encosta no vizinho nem passa da borda); PNG (recorte) fica inteiro.
+      // A do técnico fica recortada na própria caixa (não escapa do painel na entrada).
+      imageFit(layer) {
+        if (layer.lineupRole === 'photo') {
+          const src = String((layer.player && layer.player.photo) || '');
+          return /^data:image\/png/i.test(src) ? { clip: true } : { scale: 0.62, anchor: 'bottom', clip: true };
+        }
+        if (layer.lineupRole === 'coachPhoto') return { clip: true };
+        return null;
+      },
       hidden(layer) {
         if (['photo', 'number', 'name'].includes(layer.lineupRole)) return !layer.player;
         if (layer.lineupRole === 'coachPhoto' || layer.lineupRole === 'coachName') return !data.coach;
@@ -599,6 +610,15 @@
     setAuto(auto) { if (run) run.auto = auto !== false; },
     active: () => Boolean(run),
     imageFor,
+    // Pré-carrega as fotos dos dois times e dos técnicos: a animação já começa com elas (sem a silhueta antes).
+    preload(game) {
+      const lineups = (game && game.lineups) || {};
+      ['home', 'away'].forEach(side => {
+        const lineup = lineups[side] || {};
+        [...(lineup.starters || []), ...(lineup.bench || [])].forEach(player => { if (player && player.photo) imageFor(player.photo); });
+        if (lineup.coachPhoto) imageFor(lineup.coachPhoto);
+      });
+    },
     // Depuração/comparação com o pacote: desenha a cena de um time num instante fixo (não altera o estado).
     drawAt(snapshot, ms, benchPage = 0) {
       const element = canvas();

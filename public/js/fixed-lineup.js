@@ -12,6 +12,8 @@
   const plainNumber = value => (/^\d+$/.test(text(value)) ? String(Number(text(value))) : text(value));
   // Placar fechado do Modelo TV: centro em x 318 com x 0; gira em torno de x 163 (overlay-model3.css).
   const TV_SCOREBOARD_CENTER = 318;
+  // Centro do placar aberto (nomes inteiros): as duas metades vão de 162 a 898.
+  const TV_OPEN_CENTER = 530;
   const TV_ORIGIN_X = 163;
 
   // Mesma pessoa: pelo cadastro; senão número e nome; senão só o nome (ou só o número, quando não veio nome).
@@ -104,9 +106,9 @@
   }
 
   // Posição x do placar do Modelo TV para o centro dele ficar no meio da tela (com a escala da cena).
-  function scoreboardCenterX(module) {
+  function scoreboardCenterX(module, open) {
     const scale = Number(module && module.scale) || 1;
-    return 960 - TV_ORIGIN_X - scale * (TV_SCOREBOARD_CENTER - TV_ORIGIN_X);
+    return 960 - TV_ORIGIN_X - scale * ((open ? TV_OPEN_CENTER : TV_SCOREBOARD_CENTER) - TV_ORIGIN_X);
   }
 
   window.PlacarFixedLineupRules = { fixedLineupView, scoreboardCenterX, samePerson, TV_SCOREBOARD_CENTER };
@@ -201,7 +203,7 @@
     });
     if (team.coach) make('flu-coach', bench).textContent = `TÉCNICO · ${team.coach}`;
     const head = make('flu-head', panel);
-    make('flu-team', head, 'span').textContent = team.name || team.abbr;
+    make('flu-label', make('flu-team', head, 'span'), 'span').textContent = team.name || team.abbr;
     const strip = make('flu-strip', panel);
     strip.style.background = team.side === 'home' ? `linear-gradient(90deg, ${colors.dark}, ${colors.light})` : `linear-gradient(270deg, ${colors.dark}, ${colors.light})`;
     panel.style.setProperty('--flu-flash', colors.light);
@@ -223,7 +225,11 @@
   }
 
   // Depois de montar: nomes comprimidos na largura que sobra (o número e as marcas não encolhem).
+  // Nome do time: cabe entre a borda e o escudo (que entra 58 px no painel); nome grande comprime.
+  const TEAM_ROOM = 416 - 22 - 66;
+
   function fitNames(scope) {
+    scope.querySelectorAll('.flu-team .flu-label').forEach(label => squeeze(label, TEAM_ROOM));
     scope.querySelectorAll('.flu-row, .flu-item').forEach(row => {
       const name = row.querySelector('.flu-name');
       const label = row.querySelector('.flu-label');
