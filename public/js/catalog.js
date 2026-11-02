@@ -478,6 +478,7 @@
     root.textContent = '';
     $('#catalogRosterClean').hidden = true;
     $('#catalogRosterCleanOpen').hidden = !team.id;
+    $('#catalogRosterPhotos').hidden = !team.id;
     const teamRoster = team.id ? rosterForTeam(team) : [];
     const starterIds = new Set(team.defaultStarterIds || []);
 
@@ -1126,6 +1127,13 @@
     $('#catalogRosterCleanOpen').addEventListener('click', () => {
       const team = entity('teams');
       if (team) openRosterClean(team);
+    });
+    $('#catalogRosterPhotos').addEventListener('click', () => {
+      const team = entity('teams');
+      if (!team) return;
+      const { catalog: next, count } = window.PlacarCatalogApply.fillSofaPhotos(catalog(), team.id);
+      if (!count) return control.toast(`Ninguém de ${team.name} ficou sem foto (só quem veio do SofaScore ganha foto).`);
+      persist(next, `${count} foto(s) do SofaScore em ${team.name}. Nos jogos já preparados, escolha o time de novo para levar as fotos.`);
     });
     $('#catalogRosterCleanCancel').addEventListener('click', () => { $('#catalogRosterClean').hidden = true; });
     $('#catalogRosterCleanList').addEventListener('change', updateRosterCleanCount);

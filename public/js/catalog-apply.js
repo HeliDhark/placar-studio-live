@@ -514,7 +514,7 @@
     let team = catalog.teams.find(item => data.externalId && sofascore(item) === data.externalId)
       || catalog.teams.find(item => item.placeId === placeId && normalizeName(item.name) === key && (!sofascore(item) || sofascore(item) === data.externalId));
     const hex = (value, fallback) => (/^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback);
-    const crest = data.externalId ? `/api/image-proxy?url=${encodeURIComponent(`https://img.sofascore.com/api/v1/team/${data.externalId}/image`)}` : '';
+    const crest = sofaPhoto('team', data.externalId);
     let created = false;
     if (!team) {
       created = true;
@@ -538,9 +538,10 @@
       let player = catalog.players.find(value => item.externalId && String(value.externalId || '') === item.externalId)
         || roster.find(value => normalizeName(value.name) === normalizeName(item.name));
       if (!player) {
-        player = { id: uniqueId(catalog, 'players', `player_sofa_${item.externalId}`), name: item.name, nationalityCountryId: '', number: item.number || '', position: item.position || 'MF', photo: '', sourceProvider: 'sofascore', sourceUrl: '', externalId: item.externalId || '', importedAt: Date.now(), memberships: [] };
+        player = { id: uniqueId(catalog, 'players', `player_sofa_${item.externalId}`), name: item.name, nationalityCountryId: '', number: item.number || '', position: item.position || 'MF', photo: sofaPhoto('player', item.externalId), sourceProvider: 'sofascore', sourceUrl: '', externalId: item.externalId || '', importedAt: Date.now(), memberships: [] };
         catalog.players.push(player);
       } else if (item.externalId && !player.externalId) player.externalId = item.externalId;
+      if (!player.photo && player.externalId) player.photo = sofaPhoto('player', player.externalId);
       setPlayerLink(catalog, team.id, player.id, true);
       const link = (player.memberships || []).find(value => value.teamId === team.id);
       if (link) Object.assign(link, { number: item.number || link.number || '', position: item.position || link.position || 'MF' });
@@ -555,9 +556,10 @@
     if (data.coach && data.coach.name) {
       let coach = catalog.coaches.find(value => (data.coach.externalId && String(value.externalId || '') === data.coach.externalId) || normalizeName(value.name) === normalizeName(data.coach.name));
       if (!coach) {
-        coach = { id: uniqueId(catalog, 'coaches', `coach_sofa_${data.coach.externalId || Date.now().toString(36)}`), name: data.coach.name, nationalityCountryId: '', photo: '', teamIds: [], sourceProvider: 'sofascore', sourceUrl: '', externalId: data.coach.externalId || '', importedAt: Date.now() };
+        coach = { id: uniqueId(catalog, 'coaches', `coach_sofa_${data.coach.externalId || Date.now().toString(36)}`), name: data.coach.name, nationalityCountryId: '', photo: sofaPhoto('manager', data.coach.externalId), teamIds: [], sourceProvider: 'sofascore', sourceUrl: '', externalId: data.coach.externalId || '', importedAt: Date.now() };
         catalog.coaches.push(coach);
       }
+      if (!coach.photo && coach.externalId) coach.photo = sofaPhoto('manager', coach.externalId);
       coachesForTeam(catalog, team).filter(value => value.id !== coach.id).forEach(value => setCoachLink(catalog, team.id, value.id, false));
       setCoachLink(catalog, team.id, coach.id, true);
     }
@@ -668,7 +670,24 @@
     return next;
   }
 
+  // Foto pelo SofaScore: o endereço sai do ID e passa pelo proxy de imagens (como o escudo).
+  function sofaPhoto(kind, externalId) {
+    return externalId ? `/api/image-proxy?url=${encodeURIComponent(`https://img.sofascore.com/api/v1/${kind}/${externalId}/image`)}` : '';
+  }
+
+  // Buscar fotos: quem do time tem ID do SofaScore e está sem foto ganha a foto (a posta à mão fica).
+  function fillSofaPhotos(catalog, teamId) {
+    const next = JSON.parse(JSON.stringify(catalog || {}));
+    const team = list(next, 'teams').find(item => item.id === teamId);
+    let count = 0;
+    if (!team) return { catalog: next, count };
+    rosterForTeam(next, team).filter(player => !player.photo && player.externalId).forEach(player => { player.photo = sofaPhoto('player', player.externalId); count += 1; });
+    coachesForTeam(next, team).filter(coach => !coach.photo && coach.externalId).forEach(coach => { coach.photo = sofaPhoto('manager', coach.externalId); count += 1; });
+    return { catalog: next, count };
+  }
+
   window.PlacarCatalogApply = {
+    sofaPhoto, fillSofaPhotos,
     cleanRosterList, cleanRosterMarks, cleanRoster,
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
     findPlace, placeChildren, placePath, countriesUnder, teamsForPlace, competitionsForPlace, placeUsage, importTeam, importCompetition,
