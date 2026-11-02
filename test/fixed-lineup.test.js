@@ -60,6 +60,40 @@ test('fixedLineupView: titulares e reservas com marcas de gol, cartão, expulsã
   assert.deepEqual(plain([view.home.name, view.home.abbr, view.home.crest, view.home.coach]), ['CRUZEIRO', 'CRU', 'cru.png', 'LEONARDO JARDIM']);
 });
 
+test('fixedLineupView: o minuto do SofaScore na troca vale mais que o da hora em que o lance chegou', () => {
+  const events = [ev('sub', { events: [{ side: 'home', pairs: [{ outNumber: '67', outName: 'João Costa', inNumber: '17', inName: 'Gabigol', minute: "62'" }] }] }, "91'")];
+  const view = rules.fixedLineupView(game(), events);
+  assert.equal(view.home.starters.find(item => item.name === 'GABIGOL').inMinute, "62'");
+  assert.equal(view.home.bench.find(item => item.name === 'JOÃO COSTA').outMinute, "62'");
+});
+
+test('fixedLineupView: gols da lista do SofaScore (inclusive os de antes do link) valem mesmo sem acontecimento', () => {
+  const g = game();
+  g.sofascore = { goalList: [{ side: 'home', number: '10', name: 'Matheus Pereira', minute: "12'" }, { side: 'home', number: '10', name: 'Matheus Pereira', minute: "40'" }, { side: 'away', number: '10', name: 'Arrascaeta', minute: "50'" }] };
+  const view = rules.fixedLineupView(g, [ev('goal', { side: 'home', from: 0, to: 1, scorer: { number: '29', name: 'Romero' } })]);
+  assert.equal(view.home.starters.find(item => item.number === '10').goals, 2);
+  assert.equal(view.home.starters.find(item => item.number === '29').goals, 0, 'com a lista do SofaScore, ela manda');
+  assert.equal(view.away.starters.find(item => item.number === '10').goals, 1);
+});
+
+test('fixedLineupView: trocas da lista do SofaScore (com o minuto dele) valem mesmo sem acontecimento', () => {
+  const g = game();
+  g.sofascore = { subList: [{ side: 'home', outNumber: '67', outName: 'João Costa', inNumber: '17', inName: 'Gabigol', minute: "62'" }] };
+  const view = rules.fixedLineupView(g, [ev('sub', { events: [{ side: 'home', pairs: [{ outNumber: '67', outName: 'João Costa', inNumber: '17', inName: 'Gabigol' }] }] }, "91'")]);
+  assert.equal(view.home.starters.find(item => item.name === 'GABIGOL').inMinute, "62'");
+  assert.equal(view.home.bench.find(item => item.name === 'JOÃO COSTA').outMinute, "62'");
+});
+
+test('fixedLineupView: cartões da lista do SofaScore valem mesmo sem acontecimento', () => {
+  const g = game();
+  g.sofascore = { cardList: [{ side: 'home', number: '29', name: 'Romero', type: 'yellow' }, { side: 'home', number: '29', name: 'Romero', type: 'secondYellow' }, { side: 'away', number: '1', name: 'Rossi', type: 'red' }] };
+  const view = rules.fixedLineupView(g, []);
+  const romero = view.home.starters.find(item => item.number === '29');
+  assert.deepEqual([romero.yellow, romero.red], [2, true]);
+  assert.equal(view.away.starters.find(item => item.number === '1').red, true);
+  assert.equal(view.away.starters.find(item => item.number === '10').yellow, 1, 'amarelo da escalação continua');
+});
+
 test('fixedLineupView: autor sem gol pendente não conta; amarelo não passa de 2', () => {
   const events = [
     ev('scorer', { side: 'home', number: '10', name: 'Matheus Pereira' }),

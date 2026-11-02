@@ -39,7 +39,8 @@
       } else if (event.type === 'card') side.cards.push({ type: data.type, player: data });
       else if (event.type === 'sub') {
         (data.events || []).forEach(item => (item.pairs || []).forEach(pair => {
-          sides[item.side === 'away' ? 'away' : 'home'].subs.push({ minute: event.minute || '', out: { number: pair.outNumber, name: pair.outName }, in: { number: pair.inNumber, name: pair.inName } });
+          // O minuto do SofaScore (na troca) vale mais que o do relógio na hora em que o lance chegou.
+          sides[item.side === 'away' ? 'away' : 'home'].subs.push({ minute: text(pair.minute) || event.minute || '', out: { number: pair.outNumber, name: pair.outName }, in: { number: pair.inNumber, name: pair.inName } });
         }));
       }
     });
@@ -77,6 +78,28 @@
 
   function fixedLineupView(game, events) {
     const marks = marksFor(events, game && game.id);
+    // Jogo pelo SofaScore: a lista de gols dele manda (traz o autor até dos gols de antes do link). Gol contra não marca ninguém.
+    const feedGoals = game && game.sofascore && Array.isArray(game.sofascore.goalList) ? game.sofascore.goalList : [];
+    if (feedGoals.length) {
+      ['home', 'away'].forEach(side => {
+        marks[side].goals = feedGoals.filter(goal => goal && (goal.side === 'away' ? 'away' : 'home') === side && !goal.ownGoal).map(goal => ({ scorer: goal }));
+      });
+    }
+    // E os cartões (até os de antes do link).
+    const feedCards = game && game.sofascore && Array.isArray(game.sofascore.cardList) ? game.sofascore.cardList : [];
+    if (feedCards.length) {
+      ['home', 'away'].forEach(side => {
+        marks[side].cards = feedCards.filter(card => card && (card.side === 'away' ? 'away' : 'home') === side).map(card => ({ type: card.type, player: card }));
+      });
+    }
+    // Do mesmo jeito as trocas: a lista do SofaScore traz o minuto de cada uma, até das de antes do link.
+    const feedSubs = game && game.sofascore && Array.isArray(game.sofascore.subList) ? game.sofascore.subList : [];
+    if (feedSubs.length) {
+      ['home', 'away'].forEach(side => {
+        marks[side].subs = feedSubs.filter(sub => sub && (sub.side === 'away' ? 'away' : 'home') === side)
+          .map(sub => ({ minute: text(sub.minute), out: { number: sub.outNumber, name: sub.outName }, in: { number: sub.inNumber, name: sub.inName } }));
+      });
+    }
     return { home: sideView(game || {}, 'home', marks.home), away: sideView(game || {}, 'away', marks.away) };
   }
 

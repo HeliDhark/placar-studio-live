@@ -505,6 +505,29 @@ test('Bateria 2 - Cenário 4b: voltar de Manual para SofaScore relê o time e re
   assert.ok(!home.bench.some(player => player.name === 'Ganso'), 'Ganso saiu do banco');
 });
 
+test('Bateria 2 - Cenário 4d: a troca do SofaScore leva o minuto do lance (não o do relógio quando chegou)', async () => {
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
+  const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };
+  await jsonPost('/api/sofascore', { ...base, lineups: matchLineups, substitutions: [] });
+  await jsonPost('/api/sofascore', { ...base, substitutions: [{ key: 'sub_min_55', side: 'home', minute: '55', outNumber: '32', outName: 'Acosta L.', inNumber: '10', inName: 'Ganso' }, { key: 'sub_min_90', side: 'home', minute: '90+2', outNumber: '30', outName: 'Soteldo Y.', inNumber: '9', inName: 'John Kennedy' }] });
+  const state = await json('/api/state');
+  const pairs = state.visual.subShow.events.flatMap(event => event.pairs);
+  assert.deepEqual(pairs.map(pair => pair.minute), ["55'", "90+2'"]);
+  const last = state.events.items.filter(item => item.type === 'sub').pop();
+  assert.deepEqual(last.data.events.flatMap(event => event.pairs).map(pair => pair.minute), ["55'", "90+2'"]);
+  const game = state.games.items.find(item => item.id === state.games.activeId);
+  assert.deepEqual(game.sofascore.subList.map(sub => [sub.inName, sub.minute]), [['Ganso', "55'"], ['John Kennedy', "90+2'"]]);
+});
+
+test('Bateria 2 - Cenário 4e: lista de gols do SofaScore guardada já na primeira leitura (autor e minuto)', async () => {
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
+  const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };
+  await jsonPost('/api/sofascore', { ...base, scoreHome: 1, scoreAway: 0, lineups: matchLineups, substitutions: [], goals: [{ key: 'g1', side: 'home', minute: 38, playerName: 'Ganso', number: '10' }] });
+  const state = await json('/api/state');
+  const game = state.games.items.find(item => item.id === state.games.activeId);
+  assert.deepEqual(game.sofascore.goalList.map(goal => [goal.side, goal.name, goal.minute]), [['home', 'Ganso', "38'"]]);
+});
+
 test('Bateria 2 - Cenário 4c: máximo de reservas (começa em 12; aumentar deixa entrar mais na próxima leitura)', async () => {
   await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
   const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };

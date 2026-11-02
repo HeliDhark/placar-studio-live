@@ -354,4 +354,10 @@ test('sofascore-reader: nome do reserva sem a nota que o SofaScore cola depois q
   assert.equal(cleanPlayerName("Erick Belé85'Saiu: A. Giay"), 'Erick Belé');
   assert.equal(cleanPlayerName("Andreas Pereira63'Saiu: L. Evangelista6.8"), 'Andreas Pereira');
   assert.equal(cleanPlayerName("Vitor Roque 90+2'"), 'Vitor Roque');
+  // Ícones do lance com texto escondido ("Gol") colados no fim; o nome que começa com "Gol" fica.
+  assert.equal(cleanPlayerName('Stefan GolubovicGol'), 'Stefan Golubovic');
+  assert.equal(cleanPlayerName("Bruno Henrique7.4Gol"), 'Bruno Henrique');
+  assert.equal(cleanPlayerName('Pedro Gol contra'), 'Pedro');
+  assert.equal(cleanPlayerName('Golubovic'), 'Golubovic');
+  assert.equal(cleanPlayerName('Marcelo Gol'), 'Marcelo');
 });

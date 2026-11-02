@@ -390,7 +390,11 @@
   // O link do jogador que já entrou traz a nota colada no nome ("Mauricio6.5"): tira a nota do fim.
   function cleanPlayerName(name) {
     // Quem entrou traz ainda o minuto e quem saiu ("Arthur Gabriel71'Saiu: A. Barboza7.1"): corta no minuto.
-    return String(name || '').replace(/\s*\d{1,3}(?:\+\d{1,2})?['’].*$/, '').replace(/\s*\d{1,2}(?:[.,]\d)?\s*$/, '').trim();
+    // Ícones do lance com texto escondido colados no fim ("Stefan GolubovicGol"): saem, sem mexer em "Golubovic".
+    const ICON_TEXT = /(?:\s+|(?<=[a-zà-öø-ÿ.\d]))(?:Gol contra|Gol|Assistência|Cartão amarelo|Cartão vermelho|Own goal|Goal)$/;
+    let value = String(name || '').replace(/\s*\d{1,3}(?:\+\d{1,2})?['’].*$/, '');
+    for (let pass = 0; pass < 3; pass += 1) value = value.replace(ICON_TEXT, '').replace(/\s*\d{1,2}(?:[.,]\d)?\s*$/, '');
+    return value.trim();
   }
 
   function extractLineupsFromDoc(doc, homeCoach = '', awayCoach = '') {

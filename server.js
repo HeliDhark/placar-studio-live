@@ -666,7 +666,7 @@ function defaultSofaScore() {
     urlRevision: 0, urlUpdatedAt: 0, urlUpdatedBy: '', feederMode: 'auto', feederDeviceId: '',
     penaltyShootoutDetected: false, penaltyScoreHome: 0, penaltyScoreAway: 0,
     seenGoalKeys: [], seenSubKeys: [], seenCardKeys: [],
-    initialSubsSynced: false, initialGoalsSynced: false, initialCardsSynced: false, lastScorer: null,
+    initialSubsSynced: false, initialGoalsSynced: false, initialCardsSynced: false, lastScorer: null, goalList: [], subList: [], cardList: [],
     lastStats: null,
     sync: {
       teams: true, abbreviations: true, crests: true, competition: true, score: true, redCards: true, clock: true, period: true,
@@ -1028,6 +1028,19 @@ function migrateSourceFields(game, original) {
     minute: cleanText(rawScorer.minute, 20)
   } : null;
 
+  // Gols do jogo como o SofaScore manda (autor e minuto), para a escalação fixa marcar até os de antes do link.
+  game.sofascore.goalList = (Array.isArray(game.sofascore.goalList) ? game.sofascore.goalList : []).filter(safeObject).slice(-30).map(goal => ({
+    side: goal.side === 'away' ? 'away' : 'home', catalogPlayerId: cleanId(goal.catalogPlayerId), number: cleanText(goal.number, 4),
+    name: cleanText(goal.name, 80), minute: cleanText(goal.minute, 8), ownGoal: Boolean(goal.ownGoal)
+  })).filter(goal => goal.name);
+  game.sofascore.subList = (Array.isArray(game.sofascore.subList) ? game.sofascore.subList : []).filter(safeObject).slice(-30).map(sub => ({
+    side: sub.side === 'away' ? 'away' : 'home', outNumber: cleanText(sub.outNumber, 4), outName: cleanText(sub.outName, 80),
+    inNumber: cleanText(sub.inNumber, 4), inName: cleanText(sub.inName, 80), minute: cleanText(sub.minute, 8)
+  })).filter(sub => sub.outName && sub.inName);
+  game.sofascore.cardList = (Array.isArray(game.sofascore.cardList) ? game.sofascore.cardList : []).filter(safeObject).slice(-40).map(card => ({
+    side: card.side === 'away' ? 'away' : 'home', number: cleanText(card.number, 4), name: cleanText(card.name, 80),
+    type: ['yellow', 'red', 'secondYellow'].includes(card.type) ? card.type : 'yellow', minute: cleanText(card.minute, 8)
+  })).filter(card => card.name);
   const rawSofaSync = safeObject(original.sofascore) && safeObject(original.sofascore.sync) ? original.sofascore.sync : {};
   const sofaSync = game.sofascore.sync;
   const sync = sofaSync;
@@ -1356,13 +1369,13 @@ function migrateState(value) {
   const sub = safeObject(value.visual.subShow) ? value.visual.subShow : {};
   const normalizedSubPairs = (Array.isArray(sub.pairs) ? sub.pairs : []).filter(safeObject).slice(0, 5).map(pair => ({
     outNumber: cleanText(pair.outNumber, 4), outName: cleanText(pair.outName, 80),
-    inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80)
+    inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80), minute: cleanText(pair.minute, 8)
   }));
   const rawSubEvents = (Array.isArray(sub.events) ? sub.events : []).filter(safeObject).slice(0, 10).map(event => ({
     side: event.side === 'away' ? 'away' : 'home',
     pairs: (Array.isArray(event.pairs) ? event.pairs : []).filter(safeObject).slice(0, 5).map(pair => ({
       outNumber: cleanText(pair.outNumber, 4), outName: cleanText(pair.outName, 80),
-      inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80)
+      inNumber: cleanText(pair.inNumber, 4), inName: cleanText(pair.inName, 80), minute: cleanText(pair.minute, 8)
     }))
   }));
   const normalizedSubEvents = rawSubEvents.length > 0
@@ -2596,6 +2609,14 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
     }
   };
 
+  // Lista de gols (autor e minuto) a cada leitura que traz gols, também na primeira.
+  if (hasGoalsArray) {
+    config.goalList = rawGoals.filter(goal => cleanText(goal.playerName, 80) && (goal.side === 'home' || goal.side === 'away')).slice(-30).map(goal => {
+      const scorer = resolveGoalScorer(game, goal.side, goal, payload);
+      return { side: goal.side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: feedMinute(goal), ownGoal: /own/i.test(String(goal.type || '')) };
+    });
+  }
+
   if (!shouldFeedModule(game, provider, 'score')) {
     rawGoals.forEach(rememberGoal);
     return;
@@ -2756,6 +2777,10 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
   if (!Array.isArray(config.seenSubKeys)) config.seenSubKeys = [];
   const seenSet = new Set(config.seenSubKeys);
   const rawSubs = payload.substitutions.filter(safeObject);
+  // Lista de trocas como o SofaScore manda (com o minuto), para a escalação fixa marcar até as de antes do link.
+  config.subList = rawSubs.filter(sub => (sub.side === 'home' || sub.side === 'away') && cleanText(sub.outName, 80) && cleanText(sub.inName, 80)).slice(-30).map(sub => ({
+    side: sub.side, outNumber: cleanText(sub.outNumber, 4), outName: cleanText(sub.outName, 80), inNumber: cleanText(sub.inNumber, 4), inName: cleanText(sub.inName, 80), minute: feedMinute(sub)
+  }));
   const newSubs = rawSubs.filter(sub => {
     const key = cleanText(sub.key, 160);
     return key && !seenSet.has(key) && (sub.side === 'home' || sub.side === 'away') && cleanText(sub.outName, 80) && cleanText(sub.inName, 80);
@@ -2847,7 +2872,8 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
         outNumber: outPlayer.number || sub.outNumber || '',
         outName: outPlayer.name || sub.outName || '',
         inNumber: inPlayer.number || sub.inNumber || '',
-        inName: inPlayer.name || sub.inName || ''
+        inName: inPlayer.name || sub.inName || '',
+        minute: feedMinute(sub)
       });
     }
 
@@ -2879,6 +2905,15 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
   return anyChanged;
 }
 
+// Minuto do lance como o SofaScore manda (55 → 55'; 90 + 2 de acréscimo → 90+2'); sem minuto, vazio.
+function feedMinute(item) {
+  const minute = String(item && item.minute !== undefined && item.minute !== null ? item.minute : '').trim();
+  if (!minute || minute === '0') return '';
+  if (/'$/.test(minute)) return minute.slice(0, 8);
+  const extra = Number(item.extraMinute) || 0;
+  return (/^\d+$/.test(minute) && extra ? `${minute}+${extra}'` : `${minute}'`).slice(0, 8);
+}
+
 function applyAutomaticCards(game, payload, isFirstReading) {
   if (!game || !Array.isArray(payload.cards)) return false;
   const isSofa = payload && payload.provider === 'sofascore';
@@ -2889,6 +2924,11 @@ function applyAutomaticCards(game, payload, isFirstReading) {
   if (!Array.isArray(config.seenCardKeys)) config.seenCardKeys = [];
   const seenSet = new Set(config.seenCardKeys);
   const rawCards = payload.cards.filter(safeObject);
+  // Lista de cartões como o SofaScore manda, para a escalação fixa marcar até os de antes do link.
+  config.cardList = rawCards.filter(card => (card.side === 'home' || card.side === 'away') && cleanText(card.playerName, 80)).slice(-40).map(card => {
+    const rawType = card.cardType || card.type;
+    return { side: card.side, number: cleanText(card.number || card.jerseyNumber, 4), name: cleanText(card.playerName, 80), type: (rawType === 'yellowRed' || rawType === 'secondYellow') ? 'secondYellow' : (rawType === 'red' ? 'red' : 'yellow'), minute: feedMinute(card) };
+  });
   const rememberCard = card => {
     const key = cleanText(card && card.key, 160);
     if (key && !seenSet.has(key)) {
@@ -3024,6 +3064,9 @@ function resetSofaScoreMatch(game, status = 'Aguardando o jogo selecionado') {
   game.sofascore.initialGoalsSynced = false;
   game.sofascore.initialCardsSynced = false;
   game.sofascore.lastScorer = null;
+  game.sofascore.goalList = [];
+  game.sofascore.subList = [];
+  game.sofascore.cardList = [];
   game.sofascore.lastStats = null;
   game.sofascore.homeExternalId = '';
   game.sofascore.awayExternalId = '';
