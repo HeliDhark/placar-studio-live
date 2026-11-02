@@ -907,6 +907,15 @@
     if (home && end) home.scene.layers.forEach(layer => { layer.end = Math.max(layer.end, end); });
   })();
 
+  // Correção do pacote (comparada com a transmissão): sozinho, o nome de quem sai ficava 2 px acima do meio da faixa
+  // (124 contra 126 de quem entra e do centro da faixa); desce para o meio.
+  (() => {
+    const scene = timelines.substituicao;
+    const out = scene && scene.layers.find(layer => layer.text && String(layer.text.content).trim() === '00 NOME' && layer.label !== '3 LÉO ORTIZ Copy');
+    const keys = out && out.tracks.location;
+    if (keys) keys.forEach(key => { if (key.t < 2700 && Math.round(key.v[1]) <= 167) key.v = [key.v[0], key.v[1] + 2, key.v[2]]; });
+  })();
+
   const SUB_NAME_WIDTH = 250;
   const SUB_IN_LABEL = '3 LÉO ORTIZ Copy';
   // No pacote a faixa da substituição fica 3,3 px abaixo da do cartão (e do placar) e o escudo 5 px: o GC inteiro sobe
@@ -943,7 +952,8 @@
       },
       offset: layer => [0, layer.label === 'Escudo' ? subAlign.crest : subAlign.body],
       font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
-      weight: (layer, family) => isClockFont(layer) ? '' : /Model3|Light/.test(family) ? '' : 'bold '
+      // Como na transmissão (e no cartão): os nomes em peso normal, não negrito.
+      weight: (layer, family) => isClockFont(layer) || String(layer.text && layer.text.content).trim() === '00 NOME' ? '' : /Model3|Light/.test(family) ? '' : 'bold '
     };
   }
 
