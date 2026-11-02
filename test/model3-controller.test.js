@@ -480,7 +480,7 @@ const subPairs = [
   { outNumber: '8', outName: 'Gerson', inNumber: '', inName: 'Allan' }
 ];
 
-test('substituição: um GC por par, depois do gol', async () => {
+test('substituição: até 3 pares num GC só (barras empilhadas), depois do gol', async () => {
   const model3 = loadController();
   model3.show();
   await wait(60);
@@ -489,13 +489,22 @@ test('substituição: um GC por par, depois do gol', async () => {
   assert.equal(model3.debug().playing, 'golCasa');
   await wait(260);
   assert.equal(model3.debug().playing, 'substituicao');
-  assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().sub)), { side: 'home', inName: 'Bruno Henrique', outName: 'Pedro' });
+  assert.deepEqual(JSON.parse(JSON.stringify(model3.debug().sub)), { side: 'home', inName: 'Bruno Henrique', outName: 'Pedro', count: 2 });
   await wait(320);
-  assert.equal(model3.debug().playing, 'substituicao');
-  assert.equal(model3.debug().sub.inName, 'Allan');
-  await wait(360);
-  assert.equal(model3.debug().playing, null);
+  assert.equal(model3.debug().playing, null, 'os dois pares saíram no mesmo GC');
   assert.equal(model3.debug().sub, null);
+});
+
+test('substituição: 5 pares viram dois GCs (3 + 2)', async () => {
+  const model3 = loadController();
+  model3.show();
+  await wait(60);
+  const five = Array.from({ length: 5 }, (_, i) => ({ outNumber: String(i + 1), outName: 'Sai ' + i, inNumber: String(i + 20), inName: 'Entra ' + i }));
+  model3.playSubstitution('home', five);
+  await wait(30);
+  assert.deepEqual([model3.debug().playing, model3.debug().sub.count, model3.debug().sub.outName], ['substituicao', 3, 'Sai 0']);
+  await wait(300);
+  assert.deepEqual([model3.debug().sub.count, model3.debug().sub.outName], [2, 'Sai 3']);
 });
 
 test('substituição com o placar retirado não toca', () => {

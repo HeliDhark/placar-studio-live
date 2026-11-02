@@ -929,7 +929,21 @@
     body: restY('cartaoAmarelo', 'Retângulo 1') - restY('substituicao', 'Retângulo 1'),
     crest: restY('cartaoAmarelo', 'Escudo') - restY('substituicao', 'Escudo')
   };
-  function subBind(item) {
+  // Substituição com mais de um par (como na transmissão): até 3 barras, uma abaixo da outra; o escudo só na primeira.
+  // Passo entre as barras na cena de 1920×1080: faixa de 74 px + vão de 8 px (medidos na transmissão); acompanha a
+  // escala do placar porque é aplicado na própria cena.
+  const SUB_STACK_MAX = 3;
+  const SUB_STACK_STEP = 82;
+  function drawSubStack(ctx, scene, ms, first) {
+    subItems(first).forEach((item, index) => {
+      ctx.save();
+      ctx.translate(0, index * SUB_STACK_STEP);
+      drawScene(ctx, scene, ms, subBind(item, index));
+      ctx.restore();
+    });
+  }
+
+  function subBind(item, index = 0) {
     const team = snapshot[item.side] || {};
     const sub = item.sub || item;
     const label = (number, name) => [number, name].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR');
@@ -951,6 +965,7 @@
         return SUB_NAME_WIDTH / (Math.abs(context.getTransform().a) || 1);
       },
       offset: layer => [0, layer.label === 'Escudo' ? subAlign.crest : subAlign.body],
+      hidden: layer => index > 0 && layer.label === 'Escudo',
       font: layer => isClockFont(layer) ? fonts.clock : isNumberFont(layer.text && layer.text.font) ? fonts.number : fonts.text,
       // Como na transmissão (e no cartão): os nomes em peso normal, não negrito.
       weight: (layer, family) => isClockFont(layer) || String(layer.text && layer.text.content).trim() === '00 NOME' ? '' : /Model3|Light/.test(family) ? '' : 'bold '
@@ -1119,7 +1134,8 @@
     if (playing && (playing.card || playing.sub || playing.var)) {
       drawClosedUnder();
       if (playing.var) drawVar(scene, ms, playing.var);
-      else drawScene(ctx, scene, ms, playing.card ? cardBind(playing.card) : subBind(playing.sub));
+      else if (playing.card) drawScene(ctx, scene, ms, cardBind(playing.card));
+      else drawSubStack(ctx, scene, ms, playing.sub);
     } else drawScene(ctx, scene, ms, makeBind(current.key, current.goal, current.scorer, entrance, stoppageRow, Boolean(current.combined), current.periodTransition));
     drawStat();
   }
@@ -1477,14 +1493,21 @@
     if (varHold) leaveCheck([]);
   }
 
+  // Pares de um GC de substituição (o primeiro e os empilhados abaixo dele).
+  const subItems = item => [item, ...((item && item.more) || []).map(sub => ({ side: item.side, sub }))];
+
   // GC de cartão: mesma fila do gol e do autor; só com o placar exibido.
-  // GC de substituição: um item por par na mesma fila; só com o placar exibido.
+  // GC de substituição: até 3 pares num GC só (barras empilhadas); 4 ou 5 pares viram dois GCs; só com o placar exibido.
   function playSubstitution(side, pairs) {
     if (!visible || !['home', 'away'].includes(side) || !Array.isArray(pairs) || !pairs.length) return;
-    pairs.slice(0, 5).forEach(pair => goalQueue.push({ side, sub: {
+    const clean = pairs.slice(0, 5).map(pair => ({
       outNumber: String(pair && pair.outNumber || ''), outName: String(pair && pair.outName || ''),
       inNumber: String(pair && pair.inNumber || ''), inName: String(pair && pair.inName || '')
-    } }));
+    }));
+    for (let start = 0; start < clean.length; start += SUB_STACK_MAX) {
+      const group = clean.slice(start, start + SUB_STACK_MAX);
+      goalQueue.push({ side, sub: group[0], more: group.slice(1) });
+    }
     settle();
   }
 
@@ -1630,7 +1653,7 @@
     debug: () => ({ active, visible, phase, wantOpen, playing: playing && playing.key,
       card: playing && playing.card ? { side: playing.card.side, type: playing.card.card.type } : null,
       varFrom: playing && playing.var ? (playing.segments ? playing.segments[0][0] : playing.from) : null,
-      sub: playing && playing.sub ? { side: playing.sub.side, inName: playing.sub.sub.inName, outName: playing.sub.sub.outName } : null,
+      sub: playing && playing.sub ? { side: playing.sub.side, inName: playing.sub.sub.inName, outName: playing.sub.sub.outName, count: subItems(playing.sub).length } : null,
       var: (() => {
         const item = playing && playing.var ? playing.var : varHold;
         if (!item) return null;
@@ -1653,7 +1676,8 @@
       }
       if (options.sub) {
         drawClosedUnder();
-        drawScene(ctx, timelines[key], ms, subBind({ side: options.sub.side, sub: options.sub }));
+        const first = { side: options.sub.side, sub: options.sub, more: options.sub.more || [] };
+        drawSubStack(ctx, timelines[key], ms, first);
         return true;
       }
       if (options.card) {
