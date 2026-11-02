@@ -64,8 +64,8 @@ const qfTie = (i, homeId, awayId, extra = {}) => ({ ...K.emptyTie('qf', i), home
 test('slotView: número do último jogo, agregado só com a volta, pênaltis só se houver', () => {
   const r = K.resolveKnockout(cup({ qf: [qfTie(0, 'a', 'b', { leg1: { home: 1, away: 2 } }), qfTie(1, 'c', 'd', { leg1: { home: 1, away: 2 }, leg2: { home: 2, away: 1 }, penalties: { home: 4, away: 3 } })] }));
   const [t0, t1] = r.phases[0].ties;
-  assert.deepEqual(plain(K.slotView(t0, 'away', 2, cat)), { teamId: 'b', abbr: 'BX', crest: 'data:b', primary: '#112233', score: '2', aggregate: '', penalties: '' });
-  assert.deepEqual(plain(K.slotView(t1, 'home', 2, cat)), { teamId: 'c', abbr: 'CX', crest: 'data:c', primary: '#112233', score: '2', aggregate: '3', penalties: '4' });
+  assert.deepEqual(plain(K.slotView(t0, 'away', 2, cat)), { teamId: 'b', abbr: 'BX', name: 'b', crest: 'data:b', primary: '#112233', score: '2', aggregate: '', penalties: '' });
+  assert.deepEqual(plain(K.slotView(t1, 'home', 2, cat)), { teamId: 'c', abbr: 'CX', name: 'c', crest: 'data:c', primary: '#112233', score: '2', aggregate: '3', penalties: '4' });
   assert.equal(K.slotView(r.phases[0].ties[2], 'home', 2, cat), null, 'sem time');
 });
 

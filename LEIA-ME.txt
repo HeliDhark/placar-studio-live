@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.106
+PLACAR STUDIO LIVE 1.0.107
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Modelo Geométrico completo (1.0.107): pênaltis num quadro preso embaixo do relógio (casa por cobrança, total,
+quem bate acende na cor do time); arbitragem em tela cheia (árbitro em destaque com país e médias, equipe em degrau);
+copa com os confrontos da fase em painéis em degrau (4 por página, classificado aceso) e a chave das quartas à final.
+Tudo pelos mesmos botões do Ao vivo (Pênaltis, Arbitragem e Copa).
 
 Fotos e escalação fixa (1.0.106): na escalação do Modelo TV as fotos do SofaScore ficam menores, apoiadas embaixo e
 recortadas dentro do quadro (não cobrem o vizinho; a do técnico não sai mais para fora). A foto do Banco esportivo tem

@@ -98,7 +98,7 @@
     const last = legs === 2 && tie.leg2 ? tie.leg2 : tie.leg1;
     const result = tie.result || tieResult(tie, legs);
     return {
-      teamId, abbr: team.abbr || team.name || '', crest: team.crest || '', primary: team.primary || '',
+      teamId, abbr: team.abbr || team.name || '', name: team.name || team.abbr || '', crest: team.crest || '', primary: team.primary || '',
       score: last ? String(last[side]) : '',
       aggregate: legs === 2 && tie.leg2 && result.aggregate ? String(result.aggregate[side]) : '',
       penalties: tie.penalties ? String(tie.penalties[side]) : ''
@@ -106,7 +106,11 @@
   }
 
   const titleOf = competition => String((competition && competition.name) || '').toLocaleUpperCase('pt-BR');
-  const pairsOf = (phase, catalog) => phase.ties.map(tie => ({ id: tie.id, home: slotView(tie, 'home', phase.legs, catalog), away: slotView(tie, 'away', phase.legs, catalog) }));
+  // winner: lado que passou ('home'/'away'), vazio enquanto o confronto não tem vencedor.
+  const pairsOf = (phase, catalog) => phase.ties.map(tie => ({
+    id: tie.id, home: slotView(tie, 'home', phase.legs, catalog), away: slotView(tie, 'away', phase.legs, catalog),
+    winner: tie.result.winnerId ? (tie.result.winnerId === tie.homeId ? 'home' : 'away') : ''
+  }));
 
   // Chave do pacote: quartas, semis e final; o título da direita é a fase mais adiantada que já tem time.
   function bracketSnapshot(competition, catalog) {

@@ -1,0 +1,132 @@
+'use strict';
+
+// Copa no Modelo Geométrico: confrontos da fase em degrau e chave das quartas pelo botão do painel.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process');
+const WebSocket = require('ws');
+
+const browsers = [
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+];
+const browserPath = browsers.find(item => fs.existsSync(item));
+const port = 63600 + Math.floor(Math.random() * 200);
+const debugPort = port + 300;
+const origin = `http://127.0.0.1:${port}`;
+const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'placar-geocup-'));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'placar-geocup-perfil-'));
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const call = async (pathname, body) => (await fetch(`${origin}${pathname}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+
+let server;
+let browser;
+const killTree = child => {
+  if (!child || !child.pid) return;
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
+  else child.kill();
+};
+test.after(() => {
+  killTree(browser);
+  killTree(server);
+  try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}
+  try { fs.rmSync(dataRoot, { recursive: true, force: true }); } catch {}
+});
+
+const connect = async url => {
+  const ws = new WebSocket(url);
+  await new Promise(resolve => ws.once('open', resolve));
+  let id = 0;
+  const pending = new Map();
+  ws.on('message', message => {
+    const data = JSON.parse(message);
+    if (pending.has(data.id)) { pending.get(data.id)(data.result); pending.delete(data.id); }
+  });
+  const cdp = (method, params = {}) => new Promise(resolve => { id += 1; pending.set(id, resolve); ws.send(JSON.stringify({ id, method, params })); });
+  return {
+    cdp,
+    run: async expression => {
+      const reply = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception ? reply.exceptionDetails.exception.description : reply.exceptionDetails.text);
+      return reply.result.value;
+    }
+  };
+};
+
+const TEAMS = ['Cruzeiro:CRU:#2f59c4', 'Flamengo:FLA:#e10600', 'Palmeiras:PAL:#0b8a3e', 'Corinthians:COR:#d9d9d9', 'São Paulo:SAO:#e10600', 'Atlético-MG:CAM:#d9d9d9', 'Grêmio:GRE:#2fa0e0', 'Internacional:INT:#e10600']
+  .map((item, index) => { const [name, abbr, primary] = item.split(':'); return { id: `t${index}`, name, abbr, primary, crest: '' }; });
+const qf = [
+  { homeId: 't0', awayId: 't1', leg1: { home: 1, away: 1 }, leg2: { home: 2, away: 1 }, penalties: null, winnerId: '' },
+  { homeId: 't2', awayId: 't3', leg1: { home: 2, away: 1 }, leg2: { home: 0, away: 0 }, penalties: null, winnerId: '' },
+  { homeId: 't4', awayId: 't5', leg1: { home: 0, away: 0 }, leg2: { home: 1, away: 3 }, penalties: null, winnerId: '' },
+  { homeId: 't6', awayId: 't7', leg1: { home: 1, away: 1 }, leg2: { home: 1, away: 1 }, penalties: { home: 4, away: 3 }, winnerId: '' }
+];
+const COPA = { id: 'copa_geo', name: 'Copa do Brasil', placeId: 'world', teamIds: TEAMS.map(team => team.id), knockout: { enabled: true, startPhase: 'qf', thirdPlace: false, legs: { qf: 2, sf: 1, final: 1 }, ties: { qf } } };
+
+test('Geométrico: copa — confrontos da fase em degrau e chave das quartas', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  server = spawn(process.execPath, ['server.js'], {
+    cwd: path.resolve(__dirname, '..'),
+    env: { ...process.env, PORT: String(port), NO_OPEN: '1', NO_WINDOWS_FEEDER: '1', PLACAR_DATA_ROOT: dataRoot, PLACAR_DISCOVERY_PORT: String(port + 1) },
+    stdio: 'ignore'
+  });
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    try { if ((await fetch(`${origin}/api/state`)).ok) break; } catch {}
+    await wait(100);
+  }
+  const state = await call('/api/state');
+  const visuals = JSON.parse(JSON.stringify(state.visuals));
+  visuals.items[0].modules.scoreboard = { ...visuals.items[0].modules.scoreboard, template: 'geometrico', gameId: 'game_1' };
+  await call('/api/patch', { visuals, visual: { scoreboardVisible: true }, catalog: { ...state.catalog, teams: [...state.catalog.teams, ...TEAMS], competitions: [...state.catalog.competitions, COPA] } });
+  browser = spawn(browserPath, ['--headless=new', `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, '--no-first-run', '--window-size=1920,1080', 'about:blank'], { stdio: 'ignore' });
+  let page = null;
+  for (let attempt = 0; attempt < 60 && !page; attempt += 1) {
+    try { page = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()).find(item => item.type === 'page'); } catch {}
+    await wait(100);
+  }
+  const client = await connect(page.webSocketDebuggerUrl);
+  await client.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  await client.cdp('Page.navigate', { url: `${origin}/overlay.html` });
+  await wait(4500);
+
+  await call('/api/patch', { visual: { cupShow: { id: Date.now(), action: 'show', competitionId: COPA.id, kind: 'phase', phase: 'qf', tieIds: [], seconds: 30, fixed: false } } });
+  await wait(2500);
+  const phase = await client.run(`(() => ({
+    title: document.querySelector('.gcu-title').textContent, head: document.querySelector('.gcu-head').textContent,
+    cards: document.querySelectorAll('.gcu-card').length,
+    tops: [...document.querySelectorAll('.gcu-card')].map(n => Math.round(n.getBoundingClientRect().top)),
+    lose: [...document.querySelectorAll('.gcu-card')].map(card => [...card.querySelectorAll('.gcu-team')].map(t => t.classList.contains('is-lose'))),
+    tags: [...document.querySelectorAll('.gcu-tag')].map(n => n.textContent),
+    notes: [...document.querySelectorAll('.gcu-note')].map(n => n.textContent),
+    scene: getComputedStyle(document.querySelector('.geo-scene')).visibility
+  }))()`);
+  assert.equal(phase.title, 'CONFRONTOS');
+  assert.match(phase.head, /COPA DO BRASIL/);
+  assert.equal(phase.cards, 4);
+  assert.deepEqual(phase.tops, [300, 360, 300, 360], 'degrau');
+  assert.deepEqual(phase.lose, [[false, true], [false, true], [true, false], [false, true]]);
+  assert.deepEqual(phase.tags, ['CLASSIFICADO · CRUZEIRO', 'CLASSIFICADO · PALMEIRAS', 'CLASSIFICADO · ATLÉTICO-MG', 'CLASSIFICADO · GRÊMIO']);
+  assert.equal(phase.notes[3], 'AGREGADO 2 × 2 · PÊNALTIS 4 × 3');
+  assert.equal(phase.scene, 'hidden', 'placar fora durante a copa');
+
+  await call('/api/patch', { visual: { cupShow: { id: Date.now(), action: 'show', competitionId: COPA.id, kind: 'bracket', phase: '', tieIds: [], seconds: 30, fixed: false } } });
+  await wait(3000);
+  const chave = await client.run(`(() => ({
+    title: document.querySelector('.gcu-title').textContent,
+    blocks: [...document.querySelectorAll('.gcu-block')].map(b => [...b.querySelectorAll('.gcu-abbr')].map(n => n.textContent).join('/')),
+    scores: [...document.querySelectorAll('.gcu-block')][3].querySelector('.gcu-score').textContent,
+    wires: document.querySelectorAll('.gcu-wire').length
+  }))()`);
+  assert.equal(chave.title, 'CHAVE');
+  assert.deepEqual(chave.blocks, ['CRU/FLA', 'PAL/COR', 'SAO/CAM', 'GRE/INT', 'CRU/PAL', 'CAM/GRE', 'A DEFINIR/A DEFINIR']);
+  assert.equal(chave.scores, '2 (4)', 'agregado e pênaltis');
+  assert.equal(chave.wires, 12);
+
+  await call('/api/patch', { visual: { cupShow: { id: Date.now(), action: 'hide' } } });
+  await wait(1200);
+  const after = await client.run(`({ stage: document.querySelectorAll('.geo-cup-stage').length, scene: getComputedStyle(document.querySelector('.geo-scene')).visibility })`);
+  assert.deepEqual(after, { stage: 0, scene: 'visible' });
+});
