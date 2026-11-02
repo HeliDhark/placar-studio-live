@@ -323,3 +323,12 @@ body[data-active-page="live"] .page-heading p{display:none}
 .promo-logo-preview img{max-height:48px;max-width:160px;object-fit:contain;background:repeating-conic-gradient(#555 0 25%,#333 0 50%) 0 0/12px 12px;border-radius:4px}
 
 .poll-rows{display:grid;gap:4px;margin:6px 0}
+
+/* GC de nome e de entrevista com até 3 pessoas (1.0.99) */
+.gc-people-bar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:6px 0}
+.gc-people-bar label{min-width:150px}
+.gc-people-bar .hint{flex:1;min-width:220px;margin:0 0 6px}
+.gc-extra-people{display:grid;gap:8px;margin-bottom:8px}
+.gc-person{display:grid;grid-template-columns:auto 1fr 1fr 150px auto;gap:8px;align-items:end;padding:8px;border:1px solid var(--line, #2a3242);border-radius:10px}
+.gc-person.is-interview{grid-template-columns:auto 120px 1fr 1fr 1fr 150px auto}
+.gc-person .gc-person-tag{align-self:center;font-weight:700;font-size:12px;color:var(--muted)}

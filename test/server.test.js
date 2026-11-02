@@ -491,7 +491,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.98'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.99'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -2400,7 +2400,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.98'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.99'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });
@@ -2490,7 +2490,7 @@ test('textos (Modelo TV): servidor normaliza o GC de nome e o lower third; paine
     nameShow: { id: 3, action: 'show', seconds: 500, fixed: 1, name: 'N'.repeat(90), line: 'L'.repeat(120) },
     textShow: { id: 4, action: 'x', seconds: 0, fixed: false, topic: 'T'.repeat(80), body: 'B'.repeat(300) }
   } });
-  assert.deepEqual(saved.visual.nameShow, { id: 3, action: 'show', seconds: 120, fixed: true, name: 'N'.repeat(60), line: 'L'.repeat(80) });
+  assert.deepEqual(saved.visual.nameShow, { id: 3, action: 'show', seconds: 120, fixed: true, name: 'N'.repeat(60), line: 'L'.repeat(80), side: 'home', position: 'auto', people: [] });
   assert.deepEqual(saved.visual.textShow, { id: 4, action: 'hide', seconds: 10, fixed: false, topic: 'T'.repeat(50), body: 'B'.repeat(160) });
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/data-live-section="texts"/, /id="nameShowName"/, /id="nameShowLine"/, /id="nameShowButton"/, /id="nameHideButton"/, /id="textShowTopic"/, /id="textShowBody"/, /id="textShowButton"/, /id="textHideButton"/]) assert.match(control, pattern);
@@ -2527,8 +2527,17 @@ test('entrevista e resultado (Modelo TV): servidor normaliza os pedidos; painel 
     interviewShow: { id: 21, action: 'show', side: 'x', name: 'N'.repeat(80), role: 'R'.repeat(60), seconds: 0, fixed: 1 },
     resultShow: { id: 22, action: 'show', mode: 'other', homeId: 'team_a', awayId: 'team_b', homeScore: '150', awayScore: 'x', body: 'B'.repeat(200), seconds: 5 }
   } });
-  assert.deepEqual(saved.visual.interviewShow, { id: 21, action: 'show', seconds: 10, fixed: true, name: 'N'.repeat(60), role: 'R'.repeat(40), side: 'home' });
+  assert.deepEqual(saved.visual.interviewShow, { id: 21, action: 'show', seconds: 10, fixed: true, name: 'N'.repeat(60), role: 'R'.repeat(40), side: 'home', position: 'auto', people: [] });
   assert.deepEqual(saved.visual.resultShow, { id: 22, action: 'show', seconds: 5, fixed: false, body: 'B'.repeat(160), mode: 'other', homeId: 'team_a', awayId: 'team_b', homeScore: 99, awayScore: '' });
+  // Até 3 pessoas; sem nome sai; lado e posição validados.
+  const many = await post({ visual: { interviewShow: { id: 24, action: 'show', people: [
+    { name: 'A', role: 'Goleiro', side: 'away', position: 'center' }, { name: '', role: 'x' }, { name: 'B', side: 'x', position: 'meio' },
+    { name: 'C' }, { name: 'D' }
+  ] } } });
+  assert.deepEqual(many.visual.interviewShow.people, [
+    { name: 'A', role: 'Goleiro', side: 'away', position: 'center' }, { name: 'B', role: '', side: 'home', position: 'auto' },
+    { name: 'C', role: '', side: 'home', position: 'auto' }
+  ]);
   const plain = await post({ visual: { resultShow: { id: 23, action: 'show', mode: 'qualquer' } } });
   assert.equal(plain.visual.resultShow.mode, 'game');
   const control = await fetch(`${origin}/control.html`).then(response => response.text());

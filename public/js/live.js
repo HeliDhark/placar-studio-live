@@ -1102,10 +1102,69 @@
       $('#interviewName').value = player.name;
       $('#interviewRole').value = (window.PlacarTvTextsRules && window.PlacarTvTextsRules.roleFor(player.position)) || { GK: 'Goleiro', DF: 'Defensor', MF: 'Meia', FW: 'Atacante' }[player.position] || '';
     });
+    // Até 3 pessoas por GC: a primeira nos campos de sempre, as outras em linhas "+ pessoa" (cada uma com posição).
+    const GC_POSITIONS = [['auto', 'Automática'], ['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']];
+    const gcField = (label, node) => { const wrap = document.createElement('label'); wrap.append(label, node); return wrap; };
+    const gcInput = (field, max, placeholder) => {
+      const input = document.createElement('input');
+      input.maxLength = max;
+      input.placeholder = placeholder;
+      input.dataset.field = field;
+      return input;
+    };
+    const gcSelect = (field, options) => { const select = document.createElement('select'); select.dataset.field = field; options.forEach(([value, text]) => select.appendChild(new Option(text, value))); return select; };
+    const gcRows = kind => $$(`#${kind}ExtraPeople .gc-person`);
+    const gcRefresh = kind => {
+      gcRows(kind).forEach((row, index) => { $('.gc-person-tag', row).textContent = `Pessoa ${index + 2}`; });
+      $(`#${kind}AddPerson`).disabled = gcRows(kind).length >= 2;
+    };
+    const lineupPlayersOf = side => {
+      const lineup = ((game() || {}).lineups || {})[side] || {};
+      return [...(lineup.starters || []), ...(lineup.bench || [])].filter(player => player && String(player.name || '').trim());
+    };
+    const roleOf = player => (window.PlacarTvTextsRules && window.PlacarTvTextsRules.roleFor(player.position)) || '';
+    function gcAddPerson(kind) {
+      if (gcRows(kind).length >= 2) return;
+      const row = document.createElement('div');
+      row.className = `gc-person${kind === 'interview' ? ' is-interview' : ''}`;
+      const tag = document.createElement('span');
+      tag.className = 'gc-person-tag';
+      row.appendChild(tag);
+      if (kind === 'interview') {
+        const side = gcSelect('side', [['home', 'Casa'], ['away', 'Visitante']]);
+        const player = gcSelect('player', [['', 'Escolher da escalação…']]);
+        const fill = () => player.replaceChildren(new Option('Escolher da escalação…', ''), ...lineupPlayersOf(side.value).map((item, index) => new Option([item.number, item.name].filter(Boolean).join(' '), String(index))));
+        side.addEventListener('change', fill);
+        player.addEventListener('focus', fill);
+        player.addEventListener('change', () => {
+          const chosen = lineupPlayersOf(side.value)[Number(player.value)];
+          if (!chosen) return;
+          $('[data-field="name"]', row).value = chosen.name;
+          $('[data-field="role"]', row).value = roleOf(chosen);
+        });
+        row.append(gcField('Time', side), gcField('Jogador', player), gcField('Nome', gcInput('name', 60, 'Nome')), gcField('Função', gcInput('role', 40, 'Função')));
+      } else {
+        row.append(gcField('Nome', gcInput('name', 60, 'Nome')), gcField('Segunda linha', gcInput('line', 80, 'Segunda linha')));
+      }
+      row.appendChild(gcField('Posição', gcSelect('position', GC_POSITIONS)));
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'button ghost small';
+      remove.textContent = '×';
+      remove.title = 'Tirar esta pessoa';
+      remove.addEventListener('click', () => { row.remove(); gcRefresh(kind); });
+      row.appendChild(remove);
+      $(`#${kind}ExtraPeople`).appendChild(row);
+      gcRefresh(kind);
+    }
+    const gcExtraPeople = kind => gcRows(kind).map(row => Object.fromEntries($$('[data-field]', row).filter(node => node.dataset.field !== 'player').map(node => [node.dataset.field, node.value.trim()]))).filter(person => person.name);
+    $('#nameAddPerson').addEventListener('click', () => gcAddPerson('name'));
+    $('#interviewAddPerson').addEventListener('click', () => gcAddPerson('interview'));
     $('#interviewShowButton').addEventListener('click', () => {
       const name = $('#interviewName').value.trim();
       if (!name) return control.toast('Escreva o nome (ou escolha o jogador).', true);
-      control.queuePatch({ visual: { interviewShow: { id: Date.now(), action: 'show', seconds: textSeconds('#interviewSeconds'), fixed: $('#interviewFixed').checked, side: $('#interviewSide').value, name, role: $('#interviewRole').value.trim() } } });
+      const main = { side: $('#interviewSide').value, name, role: $('#interviewRole').value.trim(), position: $('#interviewPosition').value };
+      control.queuePatch({ visual: { interviewShow: { id: Date.now(), action: 'show', seconds: textSeconds('#interviewSeconds'), fixed: $('#interviewFixed').checked, ...main, people: [main, ...gcExtraPeople('interview')] } } });
     });
     $('#interviewHideButton').addEventListener('click', () => control.queuePatch({ visual: { interviewShow: { id: Date.now(), action: 'hide' } } }));
     // Resultado (Modelo TV): jogo da cena ou outro jogo com times do Banco.
@@ -1199,7 +1258,8 @@
     $('#nameShowButton').addEventListener('click', () => {
       const name = $('#nameShowName').value.trim();
       if (!name) return control.toast('Escreva o nome.', true);
-      control.queuePatch({ visual: { nameShow: { id: Date.now(), action: 'show', seconds: textSeconds('#nameShowSeconds'), fixed: $('#nameShowFixed').checked, name, line: $('#nameShowLine').value.trim() } } });
+      const main = { name, line: $('#nameShowLine').value.trim(), position: $('#nameShowPosition').value };
+      control.queuePatch({ visual: { nameShow: { id: Date.now(), action: 'show', seconds: textSeconds('#nameShowSeconds'), fixed: $('#nameShowFixed').checked, ...main, people: [main, ...gcExtraPeople('name')] } } });
     });
     $('#nameHideButton').addEventListener('click', () => control.queuePatch({ visual: { nameShow: { id: Date.now(), action: 'hide' } } }));
     $('#textShowButton').addEventListener('click', () => {

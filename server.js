@@ -1254,10 +1254,16 @@ function migrateState(value) {
       ...Object.fromEntries(Object.entries(fields).map(([key, max]) => [key, cleanText(request[key], max)]))
     };
   };
-  value.visual.nameShow = textRequest(value.visual.nameShow, { name: 60, line: 80 });
+  // GC de nome e de entrevista com até 3 pessoas (people) e posição: auto, left, center ou right.
+  const gcPosition = value => (['left', 'center', 'right'].includes(value) ? value : 'auto');
+  const gcPeople = (source, fields) => (safeObject(source) && Array.isArray(source.people) ? source.people : []).filter(safeObject)
+    .map(person => ({ ...Object.fromEntries(Object.entries(fields).map(([key, max]) => [key, cleanText(person[key], max)])), side: person.side === 'away' ? 'away' : 'home', position: gcPosition(person.position) }))
+    .filter(person => person.name).slice(0, 3);
+  const gcRequest = (source, fields) => ({ ...textRequest(source, fields), side: safeObject(source) && source.side === 'away' ? 'away' : 'home', position: gcPosition(safeObject(source) && source.position), people: gcPeople(source, fields) });
+  value.visual.nameShow = gcRequest(value.visual.nameShow, { name: 60, line: 80 });
   value.visual.textShow = textRequest(value.visual.textShow, { topic: 50, body: 160 });
   // GC de entrevista (lado, nome, função) e lower third de resultado (jogo da cena ou outro jogo do Banco + texto).
-  value.visual.interviewShow = { ...textRequest(value.visual.interviewShow, { name: 60, role: 40 }), side: safeObject(value.visual.interviewShow) && value.visual.interviewShow.side === 'away' ? 'away' : 'home' };
+  value.visual.interviewShow = gcRequest(value.visual.interviewShow, { name: 60, role: 40 });
   // Próximo jogo no centro: times do Banco (nomes podem ser trocados), linha de cima e a de baixo (dia e hora,
   // agora ou texto livre com etiqueta).
   const matchupRaw = safeObject(value.visual.matchupShow) ? value.visual.matchupShow : {};

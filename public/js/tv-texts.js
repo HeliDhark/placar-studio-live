@@ -8,7 +8,42 @@
   // ---- Regras puras ----
   const text = value => String(value === undefined || value === null ? '' : value).trim();
   const upper = value => text(value).toLocaleUpperCase('pt-BR');
-  const nameSnapshot = request => ({ name: upper(request && request.name), line: upper(request && request.line) });
+  // GC de nome e de entrevista com até 3 pessoas (pedido antigo, sem "people", vira uma pessoa).
+  // Posição: 'auto' (pela quantidade) ou escolhida: 'left', 'center', 'right'.
+  const GC_MAX_PEOPLE = 3;
+  const GC_GAP = 40;
+  const GC_POSITIONS = ['left', 'center', 'right'];
+  const positionOf = value => (GC_POSITIONS.includes(value) ? value : 'auto');
+  const peopleOf = request => {
+    const req = request || {};
+    const list = Array.isArray(req.people) ? req.people : [req];
+    return list.filter(person => person && text(person.name)).slice(0, GC_MAX_PEOPLE);
+  };
+  function gcSlots(positions) {
+    const automatic = { 1: ['left'], 2: ['left', 'right'], 3: ['left', 'center', 'right'] }[positions.length] || GC_POSITIONS;
+    const taken = new Set(positions.filter(position => GC_POSITIONS.includes(position)));
+    return positions.map(position => {
+      if (GC_POSITIONS.includes(position)) return position;
+      const free = automatic.find(slot => !taken.has(slot)) || GC_POSITIONS.find(slot => !taken.has(slot)) || 'left';
+      taken.add(free);
+      return free;
+    });
+  }
+  // Deslocamento de um GC que vai de "left" a "right" (px da tela) desenhado à esquerda.
+  function gcShift(position, left, right) {
+    if (position === 'right') return 1920 - left - right;
+    if (position === 'center') return 960 - (left + right) / 2;
+    return 0;
+  }
+  // Largura máxima da caixa para caberem "count" GCs lado a lado (margens iguais nos dois lados).
+  function gcBoxMax(count, left, boxLeft, max) {
+    const per = (1920 - 2 * left - (count - 1) * GC_GAP) / Math.max(1, count);
+    return Math.min(max, Math.floor(per - (boxLeft - left)));
+  }
+  const nameSnapshot = request => {
+    const people = peopleOf(request).map(person => ({ name: upper(person.name), line: upper(person.line), position: positionOf(person.position) }));
+    return { name: people[0] ? people[0].name : '', line: people[0] ? people[0].line : '', people };
+  };
   const textSnapshot = request => ({ topic: upper(request && request.topic), body: upper(request && request.body) });
 
   const validHex = value => (/^#[0-9a-f]{6}$/i.test(text(value)) ? text(value).toLowerCase() : '');
@@ -17,9 +52,12 @@
 
   // Entrevista: nome e função digitados (ou do jogador escolhido), escudo do time do lado no jogo da cena.
   function interviewSnapshot(request, game) {
-    const side = request && request.side === 'away' ? 'away' : 'home';
-    const team = (game && game.teams && game.teams[side]) || {};
-    return { name: upper(request && request.name), role: upper(request && request.role), crest: text(team.crest), abbr: upper(team.abbr) || (side === 'home' ? 'CAS' : 'FOR') };
+    const people = peopleOf(request).map(person => {
+      const side = person.side === 'away' ? 'away' : 'home';
+      const team = (game && game.teams && game.teams[side]) || {};
+      return { name: upper(person.name), role: upper(person.role), crest: text(team.crest), abbr: upper(team.abbr) || (side === 'home' ? 'CAS' : 'FOR'), position: positionOf(person.position) };
+    });
+    return { ...(people[0] || { name: '', role: '', crest: '', abbr: '' }), people };
   }
 
   // Resultado: o jogo da cena (times e placar atuais) ou outro jogo (times do Banco e placar digitado).
@@ -91,7 +129,7 @@
     return { question: upper(req.question), options: options.map(option => ({ ...option, text: pollLabel(option.value), win: option.value === top })), qr: text(req.qr), qrText: upper(req.qrText) };
   }
 
-  window.PlacarTvTextsRules = { nameSnapshot, textSnapshot, interviewSnapshot, resultSnapshot, crowdSnapshot, matchupSnapshot, pollSnapshot, thousands, roleFor };
+  window.PlacarTvTextsRules = { gcSlots, gcShift, gcBoxMax, nameSnapshot, textSnapshot, interviewSnapshot, resultSnapshot, crowdSnapshot, matchupSnapshot, pollSnapshot, thousands, roleFor };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -108,6 +146,9 @@
   const RESULT = { top: 947, height: 65, crest: 76, gap: 5 };
   // Entrevista: escudo da altura do bloco (nome + função), centrado na altura e entrando na caixa.
   const INTERVIEW_CREST = 104;
+  // Escudo em x 172 e caixas no centro dele (x 224), como em overlay.css.
+  const INTERVIEW_LEFT = 172;
+  const INTERVIEW_BOX_LEFT = INTERVIEW_LEFT + INTERVIEW_CREST / 2;
   const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   const clamp01 = v => Math.max(0, Math.min(1, v));
   // Curva do pacote da Globo, cubic-bezier(.42,0,0,1).
@@ -147,26 +188,47 @@
     if (label.scrollWidth > room) label.style.transform = `scaleX(${(room / label.scrollWidth).toFixed(4)})`;
   }
 
+  // Até 3 GCs lado a lado: cada pessoa num grupo, desenhado à esquerda e deslocado para a sua posição.
+  // one(person, group, maxWidth) desenha e devolve { right, progress }.
+  function buildPeople(snap, root, left, boxLeft, one) {
+    const people = snap.people && snap.people.length ? snap.people : [snap];
+    const slots = gcSlots(people.map(person => person.position || 'auto'));
+    const max = gcBoxMax(people.length, left, boxLeft, NAME_MAX);
+    const parts = people.map((person, index) => {
+      const group = make('tvt-group', root);
+      group.dataset.position = slots[index];
+      const part = one(person, group, max);
+      const shift = gcShift(slots[index], left, part.right);
+      if (shift) group.style.transform = `translateX(${shift.toFixed(1)}px)`;
+      return part;
+    });
+    return ms => parts.forEach(part => part.progress(ms));
+  }
+
   function buildName(snap, root) {
+    return buildPeople(snap, root, LEFT, LEFT, buildNameOne);
+  }
+
+  function buildNameOne(snap, root, max) {
     const nameBox = make('tvt-name', root);
     const nameLabel = make('tvt-label', nameBox, 'span');
     nameLabel.textContent = snap.name;
     const lineBox = snap.line ? make('tvt-line', root) : null;
     const lineLabel = lineBox ? make('tvt-label', lineBox, 'span') : null;
     if (lineLabel) lineLabel.textContent = snap.line;
-    // As duas caixas com a mesma largura: a do texto mais comprido, entre 420 e 1200 px.
+    // As duas caixas com a mesma largura: a do texto mais comprido, entre 420 e 1200 px (menos com 2 ou 3 pessoas).
     const natural = Math.max(nameLabel.scrollWidth + 65, lineLabel ? lineLabel.scrollWidth + 60 : 0);
-    const width = Math.max(NAME_MIN, Math.min(NAME_MAX, natural));
+    const width = Math.max(Math.min(NAME_MIN, max), Math.min(max, natural));
     [nameBox, lineBox].filter(Boolean).forEach(box => { box.style.width = `${width}px`; });
     squeeze(nameLabel, width - 65);
     if (lineLabel) squeeze(lineLabel, width - 60);
-    return ms => {
+    return { right: LEFT + width, progress: ms => {
       if (lineBox) wipe(lineBox, span(ms, 0, 350));
       wipe(nameBox, span(ms, 200, 600));
       const enter = span(ms, 350, 750);
       nameLabel.style.opacity = String(span(ms, 350, 650));
       nameLabel.style.marginLeft = enter >= 1 ? '' : `${(40 * (1 - enter)).toFixed(1)}px`;
-    };
+    } };
   }
 
   function buildText(snap, root) {
@@ -235,6 +297,10 @@
   }
 
   function buildInterview(snap, root) {
+    return buildPeople(snap, root, INTERVIEW_LEFT, INTERVIEW_BOX_LEFT, buildInterviewOne);
+  }
+
+  function buildInterviewOne(snap, root, max) {
     const crest = crestNode(root, 'tvt-crest is-interview', snap, INTERVIEW_CREST);
     const nameBox = make('tvt-name is-interview', root);
     const nameLabel = make('tvt-label', nameBox, 'span');
@@ -242,20 +308,20 @@
     const roleBox = snap.role ? make('tvt-line is-interview', root) : null;
     const roleLabel = roleBox ? make('tvt-label', roleBox, 'span') : null;
     if (roleLabel) roleLabel.textContent = snap.role;
-    // Mesma regra do GC de nome; o texto começa depois do escudo (92 px de recuo).
-    const natural = Math.max(nameLabel.scrollWidth + 127, roleLabel ? roleLabel.scrollWidth + 122 : 0);
-    const width = Math.max(440, Math.min(NAME_MAX, natural));
+    // Mesma regra do GC de nome; a caixa começa no centro do escudo e o texto depois dele (74 px de recuo).
+    const natural = Math.max(nameLabel.scrollWidth + 109, roleLabel ? roleLabel.scrollWidth + 104 : 0);
+    const width = Math.max(Math.min(422, max), Math.min(max, natural));
     [nameBox, roleBox].filter(Boolean).forEach(node => { node.style.width = `${width}px`; });
-    squeeze(nameLabel, width - 127);
-    if (roleLabel) squeeze(roleLabel, width - 122);
-    return ms => {
+    squeeze(nameLabel, width - 109);
+    if (roleLabel) squeeze(roleLabel, width - 104);
+    return { right: INTERVIEW_BOX_LEFT + width, progress: ms => {
       popCrests([crest], ms);
       if (roleBox) wipe(roleBox, span(ms, 100, 450));
       wipe(nameBox, span(ms, 200, 600));
       const enter = span(ms, 350, 750);
       nameLabel.style.opacity = String(span(ms, 350, 650));
       nameLabel.style.marginLeft = enter >= 1 ? '' : `${(40 * (1 - enter)).toFixed(1)}px`;
-    };
+    } };
   }
 
   function buildResult(snap, root) {

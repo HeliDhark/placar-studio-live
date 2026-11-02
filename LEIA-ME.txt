@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.98
+PLACAR STUDIO LIVE 1.0.99
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+GC de nome e de entrevista com até 3 pessoas (1.0.99): no Ao vivo > Textos, "+ pessoa" acrescenta a 2ª e a
+3ª pessoa (cada uma com nome e função, ou time e jogador). Posição: Automática (1 à esquerda; 2 esquerda e
+direita; 3 esquerda, centro e direita) ou escolhida (Esquerda, Centro, Direita), também para uma pessoa só.
+Todas entram e saem juntas.
 
 Período por lista e máximo de reservas (1.0.98): no Ao vivo, clicar no período (ex.: FINAL) abre a lista
 para escolher qualquer estágio; as setas continuam. No Preparar > Escalação, "Máximo de reservas" (começa em 12):

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.98">
-  <link rel="stylesheet" href="css/live.css?v=1.0.98">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.98">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.98">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.98">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.99">
+  <link rel="stylesheet" href="css/live.css?v=1.0.99">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.99">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.99">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.99">
 </head>
 <body>
   <div class="app-shell">
@@ -221,6 +221,7 @@
             <span class="eyebrow">MODELO 3</span><h2>GC de nome</h2>
             <p class="hint">Canto inferior esquerdo: nome e, embaixo, a função ou o local. Um texto por vez: se o lower third estiver no ar, ele sai.</p>
             <div class="form-grid two"><label>Nome<input id="nameShowName" maxlength="60" placeholder="Ex.: Ana Ribeiro"></label><label>Segunda linha<input id="nameShowLine" maxlength="80" placeholder="Ex.: Repórter · Allianz Parque"></label></div>
+            <div class="gc-people-bar"><label>Posição<select id="nameShowPosition"><option value="auto">Automática</option><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></label><button type="button" id="nameAddPerson" class="button ghost small">+ pessoa</button><span class="hint">Até 3 ao mesmo tempo. Automática: 1 à esquerda; 2 esquerda e direita; 3 esquerda, centro e direita.</span></div><div id="nameExtraPeople" class="gc-extra-people"></div>
             <div class="stat-footer"><button id="nameShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="nameShowSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="nameShowFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="nameHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-text-card" data-live-section="texts">
@@ -234,6 +235,7 @@
             <p class="hint">Escudo do time, nome e função. Escolha o jogador da escalação (a função vem da posição) ou escreva à mão.</p>
             <div class="form-grid two"><label>Time<select id="interviewSide"><option value="home">Casa</option><option value="away">Visitante</option></select></label><label>Jogador<select id="interviewPlayer"><option value="">Escolher da escalação…</option></select></label></div>
             <div class="form-grid two"><label>Nome<input id="interviewName" maxlength="60" placeholder="Ex.: Santiago Sosa"></label><label>Função<input id="interviewRole" maxlength="40" placeholder="Ex.: Meia, Técnico, Autor do gol"></label></div>
+            <div class="gc-people-bar"><label>Posição<select id="interviewPosition"><option value="auto">Automática</option><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></label><button type="button" id="interviewAddPerson" class="button ghost small">+ pessoa</button><span class="hint">Até 3 ao mesmo tempo. Automática: 1 à esquerda; 2 esquerda e direita; 3 esquerda, centro e direita.</span></div><div id="interviewExtraPeople" class="gc-extra-people"></div>
             <div class="stat-footer"><button id="interviewShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="interviewSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="interviewFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="interviewHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-result-card" data-live-section="texts">
@@ -770,26 +772,26 @@
   </div>
   <div id="toast" class="toast"></div>
   <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
-  <script src="js/common.js?v=1.0.98"></script>
-  <script src="js/standings.js?v=1.0.98"></script>
-  <script src="js/round-feed.js?v=1.0.98"></script>
-  <script src="js/control-rules.js?v=1.0.98"></script>
-  <script src="js/cup-feed.js?v=1.0.98"></script>
-  <script src="js/catalog-apply.js?v=1.0.98"></script>
-  <script src="js/catalog-standings.js?v=1.0.98"></script>
-  <script src="js/knockout.js?v=1.0.98"></script>
-  <script src="js/catalog-knockout.js?v=1.0.98"></script>
-  <script src="js/sofascore-import.js?v=1.0.98"></script>
-  <script src="js/catalog-tree.js?v=1.0.98"></script>
-  <script src="js/tracks-player.js?v=1.0.98"></script>
-  <script src="js/tracks-panel.js?v=1.0.98"></script>
-  <script src="js/flag-shield.js?v=1.0.98"></script>
-  <script src="js/catalog.js?v=1.0.98"></script>
-  <script src="js/control-core.js?v=1.0.98"></script>
-  <script src="js/live.js?v=1.0.98"></script>
-  <script src="js/prepare-tree.js?v=1.0.98"></script>
-  <script src="js/prepare.js?v=1.0.98"></script>
-  <script src="js/scenes.js?v=1.0.98"></script>
-  <script src="js/settings.js?v=1.0.98"></script>
+  <script src="js/common.js?v=1.0.99"></script>
+  <script src="js/standings.js?v=1.0.99"></script>
+  <script src="js/round-feed.js?v=1.0.99"></script>
+  <script src="js/control-rules.js?v=1.0.99"></script>
+  <script src="js/cup-feed.js?v=1.0.99"></script>
+  <script src="js/catalog-apply.js?v=1.0.99"></script>
+  <script src="js/catalog-standings.js?v=1.0.99"></script>
+  <script src="js/knockout.js?v=1.0.99"></script>
+  <script src="js/catalog-knockout.js?v=1.0.99"></script>
+  <script src="js/sofascore-import.js?v=1.0.99"></script>
+  <script src="js/catalog-tree.js?v=1.0.99"></script>
+  <script src="js/tracks-player.js?v=1.0.99"></script>
+  <script src="js/tracks-panel.js?v=1.0.99"></script>
+  <script src="js/flag-shield.js?v=1.0.99"></script>
+  <script src="js/catalog.js?v=1.0.99"></script>
+  <script src="js/control-core.js?v=1.0.99"></script>
+  <script src="js/live.js?v=1.0.99"></script>
+  <script src="js/prepare-tree.js?v=1.0.99"></script>
+  <script src="js/prepare.js?v=1.0.99"></script>
+  <script src="js/scenes.js?v=1.0.99"></script>
+  <script src="js/settings.js?v=1.0.99"></script>
 </body>
 </html>
