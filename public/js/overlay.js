@@ -260,6 +260,7 @@
       if (lastScoreboardTemplate === 'geometrico') {
         if (window.PlacarGeometrico) window.PlacarGeometrico.hide(true);
         if (window.PlacarGeoStrips) window.PlacarGeoStrips.clear();
+        if (window.PlacarGeoShootout) window.PlacarGeoShootout.clear();
         if (window.PlacarGeoIntro) window.PlacarGeoIntro.stop(false);
         if (window.PlacarGeoTable) window.PlacarGeoTable.stop(false);
       } else if (lastScoreboardTemplate === 'linha') {
@@ -337,6 +338,8 @@
         else if ((event.type === 'goal' || event.type === 'goalTest') && geoShown && (side === 'home' || side === 'away')) geo.goal(side);
       });
       renderGeo(game, scoreboardModule, geoShown, firstRender);
+      // Pênaltis: o quadro da disputa fica preso embaixo do relógio.
+      if (window.PlacarGeoShootout) window.PlacarGeoShootout.render(linhaShootout(game), geoShown);
       // Faixas do Geométrico (gol com autor, cartão, substituição, VAR) pelos acontecimentos novos da central.
       const geoStrips = window.PlacarGeoStrips;
       const geoRules = window.PlacarGeoStripRules;
@@ -353,6 +356,7 @@
     }
     if (geo) geo.hide();
     if (window.PlacarGeoStrips) window.PlacarGeoStrips.clear();
+    if (window.PlacarGeoShootout) window.PlacarGeoShootout.render(null, false);
     if (window.PlacarGeoIntro) window.PlacarGeoIntro.stop(false);
     if (window.PlacarGeoTable) window.PlacarGeoTable.stop(false);
     if (scoreboardModule.template === 'linha' && linha) {
