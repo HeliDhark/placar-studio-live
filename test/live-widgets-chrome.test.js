@@ -98,6 +98,8 @@ test('Cena live: montar pelo painel; campo 16:9 com o rastreador do jogo, QR e a
   assert.deepEqual([built.live.chat.enabled, built.live.chat.x, built.live.chat.y, built.live.chat.width, built.live.chat.height], [true, 36, 880, 1848, 180]);
   assert.deepEqual([built.fixed.enabled, built.fixed.y, built.fixed.centerScoreboard], [true, -147, true]);
 
+  // Com o anti-serrilhado ligado (ele estica todo canvas para a tela inteira), o QR continua do tamanho certo.
+  await post('/api/patch', { settings: { supersampling: true } });
   await client.cdp('Page.navigate', { url: `${origin}/overlay.html` });
   await wait(3000);
   const view = await client.run(`(() => {
@@ -105,14 +107,14 @@ test('Cena live: montar pelo painel; campo 16:9 com o rastreador do jogo, QR e a
     const field = document.querySelector('.lw-field');
     const frame = document.querySelector('.lw-field-frame');
     const qr = document.querySelector('.lw-qr-code');
-    return { field: field && r(field), body: r(document.querySelector('.lw-field-body')), src: frame && frame.src, frame: frame && [frame.style.width, frame.style.transform], qr: qr && [qr.width, qr.height], qrBox: r(document.querySelector('.lw-qr')), title: document.querySelector('.lw-qr .lw-bar').textContent, chat: document.querySelector('.lw-chat') && r(document.querySelector('.lw-chat')), chatTitle: document.querySelector('.lw-chat .lw-bar') && document.querySelector('.lw-chat .lw-bar').textContent.trim(), alert: Boolean(document.querySelector('.lw-alert')) };
+    return { field: field && r(field), body: r(document.querySelector('.lw-field-body')), src: frame && frame.src, frame: frame && [frame.style.width, frame.style.transform], qr: qr && [qr.tagName, r(qr)[2], r(qr)[3], qr.querySelectorAll('path').length], qrBox: r(document.querySelector('.lw-qr')), title: document.querySelector('.lw-qr .lw-bar').textContent, chat: document.querySelector('.lw-chat') && r(document.querySelector('.lw-chat')), chatTitle: document.querySelector('.lw-chat .lw-bar') && document.querySelector('.lw-chat .lw-bar').textContent.trim(), alert: Boolean(document.querySelector('.lw-alert')) };
   })()`);
   assert.deepEqual(view.field, [594, 548, 500, 40 + 281]);
   assert.equal(view.body[3], 281, 'corpo 16:9');
   assert.equal(view.src, 'https://www.sofascore.com/api/v1/event/16285070/live-match-tracker/pt/invert-teams/false');
-  assert.deepEqual(view.frame, ['640px', 'scale(0.7813)'], 'o widget roda com 640 px (abaixo disso não desenha) e a escala leva ao quadro');
-  assert.deepEqual(view.qr, [384, 384]);
-  assert.deepEqual(view.qrBox.slice(0, 3), [1110, 548, 216]);
+  assert.deepEqual(view.frame, ['620px', 'scale(0.8065)'], 'o widget roda com 620 px (16:9; abaixo de ~600 não desenha) e a escala leva ao quadro');
+  assert.deepEqual(view.qr, ['svg', 192, 192, 1], 'QR em SVG, do tamanho do quadro');
+  assert.deepEqual(view.qrBox, [1110, 548, 216, 40 + 216], 'o quadro do QR não cresce');
   assert.match(view.title, /MANDE SEU\s*PIX/);
   assert.deepEqual(view.chat, [36, 880, 1848, 180], 'chat na faixa de baixo');
   assert.equal(view.chatTitle, 'CHAT');

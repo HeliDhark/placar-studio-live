@@ -45,7 +45,7 @@
 
   // ---- Desenho ----
   const ALERT_MS = 9000;
-  const TRACKER_WIDTH = 640;
+  const TRACKER_WIDTH = 620;
   const ALERT_OUT_MS = 450;
   let root = null;
   let fieldKey = '';
@@ -107,17 +107,17 @@
       const body = make('lw-field-body', node);
       body.style.height = `${fieldHeight(width) - FIELD_HEAD}px`;
       if (eventId) {
-        // O widget da Sportradar só desenha a partir de ~600 px de largura: ele roda sempre com 640 px e a escala
-        // leva ao tamanho do quadro. O campo é ~2:1: fica inteiro no meio do 16:9, com faixas escuras em cima e embaixo.
+        // O widget da Sportradar é 16:9 e só desenha a partir de ~600 px de largura (o máximo dele é 620): roda com
+        // 620 × 349 e a escala leva exatamente ao corpo 16:9 do quadro, sem corte.
         const frame = make('lw-field-frame', body, 'iframe');
         const scale = width / TRACKER_WIDTH;
         frame.src = trackerUrl(eventId);
         frame.setAttribute('scrolling', 'no');
         frame.setAttribute('allowtransparency', 'true');
         frame.style.width = `${TRACKER_WIDTH}px`;
-        frame.style.height = `${TRACKER_WIDTH / 2}px`;
+        frame.style.height = `${Math.round(TRACKER_WIDTH * 9 / 16)}px`;
         frame.style.transform = `scale(${scale.toFixed(4)})`;
-        frame.style.top = `${Math.round((width * 9 / 16 - width / 2) / 2)}px`;
+        frame.style.top = '0px';
       } else make('lw-empty', body).textContent = 'Cole o link do jogo no SofaScore';
       fieldKey = key;
     }
@@ -148,18 +148,28 @@
       const body = make('lw-qr-body', node);
       const matrix = qrMatrix(module.link, Boolean(logo));
       const inner = size - 24;
-      const canvas = make('lw-qr-code', body, 'canvas');
-      canvas.width = canvas.height = inner * 2;
-      canvas.style.width = canvas.style.height = `${inner}px`;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Em SVG (vetor): nítido em qualquer tamanho e fora do anti-serrilhado do placar, que estica todo canvas para a
+      // tela inteira. Margem de 2 módulos (a "zona quieta" mínima que os celulares leem bem).
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'lw-qr-code');
+      svg.setAttribute('width', String(inner));
+      svg.setAttribute('height', String(inner));
+      svg.setAttribute('shape-rendering', 'crispEdges');
+      const count = matrix ? matrix.length + 4 : 1;
+      svg.setAttribute('viewBox', `0 0 ${count} ${count}`);
+      const back = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      back.setAttribute('width', String(count));
+      back.setAttribute('height', String(count));
+      back.setAttribute('fill', bg);
+      svg.appendChild(back);
       if (matrix) {
-        // Margem de 2 módulos (a "zona quieta" mínima que os celulares leem bem).
-        const cell = canvas.width / (matrix.length + 4);
-        ctx.fillStyle = fg;
-        matrix.forEach((row, r) => row.forEach((dark, c) => { if (dark) ctx.fillRect(Math.floor((c + 2) * cell), Math.floor((r + 2) * cell), Math.ceil(cell), Math.ceil(cell)); }));
-      } else make('lw-empty', body).textContent = 'Coloque o link da doação';
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('fill', fg);
+        path.setAttribute('d', matrix.flatMap((row, r) => row.map((dark, c) => (dark ? `M${c + 2} ${r + 2}h1v1h-1z` : ''))).join(''));
+        svg.appendChild(path);
+      }
+      body.appendChild(svg);
+      if (!matrix) make('lw-empty', body).textContent = 'Coloque o link da doação';
       if (logo && matrix) {
         const badge = make('lw-qr-logo', body, 'img');
         badge.referrerPolicy = 'no-referrer';
