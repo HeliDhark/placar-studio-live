@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.96
+PLACAR STUDIO LIVE 1.0.97
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Ajustes da escalação (1.0.97): no Modelo TV, o goleiro fica na mesma coluna do zagueiro do meio e do
+centroavante; a foto do técnico cabe no painel; o escudo fica no meio da faixa do nome; a faixa na cor do time
+chega às pontas do painel dos reservas. Pelo link do SofaScore, o nome de quem entrou não vem mais com a nota
+nem com o minuto colados. Voltar a escalação de Manual para SofaScore automático relê o time e refaz as trocas.
+"Atualizar time no Banco" leva os nomes e números corrigidos e os titulares de agora.
 
 Fotos dos jogadores (1.0.96): importar um time do SofaScore já traz a foto de cada jogador e do técnico
 (pelo mesmo caminho dos escudos). Para os times que já estão no Banco, o botão "Buscar fotos" (no time,

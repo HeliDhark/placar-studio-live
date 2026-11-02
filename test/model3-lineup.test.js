@@ -106,6 +106,9 @@ test('buildLineupScene: foto do técnico dentro do painel e escudo no meio da fa
   const [x, y] = last(photo.tracks.location);
   assert.ok(Math.abs(x - 435.09) < 0.5 && Math.abs(y + width / 2 - 807.1) < 1, `${x} ${y}`);
   assert.ok(Math.abs(last(crest.tracks.location)[1] - 170.25) < 0.5, String(last(crest.tracks.location)[1]));
+  const strips = scene.layers.filter(layer => layer.fill && String(layer.fill.from).toLowerCase() === '#ff11113b');
+  assert.ok(strips.length >= 2);
+  assert.ok(strips.flatMap(strip => strip.tracks.scale || []).every(key => !(key.v[0] > 2 && key.v[0] < 2.08)), 'faixa da largura do painel');
 });
 
 test('buildLineupScene: marca cada camada com o dado', () => {

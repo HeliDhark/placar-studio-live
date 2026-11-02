@@ -484,6 +484,27 @@ test('Bateria 2 - Cenário 4: Desfazer substituição tripla simultânea', async
   assert.equal(undone.subLog.length, 0);
 });
 
+test('Bateria 2 - Cenário 4b: voltar de Manual para SofaScore relê o time e refaz a troca', async () => {
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL } });
+  const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };
+  await jsonPost('/api/sofascore', { ...base, lineups: matchLineups, substitutions: [] });
+  await jsonPost('/api/sofascore', { ...base, substitutions: [{ key: 'sub_ganso_60', side: 'home', minute: '60', outNumber: '32', outName: 'Acosta L.', inNumber: '10', inName: 'Ganso' }] });
+  let home = (await json('/api/state')).lineups.home;
+  assert.equal(home.starters[8].name, 'Ganso');
+
+  // Operador edita à mão (vira Manual) e depois volta para "SofaScore automático" (como o Preparar faz).
+  home.starters[2] = { ...home.starters[2], name: 'Nome Errado' };
+  await jsonPost('/api/patch', { lineups: { home: { ...home, source: 'manual' } } });
+  home = (await json('/api/state')).lineups.home;
+  await jsonPost('/api/patch', { lineups: { home: { ...rules.rearmFeedSubs(home), source: 'sofascore' } } });
+  await jsonPost('/api/sofascore', { ...base, lineups: matchLineups, substitutions: [] });
+
+  home = (await json('/api/state')).lineups.home;
+  assert.equal(home.starters[2].name, fluStarters[2].name, 'o time veio de novo do SofaScore');
+  assert.equal(home.starters[8].name, 'Ganso', 'a troca foi refeita');
+  assert.ok(!home.bench.some(player => player.name === 'Ganso'), 'Ganso saiu do banco');
+});
+
 test('Bateria 2 - Cenário 5: Verificação visual e renderização real no Google Chrome (CDP)', async t => {
   const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
   if (!fs.existsSync(chromePath)) {

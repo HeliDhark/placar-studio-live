@@ -227,3 +227,15 @@ test('Definir tempo segue o formato do placar: no de 45 minutos o valor vale den
   assert.equal(rules.clockInputSeconds('SECOND_HALF', continuous, min(90)), min(90));
   assert.equal(rules.clockInputSeconds('SECOND_HALF', { mode: 'countdown', displayMode: 'period' }, min(10)), min(10));
 });
+
+test('rearmFeedSubs: voltar ao SofaScore refaz as trocas já feitas por cima da leitura nova', () => {
+  const lineup = { source: 'manual', subLog: [
+    { pairs: [{ slot: 3, benchIndex: 2, out: { name: 'A. Barboza' }, in: { name: 'Arthur Gabriel' } }] },
+    { pairs: [{ slot: 5, benchIndex: 0, out: { name: '' }, in: { name: '' } }] }
+  ] };
+  const next = rules.rearmFeedSubs(lineup);
+  assert.equal(next.subLog[0].pairs[0].slot, -1);
+  assert.equal(next.subLog[1].pairs[0].slot, 5);
+  assert.equal(lineup.subLog[0].pairs[0].slot, 3, 'não mexe no original');
+  assert.deepEqual(plain(rules.rearmFeedSubs({ source: 'manual' })), { source: 'manual' });
+});

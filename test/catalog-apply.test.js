@@ -211,6 +211,23 @@ test('saveTeamFromGame salva time novo e escalação do alimentador sem duplicar
   assert.equal(updateResult.playerCount, 4);
 });
 
+test('saveTeamFromGame: atualizar leva o nome e o número novos e os titulares de agora', () => {
+  const { catalog } = fixture();
+  const game = {
+    teams: { home: { name: 'Arsenal' } },
+    lineups: { home: { formation: '4-3-3', starters: [{ number: '22', name: 'Raya D.', position: 'GK', externalId: 'fs_raya' }, { number: '7', name: 'Saka B.', position: 'FW', externalId: 'fs_saka' }], bench: [{ number: '20', name: 'Madueke N.', position: 'FW', externalId: 'fs_madueke' }] } }
+  };
+  apply.saveTeamFromGame(catalog, game, 'home');
+  game.lineups.home.starters[1] = { number: '11', name: 'Bukayo Saka', position: 'FW', externalId: 'fs_saka' };
+  [game.lineups.home.starters[0], game.lineups.home.bench[0]] = [{ ...game.lineups.home.bench[0] }, { ...game.lineups.home.starters[0] }];
+  const { team } = apply.saveTeamFromGame(catalog, game, 'home');
+  const saka = catalog.players.find(player => player.externalId === 'fs_saka');
+  assert.equal(saka.name, 'Bukayo Saka');
+  assert.equal(saka.memberships.find(item => item.teamId === team.id).number, '11');
+  const ids = ext => catalog.players.find(player => player.externalId === ext).id;
+  assert.deepEqual([...team.defaultStarterIds].sort(), [ids('fs_madueke'), ids('fs_saka')].sort(), 'Raya foi para o banco');
+});
+
 test('PES: exclusividade de clube - atleta ligado ao Clube B é desvinculado do Clube A automaticamente', () => {
   const { catalog } = fixture();
   // Time 0: Flamengo (tipo clube), Time 4: São Paulo (tipo clube)

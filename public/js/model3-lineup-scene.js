@@ -13,6 +13,7 @@
   const BOARD_HOLD = 33800;
   const COACH_PANEL = 418.6;
   const CREST_LIFT = 18;
+  const STRIP_SCALE = 2.08;
   // Deslocamento vertical entre duas chaves [ms, px], preso nas pontas.
   function liftAt(keys, ms) {
     const [[t0, v0], [t1, v1]] = keys;
@@ -98,7 +99,11 @@
       else if (layer.fill && layer.fill.type === 'image' && /^301/.test(layer.label)) layer.lineupRole = 'pitch';
       else if (layer.kind === 'shape' && String(layer.fill && layer.fill.color).toLowerCase() === '#ff161616' && Math.abs(firstX(layer) - 1477) < 20) layer.lineupRole = 'benchPanel';
       else if (layer.kind === 'group' && layer.label === 'Goleiro') markSlot(layer, players[0] || null);
-      else if (layer.kind === 'group' && layer.label === 'Técnico') {
+      // Faixas na cor do time em cima dos painéis do técnico e dos reservas: no pacote a dos reservas fica em 2,065 e não
+      // chega à ponta esquerda do painel (medido na tela: 2,08). A do técnico (2,085–2,09) já bate.
+      else if (layer.kind === 'shape' && String(layer.fill && layer.fill.from).toLowerCase() === '#ff11113b') {
+        (layer.tracks.scale || []).forEach(key => { if (key.v[0] > 2 && key.v[0] < STRIP_SCALE) key.v[0] = STRIP_SCALE; });
+      } else if (layer.kind === 'group' && layer.label === 'Técnico') {
         (layer.scene ? layer.scene.layers : []).forEach(item => { if (item.kind === 'text' && String(item.text.content).trim() === 'NOME') item.lineupRole = 'coachName'; });
       } else if (layer.kind === 'group' && layer.label === 'Escalação') {
         // Campo: um marcador por jogador, na posição do esquema (o "Grupo 3" original é o goleiro, em 960,540).

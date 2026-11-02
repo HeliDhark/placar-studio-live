@@ -358,7 +358,8 @@
     ].filter(p => p && String(p.name || '').trim());
 
     if (!Array.isArray(team.playerIds)) team.playerIds = [];
-    const defaultStarters = new Set(team.defaultStarterIds || []);
+    // Titulares padrão = os titulares deste jogo (sem escalação, ficam os de antes).
+    const defaultStarters = new Set(incomingPlayers.some(p => p.isStarter) ? [] : team.defaultStarterIds || []);
 
     for (const item of incomingPlayers) {
       const pName = String(item.name || '').trim();
@@ -412,6 +413,8 @@
         }
         if (pExtId && !player.externalId) player.externalId = pExtId;
         if (pPhoto && !player.photo) player.photo = pPhoto;
+        // Achado pelo cadastro ou pelo ID do SofaScore: o nome corrigido no jogo vale também no Banco.
+        if ((item.catalogPlayerId && player.id === item.catalogPlayerId) || (pExtId && player.externalId === pExtId)) player.name = pName;
       }
 
       if (!team.playerIds.includes(player.id)) team.playerIds.push(player.id);

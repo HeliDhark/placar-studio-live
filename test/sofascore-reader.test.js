@@ -350,4 +350,8 @@ test('sofascore-reader: nome do reserva sem a nota que o SofaScore cola depois q
   assert.equal(cleanPlayerName('Felipe Anderson'), 'Felipe Anderson');
   assert.equal(cleanPlayerName('J. López'), 'J. López');
   assert.equal(cleanPlayerName('Luis Pacheco 10'), 'Luis Pacheco');
+  assert.equal(cleanPlayerName("Arthur Gabriel71'Saiu: A. Barboza7.1"), 'Arthur Gabriel');
+  assert.equal(cleanPlayerName("Erick Belé85'Saiu: A. Giay"), 'Erick Belé');
+  assert.equal(cleanPlayerName("Andreas Pereira63'Saiu: L. Evangelista6.8"), 'Andreas Pereira');
+  assert.equal(cleanPlayerName("Vitor Roque 90+2'"), 'Vitor Roque');
 });

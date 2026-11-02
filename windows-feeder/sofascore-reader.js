@@ -389,7 +389,8 @@
 
   // O link do jogador que já entrou traz a nota colada no nome ("Mauricio6.5"): tira a nota do fim.
   function cleanPlayerName(name) {
-    return String(name || '').replace(/\s*\d{1,2}(?:[.,]\d)?\s*$/, '').trim();
+    // Quem entrou traz ainda o minuto e quem saiu ("Arthur Gabriel71'Saiu: A. Barboza7.1"): corta no minuto.
+    return String(name || '').replace(/\s*\d{1,3}(?:\+\d{1,2})?['’].*$/, '').replace(/\s*\d{1,2}(?:[.,]\d)?\s*$/, '').trim();
   }
 
   function extractLineupsFromDoc(doc, homeCoach = '', awayCoach = '') {

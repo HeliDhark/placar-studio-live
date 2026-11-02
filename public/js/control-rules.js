@@ -61,6 +61,17 @@
     };
   }
 
+  // Voltar a escalação para "SofaScore automático": as trocas já feitas (com quem saiu e quem entrou) ficam pendentes,
+  // para a próxima leitura trazer o time de novo e refazê-las por cima (sem isso, a troca trava a leitura).
+  function rearmFeedSubs(lineup) {
+    if (!lineup || !Array.isArray(lineup.subLog)) return lineup;
+    const subLog = lineup.subLog.map(entry => ({
+      ...entry,
+      pairs: (entry && Array.isArray(entry.pairs) ? entry.pairs : []).map(pair => (pair && pair.out && pair.out.name && pair.in ? { ...pair, slot: -1 } : pair))
+    }));
+    return { ...lineup, subLog };
+  }
+
   function undoSubstitutions(lineup) {
     const log = lineup && lineup.subLog || [];
     const last = log[log.length - 1];
@@ -233,7 +244,7 @@
   }
 
   window.PlacarRules = {
-    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, varDecisionEffect, varChainedCard, manualOverride, restoreAuto, syncBadge,
+    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, rearmFeedSubs, varDecisionEffect, varChainedCard, manualOverride, restoreAuto, syncBadge,
     mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, clockResetPatch, clockInputSeconds, normalizeName
   };
 })();

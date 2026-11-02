@@ -409,6 +409,7 @@
     $('#lineupSourceMode').addEventListener('change', event => {
       const sourceMode = ['sofascore', 'catalog', 'manual'].includes(event.target.value) ? event.target.value : 'manual';
       const lineups = editableLineups();
+      if (sourceMode === 'sofascore') lineups[lineupEditorSide] = rules.rearmFeedSubs(lineups[lineupEditorSide]);
       lineups[lineupEditorSide].source = sourceMode;
       lineups.lastStatus = sourceMode === 'sofascore'
           ? 'Aguardando escalações do SofaScore'
