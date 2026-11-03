@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.109
+PLACAR STUDIO LIVE 1.0.110
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Escalação fixa e cena live no Modelo Geométrico (1.0.110): quando a cena usa o Modelo Geométrico, a escalação fixa e a
+cena live (Campo ao vivo, QR de doação, alerta de PIX e Chat) entram no visual geométrico — blocos pretos, títulos em
+Anton, linha branca com faixa metade cor do time (ou metade casa/metade visitante na cena live) e etiquetas brancas
+(GOL, C, RESERVAS, AO VIVO, PIX, RECEBIDO e valor da doação). Com "Centralizar o placar" ligado na escalação fixa, o
+placar do Modelo Geométrico também vai para o meio da tela (fechado e aberto).
 
 Gol contra (1.0.109): o gol contra do SofaScore vai para o time que ganhou o gol, mas o autor é procurado no time
 dele (número e foto certos). Modelo TV: "10 NOME (CONTRA)"; Geométrico: GOL CONTRA no lugar de AUTOR; Linha: etiqueta

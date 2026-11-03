@@ -119,7 +119,14 @@
     return 960 - TV_ORIGIN_X - scale * ((open ? TV_OPEN_CENTER : TV_SCOREBOARD_CENTER) - TV_ORIGIN_X);
   }
 
-  window.PlacarFixedLineupRules = { fixedLineupView, scoreboardCenterX, samePerson, TV_SCOREBOARD_CENTER };
+  // Placar fechado do Modelo Geométrico: .geo-scene gira em (0, 0) e .geo-placar (left 54.13, largura 336.74) tem centro em x 222.5.
+  const GEO_SCOREBOARD_CENTER = 222.5;
+  function geoScoreboardCenterX(module) {
+    const scale = Number(module && module.scale) || 1;
+    return 960 - scale * GEO_SCOREBOARD_CENTER;
+  }
+
+  window.PlacarFixedLineupRules = { fixedLineupView, scoreboardCenterX, geoScoreboardCenterX, samePerson, TV_SCOREBOARD_CENTER, GEO_SCOREBOARD_CENTER };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -184,9 +191,10 @@
   const personKey = (side, player, list) => `${side}:${list}:${plainNumber(player.number)}:${plainName(player.name)}`;
   const placed = (team, side) => [...team.starters.map(player => [player, personKey(side, player, 's')]), ...team.bench.map(player => [player, personKey(side, player, 'b')])];
 
-  function buildPanel(team, parent, animate) {
+  function buildPanel(team, parent, animate, isGeo) {
     const panel = make(`flu-panel is-${team.side}`, parent);
     const colors = colorsOf(team);
+    const geoColor = window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack ? window.PlacarLinhaRules.liftBlack(team.primary) : colors.light;
     const body = make('flu-body', panel);
     const rows = make('flu-rows', body);
     team.starters.forEach((player, index) => {
@@ -218,8 +226,13 @@
     const head = make('flu-head', panel);
     make('flu-label', make('flu-team', head, 'span'), 'span').textContent = team.name || team.abbr;
     const strip = make('flu-strip', panel);
-    strip.style.background = team.side === 'home' ? `linear-gradient(90deg, ${colors.dark}, ${colors.light})` : `linear-gradient(270deg, ${colors.dark}, ${colors.light})`;
-    panel.style.setProperty('--flu-flash', colors.light);
+    if (isGeo) {
+      strip.style.background = team.side === 'home' ? `linear-gradient(90deg, ${geoColor} 50%, #000000 50%)` : `linear-gradient(90deg, #000000 50%, ${geoColor} 50%)`;
+      panel.style.setProperty('--flu-flash', geoColor);
+    } else {
+      strip.style.background = team.side === 'home' ? `linear-gradient(90deg, ${colors.dark}, ${colors.light})` : `linear-gradient(270deg, ${colors.dark}, ${colors.light})`;
+      panel.style.setProperty('--flu-flash', colors.light);
+    }
     if (team.crest) {
       const crest = make('flu-crest', panel, 'img');
       crest.alt = team.abbr;
@@ -250,8 +263,8 @@
     });
   }
 
-  function structureKey(view, sides) {
-    return JSON.stringify(sides.map(side => [view[side].name, view[side].crest, view[side].coach, view[side].primary, view[side].starters.map(p => [p.number, p.name, p.position, p.captain]), view[side].bench.map(p => [p.number, p.name])]));
+  function structureKey(view, sides, isGeo) {
+    return JSON.stringify([Boolean(isGeo), ...sides.map(side => [view[side].name, view[side].crest, view[side].coach, view[side].primary, view[side].starters.map(p => [p.number, p.name, p.position, p.captain]), view[side].bench.map(p => [p.number, p.name])])]);
   }
 
   // Lances novos: a linha acende na cor do time e as marcas aparecem com um "pop".
@@ -289,23 +302,24 @@
     exitTimer = setTimeout(() => old.remove(), EXIT_MS);
   }
 
-  // module: modules.fixedLineup da cena; game: jogo escolhido; events: state.events.items.
-  function update(module = {}, game = null, events = []) {
+  // module: modules.fixedLineup da cena; game: jogo escolhido; events: state.events.items; template: modelo do placar da cena.
+  function update(module = {}, game = null, events = [], template = 'tv') {
     if (!module.enabled || !game) { hide(); return; }
+    const isGeo = template === 'geometrico';
     const sides = module.sides === 'home' ? ['home'] : module.sides === 'away' ? ['away'] : ['home', 'away'];
     const view = fixedLineupView(game, events);
-    const key = structureKey(view, sides);
+    const key = structureKey(view, sides, isGeo);
     const first = !root;
     if (first) {
       const parent = document.getElementById('overlayRoot') || document.body;
       root = make('flu-root', parent);
-      const family = textFont();
-      if (family) root.style.fontFamily = family;
     }
+    root.classList.toggle('is-geo', isGeo);
+    root.style.fontFamily = isGeo ? '' : textFont();
     place(module);
     if (key !== built || first) {
       root.replaceChildren();
-      sides.forEach(side => buildPanel(view[side], root, first));
+      sides.forEach(side => buildPanel(view[side], root, first, isGeo));
       fitNames(root);
       // A fonte do pacote pode chegar depois: mede de novo quando ela estiver pronta.
       const mine = root;

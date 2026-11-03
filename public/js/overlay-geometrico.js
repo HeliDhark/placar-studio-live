@@ -74,6 +74,7 @@
   let filterSeq = 0;
   let wantOpen = false;
   let opened = false;
+  let centered = false;
   let openTimers = [];
   let goalAnim = null;
 
@@ -363,10 +364,11 @@
     openTimers = [];
     opened = open;
     const look = LOOK[open ? 'open' : 'shut'];
+    const placarTransform = open && centered ? 'translate(12.12px, -4px) scale(0.928)' : look.placar;
     const at = open ? { slide: 0, crest: 250, swap: 250, comp: 900 } : { slide: 400, crest: 100, swap: 650, comp: 0 };
     // Sai do valor de agora (abrir no meio do fechar não pula).
     const step = (node, end, duration, delay) => (animate ? once(node, [styleNow(node, end), end], duration, delay, end) : settle(node, end));
-    step(el.placar, { transform: look.placar }, 800, at.slide);
+    step(el.placar, { transform: placarTransform }, 800, at.slide);
     ['home', 'away'].forEach(side => {
       step(el[`${side}Block`], look[side], 800, at.slide);
       step(el[`${side}Abbr`], { opacity: open ? '0' : '1' }, 250, at.swap);
@@ -439,6 +441,11 @@
       displayed = { gameId: snap.gameId || null, home: null, away: null };
     }
     current = snap;
+    const nextCentered = Boolean(module.centered);
+    if (nextCentered !== centered) {
+      centered = nextCentered;
+      if (opened && phase === 'idle') applyOpen(true, false);
+    }
     const scale = Math.min(4, Math.max(0.1, Number(module.scale) || 1));
     el.scene.style.transform = `translate(${Number(module.x) || 0}px, ${Number(module.y) || 0}px) scale(${scale})`;
     paint(snap);

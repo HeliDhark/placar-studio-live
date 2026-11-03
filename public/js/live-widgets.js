@@ -78,16 +78,29 @@
   }
 
   function teamStrip(game) {
+    if (root && root.classList.contains('is-geo')) return geoTeamStrip(game);
     const teams = (game && game.teams) || {};
     const colors = side => (window.Placar && window.Placar.model3TeamColors ? window.Placar.model3TeamColors(teams[side] && teams[side].primary, side) : { light: '#c4161c', dark: '#111111' });
     return `linear-gradient(90deg, ${colors('home').light}, ${colors('home').dark} 50%, ${colors('away').light})`;
   }
 
-  function ensureRoot() {
-    if (root && root.isConnected) return root;
-    root = make('lw-root', document.getElementById('overlayRoot') || document.body);
-    const family = textFont();
-    if (family) root.style.fontFamily = family;
+  function geoTeamStrip(game) {
+    const teams = (game && game.teams) || {};
+    const lift = window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack;
+    const color = side => {
+      const raw = hex(teams[side] && teams[side].primary, side === 'home' ? '#e33b2f' : '#1769d2');
+      return lift ? lift(raw) : raw;
+    };
+    return `linear-gradient(90deg, ${color('home')} 50%, ${color('away')} 50%)`;
+  }
+
+  function ensureRoot(isGeo = false) {
+    if (!root || !root.isConnected) {
+      root = make('lw-root', document.getElementById('overlayRoot') || document.body);
+    }
+    root.classList.toggle('is-geo', isGeo);
+    const family = isGeo ? '' : textFont();
+    root.style.fontFamily = family || '';
     return root;
   }
 
@@ -255,13 +268,13 @@
 
   // module: modules.liveScene da cena; game: jogo do placar da cena; donation: visual.donationShow;
   // chatUrl: link do chat do módulo "Background e chat" (usado quando o chat da cena live não tem link próprio).
-  function update(module = {}, game = null, donation = {}, chatUrl = '') {
+  function update(module = {}, game = null, donation = {}, chatUrl = '', template = 'tv') {
     const field = module.field || {};
     const qr = module.qr || {};
     const alert = module.alert || {};
     const chat = module.chat || {};
     if (!field.enabled && !qr.enabled && !alert.enabled && !chat.enabled && !root) { alertSeen = Number(donation && donation.id) || 0; return; }
-    ensureRoot();
+    ensureRoot(template === 'geometrico');
     renderField(field, game);
     renderQr(qr, game);
     renderChat(chat, game, chatUrl);

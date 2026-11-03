@@ -272,3 +272,36 @@
 #overlayRoot:has(.geo-cup-stage) .geo-scene,#overlayRoot:has(.geo-cup-stage) #geoStripsRoot,#overlayRoot:has(.geo-cup-stage) .gso-box{opacity:0!important;visibility:hidden!important}
 /* Telas cheias do Geométrico: a escalação fixa sai de cena junto com o placar. */
 #overlayRoot:has(.geo-lineup-stage) .flu-root,#overlayRoot:has(.geo-officials-stage) .flu-root,#overlayRoot:has(.geo-cup-stage) .flu-root,#overlayRoot:has(.geo-table-stage.is-full) .flu-root,#overlayRoot:has(.geo-intro-stage) .flu-root{opacity:0!important;visibility:hidden!important}
+/* Escalação fixa no Modelo Geométrico (1.0.110): blocos pretos, linha branca com faixa metade cor do time e etiquetas brancas. */
+.flu-root.is-geo{font-family:'League Spartan',Arial,sans-serif}
+.flu-root.is-geo .flu-head{background:#000}
+.flu-root.is-geo .flu-team{font:400 40px/62px Anton,Impact,sans-serif;letter-spacing:.5px}
+.flu-root.is-geo .flu-strip{height:12px;border-top:3px solid #fff;box-sizing:border-box}
+.flu-root.is-geo .flu-body{top:74px;height:726px;background:rgba(0,0,0,.92)}
+.flu-root.is-geo .flu-row{border-bottom:1px solid #222;font-size:19px}
+.flu-root.is-geo .flu-num{font:400 24px/1 Anton,Impact,sans-serif;color:#fff}
+.flu-root.is-geo .flu-item .flu-num{font:400 17px/1 Anton,Impact,sans-serif;color:#bdbdbd}
+.flu-root.is-geo .flu-gk{background:#fff;color:#111;font:700 12px/18px 'League Spartan',Arial,sans-serif;padding:0 6px}
+.flu-root.is-geo .flu-cap{background:#fff;color:#111;border:0;border-radius:0;font:400 14px/18px Anton,Impact,sans-serif;width:18px;height:18px;padding:0;text-align:center}
+.flu-root.is-geo .flu-yc,.flu-root.is-geo .flu-rc{border-radius:0}
+.flu-root.is-geo .flu-yc{background:#f5c400}
+.flu-root.is-geo .flu-rc{background:#e10600}
+.flu-root.is-geo .flu-ball.is-own{border-radius:0;background:#e10600;box-shadow:0 0 0 2px #e10600}
+.flu-root.is-geo .flu-bench{background:#000;border-top:2px solid #262626}
+.flu-root.is-geo .flu-bench-title{background:#fff;color:#111;font:700 15px/24px 'League Spartan',Arial,sans-serif;padding:0 12px;letter-spacing:1.5px}
+.flu-root.is-geo .flu-coach{color:#9a9a9a;font:700 15px/1 'League Spartan',Arial,sans-serif;letter-spacing:1px}
+.flu-root.is-geo .flu-crest.is-fallback{border-radius:0;background:#000;border:3px solid #fff;font:400 38px/110px Anton,Impact,sans-serif}
+/* Cena live no Modelo Geométrico (1.0.110): Campo ao vivo, QR, Alerta de PIX e Chat. */
+.lw-root.is-geo{font-family:'League Spartan',Arial,sans-serif}
+.lw-root.is-geo .lw-box,.lw-root.is-geo .lw-alert{background:#000}
+.lw-root.is-geo .lw-bar{font:400 21px/34px Anton,Impact,sans-serif;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.lw-root.is-geo .lw-accent{background:#fff;color:#111;font:700 13px/20px 'League Spartan',Arial,sans-serif;padding:0 7px;letter-spacing:1px}
+.lw-root.is-geo .lw-live{background:#e10600;font:700 12px/20px 'League Spartan',Arial,sans-serif;padding:0 8px;top:7px}
+.lw-root.is-geo .lw-strip{height:6px;border-top:2px solid #fff;box-sizing:border-box}
+.lw-root.is-geo .lw-qr-caption{color:#fff;font:700 15px/1.25 'League Spartan',Arial,sans-serif}
+.lw-root.is-geo .lw-alert-head{font:400 24px/40px Anton,Impact,sans-serif;letter-spacing:1px;display:flex;align-items:center;gap:10px}
+.lw-root.is-geo .lw-alert .lw-strip{height:8px}
+.lw-root.is-geo .lw-alert-body{align-items:center}
+.lw-root.is-geo .lw-alert-amount{background:#fff;color:#111;font:400 42px/1 Anton,Impact,sans-serif;padding:6px 12px}
+.lw-root.is-geo .lw-alert-name{font:400 30px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:.5px}
+.lw-root.is-geo .lw-alert-message{font:700 19px/1.35 'League Spartan',Arial,sans-serif;color:#d6d6d6}

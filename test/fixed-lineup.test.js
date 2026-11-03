@@ -107,11 +107,16 @@ test('fixedLineupView: autor sem gol pendente não conta; amarelo não passa de 
   assert.equal(row.yellow, 2);
 });
 
-test('scoreboardCenterX: desloca o placar do Modelo TV para o meio da tela', () => {
-  // O placar gira em torno de (163, 37) (overlay-model3.css): centro do placar fechado em x 318 na tela com x 0.
+test('scoreboardCenterX: desloca o placar do Modelo TV e do Modelo Geométrico para o meio da tela', () => {
+  // O placar do Modelo TV gira em torno de (163, 37) (overlay-model3.css): centro do placar fechado em x 318 na tela com x 0.
   const center = (x, scale) => 163 + scale * (rules.TV_SCOREBOARD_CENTER - 163) + x;
   assert.equal(center(rules.scoreboardCenterX({ x: 0, scale: 1 }), 1), 960);
   assert.equal(center(rules.scoreboardCenterX({ x: 50, scale: 0.8 }), 0.8), 960);
+  // No Modelo Geométrico, .geo-scene gira em torno de (0, 0) e .geo-placar (left 54.13, largura 336.74) tem centro em x 222.5.
+  const geoCenter = (x, scale) => scale * rules.GEO_SCOREBOARD_CENTER + x;
+  assert.equal(rules.GEO_SCOREBOARD_CENTER, 222.5);
+  assert.equal(geoCenter(rules.geoScoreboardCenterX({ x: 0, scale: 1 }), 1), 960);
+  assert.equal(geoCenter(rules.geoScoreboardCenterX({ x: 50, scale: 0.8 }), 0.8), 960);
 });
 
 test('fixedLineupView: amarelo que já está no jogador e também na lista de cartões conta uma vez só', () => {

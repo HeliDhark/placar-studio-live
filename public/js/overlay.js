@@ -341,7 +341,7 @@
         if (event.type === 'goalCancel') geo.cancelGoal();
         else if ((event.type === 'goal' || event.type === 'goalTest') && geoShown && (side === 'home' || side === 'away')) geo.goal(side);
       });
-      renderGeo(game, scoreboardModule, geoShown, firstRender);
+      renderGeo(game, scoreboardPlacement(scoreboardModule), geoShown, firstRender);
       // Pênaltis: o quadro da disputa fica preso embaixo do relógio.
       if (window.PlacarGeoShootout) window.PlacarGeoShootout.render(linhaShootout(game), geoShown);
       // Faixas do Geométrico (gol com autor, cartão, substituição, VAR) pelos acontecimentos novos da central.
@@ -505,11 +505,14 @@
     linhaWasShown = barShown;
   }
 
-  // Escalação fixa ligada (com a chave "centralizar o placar"): o placar do Modelo TV vai para o meio da tela.
+  // Escalação fixa ligada (com a chave "centralizar o placar"): o placar do Modelo TV ou Geométrico vai para o meio da tela.
   function scoreboardPlacement(module) {
     const { visual } = selectedOutput();
     const fixed = visual && visual.modules && visual.modules.fixedLineup;
     if (!fixed || !fixed.enabled || fixed.centerScoreboard === false || !window.PlacarFixedLineupRules) return module;
+    if (module.template === 'geometrico' && window.PlacarFixedLineupRules.geoScoreboardCenterX) {
+      return { ...module, x: window.PlacarFixedLineupRules.geoScoreboardCenterX(module), centered: true };
+    }
     return { ...module, x: window.PlacarFixedLineupRules.scoreboardCenterX(module), openX: window.PlacarFixedLineupRules.scoreboardCenterX(module, true) };
   }
 
@@ -517,10 +520,11 @@
   function renderFixedLineup() {
     if (!state || !window.PlacarFixedLineup) return;
     const { visual, module } = selectedOutput();
+    const template = (module && module.template) || 'tv';
     const fixed = (visual && visual.modules && visual.modules.fixedLineup) || {};
-    window.PlacarFixedLineup.update(fixed, visual ? resolveGame(state, fixed.gameId || module.gameId) : null, (state.events && state.events.items) || []);
+    window.PlacarFixedLineup.update(fixed, visual ? resolveGame(state, fixed.gameId || module.gameId) : null, (state.events && state.events.items) || [], template);
     // Cena live: campo ao vivo, QR de doação e alerta (jogo do placar da cena).
-    if (window.PlacarLiveWidgets) window.PlacarLiveWidgets.update((visual && visual.modules && visual.modules.liveScene) || {}, visual ? resolveGame(state, module.gameId) : null, (state.visual && state.visual.donationShow) || {}, ((visual && visual.modules && visual.modules.background) || {}).chatUrl || '');
+    if (window.PlacarLiveWidgets) window.PlacarLiveWidgets.update((visual && visual.modules && visual.modules.liveScene) || {}, visual ? resolveGame(state, module.gameId) : null, (state.visual && state.visual.donationShow) || {}, ((visual && visual.modules && visual.modules.background) || {}).chatUrl || '', template);
   }
 
   // Escalação do Modelo 3: sai no visual do pacote (overlay-model3-lineup.js).
@@ -568,7 +572,7 @@
           const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy());
           const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
         || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
-          renderGeo(game, module, shown && !introBusy && !tableBusy, false);
+          renderGeo(game, scoreboardPlacement(module), shown && !introBusy && !tableBusy, false);
         } else if (game && window.PlacarModel3) {
           window.PlacarModel3.render(model3Snapshot(game), scoreboardPlacement(module));
         }

@@ -132,4 +132,33 @@ test('Cena live: montar pelo painel; campo 16:9 com o rastreador do jogo, QR e a
   assert.match(alert.text, /PIX\s*RECEBIDO/);
   assert.match(alert.text, /R\$ 10,00/);
   assert.match(alert.text, /TORCEDOR DE TESTE/);
+
+  // Modelo Geométrico: cena live no visual geométrico (.lw-root.is-geo) com etiquetas brancas e faixa bicolor 50%/50%.
+  const st = await (await fetch(`${origin}/api/state`)).json();
+  const geoVis = JSON.parse(JSON.stringify(st.visuals));
+  geoVis.items[0].modules.scoreboard = { ...geoVis.items[0].modules.scoreboard, template: 'geometrico' };
+  await post('/api/patch', { visuals: geoVis });
+  await wait(600);
+  await post('/api/livepix/test', {});
+  await wait(1200);
+  const geoLive = await client.run(`(() => {
+    const root = document.querySelector('.lw-root');
+    const accent = document.querySelector('.lw-field .lw-accent');
+    const strip = document.querySelector('.lw-field .lw-strip');
+    const amount = document.querySelector('.lw-alert-amount');
+    return {
+      isGeo: root ? root.classList.contains('is-geo') : false,
+      accentBg: accent ? getComputedStyle(accent).backgroundColor : '',
+      accentColor: accent ? getComputedStyle(accent).color : '',
+      stripBorder: strip ? getComputedStyle(strip).borderTopWidth : '',
+      stripBg: strip ? strip.style.backgroundImage : '',
+      amountBg: amount ? getComputedStyle(amount).backgroundColor : ''
+    };
+  })()`);
+  assert.equal(geoLive.isGeo, true, 'lw-root ganha a classe is-geo no Modelo Geométrico');
+  assert.equal(geoLive.accentBg, 'rgb(255, 255, 255)', 'etiqueta AO VIVO branca no Geométrico');
+  assert.equal(geoLive.accentColor, 'rgb(17, 17, 17)', 'texto escuro na etiqueta branca');
+  assert.equal(geoLive.stripBorder, '2px', 'linha branca de 2px na faixa da cena live geométrica');
+  assert.match(geoLive.stripBg, /50%/, 'faixa metade casa e metade visitante');
+  assert.equal(geoLive.amountBg, 'rgb(255, 255, 255)', 'valor do PIX em caixa branca no Geométrico');
 });

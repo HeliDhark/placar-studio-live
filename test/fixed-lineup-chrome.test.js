@@ -124,9 +124,9 @@ test('Escalação fixa: painéis, cartão pela central e placar no centro', { sk
 
   // Placar aberto (nome no placar travado): o centro do aberto (x 530) vai para o meio; ao fechar, volta.
   await post({ visual: { scoreboardVisible: true } });
-  await wait(3000);
+  await wait(3800);
   await post({ visual: { nameReveal: { id: Date.now(), sides: ['home', 'away'], locked: true } } });
-  await wait(2500);
+  await wait(2800);
   const opened = await client.run(`document.querySelector('.model3-root').style.transform`);
   assert.match(opened, /translate\(430px, 0px\)/, 'aberto no centro: 960 - 163 - (530 - 163)');
   await post({ visual: { nameReveal: { id: Date.now(), sides: [], locked: false } } });
@@ -159,6 +159,42 @@ test('Escalação fixa: painéis, cartão pela central e placar no centro', { sk
   const gone = await client.run(`({ panels: document.querySelectorAll('.flu-panel').length, m3: (document.querySelector('.model3-root') || {}).style.transform })`);
   assert.equal(gone.panels, 0);
   assert.match(gone.m3, /translate\(0px, 0px\)/, 'placar volta para o lugar');
+
+  // Modelo Geométrico: escalação fixa no visual geométrico (.flu-root.is-geo) e placar geométrico centralizado (fechado e aberto).
+  const geoVis = JSON.parse(JSON.stringify((await (await fetch(`${origin}/api/state`)).json()).visuals));
+  geoVis.items[0].modules.scoreboard = { ...geoVis.items[0].modules.scoreboard, template: 'geometrico', x: 0, y: 0, scale: 1 };
+  geoVis.items[0].modules.fixedLineup = { enabled: true, sides: 'both', x: 0, y: 0, scale: 1, centerScoreboard: true };
+  await post({ teams: { home: { name: 'Cruzeiro', abbr: 'CRU', primary: '#2f59c4' }, away: { name: 'Flamengo', abbr: 'FLA', primary: '#e10600' } }, visuals: geoVis, visual: { scoreboardVisible: true, nameReveal: { id: Date.now(), sides: [], locked: false } } });
+  await wait(3500);
+  const geoClosed = await client.run(`(() => {
+    const root = document.querySelector('.flu-root');
+    const placar = document.querySelector('.geo-placar').getBoundingClientRect();
+    const gk = document.querySelector('.flu-gk');
+    const title = document.querySelector('.flu-bench-title');
+    const strip = document.querySelector('.flu-panel.is-home .flu-strip');
+    return {
+      isGeo: root ? root.classList.contains('is-geo') : false,
+      center: Math.round(placar.left + placar.width / 2),
+      gkBg: gk ? getComputedStyle(gk).backgroundColor : '',
+      titleBg: title ? getComputedStyle(title).backgroundColor : '',
+      stripBorder: strip ? getComputedStyle(strip).borderTopWidth : '',
+      stripBg: strip ? strip.style.backgroundImage : ''
+    };
+  })()`);
+  assert.equal(geoClosed.isGeo, true, 'flu-root ganha a classe is-geo no Modelo Geométrico');
+  assert.equal(geoClosed.center, 960, 'placar geométrico fechado centralizado em x = 960');
+  assert.equal(geoClosed.gkBg, 'rgb(255, 255, 255)', 'etiqueta GOL branca no Geométrico');
+  assert.equal(geoClosed.titleBg, 'rgb(255, 255, 255)', 'etiqueta RESERVAS branca no Geométrico');
+  assert.equal(geoClosed.stripBorder, '3px', 'linha branca de 3px na faixa do Geométrico');
+  assert.match(geoClosed.stripBg, /50%/, 'faixa metade cor do time e metade preta');
+
+  await post({ visual: { nameReveal: { id: Date.now(), sides: ['home', 'away'], locked: true } } });
+  await wait(1600);
+  const geoOpenedCenter = await client.run(`(() => {
+    const sq = document.querySelector('.geo-square').getBoundingClientRect();
+    return Math.round(sq.left + sq.width / 2);
+  })()`);
+  assert.equal(geoOpenedCenter, 960, 'placar geométrico aberto permanece centralizado em x = 960');
 
   // Painel: Cenas do OBS › Escalação fixa liga, escolhe o lado, desliga a centralização e move os painéis.
   await client.cdp('Page.navigate', { url: `${origin}/control.html` });
