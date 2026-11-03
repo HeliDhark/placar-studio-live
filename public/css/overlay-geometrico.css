@@ -164,7 +164,8 @@
 .geo-lineup-crest{left:1680px;top:60px;width:120px;height:120px;object-fit:contain}
 .geo-lineup-panel{position:relative;width:100%;height:480px;background:#000;overflow:hidden}
 .geo-lineup-number{position:absolute;left:0;right:0;top:70px;text-align:center;color:#fff;font:400 230px/1 Anton,Impact,sans-serif}
-.geo-lineup-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
+.geo-lineup-number.is-small{top:18px;left:22px;right:auto;text-align:left}
+.geo-lineup-photo{position:absolute;left:0;right:0;bottom:0;width:100%;aspect-ratio:1/1;object-fit:cover;object-position:center top}
 .geo-lineup-cap{position:absolute;right:18px;top:18px;width:48px;height:48px;background:#fff;color:#111;font:400 32px/48px Anton,Impact,sans-serif;text-align:center}
 .geo-lineup-cards{position:absolute;left:18px;top:18px;display:flex;gap:8px}
 .geo-lineup-cards i{display:block;width:30px;height:42px;border-radius:3px;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
@@ -269,3 +270,5 @@
 .gcu-bstrip{height:5px}
 .gcu-wire{position:absolute;background:#fff}
 #overlayRoot:has(.geo-cup-stage) .geo-scene,#overlayRoot:has(.geo-cup-stage) #geoStripsRoot,#overlayRoot:has(.geo-cup-stage) .gso-box{opacity:0!important;visibility:hidden!important}
+/* Telas cheias do Geométrico: a escalação fixa sai de cena junto com o placar. */
+#overlayRoot:has(.geo-lineup-stage) .flu-root,#overlayRoot:has(.geo-officials-stage) .flu-root,#overlayRoot:has(.geo-cup-stage) .flu-root,#overlayRoot:has(.geo-table-stage.is-full) .flu-root,#overlayRoot:has(.geo-intro-stage) .flu-root{opacity:0!important;visibility:hidden!important}

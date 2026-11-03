@@ -210,14 +210,15 @@
       card.style.top = `${up ? 250 : 310}px`;
       card.style.width = `${width.toFixed(1)}px`;
       const panel = make('geo-lineup-panel', card);
-      const number = () => {
-        const num = make('geo-lineup-number', panel);
-        num.textContent = who.number;
-        num.style.fontSize = `${Math.round(230 * width / 300)}px`;
-        panel.insertBefore(num, panel.firstChild);
-      };
-      if (who.photo) imageInto(panel, 'geo-lineup-photo', who.photo, who.last, number);
-      else number();
+      // Com foto: número pequeno em cima e a foto num quadrado embaixo; sem foto (ou foto que não carrega), número grande.
+      const num = make('geo-lineup-number', panel);
+      num.textContent = who.number;
+      const big = () => { num.classList.remove('is-small'); num.style.fontSize = `${Math.round(230 * width / 300)}px`; };
+      if (who.photo) {
+        num.classList.add('is-small');
+        num.style.fontSize = `${Math.round(150 * width / 300)}px`;
+        imageInto(panel, 'geo-lineup-photo', who.photo, who.last, big);
+      } else big();
       const marksIn = [];
       if (who.captain) { const cap = make('geo-lineup-cap', panel); cap.textContent = 'C'; marksIn.push(cap); }
       marksIn.push(...cardMarks(panel, who.cards, 'geo-lineup-cards'));

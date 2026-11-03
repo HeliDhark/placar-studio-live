@@ -88,6 +88,7 @@ test('Geométrico: arbitragem em tela cheia pelo botão do painel; o placar some
   const state = await call('/api/state');
   const visuals = JSON.parse(JSON.stringify(state.visuals));
   visuals.items[0].modules.scoreboard = { ...visuals.items[0].modules.scoreboard, template: 'geometrico', gameId: 'game_1' };
+  visuals.items[0].modules.fixedLineup = { enabled: true, sides: 'both', x: 0, y: 0, scale: 1, centerScoreboard: true };
   await call('/api/patch', {
     visuals, visual: { scoreboardVisible: true },
     teams: { home: { name: 'Cruzeiro', abbr: 'CRU' }, away: { name: 'Flamengo', abbr: 'FLA' } },
@@ -111,6 +112,7 @@ test('Geométrico: arbitragem em tela cheia pelo botão do painel; o placar some
     roles: [...document.querySelectorAll('.gof-role')].map(n => n.textContent),
     stats: [...document.querySelectorAll('.gof-stat b')].map(n => n.textContent),
     scene: getComputedStyle(document.querySelector('.geo-scene')).visibility,
+    fixed: getComputedStyle(document.querySelector('.flu-root')).visibility,
     main: (() => { const b = document.querySelector('.gof-main').getBoundingClientRect(); return [b.left, b.top, b.width]; })()
   }))()`);
   assert.equal(shown.stage, 1);
@@ -118,10 +120,11 @@ test('Geométrico: arbitragem em tela cheia pelo botão do painel; o placar some
   assert.deepEqual(shown.roles, ['ÁRBITRO', 'ASSISTENTE 1', 'ASSISTENTE 2', 'VAR']);
   assert.deepEqual(shown.stats, ['5,1', '0,21', '38']);
   assert.equal(shown.scene, 'hidden', 'placar escondido durante a tela');
+  assert.equal(shown.fixed, 'hidden', 'escalação fixa escondida durante a tela');
   assert.deepEqual(shown.main, [120, 270, 760]);
 
   await call('/api/patch', { visual: { officialsShow: { id: Date.now(), action: 'hide', seconds: 10, fixed: false } } });
   await wait(1200);
-  const after = await client.run(`({ stage: document.querySelectorAll('.geo-officials-stage').length, scene: getComputedStyle(document.querySelector('.geo-scene')).visibility })`);
-  assert.deepEqual(after, { stage: 0, scene: 'visible' });
+  const after = await client.run(`({ stage: document.querySelectorAll('.geo-officials-stage').length, scene: getComputedStyle(document.querySelector('.geo-scene')).visibility, fixed: getComputedStyle(document.querySelector('.flu-root')).visibility })`);
+  assert.deepEqual(after, { stage: 0, scene: 'visible', fixed: 'visible' });
 });

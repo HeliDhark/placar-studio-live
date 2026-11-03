@@ -172,12 +172,13 @@ test('Geométrico no Chrome: escalação linha por linha e depois o campo', { sk
   assert.deepEqual((await rects('.geo-lineup-name')).map(item => item[1]), [752, 812, 752, 812], 'nome abaixo da faixa de cada painel');
   assert.deepEqual(await settled(), []);
 
-  // Meio-campo: capitão com "C" e a foto no lugar do número.
+  // Meio-campo: capitão com "C"; com foto, número pequeno em cima e a foto num quadrado embaixo.
   await next();
   assert.equal((await debug()).screen, 'MEIO-CAMPO');
   assert.equal(await client.run("document.querySelectorAll('.geo-lineup-card')[2].querySelector('.geo-lineup-cap').textContent"), 'C');
-  assert.equal(await client.run("Boolean(document.querySelectorAll('.geo-lineup-card')[3].querySelector('.geo-lineup-photo')) && !document.querySelectorAll('.geo-lineup-card')[3].querySelector('.geo-lineup-number')"), true);
-  assert.deepEqual(await texts('.geo-lineup-number'), ['7', '91', '8']);
+  const photoCard = await client.run("(() => { const c = document.querySelectorAll('.geo-lineup-card')[3]; const p = c.querySelector('.geo-lineup-panel').getBoundingClientRect(); const f = c.querySelector('.geo-lineup-photo').getBoundingClientRect(); const n = c.querySelector('.geo-lineup-number'); return { small: n.classList.contains('is-small'), photo: [Math.round(f.width), Math.round(f.height), Math.round(p.bottom - f.bottom)], width: Math.round(p.width) }; })()");
+  assert.deepEqual(photoCard, { small: true, photo: [300, 300, 0], width: 300 }, 'foto quadrada no pé do painel');
+  assert.deepEqual(await texts('.geo-lineup-number'), ['7', '91', '8', '29']);
 
   await next();
   assert.equal((await debug()).screen, 'ATAQUE');
