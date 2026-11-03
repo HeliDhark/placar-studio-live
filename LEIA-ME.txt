@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.107
+PLACAR STUDIO LIVE 1.0.108
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Fotos no Geométrico e campo ao vivo (1.0.108): na escalação do Modelo Geométrico, a foto do jogador fica num
+quadrado embaixo do painel, com o número menor em cima (sem foto, o número grande de antes). A escalação fixa some
+durante as telas cheias do Geométrico. Campo ao vivo da cena live: só carrega com o jogo em andamento (antes, aviso
+"O campo entra quando o jogo começar") e é recriado do zero quando o jogo começa ou o link muda.
 
 Modelo Geométrico completo (1.0.107): pênaltis num quadro preso embaixo do relógio (casa por cobrança, total,
 quem bate acende na cor do time); arbitragem em tela cheia (árbitro em destaque com país e médias, equipe em degrau);

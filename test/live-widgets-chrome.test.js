@@ -102,6 +102,11 @@ test('Cena live: montar pelo painel; campo 16:9 com o rastreador do jogo, QR e a
   await post('/api/patch', { settings: { supersampling: true } });
   await client.cdp('Page.navigate', { url: `${origin}/overlay.html` });
   await wait(3000);
+  // Antes do início o campo não carrega (aviso no lugar); com o jogo começado, entra do zero.
+  const early = await client.run(`({ frame: Boolean(document.querySelector('.lw-field-frame')), note: (document.querySelector('.lw-empty') || {}).textContent })`);
+  assert.deepEqual(early, { frame: false, note: 'O campo entra quando o jogo começar' });
+  await post('/api/patch', { match: { period: 'FIRST_HALF' } });
+  await wait(1500);
   const view = await client.run(`(() => {
     const r = n => { const b = n.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
     const field = document.querySelector('.lw-field');

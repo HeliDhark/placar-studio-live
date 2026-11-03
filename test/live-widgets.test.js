@@ -27,6 +27,15 @@ test('regras: número do jogo no link, endereço do rastreador, valor em reais e
   assert.equal(rules.fieldHeight(640), 40 + 360);
 });
 
+test('campo: só carrega com o jogo em andamento (antes do início o SofaScore ainda não entregou o campo)', () => {
+  const g = period => ({ match: { period } });
+  assert.equal(rules.fieldReady(g('PRE_GAME')), false);
+  assert.equal(rules.fieldReady(g('WARMUP')), false);
+  assert.equal(rules.fieldReady(g('')), false);
+  assert.equal(rules.fieldReady(null), false);
+  ['FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'EXTRA_FIRST', 'PENALTIES', 'FINISHED'].forEach(period => assert.equal(rules.fieldReady(g(period)), true, period));
+});
+
 test('QR: matriz quadrada do link; com logo usa correção alta (mais módulos)', () => {
   const plain = rules.qrMatrix('https://livepix.gg/samengo', false);
   const logo = rules.qrMatrix('https://livepix.gg/samengo', true);

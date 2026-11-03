@@ -19,6 +19,13 @@
     return eventId ? `https://www.sofascore.com/api/v1/event/${eventId}/live-match-tracker/pt/invert-teams/false` : '';
   }
 
+  // Campo ao vivo só com o jogo em andamento: antes do início o SofaScore ainda não entregou o campo (e o widget podia
+  // ficar com o de outro jogo). Ao começar, o campo é recriado do zero.
+  const fieldReady = game => {
+    const period = text(game && game.match && game.match.period);
+    return Boolean(period) && !['PRE_GAME', 'WARMUP'].includes(period);
+  };
+
   // Valor em centavos → "R$ 10,00" (outras moedas: código e número).
   function formatAmount(cents, currency = 'BRL') {
     const value = (Math.max(0, Number(cents) || 0) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -40,7 +47,7 @@
     return Array.from({ length: size }, (_, row) => Array.from({ length: size }, (_, col) => code.isDark(row, col)));
   }
 
-  window.PlacarLiveWidgetsRules = { trackerEventId, trackerUrl, formatAmount, fieldHeight, qrMatrix };
+  window.PlacarLiveWidgetsRules = { trackerEventId, trackerUrl, fieldReady, formatAmount, fieldHeight, qrMatrix };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -97,7 +104,8 @@
     const old = root.querySelector('.lw-field');
     const eventId = trackerEventId(game && game.sofascore && game.sofascore.url);
     const width = Math.max(320, Math.min(1600, Number(module.width) || 556));
-    const key = JSON.stringify([module.enabled, eventId, width]);
+    const ready = fieldReady(game);
+    const key = JSON.stringify([module.enabled, eventId, width, ready]);
     if (!module.enabled) { if (old) old.remove(); fieldKey = ''; return; }
     let node = old;
     if (key !== fieldKey || !node) {
@@ -106,7 +114,7 @@
       make('lw-live', node.querySelector('.lw-bar'), 'span').textContent = 'AO VIVO';
       const body = make('lw-field-body', node);
       body.style.height = `${fieldHeight(width) - FIELD_HEAD}px`;
-      if (eventId) {
+      if (eventId && ready) {
         // O widget da Sportradar é 16:9 e só desenha a partir de ~600 px de largura (o máximo dele é 620): roda com
         // 620 × 349 e a escala leva exatamente ao corpo 16:9 do quadro, sem corte.
         const frame = make('lw-field-frame', body, 'iframe');
@@ -118,7 +126,7 @@
         frame.style.height = `${Math.round(TRACKER_WIDTH * 9 / 16)}px`;
         frame.style.transform = `scale(${scale.toFixed(4)})`;
         frame.style.top = '0px';
-      } else make('lw-empty', body).textContent = 'Cole o link do jogo no SofaScore';
+      } else make('lw-empty', body).textContent = eventId ? 'O campo entra quando o jogo começar' : 'Cole o link do jogo no SofaScore';
       fieldKey = key;
     }
     node.style.left = `${Number(module.x) || 0}px`;
