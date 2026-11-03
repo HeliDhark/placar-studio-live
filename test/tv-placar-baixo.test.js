@@ -9,15 +9,15 @@ const vm = require('node:vm');
 function load() {
   const window = {};
   const context = vm.createContext({ window, console, Date, Math, JSON, Number, String, Object, Array, Set, Map, setTimeout, clearTimeout });
-  ['common.js', 'tv-lowscore.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/js', file), 'utf8'), context));
+  ['common.js', 'overlay-linha.js', 'tv-lowscore.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/js', file), 'utf8'), context));
   return window;
 }
 
 const plain = value => JSON.parse(JSON.stringify(value));
-const game = (period, match = {}) => ({
+const game = (period, match = {}, teams = {}) => ({
   id: 'game_1',
   match: { period, competition: 'Copa do Brasil', round: 'Semifinal', scoreHome: 1, scoreAway: 0, ...match },
-  teams: { home: { name: 'Palmeiras', abbr: 'PAL', primary: '#339966', crest: '/p.png' }, away: { name: 'Vasco da Gama', abbr: 'VAS', primary: '#ffffff', crest: '' } }
+  teams: { home: { name: 'Palmeiras', abbr: 'PAL', primary: '#339966', crest: '/p.png' }, away: { name: 'Vasco da Gama', abbr: 'VAS', primary: '#ffffff', crest: '' }, ...teams }
 });
 
 test('Placar embaixo (Modelo TV): nomes, escudos, placar e a faixa competição · fase · momento', () => {
@@ -38,4 +38,16 @@ test('Placar embaixo (Modelo TV): nomes, escudos, placar e a faixa competição 
   assert.deepEqual(plain(PlacarTvLowScoreRules.lowScoreSnapshot(game('PRE_GAME', { competition: '', round: '' }))).label, []);
   // Momentos do automático: intervalo e fim de jogo.
   assert.deepEqual(['HALF_TIME', 'FINISHED', 'SECOND_HALF'].map(PlacarTvLowScoreRules.autoMoment), [true, true, false]);
+});
+
+test('Placar embaixo (Modelo Geométrico — 3B): separa competição·fase do momento em degraus e clareia faixa preta', () => {
+  const { PlacarTvLowScoreRules } = load();
+  const snap = plain(PlacarTvLowScoreRules.geoLowScoreSnapshot(game('HALF_TIME', {}, { away: { name: 'Corinthians', abbr: 'COR', primary: '#000000', crest: '' } })));
+  assert.deepEqual(snap.comp, ['COPA DO BRASIL', 'SEMIFINAL']);
+  assert.equal(snap.moment, 'INTERVALO');
+  assert.equal(snap.home.strip, '#339966');
+  assert.equal(snap.away.strip, '#363636', 'preto puro vira cinza visível na faixa do bloco preto');
+  const noComp = plain(PlacarTvLowScoreRules.geoLowScoreSnapshot(game('FINISHED', { competition: '', round: '' })));
+  assert.deepEqual(noComp.comp, []);
+  assert.equal(noComp.moment, 'FIM DE JOGO');
 });

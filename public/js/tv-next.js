@@ -99,6 +99,7 @@
   let box = null;
   let rows = [];
   let info = null;
+  let isGeo = false;
   let entryMs = 0;
   let rafId = 0;
   let entryTimer = null;
@@ -107,7 +108,81 @@
   let lastRequestId = 0;
   let seeded = false;
 
-  function build(snap) {
+  const liftColor = hex => {
+    if (window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack) return window.PlacarLinhaRules.liftBlack(hex || '#333333');
+    const clean = validHex(hex);
+    if (!clean) return '#363636';
+    const r = parseInt(clean.slice(1, 3), 16);
+    const g = parseInt(clean.slice(3, 5), 16);
+    const b = parseInt(clean.slice(5, 7), 16);
+    return Math.max(r, g, b) < 28 ? '#363636' : clean;
+  };
+
+  function geoCrestInto(parent, team) {
+    if (!team.crest) {
+      const fallback = make('tvn-crest is-fallback', parent);
+      fallback.textContent = team.abbr;
+      return fallback;
+    }
+    const img = make('tvn-crest', parent, 'img');
+    img.alt = team.name;
+    img.referrerPolicy = 'no-referrer';
+    img.onerror = () => {
+      if (/^https?:\/\//i.test(team.crest) && !img.dataset.proxy) {
+        img.dataset.proxy = '1';
+        img.src = `/api/image-proxy?url=${encodeURIComponent(team.crest)}`;
+        return;
+      }
+      const fallback = make('tvn-crest is-fallback', null);
+      fallback.textContent = team.abbr;
+      if (img.parentNode) img.parentNode.replaceChild(fallback, img);
+    };
+    img.src = team.crest;
+    return img;
+  }
+
+  function buildGeo(snap) {
+    const root = document.getElementById('overlayRoot') || document.body;
+    box = make('tvn-box is-geo', root);
+    info = null;
+    if (snap.title || snap.when) {
+      info = make('tvn-info', box);
+      if (snap.title) make('tvn-title', info).textContent = snap.title;
+      if (snap.when) make('tvn-when', info).textContent = snap.when;
+    }
+    const gamesWrap = make('tvn-geo-games', box);
+    gamesWrap.style.height = `${snap.games.length * 66 + 2}px`;
+    rows = snap.games.map((game, index) => {
+      const row = make('tvn-geo-row', gamesWrap);
+      row.style.top = `${index * 66}px`;
+      const home = make('tvn-band is-home', row);
+      const cHome = geoCrestInto(home, game.home);
+      const abbrHome = make('tvn-geo-abbr', home, 'span');
+      abbrHome.textContent = game.home.abbr;
+      const homeFoot = make('tvn-geo-foot', home);
+      make('tvn-geo-wline', homeFoot, 'i');
+      const homeBar = make('tvn-geo-bar', homeFoot, 'b');
+      homeBar.style.background = `linear-gradient(90deg, ${liftColor(game.home.color)} 50%, #000 50%)`;
+
+      const vs = make('tvn-geo-vs', row);
+      make('', vs, 'span').textContent = 'X';
+
+      const away = make('tvn-band is-away', row);
+      const abbrAway = make('tvn-geo-abbr', away, 'span');
+      abbrAway.textContent = game.away.abbr;
+      const cAway = geoCrestInto(away, game.away);
+      const awayFoot = make('tvn-geo-foot', away);
+      make('tvn-geo-wline', awayFoot, 'i');
+      const awayBar = make('tvn-geo-bar', awayFoot, 'b');
+      awayBar.style.background = `linear-gradient(90deg, #000 50%, ${liftColor(game.away.color)} 50%)`;
+
+      return { home, away, vs, crests: [cHome, cAway] };
+    });
+    entryMs = 850 + rows.length * STAGGER;
+  }
+
+  function build(snap, geo = false) {
+    if (geo) { buildGeo(snap); return; }
     const root = document.getElementById('overlayRoot') || document.body;
     box = make('tvn-box', root);
     const family = textFont();
@@ -133,6 +208,26 @@
 
   // Entrada: escudos surgem (um jogo depois do outro); as faixas saem de trás deles rumo ao meio; o texto por último.
   function applyEntry(ms) {
+    if (isGeo) {
+      rows.forEach((row, index) => {
+        const d = index * STAGGER;
+        const pop = span(ms, d, d + 300);
+        const open = span(ms, d + 180, d + 600);
+        if (row.vs) {
+          const side = ((1 - pop) * 50).toFixed(2);
+          row.vs.style.clipPath = pop >= 1 ? '' : `inset(0 ${side}% 0 ${side}%)`;
+        }
+        row.home.style.clipPath = open >= 1 ? '' : `inset(0 0 0 ${((1 - open) * 100).toFixed(2)}%)`;
+        row.away.style.clipPath = open >= 1 ? '' : `inset(0 ${((1 - open) * 100).toFixed(2)}% 0 0)`;
+      });
+      if (info) {
+        const start = 450 + rows.length * STAGGER;
+        const p = span(ms, start, start + 380);
+        info.style.clipPath = p >= 1 ? '' : `inset(${((1 - p) * 100).toFixed(2)}% 0 0 0)`;
+        info.style.transform = p >= 1 ? '' : `translateY(${((1 - p) * 24).toFixed(1)}px)`;
+      }
+      return;
+    }
     rows.forEach((row, index) => {
       const d = index * STAGGER;
       const pop = span(ms, d, d + 300);
@@ -165,7 +260,8 @@
     const snap = nextSnapshot(request, catalog);
     if (!snap.games.length) return false;
     stop(false);
-    build(snap);
+    isGeo = Boolean(options.geo);
+    build(snap, isGeo);
     const hold = () => {
       if (!options.fixed) holdTimer = setTimeout(() => stop(true), Math.max(1, Number(options.seconds) || 10) * 1000);
     };
@@ -207,19 +303,24 @@
     exitTimer = setTimeout(() => old.remove(), EXIT_MS);
   }
 
-  // Pedido do painel (visual.nextShow). blocked: uma tela cheia do Modelo 3 está no ar (ela tem a vez).
+  // Pedido do painel (visual.nextShow). blocked: uma tela cheia está no ar (ela tem a vez).
   function update(request = {}, catalog = {}, active = false, options = {}) {
-    if (box && (!active || options.blocked)) stop(false);
+    const wantGeo = Boolean(options.geo);
+    const modeChanged = Boolean(box && isGeo !== wantGeo);
+    if (box && (!active || options.blocked || modeChanged)) stop(false);
     if (!active || !seeded) {
       seeded = true;
       lastRequestId = request.id || 0;
-      if (active && !options.blocked && request.action === 'show' && request.fixed && request.id) start(request, catalog, { fixed: true, instant: true });
+      if (active && !options.blocked && request.action === 'show' && request.fixed && request.id) start(request, catalog, { fixed: true, instant: true, geo: wantGeo });
       return;
     }
-    if (!request.id || request.id === lastRequestId) return;
+    if (!request.id || request.id === lastRequestId) {
+      if (modeChanged && active && !options.blocked && request.action === 'show' && request.fixed && request.id) start(request, catalog, { fixed: true, instant: true, geo: wantGeo });
+      return;
+    }
     lastRequestId = request.id;
     if (request.action !== 'show') { if (box) stop(true); return; }
-    if (!options.blocked && start(request, catalog, { seconds: request.seconds, fixed: Boolean(request.fixed) }) && options.onEnter) options.onEnter();
+    if (!options.blocked && start(request, catalog, { seconds: request.seconds, fixed: Boolean(request.fixed), geo: wantGeo }) && options.onEnter) options.onEnter();
   }
 
   window.PlacarTvNext = {

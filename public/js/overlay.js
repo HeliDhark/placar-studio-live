@@ -286,17 +286,25 @@
     const maxGameEventId = list.filter(e => e.gameId === game.id || (e.type === 'goalTest' && (e.data || {}).visualId === selectedVisual.id)).reduce((max, e) => Math.max(max, Number(e.id) || 0), lastGameEventId);
     lastEventByGame.set(gameKey, maxGameEventId);
     const firstRender = isNewGameForOverlay;
-    // Próximos jogos (Modelo TV): canto superior direito; as telas cheias do Modelo 3 têm a vez.
-    // Próximos jogos e promo dividem o canto superior direito: quem entra por último fica.
-    if (window.PlacarTvNext) window.PlacarTvNext.update(visual.nextShow || {}, state.catalog || {}, scoreboardModule.template === 'tv', { blocked: model3LineupBusy(), onEnter: () => { if (window.PlacarTvPromo) window.PlacarTvPromo.stop(true); } });
-    if (window.PlacarTvPromo) window.PlacarTvPromo.update(visual.promoShow || {}, scoreboardModule.template === 'tv', { blocked: model3LineupBusy(), onEnter: () => { if (window.PlacarTvNext) window.PlacarTvNext.stop(true); } });
+    const isTvOrGeo = scoreboardModule.template === 'tv' || scoreboardModule.template === 'geometrico';
+    const isGeo = scoreboardModule.template === 'geometrico';
+    const geoFullBusy = () => Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy())
+      || Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
+      || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy())
+      || Boolean(window.PlacarGeoCup && window.PlacarGeoCup.busy && window.PlacarGeoCup.busy())
+      || Boolean(window.PlacarGeoOfficials && window.PlacarGeoOfficials.busy && window.PlacarGeoOfficials.busy());
+    const cornerBlocked = isGeo ? geoFullBusy() : model3LineupBusy();
+    // Próximos jogos e Promo (Modelo TV e Modelo Geométrico): dividem o canto superior direito; quem entra por último fica.
+    if (window.PlacarTvNext) window.PlacarTvNext.update(visual.nextShow || {}, state.catalog || {}, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, onEnter: () => { if (window.PlacarTvPromo) window.PlacarTvPromo.stop(true); } });
+    if (window.PlacarTvPromo) window.PlacarTvPromo.update(visual.promoShow || {}, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, onEnter: () => { if (window.PlacarTvNext) window.PlacarTvNext.stop(true); } });
     // Textos (Modelo TV): GC de nome e lower third; as telas cheias do Modelo 3 têm a vez.
     if (window.PlacarTvTexts) window.PlacarTvTexts.update({ name: visual.nameShow, text: visual.textShow, interview: visual.interviewShow, result: visual.resultShow, crowd: visual.crowdShow, matchup: visual.matchupShow, poll: visual.pollShow }, scoreboardModule.template === 'tv', { blocked: model3LineupBusy(), game, catalog: state.catalog });
-    // Placar embaixo (Modelo TV): pedido do painel e o automático no intervalo e no fim de jogo (chave ligada).
+    // Placar embaixo (Modelo TV e Modelo Geométrico): pedido do painel e o automático no intervalo e no fim de jogo (chave ligada).
     if (window.PlacarTvLowScore) {
       const reached = fresh.filter(event => event.type === 'period' && event.gameId === game.id).map(event => (event.data || {}).to).pop();
-      window.PlacarTvLowScore.update(visual.lowScoreShow || {}, game, scoreboardModule.template === 'tv', {
-        blocked: model3LineupBusy(),
+      window.PlacarTvLowScore.update(visual.lowScoreShow || {}, game, isTvOrGeo, {
+        blocked: cornerBlocked,
+        geo: isGeo,
         autoPeriod: visual.lowScoreAuto !== false ? reached : '',
         onChange: () => renderScoreboard()
       });
@@ -335,7 +343,8 @@
       const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy());
       const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
         || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
-      const geoShown = shown && !introBusy && !tableBusy;
+      const lowScoreBusy = Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy());
+      const geoShown = shown && !introBusy && !tableBusy && !lowScoreBusy;
       // Gol (e teste de gol) com o placar no ar: animação antes do número novo; gol desfeito para.
       fresh.forEach(event => {
         const side = (event.data || {}).side;
@@ -585,8 +594,9 @@
           const shown = Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false;
           const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy());
           const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
-        || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
-          renderGeo(game, scoreboardPlacement(module), shown && !introBusy && !tableBusy, false);
+            || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
+          const lowScoreBusy = Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy());
+          renderGeo(game, scoreboardPlacement(module), shown && !introBusy && !tableBusy && !lowScoreBusy, false);
         } else if (game && window.PlacarModel3) {
           window.PlacarModel3.render(model3Snapshot(game), scoreboardPlacement(module));
         }

@@ -14,6 +14,16 @@
     FINISHED: 'FIM DE JOGO'
   };
   const AWAY_COLORS = ['#1a1a1a', '#4a4a4a'];
+  const validHex = value => (/^#[0-9a-f]{6}$/i.test(text(value)) ? text(value).toLowerCase() : '');
+  const liftBlack = hex => {
+    const clean = validHex(hex);
+    if (!clean) return '#363636';
+    if (window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack) return window.PlacarLinhaRules.liftBlack(clean);
+    const r = parseInt(clean.slice(1, 3), 16);
+    const g = parseInt(clean.slice(3, 5), 16);
+    const b = parseInt(clean.slice(5, 7), 16);
+    return Math.max(r, g, b) < 28 ? '#363636' : clean;
+  };
 
   function lowScoreSnapshot(game) {
     const P = window.Placar;
@@ -38,10 +48,34 @@
     };
   }
 
+  // Modelo Geométrico (Opção 3B — 3 degraus contínuos): separa competição·fase (degrau do meio) do momento (degrau branco inferior).
+  function geoLowScoreSnapshot(game) {
+    const match = (game && game.match) || {};
+    const teams = (game && game.teams) || {};
+    const side = key => {
+      const team = teams[key] || {};
+      const abbr = upper(team.abbr) || (key === 'home' ? 'CAS' : 'FOR');
+      const primary = validHex(team.primary) || (key === 'home' ? '#e33b2f' : '#1769d2');
+      return {
+        name: upper(team.name) || abbr,
+        abbr,
+        crest: text(team.crest),
+        score: Math.max(0, Math.floor(Number(key === 'home' ? match.scoreHome : match.scoreAway) || 0)),
+        strip: liftBlack(primary)
+      };
+    };
+    return {
+      home: side('home'),
+      away: side('away'),
+      comp: [upper(match.competition), upper(match.round)].filter(Boolean),
+      moment: MOMENTS[match.period] || ''
+    };
+  }
+
   // O automático entra quando o jogo chega ao intervalo ou ao fim.
   const autoMoment = period => period === 'HALF_TIME' || period === 'FINISHED';
 
-  window.PlacarTvLowScoreRules = { lowScoreSnapshot, autoMoment };
+  window.PlacarTvLowScoreRules = { lowScoreSnapshot, geoLowScoreSnapshot, autoMoment };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -49,6 +83,12 @@
   const EXIT_MS = 300;
   // Espaço do nome: da borda (96 px do escudo) até o número do placar (70 px), com 14 px de folga.
   const NAME_ROOM = 400 - 96 - 70 - 14;
+  // Espaço útil do nome no bloco de 309,2 px do Modelo Geométrico (56 px do lado do escudo + 20 px do lado do quadro central).
+  const GEO_NAME_ROOM = 309.2 - 56 - 20;
+  const GEO_COMP_ROOM = 460 - 36;
+  const GEO_CREST_HOME = 526;
+  const GEO_CREST_AWAY = 1312.1;
+  const GEO_CREST_CENTER = 960 - 40.95;
   const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   const clamp01 = v => Math.max(0, Math.min(1, v));
   // Curva do pacote da Globo, cubic-bezier(.42,0,0,1).
@@ -110,6 +150,7 @@
   let refs = null;
   let running = false;
   let leaving = false;
+  let isGeo = false;
   let rafId = 0;
   let entryTimer = null;
   let holdTimer = null;
@@ -121,7 +162,72 @@
 
   const notify = () => { if (changed) setTimeout(changed, 0); };
 
-  function build(snap) {
+  function buildGeo(snap) {
+    const root = document.getElementById('overlayRoot') || document.body;
+    box = make('tvl-box is-geo', root);
+    const home = make('tvl-team is-home', box);
+    const homeName = make('tvl-name', home, 'span');
+    homeName.textContent = snap.home.name;
+    const homeFoot = make('tvl-geo-foot', home);
+    make('tvl-geo-wline', homeFoot, 'i');
+    const homeBar = make('tvl-geo-bar', homeFoot, 'b');
+    homeBar.style.background = `linear-gradient(90deg, ${snap.home.strip} 50%, #000 50%)`;
+
+    const square = make('tvl-geo-square', box);
+    const scoreHome = make('tvl-score is-home', square);
+    scoreHome.textContent = String(snap.home.score);
+    const sep = make('tvl-sep', square);
+    const scoreAway = make('tvl-score is-away', square);
+    scoreAway.textContent = String(snap.away.score);
+
+    const away = make('tvl-team is-away', box);
+    const awayName = make('tvl-name', away, 'span');
+    awayName.textContent = snap.away.name;
+    const awayFoot = make('tvl-geo-foot', away);
+    make('tvl-geo-wline', awayFoot, 'i');
+    const awayBar = make('tvl-geo-bar', awayFoot, 'b');
+    awayBar.style.background = `linear-gradient(90deg, #000 50%, ${snap.away.strip} 50%)`;
+
+    const crestHome = crestInto(box, 'tvl-crest is-home', snap.home);
+    const crestAway = crestInto(box, 'tvl-crest is-away', snap.away);
+
+    let comp = null;
+    let compText = null;
+    if (snap.comp.length) {
+      comp = make('tvl-comp', box);
+      compText = make('tvl-comp-text', comp, 'span');
+      compText.textContent = snap.comp.join(' · ');
+      const compFoot = make('tvl-geo-foot', comp);
+      make('tvl-geo-wline', compFoot, 'i');
+      const compBar = make('tvl-geo-bar', compFoot, 'b');
+      compBar.style.background = `linear-gradient(90deg, ${snap.home.strip} 50%, ${snap.away.strip} 50%)`;
+    }
+
+    let moment = null;
+    if (snap.moment) {
+      moment = make('tvl-moment', box);
+      if (!comp) moment.classList.add('is-no-comp');
+      moment.textContent = snap.moment;
+    }
+
+    refs = { geo: true, square, comp, compText, moment, home, away, scores: [scoreHome, scoreAway], sep, crestHome, crestAway };
+    const fit = () => {
+      [homeName, awayName].forEach(label => {
+        label.style.transform = '';
+        if (label.scrollWidth > GEO_NAME_ROOM) label.style.transform = `scaleX(${(GEO_NAME_ROOM / label.scrollWidth).toFixed(4)})`;
+      });
+      if (compText) {
+        compText.style.transform = '';
+        if (compText.scrollWidth > GEO_COMP_ROOM) compText.style.transform = `scaleX(${(GEO_COMP_ROOM / compText.scrollWidth).toFixed(4)})`;
+      }
+    };
+    fit();
+    const mine = box;
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (box === mine) fit(); });
+  }
+
+  function build(snap, geo = false) {
+    if (geo) { buildGeo(snap); return; }
     const root = document.getElementById('overlayRoot') || document.body;
     box = make('tvl-box', root);
     const family = textFont();
@@ -141,7 +247,7 @@
     const sep = make('tvl-sep', box);
     const crestHome = crestInto(box, 'tvl-crest is-home', snap.home);
     const crestAway = crestInto(box, 'tvl-crest is-away', snap.away);
-    refs = { comp, home, away, scores: [scoreHome, scoreAway], sep, crestHome, crestAway };
+    refs = { geo: false, comp, home, away, scores: [scoreHome, scoreAway], sep, crestHome, crestAway };
     // Nome longo encolhe na largura para caber antes do placar (mede de novo quando a fonte terminar de carregar).
     const fit = () => {
       [home, away].forEach(node => {
@@ -158,6 +264,38 @@
   // Entrada: escudos surgem juntos no centro e se afastam abrindo as faixas; depois a competição e o placar.
   function applyEntry(ms) {
     if (!refs) return;
+    if (refs.geo) {
+      const sqOpen = span(ms, 0, 350);
+      const open = span(ms, 200, 750);
+      const comp = span(ms, 550, 950);
+      const mom = span(ms, 800, 1200);
+      const sqSide = ((1 - sqOpen) * 50).toFixed(2);
+      refs.square.style.clipPath = sqOpen >= 1 ? '' : `inset(0 ${sqSide}% 0 ${sqSide}%)`;
+      refs.sep.style.transform = sqOpen >= 1 ? '' : `scaleY(${sqOpen.toFixed(3)})`;
+      refs.home.style.clipPath = open >= 1 ? '' : `inset(0 0 0 ${((1 - open) * 100).toFixed(2)}%)`;
+      refs.away.style.clipPath = open >= 1 ? '' : `inset(0 ${((1 - open) * 100).toFixed(2)}% 0 0)`;
+      const homeFrom = GEO_CREST_CENTER - 42;
+      const awayFrom = GEO_CREST_CENTER + 42;
+      refs.crestHome.style.left = `${(homeFrom + (GEO_CREST_HOME - homeFrom) * open).toFixed(1)}px`;
+      refs.crestAway.style.left = `${(awayFrom + (GEO_CREST_AWAY - awayFrom) * open).toFixed(1)}px`;
+      [refs.crestHome, refs.crestAway].forEach(node => {
+        node.style.opacity = sqOpen > 0 ? '1' : '0';
+        node.style.transform = sqOpen >= 1 ? '' : `scale(${(0.5 + 0.5 * sqOpen).toFixed(3)})`;
+      });
+      refs.scores.forEach(node => {
+        node.style.opacity = String(open);
+        node.style.transform = open >= 1 ? '' : `translateY(${((1 - open) * 14).toFixed(1)}px)`;
+      });
+      if (refs.comp) {
+        refs.comp.style.clipPath = comp >= 1 ? '' : `inset(0 0 ${((1 - comp) * 100).toFixed(2)}% 0)`;
+        refs.comp.style.transform = comp >= 1 ? '' : `translateY(${(-((1 - comp) * 38)).toFixed(1)}px)`;
+      }
+      if (refs.moment) {
+        refs.moment.style.clipPath = mom >= 1 ? '' : `inset(0 0 ${((1 - mom) * 100).toFixed(2)}% 0)`;
+        refs.moment.style.transform = mom >= 1 ? '' : `translateY(${(-((1 - mom) * 32)).toFixed(1)}px)`;
+      }
+      return;
+    }
     const pop = span(ms, 0, 300);
     const open = span(ms, 250, 750);
     const comp = span(ms, 650, 1050);
@@ -195,8 +333,9 @@
   function start(game, options = {}) {
     stop(false);
     gameId = game && game.id;
+    isGeo = Boolean(options.geo);
     running = true;
-    build(lowScoreSnapshot(game));
+    build(isGeo ? geoLowScoreSnapshot(game) : lowScoreSnapshot(game), isGeo);
     const hold = () => {
       if (!options.fixed) holdTimer = setTimeout(() => stop(true), Math.max(1, Number(options.seconds) || 10) * 1000);
     };
@@ -245,24 +384,29 @@
   }
 
   // Pedido do painel (visual.lowScoreShow) e o automático (período novo de intervalo ou fim, com a chave ligada).
-  // blocked: uma tela cheia do Modelo 3 está no ar (ela tem a vez).
+  // blocked: uma tela cheia está no ar (ela tem a vez).
   function update(request = {}, game = null, active = false, options = {}) {
     changed = options.onChange || changed;
-    if (box && (!active || !game || game.id !== gameId)) stop(false);
+    const wantGeo = Boolean(options.geo);
+    const modeChanged = Boolean(box && isGeo !== wantGeo);
+    if (box && (!active || !game || game.id !== gameId || modeChanged)) stop(false);
     if (box && running && options.blocked) stop(false);
     if (!active || !game) { lastRequestId = request.id || lastRequestId; seeded = true; return; }
     if (!seeded) {
       seeded = true;
       lastRequestId = request.id || 0;
-      if (request.action === 'show' && request.fixed && request.id && !options.blocked) start(game, { fixed: true, instant: true });
+      if (request.action === 'show' && request.fixed && request.id && !options.blocked) start(game, { fixed: true, instant: true, geo: wantGeo });
       return;
     }
-    if (options.autoPeriod && !options.blocked && autoMoment(options.autoPeriod)) start(game, { seconds: request.seconds || 10 });
-    if (!request.id || request.id === lastRequestId) return;
+    if (options.autoPeriod && !options.blocked && autoMoment(options.autoPeriod)) start(game, { seconds: request.seconds || 10, geo: wantGeo });
+    if (!request.id || request.id === lastRequestId) {
+      if (modeChanged && request.action === 'show' && request.fixed && request.id && !options.blocked) start(game, { fixed: true, instant: true, geo: wantGeo });
+      return;
+    }
     lastRequestId = request.id;
     if (request.action !== 'show') { if (box) stop(true); return; }
     if (options.blocked) return;
-    start(game, { seconds: request.seconds, fixed: Boolean(request.fixed) });
+    start(game, { seconds: request.seconds, fixed: Boolean(request.fixed), geo: wantGeo });
   }
 
   window.PlacarTvLowScore = {

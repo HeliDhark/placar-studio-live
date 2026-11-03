@@ -47,13 +47,14 @@
     } catch { return ''; }
   }
 
-  function squeeze(label) {
+  function squeeze(label, max = TEXT_ROOM) {
     label.style.transform = '';
-    if (label.scrollWidth > TEXT_ROOM) label.style.transform = `scaleX(${(TEXT_ROOM / label.scrollWidth).toFixed(4)})`;
+    if (label.scrollWidth > max) label.style.transform = `scaleX(${(max / label.scrollWidth).toFixed(4)})`;
   }
 
   let box = null;
   let refs = null;
+  let isGeo = false;
   let rafId = 0;
   let entryTimer = null;
   let holdTimer = null;
@@ -61,7 +62,46 @@
   let lastRequestId = 0;
   let seeded = false;
 
-  function build(snap) {
+  function buildGeo(snap) {
+    const root = document.getElementById('overlayRoot') || document.body;
+    box = make('tvp-box is-geo', root);
+    let logoWrap = null;
+    let logo = null;
+    if (snap.logo) {
+      logoWrap = make('tvp-logo-wrap', box);
+      logo = make('tvp-logo', logoWrap, 'img');
+      logo.alt = '';
+      logo.onerror = () => { logo.style.visibility = 'hidden'; };
+      logo.src = snap.logo;
+    } else {
+      box.classList.add('is-no-logo');
+    }
+    const lines = [];
+    if (snap.title) {
+      const titleNode = make('tvp-title', box);
+      make('tvp-label', titleNode, 'span').textContent = snap.title;
+      const foot = make('tvp-geo-foot', titleNode);
+      make('tvp-geo-wline', foot, 'i');
+      make('tvp-geo-bar', foot, 'b');
+      lines.push(titleNode);
+    }
+    if (snap.line) {
+      const lineNode = make('tvp-line', box);
+      if (!snap.title) lineNode.classList.add('is-no-title');
+      make('tvp-label', lineNode, 'span').textContent = snap.line;
+      lines.push(lineNode);
+    }
+    const fit = () => {
+      lines.forEach(node => squeeze(node.firstChild, node.classList.contains('tvp-title') ? 306 : 310));
+    };
+    fit();
+    const mine = box;
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (box === mine) fit(); });
+    refs = { geo: true, logoWrap, logo, lines };
+  }
+
+  function build(snap, geo = false) {
+    if (geo) { buildGeo(snap); return; }
     const root = document.getElementById('overlayRoot') || document.body;
     box = make('tvp-box', root);
     const family = textFont();
@@ -81,12 +121,30 @@
     // Sem logo, o texto sobe para o lugar dele.
     if (!logo) lines.forEach(node => { node.style.top = `${parseFloat(getComputedStyle(node).top) - 120}px`; });
     lines.forEach(node => squeeze(node.firstChild));
-    refs = { logo, lines };
+    refs = { geo: false, logo, lines };
   }
 
   // Entrada: o logo chega da direita acendendo; a linha grande desliza da direita; a pequena sobe por último.
   function applyEntry(ms) {
     if (!refs) return;
+    if (refs.geo) {
+      if (refs.logoWrap) {
+        const p = span(ms, 0, 400);
+        const side = ((1 - p) * 50).toFixed(2);
+        refs.logoWrap.style.clipPath = p >= 1 ? '' : `inset(0 ${side}% 0 ${side}%)`;
+      }
+      refs.lines.forEach((node, index) => {
+        const from = (refs.logoWrap ? 220 : 0) + index * 260;
+        const p = span(ms, from, from + 450);
+        if (node.classList.contains('tvp-title')) {
+          node.style.clipPath = p >= 1 ? '' : `inset(0 ${((1 - p) * 100).toFixed(2)}% 0 0)`;
+        } else {
+          node.style.clipPath = p >= 1 ? '' : `inset(0 0 ${((1 - p) * 100).toFixed(2)}% 0)`;
+          node.style.transform = p >= 1 ? '' : `translateY(${(-((1 - p) * 32)).toFixed(1)}px)`;
+        }
+      });
+      return;
+    }
     if (refs.logo) {
       const p = span(ms, 0, 450);
       refs.logo.style.opacity = String(p);
@@ -113,7 +171,8 @@
     const snap = promoSnapshot(request);
     if (!snap.logo && !snap.title && !snap.line) return false;
     stop(false);
-    build(snap);
+    isGeo = Boolean(options.geo);
+    build(snap, isGeo);
     const hold = () => {
       if (!options.fixed) holdTimer = setTimeout(() => stop(true), Math.max(1, Number(options.seconds) || 10) * 1000);
     };
@@ -154,20 +213,25 @@
     exitTimer = setTimeout(() => old.remove(), EXIT_MS);
   }
 
-  // Pedido do painel (visual.promoShow). blocked: uma tela cheia do Modelo 3 está no ar.
+  // Pedido do painel (visual.promoShow). blocked: uma tela cheia está no ar.
   // O canto é o mesmo dos próximos jogos: quem entra por último fica (onEnter avisa o outro).
   function update(request = {}, active = false, options = {}) {
-    if (box && (!active || options.blocked)) stop(false);
+    const wantGeo = Boolean(options.geo);
+    const modeChanged = Boolean(box && isGeo !== wantGeo);
+    if (box && (!active || options.blocked || modeChanged)) stop(false);
     if (!active || !seeded) {
       seeded = true;
       lastRequestId = request.id || 0;
-      if (active && !options.blocked && request.action === 'show' && request.fixed && request.id) start(request, { fixed: true, instant: true });
+      if (active && !options.blocked && request.action === 'show' && request.fixed && request.id) start(request, { fixed: true, instant: true, geo: wantGeo });
       return;
     }
-    if (!request.id || request.id === lastRequestId) return;
+    if (!request.id || request.id === lastRequestId) {
+      if (modeChanged && active && !options.blocked && request.action === 'show' && request.fixed && request.id) start(request, { fixed: true, instant: true, geo: wantGeo });
+      return;
+    }
     lastRequestId = request.id;
     if (request.action !== 'show') { if (box) stop(true); return; }
-    if (!options.blocked && start(request, { seconds: request.seconds, fixed: Boolean(request.fixed) }) && options.onEnter) options.onEnter();
+    if (!options.blocked && start(request, { seconds: request.seconds, fixed: Boolean(request.fixed), geo: wantGeo }) && options.onEnter) options.onEnter();
   }
 
   window.PlacarTvPromo = {
