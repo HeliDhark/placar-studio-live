@@ -1604,7 +1604,7 @@ test('painel oferece o Modelo 3 (TV) com suas opções', async () => {
 
 test('autor do gol: pedido guardado e limpo', async () => {
   let state = await json('/api/state');
-  assert.deepEqual(state.visual.scorerShow, { id: 0, side: 'home', catalogPlayerId: '', number: '', name: '', withGoal: false });
+  assert.deepEqual(state.visual.scorerShow, { id: 0, side: 'home', catalogPlayerId: '', number: '', name: '', withGoal: false, ownGoal: false });
   state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 5, side: 'meio', catalogPlayerId: '../x', number: '10123', name: 'A'.repeat(200) } } }) });
   const show = state.visual.scorerShow;
   assert.equal(show.id, 5);
@@ -1613,7 +1613,7 @@ test('autor do gol: pedido guardado e limpo', async () => {
   assert.ok(show.name.length <= 80);
   assert.match(show.catalogPlayerId, /^[a-z0-9_-]*$/);
   state = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { scorerShow: { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta' } } }) });
-  assert.deepEqual(state.visual.scorerShow, { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta', withGoal: false });
+  assert.deepEqual(state.visual.scorerShow, { id: 6, side: 'away', catalogPlayerId: 'player_10', number: '10', name: 'Arrascaeta', withGoal: false, ownGoal: false });
 });
 
 test('painel ao vivo tem a linha do autor do gol', async () => {
