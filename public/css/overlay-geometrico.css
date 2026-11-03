@@ -207,6 +207,19 @@
 .geo-lineup-bench span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:400 28px/1.15 Anton,Impact,sans-serif}
 /* Disputa de pênaltis (geo-shootout.js): presa embaixo do relógio, mesma largura do placar. */
 .gso-box{position:absolute;left:54.13px;width:336.74px;display:flex;flex-direction:column;gap:4px}
+/* Estatísticas em escadinha (geo-stats.js): números grudados embaixo dos blocos dos times e título embaixo do relógio. */
+.gst-box{position:absolute;inset:0;pointer-events:none;z-index:1}
+.gst-side-clip{position:absolute;top:87.61px;width:84.57px;height:56px;overflow:hidden}
+.gst-side-clip.home{left:0}.gst-side-clip.away{left:252.17px}
+.gst-side{position:relative;width:84.57px;height:56px;background:#000;color:#fff}
+.gst-val-wrap{height:46.4px;display:flex;align-items:center;justify-content:center;padding-top:2px;box-sizing:border-box}
+.gst-val{font:400 35px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap}
+.gst-center-clip{position:absolute;left:84.57px;top:132.59px;width:167.6px;height:46px;overflow:hidden}
+.gst-center{position:relative;width:167.6px;height:46px;background:#000;color:#fff}
+.gst-label-wrap{height:36.4px;display:flex;align-items:center;justify-content:center;padding:3px 6px 0;box-sizing:border-box}
+.gst-label{font:700 20px/1 'League Spartan',Arial,sans-serif;color:#fff;letter-spacing:.6px;white-space:nowrap;text-align:center}
+.gst-wline{position:absolute;left:0;right:0;bottom:7.5px;height:2.1px;background:#fff}
+.gst-strip,.gst-prop-bar{position:absolute;left:0;right:0;bottom:0;height:7.5px}
 .gso-row{display:flex;height:46px}
 .gso-who{position:relative;width:84.57px;background:#000;color:#fff;font:400 30px/1 Anton,'Arial Narrow',sans-serif;display:flex;align-items:center;justify-content:center;padding-bottom:5px;box-sizing:border-box}
 .gso-bar{position:absolute;left:0;bottom:0;width:100%;height:5px}

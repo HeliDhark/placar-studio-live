@@ -142,19 +142,22 @@ test('Modelo TV no Chrome: placar embaixo (medidas, textos, entrada)', { skip: !
   assert.deepEqual(await texts('.tvl-name'), ['PALMEIRAS', 'VASCO DA GAMA']);
   assert.deepEqual(await texts('.tvl-score'), ['1', '0']);
   assert.deepEqual(await texts('.tvl-crest.is-fallback'), ['PAL', 'VAS'], 'sem escudo: a sigla');
+  const shortGap = await client.run("(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const names = document.querySelectorAll('.tvl-name'); return [Math.round(names[0].getBoundingClientRect().left - r('.tvl-crest.is-home').right), Math.round(r('.tvl-crest.is-away').left - names[1].getBoundingClientRect().right)]; })()");
+  assert.deepEqual(shortGap, [52, 52], 'nomes curtos/médios simétricos a 52 px de cada escudo');
   assert.deepEqual(await settled(), [], 'fim da entrada sem recorte nem deslocamento');
   // Começo da entrada: escudos juntos no centro, faixas fechadas.
   await client.run('window.PlacarTvLowScore.setProgress(150)');
   const home = await rect('.tvl-crest.is-home');
   assert.ok(home.x > 800, `escudo da casa perto do centro (${home.x})`);
   assert.match(await client.run("document.querySelector('.tvl-team.is-home').style.clipPath"), /inset\(0(px)? 0(px)? 0(px)? 100%\)/);
-  // Nomes longos encolhem e não invadem o placar.
+  // Nomes longos encolhem e ficam entre o placar e o escudo (sem invadir o escudo de 1316 px do visitante).
   const long = sample();
   long.teams.home.name = 'Charleston Battery Football Club';
-  long.teams.away.name = 'Rhode Island Union Football Club';
+  long.teams.away.name = 'Paris Saint-Germain U19';
   await client.run(`(() => { window.PlacarTvLowScore.start(${JSON.stringify(long)}, { fixed: true, instant: true }); return true; })()`);
-  const gap = await client.run("(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const names = document.querySelectorAll('.tvl-name'); return [Math.round(r('.tvl-score.is-home').left - names[0].getBoundingClientRect().right), Math.round(names[1].getBoundingClientRect().left - r('.tvl-score.is-away').right)]; })()");
+  const gap = await client.run("(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const names = document.querySelectorAll('.tvl-name'); return [Math.round(r('.tvl-score.is-home').left - names[0].getBoundingClientRect().right), Math.round(names[1].getBoundingClientRect().left - r('.tvl-score.is-away').right), Math.round(r('.tvl-crest.is-away').left - names[1].getBoundingClientRect().right)]; })()");
   assert.ok(gap[0] >= 0 && gap[1] >= 0, 'nome não invade o placar (' + gap + ')');
+  assert.ok(gap[2] >= 20, 'nome do visitante fica antes do escudo, com a mesma folga da casa (' + gap + ')');
   await client.run('window.PlacarTvLowScore.stop(false)');
   assert.equal(await client.run('window.PlacarTvLowScore.busy()'), false);
 });

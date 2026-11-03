@@ -263,6 +263,7 @@
         if (window.PlacarGeometrico) window.PlacarGeometrico.hide(true);
         if (window.PlacarGeoStrips) window.PlacarGeoStrips.clear();
         if (window.PlacarGeoShootout) window.PlacarGeoShootout.clear();
+        if (window.PlacarGeoStats) window.PlacarGeoStats.clear();
         if (window.PlacarGeoIntro) window.PlacarGeoIntro.stop(false);
         if (window.PlacarGeoTable) window.PlacarGeoTable.stop(false);
       } else if (lastScoreboardTemplate === 'linha') {
@@ -343,7 +344,8 @@
       });
       renderGeo(game, scoreboardPlacement(scoreboardModule), geoShown, firstRender);
       // Pênaltis: o quadro da disputa fica preso embaixo do relógio.
-      if (window.PlacarGeoShootout) window.PlacarGeoShootout.render(linhaShootout(game), geoShown);
+      const geoShootout = linhaShootout(game);
+      if (window.PlacarGeoShootout) window.PlacarGeoShootout.render(geoShootout, geoShown);
       // Faixas do Geométrico (gol com autor, cartão, substituição, VAR) pelos acontecimentos novos da central.
       const geoStrips = window.PlacarGeoStrips;
       const geoRules = window.PlacarGeoStripRules;
@@ -356,11 +358,23 @@
         const varNow = visual.varShow || {};
         if (firstRender && varNow.phase === 'check' && varNow.id) geoRules.fromEvent({ type: 'var', data: varNow }, game, {}).forEach(geoStrips.play);
       }
+      // Estatísticas no Geométrico (escadinha sob os blocos dos times e o relógio): 9 estatísticas, Soma dos placares e Confronto do jogo.
+      if (window.PlacarGeoStats) {
+        const statShow = visual.statShow || {};
+        if (statShow.id && statShow.id !== tieStripId) { tieStripId = statShow.id; tieStripStart = performance.now(); }
+        const tieRow = Math.max(0, Math.floor((performance.now() - tieStripStart - TIE_STRIP_IN) / TIE_STRIP_STEP));
+        tieStripRow = statShow.active && statShow.key === 'tie' ? tieRow : null;
+        const geoDbg = geo.debug ? geo.debug() : {};
+        const stripsDbg = geoStrips && geoStrips.debug ? geoStrips.debug() : {};
+        const canShowStat = geoShown && !geoShootout && !geoDbg.open && !geoDbg.opened && geoDbg.phase !== 'goal' && !stripsDbg.showing && !stripsDbg.queue;
+        window.PlacarGeoStats.update(statShow, game, state.catalog, tieRow, canShowStat);
+      }
       return;
     }
     if (geo) geo.hide();
     if (window.PlacarGeoStrips) window.PlacarGeoStrips.clear();
     if (window.PlacarGeoShootout) window.PlacarGeoShootout.render(null, false);
+    if (window.PlacarGeoStats) window.PlacarGeoStats.clear();
     if (window.PlacarGeoIntro) window.PlacarGeoIntro.stop(false);
     if (window.PlacarGeoTable) window.PlacarGeoTable.stop(false);
     if (scoreboardModule.template === 'linha' && linha) {

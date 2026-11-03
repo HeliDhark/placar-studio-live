@@ -142,11 +142,17 @@
     const crestHome = crestInto(box, 'tvl-crest is-home', snap.home);
     const crestAway = crestInto(box, 'tvl-crest is-away', snap.away);
     refs = { comp, home, away, scores: [scoreHome, scoreAway], sep, crestHome, crestAway };
-    // Nome longo encolhe na largura para caber antes do placar.
-    [home, away].forEach(node => {
-      const label = node.firstChild;
-      if (label.scrollWidth > NAME_ROOM) label.style.transform = `scaleX(${(NAME_ROOM / label.scrollWidth).toFixed(4)})`;
-    });
+    // Nome longo encolhe na largura para caber antes do placar (mede de novo quando a fonte terminar de carregar).
+    const fit = () => {
+      [home, away].forEach(node => {
+        const label = node.firstChild;
+        label.style.transform = '';
+        if (label.scrollWidth > NAME_ROOM) label.style.transform = `scaleX(${(NAME_ROOM / label.scrollWidth).toFixed(4)})`;
+      });
+    };
+    fit();
+    const mine = box;
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (box === mine) fit(); });
   }
 
   // Entrada: escudos surgem juntos no centro e se afastam abrindo as faixas; depois a competição e o placar.

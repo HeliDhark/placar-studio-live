@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.110
+PLACAR STUDIO LIVE 1.0.111
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,13 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Estatísticas no Modelo Geométrico (1.0.111): no Ao vivo, as 9 estatísticas (escanteios, finalizações, finalizações no
+gol, posse de bola, faltas, impedimentos, cartões amarelos, defesas e personalizada), a Soma dos placares e o Confronto
+do jogo (copa) entram no Modelo Geométrico em formato de escadinha — os blocos dos números (casa e visitante) descem
+grudados direto embaixo dos blocos das siglas dos times, e o bloco central do título com a barra bicolor proporcional
+desce grudado embaixo do relógio branco. Placar embaixo (Modelo TV): corrigido o alinhamento do nome do time da direita,
+que ficava deslocado para a direita e invadia o escudo.
 
 Escalação fixa e cena live no Modelo Geométrico (1.0.110): quando a cena usa o Modelo Geométrico, a escalação fixa e a
 cena live (Campo ao vivo, QR de doação, alerta de PIX e Chat) entram no visual geométrico — blocos pretos, títulos em

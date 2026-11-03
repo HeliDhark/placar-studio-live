@@ -38,9 +38,9 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .tvl-comp{position:absolute;left:960px;top:914px;height:40px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(12,16,14,.92),rgba(30,34,32,.88));color:#e9f7d2;font-weight:600;font-size:22px;line-height:40px;letter-spacing:.3px;padding:0 26px;white-space:nowrap}
 .tvl-team{position:absolute;top:958px;width:400px;height:60px;color:#fff;font-weight:700;font-size:28px;line-height:60px;white-space:nowrap;overflow:hidden}
 .tvl-team.is-home{right:960px;text-align:left;padding-left:96px}
-.tvl-team.is-away{left:960px;text-align:right;padding-right:96px}
+.tvl-team.is-away{left:960px;display:flex;justify-content:flex-end;align-items:center;padding-right:96px}
 .tvl-team.is-home .tvl-name{transform-origin:left center}
-.tvl-team.is-away .tvl-name{transform-origin:right center}
+.tvl-team.is-away .tvl-name{transform-origin:right center;flex:none}
 .tvl-name{display:inline-block}
 .tvl-sep{position:absolute;left:958px;top:958px;width:4px;height:60px;background:#fff}
 .tvl-score{position:absolute;top:958px;height:60px;width:70px;color:#fff;font-weight:700;font-size:50px;line-height:60px;text-align:center}
