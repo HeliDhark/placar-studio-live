@@ -1442,7 +1442,9 @@ function migrateState(value) {
     number: cleanText(scorer.number, 4),
     name: cleanText(scorer.name, 80),
     // Gol com autor: o mesmo pedido soma o gol e toca o gol já com o jogador.
-    withGoal: Boolean(scorer.withGoal)
+    withGoal: Boolean(scorer.withGoal),
+    // Gol contra: o lado é o do time que ganhou o gol; o jogador é do outro time.
+    ownGoal: Boolean(scorer.ownGoal)
   };
   // Trilhas de gol: volume do overlay (0–100) e pedido de tocar ou parar do painel.
   const trackVolume = value.visual.trackVolume === '' || value.visual.trackVolume === null ? NaN : Number(value.visual.trackVolume);
@@ -2603,6 +2605,10 @@ function clearPendingGoalsForGame(gameId) {
   clearPendingGoal(gameId, 'away');
 }
 
+// Gol contra do SofaScore (incidentClass ownGoal): o lado do gol é o do time beneficiado; o autor é do outro time.
+const isOwnGoal = goal => /own/i.test(String((goal && goal.type) || ''));
+const otherSide = side => (side === 'away' ? 'home' : 'away');
+
 function resolveGoalScorer(game, side, rawGoal, payload = {}) {
   const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
   const catalogTeam = resolveCatalogTeam(game, side, payload);
@@ -2650,8 +2656,9 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
   // Lista de gols (autor e minuto) a cada leitura que traz gols, também na primeira.
   if (hasGoalsArray) {
     config.goalList = rawGoals.filter(goal => cleanText(goal.playerName, 80) && (goal.side === 'home' || goal.side === 'away')).slice(-30).map(goal => {
-      const scorer = resolveGoalScorer(game, goal.side, goal, payload);
-      return { side: goal.side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: feedMinute(goal), ownGoal: /own/i.test(String(goal.type || '')) };
+      const ownGoal = isOwnGoal(goal);
+      const scorer = resolveGoalScorer(game, ownGoal ? otherSide(goal.side) : goal.side, goal, payload);
+      return { side: goal.side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: feedMinute(goal), ownGoal };
     });
   }
 
@@ -2720,8 +2727,9 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
         match[scoreField] = nextScore;
         newSideGoals.forEach(rememberGoal);
         const latestGoal = newSideGoals[newSideGoals.length - 1];
-        const scorer = resolveGoalScorer(game, side, latestGoal, payload);
-        config.lastScorer = { side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latestGoal.minute, 20) };
+        const ownGoal = isOwnGoal(latestGoal);
+        const scorer = resolveGoalScorer(game, ownGoal ? otherSide(side) : side, latestGoal, payload);
+        config.lastScorer = { side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latestGoal.minute, 20), ownGoal };
         if (sync.scorerAuto !== false && scorer.name) {
           state.visual.scorerShow = {
             id: nextEventId(),
@@ -2729,7 +2737,8 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
             catalogPlayerId: scorer.catalogPlayerId,
             number: scorer.number,
             name: scorer.name,
-            withGoal: true
+            withGoal: true,
+            ownGoal
           };
         }
       } else if (sync.scorerAuto === false) {
@@ -2758,8 +2767,9 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
     if (newSideGoals.length > 0) {
       newSideGoals.forEach(rememberGoal);
       const latestGoal = newSideGoals[newSideGoals.length - 1];
-      const scorer = resolveGoalScorer(game, side, latestGoal, payload);
-      config.lastScorer = { side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latestGoal.minute, 20) };
+      const ownGoal = isOwnGoal(latestGoal);
+      const scorer = resolveGoalScorer(game, ownGoal ? otherSide(side) : side, latestGoal, payload);
+      config.lastScorer = { side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latestGoal.minute, 20), ownGoal };
       if (sync.scorerAuto !== false && scorer.name) {
         state.visual.scorerShow = {
           id: nextEventId(),
@@ -2767,7 +2777,8 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
           catalogPlayerId: scorer.catalogPlayerId,
           number: scorer.number,
           name: scorer.name,
-          withGoal: false
+          withGoal: false,
+          ownGoal
         };
       }
     }

@@ -747,6 +747,7 @@
 
   // Autor do gol (Modelo 3): escolhe o lado e o jogador (escalação + elenco do Banco) e pede a faixa.
   let scorerSide = 'home';
+  let scorerOwn = false;
   let scorerToken = '';
   let lastAutoScorerKey = '';
   let scorerChoices = new Map();
@@ -757,14 +758,17 @@
     if (autoKey && autoKey !== lastAutoScorerKey && (autoScorer.side === 'home' || autoScorer.side === 'away')) {
       lastAutoScorerKey = autoKey;
       scorerSide = autoScorer.side;
+      scorerOwn = Boolean(autoScorer.ownGoal);
       scorerToken = '';
       autoTargetName = String(autoScorer.name || '').trim().toLowerCase();
     }
     $$('[data-scorer-side]').forEach(button => button.classList.toggle('is-current', button.dataset.scorerSide === scorerSide));
+    $('#scorerOwn').classList.toggle('is-current', scorerOwn);
     const select = $('#scorerPlayer');
     if (document.activeElement === select) return;
-    const options = window.Placar.scorerOptions(game(), state().catalog, scorerSide);
-    const token = JSON.stringify([scorerSide, options]);
+    // Gol contra: o lado escolhido é o do time que ganhou o gol; a lista é a do outro time.
+    const options = window.Placar.scorerOptions(game(), state().catalog, scorerOwn ? (scorerSide === 'away' ? 'home' : 'away') : scorerSide);
+    const token = JSON.stringify([scorerSide, scorerOwn, options]);
     if (token === scorerToken) return;
     scorerToken = token;
     const previous = select.value;
@@ -1378,9 +1382,9 @@
     const screens = { stat: 'Estatística', intro: 'Apresentação dos times', table: 'Tabela', cup: 'Copa', lineup: 'Escalação' };
     const periodName = key => window.Placar.periods[key] || key || '—';
     switch (event.type) {
-      case 'goal': return `GOL · ${team(data.side)} · ${data.from} → ${data.to}${data.scorer && data.scorer.name ? ` · ${player(data.scorer)}` : ''}`;
+      case 'goal': return `GOL · ${team(data.side)} · ${data.from} → ${data.to}${data.scorer && data.scorer.name ? ` · ${player(data.scorer)}${data.scorer.ownGoal ? ' (contra)' : ''}` : ''}`;
       case 'goalCancel': return `GOL RETIRADO · ${team(data.side)} · ${data.from} → ${data.to}`;
-      case 'scorer': return `AUTOR DO GOL · ${team(data.side)} · ${player(data)}`;
+      case 'scorer': return `${data.ownGoal ? 'GOL CONTRA' : 'AUTOR DO GOL'} · ${team(data.side)} · ${player(data)}`;
       case 'card': return `${cards[data.type] || 'CARTÃO'} · ${team(data.side)}${player(data) ? ` · ${player(data)}` : ''}`;
       case 'sub': return `SUBSTITUIÇÃO · ${(data.events || []).map(item => `${team(item.side)}: ${(item.pairs || []).map(pair => `sai ${pair.outName || pair.outNumber}, entra ${pair.inName || pair.inNumber}`).join('; ')}`).join(' · ')}`;
       case 'var': return data.phase === 'check' ? `VAR · checagem${data.motive ? `: ${data.motive}` : ''}` : data.phase === 'clear' ? 'VAR · retirado' : `VAR · decisão${data.decisionText ? `: ${data.decisionText}` : ''}`;
@@ -1570,10 +1574,11 @@
       scorerToken = '';
       renderScorerRow();
     }));
+    $('#scorerOwn').addEventListener('click', () => { scorerOwn = !scorerOwn; scorerToken = ''; renderScorerRow(); });
     $('#scorerShow').addEventListener('click', () => {
       const choice = scorerChoices.get($('#scorerPlayer').value);
       if (!choice) return control.toast('Escolha o jogador.', true);
-      control.queuePatch({ visual: { scorerShow: { id: Date.now(), side: scorerSide, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name } } });
+      control.queuePatch({ visual: { scorerShow: { id: Date.now(), side: scorerSide, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name, ownGoal: scorerOwn } } });
       control.toast(`Faixa do autor: ${[choice.number, choice.name].filter(Boolean).join(' ')}.`);
     });
     // Gol com autor: soma o gol do lado e pede o gol já com o jogador (uma animação só).
@@ -1582,7 +1587,7 @@
       if (!choice) return control.toast('Escolha o jogador.', true);
       const key = scorerSide === 'away' ? 'scoreAway' : 'scoreHome';
       const patch = manualPatch('score', { match: { [key]: (Number(game().match[key]) || 0) + 1 } });
-      control.deepMerge(patch, { visual: { scorerShow: { id: Date.now(), side: scorerSide, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name, withGoal: true } } });
+      control.deepMerge(patch, { visual: { scorerShow: { id: Date.now(), side: scorerSide, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name, withGoal: true, ownGoal: scorerOwn } } });
       control.queuePatch(patch);
       control.toast(`Gol com autor: ${[choice.number, choice.name].filter(Boolean).join(' ')}.`);
     });

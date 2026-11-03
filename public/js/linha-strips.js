@@ -39,14 +39,16 @@
       && (event.data || {}).side === (goal.data || {}).side && Number((event.data || {}).to) < Number((goal.data || {}).to));
     return list.reduce((count, event) => {
       const player = event.type === 'goal' && !undone(event) ? (event.data || {}).scorer : event.type === 'scorer' ? event.data : null;
-      return player && samePlayer(player, scorer) ? count + 1 : count;
+      // Gol contra não conta como gol do jogador.
+      return player && !player.ownGoal && samePlayer(player, scorer) ? count + 1 : count;
     }, 0);
   }
 
   function scorerStrip(game, side, scorer, minute, order) {
     const team = teamOf(game, side);
     const line = [{ tone: 'black', icon: 'ball' }, teamPill(team, { text: playerName(scorer, team) }), { tone: 'grey', text: minute || '', num: true }];
-    if (order >= 2) line.push({ tone: 'light', text: `${order}º GOL NO JOGO` });
+    if (scorer && scorer.ownGoal) line.push({ tone: 'light', text: 'GOL CONTRA' });
+    else if (order >= 2) line.push({ tone: 'light', text: `${order}º GOL NO JOGO` });
     return { key: 'scorer', lines: [line], hold: 5000 };
   }
 

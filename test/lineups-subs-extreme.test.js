@@ -795,3 +795,14 @@ test('Bateria 2 - Cenário 5: Verificação visual e renderização real no Goog
     try { fs.rmSync(chromeProfile, { recursive: true, force: true }); } catch {}
   }
 });
+
+test('Bateria 2 - Cenário 4i: gol contra do SofaScore — gol do time beneficiado, autor procurado no outro time e marcado', async () => {
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL }, match: { scoreHome: 0, scoreAway: 0 } });
+  const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB' };
+  await jsonPost('/api/sofascore', { ...base, scoreHome: 0, scoreAway: 0, lineups: matchLineups, substitutions: [], goals: [] });
+  await jsonPost('/api/sofascore', { ...base, scoreHome: 1, scoreAway: 0, lineups: matchLineups, substitutions: [], goals: [{ key: 'og1', side: 'home', minute: 20, playerName: 'Rodinei', type: 'ownGoal' }] });
+  const state = await json('/api/state');
+  const game = state.games.items.find(item => item.id === state.games.activeId);
+  assert.deepEqual(game.sofascore.goalList.map(goal => [goal.side, goal.name, goal.number, goal.ownGoal]), [['home', 'Rodinei', '23', true]]);
+  assert.deepEqual([state.visual.scorerShow.side, state.visual.scorerShow.name, state.visual.scorerShow.number, state.visual.scorerShow.ownGoal], ['home', 'Rodinei', '23', true]);
+});

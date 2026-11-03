@@ -126,3 +126,14 @@ test('fixedLineupView: amarelo que já está no jogador e também na lista de ca
   const second = rules.fixedLineupView(g, []);
   assert.deepEqual([second.home.starters[1].yellow, second.home.starters[1].red], [2, true]);
 });
+
+test('fixedLineupView: gol contra marca o jogador no time dele (bola vermelha), não no time que ganhou o gol', () => {
+  const g = game();
+  g.sofascore = { goalList: [{ side: 'home', number: '10', name: 'Arrascaeta', minute: "30'", ownGoal: true }] };
+  const view = rules.fixedLineupView(g, []);
+  assert.deepEqual([view.away.starters[1].goals, view.away.starters[1].ownGoals], [0, 1]);
+  assert.ok(view.home.starters.every(player => !player.goals && !player.ownGoals));
+  // Pelo painel (sem SofaScore): gol com autor marcado como contra.
+  const manual = rules.fixedLineupView(game(), [ev('goal', { side: 'home', from: 0, to: 1, scorer: { number: '10', name: 'Arrascaeta', ownGoal: true } })]);
+  assert.deepEqual([manual.away.starters[1].goals, manual.away.starters[1].ownGoals], [0, 1]);
+});

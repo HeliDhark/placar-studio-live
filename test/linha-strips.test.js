@@ -136,3 +136,9 @@ test('contagem de gols do autor: gol anulado não conta; autor sem identificaç�
   const nobody = [ev('goal', { side: 'home', scorer: {} }, { id: 1 }), ev('goal', { side: 'home', scorer: {} }, { id: 2 })];
   assert.equal(R().goalOrder(nobody, 'g', {}, 2), 0, 'sem dado, não conta');
 });
+
+test('gol contra: etiqueta GOL CONTRA e não entra na conta de gols do jogador', () => {
+  const own = { name: 'Gómez', number: '4', ownGoal: true };
+  const [strip] = plain(fe(ev('goal', { side: 'home', scorer: own }, { id: 9 }), game(), { events: [ev('goal', { side: 'home', scorer: own }, { id: 2 }), ev('goal', { side: 'home', scorer: own }, { id: 9 })] }));
+  assert.deepEqual(texts(strip.lines[0]), ['', 'GÓMEZ', "78'", 'GOL CONTRA']);
+});

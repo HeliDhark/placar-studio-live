@@ -50,7 +50,9 @@
   }
 
   function playerView(player, marks, list) {
-    const goals = marks.goals.filter(goal => samePerson(goal.scorer, player)).length;
+    // Gol contra conta no time de quem fez (marks.ownGoals vem do outro lado), com a bola vermelha.
+    const goals = marks.goals.filter(goal => !(goal.scorer && goal.scorer.ownGoal) && samePerson(goal.scorer, player)).length;
+    const ownGoals = (marks.ownGoals || []).filter(goal => samePerson(goal.scorer, player)).length;
     // O amarelo da escalação e o da lista de cartões são o mesmo cartão: vale o maior dos dois, sem somar.
     let listed = 0;
     let red = false;
@@ -64,7 +66,7 @@
     const left = [...marks.subs].reverse().find(sub => samePerson(sub.out, player));
     return {
       number: text(player.number), name: upper(player.name), position: text(player.position), captain: Boolean(player.captain),
-      goals, yellow, red, inMinute: list === 'starters' && entered ? entered.minute : '', outMinute: list === 'off' && left ? left.minute : ''
+      goals, ownGoals, yellow, red, inMinute: list === 'starters' && entered ? entered.minute : '', outMinute: list === 'off' && left ? left.minute : ''
     };
   }
 
@@ -82,11 +84,11 @@
 
   function fixedLineupView(game, events) {
     const marks = marksFor(events, game && game.id);
-    // Jogo pelo SofaScore: a lista de gols dele manda (traz o autor até dos gols de antes do link). Gol contra não marca ninguém.
+    // Jogo pelo SofaScore: a lista de gols dele manda (traz o autor até dos gols de antes do link).
     const feedGoals = game && game.sofascore && Array.isArray(game.sofascore.goalList) ? game.sofascore.goalList : [];
     if (feedGoals.length) {
       ['home', 'away'].forEach(side => {
-        marks[side].goals = feedGoals.filter(goal => goal && (goal.side === 'away' ? 'away' : 'home') === side && !goal.ownGoal).map(goal => ({ scorer: goal }));
+        marks[side].goals = feedGoals.filter(goal => goal && (goal.side === 'away' ? 'away' : 'home') === side).map(goal => ({ scorer: goal }));
       });
     }
     // E os cartões (até os de antes do link).
@@ -104,6 +106,10 @@
           .map(sub => ({ minute: text(sub.minute), out: { number: sub.outNumber, name: sub.outName }, in: { number: sub.inNumber, name: sub.inName } }));
       });
     }
+    // Gol contra: marca o jogador no time dele (o outro lado do gol).
+    const own = side => marks[side].goals.filter(goal => goal.scorer && goal.scorer.ownGoal);
+    marks.home.ownGoals = own('away');
+    marks.away.ownGoals = own('home');
     return { home: sideView(game || {}, 'home', marks.home), away: sideView(game || {}, 'away', marks.away) };
   }
 
@@ -155,6 +161,11 @@
     // "GOL" só nos titulares (nos reservas tira espaço do nome).
     if (player.position === 'GK' && row.classList.contains('flu-row')) make('flu-gk', marks, 'span').textContent = 'GOL';
     if (player.captain) make('flu-cap', marks, 'span').textContent = 'C';
+    if (player.ownGoals) {
+      const own = make('flu-ball is-own', marks, 'span');
+      own.textContent = '⚽';
+      if (player.ownGoals > 1) make('flu-count', own, 'b').textContent = String(player.ownGoals);
+    }
     if (player.goals) {
       const ball = make('flu-ball', marks, 'span');
       ball.textContent = '⚽';
@@ -167,7 +178,7 @@
     return marks;
   }
 
-  const markKey = player => [player.goals, player.yellow, player.red, player.inMinute, player.outMinute].join('|');
+  const markKey = player => [player.goals, player.ownGoals, player.yellow, player.red, player.inMinute, player.outMinute].join('|');
   // Chave da linha: lado, onde está (s = em campo, b = reservas), número e nome. A mesma pessoa nos dois lugares
   // (dado duplicado) não vira uma linha só, nem fica piscando trocando as marcas de uma com a outra.
   const personKey = (side, player, list) => `${side}:${list}:${plainNumber(player.number)}:${plainName(player.name)}`;

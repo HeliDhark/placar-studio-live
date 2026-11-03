@@ -146,3 +146,15 @@ test('durante a disputa de pênaltis, número que sobe não é gol (como o placa
     assert.deepEqual(types(run(memory, state).events), [], period);
   }
 });
+
+test('gol contra: a marca vai com o autor (no gol com autor e na faixa do autor sozinha)', () => {
+  const state = baseState();
+  let memory = start(state);
+  state.games.items[0].match.scoreHome = 1;
+  state.visual.scorerShow = { id: 21, side: 'home', catalogPlayerId: '', number: '23', name: 'Rodinei', withGoal: true, ownGoal: true };
+  let result = run(memory, state);
+  assert.deepEqual(result.events.map(event => [event.type, event.data.scorer]), [['goal', { catalogPlayerId: '', number: '23', name: 'Rodinei', ownGoal: true }]]);
+  state.visual.scorerShow = { id: 22, side: 'home', catalogPlayerId: '', number: '23', name: 'Rodinei', withGoal: false, ownGoal: true };
+  result = run(result.memory, state);
+  assert.equal(result.events[0].data.ownGoal, true);
+});

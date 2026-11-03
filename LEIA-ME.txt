@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.108
+PLACAR STUDIO LIVE 1.0.109
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Gol contra (1.0.109): o gol contra do SofaScore vai para o time que ganhou o gol, mas o autor é procurado no time
+dele (número e foto certos). Modelo TV: "10 NOME (CONTRA)"; Geométrico: GOL CONTRA no lugar de AUTOR; Linha: etiqueta
+GOL CONTRA (e não conta como gol do jogador). Escalação fixa: bola vermelha no jogador que fez o gol contra. Ao vivo:
+botão "Gol contra" na linha do autor (escolha o time que ganhou o gol; a lista mostra os jogadores do outro time).
 
 Fotos no Geométrico e campo ao vivo (1.0.108): na escalação do Modelo Geométrico, a foto do jogador fica num
 quadrado embaixo do painel, com o número menor em cima (sem foto, o número grande de antes). A escalação fixa some

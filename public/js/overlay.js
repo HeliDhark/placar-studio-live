@@ -317,6 +317,8 @@
       }
     }
     const photo = (side, player) => scorerPhoto(game, state.catalog, side, player || {});
+    // Gol contra: o lado é o do time que ganhou o gol; a foto do jogador vem do time dele (o outro).
+    const playerSide = (side, player) => (player && player.ownGoal ? (side === 'away' ? 'home' : 'away') : side);
     // Modelo Linha: o Modelo 3 sai de cena; gol (só com o placar exibido), correção e teste de gol vão para a barra.
     const linha = window.PlacarLinha;
     // Faixas (autor, cartão, substituição, VAR) entram na fila do Linha; a do autor espera o GOOOOL terminar.
@@ -421,7 +423,7 @@
       const data = event.data || {};
       if (event.type === 'goalCancel') model3.cancelGoals();
       else if (event.type === 'goal') {
-        const scorer = data.scorer ? { number: data.scorer.number, name: data.scorer.name, photo: photo(data.side, data.scorer) } : null;
+        const scorer = data.scorer ? { number: data.scorer.number, name: data.scorer.name, ownGoal: Boolean(data.scorer.ownGoal), photo: photo(playerSide(data.side, data.scorer), data.scorer) } : null;
         if (!shown) { if (scorer) model3.playScorer(data.side, scorer); return; }
         if (scorer && !model3LineupBusy()) { model3.playGoalWithScorer(data.side, data.from, data.to, scorer); return; }
         const held = (model3LineupLink && model3LineupLink.goal(data.side, data.from, data.to))
@@ -432,7 +434,7 @@
           model3.playGoal(data.side, data.from, data.to);
           if (scorer) model3.playScorer(data.side, scorer);
         }
-      } else if (event.type === 'scorer') model3.playScorer(data.side, { number: data.number, name: data.name, photo: photo(data.side, data) });
+      } else if (event.type === 'scorer') model3.playScorer(data.side, { number: data.number, name: data.name, ownGoal: Boolean(data.ownGoal), photo: photo(playerSide(data.side, data), data) });
       else if (event.type === 'goalTest') model3.testGoal(data.side);
     });
     // Estatística: pedido novo mostra/retira; com a faixa no ar, números e jogo atualizam a cada estado.

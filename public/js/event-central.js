@@ -86,7 +86,7 @@
         for (let score = before[side] + 1; score <= after[side]; score += 1) {
           const data = { side, from: score - 1, to: score };
           if (score === after[side] && scorerRequest && scorerRequest.withGoal && !scorerUsed && game.id === contextGameId && (scorerRequest.side === 'away' ? 'away' : 'home') === side) {
-            data.scorer = { catalogPlayerId: scorerRequest.catalogPlayerId || '', number: scorerRequest.number || '', name: scorerRequest.name || '' };
+            data.scorer = { catalogPlayerId: scorerRequest.catalogPlayerId || '', number: scorerRequest.number || '', name: scorerRequest.name || '', ...(scorerRequest.ownGoal ? { ownGoal: true } : {}) };
             scorerUsed = true;
           }
           add('goal', game, data);
@@ -94,7 +94,7 @@
       });
     });
     if (scorerRequest && !scorerUsed) {
-      add('scorer', contextGame, { side: scorerRequest.side === 'away' ? 'away' : 'home', catalogPlayerId: scorerRequest.catalogPlayerId || '', number: scorerRequest.number || '', name: scorerRequest.name || '' });
+      add('scorer', contextGame, { side: scorerRequest.side === 'away' ? 'away' : 'home', catalogPlayerId: scorerRequest.catalogPlayerId || '', number: scorerRequest.number || '', name: scorerRequest.name || '', ...(scorerRequest.ownGoal ? { ownGoal: true } : {}) });
     }
 
     games(state).forEach(game => {

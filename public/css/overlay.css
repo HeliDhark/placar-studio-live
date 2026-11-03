@@ -235,3 +235,4 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .lw-chat{display:flex;flex-direction:column}
 .lw-chat-body{position:relative;flex:1;min-height:0;background:#161616}
 .lw-chat-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
+.flu-ball.is-own{background:#e1251b;border-radius:50%;padding:0 3px;box-shadow:0 0 0 2px #e1251b}

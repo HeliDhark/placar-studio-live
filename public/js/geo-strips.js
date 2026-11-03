@@ -47,7 +47,7 @@
   }
 
   function goalStrip(game, side, scorer) {
-    return base('goal', game, side, { badge: 'ball', top: 'AUTOR', line: playerWithNumber(scorer, game, side) });
+    return base('goal', game, side, { badge: 'ball', top: scorer && scorer.ownGoal ? 'GOL CONTRA' : 'AUTOR', line: playerWithNumber(scorer, game, side) });
   }
 
   const CARD_TITLES = { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' };

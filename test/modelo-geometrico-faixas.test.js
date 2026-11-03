@@ -83,3 +83,10 @@ test('servidor: posição das faixas do Geométrico guardada na cena', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'control.html'), 'utf8');
   assert.ok(html.includes('data-visual-field="stripX"') && html.includes('data-visual-field="stripY"') && html.includes('id="visualGeoStrips"'));
 });
+
+test('gol contra: GOL CONTRA no lugar de AUTOR, na cor do time que ganhou o gol', () => {
+  const [strip] = plain(R().fromEvent(ev('goal', { side: 'home', scorer: { number: '4', name: 'Gómez', ownGoal: true } }), game(), {}));
+  assert.deepEqual([strip.top, strip.line, strip.abbr], ['GOL CONTRA', 'GÓMEZ - 4', 'FLA']);
+  const [alone] = plain(R().fromEvent(ev('scorer', { side: 'home', number: '4', name: 'Gómez', ownGoal: true }), game(), {}));
+  assert.equal(alone.top, 'GOL CONTRA');
+});

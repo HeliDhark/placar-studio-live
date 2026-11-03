@@ -297,7 +297,7 @@
         // Acréscimo como na transmissão: "+3" e o tempo corrido na caixa verde.
         if (content === '+') return data.added > 0 ? `+${data.added}` : '+';
         if (content === 'AGG') return data.stoppage && data.stoppage.active ? data.stoppage.elapsed : (data.added > 0 ? '00:00' : '');
-        if (content === '00 NOME' || content === '10 LUIS FELIPE') return scorer ? [scorer.number, scorer.name].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR') : original;
+        if (content === '00 NOME' || content === '10 LUIS FELIPE') return scorer ? ([scorer.number, scorer.name].filter(Boolean).join(' ') + (scorer.ownGoal ? ' (CONTRA)' : '')).toLocaleUpperCase('pt-BR') : original;
         if (!/^\d+$/.test(content)) return original;
         if (key === 'penaltis') {
           const side = context.getTransform().f < 138 ? 'home' : 'away';
@@ -1524,7 +1524,7 @@
   // Autor do gol: mesma fila e mesmas regras do gol; só com o placar exibido.
   function playScorer(side, scorer) {
     if (!visible || !['home', 'away'].includes(side)) return;
-    goalQueue.push({ side, scorer: { number: String(scorer && scorer.number || ''), name: String(scorer && scorer.name || ''), photo: scorer && scorer.photo || '' } });
+    goalQueue.push({ side, scorer: { number: String(scorer && scorer.number || ''), name: String(scorer && scorer.name || ''), ownGoal: Boolean(scorer && scorer.ownGoal), photo: scorer && scorer.photo || '' } });
     settle();
   }
 
@@ -1532,7 +1532,7 @@
   function playGoalWithScorer(side, before, after, scorer) {
     if (!visible || !['home', 'away'].includes(side)) return;
     goalQueue.push({ side, before: Number(before) || 0, after: Number(after) || 0, combined: true,
-      scorer: { number: String(scorer && scorer.number || ''), name: String(scorer && scorer.name || ''), photo: scorer && scorer.photo || '' } });
+      scorer: { number: String(scorer && scorer.number || ''), name: String(scorer && scorer.name || ''), ownGoal: Boolean(scorer && scorer.ownGoal), photo: scorer && scorer.photo || '' } });
     settle();
   }
 
