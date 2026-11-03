@@ -51,13 +51,15 @@
 
   function playerView(player, marks, list) {
     const goals = marks.goals.filter(goal => samePerson(goal.scorer, player)).length;
-    let yellow = Math.min(2, Number(player.yellowCards) || 0);
+    // O amarelo da escalação e o da lista de cartões são o mesmo cartão: vale o maior dos dois, sem somar.
+    let listed = 0;
     let red = false;
     marks.cards.filter(card => samePerson(card.player, player)).forEach(card => {
       if (card.type === 'red') red = true;
-      else if (card.type === 'secondYellow') { yellow = 2; red = true; }
-      else yellow = Math.min(2, yellow + 1);
+      else if (card.type === 'secondYellow') { listed = 2; red = true; }
+      else listed += 1;
     });
+    const yellow = Math.min(2, Math.max(Number(player.yellowCards) || 0, listed));
     const entered = [...marks.subs].reverse().find(sub => samePerson(sub.in, player));
     const left = [...marks.subs].reverse().find(sub => samePerson(sub.out, player));
     return {

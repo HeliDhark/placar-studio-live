@@ -113,3 +113,16 @@ test('scoreboardCenterX: desloca o placar do Modelo TV para o meio da tela', () 
   assert.equal(center(rules.scoreboardCenterX({ x: 0, scale: 1 }), 1), 960);
   assert.equal(center(rules.scoreboardCenterX({ x: 50, scale: 0.8 }), 0.8), 960);
 });
+
+test('fixedLineupView: amarelo que já está no jogador e também na lista de cartões conta uma vez só', () => {
+  const g = game();
+  g.lineups.home.starters[1] = p('29', 'Romero', 'MF', { yellowCards: 1 });
+  g.sofascore = { cardList: [{ side: 'home', type: 'yellow', number: '29', name: 'Romero' }, { side: 'away', type: 'yellow', number: '10', name: 'Arrascaeta' }] };
+  const view = rules.fixedLineupView(g, [ev('card', { side: 'home', type: 'yellow', number: '29', name: 'Romero' })]);
+  assert.deepEqual([view.home.starters[1].yellow, view.home.starters[1].red], [1, false]);
+  assert.deepEqual([view.away.starters[1].yellow, view.away.starters[1].red], [1, false]);
+  // Segundo amarelo de verdade: dois na lista → dois e expulso só se vier o vermelho/segundo amarelo.
+  g.sofascore.cardList.push({ side: 'home', type: 'secondYellow', number: '29', name: 'Romero' });
+  const second = rules.fixedLineupView(g, []);
+  assert.deepEqual([second.home.starters[1].yellow, second.home.starters[1].red], [2, true]);
+});

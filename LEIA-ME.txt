@@ -132,7 +132,8 @@ blocos quando estão longe na tabela; vale também para o Modelo 3.
 Fotos no Geométrico e campo ao vivo (1.0.108): na escalação do Modelo Geométrico, a foto do jogador fica num
 quadrado embaixo do painel, com o número menor em cima (sem foto, o número grande de antes). A escalação fixa some
 durante as telas cheias do Geométrico. Campo ao vivo da cena live: só carrega com o jogo em andamento (antes, aviso
-"O campo entra quando o jogo começar") e é recriado do zero quando o jogo começa ou o link muda.
+"O campo entra quando o jogo começar") e é recriado do zero quando o jogo começa ou o link muda. Escalação fixa: um amarelo só aparecia como dois (o da
+escalação somava com o mesmo cartão da lista do SofaScore).
 
 Modelo Geométrico completo (1.0.107): pênaltis num quadro preso embaixo do relógio (casa por cobrança, total,
 quem bate acende na cor do time); arbitragem em tela cheia (árbitro em destaque com país e médias, equipe em degrau);
