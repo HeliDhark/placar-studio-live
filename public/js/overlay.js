@@ -297,8 +297,8 @@
     // Próximos jogos e Promo (Modelo TV e Modelo Geométrico): dividem o canto superior direito; quem entra por último fica.
     if (window.PlacarTvNext) window.PlacarTvNext.update(visual.nextShow || {}, state.catalog || {}, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, onEnter: () => { if (window.PlacarTvPromo) window.PlacarTvPromo.stop(true); } });
     if (window.PlacarTvPromo) window.PlacarTvPromo.update(visual.promoShow || {}, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, onEnter: () => { if (window.PlacarTvNext) window.PlacarTvNext.stop(true); } });
-    // Textos (Modelo TV): GC de nome e lower third; as telas cheias do Modelo 3 têm a vez.
-    if (window.PlacarTvTexts) window.PlacarTvTexts.update({ name: visual.nameShow, text: visual.textShow, interview: visual.interviewShow, result: visual.resultShow, crowd: visual.crowdShow, matchup: visual.matchupShow, poll: visual.pollShow }, scoreboardModule.template === 'tv', { blocked: model3LineupBusy(), game, catalog: state.catalog });
+    // Textos (Modelo TV e Modelo Geométrico): GC de nome, lower third e entrevista; as telas cheias têm a vez.
+    if (window.PlacarTvTexts) window.PlacarTvTexts.update({ name: visual.nameShow, text: visual.textShow, interview: visual.interviewShow, result: visual.resultShow, crowd: visual.crowdShow, matchup: visual.matchupShow, poll: visual.pollShow }, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, game, catalog: state.catalog });
     // Placar embaixo (Modelo TV e Modelo Geométrico): pedido do painel e o automático no intervalo e no fim de jogo (chave ligada).
     if (window.PlacarTvLowScore) {
       const reached = fresh.filter(event => event.type === 'period' && event.gameId === game.id).map(event => (event.data || {}).to).pop();

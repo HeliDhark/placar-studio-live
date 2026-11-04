@@ -55,9 +55,10 @@
     const people = peopleOf(request).map(person => {
       const side = person.side === 'away' ? 'away' : 'home';
       const team = (game && game.teams && game.teams[side]) || {};
-      return { name: upper(person.name), role: upper(person.role), crest: text(team.crest), abbr: upper(team.abbr) || (side === 'home' ? 'CAS' : 'FOR'), position: positionOf(person.position) };
+      const color = validHex(team.primary) || (side === 'home' ? '#2f59c4' : '#e10600');
+      return { name: upper(person.name), role: upper(person.role), crest: text(team.crest), abbr: upper(team.abbr) || (side === 'home' ? 'CAS' : 'FOR'), color, side, position: positionOf(person.position) };
     });
-    return { ...(people[0] || { name: '', role: '', crest: '', abbr: '' }), people };
+    return { ...(people[0] || { name: '', role: '', crest: '', abbr: '', color: '#2f59c4', side: 'home' }), people };
   }
 
   // Resultado: o jogo da cena (times e placar atuais) ou outro jogo (times do Banco e placar digitado).
@@ -324,6 +325,129 @@
     } };
   }
 
+  // ---- Textos e GCs no Modelo Geométrico (1.0.115) ----
+  const GEO_LEFT = 140;
+  const GEO_INTERVIEW_LEFT = 140;
+  const GEO_INTERVIEW_BOX_LEFT = 232;
+
+  function buildGeoName(snap, root) {
+    return buildPeople(snap, root, GEO_LEFT, GEO_LEFT, buildGeoNameOne);
+  }
+
+  function buildGeoNameOne(snap, root, max) {
+    const nameBox = make('tvt-name is-geo', root);
+    const nameLabel = make('tvt-label', nameBox, 'span');
+    nameLabel.textContent = snap.name;
+    const foot = make('tvt-geo-foot', nameBox);
+    make('tvt-geo-wline', foot, 'i');
+    make('tvt-geo-bar', foot, 'b');
+
+    const lineBox = snap.line ? make('tvt-line is-geo', root) : null;
+    const lineLabel = lineBox ? make('tvt-label', lineBox, 'span') : null;
+    if (lineLabel) lineLabel.textContent = snap.line;
+
+    const natural = Math.max(nameLabel.scrollWidth + 56, lineLabel ? lineLabel.scrollWidth + 48 : 0);
+    const width = Math.max(Math.min(320, max), Math.min(max, natural));
+    [nameBox, lineBox].filter(Boolean).forEach(box => { box.style.width = `${width}px`; });
+    squeeze(nameLabel, width - 56);
+    if (lineLabel) squeeze(lineLabel, width - 48);
+
+    return {
+      right: GEO_LEFT + width,
+      progress: ms => {
+        if (lineBox) wipe(lineBox, span(ms, 0, 350));
+        wipe(nameBox, span(ms, 180, 580));
+        const enter = span(ms, 300, 700);
+        nameLabel.style.opacity = String(span(ms, 300, 600));
+        nameLabel.style.marginLeft = enter >= 1 ? '' : `${(30 * (1 - enter)).toFixed(1)}px`;
+      }
+    };
+  }
+
+  function buildGeoText(snap, root) {
+    const topicBox = snap.topic ? make('tvt-topic is-geo', root) : null;
+    let topicWidth = 0;
+    if (topicBox) {
+      const topicLabel = make('tvt-label', topicBox, 'span');
+      topicLabel.textContent = snap.topic;
+      topicWidth = Math.max(240, Math.min(440, topicLabel.scrollWidth + 76));
+      topicBox.style.width = `${topicWidth}px`;
+    }
+    const bodyLeft = topicBox ? GEO_LEFT + topicWidth : GEO_LEFT;
+    const bodyBox = snap.body ? make('tvt-body is-geo', root) : null;
+    const bodyLabel = bodyBox ? make('tvt-label', bodyBox, 'span') : null;
+    if (bodyBox) {
+      bodyBox.style.left = `${bodyLeft}px`;
+      const bodyWidth = TEXT_RIGHT - bodyLeft;
+      bodyBox.style.width = `${bodyWidth}px`;
+      bodyLabel.textContent = snap.body;
+      const foot = make('tvt-geo-foot', bodyBox);
+      make('tvt-geo-wline', foot, 'i');
+      make('tvt-geo-bar', foot, 'b');
+
+      let size = 28;
+      bodyLabel.style.fontSize = `${size}px`;
+      while (size > 20 && bodyLabel.scrollHeight > 96 * 0.75) {
+        size -= 1;
+        bodyLabel.style.fontSize = `${size}px`;
+      }
+    }
+    const block = bodyBox ? make('tvt-block is-geo', root) : null;
+    const bodyWidth = TEXT_RIGHT - bodyLeft;
+    return ms => {
+      if (topicBox) wipe(topicBox, span(ms, 0, 400));
+      if (!bodyBox) return;
+      const lead = span(ms, 300, 800);
+      const trail = span(ms, 480, 980);
+      wipe(bodyBox, trail);
+      if (block) {
+        block.style.left = `${(bodyLeft + trail * bodyWidth).toFixed(1)}px`;
+        block.style.width = `${Math.max(0, (lead - trail) * bodyWidth).toFixed(1)}px`;
+        block.style.display = lead > 0 && trail < 1 ? 'block' : 'none';
+      }
+      bodyLabel.style.opacity = String(span(ms, 800, 1100));
+    };
+  }
+
+  function buildGeoInterview(snap, root) {
+    return buildPeople(snap, root, GEO_INTERVIEW_LEFT, GEO_INTERVIEW_BOX_LEFT, buildGeoInterviewOne);
+  }
+
+  function buildGeoInterviewOne(snap, root, max) {
+    const crest = crestNode(root, 'tvt-crest is-interview is-geo', snap, 94);
+    const nameBox = make('tvt-name is-interview is-geo', root);
+    const nameLabel = make('tvt-label', nameBox, 'span');
+    nameLabel.textContent = snap.name;
+    const foot = make('tvt-geo-foot', nameBox);
+    make('tvt-geo-wline', foot, 'i');
+    const bar = make('tvt-geo-bar', foot, 'b');
+    if (snap.color) {
+      bar.style.background = `linear-gradient(90deg, ${snap.color} 50%, #000 50%)`;
+    }
+
+    const roleBox = snap.role ? make('tvt-line is-interview is-geo', root) : null;
+    const roleLabel = roleBox ? make('tvt-label', roleBox, 'span') : null;
+    if (roleLabel) roleLabel.textContent = snap.role;
+
+    const natural = Math.max(nameLabel.scrollWidth + 56, roleLabel ? roleLabel.scrollWidth + 48 : 0);
+    const width = Math.max(Math.min(320, max), Math.min(max, natural));
+    [nameBox, roleBox].filter(Boolean).forEach(node => { node.style.width = `${width}px`; });
+    squeeze(nameLabel, width - 56);
+    if (roleLabel) squeeze(roleLabel, width - 48);
+
+    return {
+      right: GEO_INTERVIEW_BOX_LEFT + width,
+      progress: ms => {
+        popCrests([crest], ms);
+        if (roleBox) wipe(roleBox, span(ms, 100, 450));
+        wipe(nameBox, span(ms, 200, 600));
+        const enter = span(ms, 350, 750);
+        nameLabel.style.opacity = String(span(ms, 350, 650));
+        nameLabel.style.marginLeft = enter >= 1 ? '' : `${(30 * (1 - enter)).toFixed(1)}px`;
+      }
+    };
+  }
+
   function buildResult(snap, root) {
     const { top, height, crest: size, gap } = RESULT;
     const band = (side, team) => {
@@ -520,11 +644,31 @@
     if (!snap) return false;
     stop(false);
     const root = document.getElementById('overlayRoot') || document.body;
-    box = make(`tvt-box is-${kind}`, root);
-    const family = textFont();
-    if (family) box.style.fontFamily = family;
+    const isGeo = Boolean(options.geo);
+    box = make(`tvt-box is-${kind}${isGeo ? ' is-geo' : ''}`, root);
+    if (!isGeo) {
+      const family = textFont();
+      if (family) box.style.fontFamily = family;
+    }
     current = kind;
-    progress = { name: buildName, text: buildText, interview: buildInterview, result: buildResult, crowd: buildCrowd, matchup: buildMatchup, poll: buildPoll }[kind](snap, box);
+    const builders = isGeo ? {
+      name: buildGeoName,
+      text: buildGeoText,
+      interview: buildGeoInterview,
+      result: buildResult,
+      crowd: buildCrowd,
+      matchup: buildMatchup,
+      poll: buildPoll
+    } : {
+      name: buildName,
+      text: buildText,
+      interview: buildInterview,
+      result: buildResult,
+      crowd: buildCrowd,
+      matchup: buildMatchup,
+      poll: buildPoll
+    };
+    progress = builders[kind](snap, box);
     const duration = DURATION[kind];
     const hold = () => {
       if (!options.fixed) holdTimer = setTimeout(() => stop(true), Math.max(1, Number(options.seconds) || 10) * 1000);
@@ -571,7 +715,7 @@
   // está no ar. options.game e options.catalog: jogo da cena e Banco (entrevista e resultado).
   function update(requests = {}, active = false, options = {}) {
     const list = KINDS.map(kind => [kind, requests[kind] || {}]);
-    const extra = { game: options.game, catalog: options.catalog };
+    const extra = { game: options.game, catalog: options.catalog, geo: Boolean(options.geo) };
     if (box && (!active || options.blocked)) stop(false);
     if (!active || !seeded) {
       seeded = true;
