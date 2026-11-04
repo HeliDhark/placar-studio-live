@@ -112,6 +112,7 @@ async function openPage() {
   }
 
   const client = await connect(page.webSocketDebuggerUrl);
+  await client.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
   await client.cdp('Page.navigate', { url: `${origin}/overlay.html?visual=visual_1` });
   await wait(3000);
   return client;
@@ -142,8 +143,15 @@ test('Modelo TV no Chrome: placar embaixo (medidas, textos, entrada)', { skip: !
   assert.deepEqual(await texts('.tvl-name'), ['PALMEIRAS', 'VASCO DA GAMA']);
   assert.deepEqual(await texts('.tvl-score'), ['1', '0']);
   assert.deepEqual(await texts('.tvl-crest.is-fallback'), ['PAL', 'VAS'], 'sem escudo: a sigla');
-  const shortGap = await client.run("(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const names = document.querySelectorAll('.tvl-name'); return [Math.round(names[0].getBoundingClientRect().left - r('.tvl-crest.is-home').right), Math.round(r('.tvl-crest.is-away').left - names[1].getBoundingClientRect().right)]; })()");
-  assert.deepEqual(shortGap, [52, 52], 'nomes curtos/médios simétricos a 52 px de cada escudo');
+  // Nomes centralizados na área livre entre escudo e placar.
+  const gaps = await client.run("(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const names = document.querySelectorAll('.tvl-name'); return { homeLeft: Math.round(names[0].getBoundingClientRect().left - r('.tvl-crest.is-home').right), homeRight: Math.round(r('.tvl-score.is-home').left - names[0].getBoundingClientRect().right), awayLeft: Math.round(names[1].getBoundingClientRect().left - r('.tvl-score.is-away').right), awayRight: Math.round(r('.tvl-crest.is-away').left - names[1].getBoundingClientRect().right) }; })()");
+  assert.ok(Math.abs(gaps.homeLeft - gaps.homeRight) <= 2, `Mandante centralizado entre escudo e placar (${JSON.stringify(gaps)})`);
+  assert.ok(Math.abs(gaps.awayLeft - gaps.awayRight) <= 2, `Visitante centralizado entre placar e escudo (${JSON.stringify(gaps)})`);
+
+  // Centralização vertical (eixo Y) do placar: caixa de 60 px com display flex alinhado ao centro.
+  const scoreMetrics = await client.run("(() => { const s = document.querySelector('.tvl-score.is-home'); const cs = window.getComputedStyle(s); const r = s.getBoundingClientRect(); return { y: Math.round(r.top), h: Math.round(r.height), display: cs.display, alignItems: cs.alignItems, justifyContent: cs.justifyContent }; })()");
+  assert.deepEqual(scoreMetrics, { y: 958, h: 60, display: 'flex', alignItems: 'center', justifyContent: 'center' });
+
   assert.deepEqual(await settled(), [], 'fim da entrada sem recorte nem deslocamento');
   // Começo da entrada: escudos juntos no centro, faixas fechadas.
   await client.run('window.PlacarTvLowScore.setProgress(150)');
@@ -157,7 +165,7 @@ test('Modelo TV no Chrome: placar embaixo (medidas, textos, entrada)', { skip: !
   await client.run(`(() => { window.PlacarTvLowScore.start(${JSON.stringify(long)}, { fixed: true, instant: true }); return true; })()`);
   const gap = await client.run("(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const names = document.querySelectorAll('.tvl-name'); return [Math.round(r('.tvl-score.is-home').left - names[0].getBoundingClientRect().right), Math.round(names[1].getBoundingClientRect().left - r('.tvl-score.is-away').right), Math.round(r('.tvl-crest.is-away').left - names[1].getBoundingClientRect().right)]; })()");
   assert.ok(gap[0] >= 0 && gap[1] >= 0, 'nome não invade o placar (' + gap + ')');
-  assert.ok(gap[2] >= 20, 'nome do visitante fica antes do escudo, com a mesma folga da casa (' + gap + ')');
+  assert.ok(gap[2] >= 10, 'nome do visitante fica antes do escudo, com folga segura (' + gap + ')');
   await client.run('window.PlacarTvLowScore.stop(false)');
   assert.equal(await client.run('window.PlacarTvLowScore.busy()'), false);
 });
@@ -196,4 +204,87 @@ test('Modelo TV no Chrome: placar embaixo pelo painel, automático no intervalo 
   await patchGame({ period: 'FINISHED' });
   await wait(1200);
   assert.equal(await busy(), false, 'automático desligado');
+});
+
+test('Modelo TV no Chrome: comprovação visual e medidas do placar embaixo corrigido (Y e visitante)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce = pageOnce || openPage());
+  const artDir = 'C:\\Users\\Hugo\\.gemini\\antigravity\\brain\\3663e90b-aac7-40f7-998a-3d77fb7f4234';
+
+  const testList = [
+    {
+      file: 'sha-spo-real.png',
+      game: {
+        id: 'game_1',
+        match: { period: 'FINISHED', competition: 'UEFA Champions League', round: '4ª Rodada', scoreHome: 0, scoreAway: 1 },
+        teams: {
+          home: { name: 'Shakhtar Donetsk', abbr: 'SHA', primary: '#f55000', crest: '' },
+          away: { name: 'Sporting CP', abbr: 'SPO', primary: '#005522', crest: '' }
+        }
+      }
+    },
+    {
+      file: 'vil-psg-real.png',
+      game: {
+        id: 'game_1',
+        match: { period: 'FIRST_HALF', competition: 'UEFA Youth League', round: '4ª Rodada', scoreHome: 2, scoreAway: 0 },
+        teams: {
+          home: { name: 'Villarreal U19', abbr: 'VIL', primary: '#d4a000', crest: '' },
+          away: { name: 'Paris Saint-Germain U19', abbr: 'PSG', primary: '#1a1a1a', crest: '' }
+        }
+      }
+    },
+    {
+      file: 'pal-san-real.png',
+      game: {
+        id: 'game_1',
+        match: { period: 'HALF_TIME', competition: 'Brasileirão Série A', round: '34ª Rodada', scoreHome: 1, scoreAway: 0 },
+        teams: {
+          home: { name: 'Palmeiras', abbr: 'PAL', primary: '#006437', crest: '' },
+          away: { name: 'Santos', abbr: 'SAN', primary: '#ffffff', crest: '' }
+        }
+      }
+    }
+  ];
+
+  for (const item of testList) {
+    await client.run(`(() => {
+      document.body.style.background = '#0e1117';
+      window.PlacarTvLowScore.start(${JSON.stringify(item.game)}, { fixed: true, instant: true });
+      return true;
+    })()`);
+    await wait(300);
+
+    // Validações geométricas críticas
+    const data = await client.run(`(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect();
+      const names = document.querySelectorAll('.tvl-name');
+      const scores = document.querySelectorAll('.tvl-score');
+      return {
+        scoreY: Math.round(scores[0].getBoundingClientRect().top),
+        scoreH: Math.round(scores[0].getBoundingClientRect().height),
+        homeScoreRight: Math.round(scores[0].getBoundingClientRect().right),
+        awayScoreLeft: Math.round(scores[1].getBoundingClientRect().left),
+        sepLeft: Math.round(r('.tvl-sep').left),
+        name0Left: Math.round(names[0].getBoundingClientRect().left),
+        name0Right: Math.round(names[0].getBoundingClientRect().right),
+        name1Left: Math.round(names[1].getBoundingClientRect().left),
+        name1Right: Math.round(names[1].getBoundingClientRect().right),
+        crestHomeRight: Math.round(r('.tvl-crest.is-home').right),
+        crestAwayLeft: Math.round(r('.tvl-crest.is-away').left)
+      };
+    })()`);
+
+    assert.equal(data.scoreY, 958, 'Score no topo 958');
+    assert.equal(data.scoreH, 60, 'Score com altura 60');
+    assert.ok(data.name1Left >= data.awayScoreLeft + 70, 'Nome do visitante não invade o placar do visitante');
+    assert.ok(data.name1Right <= data.crestAwayLeft, 'Nome do visitante não invade o escudo do visitante');
+
+    const shot = await client.cdp('Page.captureScreenshot', {
+      format: 'png',
+      clip: { x: 450, y: 890, width: 1020, height: 160, scale: 1 }
+    });
+    fs.writeFileSync(path.join(artDir, item.file), Buffer.from(shot.data, 'base64'));
+  }
+
+  await client.run('window.PlacarTvLowScore.stop(false)');
 });

@@ -36,14 +36,13 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 /* Placar embaixo do Modelo TV: faixas dos times, escudos nas pontas, placar no meio e a competição em cima. */
 .tvl-box{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:19;pointer-events:none;font-family:"Segoe UI",Arial,sans-serif}
 .tvl-comp{position:absolute;left:960px;top:914px;height:40px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(12,16,14,.92),rgba(30,34,32,.88));color:#e9f7d2;font-weight:600;font-size:22px;line-height:40px;letter-spacing:.3px;padding:0 26px;white-space:nowrap}
-.tvl-team{position:absolute;top:958px;width:400px;height:60px;color:#fff;font-weight:700;font-size:28px;line-height:60px;white-space:nowrap;overflow:hidden}
-.tvl-team.is-home{right:960px;text-align:left;padding-left:96px}
-.tvl-team.is-away{left:960px;display:flex;justify-content:flex-end;align-items:center;padding-right:96px}
-.tvl-team.is-home .tvl-name{transform-origin:left center}
-.tvl-team.is-away .tvl-name{transform-origin:right center;flex:none}
+.tvl-team{position:absolute;top:958px;width:400px;height:60px;color:#fff;font-weight:700;font-size:28px;line-height:60px;white-space:nowrap;overflow:hidden;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+.tvl-team.is-home{right:960px;padding-left:56px;padding-right:84px}
+.tvl-team.is-away{left:960px;padding-left:84px;padding-right:56px}
+.tvl-team.is-home .tvl-name,.tvl-team.is-away .tvl-name{transform-origin:center center;flex:none}
 .tvl-name{display:inline-block}
 .tvl-sep{position:absolute;left:958px;top:958px;width:4px;height:60px;background:#fff}
-.tvl-score{position:absolute;top:958px;height:60px;width:70px;color:#fff;font-weight:700;font-size:50px;line-height:60px;text-align:center}
+.tvl-score{position:absolute;top:958px;height:60px;width:70px;color:#fff;font-weight:700;font-size:50px;line-height:1;display:flex;align-items:center;justify-content:center;padding-bottom:4px;box-sizing:border-box;text-align:center}
 .tvl-score.is-home{left:888px}.tvl-score.is-away{left:962px}
 .tvl-crest{position:absolute;top:946px;width:84px;height:84px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))}
 .tvl-crest.is-fallback{background:#111;color:#fff;border-radius:50%;font-weight:700;font-size:24px;line-height:84px;text-align:center}

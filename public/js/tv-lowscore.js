@@ -81,8 +81,8 @@
   // ---- Desenho ----
   const ENTRY_MS = 1200;
   const EXIT_MS = 300;
-  // Espaço do nome: da borda (96 px do escudo) até o número do placar (70 px), com 14 px de folga.
-  const NAME_ROOM = 400 - 96 - 70 - 14;
+  // Espaço do nome: centralizado entre a margem do escudo (56 px) e a do placar (84 px).
+  const NAME_ROOM = 400 - 56 - 84;
   // Espaço útil do nome no bloco de 309,2 px do Modelo Geométrico (56 px do lado do escudo + 20 px do lado do quadro central).
   const GEO_NAME_ROOM = 309.2 - 56 - 20;
   const GEO_COMP_ROOM = 460 - 36;
