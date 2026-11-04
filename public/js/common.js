@@ -530,12 +530,108 @@
     };
   }
 
-  // Estatísticas do Modelo 3: ordem do painel e nomes da faixa (a personalizada usa o nome digitado).
-  const STAT_KEYS = ['corners', 'shots', 'shotsOnTarget', 'possession', 'fouls', 'offsides', 'yellowCards', 'saves', 'custom'];
+  // Estatísticas do Modelo 3 e do SofaScore: ordem do painel e nomes da faixa (a personalizada usa o nome digitado).
+  const STAT_KEYS = [
+    'corners', 'shots', 'shotsOnTarget', 'possession', 'fouls', 'offsides', 'yellowCards', 'saves',
+    'expectedGoals', 'bigChances', 'bigChancesScored', 'bigChancesMissed',
+    'shotsOffTarget', 'blockedShots', 'shotsInsideBox', 'shotsOutsideBox', 'hitWoodwork',
+    'touchesInBox', 'fouledFinalThird', 'counterAttacks', 'counterAttackShots', 'counterAttackGoals',
+    'redCards', 'freeKicks', 'throwIns', 'goalKicks',
+    'passes', 'accuratePasses', 'longBalls', 'crosses', 'throughBalls', 'finalThirdEntries', 'finalThirdPasses',
+    'duelsWonPercent', 'groundDuels', 'aerialDuels', 'dribbles', 'dispossessed',
+    'tackles', 'tacklesWonPercent', 'interceptions', 'recoveries', 'clearances', 'errorsLeadToShot', 'errorsLeadToGoal',
+    'bigSaves', 'diveSaves', 'highClaims', 'punches', 'penaltySaves', 'goalsPrevented',
+    'custom'
+  ];
   const STAT_LABELS = {
-    corners: 'ESCANTEIOS', shots: 'FINALIZAÇÕES', shotsOnTarget: 'FINALIZAÇÕES NO GOL', possession: 'POSSE DE BOLA',
-    fouls: 'FALTAS', offsides: 'IMPEDIMENTOS', yellowCards: 'CARTÕES AMARELOS', saves: 'DEFESAS'
+    corners: 'ESCANTEIOS',
+    shots: 'FINALIZAÇÕES',
+    shotsOnTarget: 'FINALIZAÇÕES NO GOL',
+    possession: 'POSSE DE BOLA',
+    fouls: 'FALTAS',
+    offsides: 'IMPEDIMENTOS',
+    yellowCards: 'CARTÕES AMARELOS',
+    saves: 'DEFESAS',
+    expectedGoals: 'GOLS ESPERADOS (XG)',
+    bigChances: 'GRANDES CHANCES',
+    bigChancesScored: 'CHANCES CONVERTIDAS',
+    bigChancesMissed: 'CHANCES PERDIDAS',
+    shotsOffTarget: 'FINALIZAÇÕES PARA FORA',
+    blockedShots: 'FINALIZAÇÕES BLOQUEADAS',
+    shotsInsideBox: 'FINALIZAÇÕES NA ÁREA',
+    shotsOutsideBox: 'FINALIZAÇÕES FORA DA ÁREA',
+    hitWoodwork: 'BOLA NA TRAVE',
+    touchesInBox: 'TOQUES NA ÁREA',
+    fouledFinalThird: 'FALTAS NO TERÇO FINAL',
+    counterAttacks: 'CONTRA-ATAQUES',
+    counterAttackShots: 'CHUTES EM CONTRA-ATAQUE',
+    counterAttackGoals: 'GOLS DE CONTRA-ATAQUE',
+    redCards: 'CARTÕES VERMELHOS',
+    freeKicks: 'COBRANÇAS DE FALTA',
+    throwIns: 'LATERAIS',
+    goalKicks: 'TIROS DE META',
+    passes: 'PASSES',
+    accuratePasses: 'PASSES CERTOS',
+    longBalls: 'BOLAS LONGAS CERTAS',
+    crosses: 'CRUZAMENTOS CERTOS',
+    throughBalls: 'PASSES EM PROFUNDIDADE',
+    finalThirdEntries: 'ENTRADAS NO TERÇO FINAL',
+    finalThirdPasses: 'PASSES NO TERÇO FINAL',
+    duelsWonPercent: 'DUELOS GANHOS',
+    groundDuels: 'DUELOS NO CHÃO',
+    aerialDuels: 'DUELOS AÉREOS',
+    dribbles: 'DRIBLES CERTOS',
+    dispossessed: 'PERDAS DE POSSE',
+    tackles: 'DESARMES',
+    tacklesWonPercent: 'DESARMES GANHOS',
+    interceptions: 'INTERCEPTAÇÕES',
+    recoveries: 'RECUPERAÇÕES DE BOLA',
+    clearances: 'CORTES',
+    errorsLeadToShot: 'ERROS P/ FINALIZAÇÃO',
+    errorsLeadToGoal: 'ERROS PARA GOL',
+    bigSaves: 'GRANDES DEFESAS',
+    diveSaves: 'DEFESAS COM SALTO',
+    highClaims: 'SAÍDAS DO GOL',
+    punches: 'SOCOS DO GOLEIRO',
+    penaltySaves: 'PÊNALTIS DEFENDIDOS',
+    goalsPrevented: 'GOLS EVITADOS'
   };
+  const STAT_PERCENT_KEYS = ['possession', 'duelsWonPercent', 'tacklesWonPercent'];
+  const STAT_DECIMAL_KEYS = ['expectedGoals', 'goalsPrevented'];
+  const STAT_GROUPS = {
+    overview: [
+      'corners', 'shots', 'shotsOnTarget', 'possession', 'fouls', 'offsides', 'yellowCards', 'redCards', 'saves',
+      'expectedGoals', 'bigChances', 'passes', 'custom', 'aggregate'
+    ],
+    attack: [
+      'shots', 'shotsOnTarget', 'shotsOffTarget', 'blockedShots', 'shotsInsideBox', 'shotsOutsideBox', 'hitWoodwork',
+      'expectedGoals', 'bigChances', 'bigChancesScored', 'bigChancesMissed', 'touchesInBox',
+      'fouledFinalThird', 'counterAttacks', 'counterAttackShots', 'counterAttackGoals'
+    ],
+    passes: [
+      'passes', 'accuratePasses', 'longBalls', 'crosses', 'throughBalls',
+      'finalThirdEntries', 'finalThirdPasses', 'throwIns', 'goalKicks'
+    ],
+    defense: [
+      'fouls', 'yellowCards', 'redCards', 'freeKicks',
+      'duelsWonPercent', 'groundDuels', 'aerialDuels', 'dribbles', 'dispossessed',
+      'tackles', 'tacklesWonPercent', 'interceptions', 'recoveries', 'clearances',
+      'errorsLeadToShot', 'errorsLeadToGoal'
+    ],
+    goalkeeping: [
+      'saves', 'bigSaves', 'diveSaves', 'highClaims', 'punches', 'penaltySaves', 'goalsPrevented'
+    ]
+  };
+
+  function formatStatValue(key, value) {
+    if (STAT_DECIMAL_KEYS.includes(key)) {
+      const num = Math.max(0, Math.min(99.99, Number(value) || 0));
+      return num.toFixed(2).replace('.', ',');
+    }
+    const percent = STAT_PERCENT_KEYS.includes(key);
+    const max = percent ? 100 : 999;
+    return `${Math.max(0, Math.min(max, Math.round(Number(value) || 0)))}${percent ? '%' : ''}`;
+  }
 
   // Posse: um lado define o outro (somam 100).
   function possessionPair(value) {
@@ -571,9 +667,8 @@
     const item = stats[key] || {};
     const label = key === 'custom' ? String(item.name || '').trim() : STAT_LABELS[key];
     if (!label) return null;
-    const percent = key === 'possession';
-    const text = value => `${Math.max(0, Math.round(Number(value) || 0))}${percent ? '%' : ''}`;
-    return { key, label: label.toLocaleUpperCase('pt-BR'), home: text(item.home), away: text(item.away), percent };
+    const percent = STAT_PERCENT_KEYS.includes(key);
+    return { key, label: label.toLocaleUpperCase('pt-BR'), home: formatStatValue(key, item.home), away: formatStatValue(key, item.away), percent };
   }
 
   // GC de cartão do Modelo 3: texto e projeto do pacote por tipo (o segundo amarelo usa o do vermelho).
@@ -670,7 +765,7 @@
   window.Placar = {
     resolveGoalTrack,
     CARD_LABELS, CARD_PROJECTS, VAR_KINDS, VAR_MOTIVES, VAR_DECISIONS,
-    STAT_KEYS, STAT_LABELS, possessionPair, model3StatSnapshot,
+    STAT_KEYS, STAT_LABELS, STAT_PERCENT_KEYS, STAT_DECIMAL_KEYS, STAT_GROUPS, formatStatValue, possessionPair, model3StatSnapshot,
     lineupLines, lineupPitch, benchLayout, fitBenchName, model3LineupSnapshot, shortPlayerName,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
     isTimedPeriod, displayClockSeconds, matchDurations, periodBounds, showPeriodLabel, parseClock, periods,

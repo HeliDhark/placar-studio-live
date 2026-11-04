@@ -325,23 +325,191 @@
     return ['GK', 'DF', 'MF', 'FW'].includes(fallback) ? fallback : '';
   }
 
+  const SOFASCORE_STAT_KEY_MAP = {
+    ballPossession: 'possession',
+    possession: 'possession',
+    expectedGoals: 'expectedGoals',
+    bigChanceCreated: 'bigChances',
+    bigChances: 'bigChances',
+    bigChanceScored: 'bigChancesScored',
+    bigChancesScored: 'bigChancesScored',
+    bigChanceMissed: 'bigChancesMissed',
+    bigChancesMissed: 'bigChancesMissed',
+    totalShotsOnGoal: 'shots',
+    totalShots: 'shots',
+    shots: 'shots',
+    shotsOnGoal: 'shotsOnTarget',
+    shotsOnTarget: 'shotsOnTarget',
+    shotsOffGoal: 'shotsOffTarget',
+    shotsOffTarget: 'shotsOffTarget',
+    blockedScoringAttempt: 'blockedShots',
+    blockedShots: 'blockedShots',
+    totalShotsInsideBox: 'shotsInsideBox',
+    shotsInsideBox: 'shotsInsideBox',
+    totalShotsOutsideBox: 'shotsOutsideBox',
+    shotsOutsideBox: 'shotsOutsideBox',
+    hitWoodwork: 'hitWoodwork',
+    touchesInOppBox: 'touchesInBox',
+    touchesInBox: 'touchesInBox',
+    fouledFinalThird: 'fouledFinalThird',
+    cornerKicks: 'corners',
+    corners: 'corners',
+    offsides: 'offsides',
+    fouls: 'fouls',
+    yellowCards: 'yellowCards',
+    redCards: 'redCards',
+    freeKicks: 'freeKicks',
+    throwIns: 'throwIns',
+    goalKicks: 'goalKicks',
+    passes: 'passes',
+    accuratePasses: 'accuratePasses',
+    accurateLongBalls: 'longBalls',
+    longBalls: 'longBalls',
+    accurateCross: 'crosses',
+    crosses: 'crosses',
+    accurateThroughBall: 'throughBalls',
+    throughBalls: 'throughBalls',
+    finalThirdEntries: 'finalThirdEntries',
+    finalThirdPhaseStatistic: 'finalThirdPasses',
+    accurateFinalThirdPasses: 'finalThirdPasses',
+    finalThirdPasses: 'finalThirdPasses',
+    duelWonPercent: 'duelsWonPercent',
+    duelsWonPercent: 'duelsWonPercent',
+    groundDuelsPercentage: 'groundDuels',
+    groundDuels: 'groundDuels',
+    aerialDuelsPercentage: 'aerialDuels',
+    aerialDuels: 'aerialDuels',
+    dribblesPercentage: 'dribbles',
+    dribbles: 'dribbles',
+    dispossessed: 'dispossessed',
+    totalTackle: 'tackles',
+    tackles: 'tackles',
+    wonTacklePercent: 'tacklesWonPercent',
+    tacklesWonPercent: 'tacklesWonPercent',
+    interceptionWon: 'interceptions',
+    interceptions: 'interceptions',
+    ballRecovery: 'recoveries',
+    recoveries: 'recoveries',
+    totalClearance: 'clearances',
+    clearances: 'clearances',
+    errorsLeadToShot: 'errorsLeadToShot',
+    errorsLeadToGoal: 'errorsLeadToGoal',
+    goalkeeperSaves: 'saves',
+    saves: 'saves',
+    bigSaves: 'bigSaves',
+    diveSaves: 'diveSaves',
+    highClaims: 'highClaims',
+    punches: 'punches',
+    penaltySaves: 'penaltySaves',
+    goalsPrevented: 'goalsPrevented',
+    counterAttacks: 'counterAttacks',
+    counterAttackShots: 'counterAttackShots',
+    counterAttackGoals: 'counterAttackGoals'
+  };
+
+  const DECIMAL_STAT_KEYS = new Set(['expectedGoals', 'goalsPrevented']);
+  const PERCENT_STAT_KEYS = new Set(['possession', 'duelsWonPercent', 'tacklesWonPercent']);
+
   function parseStatNumber(value) {
     if (value === null || value === undefined) return 0;
     const cleanNum = String(value).replace(/%/g, '').replace(/,/g, '.').trim();
-    const num = Math.round(Number(cleanNum));
-    return Number.isFinite(num) ? Math.max(0, num) : 0;
+    const direct = Number(cleanNum);
+    if (Number.isFinite(direct)) return Math.max(0, Math.round(direct));
+    const first = cleanNum.match(/\d+(?:\.\d+)?/);
+    return first ? Math.max(0, Math.round(Number(first[0]))) : 0;
   }
 
-  function normalizeStatCategory(label) {
-    const norm = clean(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function parseStatItemValue(statKey, rawText, rawValue, rawTotal) {
+    const str = rawText === null || rawText === undefined ? '' : String(rawText).replace(/,/g, '.').trim();
+    if (DECIMAL_STAT_KEYS.has(statKey)) {
+      const candidate = rawValue !== undefined && rawValue !== null && Number.isFinite(Number(rawValue))
+        ? Number(rawValue)
+        : (str.match(/-?\d+(?:\.\d+)?/) ? Number(str.match(/-?\d+(?:\.\d+)?/)[0]) : 0);
+      return Number.isFinite(candidate) ? Math.max(0, Math.round(candidate * 100) / 100) : 0;
+    }
+    if (PERCENT_STAT_KEYS.has(statKey)) {
+      const pctMatch = str.match(/(\d+(?:\.\d+)?)\s*%/);
+      if (pctMatch) return Math.max(0, Math.min(100, Math.round(Number(pctMatch[1]))));
+      if (rawTotal !== undefined && Number(rawTotal) > 0 && rawValue !== undefined && Number.isFinite(Number(rawValue))) {
+        return Math.max(0, Math.min(100, Math.round((Number(rawValue) / Number(rawTotal)) * 100)));
+      }
+      if (rawValue !== undefined && rawValue !== null && Number.isFinite(Number(rawValue))) {
+        return Math.max(0, Math.min(100, Math.round(Number(rawValue))));
+      }
+      return Math.min(100, parseStatNumber(rawText));
+    }
+    if (rawValue !== undefined && rawValue !== null && Number.isFinite(Number(rawValue))) {
+      return Math.max(0, Math.round(Number(rawValue)));
+    }
+    const ratioMatch = str.match(/(\d+)\s*\/\s*\d+/);
+    if (ratioMatch) return Math.max(0, parseInt(ratioMatch[1], 10) || 0);
+    return parseStatNumber(rawText);
+  }
+
+  function normalizeStatCategory(label, apiKey = '') {
+    const cleanKey = clean(apiKey);
+    if (cleanKey && SOFASCORE_STAT_KEY_MAP[cleanKey]) return SOFASCORE_STAT_KEY_MAP[cleanKey];
+    const rawLabel = clean(label);
+    if (rawLabel && SOFASCORE_STAT_KEY_MAP[rawLabel]) return SOFASCORE_STAT_KEY_MAP[rawLabel];
+    const norm = rawLabel.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     if (!norm) return null;
+    if ((norm.includes('perda') && norm.includes('posse')) || norm.includes('dispossessed')) return 'dispossessed';
     if (norm.includes('posse') || norm.includes('possession')) return 'possession';
+    if (norm.includes('gols esperados') || norm.includes('expected goal') || norm === 'xg') return 'expectedGoals';
+    if ((norm.includes('grande') && norm.includes('chance')) || norm.includes('big chance')) {
+      if (norm.includes('convertid') || norm.includes('scored')) return 'bigChancesScored';
+      if (norm.includes('perdid') || norm.includes('missed')) return 'bigChancesMissed';
+      return 'bigChances';
+    }
+    if (norm.includes('contra-ataque') || norm.includes('contra ataque') || norm.includes('counter attack') || norm.includes('counter-attack')) {
+      if (norm.includes('finaliz') || norm.includes('chute') || norm.includes('shot')) return 'counterAttackShots';
+      if (norm.includes('gol') || norm.includes('goal')) return 'counterAttackGoals';
+      return 'counterAttacks';
+    }
+    if (norm.includes('erro') || norm.includes('error')) {
+      if (norm.includes('gol') || norm.includes('goal')) return 'errorsLeadToGoal';
+      if (norm.includes('finaliz') || norm.includes('chute') || norm.includes('shot')) return 'errorsLeadToShot';
+    }
+    if (norm.includes('trave') || norm.includes('woodwork')) return 'hitWoodwork';
+    if ((norm.includes('toque') && norm.includes('area')) || (norm.includes('touch') && (norm.includes('box') || norm.includes('penalty area')))) return 'touchesInBox';
+    if ((norm.includes('finalizac') || norm.includes('chute') || norm.includes('shot')) && (norm.includes('bloquead') || norm.includes('blocked'))) return 'blockedShots';
+    if ((norm.includes('finalizac') || norm.includes('chute') || norm.includes('shot')) && (norm.includes('dentro da area') || norm.includes('na area') || norm.includes('inside box'))) return 'shotsInsideBox';
+    if ((norm.includes('finalizac') || norm.includes('chute') || norm.includes('shot')) && (norm.includes('fora da area') || norm.includes('outside box'))) return 'shotsOutsideBox';
+    if ((norm.includes('finalizac') || norm.includes('chute') || norm.includes('shot')) && (norm.includes('para fora') || norm.includes('off target') || norm.includes('off goal'))) return 'shotsOffTarget';
+    if ((norm.includes('finalizac') && (norm.includes('alvo') || norm.includes('certa') || norm.includes('no gol'))) || (norm.includes('shot') && (norm.includes('on goal') || norm.includes('on target')))) return 'shotsOnTarget';
     if (norm.includes('total de finaliz') || norm.includes('goal attempt') || norm.includes('total shot') || norm === 'finalizacoes' || norm === 'shots') return 'shots';
-    if ((norm.includes('finalizac') && (norm.includes('alvo') || norm.includes('certa'))) || (norm.includes('shot') && (norm.includes('goal') || norm.includes('target')))) return 'shotsOnTarget';
     if (norm.includes('escanteio') || norm.includes('corner')) return 'corners';
-    if (norm.includes('falta') || norm.includes('foul')) return 'fouls';
     if (norm.includes('impedimento') || norm.includes('offside')) return 'offsides';
+    if ((norm.includes('falta') || norm.includes('foul')) && (norm.includes('terco final') || norm.includes('final third'))) return 'fouledFinalThird';
+    if (norm.includes('cobranca') && norm.includes('falta') || norm.includes('tiro livre') || norm.includes('tiros livres') || norm.includes('free kick')) return 'freeKicks';
+    if (norm.includes('falta') || norm.includes('foul')) return 'fouls';
     if ((norm.includes('cart') && norm.includes('amarel')) || norm.includes('yellow card')) return 'yellowCards';
+    if ((norm.includes('cart') && norm.includes('vermelh')) || norm.includes('red card')) return 'redCards';
+    if (norm.includes('lateral') || norm.includes('laterais') || norm.includes('throw-in') || norm.includes('throw in')) return 'throwIns';
+    if (norm.includes('tiro de meta') || norm.includes('tiros de meta') || norm.includes('goal kick')) return 'goalKicks';
+    if (norm.includes('entrada') && norm.includes('terco final') || norm.includes('final third entr')) return 'finalThirdEntries';
+    if ((norm.includes('fase') || norm.includes('passe')) && norm.includes('terco final') || norm.includes('final third phase') || norm.includes('final third pass')) return 'finalThirdPasses';
+    if (norm.includes('profundidade') || norm.includes('through ball')) return 'throughBalls';
+    if (norm.includes('bola longa') || norm.includes('bolas longas') || norm.includes('passe longo') || norm.includes('passes longos') || norm.includes('long ball')) return 'longBalls';
+    if (norm.includes('cruzamento') || norm.includes('cross')) return 'crosses';
+    if ((norm.includes('passe') && norm.includes('certo')) || norm.includes('accurate pass')) return 'accuratePasses';
+    if (norm === 'passes' || norm === 'total de passes' || norm === 'total passes') return 'passes';
+    if ((norm.includes('duelo') && (norm.includes('chao') || norm.includes('terrestre'))) || norm.includes('ground duel')) return 'groundDuels';
+    if ((norm.includes('duelo') && norm.includes('aereo')) || norm.includes('aerial duel')) return 'aerialDuels';
+    if (norm.includes('duelo') || norm.includes('duel')) return 'duelsWonPercent';
+    if (norm.includes('drible') || norm.includes('dribble')) return 'dribbles';
+    if (norm.includes('perda') && norm.includes('posse') || norm.includes('dispossessed')) return 'dispossessed';
+    if ((norm.includes('desarme') && norm.includes('ganho')) || norm.includes('tackles won') || norm.includes('won tackle')) return 'tacklesWonPercent';
+    if (norm.includes('desarme') || norm.includes('tackle')) return 'tackles';
+    if (norm.includes('interceptac') || norm.includes('interception')) return 'interceptions';
+    if (norm.includes('recuperac') || norm.includes('recover')) return 'recoveries';
+    if (norm.includes('corte') || norm.includes('afastamento') || norm.includes('clearance')) return 'clearances';
+    if ((norm.includes('grande') && norm.includes('defesa')) || norm.includes('big save')) return 'bigSaves';
+    if ((norm.includes('defesa') && (norm.includes('salto') || norm.includes('ponte'))) || norm.includes('diving save') || norm.includes('dive save')) return 'diveSaves';
+    if ((norm.includes('penalti') && norm.includes('defendid')) || norm.includes('penalty save')) return 'penaltySaves';
+    if (norm.includes('saida') && norm.includes('gol') || norm.includes('high claim')) return 'highClaims';
+    if (norm.includes('soco') || norm.includes('punch')) return 'punches';
+    if ((norm.includes('gol') && norm.includes('evitad')) || norm.includes('goals prevented')) return 'goalsPrevented';
     if (norm.includes('defesa') || norm.includes('save')) return 'saves';
     return null;
   }
@@ -357,11 +525,11 @@
       groups.forEach(group => {
         const items = group.statisticsItems || group.items || [];
         items.forEach(item => {
-          const key = normalizeStatCategory(item.name || item.title);
+          const key = normalizeStatCategory(item.name || item.title, item.key);
           if (key && !stats[key]) {
             stats[key] = {
-              home: parseStatNumber(item.home),
-              away: parseStatNumber(item.away)
+              home: parseStatItemValue(key, item.home, item.homeValue, item.homeTotal),
+              away: parseStatItemValue(key, item.away, item.awayValue, item.awayTotal)
             };
           }
         });
@@ -376,8 +544,8 @@
           const key = normalizeStatCategory(texts[1]);
           if (key && !stats[key]) {
             stats[key] = {
-              home: parseStatNumber(texts[0]),
-              away: parseStatNumber(texts[2])
+              home: parseStatItemValue(key, texts[0]),
+              away: parseStatItemValue(key, texts[2])
             };
           }
         }

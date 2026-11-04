@@ -907,6 +907,22 @@
   }
 
   // Estatísticas (Modelo 3): números por jogo; Mostrar/Retirar vão como pedido para as cenas (visual.statShow).
+  let statActiveFilter = 'all';
+  let statSearchTerm = '';
+
+  function applyStatFilter() {
+    const term = (statSearchTerm || '').trim().toLowerCase();
+    $$('[data-stat-key]').forEach(row => {
+      const key = row.dataset.statKey;
+      const groups = (row.dataset.statGroups || '').split(',').map(s => s.trim());
+      const nameEl = row.querySelector('.stat-name');
+      const nameText = (nameEl ? (nameEl.value || nameEl.textContent || '') : '').toLowerCase();
+      const matchGroup = statActiveFilter === 'all' || groups.includes(statActiveFilter);
+      const matchSearch = !term || nameText.includes(term) || key.toLowerCase().includes(term);
+      row.classList.toggle('is-hidden', !(matchGroup && matchSearch));
+    });
+  }
+
   function renderStats() {
     const g = game();
     const stats = g.stats || {};
@@ -921,9 +937,10 @@
     $$('[data-stat-key]').forEach(row => {
       const key = row.dataset.statKey;
       const item = key === 'aggregate' ? window.Placar.model3Aggregate(g) : stats[key] || {};
-      const percent = key === 'possession' ? '%' : '';
-      row.querySelector('[data-stat-value="home"]').textContent = `${Number(item.home) || 0}${percent}`;
-      row.querySelector('[data-stat-value="away"]').textContent = `${Number(item.away) || 0}${percent}`;
+      const homeVal = window.Placar.formatStatValue ? window.Placar.formatStatValue(key, item.home) : `${Number(item.home) || 0}`;
+      const awayVal = window.Placar.formatStatValue ? window.Placar.formatStatValue(key, item.away) : `${Number(item.away) || 0}`;
+      row.querySelector('[data-stat-value="home"]').textContent = homeVal;
+      row.querySelector('[data-stat-value="away"]').textContent = awayVal;
       row.classList.toggle('on-air', show.active === true && show.key === key);
 
       const isLocked = Boolean(locks[key]);
@@ -937,8 +954,9 @@
       }
     });
     const custom = $('#statCustomName');
-    if (document.activeElement !== custom) custom.value = (stats.custom && stats.custom.name) || '';
-    $('[data-stat-key="custom"] [data-stat-show]').disabled = !String(custom.value || '').trim();
+    if (custom && document.activeElement !== custom) custom.value = (stats.custom && stats.custom.name) || '';
+    const customShowBtn = $('[data-stat-key="custom"] [data-stat-show]');
+    if (customShowBtn) customShowBtn.disabled = !String((custom && custom.value) || '').trim();
 
     const restoreAllBtn = $('#statRestoreAll');
     if (restoreAllBtn) {
@@ -946,6 +964,8 @@
       restoreAllBtn.textContent = `↺ Restaurar ${sourceLabel}`;
       restoreAllBtn.title = `Voltar todas as estatísticas para os números do ${sourceLabel}`;
     }
+
+    applyStatFilter();
   }
 
   function changeStat(key, which, delta) {
@@ -957,7 +977,25 @@
         statsLocks: { possession: true }
       });
     }
-    item[which] = Math.max(0, Math.min(999, (Number(item[which]) || 0) + delta));
+    if (key === 'duelsWonPercent') {
+      const home = which === 'home' ? (Number(item.home) || 0) + delta : 100 - ((Number(item.away) || 0) + delta);
+      return control.queuePatch({
+        stats: { duelsWonPercent: window.Placar.possessionPair(home) },
+        statsLocks: { duelsWonPercent: true }
+      });
+    }
+    const isDecimal = window.Placar.STAT_DECIMAL_KEYS && window.Placar.STAT_DECIMAL_KEYS.includes(key);
+    if (isDecimal) {
+      const cur = Number(item[which]) || 0;
+      item[which] = Math.max(0, Math.min(99.99, Math.round((cur + delta) * 100) / 100));
+      return control.queuePatch({
+        stats: { [key]: { home: Number(item.home) || 0, away: Number(item.away) || 0 } },
+        statsLocks: { [key]: true }
+      });
+    }
+    const isPercent = window.Placar.STAT_PERCENT_KEYS && window.Placar.STAT_PERCENT_KEYS.includes(key);
+    const max = isPercent ? 100 : 999;
+    item[which] = Math.max(0, Math.min(max, Math.round((Number(item[which]) || 0) + delta)));
     control.queuePatch({
       stats: { [key]: { home: Number(item.home) || 0, away: Number(item.away) || 0 } },
       statsLocks: { [key]: true }
@@ -965,10 +1003,24 @@
   }
 
   function bindStats() {
+    $$('[data-stat-filter]').forEach(btn => btn.addEventListener('click', () => {
+      $$('[data-stat-filter]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      statActiveFilter = btn.dataset.statFilter || 'all';
+      applyStatFilter();
+    }));
+    const searchInput = $('#statSearchInput');
+    if (searchInput) {
+      searchInput.addEventListener('input', e => {
+        statSearchTerm = e.target.value || '';
+        applyStatFilter();
+      });
+    }
     $$('[data-stat-step]').forEach(button => button.addEventListener('click', () => {
       changeStat(button.closest('[data-stat-key]').dataset.statKey, button.dataset.statStep, Number(button.dataset.delta));
     }));
-    $('#statCustomName').addEventListener('input', event => control.queuePatch({ stats: { custom: { name: event.target.value } } }, 300));
+    const customInput = $('#statCustomName');
+    if (customInput) customInput.addEventListener('input', event => control.queuePatch({ stats: { custom: { name: event.target.value } } }, 300));
     $$('[data-stat-show]').forEach(button => button.addEventListener('click', () => {
       const key = button.closest('[data-stat-key]').dataset.statKey;
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#statSeconds').value) || 7)));

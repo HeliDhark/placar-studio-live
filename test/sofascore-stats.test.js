@@ -40,6 +40,58 @@ test('sofascore-stats: normalizeStatCategory mapeia corretamente rótulos em por
   assert.equal(normalizeStatCategory('Offsides'), 'offsides');
   assert.equal(normalizeStatCategory('Defesas do goleiro'), 'saves');
   assert.equal(normalizeStatCategory('Goalkeeper saves'), 'saves');
+
+  // Todas as estatísticas adicionais do SofaScore (por chave da API, PT e EN)
+  const cases = [
+    ['expectedGoals', 'Gols esperados (xG)', 'Expected goals', 'expectedGoals'],
+    ['bigChanceCreated', 'Grandes chances', 'Big chances', 'bigChances'],
+    ['bigChanceScored', 'Grandes chances convertidas', 'Big chances scored', 'bigChancesScored'],
+    ['bigChanceMissed', 'Grandes chances perdidas', 'Big chances missed', 'bigChancesMissed'],
+    ['shotsOffGoal', 'Finalizações para fora', 'Shots off target', 'shotsOffTarget'],
+    ['blockedScoringAttempt', 'Finalizações bloqueadas', 'Blocked shots', 'blockedShots'],
+    ['totalShotsInsideBox', 'Finalizações de dentro da área', 'Shots inside box', 'shotsInsideBox'],
+    ['totalShotsOutsideBox', 'Finalizações de fora da área', 'Shots outside box', 'shotsOutsideBox'],
+    ['hitWoodwork', 'Bola na trave', 'Hit woodwork', 'hitWoodwork'],
+    ['touchesInOppBox', 'Toques na área adversária', 'Touches in penalty area', 'touchesInBox'],
+    ['fouledFinalThird', 'Faltas sofridas no terço final', 'Fouled in final third', 'fouledFinalThird'],
+    ['counterAttacks', 'Contra-ataques', 'Counter attacks', 'counterAttacks'],
+    ['counterAttackShots', 'Finalizações em contra-ataque', 'Counter attack shots', 'counterAttackShots'],
+    ['counterAttackGoals', 'Gols de contra-ataque', 'Counter attack goals', 'counterAttackGoals'],
+    ['freeKicks', 'Cobranças de falta', 'Free kicks', 'freeKicks'],
+    ['redCards', 'Cartões vermelhos', 'Red cards', 'redCards'],
+    ['passes', 'Passes', 'Passes', 'passes'],
+    ['accuratePasses', 'Passes certos', 'Accurate passes', 'accuratePasses'],
+    ['accurateLongBalls', 'Bolas longas', 'Long balls', 'longBalls'],
+    ['accurateCross', 'Cruzamentos', 'Crosses', 'crosses'],
+    ['accurateThroughBall', 'Passes em profundidade', 'Through balls', 'throughBalls'],
+    ['finalThirdEntries', 'Entradas no terço final', 'Final third entries', 'finalThirdEntries'],
+    ['finalThirdPhaseStatistic', 'Fase de terço final', 'Final third phase', 'finalThirdPasses'],
+    ['throwIns', 'Laterais', 'Throw-ins', 'throwIns'],
+    ['goalKicks', 'Tiros de meta', 'Goal kicks', 'goalKicks'],
+    ['duelWonPercent', 'Duelos ganhos', 'Duels', 'duelsWonPercent'],
+    ['groundDuelsPercentage', 'Duelos no chão', 'Ground duels', 'groundDuels'],
+    ['aerialDuelsPercentage', 'Duelos aéreos', 'Aerial duels', 'aerialDuels'],
+    ['dribblesPercentage', 'Dribles', 'Dribbles', 'dribbles'],
+    ['dispossessed', 'Perdas de posse', 'Dispossessed', 'dispossessed'],
+    ['totalTackle', 'Desarmes', 'Tackles', 'tackles'],
+    ['wonTacklePercent', 'Desarmes ganhos', 'Tackles won', 'tacklesWonPercent'],
+    ['interceptionWon', 'Interceptações', 'Interceptions', 'interceptions'],
+    ['ballRecovery', 'Recuperações de bola', 'Recoveries', 'recoveries'],
+    ['totalClearance', 'Cortes', 'Clearances', 'clearances'],
+    ['errorsLeadToShot', 'Erros que levaram a finalização', 'Errors lead to a shot', 'errorsLeadToShot'],
+    ['errorsLeadToGoal', 'Erros que levaram a gol', 'Errors lead to a goal', 'errorsLeadToGoal'],
+    ['bigSaves', 'Grandes defesas', 'Big saves', 'bigSaves'],
+    ['diveSaves', 'Defesas com salto', 'Diving saves', 'diveSaves'],
+    ['highClaims', 'Saídas do gol', 'High claims', 'highClaims'],
+    ['punches', 'Socos', 'Punches', 'punches'],
+    ['penaltySaves', 'Pênaltis defendidos', 'Penalty saves', 'penaltySaves'],
+    ['goalsPrevented', 'Gols evitados', 'Goals prevented', 'goalsPrevented']
+  ];
+  for (const [apiKey, ptLabel, enLabel, expected] of cases) {
+    assert.equal(normalizeStatCategory(apiKey), expected, `apiKey: ${apiKey}`);
+    assert.equal(normalizeStatCategory(ptLabel), expected, `ptLabel: ${ptLabel}`);
+    assert.equal(normalizeStatCategory(enLabel), expected, `enLabel: ${enLabel}`);
+  }
 });
 
 test('sofascore-stats: parseStatNumber limpa símbolos de porcentagem e converte para inteiros', () => {
@@ -123,6 +175,71 @@ test('sofascore-stats: extrai estatísticas estruturadas e aplica ao jogo com su
   assert.equal(restored, true);
   assert.equal(game.statsLocks.corners, undefined);
   assert.deepEqual(game.stats.corners, { home: 11, away: 5 });
+});
+
+test('sofascore-stats: extrai decimais (xG, gols evitados), frações (passes, duelos) e porcentagens e formata no model3StatSnapshot', () => {
+  const vm = require('node:vm');
+  const commonCode = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'common.js'), 'utf8');
+  const ctx = { window: {}, URL, console };
+  ctx.window.window = ctx.window;
+  vm.runInNewContext(commonCode, ctx);
+  const Placar = ctx.window.Placar;
+
+  const game = newGame('game_full_stats', 'Jogo Completo');
+  game.sofascore.url = 'https://www.sofascore.com/pt/football/match/u-j/1#id:16348620';
+
+  const mockNextData = {
+    props: {
+      pageProps: {
+        event: fixtureNextData.props.pageProps.event,
+        statistics: [
+          {
+            period: 'ALL',
+            groups: [
+              {
+                groupName: 'Match overview',
+                statisticsItems: [
+                  { key: 'ballPossession', name: 'Ball possession', home: '58%', away: '42%', homeValue: 58, awayValue: 42 },
+                  { key: 'expectedGoals', name: 'Expected goals', home: '1.42', away: '0.85', homeValue: 1.42, awayValue: 0.85 },
+                  { key: 'bigChanceCreated', name: 'Big chances', home: '3', away: '1', homeValue: 3, awayValue: 1 },
+                  { key: 'passes', name: 'Passes', home: '412', away: '298', homeValue: 412, awayValue: 298 },
+                  { key: 'accuratePasses', name: 'Accurate passes', home: '342/412 (83%)', away: '220/298 (74%)', homeValue: 342, awayValue: 220, homeTotal: 412, awayTotal: 298 },
+                  { key: 'duelWonPercent', name: 'Duels', home: '54%', away: '46%', homeValue: 54, awayValue: 46 },
+                  { key: 'groundDuelsPercentage', name: 'Ground duels', home: '28/52 (54%)', away: '24/52 (46%)', homeValue: 28, awayValue: 24, homeTotal: 52, awayTotal: 52 },
+                  { key: 'wonTacklePercent', name: 'Tackles won', home: '11/16 (69%)', away: '7/13 (54%)', homeValue: 11, awayValue: 7, homeTotal: 16, awayTotal: 13 },
+                  { key: 'goalsPrevented', name: 'Goals prevented', home: '0.35', away: '0.10', homeValue: 0.35, awayValue: 0.1 }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  };
+
+  const payload = readSofaScoreData(null, null, mockNextData);
+  assert.deepEqual(payload.stats.expectedGoals, { home: 1.42, away: 0.85 });
+  assert.deepEqual(payload.stats.bigChances, { home: 3, away: 1 });
+  assert.deepEqual(payload.stats.passes, { home: 412, away: 298 });
+  assert.deepEqual(payload.stats.accuratePasses, { home: 342, away: 220 });
+  assert.deepEqual(payload.stats.duelsWonPercent, { home: 54, away: 46 });
+  assert.deepEqual(payload.stats.groundDuels, { home: 28, away: 24 });
+  assert.deepEqual(payload.stats.tacklesWonPercent, { home: 69, away: 54 });
+  assert.deepEqual(payload.stats.goalsPrevented, { home: 0.35, away: 0.1 });
+
+  applySofaScore(payload, game);
+  assert.deepEqual(game.stats.expectedGoals, { home: 1.42, away: 0.85 });
+  assert.deepEqual(game.stats.accuratePasses, { home: 342, away: 220 });
+  assert.deepEqual(game.stats.tacklesWonPercent, { home: 69, away: 54 });
+
+  const xgSnap = Placar.model3StatSnapshot(game, { key: 'expectedGoals', active: true });
+  assert.deepEqual({ ...xgSnap }, { key: 'expectedGoals', label: 'GOLS ESPERADOS (XG)', home: '1,42', away: '0,85', percent: false });
+
+  const tacklesPctSnap = Placar.model3StatSnapshot(game, { key: 'tacklesWonPercent', active: true });
+  assert.deepEqual({ ...tacklesPctSnap }, { key: 'tacklesWonPercent', label: 'DESARMES GANHOS', home: '69%', away: '54%', percent: true });
+
+  const passesSnap = Placar.model3StatSnapshot(game, { key: 'accuratePasses', active: true });
+  assert.deepEqual({ ...passesSnap }, { key: 'accuratePasses', label: 'PASSES CERTOS', home: '342', away: '220', percent: false });
 });
 
 test('sofascore-stats: extrai técnicos oficiais do SofaScore e monta escalação com titulares e reservas', () => {

@@ -803,15 +803,40 @@ function officialNamesFor(value) {
 }
 
 // Estatísticas do jogo (Modelo 3): par casa/visitante por estatística; posse em %, personalizada com nome.
-const STAT_KEYS = ['corners', 'shots', 'shotsOnTarget', 'possession', 'fouls', 'offsides', 'yellowCards', 'saves'];
+const STAT_KEYS = [
+  'corners', 'shots', 'shotsOnTarget', 'possession', 'fouls', 'offsides', 'yellowCards', 'saves',
+  'expectedGoals', 'bigChances', 'bigChancesScored', 'bigChancesMissed',
+  'shotsOffTarget', 'blockedShots', 'shotsInsideBox', 'shotsOutsideBox', 'hitWoodwork',
+  'touchesInBox', 'fouledFinalThird', 'counterAttacks', 'counterAttackShots', 'counterAttackGoals',
+  'redCards', 'freeKicks', 'throwIns', 'goalKicks',
+  'passes', 'accuratePasses', 'longBalls', 'crosses', 'throughBalls', 'finalThirdEntries', 'finalThirdPasses',
+  'duelsWonPercent', 'groundDuels', 'aerialDuels', 'dribbles', 'dispossessed',
+  'tackles', 'tacklesWonPercent', 'interceptions', 'recoveries', 'clearances', 'errorsLeadToShot', 'errorsLeadToGoal',
+  'bigSaves', 'diveSaves', 'highClaims', 'punches', 'penaltySaves', 'goalsPrevented'
+];
+const STAT_PERCENT_KEYS = ['possession', 'duelsWonPercent', 'tacklesWonPercent'];
+const STAT_DECIMAL_KEYS = ['expectedGoals', 'goalsPrevented'];
+
+function normalizeStatValue(key, number) {
+  if (STAT_DECIMAL_KEYS.includes(key)) {
+    const val = Number(number);
+    if (!Number.isFinite(val)) return 0;
+    return Math.max(0, Math.min(99.99, Math.round(val * 100) / 100));
+  }
+  const max = STAT_PERCENT_KEYS.includes(key) ? 100 : 999;
+  return Math.max(0, Math.min(max, Math.round(Number(number) || 0)));
+}
+
 function normalizeStats(source) {
   const value = safeObject(source) ? source : {};
-  const count = (number, max) => Math.max(0, Math.min(max, Math.round(Number(number) || 0)));
-  const pair = (item, max) => ({ home: count(safeObject(item) ? item.home : 0, max), away: count(safeObject(item) ? item.away : 0, max) });
+  const pair = (item, key) => ({
+    home: normalizeStatValue(key, safeObject(item) ? item.home : 0),
+    away: normalizeStatValue(key, safeObject(item) ? item.away : 0)
+  });
   const stats = {};
-  STAT_KEYS.forEach(key => { stats[key] = pair(value[key], key === 'possession' ? 100 : 999); });
+  STAT_KEYS.forEach(key => { stats[key] = pair(value[key], key); });
   const custom = safeObject(value.custom) ? value.custom : {};
-  stats.custom = { name: cleanText(custom.name, 24), ...pair(custom, 999) };
+  stats.custom = { name: cleanText(custom.name, 24), ...pair(custom, 'custom') };
   return stats;
 }
 
@@ -3165,10 +3190,8 @@ function applyAutomaticStats(game, incomingStats, isFirstReading = false, source
     if (!pair || !safeObject(pair)) return;
     if (game.statsLocks[key]) return;
 
-    const max = key === 'possession' ? 100 : 999;
-    const count = val => Math.max(0, Math.min(max, Math.round(Number(val) || 0)));
-    const home = count(pair.home);
-    const away = count(pair.away);
+    const home = normalizeStatValue(key, pair.home);
+    const away = normalizeStatValue(key, pair.away);
 
     if (!game.stats[key] || game.stats[key].home !== home || game.stats[key].away !== away) {
       game.stats[key] = { home, away };
@@ -3189,9 +3212,10 @@ function restoreGameStats(game, key = 'all') {
     delete game.statsLocks[k];
     const pair = lastStats[k];
     if (pair && safeObject(pair)) {
-      const max = k === 'possession' ? 100 : 999;
-      const count = val => Math.max(0, Math.min(max, Math.round(Number(val) || 0)));
-      game.stats[k] = { home: count(pair.home), away: count(pair.away) };
+      game.stats[k] = {
+        home: normalizeStatValue(k, pair.home),
+        away: normalizeStatValue(k, pair.away)
+      };
       return true;
     }
     return false;
