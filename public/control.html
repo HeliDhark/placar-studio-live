@@ -198,7 +198,8 @@
               <div id="tableRoundGames" class="table-round"></div>
               <div class="table-live-actions"><button id="tableAddGame" class="chip">+ jogo</button><label class="switch"><input id="tableAuto" type="checkbox"><span></span>Mostrar quando um time do jogo mudar de posição</label><label class="table-auto-seconds">por<input id="tableAutoSeconds" type="number" min="1" max="60" value="6">s</label><button id="tableCloseRound" class="button ghost">Fechar rodada</button></div>
             </div>
-            <div class="stat-footer"><button id="tableShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="tableSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="tableFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="tableHide" class="button ghost">Retirar</button></div>
+            <div class="stat-footer"><button id="tableShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="tableSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="tableFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="tableHide" class="button ghost">Retirar</button><span class="page-step"><button class="chip" data-page-step="-1" title="Página anterior da tela no ar">◀ Página</button><button class="chip" data-page-step="1" title="Página seguinte da tela no ar">Página ▶</button></span></div>
+            <div class="stat-footer round-footer"><b>Jogos da rodada</b><button id="roundShowButton" class="button success" title="Os jogos da rodada da competição (Modelo Geométrico)">Mostrar jogos da rodada</button><button id="roundHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-intro-card" data-live-section="intro">
             <span class="eyebrow">MODELO 3</span><h2>Apresentação dos times</h2>
@@ -304,7 +305,7 @@
             <div class="table-feed"><label class="switch"><input id="cupSofaScoreToggle" type="checkbox"><span></span>Chave pelo SofaScore</label><span id="cupSofaScoreInfo" class="hint"></span></div>
             <div class="cup-broadcast"><span id="cupBroadcastInfo" class="hint"></span><button id="cupRecordButton" class="button ghost">Gravar resultado</button></div>
             <div id="cupTiesField" class="cup-ties"><b>Confrontos (nenhum marcado = todos)</b><div id="cupTies" class="cup-tie-list"></div></div>
-            <div class="stat-footer"><button id="cupShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="cupSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="cupFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="cupHideButton" class="button ghost">Retirar</button></div>
+            <div class="stat-footer"><button id="cupShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="cupSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="cupFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="cupHideButton" class="button ghost">Retirar</button><span class="page-step"><button class="chip" data-page-step="-1" title="Página anterior da tela no ar">◀ Página</button><button class="chip" data-page-step="1" title="Página seguinte da tela no ar">Página ▶</button></span></div>
           </article>
           <article class="card live-events-card" data-live-section="events">
             <div class="live-board-head"><span class="eyebrow">ACONTECIMENTOS</span><span id="eventsInfo" class="hint"></span></div>

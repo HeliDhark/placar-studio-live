@@ -1316,6 +1316,19 @@ function migrateState(value) {
     seconds: officialsSeconds ? Math.max(1, Math.min(120, officialsSeconds)) : 10,
     fixed: Boolean(officialsShow.fixed)
   };
+  // Jogos da rodada (Geométrico): mostrar (pelo tempo por página ou fixa) ou retirar, da competição escolhida.
+  const roundShow = safeObject(value.visual.roundShow) ? value.visual.roundShow : {};
+  const roundSeconds = Math.round(Number(roundShow.seconds) || 0);
+  value.visual.roundShow = {
+    id: Math.max(0, Math.floor(Number(roundShow.id) || 0)),
+    action: roundShow.action === 'show' ? 'show' : 'hide',
+    competitionId: cleanId(roundShow.competitionId),
+    seconds: roundSeconds ? Math.max(1, Math.min(120, roundSeconds)) : 10,
+    fixed: Boolean(roundShow.fixed)
+  };
+  // Página anterior/seguinte da tela cheia no ar (tabela, confrontos, jogos da rodada), pelo painel.
+  const pageStep = safeObject(value.visual.pageStep) ? value.visual.pageStep : {};
+  value.visual.pageStep = { id: Math.max(0, Math.floor(Number(pageStep.id) || 0)), step: Number(pageStep.step) < 0 ? -1 : 1 };
   // Placar embaixo (Modelo TV): mostrar (pelo tempo ou fixa) ou retirar; automático no intervalo e no fim (ligado).
   const lowScoreShow = safeObject(value.visual.lowScoreShow) ? value.visual.lowScoreShow : {};
   const lowScoreSeconds = Math.round(Number(lowScoreShow.seconds) || 0);

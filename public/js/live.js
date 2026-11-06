@@ -1088,6 +1088,19 @@
     $('#tableAuto').addEventListener('change', saveAuto);
     $('#tableAutoSeconds').addEventListener('change', saveAuto);
     $('#tableHide').addEventListener('click', () => control.queuePatch({ visual: { tableShow: { id: Date.now(), action: 'hide', competitionId: '', groupId: '', kind: tableKind, mode: 'page', page: 1, top: 4, teamIds: [], seconds: 8, fixed: false } } }));
+    // Jogos da rodada (Modelo Geométrico): a rodada do SofaScore ou os jogos digitados da competição escolhida.
+    $('#roundShowButton').addEventListener('click', () => {
+      const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+      if (!competitionId) return control.toast('Escolha a competição (ou ligue o jogo a uma competição em Preparar jogo).', true);
+      const live = ((state().visual || {}).liveRounds || {})[competitionId] || {};
+      const games = (live.feed && live.feed.games && live.feed.games.length) ? live.feed.games : (live.games || []);
+      if (!games.length) return control.toast('Essa competição ainda não tem jogos da rodada (ligue "Jogos da rodada pelo SofaScore" ou digite os jogos).', true);
+      const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 10)));
+      control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, seconds, fixed: $('#tableFixed').checked } } });
+    });
+    $('#roundHideButton').addEventListener('click', () => control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'hide' } } }));
+    // Página anterior/seguinte da tela cheia no ar (tabela, confrontos, jogos da rodada).
+    $$('[data-page-step]').forEach(button => button.addEventListener('click', () => control.queuePatch({ visual: { pageStep: { id: Date.now(), step: Number(button.dataset.pageStep) } } })));
     // Copa.
     $('#cupSofaScoreToggle').addEventListener('change', () => {
       const toggle = $('#cupSofaScoreToggle');

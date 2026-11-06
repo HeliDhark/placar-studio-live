@@ -251,25 +251,34 @@
 
     showCurrent();
 
-    // Paginação automática se houver mais de uma página
-    if (snap.pages && snap.pages.length > 1 && !options.fixed) {
-      const pageSec = 6;
-      pageTimer = setInterval(() => {
-        if (!running) return;
-        currentPageIndex = (currentPageIndex + 1) % snap.pages.length;
-        showCurrent();
-      }, pageSec * 1000);
-    }
+    // Páginas: cada uma fica o tempo pedido; fixa para na última (não sai); o painel também troca (page).
+    const perPage = Math.max(1, Number(options.seconds) || 8) * 1000;
+    schedulePage = () => {
+      clearTimeout(pageTimer);
+      clearTimeout(timer);
+      if (snap.pages && currentPageIndex < snap.pages.length - 1) pageTimer = setTimeout(() => { if (!running) return; currentPageIndex += 1; showCurrent(); schedulePage(); }, perPage);
+      else if (!options.fixed) timer = setTimeout(() => stop(true), perPage);
+    };
+    showPage = showCurrent;
+    pageCount = snap.pages ? snap.pages.length : 1;
+    schedulePage();
+  }
 
-    if (!options.fixed) {
-      const totalSec = Number(options.seconds) || (snap.pages.length > 1 ? snap.pages.length * 6 : 8);
-      timer = setTimeout(() => stop(true), Math.max(1000, totalSec * 1000));
-    }
+  let schedulePage = () => {};
+  let showPage = () => {};
+  let pageCount = 0;
+  function page(step) {
+    if (!running || pageCount < 2) return;
+    const next = Math.max(0, Math.min(pageCount - 1, currentPageIndex + step));
+    if (next === currentPageIndex) return;
+    currentPageIndex = next;
+    showPage();
+    schedulePage();
   }
 
   function stop(animated = true) {
     clearTimeout(timer);
-    clearInterval(pageTimer);
+    clearTimeout(pageTimer);
     timer = null;
     pageTimer = null;
     const oldStage = stage;
@@ -338,6 +347,7 @@
   }
 
   window.PlacarGeoTable = {
+    page,
     start,
     stop,
     busy: () => running,

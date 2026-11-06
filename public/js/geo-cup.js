@@ -295,21 +295,36 @@
       if (!options.fixed) later(seconds, () => stop(true));
       return true;
     }
-    // Páginas: cada uma fica o tempo pedido; fixa para na última.
-    let current = phasePage(view, view.pages[0]);
-    view.pages.slice(1).forEach((page, index) => later(seconds * (index + 1), () => {
-      const old = current;
-      play(old, [{ opacity: 1 }, { opacity: 0 }], 300, 0);
-      setTimeout(() => old.remove(), 320);
-      current = phasePage(view, page);
-    }));
-    if (!options.fixed) later(seconds * view.pages.length, () => stop(true));
+    // Páginas: cada uma fica o tempo pedido; fixa para na última; o painel também troca (page).
+    paging = { view, seconds, fixed: Boolean(options.fixed), index: -1, current: null };
+    showPhasePage(0);
     return true;
+  }
+
+  let paging = null;
+  function showPhasePage(index) {
+    const p = paging;
+    timers.forEach(clearTimeout);
+    timers = [];
+    if (p.current) { const old = p.current; play(old, [{ opacity: 1 }, { opacity: 0 }], 300, 0); setTimeout(() => old.remove(), 320); }
+    p.index = index;
+    p.current = phasePage(p.view, p.view.pages[index]);
+    if (p.view.pages.length > 1) make('gcu-page-count', p.current, 'div', `PÁGINA ${index + 1} DE ${p.view.pages.length}`);
+    if (index < p.view.pages.length - 1) later(p.seconds, () => showPhasePage(index + 1));
+    else if (!p.fixed) later(p.seconds, () => stop(true));
+  }
+
+  // Página anterior/seguinte pelo painel (só nos confrontos com mais de uma página).
+  function page(step) {
+    if (!stage || !paging || paging.view.pages.length < 2) return;
+    const next = Math.max(0, Math.min(paging.view.pages.length - 1, paging.index + step));
+    if (next !== paging.index) showPhasePage(next);
   }
 
   function stop(animated = true) {
     timers.forEach(clearTimeout);
     timers = [];
+    paging = null;
     if (!stage) return;
     const leaving = stage;
     stage = null;
@@ -351,5 +366,5 @@
     go(false);
   }
 
-  window.PlacarGeoCup = { update, start, stop, busy: () => running, gameRow, play, fromLeft };
+  window.PlacarGeoCup = { update, start, stop, page, busy: () => running, gameRow, play, fromLeft };
 })();

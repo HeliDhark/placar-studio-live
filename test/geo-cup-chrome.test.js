@@ -152,6 +152,15 @@ test('Geométrico: copa — confrontos da fase em degrau e chave das quartas', {
     assert.ok(view.labels.includes(phase === 'r32' ? '16 AVOS' : 'OITAVAS') && view.labels.includes('FINAL'));
   }
 
+  // Confrontos dos 16 avos (16 jogos): 2 páginas de 8; o painel troca de página.
+  await call('/api/patch', { visual: { cupShow: { id: Date.now(), action: 'show', competitionId: 'copa_r32', kind: 'phase', phase: 'r32', tieIds: [], seconds: 30, fixed: true } } });
+  await wait(2500);
+  const pageText = () => client.run(`[...document.querySelectorAll('.gcu-page-count')].map(n => n.textContent).pop() || ''`);
+  assert.equal(await pageText(), 'PÁGINA 1 DE 2');
+  await call('/api/patch', { visual: { pageStep: { id: Date.now(), step: 1 } } });
+  await wait(1200);
+  assert.equal(await pageText(), 'PÁGINA 2 DE 2');
+
   await call('/api/patch', { visual: { cupShow: { id: Date.now(), action: 'hide' } } });
   await wait(1200);
   const after = await client.run(`({ stage: document.querySelectorAll('.geo-cup-stage').length, scene: getComputedStyle(document.querySelector('.geo-scene')).visibility })`);

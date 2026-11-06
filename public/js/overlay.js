@@ -17,6 +17,7 @@
   let lastEventSeq = null;
   let lastScoreboardTemplate = null;
   let lastStatShowId = null;
+  let lastPageStepId = null;
   // Faixa "Confronto do jogo": troca de linha a cada 3 s (entrada da faixa: 1716 ms).
   const TIE_STRIP_IN = 1716;
   const TIE_STRIP_STEP = 3000;
@@ -240,6 +241,15 @@
     // Arbitragem (Modelo TV): canto inferior esquerdo; as telas cheias do Modelo 3 têm a vez.
     if (window.PlacarTvOfficials) window.PlacarTvOfficials.update(visual.officialsShow || {}, game, scoreboardModule.template === 'tv', { blocked: model3LineupBusy() });
     if (window.PlacarGeoOfficials) window.PlacarGeoOfficials.update(visual.officialsShow || {}, game, scoreboardModule.template === 'geometrico');
+    if (window.PlacarGeoRound) window.PlacarGeoRound.update(visual.roundShow || {}, game, scoreboardModule.template === 'geometrico', { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
+    // Página anterior/seguinte pelo painel: vale para a tela cheia no ar (jogos da rodada, confrontos ou tabela).
+    const pageStep = visual.pageStep || {};
+    if (lastPageStepId === null) lastPageStepId = pageStep.id || 0;
+    else if (pageStep.id && pageStep.id !== lastPageStepId) {
+      lastPageStepId = pageStep.id;
+      const screen = [window.PlacarGeoRound, window.PlacarGeoCup, window.PlacarGeoTable].find(item => item && item.busy && item.busy() && item.page);
+      if (screen) screen.page(pageStep.step);
+    }
     // Aviso automático: um time do jogo mudou de posição na classificação ao vivo → mini "Times do jogo" ao vivo.
     const auto = visual.tableAuto || {};
     if (model3TableLink && scoreboardModule.template === 'tv' && auto.enabled && window.PlacarStandings) {
