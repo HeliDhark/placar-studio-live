@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.119
+PLACAR STUDIO LIVE 1.0.120
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Jogo paralisado ou suspenso (1.0.120): quando o SofaScore marca o jogo como interrompido, suspenso (ou abandonado),
+adiado ou cancelado, o placar fica no período em que estava, o relógio congela no minuto e a caixa do relógio mostra
+PARALISADO, SUSPENSO, ADIADO ou CANCELADO (nos três modelos); quando o jogo volta, a palavra sai e o relógio anda de
+novo. No Ao vivo, embaixo do relógio: Paralisar, Suspender e Retomar (a marca posta à mão só sai no Retomar).
 
 Confrontos, jogos da rodada e páginas (1.0.119): no Modelo Geométrico, os confrontos da copa viram uma lista de
 jogos (8 por página, duas colunas em degrau; jogado: placar e quem passou aceso; por vir: "A JOGAR"). Novo botão
