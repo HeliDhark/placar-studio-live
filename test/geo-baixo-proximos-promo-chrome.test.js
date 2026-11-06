@@ -170,6 +170,12 @@ test('Modelo Geométrico no Chrome: Placar embaixo (Opção 3B em 3 degraus cont
   assert.equal(Math.round(comp.x + comp.w / 2), 960);
   assert.equal(Math.round(moment.x + moment.w / 2), 960);
   assert.ok(home.w + sq.w + away.w > comp.w && comp.w > moment.w, 'larguras decrescentes em pirâmide (786 > 460 > 168)');
+  // Mockup aprovado (2026-11-06): escudo dentro do quadrado preto na ponta de cada bloco (não sai para fora).
+  const crestHome = await rect('.tvl-crest.is-home');
+  const crestAway = await rect('.tvl-crest.is-away');
+  assert.ok(crestHome.x >= home.x && crestHome.x + crestHome.w <= home.x + 85 && crestHome.y >= home.y, `escudo da casa dentro do bloco ${JSON.stringify([crestHome, home])}`);
+  assert.ok(crestAway.x + crestAway.w <= away.x + away.w && crestAway.x >= away.x + away.w - 85, 'escudo do visitante dentro do bloco');
+  assert.ok(comp.w < home.w + sq.w + away.w - 200, 'faixa da competição só do tamanho do texto');
   assert.ok(Math.abs((home.y + home.h) - comp.y) <= 1, 'degrau 2 (competição) grudado na base dos blocos dos times');
   assert.ok(Math.abs((comp.y + comp.h) - moment.y) <= 1, 'degrau 3 (momento branco) grudado na base da competição');
 

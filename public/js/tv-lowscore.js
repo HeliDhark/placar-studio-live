@@ -84,11 +84,15 @@
   // Espaço do nome: centralizado entre a margem do escudo (56 px) e a do placar (84 px).
   const NAME_ROOM = 400 - 56 - 84;
   // Espaço útil do nome no bloco de 309,2 px do Modelo Geométrico (56 px do lado do escudo + 20 px do lado do quadro central).
-  const GEO_NAME_ROOM = 309.2 - 56 - 20;
-  const GEO_COMP_ROOM = 460 - 36;
-  const GEO_CREST_HOME = 526;
-  const GEO_CREST_AWAY = 1312.1;
-  const GEO_CREST_CENTER = 960 - 40.95;
+  // Placar embaixo do Geométrico (mockup aprovado 2026-11-06): o escudo fica num quadrado preto de 84,57 px preso à
+  // ponta de cada bloco (a faixa branca + cor passa embaixo do escudo e do nome); a faixa da competição só do tamanho
+  // do texto; a caixa do momento com a largura do quadro do placar.
+  const GEO_NAME_ROOM = 309.2 - 40;
+  const GEO_COMP_MAX = 900;
+  const GEO_CREST = 56;
+  const GEO_CREST_HOME = 482.43 + 84.57 / 2 - GEO_CREST / 2;
+  const GEO_CREST_AWAY = 1353 + 84.57 / 2 - GEO_CREST / 2;
+  const GEO_CREST_CENTER = 960 - GEO_CREST / 2;
   const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   const clamp01 = v => Math.max(0, Math.min(1, v));
   // Curva do pacote da Globo, cubic-bezier(.42,0,0,1).
@@ -217,8 +221,13 @@
         if (label.scrollWidth > GEO_NAME_ROOM) label.style.transform = `scaleX(${(GEO_NAME_ROOM / label.scrollWidth).toFixed(4)})`;
       });
       if (compText) {
+        // A faixa acompanha o texto (centrada); texto maior que o máximo encolhe na largura.
         compText.style.transform = '';
-        if (compText.scrollWidth > GEO_COMP_ROOM) compText.style.transform = `scaleX(${(GEO_COMP_ROOM / compText.scrollWidth).toFixed(4)})`;
+        const room = Math.min(GEO_COMP_MAX, compText.scrollWidth);
+        if (compText.scrollWidth > room) compText.style.transform = `scaleX(${(room / compText.scrollWidth).toFixed(4)})`;
+        const width = Math.round((room + 44) / 2) * 2;
+        comp.style.width = `${width}px`;
+        comp.style.left = `${(960 - width / 2).toFixed(1)}px`;
       }
     };
     fit();

@@ -320,20 +320,20 @@
 .lw-root.is-geo .lw-alert-message{font:700 19px/1.35 'League Spartan',Arial,sans-serif;color:#d6d6d6}
 /* Placar embaixo no Modelo Geométrico (Opção 3B — 3 degraus contínuos em pirâmide). */
 .tvl-box.is-geo{font-family:'League Spartan',Arial,sans-serif}
-.tvl-box.is-geo .tvl-team{top:873.21px;width:309.2px;height:74.4px;background:#000;box-shadow:none;display:flex;align-items:center;justify-content:center;padding-bottom:9.63px;box-sizing:border-box;z-index:2}
-.tvl-box.is-geo .tvl-team.is-home{left:567px;padding-left:56px;padding-right:20px}
-.tvl-box.is-geo .tvl-team.is-away{left:1043.8px;padding-left:20px;padding-right:56px}
+.tvl-box.is-geo .tvl-team{top:873.21px;width:393.77px;height:74.4px;background:#000;box-shadow:none;display:flex;align-items:center;justify-content:center;padding-bottom:9.63px;box-sizing:border-box;z-index:2}
+.tvl-box.is-geo .tvl-team.is-home{left:482.43px;padding-left:104.57px;padding-right:20px}
+.tvl-box.is-geo .tvl-team.is-away{left:1043.8px;padding-left:20px;padding-right:104.57px}
 .tvl-box.is-geo .tvl-name{font:400 44px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:.5px;white-space:nowrap;text-shadow:none;transform-origin:center center;flex:none}
 .tvl-box.is-geo .tvl-geo-square{position:absolute;left:876.2px;top:860px;width:167.6px;height:87.61px;background:#000;display:flex;z-index:3}
 .tvl-box.is-geo .tvl-score{position:relative;left:auto;top:auto;width:auto;height:auto;flex:1;display:flex;align-items:center;justify-content:center;font:400 80px/1 Anton,Impact,sans-serif;color:#fff;text-shadow:none}
 .tvl-box.is-geo .tvl-score.is-home{padding-right:4px}
 .tvl-box.is-geo .tvl-score.is-away{padding-left:4px}
 .tvl-box.is-geo .tvl-sep{position:absolute;left:82.3px;top:14px;width:3px;height:59.6px;background:#fff;transform-origin:center center}
-.tvl-box.is-geo .tvl-crest{top:869.46px;width:81.9px;height:81.9px;z-index:4}
-.tvl-box.is-geo .tvl-crest.is-home{left:526px}
-.tvl-box.is-geo .tvl-crest.is-away{left:1312.1px}
-.tvl-box.is-geo .tvl-crest.is-fallback{background:#000;border:2.5px solid #fff;border-radius:50%;font:400 28px/77px Anton,Impact,sans-serif;color:#fff}
-.tvl-box.is-geo .tvl-comp{left:730px;top:947.61px;width:460px;height:38px;transform:none;background:#000;box-shadow:none;display:flex;align-items:center;justify-content:center;padding:0 18px 7.5px;box-sizing:border-box;z-index:3}
+.tvl-box.is-geo .tvl-crest{top:877.6px;width:56px;height:56px;object-fit:contain;z-index:4}
+.tvl-box.is-geo .tvl-crest.is-home{left:496.7px}
+.tvl-box.is-geo .tvl-crest.is-away{left:1367.3px}
+.tvl-box.is-geo .tvl-crest.is-fallback{background:transparent;border:0;border-radius:0;font:400 24px/56px Anton,Impact,sans-serif;color:#fff;text-align:center}
+.tvl-box.is-geo .tvl-comp{left:730px;top:947.61px;width:auto;height:38px;transform:none;background:#000;box-shadow:none;display:flex;align-items:center;justify-content:center;padding:0 18px 7.5px;box-sizing:border-box;z-index:3}
 .tvl-box.is-geo .tvl-comp-text{font:700 18px/1 'League Spartan',Arial,sans-serif;color:#fff;letter-spacing:1px;white-space:nowrap;transform-origin:center center;flex:none}
 .tvl-box.is-geo .tvl-moment{position:absolute;left:876.2px;top:985.61px;width:167.6px;height:32px;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;padding-top:3px;box-sizing:border-box;font:700 22px/1 'League Spartan',Arial,sans-serif;letter-spacing:.8px;white-space:nowrap;z-index:2}
 .tvl-box.is-geo .tvl-moment.is-no-comp{top:947.61px}
