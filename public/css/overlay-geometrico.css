@@ -107,7 +107,7 @@
 .geo-table-stage{position:absolute;inset:0;z-index:24;pointer-events:none}
 .geo-table-stage.is-full{display:flex;align-items:center;justify-content:center}
 .geo-table-stage.is-mini{padding:0}
-.geo-table-full-wrap{width:880px;background:#000;box-shadow:0 16px 40px rgba(0,0,0,0.85);user-select:none;position:relative;border:2px solid #fff;pointer-events:auto}
+.geo-table-full-wrap{width:880px;background:#000;user-select:none;position:relative;border:2px solid #fff;pointer-events:auto}
 .geo-table-head-comp{background:#fff;color:#000;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font:900 22px/1 'League Spartan',Arial,sans-serif;text-transform:uppercase;letter-spacing:2px}
 .geo-table-badge{font:400 18px/1 Anton,Impact,sans-serif;background:#000;color:#fff;padding:3px 12px}
 .geo-table-cols-head{display:grid;grid-template-columns:56px 1fr 55px 55px 55px 55px 65px 85px;height:38px;background:#000;border-bottom:2.5px solid #fff;color:#999;font:800 14px/1 'League Spartan',Arial,sans-serif;text-transform:uppercase;letter-spacing:1px;align-items:center}
@@ -133,7 +133,7 @@
 .geo-legend-box{width:12px;height:12px}
 
 /* Mini Tabela Lateral (320px) */
-.geo-mini-table{position:absolute;left:54.13px;top:180px;width:320px;background:#000;border:2px solid #fff;box-shadow:0 12px 35px rgba(0,0,0,0.85);user-select:none;pointer-events:auto}
+.geo-mini-table{position:absolute;left:54.13px;top:180px;width:320px;background:#000;border:2px solid #fff;user-select:none;pointer-events:auto}
 .geo-mini-top{background:#fff;color:#000;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font:900 15px/1 'League Spartan',Arial,sans-serif;text-transform:uppercase;letter-spacing:1px}
 .geo-mini-tag{font:400 14px/1 Anton,Impact,sans-serif;background:#000;color:#fff;padding:1px 8px}
 .geo-mini-row{display:grid;grid-template-columns:44px 1fr 55px;height:42px;background:#000;border-bottom:1px solid #1f1f1f;align-items:center;position:relative}
@@ -329,7 +329,7 @@
 .tvl-box.is-geo .tvl-score.is-home{padding-right:4px}
 .tvl-box.is-geo .tvl-score.is-away{padding-left:4px}
 .tvl-box.is-geo .tvl-sep{position:absolute;left:82.3px;top:14px;width:3px;height:59.6px;background:#fff;transform-origin:center center}
-.tvl-box.is-geo .tvl-crest{top:869.46px;width:81.9px;height:81.9px;z-index:4;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.tvl-box.is-geo .tvl-crest{top:869.46px;width:81.9px;height:81.9px;z-index:4}
 .tvl-box.is-geo .tvl-crest.is-home{left:526px}
 .tvl-box.is-geo .tvl-crest.is-away{left:1312.1px}
 .tvl-box.is-geo .tvl-crest.is-fallback{background:#000;border:2.5px solid #fff;border-radius:50%;font:400 28px/77px Anton,Impact,sans-serif;color:#fff}
@@ -386,15 +386,15 @@
 .tvt-box.is-geo .tvt-geo-bar{display:block;height:6.9px;background:#3482e2}
 
 /* 1. GC de Nome (em degrau: Nome em Anton + Cargo em Spartan) */
-.tvt-box.is-geo .tvt-name{position:absolute;left:140px;top:880px;height:60px;background:#000;color:#fff;display:flex;align-items:center;padding:0 28px 10px;box-sizing:border-box;border-right:none;overflow:hidden;filter:drop-shadow(0 6px 16px rgba(0,0,0,.65))}
+.tvt-box.is-geo .tvt-name{position:absolute;left:140px;top:880px;height:60px;background:#000;color:#fff;display:flex;align-items:center;padding:0 28px 10px;box-sizing:border-box;border-right:none;overflow:hidden}
 .tvt-box.is-geo .tvt-name .tvt-label{font:400 42px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:.8px}
-.tvt-box.is-geo .tvt-line{position:absolute;left:140px;top:940px;height:34px;background:#000;color:#d1d5db;display:flex;align-items:center;padding:0 24px;box-sizing:border-box;border-top:1.5px solid rgba(255,255,255,.25);overflow:hidden;filter:drop-shadow(0 6px 16px rgba(0,0,0,.65))}
+.tvt-box.is-geo .tvt-line{position:absolute;left:140px;top:940px;height:34px;background:#000;color:#d1d5db;display:flex;align-items:center;padding:0 24px;box-sizing:border-box;border-top:1.5px solid rgba(255,255,255,.25);overflow:hidden}
 .tvt-box.is-geo .tvt-line .tvt-label{font:700 17px/1 'League Spartan',Arial,sans-serif;color:#d1d5db;letter-spacing:.8px;text-transform:uppercase}
 
 /* 2. Lower Third Geral (Opção B — 96px: Tópico Branco de Alto Contraste + Texto Corrido em Faixa Preta) */
-.tvt-box.is-geo .tvt-topic{position:absolute;left:140px;top:870px;height:96px;background:#fff;color:#111;padding:0 38px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;z-index:2;filter:drop-shadow(0 8px 24px rgba(0,0,0,.7))}
+.tvt-box.is-geo .tvt-topic{position:absolute;left:140px;top:870px;height:96px;background:#fff;color:#111;padding:0 38px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;z-index:2}
 .tvt-box.is-geo .tvt-topic .tvt-label{font:700 32px/1.1 'League Spartan',Arial,sans-serif;letter-spacing:.8px;text-transform:uppercase;white-space:nowrap}
-.tvt-box.is-geo .tvt-body{position:absolute;top:870px;height:96px;background:#000;color:#fff;padding:0 40px 12px;box-sizing:border-box;display:flex;align-items:center;overflow:hidden;filter:drop-shadow(0 8px 24px rgba(0,0,0,.7))}
+.tvt-box.is-geo .tvt-body{position:absolute;top:870px;height:96px;background:#000;color:#fff;padding:0 40px 12px;box-sizing:border-box;display:flex;align-items:center;overflow:hidden}
 .tvt-box.is-geo .tvt-body .tvt-label{font:700 28px/1.25 'League Spartan',Arial,sans-serif;letter-spacing:.3px;white-space:normal;max-height:2.6em;overflow:hidden}
 .tvt-box.is-geo .tvt-body .tvt-geo-foot{height:11px}
 .tvt-box.is-geo .tvt-body .tvt-geo-wline{height:2.5px;background:#fff}
@@ -402,11 +402,11 @@
 .tvt-box.is-geo .tvt-block{position:absolute;top:870px;height:96px;background:#f5c400;display:none}
 
 /* 3. GC de Entrevista (Escudo Integrado em Quadrado Preto 94×94 + Nome em Anton + Linha Bicolor) */
-.tvt-box.is-geo .tvt-crest.is-interview{left:140px;top:880px;width:94px;height:94px;background:#000;border:2.5px solid #fff;border-radius:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:10px;filter:drop-shadow(0 8px 22px rgba(0,0,0,.7));z-index:3}
+.tvt-box.is-geo .tvt-crest.is-interview{left:140px;top:880px;width:94px;height:94px;background:#000;border:2.5px solid #fff;border-radius:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:10px;z-index:3}
 .tvt-box.is-geo .tvt-crest.is-interview.is-fallback{border-radius:0;background:#000;color:#fff;font:400 32px/94px Anton,Impact,sans-serif}
-.tvt-box.is-geo .tvt-name.is-interview{left:232px;top:880px;height:58px;background:#000;padding:0 28px 10px;filter:drop-shadow(0 8px 22px rgba(0,0,0,.7))}
+.tvt-box.is-geo .tvt-name.is-interview{left:232px;top:880px;height:58px;background:#000;padding:0 28px 10px}
 .tvt-box.is-geo .tvt-name.is-interview .tvt-label{font:400 42px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:.8px}
-.tvt-box.is-geo .tvt-line.is-interview{left:232px;top:938px;height:36px;background:#000;padding:0 24px;border-top:1.5px solid rgba(255,255,255,.25);filter:drop-shadow(0 8px 22px rgba(0,0,0,.7))}
+.tvt-box.is-geo .tvt-line.is-interview{left:232px;top:938px;height:36px;background:#000;padding:0 24px;border-top:1.5px solid rgba(255,255,255,.25)}
 .tvt-box.is-geo .tvt-line.is-interview .tvt-label{font:700 17px/1 'League Spartan',Arial,sans-serif;color:#e5e7eb;letter-spacing:.8px;text-transform:uppercase}
 
 #overlayRoot:has(.geo-lineup-stage) .tvl-box.is-geo,#overlayRoot:has(.geo-officials-stage) .tvl-box.is-geo,#overlayRoot:has(.geo-cup-stage) .tvl-box.is-geo,#overlayRoot:has(.geo-table-stage.is-full) .tvl-box.is-geo,#overlayRoot:has(.geo-intro-stage) .tvl-box.is-geo,#overlayRoot:has(.geo-lineup-stage) .tvn-box.is-geo,#overlayRoot:has(.geo-officials-stage) .tvn-box.is-geo,#overlayRoot:has(.geo-cup-stage) .tvn-box.is-geo,#overlayRoot:has(.geo-table-stage.is-full) .tvn-box.is-geo,#overlayRoot:has(.geo-intro-stage) .tvn-box.is-geo,#overlayRoot:has(.geo-lineup-stage) .tvp-box.is-geo,#overlayRoot:has(.geo-officials-stage) .tvp-box.is-geo,#overlayRoot:has(.geo-cup-stage) .tvp-box.is-geo,#overlayRoot:has(.geo-table-stage.is-full) .tvp-box.is-geo,#overlayRoot:has(.geo-intro-stage) .tvp-box.is-geo,#overlayRoot:has(.geo-lineup-stage) .tvt-box.is-geo,#overlayRoot:has(.geo-officials-stage) .tvt-box.is-geo,#overlayRoot:has(.geo-cup-stage) .tvt-box.is-geo,#overlayRoot:has(.geo-table-stage.is-full) .tvt-box.is-geo,#overlayRoot:has(.geo-intro-stage) .tvt-box.is-geo{opacity:0!important;visibility:hidden!important}
