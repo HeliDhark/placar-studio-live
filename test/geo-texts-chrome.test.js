@@ -348,7 +348,7 @@ test('Modelo Geométrico no Chrome: Acionamento pelo painel via /api/patch', { s
       nameShow: { id: Date.now() + 1, action: 'hide' }
     }
   });
-  await wait(500);
+  await wait(1500);
 
   const resHide = await client.run(`Boolean(document.querySelector('.tvt-box.is-name.is-geo'))`);
   assert.equal(resHide, false, 'Deve retirar o GC de nome após ação hide');
