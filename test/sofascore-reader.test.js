@@ -361,3 +361,20 @@ test('sofascore-reader: nome do reserva sem a nota que o SofaScore cola depois q
   assert.equal(cleanPlayerName('Golubovic'), 'Golubovic');
   assert.equal(cleanPlayerName('Marcelo Gol'), 'Marcelo');
 });
+
+test('sofascore-reader: vermelho de quem está no banco (e não entrou) não conta como expulsão no placar', () => {
+  const { onPitchAtCard } = require('../windows-feeder/sofascore-reader');
+  const lineups = {
+    home: { starters: [{ externalId: '10' }, { externalId: '11' }], bench: [{ externalId: '20' }, { externalId: '21' }] },
+    away: { starters: [{ externalId: '30' }], bench: [] }
+  };
+  const subs = [{ side: 'home', minute: 60, inExternalId: '21', outExternalId: '11' }];
+  const card = (playerId, minute, isHome = true) => ({ playerId, minute, isHome });
+  assert.equal(onPitchAtCard(card('10', 50), lineups, subs), true, 'titular');
+  assert.equal(onPitchAtCard(card('20', 70), lineups, subs), false, 'reserva que não entrou');
+  assert.equal(onPitchAtCard(card('21', 50), lineups, subs), false, 'ainda não tinha entrado');
+  assert.equal(onPitchAtCard(card('21', 75), lineups, subs), true, 'entrou aos 60');
+  assert.equal(onPitchAtCard(card('99', 75), lineups, subs), true, 'fora da escalação: conta como antes');
+  assert.equal(onPitchAtCard(card('', 75), lineups, subs), true, 'sem id: conta como antes');
+  assert.equal(onPitchAtCard(card('20', 70), null, subs), true, 'sem escalação: conta como antes');
+});

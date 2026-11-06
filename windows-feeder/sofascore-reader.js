@@ -171,6 +171,20 @@
       });
   }
 
+  // Expulsão no placar só de quem estava em campo: titular ou reserva que já tinha entrado. Quem é expulso no banco
+  // (sem ter entrado) não deixa o time com um a menos. Sem escalação ou jogador fora dela: conta como antes.
+  function onPitchAtCard(card, lineups, substitutions) {
+    const id = String((card && card.playerId) || '');
+    const side = card && card.isHome ? 'home' : 'away';
+    const team = lineups && lineups[side];
+    if (!id || !team) return true;
+    const ids = list => (Array.isArray(list) ? list : []).map(player => String((player && player.externalId) || '')).filter(Boolean);
+    if (ids(team.starters).includes(id)) return true;
+    if (!ids(team.bench).includes(id)) return true;
+    return (Array.isArray(substitutions) ? substitutions : []).some(sub => sub && sub.side === side
+      && String(sub.inExternalId || '') === id && Number(sub.minute || 0) <= Number((card && card.minute) || 0));
+  }
+
   function extractSubstitutions(incidents) {
     if (!Array.isArray(incidents)) return [];
     return incidents
@@ -953,7 +967,7 @@
     const roundFeed = pageProps.roundEvents ? extractRoundFeed(event, pageProps.roundEvents) : null;
     const standingsFeed = pageProps.standingsTotal ? extractStandingsFeed(event, pageProps.standingsTotal) : null;
 
-    const sentOff = c => c.hasPlayer !== false && (c.cardType === 'red' || c.cardType === 'secondYellow' || c.cardType === 'yellowRed');
+    const sentOff = c => c.hasPlayer !== false && (c.cardType === 'red' || c.cardType === 'secondYellow' || c.cardType === 'yellowRed') && onPitchAtCard(c, lineups, substitutions);
     const redCardsHome = cards.filter(c => c.isHome && sentOff(c)).length;
     const redCardsAway = cards.filter(c => !c.isHome && sentOff(c)).length;
 
@@ -1167,6 +1181,7 @@
       extractGoals,
       extractCards,
       extractSubstitutions,
+      onPitchAtCard,
       extractLineups,
       cleanPlayerName,
       normalizePlayerPosition,

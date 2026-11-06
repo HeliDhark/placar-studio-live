@@ -1110,7 +1110,7 @@ function migrateSourceFields(game, original) {
     ? game.sofascore.seenSubKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
     : [];
   game.sofascore.seenCardKeys = Array.isArray(game.sofascore.seenCardKeys)
-    ? game.sofascore.seenCardKeys.slice(-60).map(item => cleanText(item, 160)).filter(Boolean)
+    ? game.sofascore.seenCardKeys.slice(-120).map(item => cleanText(item, 160)).filter(Boolean)
     : [];
   game.sofascore.initialSubsSynced = Boolean(game.sofascore.initialSubsSynced);
   game.sofascore.initialGoalsSynced = Boolean(game.sofascore.initialGoalsSynced);
@@ -3010,13 +3010,31 @@ function applyAutomaticCards(game, payload, isFirstReading) {
     const rawType = card.cardType || card.type;
     return { side: card.side, number: cleanText(card.number || card.jerseyNumber, 4), name: cleanText(card.playerName, 80), type: (rawType === 'yellowRed' || rawType === 'secondYellow') ? 'secondYellow' : (rawType === 'red' ? 'red' : 'yellow'), minute: feedMinute(card) };
   });
+  // Identidade do cartão: o número do lance no SofaScore (sem o minuto, que ele corrige depois e duplicava o cartão).
+  // Junto fica o tipo visto (":red"), para o amarelo que o VAR troca por vermelho tocar o vermelho uma vez.
+  const typeOf = card => {
+    const rawType = card.cardType || card.type;
+    return (rawType === 'yellowRed' || rawType === 'secondYellow') ? 'secondYellow' : (rawType === 'red' ? 'red' : 'yellow');
+  };
+  const identity = card => {
+    const id = cleanText(card && card.id, 80);
+    return id ? `sofa_card_id_${id}_${card.side === 'away' ? 'away' : 'home'}` : cleanText(card && card.key, 160);
+  };
+  // Chaves antigas (sofa_card_<id>_<lado>_<minuto>) valem como já vistas.
+  config.seenCardKeys.forEach(key => {
+    const old = /^sofa_card_(.+)_(home|away)_\d+$/.exec(key);
+    if (old && !key.startsWith('sofa_card_id_')) seenSet.add(`sofa_card_id_${old[1]}_${old[2]}`);
+  });
+  const remember = key => {
+    if (!key || seenSet.has(key)) return;
+    seenSet.add(key);
+    config.seenCardKeys.push(key);
+    if (config.seenCardKeys.length > 120) config.seenCardKeys = config.seenCardKeys.slice(-120);
+  };
   const rememberCard = card => {
-    const key = cleanText(card && card.key, 160);
-    if (key && !seenSet.has(key)) {
-      seenSet.add(key);
-      config.seenCardKeys.push(key);
-      if (config.seenCardKeys.length > 60) config.seenCardKeys = config.seenCardKeys.slice(-60);
-    }
+    const key = identity(card);
+    remember(key);
+    if (key) remember(`${key}:${typeOf(card)}`);
   };
 
   if (isFirstReading || !config.initialCardsSynced) {
@@ -3025,23 +3043,22 @@ function applyAutomaticCards(game, payload, isFirstReading) {
     return false;
   }
 
-  const newCards = rawCards.filter(card => {
-    const key = cleanText(card.key, 160);
-    return key && !seenSet.has(key) && (card.side === 'home' || card.side === 'away') && cleanText(card.playerName, 80);
-  });
+  const valid = card => (card.side === 'home' || card.side === 'away') && cleanText(card.playerName, 80);
+  // Novo: lance nunca visto. Trocado: lance visto que virou vermelho (ou 2º amarelo) e esse tipo ainda não tocou.
+  const newCards = rawCards.filter(card => valid(card) && identity(card) && (
+    !seenSet.has(identity(card))
+    || (typeOf(card) !== 'yellow' && !seenSet.has(`${identity(card)}:${typeOf(card)}`))
+  )).map(card => ({ card, upgrade: seenSet.has(identity(card)) }));
 
   if (!newCards.length) return false;
 
   let anyChanged = false;
   const catalog = safeObject(state && state.catalog) ? state.catalog : defaultCatalog();
 
-  for (const card of newCards) {
+  for (const { card, upgrade } of newCards) {
     rememberCard(card);
     const side = card.side === 'away' ? 'away' : 'home';
-    const rawType = card.cardType || card.type;
-    const cardType = (rawType === 'yellowRed' || rawType === 'secondYellow')
-      ? 'secondYellow'
-      : (rawType === 'red' ? 'red' : 'yellow');
+    const cardType = typeOf(card);
 
     if (sync.redCards !== false && (cardType === 'red' || cardType === 'secondYellow')) {
       if (game.teams && game.teams[side] && finiteNumber(payload.redCardsHome ?? payload.homeRedCards) === null) {
@@ -3066,6 +3083,8 @@ function applyAutomaticCards(game, payload, isFirstReading) {
       if (matched && cardType === 'yellow') {
         matched.yellowCards = Math.min(3, (Number(matched.yellowCards) || 0) + 1);
       }
+      // Amarelo trocado por vermelho direto (VAR): o amarelo deste lance sai da conta do jogador.
+      if (matched && upgrade && cardType === 'red') matched.yellowCards = Math.max(0, (Number(matched.yellowCards) || 0) - 1);
 
       const resolvedPlayer = matched || {
         catalogPlayerId: '',

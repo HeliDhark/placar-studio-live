@@ -806,3 +806,28 @@ test('Bateria 2 - Cenário 4i: gol contra do SofaScore — gol do time beneficia
   assert.deepEqual(game.sofascore.goalList.map(goal => [goal.side, goal.name, goal.number, goal.ownGoal]), [['home', 'Rodinei', '23', true]]);
   assert.deepEqual([state.visual.scorerShow.side, state.visual.scorerShow.name, state.visual.scorerShow.number, state.visual.scorerShow.ownGoal], ['home', 'Rodinei', '23', true]);
 });
+
+test('Bateria 2 - Cenário 4j: cartões — minuto corrigido não duplica, amarelo virando vermelho toca o vermelho, vermelho no banco não conta', async () => {
+  await jsonPost('/api/patch', { sofascore: { url: MATCH_URL }, match: { scoreHome: 0, scoreAway: 0 } });
+  const base = { url: MATCH_URL, homeName: 'Fluminense', awayName: 'Santos', homeExternalId: 'EV9L3kU4', awayExternalId: 'n3QdnjFB', scoreHome: 0, scoreAway: 0, lineups: matchLineups, substitutions: [], goals: [] };
+  const card = (id, minute, cardType, name, number, side = 'away') => ({ id, key: `sofa_card_${id}_${side}_${minute}`, side, minute, playerName: name, number, cardType, hasPlayer: true });
+  // Primeira leitura: Rodinei já com amarelo (chave do formato antigo, com o minuto).
+  await jsonPost('/api/sofascore', { ...base, cards: [card('c1', 30, 'yellow', 'Rodinei', '23')], redCardsHome: 0, redCardsAway: 0 });
+  const cardsShown = async () => (await json('/api/state')).events.items.filter(item => item.type === 'card');
+  const before = (await cardsShown()).length;
+
+  // O SofaScore corrige o minuto (30 → 32): não é cartão novo.
+  await jsonPost('/api/sofascore', { ...base, cards: [card('c1', 32, 'yellow', 'Rodinei', '23')], redCardsHome: 0, redCardsAway: 0 });
+  assert.equal((await cardsShown()).length, before, 'minuto corrigido não toca de novo');
+
+  // VAR: o mesmo lance vira vermelho direto → toca o vermelho e o amarelo sai da conta do jogador.
+  await jsonPost('/api/sofascore', { ...base, cards: [card('c1', 32, 'red', 'Rodinei', '23')], redCardsHome: 0, redCardsAway: 1 });
+  let state = await json('/api/state');
+  const last = state.events.items.filter(item => item.type === 'card').pop();
+  assert.deepEqual([last.data.type, last.data.name], ['red', 'Rodinei']);
+  assert.equal(state.lineups.away.starters.find(player => player.name === 'Rodinei').yellowCards, 0, 'amarelo convertido não fica');
+  assert.equal(state.teams.away.redCards, 1);
+  // A leitura seguinte (mesmo vermelho) não toca outra vez.
+  await jsonPost('/api/sofascore', { ...base, cards: [card('c1', 32, 'red', 'Rodinei', '23')], redCardsHome: 0, redCardsAway: 1 });
+  assert.equal((await cardsShown()).length, before + 1);
+});
