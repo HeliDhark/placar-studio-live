@@ -854,7 +854,9 @@
         homeColors: colors(home), awayColors: colors(away),
         homeScore: status === 'pending' ? 0 : score(item.homeScore),
         awayScore: status === 'pending' ? 0 : score(item.awayScore),
-        minute
+        minute,
+        // Hora de início (segundos desde 1970), para a tela de jogos da rodada mostrar o horário dos que não começaram.
+        startAt: Number(item.startTimestamp) || 0
       };
     }).filter(Boolean);
     return { tournamentId: String(tournamentId), seasonId: String(seasonId), round, games };

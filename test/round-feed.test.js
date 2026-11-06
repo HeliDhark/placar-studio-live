@@ -158,3 +158,15 @@ test('cadastro dos times que faltam: cria com ID, sigla, cores e escudo; não du
   assert.deepEqual(next.competitions[0].standings.main.map(row => row.teamId).sort(), [osasuna.id, 'sev'].sort(), 'liga sem grupos: entram na tabela com zero');
   assert.equal(catalog.teams.length, 1, 'não mexe no original');
 });
+
+test('rodada: hora de início de cada jogo (para a tela de jogos da rodada) passa do alimentador ao servidor', () => {
+  const raw = feed();
+  const classico = raw.games.find(game => game.homeAbbr === 'BAR');
+  const original = fixture.roundEvents.events.find(item => String(item.id) === classico.eventId);
+  assert.equal(classico.startAt, Number(original.startTimestamp));
+  const built = plain(buildRoundFeed({ teams: [] }, { id: 'laliga', format: { groups: [] }, standings: {} }, raw));
+  assert.equal(built.games.find(game => game.eventId === classico.eventId).startAt, classico.startAt);
+  const { normalizeLiveRounds } = require('../server');
+  const normalized = plain(normalizeLiveRounds({ laliga: { games: [], feed: { enabled: true, games: built.games } } }));
+  assert.equal(normalized.laliga.feed.games.find(game => game.eventId === classico.eventId).startAt, classico.startAt);
+});

@@ -401,6 +401,7 @@ function normalizeRoundFeed(source) {
       homeScore: score(game.homeScore), awayScore: score(game.awayScore),
       status: ['pending', 'live', 'finished'].includes(game.status) ? game.status : 'pending',
       minute: Number.isFinite(Number(game.minute)) && game.minute !== null && game.minute !== '' ? Math.max(0, Math.floor(Number(game.minute))) : null,
+      startAt: Math.max(0, Math.floor(Number(game.startAt) || 0)),
       unknown: game.unknown === true || !cleanId(game.homeId) || !cleanId(game.awayId),
       homeBase: feedBase(game.homeBase), awayBase: feedBase(game.awayBase)
     })).filter(game => game.id && game.eventId),

@@ -68,7 +68,7 @@
       result.games.push({
         id: `sofa_${item.eventId}`, eventId: String(item.eventId), groupId, homeId, awayId,
         homeName: item.homeName || '', awayName: item.awayName || '', homeAbbr: item.homeAbbr || '', awayAbbr: item.awayAbbr || '',
-        homeScore: item.homeScore || 0, awayScore: item.awayScore || 0, status: item.status, minute: item.minute ?? null,
+        homeScore: item.homeScore || 0, awayScore: item.awayScore || 0, status: item.status, minute: item.minute ?? null, startAt: Number(item.startAt) || 0,
         unknown: !(homeId && awayId),
         homeBase: baseOf(item, 'home', homeId), awayBase: baseOf(item, 'away', awayId)
       });
