@@ -903,6 +903,7 @@
     // Jogo parado: a palavra no período do painel e o botão aceso.
     if (match.halt) period.textContent = `${period.textContent} · ${match.halt}`;
     $$('[data-halt]').forEach(button => button.classList.toggle('is-current', button.dataset.halt === (match.halt || '') && Boolean(match.halt)));
+    $('#woSet').classList.toggle('is-current', match.halt === 'W.O.');
     // Campo livre do acréscimo: não sobrescreve enquanto você digita.
     if (document.activeElement !== $('#liveAddedInput')) $('#liveAddedInput').value = String(Number(match.additionalTime) || 0);
     renderBadges(current);
@@ -1572,6 +1573,13 @@
         control.toast('Jogo retomado.');
       }
     }));
+    // Resultado decretado: placar fixo com os números digitados, sem tocar gol (a central ignora o número com W.O.).
+    $('#woSet').addEventListener('click', () => {
+      const goals = id => Math.max(0, Math.min(99, Math.floor(Number($(id).value) || 0)));
+      const clock = game().match.clock;
+      control.queuePatch({ match: { halt: 'W.O.', haltSource: 'manual', scoreHome: goals('#woHome'), scoreAway: goals('#woAway'), clock: { ...clock, seconds: clockSeconds(clock), running: false, startedAt: null } } });
+      control.toast(`Resultado decretado: ${goals('#woHome')} × ${goals('#woAway')} (W.O.).`);
+    });
     // Zerar: para e volta ao começo do tempo atual (relógio que correu sozinho, medições).
     $('#clockReset').addEventListener('click', () => setClock(rules.clockResetPatch(game().match, Date.now())));
     $$('[data-clock-delta]').forEach(button => button.addEventListener('click', () => {

@@ -103,3 +103,50 @@ test('tela: a palavra no lugar do tempo nos três modelos (Modelo TV, Linha e Ge
   const geo = window.PlacarGeometricoRules.geoSnapshot(game('ADIADO')).clock;
   assert.deepEqual([geo.text, geo.added], ['ADIADO', '']);
 });
+
+// W.O. / resultado decretado: placar fixo, sem tocar gol, "W.O." na caixa do relógio.
+const { detectEvents } = require('../public/js/event-central');
+
+test('W.O.: leitor reconhece "Awarded" e o servidor marca W.O.', () => {
+  assert.equal(read(event({ code: 110, description: 'Awarded', type: 'finished' })).period, 'W.O.');
+  const item = runningGame(20);
+  applySofaScore({ ...read(event({ code: 110, description: 'Awarded', type: 'finished' })), targetGameId: item.id }, item);
+  assert.equal(item.match.halt, 'W.O.');
+  assert.equal(item.match.clock.running, false);
+});
+
+test('W.O.: a central não anota gol nem gol retirado quando o placar muda com a marca (ao pôr e ao tirar)', () => {
+  const state = (home, away, halt) => ({ games: { activeId: 'g', items: [{ id: 'g', match: { period: 'SECOND_HALF', scoreHome: home, scoreAway: away, halt, clock: { seconds: 0 } } }] }, visual: {}, visuals: { items: [] } });
+  let memory = detectEvents(null, state(1, 1, ''), { gameId: 'g' }).memory;
+  let result = detectEvents(memory, state(3, 0, 'W.O.'), { gameId: 'g' });
+  assert.deepEqual(result.events.filter(e => /goal/i.test(e.type)), [], 'decretar não toca gol');
+  result = detectEvents(result.memory, state(3, 0, ''), { gameId: 'g' });
+  assert.deepEqual(result.events.filter(e => /goal/i.test(e.type)), [], 'tirar a marca não toca nada');
+  result = detectEvents(result.memory, state(4, 0, ''), { gameId: 'g' });
+  assert.equal(result.events.filter(e => e.type === 'goal').length, 1, 'sem a marca, gol volta a ser gol');
+});
+
+test('W.O. à mão: o SofaScore não troca o placar decretado nem solta o relógio', () => {
+  const item = runningGame(60);
+  item.match.halt = 'W.O.';
+  item.match.haltSource = 'manual';
+  item.match.scoreHome = 3;
+  item.match.scoreAway = 0;
+  item.match.clock = { ...item.match.clock, seconds: 3600, running: false, startedAt: null, mode: 'manual' };
+  const ev = event({ code: 7, description: '2nd half', type: 'inprogress' }, { homeScore: { current: 1 }, awayScore: { current: 2 } });
+  applySofaScore({ ...read(ev), clock: '61:00', clockPrecision: 'seconds', targetGameId: item.id }, item);
+  applySofaScore({ ...read(ev), clock: '61:10', clockPrecision: 'seconds', targetGameId: item.id }, item);
+  assert.deepEqual([item.match.scoreHome, item.match.scoreAway, item.match.halt, item.match.clock.running], [3, 0, 'W.O.', false]);
+});
+
+test('W.O. na tela dos três modelos', () => {
+  const window = {};
+  const context = vm.createContext({ window, Date, Math, JSON, Number, String, Object, Array, Set, Map, Intl });
+  for (const file of ['public/js/common.js', 'public/js/overlay-linha.js', 'public/js/overlay-geometrico.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context, { filename: file });
+  }
+  const game = { id: 'g', match: { period: 'SECOND_HALF', scoreHome: 3, scoreAway: 0, halt: 'W.O.', clock: { seconds: 0, running: false, mode: 'manual', displayMode: 'continuous' } }, teams: { home: { abbr: 'CRU' }, away: { abbr: 'FLA' } } };
+  assert.equal(window.Placar.model3Snapshot(game).clock, 'W.O.');
+  assert.equal(window.PlacarLinhaRules.linhaSnapshot(game).clockText, 'W.O.');
+  assert.equal(window.PlacarGeometricoRules.geoSnapshot(game).clock.text, 'W.O.');
+});

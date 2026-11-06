@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.120
+PLACAR STUDIO LIVE 1.0.121
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Resultado decretado / W.O. (1.0.121): no Ao vivo, embaixo de Paralisar/Suspender, digite os gols (ex.: 3 × 0) e
+clique em "Resultado decretado": o placar fica com esses números sem tocar animação de gol, o relógio para e a caixa
+do relógio mostra W.O. nos três modelos. O SofaScore não troca esse placar enquanto a marca estiver; quando o próprio
+SofaScore traz o jogo como decretado ("Awarded"), a marca entra sozinha. Retomar tira a marca.
 
 Jogo paralisado ou suspenso (1.0.120): quando o SofaScore marca o jogo como interrompido, suspenso (ou abandonado),
 adiado ou cancelado, o placar fica no período em que estava, o relógio congela no minuto e a caixa do relógio mostra

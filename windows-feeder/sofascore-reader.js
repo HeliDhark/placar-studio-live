@@ -49,6 +49,7 @@
     if (raw.includes('suspend') || raw.includes('suspens') || raw.includes('abandon')) return 'Suspenso';
     if (raw.includes('postponed') || raw.includes('adiado')) return 'Adiado';
     if (raw.includes('cancel')) return 'Cancelado';
+    if (raw.includes('awarded') || raw.includes('decretad')) return 'W.O.';
     if (raw.includes('1st half') || raw.includes('1º tempo') || raw === '1t') return '1º tempo';
     if (raw.includes('2nd half') || raw.includes('2º tempo') || raw === '2t') return '2º tempo';
     if (raw.includes('halftime') || raw.includes('half-time') || raw.includes('intervalo')) return 'Intervalo';

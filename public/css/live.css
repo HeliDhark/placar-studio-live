@@ -56,6 +56,8 @@ body[data-active-page="live"] .page-heading p{display:none}
 .clock-row .button{min-height:36px}
 .chip{min-height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:12px;font-weight:650;cursor:pointer}
 .chip:hover{background:var(--surface-3)}
+.wo-row{align-items:center}
+.wo-row input{width:44px;min-height:30px;padding:0 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);text-align:center}
 .clock-row.set input{width:76px;min-height:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);text-align:center}
 
 .added-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}

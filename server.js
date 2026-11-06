@@ -742,13 +742,15 @@ function applyBankColors(value) {
 
 // Acréscimo: minutos inteiros de 0 a 99.
 // Jogo fora do comum: marca que congela o relógio e aparece na caixa do relógio (o período fica onde estava).
-const HALTS = ['PARALISADO', 'SUSPENSO', 'ADIADO', 'CANCELADO'];
+// W.O.: resultado decretado (tribunal, W.O.) — placar fixo, sem tocar gol.
+const HALTS = ['PARALISADO', 'SUSPENSO', 'ADIADO', 'CANCELADO', 'W.O.'];
 function haltOf(value) {
   const raw = cleanText(value, 80).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   if (/interromp|interrupt|paralisad/.test(raw)) return 'PARALISADO';
   if (/suspen|abandon/.test(raw)) return 'SUSPENSO';
   if (/adiad|postpon/.test(raw)) return 'ADIADO';
   if (/cancel/.test(raw)) return 'CANCELADO';
+  if (/awarded|decretad|^w.?o.?$/.test(raw)) return 'W.O.';
   return '';
 }
 
@@ -2704,6 +2706,12 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
       if (config.seenGoalKeys.length > 60) config.seenGoalKeys = config.seenGoalKeys.slice(-60);
     }
   };
+
+  // Resultado decretado à mão: o placar é o do operador; os gols do SofaScore só viram referência (não tocam depois).
+  if (match.halt === 'W.O.' && match.haltSource === 'manual') {
+    rawGoals.forEach(rememberGoal);
+    return true;
+  }
 
   // Lista de gols (autor e minuto) a cada leitura que traz gols, também na primeira.
   if (hasGoalsArray) {
