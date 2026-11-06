@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.116
+PLACAR STUDIO LIVE 1.0.117
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Geométrico refeito (1.0.117): sem sombras borradas em nenhuma tela; tabela completa nova (linhas em blocos
+pretos, posição na cor da zona, pontos na caixa branca, duas colunas a partir de 11 times, os times do jogo com a faixa)
+e agora com escudos, empates e derrotas certos (antes vinham zerados); lower third, GC de entrevista e promo novos no
+estilo do Geométrico; chave da copa desde as oitavas e os 16 avos (espelhada, final no centro); na escalação, a troca
+de linha do mesmo time não desmonta mais o cabeçalho, as marcas e o escudo.
 
 Correções de cartões e estatística (1.0.116): o mesmo cartão não aparece mais duas vezes quando o SofaScore
 corrige o minuto do lance; o amarelo que o VAR troca por vermelho agora toca o vermelho (e o amarelo sai da conta do
