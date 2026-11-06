@@ -162,8 +162,17 @@ test('Geométrico no Chrome: escalação linha por linha e depois o campo', { sk
   // O placar some enquanto a escalação está no ar.
   assert.equal(await client.run("getComputedStyle(document.querySelector('.geo-scene')).visibility"), 'hidden');
 
+  // Troca de linha do mesmo time: só os jogadores (e o título que muda) saem; cabeçalho, marcas e escudo ficam parados.
+  const steady = () => client.run(`[...document.querySelectorAll('.geo-lineup-head, .geo-lineup-marks, .geo-lineup-crest')].map(n => getComputedStyle(n).opacity + '|' + (n.style.transform || '') + '|' + (n.style.clipPath || '') + '|' + getComputedStyle(n.closest('.geo-lineup-screen')).opacity)`);
+  const kept = await steady();
+  await client.run('window.PlacarGeoLineup.advance()');
+  await wait(120);
+  assert.deepEqual(await steady(), kept, 'saindo: cabeçalho, marcas e escudo continuam');
+  await wait(330);
+  assert.deepEqual(await steady(), kept, 'entrando a defesa: cabeçalho, marcas e escudo não refazem a entrada');
+  await client.run('window.PlacarGeoLineup.setProgress(99999)');
+
   // Defesa: quatro painéis em degrau (4 px entre eles), cartão do jogo no 16.
-  await next();
   assert.equal((await debug()).screen, 'DEFESA');
   assert.deepEqual(await rects('.geo-lineup-panel'), [[354, 250, 300, 480], [658, 310, 300, 480], [962, 250, 300, 480], [1266, 310, 300, 480]]);
   assert.deepEqual(await texts('.geo-lineup-mark.is-on'), ['DEF']);

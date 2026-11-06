@@ -189,7 +189,8 @@
   }
 
   // Tela de uma linha: título, marcador GOL/DEF/MEI/ATA, escudo e os jogadores em degrau.
-  function stepScreen(snap, step, parent) {
+  // carry (troca de linha do mesmo time): cabeçalho, marcas e escudo já prontos; o título também, se a zona é a mesma.
+  function stepScreen(snap, step, parent, carry = {}) {
     const node = make('geo-lineup-screen is-step', parent);
     node.style.setProperty('--geo-lineup-color', snap.team.primary);
     node.style.setProperty('--geo-lineup-ink', snap.team.ink);
@@ -239,7 +240,7 @@
     const refit = () => names.forEach(([box, room]) => fit(box, box.firstChild, 50, 32, room));
     refit();
     const progress = ms => {
-      slide(title, span(ms, 100, 600), 'X', -1);
+      slide(title, carry.sameTitle ? 1 : span(ms, 100, 600), 'X', -1);
       cards.forEach((card, index) => {
         const d = 250 + index * 120;
         wipe(card.panel, card.curtain, ms, d, card.up);
@@ -251,11 +252,11 @@
           mark.style.transform = p >= 1 ? '' : `scale(${p.toFixed(3)})`;
         });
       });
-      slide(head, span(ms, 1200, 1700), 'X', -1);
-      slide(marks, span(ms, 1300, 1800), 'X', 1);
+      slide(head, carry.keepHead ? 1 : span(ms, 1200, 1700), 'X', -1);
+      slide(marks, carry.keepHead ? 1 : span(ms, 1300, 1800), 'X', 1);
     };
     // A entrada só acaba depois do último jogador (posição, C e cartões dele).
-    return { node, progress, refit, duration: Math.max(STEP_ENTRY_MS, 250 + (count - 1) * 120 + 1410), hold: STEP_HOLD_MS };
+    return { node, title, progress, refit, cards: cards.map(card => card.panel.parentNode), duration: Math.max(STEP_ENTRY_MS, 250 + (count - 1) * 120 + 1410), hold: STEP_HOLD_MS };
   }
 
   const FIELD_SVG = '<svg width="640" height="818" viewBox="0 0 640 818" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3"><rect x="20" y="20" width="600" height="778"/><line x1="20" y1="409" x2="620" y2="409"/><circle cx="320" cy="409" r="80"/><rect x="150" y="20" width="340" height="130"/><rect x="230" y="20" width="180" height="50"/><rect x="150" y="668" width="340" height="130"/><rect x="230" y="748" width="180" height="50"/></svg>';
@@ -364,10 +365,10 @@
 
   // Mostra a tela da posição: entrada pela curva; o estado final fica no estilo (OBS pode não redesenhar o último
   // quadro); aba oculta sem requestAnimationFrame: o temporizador aplica o fim.
-  function show(position, instant = false) {
+  function show(position, instant = false, carry = {}) {
     index = position;
     const item = queue[position];
-    screen = item.kind === 'field' ? fieldScreen(item.snap, stage) : stepScreen(item.snap, item.step, stage);
+    screen = item.kind === 'field' ? fieldScreen(item.snap, stage) : stepScreen(item.snap, item.step, stage, carry);
     screen.label = item.kind === 'field' ? 'CAMPO' : item.step.label;
     if (document.fonts && document.fonts.ready) {
       const mine = screen;
@@ -400,12 +401,18 @@
     if (!stage || !screen) return;
     clearHandles();
     if (index >= queue.length - 1) { stop(true); return; }
+    const leavingScreen = screen;
     const leaving = screen.node;
     screen = null;
-    leaving.style.transition = `opacity ${SWAP_MS}ms ease-in`;
-    leaving.style.opacity = '0';
+    const from = queue[index];
+    const to = queue[index + 1];
+    // Outra linha do mesmo time: só os jogadores (e o título, se a zona muda) apagam; o resto fica e não refaz a entrada.
+    const sameTeam = from.kind === 'step' && to.kind === 'step' && from.snap === to.snap;
+    const carry = sameTeam ? { keepHead: true, sameTitle: from.step.label === to.step.label } : {};
+    const fading = sameTeam ? [...leavingScreen.cards, ...(carry.sameTitle ? [] : [leavingScreen.title])] : [leaving];
+    fading.forEach(node => { node.style.transition = `opacity ${SWAP_MS}ms ease-in`; node.style.opacity = '0'; });
     const mine = run;
-    timer = setTimeout(() => { leaving.remove(); if (stage && mine === run) show(index + 1); }, SWAP_MS);
+    timer = setTimeout(() => { leaving.remove(); if (stage && mine === run) show(index + 1, false, carry); }, SWAP_MS);
   }
 
   function start(snapshots, options = {}, onDone) {
