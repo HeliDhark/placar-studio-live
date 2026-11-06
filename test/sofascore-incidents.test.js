@@ -148,7 +148,7 @@ test('sofascore-incidents: registra cartões amarelos e vermelhos com atualizaç
   applySofaScore(payloadWithRed, game);
   assert.equal(game.teams.home.redCards, 1);
   assert.equal(game.teams.away.redCards, 0);
-  assert.ok(game.sofascore.seenCardKeys.includes('sofa_card_id_card_501_home'), 'cartão guardado pelo número do lance (sem o minuto)');
+  assert.ok(game.sofascore.seenCardKeys.includes('sofa_card_id_card_501_home:red'), 'cartão guardado pelo número do lance (sem o minuto)');
 });
 
 test('sofascore-incidents: resetSofaScoreMatch limpa o estado de alimentação mantendo configurações', () => {

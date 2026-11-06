@@ -73,3 +73,15 @@ test('applyAutomaticCards: sincronização e disparo automático de cartões ama
   assert.equal(changedDisabled, false, 'Com cardAuto desativado, não deve disparar GC');
   assert.equal(game.sofascore.seenCardKeys.length, 6, 'Deve memorizar a chave para não acumular backlog');
 });
+
+test('applyAutomaticCards: cartões vistos na versão antiga (chave com minuto) não tocam de novo, nem o vermelho', () => {
+  const game = newGame('game_cards_legacy', 'Jogo Teste Cartões antigos');
+  game.sofascore.sync.cardAuto = true;
+  game.sofascore.initialCardsSynced = true;
+  game.sofascore.seenCardKeys = ['sofa_card_77_home_30', 'sofa_card_78_away_50'];
+  const payload = { cards: [
+    { id: '77', key: 'sofa_card_77_home_31', side: 'home', minute: 31, cardType: 'yellow', playerName: 'Gerson' },
+    { id: '78', key: 'sofa_card_78_away_50', side: 'away', minute: 50, cardType: 'red', playerName: 'Geromel' }
+  ] };
+  assert.equal(applyAutomaticCards(game, payload, false), false);
+});

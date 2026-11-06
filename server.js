@@ -3020,21 +3020,25 @@ function applyAutomaticCards(game, payload, isFirstReading) {
     const id = cleanText(card && card.id, 80);
     return id ? `sofa_card_id_${id}_${card.side === 'away' ? 'away' : 'home'}` : cleanText(card && card.key, 160);
   };
+  // Uma entrada por cartão visto: "<identidade>:<tipo>". O conjunto guarda a identidade sozinha e com o tipo.
   // Chaves antigas (sofa_card_<id>_<lado>_<minuto>) valem como já vistas.
   config.seenCardKeys.forEach(key => {
+    const typed = /^(sofa_card_id_.+):(yellow|red|secondYellow)$/.exec(key);
+    if (typed) seenSet.add(typed[1]);
     const old = /^sofa_card_(.+)_(home|away)_\d+$/.exec(key);
-    if (old && !key.startsWith('sofa_card_id_')) seenSet.add(`sofa_card_id_${old[1]}_${old[2]}`);
+    // (sem o tipo guardado: vale para todos, para um vermelho antigo não tocar de novo depois da atualização).
+    if (old && !key.startsWith('sofa_card_id_')) ['', ':yellow', ':red', ':secondYellow'].forEach(type => seenSet.add(`sofa_card_id_${old[1]}_${old[2]}${type}`));
   });
-  const remember = key => {
-    if (!key || seenSet.has(key)) return;
-    seenSet.add(key);
-    config.seenCardKeys.push(key);
-    if (config.seenCardKeys.length > 120) config.seenCardKeys = config.seenCardKeys.slice(-120);
-  };
   const rememberCard = card => {
-    const key = identity(card);
-    remember(key);
-    if (key) remember(`${key}:${typeOf(card)}`);
+    const base = identity(card);
+    if (!base) return;
+    const typed = base.startsWith('sofa_card_id_') ? `${base}:${typeOf(card)}` : base;
+    seenSet.add(base);
+    if (seenSet.has(typed) && typed !== base) return;
+    if (typed !== base) seenSet.add(typed);
+    else if (config.seenCardKeys.includes(base)) return;
+    config.seenCardKeys.push(typed);
+    if (config.seenCardKeys.length > 120) config.seenCardKeys = config.seenCardKeys.slice(-120);
   };
 
   if (isFirstReading || !config.initialCardsSynced) {
