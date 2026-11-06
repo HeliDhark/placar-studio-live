@@ -900,6 +900,9 @@
     period.classList.toggle('muted', !showPeriodLabel(match.period, match.clock));
     if (document.activeElement !== $('#livePeriodSelect')) $('#livePeriodSelect').value = match.period || 'PRE_GAME';
     $('#liveClock').textContent = formatClock(displayClockSeconds(match.period, match.clock, Date.now(), matchDurations(match)), match.clock);
+    // Jogo parado: a palavra no período do painel e o botão aceso.
+    if (match.halt) period.textContent = `${period.textContent} · ${match.halt}`;
+    $$('[data-halt]').forEach(button => button.classList.toggle('is-current', button.dataset.halt === (match.halt || '') && Boolean(match.halt)));
     // Campo livre do acréscimo: não sobrescreve enquanto você digita.
     if (document.activeElement !== $('#liveAddedInput')) $('#liveAddedInput').value = String(Number(match.additionalTime) || 0);
     renderBadges(current);
@@ -1556,6 +1559,19 @@
     }
     $('#clockStart').addEventListener('click', startClock);
     $('#clockPause').addEventListener('click', pauseClock);
+    // Paralisar/Suspender: marca o jogo e congela o relógio; Retomar: tira a marca e o relógio volta a andar.
+    $$('[data-halt]').forEach(button => button.addEventListener('click', () => {
+      const halt = button.dataset.halt;
+      const clock = game().match.clock;
+      if (halt) {
+        control.queuePatch({ match: { halt, haltSource: 'manual', clock: { ...clock, seconds: clockSeconds(clock), running: false, startedAt: null } } });
+        control.toast(`Jogo ${halt.toLowerCase()}: relógio parado.`);
+      } else {
+        control.queuePatch({ match: { halt: '', haltSource: '' } });
+        if (['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST', 'EXTRA_SECOND'].includes(game().match.period) && !clock.running) setClock(rules.clockStartPatch(clock, Date.now()));
+        control.toast('Jogo retomado.');
+      }
+    }));
     // Zerar: para e volta ao começo do tempo atual (relógio que correu sozinho, medições).
     $('#clockReset').addEventListener('click', () => setClock(rules.clockResetPatch(game().match, Date.now())));
     $$('[data-clock-delta]').forEach(button => button.addEventListener('click', () => {
