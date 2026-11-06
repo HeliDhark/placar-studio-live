@@ -299,7 +299,7 @@
 .flu-root.is-geo .flu-yc,.flu-root.is-geo .flu-rc{border-radius:0}
 .flu-root.is-geo .flu-yc{background:#f5c400}
 .flu-root.is-geo .flu-rc{background:#e10600}
-.flu-root.is-geo .flu-ball.is-own{border-radius:0;background:#e10600;box-shadow:0 0 0 2px #e10600}
+.flu-root.is-geo .flu-ball.is-own{border-radius:0;background:#e10600}
 .flu-root.is-geo .flu-bench{background:#000;border-top:2px solid #262626}
 .flu-root.is-geo .flu-bench-title{background:#fff;color:#111;font:700 15px/24px 'League Spartan',Arial,sans-serif;padding:0 12px;letter-spacing:1.5px}
 .flu-root.is-geo .flu-coach{color:#9a9a9a;font:700 15px/1 'League Spartan',Arial,sans-serif;letter-spacing:1px}

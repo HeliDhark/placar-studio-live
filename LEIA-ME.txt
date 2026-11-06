@@ -132,7 +132,8 @@ blocos quando estão longe na tabela; vale também para o Modelo 3.
 Correções de cartões e estatística (1.0.116): o mesmo cartão não aparece mais duas vezes quando o SofaScore
 corrige o minuto do lance; o amarelo que o VAR troca por vermelho agora toca o vermelho (e o amarelo sai da conta do
 jogador); vermelho de reserva que ainda não entrou não conta como expulsão no placar; o Modelo Geométrico não abre
-mais com a última estatística (ao abrir o OBS só volta a estatística fixa). Versões 1.0.112 a 1.0.115 (feitas no
+mais com a última estatística (ao abrir o OBS só volta a estatística fixa). Bola do gol
+contra na escalação fixa centralizada no fundo vermelho (círculo no Modelo TV, quadrado no Geométrico). Versões 1.0.112 a 1.0.115 (feitas no
 Gemini): placar embaixo, próximos jogos e promo no Geométrico; 46 estatísticas do SofaScore; ajuste do placar
 embaixo do Modelo TV; textos do Geométrico (GC de nome, lower third e GC de entrevista).
 
