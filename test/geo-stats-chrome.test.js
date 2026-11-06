@@ -147,5 +147,17 @@ test('Geométrico: estatísticas em escadinha (números sob os blocos dos times,
   await wait(900);
   const afterHide = await geo.run(`window.PlacarGeoStats.debug()`);
   assert.equal(afterHide.shown, false, 'estatística retirada');
+
+  // Reabrir o OBS: estatística de tempo (não fixa) que ficou marcada como ativa não volta; a fixa volta.
+  await call('/api/patch', { visual: { statShow: { id: Date.now() + 3, key: 'possession', seconds: 10, fixed: false, active: true } } });
+  await wait(600);
+  await geo.cdp('Page.navigate', { url: `${origin}/overlay.html?visual=visual_1` });
+  await wait(4000);
+  assert.equal((await geo.run(`window.PlacarGeoStats.debug()`)).shown, false, 'não abre com estatística de tempo');
+  await call('/api/patch', { visual: { statShow: { id: Date.now() + 4, key: 'possession', seconds: 10, fixed: true, active: true } } });
+  await wait(600);
+  await geo.cdp('Page.navigate', { url: `${origin}/overlay.html?visual=visual_1` });
+  await wait(4000);
+  assert.equal((await geo.run(`window.PlacarGeoStats.debug()`)).shown, true, 'a fixa volta ao abrir');
   geo.ws.close();
 });

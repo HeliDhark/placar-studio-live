@@ -179,7 +179,8 @@
 
     if (lastId === null) {
       lastId = id;
-      if (statShow.active && view) {
+      // Ao abrir o OBS só volta a estatística fixa; a de tempo já acabou (o pedido fica "ativo" no estado).
+      if (statShow.active && statShow.fixed && view) {
         activeReq = { id, key: statShow.key, seconds: Number(statShow.seconds) || 7, fixed: Boolean(statShow.fixed) };
         if (canShow) slideIn(view);
         else if (activeReq.fixed) parked = true;
