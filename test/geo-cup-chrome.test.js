@@ -125,6 +125,34 @@ test('Geométrico: copa — confrontos da fase em degrau e chave das quartas', {
   assert.equal(chave.scores, '2 (4)', 'agregado e pênaltis');
   assert.equal(chave.wires, 12);
 
+  // Chave grande: desde as oitavas (15 confrontos) e desde os 16 avos (31), espelhada com a final no centro.
+  const big = async (startPhase, first) => {
+    const fresh = await call('/api/state');
+    const many = Array.from({ length: 32 }, (_, index) => ({ id: `b${index}`, name: `Time ${index}`, abbr: `T${String(index).padStart(2, '0')}`, primary: '#444444', crest: '' }));
+    const ties = Array.from({ length: first }, (_, index) => ({ homeId: `b${index * 2}`, awayId: `b${index * 2 + 1}`, leg1: { home: 2, away: 1 }, leg2: null, penalties: null, winnerId: '' }));
+    const copa = { id: `copa_${startPhase}`, name: 'Copa Grande', placeId: 'world', teamIds: many.map(team => team.id), knockout: { enabled: true, startPhase, thirdPlace: false, legs: { r32: 1, r16: 1, qf: 1, sf: 1, final: 1 }, ties: { [startPhase]: ties } } };
+    await call('/api/patch', { catalog: { ...fresh.catalog, teams: [...fresh.catalog.teams.filter(team => !team.id.startsWith('b')), ...many], competitions: [...fresh.catalog.competitions.filter(c => c.id !== copa.id), copa] } });
+    await call('/api/patch', { visual: { cupShow: { id: Date.now(), action: 'show', competitionId: copa.id, kind: 'bracket', phase: '', tieIds: [], seconds: 30, fixed: true } } });
+    await wait(4500);
+    return client.run(`(() => {
+      const r = n => { const b = n.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
+      return { blocks: [...document.querySelectorAll('.gcu-block')].map(r), labels: [...document.querySelectorAll('.gcu-col')].map(n => n.textContent), first: document.querySelector('.gcu-block .gcu-abbr').textContent };
+    })()`);
+  };
+  for (const [phase, first, total] of [['r16', 8, 15], ['r32', 16, 31]]) {
+    const view = await big(phase, first);
+    assert.equal(view.blocks.length, total, `${phase}: confrontos`);
+    assert.ok(view.blocks.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= 1920 && y + h <= 1080), `${phase}: tudo dentro da tela ${JSON.stringify(view.blocks)}`);
+    const firstColumn = view.blocks.filter(([x]) => x === view.blocks[0][0]).sort((a, b) => a[1] - b[1]);
+    assert.equal(firstColumn.length, first / 2, `${phase}: metade dos confrontos na primeira coluna da esquerda`);
+    assert.ok(firstColumn.every((block, index) => !index || block[1] >= firstColumn[index - 1][1] + firstColumn[index - 1][3] + 4), `${phase}: blocos sem encostar`);
+    const right = view.blocks.filter(([x, , w]) => x + w === 1920 - 60);
+    assert.equal(right.length, first / 2, `${phase}: a outra metade espelhada à direita`);
+    const final = view.blocks[view.blocks.length - 1];
+    assert.equal(Math.round(final[0] + final[2] / 2), 960, `${phase}: final no centro`);
+    assert.ok(view.labels.includes(phase === 'r32' ? '16 AVOS' : 'OITAVAS') && view.labels.includes('FINAL'));
+  }
+
   await call('/api/patch', { visual: { cupShow: { id: Date.now(), action: 'hide' } } });
   await wait(1200);
   const after = await client.run(`({ stage: document.querySelectorAll('.geo-cup-stage').length, scene: getComputedStyle(document.querySelector('.geo-scene')).visibility })`);

@@ -275,11 +275,11 @@
 .gcu-col{position:absolute;top:262px;color:#9a9a9a;font:700 19px/30px 'League Spartan',Arial,sans-serif;letter-spacing:4px}
 .gcu-block{position:absolute;width:300px;background:#000}
 .gcu-block .gcu-sep{margin:0 14px}
-.gcu-bteam{display:flex;align-items:center;height:56px;padding:0 14px;gap:12px;color:#fff}
-.gcu-bteam .gcu-crest{width:38px;height:38px;object-fit:contain;flex:none}
+.gcu-bteam{display:flex;align-items:center;height:var(--lh,56px);padding:0 calc(var(--lh,56px)*.25);gap:calc(var(--lh,56px)*.2);color:#fff}
+.gcu-bteam .gcu-crest{width:calc(var(--lh,56px)*.68);height:calc(var(--lh,56px)*.68);object-fit:contain;flex:none}
 .gcu-bteam .gcu-crest.is-empty{width:0}
-.gcu-bteam .gcu-abbr{flex:1;font:400 30px/1 Anton,Impact,sans-serif;white-space:nowrap;overflow:hidden}
-.gcu-bteam .gcu-score{font:400 36px/1 Anton,Impact,sans-serif}
+.gcu-bteam .gcu-abbr{flex:1;font:400 calc(var(--lh,56px)*.54)/1 Anton,Impact,sans-serif;white-space:nowrap;overflow:hidden}
+.gcu-bteam .gcu-score{font:400 calc(var(--lh,56px)*.64)/1 Anton,Impact,sans-serif;white-space:nowrap}
 .gcu-bstrip{height:5px}
 .gcu-wire{position:absolute;background:#fff}
 #overlayRoot:has(.geo-cup-stage) .geo-scene,#overlayRoot:has(.geo-cup-stage) #geoStripsRoot,#overlayRoot:has(.geo-cup-stage) .gso-box{opacity:0!important;visibility:hidden!important}

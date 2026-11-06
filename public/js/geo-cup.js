@@ -30,10 +30,25 @@
       for (let index = 0; index < pairs.length; index += PAGE) pages.push(pairs.slice(index, index + PAGE));
       return { kind: 'phase', head: [snapshot.title, snapshot.phaseTitle].filter(Boolean).join(' · '), pages };
     }
-    return { kind: 'bracket', head: snapshot.title, ties: snapshot.ties };
+    return { kind: 'bracket', head: snapshot.title, rounds: snapshot.rounds };
   }
 
-  window.PlacarGeoCupRules = { geoCupView, scoreText, tieNote };
+  // Chave desde a fase inicial da copa (16 avos, oitavas ou quartas) até a final; sem o 3º lugar.
+  const ROUND_LABELS = { r64: '32 AVOS', r32: '16 AVOS', r16: 'OITAVAS', qf: 'QUARTAS', sf: 'SEMIFINAIS', final: 'FINAL' };
+  function geoBracketSnapshot(competition, catalog) {
+    const K = window.PlacarKnockout;
+    if (!K || !competition || !competition.knockout || !competition.knockout.enabled) return null;
+    const rounds = K.resolveKnockout(competition).phases.filter(phase => phase.key !== 'third').map(phase => ({
+      key: phase.key, label: ROUND_LABELS[phase.key] || upper(phase.title),
+      pairs: phase.ties.map(tie => ({
+        id: tie.id, home: K.slotView(tie, 'home', phase.legs, catalog), away: K.slotView(tie, 'away', phase.legs, catalog),
+        winner: tie.result.winnerId ? (tie.result.winnerId === tie.homeId ? 'home' : 'away') : ''
+      }))
+    }));
+    return rounds.length ? { kind: 'bracket', title: upper(competition.name), rounds } : null;
+  }
+
+  window.PlacarGeoCupRules = { geoCupView, geoBracketSnapshot, scoreText, tieNote };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -105,8 +120,93 @@
   const FX = 1080;
   const BLOCK_H = 119;
   const QY = [310, 470, 690, 850];
+  // Bloco de um confronto da chave (w, lh: largura e altura de cada linha, para a chave grande).
+  function bracketBlock(layer, pair, x, y, delay, size) {
+    const node = make('gcu-block', layer);
+    node.style.left = `${x}px`;
+    node.style.top = `${y}px`;
+    if (size) { node.style.width = `${size.w}px`; node.style.setProperty('--lh', `${size.lh}px`); }
+    const p = pair || { home: null, away: null, winner: '' };
+    [['home', 'away'], ['away', 'home']].forEach(([side, other], index) => {
+      if (index) make('gcu-sep', node);
+      const line = teamLine(node, p[side], p.winner === other, 'gcu-bteam');
+      line.lastChild.textContent = scoreText(p[side]);
+    });
+    const winner = p.winner && p[p.winner];
+    make('gcu-bstrip', node).style.background = (winner && winner.primary) || '#333';
+    play(node, fromLeft, 500, delay);
+    return node;
+  }
+  function bracketWire(layer, x, y, w, h, delay, fromRight) {
+    const node = make('gcu-wire', layer);
+    Object.assign(node.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+    const hidden = w > h ? (fromRight ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)') : 'inset(0 0 100% 0)';
+    play(node, [{ clipPath: hidden }, { clipPath: 'inset(0 0 0 0)' }], 350, delay);
+  }
+
+  // Chave grande (oitavas ou 16 avos): espelhada — metade dos confrontos de cada lado, a final no centro.
+  const TOP = 300;
+  const BOTTOM = 1050;
+  function mirroredBracket(layer, rounds) {
+    const final = rounds[rounds.length - 1];
+    const sideRounds = rounds.slice(0, -1);
+    const n = sideRounds.length;
+    const firstPerSide = sideRounds[0].pairs.length / 2;
+    const w = n >= 4 ? 176 : 220;
+    const wf = w + 24;
+    const x0 = 60;
+    const g = (1920 - 2 * x0 - 2 * n * w - wf) / (2 * n);
+    const pitch0 = (BOTTOM - TOP) / firstPerSide;
+    const blockH = Math.min(119, pitch0 - 12);
+    const lh = Math.floor((blockH - 7) / 2);
+    const realH = lh * 2 + 7;
+    const size = { w, lh };
+    const centerY = (column, index) => TOP + (BOTTOM - TOP) / (firstPerSide / 2 ** column) * (index + 0.5);
+    const delayOf = column => 250 + column * 350;
+    sideRounds.forEach((round, column) => {
+      const half = round.pairs.length / 2;
+      [['left', round.pairs.slice(0, half)], ['right', round.pairs.slice(half)]].forEach(([side, pairs]) => {
+        const x = side === 'left' ? x0 + column * (w + g) : 1920 - x0 - w - column * (w + g);
+        const label = make('gcu-col', layer, 'div', round.label);
+        label.style.left = `${x}px`;
+        label.style.width = `${w}px`;
+        if (side === 'right') label.style.textAlign = 'right';
+        pairs.forEach((pair, index) => {
+          const cy = centerY(column, index);
+          bracketBlock(layer, pair, x, cy - realH / 2, delayOf(column) + index * 40, size);
+          // Ligação até o confronto seguinte (pares se juntam no meio do vão).
+          const edge = side === 'left' ? x + w : x;
+          const mid = side === 'left' ? edge + g / 2 : edge - g / 2;
+          const wireDelay = delayOf(column) + 300;
+          if (column === n - 1) {
+            // Semifinal: reta até a final, no centro.
+            const fx = 960 + (side === 'left' ? -wf / 2 : wf / 2);
+            bracketWire(layer, Math.min(edge, fx), cy, Math.abs(fx - edge), 3, wireDelay, side === 'right');
+            return;
+          }
+          bracketWire(layer, Math.min(edge, mid), cy, g / 2, 3, wireDelay, side === 'right');
+          if (index % 2 === 0) {
+            const next = centerY(column, index + 1);
+            bracketWire(layer, mid, cy, 3, next - cy + 3, wireDelay + 150);
+            const target = centerY(column + 1, index / 2);
+            const nextEdge = side === 'left' ? x + w + g : x - g;
+            bracketWire(layer, Math.min(mid, nextEdge), target, g / 2, 3, wireDelay + 300, side === 'right');
+          }
+        });
+      });
+    });
+    const finalLabel = make('gcu-col', layer, 'div', final.label);
+    finalLabel.style.left = `${960 - wf / 2}px`;
+    finalLabel.style.width = `${wf}px`;
+    finalLabel.style.textAlign = 'center';
+    bracketBlock(layer, final.pairs[0], 960 - wf / 2, (TOP + BOTTOM) / 2 - realH / 2, delayOf(n) + 200, { w: wf, lh });
+  }
+
   function bracket(view) {
     const layer = make('gcu-page', stage);
+    const rounds = view.rounds || [];
+    if (rounds.length && rounds[0].pairs.length > 4) { mirroredBracket(layer, rounds); return layer; }
+    const ties = { qf: (rounds[0] || {}).pairs || [], sf: (rounds[1] || {}).pairs || [], final: (rounds[2] || {}).pairs || [] };
     const SY = [(QY[0] + QY[1]) / 2, (QY[2] + QY[3]) / 2];
     const FY = (SY[0] + SY[1]) / 2;
     [['QUARTAS', QX], ['SEMIFINAIS', SX], ['FINAL', FX]].forEach(([label, x]) => { const col = make('gcu-col', layer, 'div', label); col.style.left = `${x}px`; });
@@ -136,7 +236,6 @@
       wire(mid, ya + BLOCK_H / 2, 3, yb - ya + 3, delay + 150);
       wire(mid, yc + BLOCK_H / 2, xb - mid, 3, delay + 300);
     };
-    const ties = view.ties;
     QY.forEach((y, index) => block(ties.qf[index], QX, y, 250 + index * 90));
     join(QX, QY[0], QY[1], SX, SY[0], 700);
     join(QX, QY[2], QY[3], SX, SY[1], 700);
@@ -199,7 +298,7 @@
     const stored = ((catalog && catalog.competitions) || []).find(item => item.id === request.competitionId);
     if (!K || !stored) return null;
     const competition = K.liveKnockout(stored, game);
-    return request.kind === 'phase' ? K.phaseSnapshot(competition, catalog, request.phase, request.tieIds || []) : K.bracketSnapshot(competition, catalog);
+    return request.kind === 'phase' ? K.phaseSnapshot(competition, catalog, request.phase, request.tieIds || []) : geoBracketSnapshot(competition, catalog);
   }
   function update(request = {}, game = null, active = false, state = {}, onDone = null) {
     if (running && (!active || !game || game.id !== gameId)) stop(false);
