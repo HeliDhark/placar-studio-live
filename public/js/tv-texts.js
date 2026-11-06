@@ -412,7 +412,10 @@
     const crestFoot = make('tvt-geo-crestfoot', root);
     make('tvt-geo-wline', crestFoot, 'i');
     const bar = make('tvt-geo-bar', crestFoot, 'b');
-    bar.style.background = `linear-gradient(90deg, ${snap.color || '#737373'} 50%, #000 50%)`;
+    // Time preto vira cinza escuro (como nas faixas do placar), senão a metade da cor some no preto.
+    const lift = window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack;
+    const teamColor = snap.color ? (lift ? lift(snap.color) : snap.color) : '#737373';
+    bar.style.background = `linear-gradient(90deg, ${teamColor} 50%, #000 50%)`;
     const nameBox = make('tvt-name is-interview is-geo', root);
     const nameLabel = make('tvt-label', nameBox, 'span');
     nameLabel.textContent = snap.name;
