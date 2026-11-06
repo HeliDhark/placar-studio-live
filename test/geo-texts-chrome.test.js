@@ -223,7 +223,7 @@ test('Modelo Geométrico no Chrome: GC de Nome (medidas, Anton, Spartan, 1 a 3 p
   assert.deepEqual(res3, ['left', 'center', 'right'], '3 pessoas devem ocupar left, center e right');
 });
 
-test('Modelo Geométrico no Chrome: Lower Third Geral Opção B (96px, Tópico Branco 32px, Corpo 28px)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+test('Modelo Geométrico no Chrome: lower third (tema no bloco preto alto, frase na caixa branca encostada no pé)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
   const client = await (pageOnce || (pageOnce = openPage()));
 
   const res = await client.run(`(() => {
@@ -241,7 +241,7 @@ test('Modelo Geométrico no Chrome: Lower Third Geral Opção B (96px, Tópico B
     const bl = body && body.querySelector('.tvt-label');
     const ts = tl && getComputedStyle(tl);
     const bs = bl && getComputedStyle(bl);
-    const foot = body && body.querySelector('.tvt-geo-foot');
+    const foot = topic && topic.querySelector('.tvt-geo-foot');
     return {
       hasBox: Boolean(box),
       topicHeight: Math.round(tr ? tr.height : 0),
@@ -253,6 +253,7 @@ test('Modelo Geométrico no Chrome: Lower Third Geral Opção B (96px, Tópico B
       bodyHeight: Math.round(br ? br.height : 0),
       bodyTop: Math.round(br ? br.top : 0),
       bodyLeft: Math.round(br ? br.left : 0),
+      topicWidth: tr ? tr.width : 0,
       bodyFontSize: bs ? parseFloat(bs.fontSize) : 0,
       bodyColor: bs ? bs.color : '',
       bodyBg: body ? getComputedStyle(body).backgroundColor : '',
@@ -261,18 +262,17 @@ test('Modelo Geométrico no Chrome: Lower Third Geral Opção B (96px, Tópico B
   })()`);
 
   assert.equal(res.hasBox, true, 'Deve renderizar .tvt-box.is-text.is-geo');
-  assert.equal(res.topicHeight, 96, 'Tópico deve ter altura de 96px (Opção B aprovada)');
-  assert.equal(res.bodyHeight, 96, 'Corpo deve ter altura de 96px (Opção B aprovada)');
-  assert.equal(res.topicTop, 870, 'Tópico deve estar em top 870px');
-  assert.equal(res.bodyTop, 870, 'Corpo deve estar em top 870px');
-  assert.equal(res.topicLeft, 140, 'Tópico deve começar em left 140px');
-  assert.ok(res.bodyLeft > 140, 'Corpo deve começar imediatamente após o tópico');
-  assert.equal(res.topicFontSize, 32, 'Fonte do tópico deve ser 32px (Opção B)');
-  assert.ok(res.bodyFontSize >= 20 && res.bodyFontSize <= 28, 'Fonte do corpo deve ser entre 20 e 28px');
-  assert.equal(res.hasFoot, true, 'Corpo deve conter rodapé com barra geométrica');
+  assert.deepEqual([res.topicLeft, res.topicTop, res.topicHeight], [120, 868, 96], 'tema: bloco preto alto');
+  assert.equal(res.topicBg, 'rgb(0, 0, 0)');
+  assert.equal(res.topicFontSize, 54);
+  assert.equal(res.bodyBg, 'rgb(255, 255, 255)', 'frase na caixa branca');
+  assert.equal(res.bodyTop + res.bodyHeight, res.topicTop + res.topicHeight, 'a caixa encosta no pé do tema');
+  assert.ok(res.bodyHeight === 56 || res.bodyHeight === 92, 'uma ou duas linhas');
+  assert.equal(res.bodyLeft, res.topicLeft + Math.round(res.topicWidth || 0) || res.bodyLeft, 'a frase começa onde o tema acaba');
+  assert.equal(res.hasFoot, true, 'faixa embaixo do tema');
 });
 
-test('Modelo Geométrico no Chrome: GC de Entrevista (Escudo 94x94 com borda 2.5px, Nome Anton, Faixa bicolor)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+test('Modelo Geométrico no Chrome: GC de entrevista (escudo no quadrado preto, nome encostado, função um degrau abaixo)', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
   const client = await (pageOnce || (pageOnce = openPage()));
 
   const res = await client.run(`(() => {
@@ -291,7 +291,7 @@ test('Modelo Geométrico no Chrome: GC de Entrevista (Escudo 94x94 com borda 2.5
     const rr = role && role.getBoundingClientRect();
     const nl = name && name.querySelector('.tvt-label');
     const ns = nl && getComputedStyle(nl);
-    const foot = name && name.querySelector('.tvt-geo-foot');
+    const foot = box && box.querySelector('.tvt-geo-crestfoot');
     const bar = foot && foot.querySelector('.tvt-geo-bar');
     return {
       hasBox: Boolean(box),
@@ -311,16 +311,11 @@ test('Modelo Geométrico no Chrome: GC de Entrevista (Escudo 94x94 com borda 2.5
   })()`);
 
   assert.equal(res.hasBox, true, 'Deve renderizar .tvt-box.is-interview.is-geo');
-  assert.equal(res.crestWidth, 94, 'Escudo deve ter 94px de largura');
-  assert.equal(res.crestHeight, 94, 'Escudo deve ter 94px de altura');
-  assert.equal(res.crestLeft, 140, 'Escudo deve começar em left 140px');
-  assert.equal(res.nameHeight, 58, 'Nome deve ter altura de 58px');
-  assert.equal(res.nameTop, 880, 'Nome deve estar em top 880px');
-  assert.equal(res.nameLeft, 232, 'Nome deve começar em left 232px (em degrau com o escudo)');
-  assert.equal(res.roleHeight, 36, 'Cargo deve ter altura de 36px');
-  assert.equal(res.roleTop, 938, 'Cargo deve estar em top 938px (880 + 58 = 938, total 94px)');
+  assert.deepEqual([res.crestLeft, res.crestTop, res.crestWidth, res.crestHeight], [120, 858, 108, 108], 'escudo no quadrado preto');
+  assert.deepEqual([res.nameLeft, res.nameTop, res.nameHeight], [228, 878, 72], 'nome encostado no escudo');
+  assert.deepEqual([res.roleTop, res.roleHeight], [950, 34], 'função um degrau abaixo do nome');
   assert.ok(res.nameFont.includes('Anton'), 'Nome deve usar Anton');
-  assert.equal(res.hasFoot, true, 'Nome deve ter rodapé');
+  assert.equal(res.hasFoot, true, 'faixa do time embaixo do escudo');
   assert.ok(res.barBg.includes('#e10600') || res.barBg.includes('225, 6, 0'), 'Barra deve conter a cor primária do time (#e10600)');
 });
 

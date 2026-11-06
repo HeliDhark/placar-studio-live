@@ -327,8 +327,8 @@
 
   // ---- Textos e GCs no Modelo Geométrico (1.0.115) ----
   const GEO_LEFT = 140;
-  const GEO_INTERVIEW_LEFT = 140;
-  const GEO_INTERVIEW_BOX_LEFT = 232;
+  const GEO_INTERVIEW_LEFT = 120;
+  const GEO_INTERVIEW_BOX_LEFT = 228;
 
   function buildGeoName(snap, root) {
     return buildPeople(snap, root, GEO_LEFT, GEO_LEFT, buildGeoNameOne);
@@ -364,48 +364,40 @@
     };
   }
 
+  // Lower third do Geométrico (mockup aprovado em 2026-11-06): o tema num bloco preto alto (Anton) com a faixa branca +
+  // cinza embaixo; a frase na caixa branca encostada no pé do bloco, como o relógio encosta no quadro do placar.
+  // Frase longa quebra em 2 linhas e a caixa cresce para cima.
+  const GEO_TEXT_LEFT = 120;
+  const GEO_TEXT_BOTTOM = 964;
   function buildGeoText(snap, root) {
     const topicBox = snap.topic ? make('tvt-topic is-geo', root) : null;
     let topicWidth = 0;
     if (topicBox) {
       const topicLabel = make('tvt-label', topicBox, 'span');
       topicLabel.textContent = snap.topic;
-      topicWidth = Math.max(240, Math.min(440, topicLabel.scrollWidth + 76));
+      topicWidth = Math.min(560, topicLabel.scrollWidth + 60);
       topicBox.style.width = `${topicWidth}px`;
+      squeeze(topicLabel, topicWidth - 60);
+      const foot = make('tvt-geo-foot', topicBox);
+      make('tvt-geo-wline', foot, 'i');
+      make('tvt-geo-bar', foot, 'b');
     }
-    const bodyLeft = topicBox ? GEO_LEFT + topicWidth : GEO_LEFT;
+    const bodyLeft = GEO_TEXT_LEFT + topicWidth;
     const bodyBox = snap.body ? make('tvt-body is-geo', root) : null;
     const bodyLabel = bodyBox ? make('tvt-label', bodyBox, 'span') : null;
     if (bodyBox) {
       bodyBox.style.left = `${bodyLeft}px`;
-      const bodyWidth = TEXT_RIGHT - bodyLeft;
-      bodyBox.style.width = `${bodyWidth}px`;
+      bodyBox.style.maxWidth = `${TEXT_RIGHT - bodyLeft}px`;
       bodyLabel.textContent = snap.body;
-      const foot = make('tvt-geo-foot', bodyBox);
-      make('tvt-geo-wline', foot, 'i');
-      make('tvt-geo-bar', foot, 'b');
-
-      let size = 28;
-      bodyLabel.style.fontSize = `${size}px`;
-      while (size > 20 && bodyLabel.scrollHeight > 96 * 0.75) {
-        size -= 1;
-        bodyLabel.style.fontSize = `${size}px`;
-      }
+      // Uma linha (56 px) ou duas (92 px); a caixa cresce para cima, o pé fica alinhado ao do tema.
+      const twoLines = bodyLabel.scrollWidth > TEXT_RIGHT - bodyLeft - 52;
+      bodyBox.classList.toggle('is-two', twoLines);
+      bodyBox.style.top = `${GEO_TEXT_BOTTOM - (twoLines ? 92 : 56)}px`;
     }
-    const block = bodyBox ? make('tvt-block is-geo', root) : null;
-    const bodyWidth = TEXT_RIGHT - bodyLeft;
     return ms => {
-      if (topicBox) wipe(topicBox, span(ms, 0, 400));
-      if (!bodyBox) return;
-      const lead = span(ms, 300, 800);
-      const trail = span(ms, 480, 980);
-      wipe(bodyBox, trail);
-      if (block) {
-        block.style.left = `${(bodyLeft + trail * bodyWidth).toFixed(1)}px`;
-        block.style.width = `${Math.max(0, (lead - trail) * bodyWidth).toFixed(1)}px`;
-        block.style.display = lead > 0 && trail < 1 ? 'block' : 'none';
-      }
-      bodyLabel.style.opacity = String(span(ms, 800, 1100));
+      if (topicBox) wipe(topicBox, span(ms, 0, 450));
+      if (bodyBox) wipe(bodyBox, span(ms, topicBox ? 300 : 0, topicBox ? 800 : 500));
+      if (bodyLabel) bodyLabel.style.opacity = String(span(ms, topicBox ? 650 : 350, topicBox ? 950 : 650));
     };
   }
 
@@ -413,34 +405,35 @@
     return buildPeople(snap, root, GEO_INTERVIEW_LEFT, GEO_INTERVIEW_BOX_LEFT, buildGeoInterviewOne);
   }
 
+  // GC de entrevista do Geométrico (mockup aprovado): escudo num quadrado preto maior que o nome, com a faixa do time
+  // embaixo; nome em Anton no bloco preto encostado; a função na caixa branca descendo um degrau.
   function buildGeoInterviewOne(snap, root, max) {
-    const crest = crestNode(root, 'tvt-crest is-interview is-geo', snap, 94);
+    const crest = crestNode(root, 'tvt-crest is-interview is-geo', snap, 108);
+    const crestFoot = make('tvt-geo-crestfoot', root);
+    make('tvt-geo-wline', crestFoot, 'i');
+    const bar = make('tvt-geo-bar', crestFoot, 'b');
+    bar.style.background = `linear-gradient(90deg, ${snap.color || '#737373'} 50%, #000 50%)`;
     const nameBox = make('tvt-name is-interview is-geo', root);
     const nameLabel = make('tvt-label', nameBox, 'span');
     nameLabel.textContent = snap.name;
-    const foot = make('tvt-geo-foot', nameBox);
-    make('tvt-geo-wline', foot, 'i');
-    const bar = make('tvt-geo-bar', foot, 'b');
-    if (snap.color) {
-      bar.style.background = `linear-gradient(90deg, ${snap.color} 50%, #000 50%)`;
-    }
-
+    const shelf = make('tvt-geo-shelf', root);
     const roleBox = snap.role ? make('tvt-line is-interview is-geo', root) : null;
     const roleLabel = roleBox ? make('tvt-label', roleBox, 'span') : null;
     if (roleLabel) roleLabel.textContent = snap.role;
 
-    const natural = Math.max(nameLabel.scrollWidth + 56, roleLabel ? roleLabel.scrollWidth + 48 : 0);
-    const width = Math.max(Math.min(320, max), Math.min(max, natural));
-    [nameBox, roleBox].filter(Boolean).forEach(node => { node.style.width = `${width}px`; });
+    const width = Math.max(240, Math.min(max, nameLabel.scrollWidth + 56));
+    nameBox.style.width = shelf.style.width = `${width}px`;
     squeeze(nameLabel, width - 56);
-    if (roleLabel) squeeze(roleLabel, width - 48);
+    if (roleLabel) squeeze(roleLabel, Math.max(120, width - 56));
 
     return {
       right: GEO_INTERVIEW_BOX_LEFT + width,
       progress: ms => {
         popCrests([crest], ms);
-        if (roleBox) wipe(roleBox, span(ms, 100, 450));
+        wipe(crestFoot, span(ms, 100, 400));
         wipe(nameBox, span(ms, 200, 600));
+        wipe(shelf, span(ms, 300, 650));
+        if (roleBox) wipe(roleBox, span(ms, 450, 800));
         const enter = span(ms, 350, 750);
         nameLabel.style.opacity = String(span(ms, 350, 650));
         nameLabel.style.marginLeft = enter >= 1 ? '' : `${(30 * (1 - enter)).toFixed(1)}px`;
