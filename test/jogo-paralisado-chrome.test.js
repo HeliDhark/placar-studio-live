@@ -91,11 +91,11 @@ test('Ao vivo: Paralisar congela o relógio e marca o jogo; Retomar tira a marca
 
   // Resultado decretado: 3 × 0 sem tocar gol, W.O. na caixa do relógio.
   const goalsBefore = (state.events.items || []).filter(item => item.type === 'goal').length;
-  await client.run(`document.querySelector('#woHome').value = '3'; document.querySelector('#woAway').value = '0'; document.querySelector('#woSet').click()`);
+  await client.run(`document.querySelector('#woOpen').click(); document.querySelector('#woHome').value = '3'; document.querySelector('#woAway').value = '0'; document.querySelector('#woSet').click()`);
   await wait(1200);
   state = await call('/api/state');
   assert.deepEqual([state.match.scoreHome, state.match.scoreAway, state.match.halt, state.match.clock.running], [3, 0, 'W.O.', false]);
   assert.equal((state.events.items || []).filter(item => item.type === 'goal').length, goalsBefore, 'nenhum gol anotado');
-  assert.equal(await client.run(`document.querySelector('#woSet').classList.contains('is-current')`), true, 'botão aceso');
+  assert.equal(await client.run(`document.querySelector('#woOpen').classList.contains('is-current') && document.querySelector('.wo-row').hidden`), true, 'botão aceso');
   assert.match(await client.run(`document.querySelector('#livePeriod').textContent`), /W\.O\./);
 });

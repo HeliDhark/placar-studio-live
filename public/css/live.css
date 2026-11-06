@@ -57,6 +57,7 @@ body[data-active-page="live"] .page-heading p{display:none}
 .chip{min-height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:12px;font-weight:650;cursor:pointer}
 .chip:hover{background:var(--surface-3)}
 .wo-row{align-items:center}
+.wo-row[hidden]{display:none}
 .wo-row input{width:44px;min-height:30px;padding:0 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);text-align:center}
 .clock-row.set input{width:76px;min-height:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);text-align:center}
 
@@ -342,3 +343,5 @@ body[data-active-page="live"] .page-heading p{display:none}
 .gc-person{display:grid;grid-template-columns:auto 1fr 1fr 150px auto;gap:8px;align-items:end;padding:8px;border:1px solid var(--line, #2a3242);border-radius:10px}
 .gc-person.is-interview{grid-template-columns:auto 120px 1fr 1fr 1fr 150px auto}
 .gc-person .gc-person-tag{align-self:center;font-weight:700;font-size:12px;color:var(--muted)}
+.halt-row{flex-wrap:nowrap}
+.halt-row .chip{padding:0 7px;white-space:nowrap}

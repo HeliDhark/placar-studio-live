@@ -903,7 +903,7 @@
     // Jogo parado: a palavra no período do painel e o botão aceso.
     if (match.halt) period.textContent = `${period.textContent} · ${match.halt}`;
     $$('[data-halt]').forEach(button => button.classList.toggle('is-current', button.dataset.halt === (match.halt || '') && Boolean(match.halt)));
-    $('#woSet').classList.toggle('is-current', match.halt === 'W.O.');
+    $('#woOpen').classList.toggle('is-current', match.halt === 'W.O.');
     // Campo livre do acréscimo: não sobrescreve enquanto você digita.
     if (document.activeElement !== $('#liveAddedInput')) $('#liveAddedInput').value = String(Number(match.additionalTime) || 0);
     renderBadges(current);
@@ -1574,7 +1574,10 @@
       }
     }));
     // Resultado decretado: placar fixo com os números digitados, sem tocar gol (a central ignora o número com W.O.).
+    // O botão W.O. só abre os dois números (a linha fechada não ocupa espaço no Ao vivo).
+    $('#woOpen').addEventListener('click', () => { $('.wo-row').hidden = !$('.wo-row').hidden; });
     $('#woSet').addEventListener('click', () => {
+      $('.wo-row').hidden = true;
       const goals = id => Math.max(0, Math.min(99, Math.floor(Number($(id).value) || 0)));
       const clock = game().match.clock;
       control.queuePatch({ match: { halt: 'W.O.', haltSource: 'manual', scoreHome: goals('#woHome'), scoreAway: goals('#woAway'), clock: { ...clock, seconds: clockSeconds(clock), running: false, startedAt: null } } });
