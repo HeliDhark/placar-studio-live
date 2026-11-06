@@ -96,19 +96,18 @@ test('Geométrico: copa — confrontos da fase em degrau e chave das quartas', {
   await wait(2500);
   const phase = await client.run(`(() => ({
     title: document.querySelector('.gcu-title').textContent, head: document.querySelector('.gcu-head').textContent,
-    cards: document.querySelectorAll('.gcu-card').length,
-    tops: [...document.querySelectorAll('.gcu-card')].map(n => Math.round(n.getBoundingClientRect().top)),
-    lose: [...document.querySelectorAll('.gcu-card')].map(card => [...card.querySelectorAll('.gcu-team')].map(t => t.classList.contains('is-lose'))),
-    tags: [...document.querySelectorAll('.gcu-tag')].map(n => n.textContent),
-    notes: [...document.querySelectorAll('.gcu-note')].map(n => n.textContent),
+    rows: [...document.querySelectorAll('.ggr-row')].map(n => { const b = n.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; }),
+    centers: [...document.querySelectorAll('.ggr-center')].map(n => n.textContent),
+    lose: [...document.querySelectorAll('.ggr-row')].map(row => [...row.querySelectorAll('.ggr-side')].map(t => t.classList.contains('is-lose'))),
+    notes: [...document.querySelectorAll('.ggr-note')].map(n => n.textContent),
     scene: getComputedStyle(document.querySelector('.geo-scene')).visibility
   }))()`);
+  // Mockup aprovado (2026-11-06): lista de jogos, duas colunas de 4 (a da direita um degrau abaixo).
   assert.equal(phase.title, 'CONFRONTOS');
   assert.match(phase.head, /COPA DO BRASIL/);
-  assert.equal(phase.cards, 4);
-  assert.deepEqual(phase.tops, [300, 360, 300, 360], 'degrau');
-  assert.deepEqual(phase.lose, [[false, true], [false, true], [true, false], [false, true]]);
-  assert.deepEqual(phase.tags, ['CLASSIFICADO · CRUZEIRO', 'CLASSIFICADO · PALMEIRAS', 'CLASSIFICADO · ATLÉTICO-MG', 'CLASSIFICADO · GRÊMIO']);
+  assert.deepEqual(phase.rows, [[120, 280, 820, 96], [120, 450, 820, 96], [120, 620, 820, 96], [120, 790, 820, 96]]);
+  assert.deepEqual(phase.centers, ['2 × 1', '0 × 0', '1 × 3', '1 × 1'], 'placar do último jogo do confronto');
+  assert.deepEqual(phase.lose, [[false, true], [false, true], [true, false], [false, true]], 'quem passou aceso');
   assert.equal(phase.notes[3], 'AGREGADO 2 × 2 · PÊNALTIS 4 × 3');
   assert.equal(phase.scene, 'hidden', 'placar fora durante a copa');
 

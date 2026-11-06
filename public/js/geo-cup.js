@@ -6,7 +6,7 @@
   // a chave completa (desde as oitavas) vira a chave das quartas aqui.
 
   // ---- Regras puras (testadas) ----
-  const PAGE = 4;
+  const PAGE = 8;
   const upper = value => String(value || '').trim().toLocaleUpperCase('pt-BR');
   // Número do bloco: agregado quando há, senão o placar do último jogo; pênaltis entre parênteses.
   const scoreText = slot => (slot ? `${slot.aggregate || slot.score}${slot.penalties ? ` (${slot.penalties})` : ''}` : '');
@@ -86,30 +86,62 @@
   }
 
   // Uma página de confrontos: até 4 painéis, sobe/desce alternado, centrados.
+  // Linha de jogo (confrontos da copa e jogos da rodada, mockups aprovados em 2026-11-06): escudo + sigla da casa,
+  // o centro (placar no quadrado preto; horário ou "×" na caixa branca) e sigla + escudo do visitante; embaixo, a
+  // caixa branca com a nota (agregado, pênaltis, tempo de jogo, dia). lose: o lado apagado. live: faixa dos times.
+  function gameRow(layer, opts) {
+    const { x, y, w, h, home, away, center, centerWhite, note, lose, live, delay } = opts;
+    const row = make('ggr-row', layer);
+    Object.assign(row.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+    const side = (team, right, dim) => {
+      const node = make(`ggr-side${right ? ' is-right' : ''}${dim ? ' is-lose' : ''}`, row);
+      node.style.gap = `${Math.round(h * 0.15)}px`;
+      const size = Math.round(h * 0.62);
+      if (team && team.crest) {
+        const img = make('ggr-crest', node, 'img');
+        img.src = imageUrl(team.crest);
+        img.alt = '';
+        Object.assign(img.style, { width: `${size}px`, height: `${size}px` });
+        img.onerror = () => img.remove();
+      }
+      const abbr = make('ggr-abbr', node, 'span', team ? upper(team.abbr) : 'A DEFINIR');
+      abbr.style.fontSize = `${Math.round(h * 0.5)}px`;
+      if (!team) node.classList.add('is-empty');
+    };
+    side(home, false, lose === 'home');
+    const mid = make(`ggr-center${centerWhite ? ' is-white' : ''}`, row, 'div', center);
+    Object.assign(mid.style, { width: `${Math.round(h * 1.9)}px`, fontSize: `${Math.round(h * 0.56)}px` });
+    side(away, true, lose === 'away');
+    if (note) {
+      const foot = make('ggr-note', layer, 'div', note);
+      Object.assign(foot.style, { left: `${x}px`, top: `${y + h}px`, width: `${w}px` });
+      play(foot, [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], 350, (delay || 0) + 300);
+    }
+    if (live) {
+      const strip = make('ggr-live', row);
+      make('', strip, 'i');
+      make('', strip, 'b').style.background = `linear-gradient(90deg, ${live.home} 50%, ${live.away} 50%)`;
+    }
+    play(row, fromLeft, 500, delay || 0);
+    return row;
+  }
+
+  // Confrontos da fase: até 8 por página em duas colunas de 4 (a da direita um degrau abaixo). Jogado: placar no
+  // quadrado preto e quem passou aceso; por vir: "×" na caixa branca e "A JOGAR".
   function phasePage(view, page) {
     const layer = make('gcu-page', stage);
-    const W = 390;
-    const GAP = 6;
-    const x0 = 960 - (page.length * W + (page.length - 1) * GAP) / 2;
     page.forEach((pair, index) => {
-      const card = make('gcu-card', layer);
-      card.style.left = `${x0 + index * (W + GAP)}px`;
-      card.style.top = `${index % 2 ? 360 : 300}px`;
-      const panel = make('gcu-panel', card);
-      const winner = pair.winner && pair[pair.winner];
-      teamLine(panel, pair.home, pair.winner === 'away', 'gcu-team');
-      make('gcu-sep', panel);
-      teamLine(panel, pair.away, pair.winner === 'home', 'gcu-team');
-      if (winner) {
-        const tag = make('gcu-tag', panel, 'div', `CLASSIFICADO · ${upper(winner.name || winner.abbr)}`);
-        tag.style.background = winner.primary || '#fff';
-      }
-      const note = tieNote(pair);
-      if (note) make('gcu-note', panel, 'div', note);
-      const strip = make('gcu-strip', card);
-      const color = (winner && winner.primary) || '#555';
-      strip.style.background = index % 2 ? `linear-gradient(90deg,#000 50%,${color} 50%)` : `linear-gradient(90deg,${color} 50%,#000 50%)`;
-      play(card, [{ clipPath: index % 2 ? 'inset(100% 0 0 0)' : 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], 550, 250 + index * 110);
+      const column = index < 4 ? 0 : 1;
+      const row = index % 4;
+      const played = Boolean(pair.home && pair.away && pair.home.score !== '' && pair.away.score !== '');
+      gameRow(layer, {
+        x: 120 + column * 860, y: 280 + row * 170 + (column ? 40 : 0), w: 820, h: 96,
+        home: pair.home, away: pair.away,
+        center: played ? `${pair.home.score} × ${pair.away.score}` : '×', centerWhite: !played,
+        note: tieNote(pair) || (played ? '' : 'A JOGAR'),
+        lose: pair.winner === 'home' ? 'away' : pair.winner === 'away' ? 'home' : '',
+        delay: 250 + index * 90
+      });
     });
     return layer;
   }
@@ -319,5 +351,5 @@
     go(false);
   }
 
-  window.PlacarGeoCup = { update, start, stop, busy: () => running };
+  window.PlacarGeoCup = { update, start, stop, busy: () => running, gameRow, play, fromLeft };
 })();

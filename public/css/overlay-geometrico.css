@@ -437,3 +437,17 @@
 .geo-table-stage.is-full .gtb-legend{position:absolute;left:120px;top:1010px;display:flex;gap:26px;color:#fff;font:700 18px/22px 'League Spartan',Arial,sans-serif;white-space:nowrap}
 .geo-table-stage.is-full .gtb-legend-box{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin-right:8px}
 .geo-table-stage.is-full .gtb-legend-page{color:#9a9a9a}
+/* Linha de jogo (confrontos da copa e jogos da rodada): escudo + sigla, centro (placar preto ou caixa branca), nota branca. */
+.ggr-row{position:absolute;display:flex;background:#000;color:#fff}
+.ggr-side{flex:1;min-width:0;display:flex;align-items:center;padding:0 18px}
+.ggr-side.is-right{flex-direction:row-reverse}
+.ggr-side.is-lose{opacity:.42}
+.ggr-side.is-empty .ggr-abbr{color:#555}
+.ggr-crest{object-fit:contain;flex:none}
+.ggr-abbr{font-family:Anton,Impact,sans-serif;line-height:1;white-space:nowrap}
+.ggr-center{flex:none;display:flex;align-items:center;justify-content:center;border-left:2px solid #fff;border-right:2px solid #fff;font-family:Anton,Impact,sans-serif;line-height:1;white-space:nowrap}
+.ggr-center.is-white{background:#fff;color:#111}
+.ggr-note{position:absolute;height:26px;background:#fff;color:#111;font:700 14px/27px 'League Spartan',Arial,sans-serif;text-align:center;letter-spacing:1px;white-space:nowrap}
+.ggr-live{position:absolute;left:0;right:0;top:100%;height:12px}
+.ggr-live i{display:block;height:2px;background:#fff}
+.ggr-live b{display:block;height:10px}
