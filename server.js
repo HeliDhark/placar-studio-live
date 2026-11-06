@@ -741,8 +741,21 @@ function applyBankColors(value) {
 }
 
 // Acréscimo: minutos inteiros de 0 a 99.
+// Jogo fora do comum: marca que congela o relógio e aparece na caixa do relógio (o período fica onde estava).
+const HALTS = ['PARALISADO', 'SUSPENSO', 'ADIADO', 'CANCELADO'];
+function haltOf(value) {
+  const raw = cleanText(value, 80).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  if (/interromp|interrupt|paralisad/.test(raw)) return 'PARALISADO';
+  if (/suspen|abandon/.test(raw)) return 'SUSPENSO';
+  if (/adiad|postpon/.test(raw)) return 'ADIADO';
+  if (/cancel/.test(raw)) return 'CANCELADO';
+  return '';
+}
+
 function normalizeMatchTimes(match) {
   match.additionalTime = Math.max(0, Math.min(99, Math.floor(Number(match.additionalTime) || 0)));
+  match.halt = HALTS.includes(match.halt) ? match.halt : '';
+  match.haltSource = match.halt && ['feed', 'manual'].includes(match.haltSource) ? match.haltSource : '';
   match.halfMinutes = durationMinutes(match.halfMinutes, 45);
   match.extraMinutes = durationMinutes(match.extraMinutes, 15);
   // Apresentação dos times (Modelo 3): estádio, cidade e rodada/fase digitados por jogo.
@@ -3410,6 +3423,13 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
   if (shootoutResult) {
     normalizedObservedPeriod = shootoutResult.observedPeriod;
   }
+  // Paralisado/suspenso/adiado/cancelado no SofaScore: marca o jogo; quando ele volta, tira a marca (só a que ele pôs —
+  // a que o operador pôs à mão só sai no botão Retomar).
+  if (sync.period !== false && shouldFeedModule(game, 'sofascore', 'clock')) {
+    const feedHalt = haltOf(payload.period || payload.periodLabel || payload.status);
+    if (feedHalt) { match.halt = feedHalt; match.haltSource = 'feed'; }
+    else if (match.haltSource === 'feed' && normalizedObservedPeriod) { match.halt = ''; match.haltSource = ''; }
+  }
   if (sync.period !== false && normalizedObservedPeriod && shouldFeedModule(game, 'sofascore', 'clock')) {
     if (sync.additionalTime !== false && match.period !== 'PRE_GAME' && match.period !== normalizedObservedPeriod) match.additionalTime = 0;
     match.period = normalizedObservedPeriod;
@@ -3426,7 +3446,10 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
       : 0;
     const currentTotal = (Number(current.seconds) || 0) + currentElapsed;
 
-    if (timedPeriod) {
+    if (match.halt) {
+      // Jogo parado: o relógio fica no minuto em que parou até a marca sair.
+      match.clock = { seconds: currentTotal, running: false, startedAt: null, mode: 'manual', precision: 'seconds', displayMode };
+    } else if (timedPeriod) {
       if (observedClock !== null) {
         const regulationThreshold = bounds.ends[match.period] || bounds.ends.EXTRA_SECOND;
         const inStoppageTime = currentTotal >= regulationThreshold && observedClock.seconds >= regulationThreshold && observedClock.stoppageSeconds === 0;

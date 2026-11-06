@@ -44,6 +44,11 @@
       if (statusCode === 0) return 'Não iniciado';
       return '';
     }
+    // Jogo fora do comum (antes de "ended": "susp-ended" contém a palavra). Abandonado conta como suspenso.
+    if (raw.includes('interrupted') || raw.includes('interrompido') || raw.includes('paralisad')) return 'Interrompido';
+    if (raw.includes('suspend') || raw.includes('suspens') || raw.includes('abandon')) return 'Suspenso';
+    if (raw.includes('postponed') || raw.includes('adiado')) return 'Adiado';
+    if (raw.includes('cancel')) return 'Cancelado';
     if (raw.includes('1st half') || raw.includes('1º tempo') || raw === '1t') return '1º tempo';
     if (raw.includes('2nd half') || raw.includes('2º tempo') || raw === '2t') return '2º tempo';
     if (raw.includes('halftime') || raw.includes('half-time') || raw.includes('intervalo')) return 'Intervalo';
@@ -51,9 +56,6 @@
     if (raw.includes('extra time') || raw.includes('prorrogação') || raw === 'ot') return 'Prorrogação';
     if (raw.includes('penalties') || raw.includes('pênaltis') || raw.includes('penal')) return 'Pênaltis';
     if (raw.includes('not started') || raw.includes('não iniciado')) return 'Não iniciado';
-    if (raw.includes('postponed') || raw.includes('adiado')) return 'Adiado';
-    if (raw.includes('cancelled') || raw.includes('cancelado')) return 'Cancelado';
-    if (raw.includes('interrupted') || raw.includes('interrompido')) return 'Interrompido';
     return clean(description);
   }
 

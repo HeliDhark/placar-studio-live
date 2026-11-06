@@ -242,6 +242,8 @@
   // nos jogos mais curtos, no fim do tempo do jogo)
   // e o tempo corrido do acréscimo vai para a caixa verde, mesmo antes de os minutos serem anunciados.
   function model3Clock(match, now) {
+    // Jogo paralisado/suspenso/adiado/cancelado: a palavra no lugar do tempo (o período continua no quadro ao lado).
+    if (match.halt) return { clock: match.halt, stoppage: { active: false, elapsed: '00:00' } };
     if (['HALF_TIME', 'EXTRA_INTERVAL', 'FINISHED'].includes(match.period)) {
       return { clock: '', stoppage: { active: false, elapsed: '00:00' } };
     }

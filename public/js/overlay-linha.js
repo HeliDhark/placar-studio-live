@@ -51,7 +51,7 @@
     return {
       gameId: (game && game.id) || null,
       home: team('home'), away: team('away'), contextual,
-      clockText: contextual ? (CONTEXT[match.period] || 'PRÉ-JOGO') : P.formatClock(P.displayClockSeconds(match.period, clock, now, P.matchDurations(match)), clock),
+      clockText: match.halt ? match.halt : contextual ? (CONTEXT[match.period] || 'PRÉ-JOGO') : P.formatClock(P.displayClockSeconds(match.period, clock, now, P.matchDurations(match)), clock),
       period: PERIODS[match.period] || '',
       showPeriod: !contextual && clock.displayMode === 'period',
       added: contextual ? 0 : Math.max(0, Math.floor(Number(match.additionalTime) || 0))

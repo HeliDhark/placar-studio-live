@@ -22,6 +22,8 @@
     const P = window.Placar;
     const clock = match.clock || {};
     const continuous = P.clockDisplayMode(clock) !== 'period';
+    // Jogo paralisado/suspenso/adiado/cancelado: a palavra na caixa do relógio, sem acréscimo.
+    if (match.halt) return { text: match.halt, added: '', continuous };
     if (!PERIODS[match.period]) return { text: CONTEXT[match.period] || 'PRÉ-JOGO', added: '', continuous };
     const added = Math.max(0, Math.floor(Number(match.additionalTime) || 0));
     const time = P.formatClock(P.displayClockSeconds(match.period, clock, now, P.matchDurations(match)), clock);
