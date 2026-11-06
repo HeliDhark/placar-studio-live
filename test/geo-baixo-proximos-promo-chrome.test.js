@@ -245,9 +245,12 @@ test('Modelo Geométrico no Chrome: Próximos jogos e Promo em escadinha no cant
   const logoWrap = await rect('.tvp-logo-wrap');
   const titleRect = await rect('.tvp-title');
   const lineRect = await rect('.tvp-line');
-  assert.deepEqual([logoWrap.w, logoWrap.h], [88, 88]);
-  assert.equal(titleRect.x, logoWrap.x + logoWrap.w, 'bloco do título colado à direita do quadro do logo');
-  assert.equal(lineRect.y, titleRect.y + titleRect.h, 'caixa branca da linha secundária grudada embaixo do bloco do título em escadinha');
+  // Mockup aprovado (2026-11-06): logo no quadrado branco grande no canto; título encostado à esquerda; linha um degrau abaixo.
+  assert.deepEqual([logoWrap.x + logoWrap.w, logoWrap.y, logoWrap.w, logoWrap.h], [1866, 39, 190, 190]);
+  assert.equal(await client.run("getComputedStyle(document.querySelector('.tvp-logo-wrap')).backgroundColor"), 'rgb(255, 255, 255)');
+  assert.equal(titleRect.x + titleRect.w, logoWrap.x, 'bloco do título encostado à esquerda do logo');
+  assert.equal(lineRect.x + lineRect.w, logoWrap.x, 'linha também encostada no logo');
+  assert.equal(lineRect.y, titleRect.y + titleRect.h, 'linha grudada embaixo do título, em degrau');
 
   await call('/api/patch', { visual: { promoShow: { id: Date.now(), action: 'hide' } } });
   await wait(600);

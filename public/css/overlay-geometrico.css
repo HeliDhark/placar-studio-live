@@ -361,21 +361,21 @@
 .tvn-box.is-geo .tvn-geo-wline{display:block;height:2px;background:#fff}
 .tvn-box.is-geo .tvn-geo-bar{display:block;height:6px}
 /* Promo de evento no Modelo Geométrico (escadinha no canto superior direito). */
-.tvp-box.is-geo{position:absolute;left:1436px;top:39.32px;width:430px;height:auto;font-family:'League Spartan',Arial,sans-serif;z-index:15}
-.tvp-box.is-geo.is-no-logo{left:1524px;width:342px}
-.tvp-box.is-geo .tvp-logo-wrap{position:absolute;left:0;top:0;width:88px;height:88px;background:#000;display:flex;align-items:center;justify-content:center;border-right:2px solid #fff;box-sizing:border-box;z-index:2}
-.tvp-box.is-geo .tvp-logo{position:relative;left:auto;top:auto;width:64px;height:64px;object-fit:contain;filter:none}
-.tvp-box.is-geo .tvp-title{position:absolute;left:88px;top:10px;width:342px;height:68px;background:#000;color:#fff;display:flex;align-items:center;justify-content:flex-start;padding:0 18px 9.6px;box-sizing:border-box;text-align:left;text-shadow:none}
-.tvp-box.is-geo.is-no-logo .tvp-title{left:0;top:0}
-.tvp-box.is-geo .tvp-title .tvp-label{font:400 40px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:.8px;white-space:nowrap;transform-origin:left center}
-.tvp-box.is-geo .tvp-geo-foot{position:absolute;left:0;right:0;bottom:0;height:9.6px}
-.tvp-box.is-geo .tvp-geo-wline{display:block;height:2.1px;background:#fff}
-.tvp-box.is-geo .tvp-geo-bar{display:block;height:7.5px;background:linear-gradient(90deg,#f5c400 50%,#000 50%)}
-.tvp-box.is-geo .tvp-line{position:absolute;left:88px;top:78px;width:auto;max-width:342px;height:32px;background:#fff;color:#111;display:flex;align-items:center;justify-content:flex-start;padding:3px 16px 0;box-sizing:border-box;text-align:left;text-shadow:none}
-.tvp-box.is-geo.is-no-logo .tvp-line{left:0;top:68px}
-.tvp-box.is-geo .tvp-line.is-no-title{top:10px}
-.tvp-box.is-geo.is-no-logo .tvp-line.is-no-title{top:0}
-.tvp-box.is-geo .tvp-line .tvp-label{font:700 18px/1 'League Spartan',Arial,sans-serif;color:#111;letter-spacing:.8px;white-space:nowrap;transform-origin:left center}
+/* Promo de evento (mockup aprovado 2026-11-06): logo no quadrado branco grande no canto, título e linha em degrau à esquerda. */
+.tvp-box.is-geo{position:absolute;left:0;top:0;width:1920px;height:300px;font-family:'League Spartan',Arial,sans-serif;z-index:15;pointer-events:none}
+.tvp-box.is-geo .tvp-logo-wrap{position:absolute;left:auto;right:54px;top:39px;width:190px;height:190px;background:#fff;display:flex;align-items:center;justify-content:center;z-index:2}
+.tvp-box.is-geo .tvp-logo{position:relative;left:auto;top:auto;width:150px;height:150px;object-fit:contain;filter:none}
+.tvp-box.is-geo .tvp-geo-foot{position:absolute;left:0;right:0;bottom:-12px;height:12px}
+.tvp-box.is-geo .tvp-geo-wline{display:block;height:2px;background:#fff}
+.tvp-box.is-geo .tvp-geo-bar{display:block;height:10px;background:linear-gradient(90deg,#000 50%,#f5c400 50%)}
+.tvp-box.is-geo .tvp-title{position:absolute;left:auto;width:auto;right:244px;top:80px;height:84px;background:#000;color:#fff;display:flex;align-items:center;padding:0 28px 4px;box-sizing:border-box;white-space:nowrap}
+.tvp-box.is-geo.is-no-logo .tvp-title{right:54px;top:39px}
+.tvp-box.is-geo .tvp-title .tvp-label{font:400 50px/1 Anton,Impact,sans-serif;color:#fff;text-shadow:none;letter-spacing:.5px;white-space:nowrap;transform-origin:right center}
+.tvp-box.is-geo .tvp-line{position:absolute;left:auto;width:auto;max-width:none;right:244px;top:164px;height:40px;background:#fff;color:#111;display:flex;align-items:center;padding:2px 20px 0;box-sizing:border-box;white-space:nowrap}
+.tvp-box.is-geo.is-no-logo .tvp-line{right:54px;top:135px}
+.tvp-box.is-geo .tvp-line.is-no-title{top:80px}
+.tvp-box.is-geo.is-no-logo .tvp-line.is-no-title{top:39px}
+.tvp-box.is-geo .tvp-line .tvp-label{font:700 22px/1 'League Spartan',Arial,sans-serif;color:#111;text-shadow:none;letter-spacing:.5px;white-space:nowrap;transform-origin:right center}
 /* Textos e GCs no Modelo Geométrico (1.0.115): GC de Nome, Lower Third Geral e GC de Entrevista */
 .tvt-box.is-geo{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:20;pointer-events:none;font-family:'League Spartan',Arial,sans-serif}
 .tvt-box.is-geo .tvt-label{display:inline-block;white-space:nowrap;transform-origin:left center}

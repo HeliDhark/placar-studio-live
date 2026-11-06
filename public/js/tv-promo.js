@@ -67,12 +67,21 @@
     box = make('tvp-box is-geo', root);
     let logoWrap = null;
     let logo = null;
+    // Mockup aprovado (2026-11-06): o logo do evento é a peça principal, num quadrado branco grande no canto, com a
+    // faixa de destaque embaixo; título no bloco preto encostado à esquerda e a linha na caixa branca um degrau abaixo.
+    const foot = parent => {
+      const node = make('tvp-geo-foot', parent);
+      make('tvp-geo-wline', node, 'i');
+      make('tvp-geo-bar', node, 'b');
+      return node;
+    };
     if (snap.logo) {
       logoWrap = make('tvp-logo-wrap', box);
       logo = make('tvp-logo', logoWrap, 'img');
       logo.alt = '';
       logo.onerror = () => { logo.style.visibility = 'hidden'; };
       logo.src = snap.logo;
+      foot(logoWrap).classList.add('is-logo');
     } else {
       box.classList.add('is-no-logo');
     }
@@ -80,9 +89,7 @@
     if (snap.title) {
       const titleNode = make('tvp-title', box);
       make('tvp-label', titleNode, 'span').textContent = snap.title;
-      const foot = make('tvp-geo-foot', titleNode);
-      make('tvp-geo-wline', foot, 'i');
-      make('tvp-geo-bar', foot, 'b');
+      if (!snap.logo) foot(titleNode);
       lines.push(titleNode);
     }
     if (snap.line) {
@@ -92,7 +99,7 @@
       lines.push(lineNode);
     }
     const fit = () => {
-      lines.forEach(node => squeeze(node.firstChild, node.classList.contains('tvp-title') ? 306 : 310));
+      lines.forEach(node => squeeze(node.firstChild, 820));
     };
     fit();
     const mine = box;
@@ -137,7 +144,8 @@
         const from = (refs.logoWrap ? 220 : 0) + index * 260;
         const p = span(ms, from, from + 450);
         if (node.classList.contains('tvp-title')) {
-          node.style.clipPath = p >= 1 ? '' : `inset(0 ${((1 - p) * 100).toFixed(2)}% 0 0)`;
+          // Sai de trás do logo: abre da direita para a esquerda.
+          node.style.clipPath = p >= 1 ? '' : `inset(0 0 0 ${((1 - p) * 100).toFixed(2)}%)`;
         } else {
           node.style.clipPath = p >= 1 ? '' : `inset(0 0 ${((1 - p) * 100).toFixed(2)}% 0)`;
           node.style.transform = p >= 1 ? '' : `translateY(${(-((1 - p) * 32)).toFixed(1)}px)`;
