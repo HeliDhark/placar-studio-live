@@ -251,18 +251,42 @@ test('Geométrico no Chrome: apresentação em degrau (posições, conteúdo, co
   assert.equal(await client.run('window.PlacarGeoTable.busy()'), true, 'PlacarGeoTable deve estar busy');
   assert.equal(await client.run('window.PlacarGeoTable.kind()'), 'full', 'Kind deve ser full');
   assert.equal(await client.run("Boolean(document.querySelector('.geo-table-stage.is-full'))"), true, 'Stage full montado');
-  assert.equal(await client.run("document.querySelectorAll('.geo-table-row').length"), 4, '4 linhas renderizadas');
+  // Desenho aprovado (2026-11-06): uma coluna (até 10), posição na cor da zona, pontos na caixa branca, faixa nos times do jogo.
+  const full = await client.run(`(() => {
+    const rows = [...document.querySelectorAll('.gtb-row')];
+    const r = n => { const b = n.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
+    return {
+      count: rows.length, first: r(rows[0]), second: r(rows[1]),
+      posColors: rows.map(row => getComputedStyle(row.querySelector('.gtb-pos')).backgroundColor),
+      pts: rows.map(row => row.querySelector('.gtb-pts').textContent),
+      ptsBg: getComputedStyle(rows[0].querySelector('.gtb-pts')).backgroundColor,
+      strips: rows.map(row => Boolean(row.querySelector('.gtb-strip'))),
+      title: document.querySelector('.gtb-title').textContent,
+      labels: [...document.querySelectorAll('.gtb-labels')[0].children].map(n => n.textContent),
+      blur: [...document.querySelectorAll('.geo-table-stage *')].some(n => { const s = getComputedStyle(n); return s.boxShadow !== 'none' || s.filter !== 'none'; })
+    };
+  })()`);
+  assert.equal(full.count, 4, '4 linhas');
+  assert.deepEqual(full.first, [120, 290, 1180, 82], 'uma coluna, linhas grandes');
+  assert.equal(full.second[1], 290 + 82 + 10);
+  assert.deepEqual(full.posColors, ['rgb(23, 188, 75)', 'rgb(23, 188, 75)', 'rgb(255, 255, 255)', 'rgb(182, 0, 27)'], 'posição na cor da zona (branco fora de zona)');
+  assert.deepEqual(full.pts, ['72', '70', '60', '38']);
+  assert.equal(full.ptsBg, 'rgb(255, 255, 255)');
+  assert.deepEqual(full.strips, [true, true, false, false], 'faixa nos dois times do jogo');
+  assert.deepEqual(full.labels, ['J', 'V', 'E', 'D', 'SG', 'PTS']);
+  assert.equal(full.blur, false, 'sem sombra');
 
-  // Verificar pilar vertical de 7px
-  const pillarW = await client.run("document.querySelector('.geo-table-pillar').offsetWidth");
-  assert.equal(pillarW, 7, 'Largura do pilar vertical deve ser exatamente 7px');
-
-  // Verificar badges de zona
-  assert.equal(await client.run("document.querySelectorAll('.geo-table-row')[0].querySelector('.geo-table-pos').classList.contains('g4')"), true, '1º colocado é G4');
-  assert.equal(await client.run("document.querySelectorAll('.geo-table-row')[3].querySelector('.geo-table-pos').classList.contains('z4')"), true, '17º colocado é Z4');
-
-  // Verificar time ativo do jogo (Flamengo tem classe match-active)
-  assert.equal(await client.run("document.querySelectorAll('.geo-table-row')[0].classList.contains('match-active')"), true, 'Flamengo tem match-active');
+  // Mais de 10 times: duas colunas de 10, a da direita um degrau (30 px) abaixo.
+  await client.run(`(() => {
+    window.PlacarGeoTable.stop(false);
+    const pages = [Array.from({ length: 20 }, (_, i) => ({ position: i + 1, name: 'Time ' + (i + 1), abbr: 'T' + i, p: 60 - i, j: 31, w: 10, d: 5, l: 5, sg: 3, primary: '#336699', teamId: 'x' + i }))];
+    window.PlacarGeoTable.start(window.PlacarGeoTableRules.geoTableSnapshot({ kind: 'full', competition: 'Brasileirão', pages, zones: [] }, {}), { fixed: true, instant: true });
+    return true;
+  })()`);
+  await wait(200);
+  const twoCols = await client.run(`(() => { const rows = [...document.querySelectorAll('.gtb-row')].map(n => n.getBoundingClientRect()); return { count: rows.length, a: [Math.round(rows[0].left), Math.round(rows[0].top)], b: [Math.round(rows[10].left), Math.round(rows[10].top)], w: Math.round(rows[0].width), bottom: Math.round(Math.max(...rows.map(r => r.bottom))) }; })()`);
+  assert.deepEqual([twoCols.count, twoCols.a, twoCols.b, twoCols.w], [20, [120, 270], [980, 300], 820], 'duas colunas, a da direita um degrau abaixo');
+  assert.ok(twoCols.bottom <= 1000, 'cabe acima da legenda');
 
   // Parar tabela cheia
   await client.run('window.PlacarGeoTable.stop(false)');

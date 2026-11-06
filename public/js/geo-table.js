@@ -36,6 +36,12 @@
     return '';
   }
 
+  // Cor da zona da posição (quadrado da posição na tabela completa); fora de zona, vazio (o quadrado fica branco).
+  function zoneColorOf(pos, zones = []) {
+    const zone = zones.find(z => z.from !== undefined && z.to !== undefined && pos >= Number(z.from) && pos <= Number(z.to));
+    return zone ? hex(zone.color) : '';
+  }
+
   function geoTableSnapshot(snapshot, game) {
     if (!snapshot || !Array.isArray(snapshot.pages)) return null;
     const teams = (game && game.teams) || {};
@@ -51,6 +57,7 @@
       return {
         position: pos,
         zoneType: resolveZoneType(pos, zones),
+        zoneColor: zoneColorOf(pos, zones) || hex(item.color),
         abbr: upper(item.abbr || item.name || 'TIM'),
         name: upper(item.name || item.abbr || 'TIME'),
         crest: item.crest || '',
@@ -68,8 +75,10 @@
     return {
       kind: snapshot.kind === 'full' ? 'full' : 'mini',
       group: snapshot.group ? upper(snapshot.group) : '',
-      competition: snapshot.competition ? upper(snapshot.competition) : 'CLASSIFICAÇÃO GERAL',
+      competition: snapshot.competition ? upper(snapshot.competition) : (snapshot.title ? upper(snapshot.title) : 'CLASSIFICAÇÃO GERAL'),
       pages: snapshot.pages.map(list => list.map(mapRow)),
+      // Título de cada página ("LIBERTADORES · GRUPO A"; em todos os grupos, um por página).
+      pageTitles: (Array.isArray(snapshot.pageTitles) ? snapshot.pageTitles : []).map(upper),
       zones: zones.map(z => ({ name: upper(z.name), color: hex(z.color) || '#fff' }))
     };
   }
@@ -95,7 +104,8 @@
     return node;
   };
 
-  function image(src, className, parent) {
+  // onFail: o escudo não carregou nem pelo proxy (link quebrado) — quem chamou põe a sigla no lugar.
+  function image(src, className, parent, onFail) {
     const img = make(className, parent, 'img');
     img.src = src;
     img.referrerPolicy = 'no-referrer';
@@ -103,100 +113,82 @@
       if (/^https?:\/\//i.test(src) && !img.dataset.proxy) {
         img.dataset.proxy = '1';
         img.src = `/api/image-proxy?url=${encodeURIComponent(src)}`;
+        return;
       }
+      if (onFail) { img.remove(); onFail(); }
     };
     return img;
   }
 
+  // Tabela completa (mockup aprovado em 2026-11-06): tela cheia como a escalação — caixa branca com a competição,
+  // título em Anton e as linhas em blocos pretos: posição num quadrado na cor da zona (branco sem zona), escudo, nome,
+  // J V E D SG e os pontos na caixa branca. Até 10 times: uma coluna, linhas maiores; mais: duas colunas de 10, a da
+  // direita um degrau abaixo. Os dois times do jogo ganham a faixa branca + cor do time embaixo.
+  const FULL_COLUMNS = [['J', 'j', 50], ['V', 'w', 50], ['E', 'd', 50], ['D', 'l', 50], ['SG', 'sg', 66]];
   function renderFullTable(snap, pageIndex, container) {
     container.innerHTML = '';
-    const tableWrap = make('geo-table-full-wrap', container);
-
-    // Topo: Competição e Grupo
-    const head = make('geo-table-head-comp', tableWrap);
-    const title = make('span', head);
-    title.textContent = snap.competition;
-    if (snap.group) {
-      const grp = make('span', head);
-      grp.className = 'geo-table-badge';
-      grp.textContent = snap.group;
-    }
-
-    // Colunas do Cabeçalho
-    const colsHead = make('geo-table-cols-head', tableWrap);
-    colsHead.innerHTML = `
-      <div class="col-h">#</div>
-      <div class="col-h team">CLUBE</div>
-      <div class="col-h">J</div>
-      <div class="col-h">V</div>
-      <div class="col-h">E</div>
-      <div class="col-h">D</div>
-      <div class="col-h">SG</div>
-      <div class="col-h pts">PTS</div>
-    `;
-
     const rows = (snap.pages && snap.pages[pageIndex]) || [];
-    rows.forEach(r => {
-      const rowEl = make(`geo-table-row ${r.live ? 'match-active' : ''}`, tableWrap);
-
-      // Pilar vertical C de cor
-      const pillar = make('div', rowEl);
-      pillar.className = 'geo-table-pillar';
-      pillar.style.background = r.primary;
-
-      // Posição
-      const posEl = make(`geo-table-pos ${r.zoneType || ''}`, rowEl);
-      posEl.textContent = r.position;
-
-      // Clube (Escudo + Nome)
-      const teamEl = make('geo-table-team', rowEl);
-      const crestWrap = make('geo-table-crest', teamEl);
-      if (r.crest) {
-        image(r.crest, 'geo-table-crest-img', crestWrap);
-      } else {
-        crestWrap.textContent = r.abbr.slice(0, 3);
-      }
-      const nameEl = make('span', teamEl);
-      nameEl.className = 'geo-table-name';
-      nameEl.textContent = r.name;
-
-      // Estatísticas
-      const makeStat = val => {
-        const s = make('div', rowEl);
-        s.className = 'geo-table-stat';
-        s.textContent = val;
-      };
-      makeStat(r.j);
-      makeStat(r.w);
-      makeStat(r.d);
-      makeStat(r.l);
-      makeStat(r.sg);
-
-      // Pontos
-      const ptsEl = make('div', rowEl);
-      ptsEl.className = 'geo-table-pts';
-      ptsEl.textContent = r.p;
-    });
-
-    // Legenda no rodapé
-    if (snap.zones && snap.zones.length) {
-      const foot = make('geo-table-legend', tableWrap);
-      const items = make('div', foot);
-      items.className = 'geo-legend-items';
-      snap.zones.slice(0, 3).forEach(z => {
-        const item = make('div', items);
-        item.className = 'geo-legend-item';
-        const box = make('div', item);
-        box.className = 'geo-legend-box';
-        box.style.background = z.color;
-        const txt = make('span', item);
-        txt.textContent = z.name;
+    const two = rows.length > 10;
+    const geometry = two
+      ? { width: 820, height: 62, gap: 8, top: 270, step: 30, font: 32, pos: 34, crest: 40 }
+      : { width: 1180, height: 82, gap: 10, top: 290, step: 0, font: 42, pos: 44, crest: 54 };
+    make('gtb-dim', container);
+    // Caixa branca: a competição; título grande: o grupo da página (sem grupo, TABELA).
+    const pageTitle = (snap.pageTitles && snap.pageTitles[pageIndex]) || snap.competition;
+    const [competitionName, ...rest] = pageTitle.split(' · ');
+    const head = make('gtb-head', container);
+    make('', head, 'span').textContent = competitionName;
+    if (rest.length > 1) { make('', head, 'em').textContent = '·'; make('', head, 'span').textContent = rest.slice(1).join(' · '); }
+    make('gtb-title', container).textContent = rest[0] || snap.group || 'TABELA';
+    const columns = two ? [rows.slice(0, 10), rows.slice(10)] : [rows];
+    let order = 0;
+    columns.forEach((list, column) => {
+      const x = 120 + column * (geometry.width + 40);
+      const y0 = geometry.top + column * geometry.step;
+      const labels = make('gtb-labels', container);
+      Object.assign(labels.style, { left: `${x}px`, top: `${y0 - 26}px`, width: `${geometry.width}px` });
+      FULL_COLUMNS.forEach(([label, , width]) => { const cell = make('gtb-label', labels, 'span'); cell.textContent = label; cell.style.width = `${width}px`; });
+      const pts = make('gtb-label is-pts', labels, 'span');
+      pts.textContent = 'PTS';
+      pts.style.width = `${geometry.height + 16}px`;
+      list.forEach((r, index) => {
+        const row = make('gtb-row', container);
+        Object.assign(row.style, { left: `${x}px`, top: `${y0 + index * (geometry.height + geometry.gap)}px`, width: `${geometry.width}px`, height: `${geometry.height}px` });
+        const pos = make('gtb-pos', row);
+        pos.textContent = r.position;
+        Object.assign(pos.style, { width: `${geometry.height}px`, background: r.zoneColor || '#fff', fontSize: `${geometry.pos}px` });
+        const crest = make('gtb-crest', row);
+        Object.assign(crest.style, { width: `${geometry.crest}px`, height: `${geometry.crest}px` });
+        if (r.crest) image(r.crest, 'gtb-crest-img', crest, () => { crest.textContent = r.abbr.slice(0, 3); });
+        else crest.textContent = r.abbr.slice(0, 3);
+        const name = make('gtb-name', row);
+        name.textContent = r.name;
+        name.style.fontSize = `${geometry.font}px`;
+        FULL_COLUMNS.forEach(([, key, width], k) => {
+          const cell = make(`gtb-stat${k === FULL_COLUMNS.length - 1 ? ' is-sg' : ''}`, row);
+          cell.textContent = r[key];
+          cell.style.width = `${width}px`;
+        });
+        const points = make('gtb-pts', row);
+        points.textContent = r.p;
+        Object.assign(points.style, { width: `${geometry.height + 16}px`, fontSize: `${geometry.pos + 2}px` });
+        if (r.live) {
+          const strip = make('gtb-strip', row);
+          make('', strip, 'i');
+          make('', strip, 'b').style.background = `linear-gradient(90deg, ${r.primary} 50%, #000 50%)`;
+        }
+        // Entrada em cascata, linha a linha, saindo da esquerda (estado final fica no estilo: fill both).
+        row.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 450, delay: 150 + order * 45, easing: 'cubic-bezier(.42,0,0,1)', fill: 'both' });
+        order += 1;
       });
-      if (snap.pages.length > 1) {
-        const pageInd = make('div', foot);
-        pageInd.textContent = `PÁGINA ${pageIndex + 1} DE ${snap.pages.length}`;
-      }
-    }
+    });
+    const foot = make('gtb-legend', container);
+    (snap.zones || []).forEach(zone => {
+      const item = make('gtb-legend-item', foot, 'span');
+      make('gtb-legend-box', item, 'i').style.background = zone.color;
+      item.appendChild(document.createTextNode(zone.name));
+    });
+    if (snap.pages.length > 1) make('gtb-legend-page', foot, 'span').textContent = `PÁGINA ${pageIndex + 1} DE ${snap.pages.length}`;
   }
 
   function renderMiniTable(snap, pageIndex, container) {
@@ -322,7 +314,7 @@
       lastRequestId = request.id || 0;
       if (request.action === 'show' && request.fixed && request.id) {
         if (window.PlacarStandings) {
-          const raw = window.PlacarStandings.tableSnapshot(context.catalog, request, game, context.liveRounds || {});
+          const raw = window.PlacarStandings.tableSnapshot(context.catalog, request, game, context.liveRounds || {}, { detail: true });
           if (raw) start(geoTableSnapshot(raw, game), { seconds: request.seconds, fixed: true, instant: true }, onDone);
         }
       }
@@ -338,7 +330,7 @@
     }
 
     if (window.PlacarStandings) {
-      const raw = window.PlacarStandings.tableSnapshot(context.catalog, request, game, context.liveRounds || {});
+      const raw = window.PlacarStandings.tableSnapshot(context.catalog, request, game, context.liveRounds || {}, { detail: true });
       if (raw) {
         start(geoTableSnapshot(raw, game), { seconds: request.seconds, fixed: Boolean(request.fixed), instant: false }, onDone);
       }
