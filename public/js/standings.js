@@ -208,13 +208,15 @@
     const teams = side => game && game.teams && game.teams[side] && game.teams[side].catalogTeamId;
     const pagesOf = rows => {
       let list;
-      if (request.mode === 'all') list = Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));
+      // Completa com mais de 20 times: páginas iguais (36 = 18 + 18, 24 = 12 + 12), sem uma página quase vazia no fim.
+      const pageSize = request.kind === 'full' && rows.length > size ? Math.ceil(rows.length / Math.ceil(rows.length / size)) : size;
+      if (request.mode === 'all') list = Array.from({ length: Math.ceil(rows.length / pageSize) }, (_, index) => rows.slice(index * pageSize, (index + 1) * pageSize));
       else if (request.mode === 'top') list = [tableSlice(rows, { mode: 'top', top: Math.min(size, number(request.top) || 4) })];
       // "Ao redor do jogo" é recorte da mini; na completa vale a página inteira.
       else if (request.mode === 'around' && request.kind !== 'full') list = [aroundSlice(rows, [teams('home'), teams('away')].filter(Boolean))];
       else if (request.mode === 'match') list = [tableSlice(rows, { mode: 'teams', teamIds: [teams('home'), teams('away')].filter(Boolean) })];
       else if (request.mode === 'teams') list = [tableSlice(rows, { mode: 'teams', teamIds: request.teamIds || [] }).slice(0, size)];
-      else list = [tableSlice(rows, { mode: 'page', page: allGroups ? 1 : request.page || 1, size })];
+      else list = [tableSlice(rows, { mode: 'page', page: allGroups ? 1 : request.page || 1, size: pageSize })];
       return list.filter(page => page.length);
     };
     const upper = value => String(value || '').toLocaleUpperCase('pt-BR');

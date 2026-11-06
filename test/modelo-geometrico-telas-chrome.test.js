@@ -288,6 +288,17 @@ test('Geométrico no Chrome: apresentação em degrau (posições, conteúdo, co
   assert.deepEqual([twoCols.count, twoCols.a, twoCols.b, twoCols.w], [20, [120, 270], [980, 300], 820], 'duas colunas, a da direita um degrau abaixo');
   assert.ok(twoCols.bottom <= 1000, 'cabe acima da legenda');
 
+  // Página de 18 (tabela de 36 em páginas iguais): 9 + 9, a segunda coluna começa no 10º.
+  await client.run(`(() => {
+    window.PlacarGeoTable.stop(false);
+    const pages = [Array.from({ length: 18 }, (_, i) => ({ position: i + 19, name: 'Time ' + (i + 19), abbr: 'T' + i, p: 40 - i, j: 8, w: 4, d: 2, l: 2, sg: 1, primary: '#336699', teamId: 'y' + i }))];
+    window.PlacarGeoTable.start(window.PlacarGeoTableRules.geoTableSnapshot({ kind: 'full', competition: 'Champions', pages, zones: [] }, {}), { fixed: true, instant: true });
+    return true;
+  })()`);
+  await wait(200);
+  const nine = await client.run(`(() => { const rows = [...document.querySelectorAll('.gtb-row')]; const r = n => [Math.round(n.getBoundingClientRect().left), Math.round(n.getBoundingClientRect().top)]; return { count: rows.length, last: r(rows[8]), next: r(rows[9]), pos: rows[9].querySelector('.gtb-pos').textContent }; })()`);
+  assert.deepEqual([nine.count, nine.last[0], nine.next, nine.pos], [18, 120, [980, 300], '28'], '9 + 9, a contagem continua (página 2 começa no 19º)');
+
   // Parar tabela cheia
   await client.run('window.PlacarGeoTable.stop(false)');
   await wait(100);

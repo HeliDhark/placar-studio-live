@@ -140,7 +140,9 @@
     make('', head, 'span').textContent = competitionName;
     if (rest.length > 1) { make('', head, 'em').textContent = '·'; make('', head, 'span').textContent = rest.slice(1).join(' · '); }
     make('gtb-title', container).textContent = rest[0] || snap.group || 'TABELA';
-    const columns = two ? [rows.slice(0, 10), rows.slice(10)] : [rows];
+    // Duas colunas divididas ao meio (18 = 9 + 9; 20 = 10 + 10).
+    const half = Math.ceil(rows.length / 2);
+    const columns = two ? [rows.slice(0, half), rows.slice(half)] : [rows];
     let order = 0;
     columns.forEach((list, column) => {
       const x = 120 + column * (geometry.width + 40);

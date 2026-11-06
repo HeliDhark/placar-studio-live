@@ -119,9 +119,9 @@ test('retrato da tabela para a tela: competição do jogo, grupo, recortes e pá
   assert.equal(page.pages[0].length, 10);
   assert.deepEqual(page.pages[0][0], { position: 1, abbr: 'T01', name: 'T01', p: 72, j: 24, w: 24, sg: 0, gf: 0, color: '#17bc4b', guaranteed: false, delta: 0 });
   assert.equal(page.pages[0][5].color, '');
-  assert.equal(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'page', page: 2 }, game)).pages[0].length, 4);
+  assert.equal(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'page', page: 2 }, game)).pages[0].length, 12, 'completa com mais de 20: páginas iguais (24 = 12 + 12)');
   assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'all' }, game)).pages.map(list => list.length), [10, 10, 4]);
-  assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'all' }, game)).pages.map(list => list.length), [20, 4]);
+  assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'all' }, game)).pages.map(list => list.length), [12, 12]);
   assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'top', top: 4 }, game)).pages[0].map(item => item.position), [1, 2, 3, 4]);
   assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'match' }, game)).pages[0].map(item => item.position), [1, 14]);
   assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'teams', teamIds: ['t03', 'nada'] }, game)).pages[0].map(item => item.position), [3]);
@@ -164,7 +164,7 @@ test('"Ao redor do jogo": janela de 5 com os dois times, ou dois blocos de 3 com
   assert.equal(rows[0].gap, undefined, 'não mexe na tabela de entrada');
   const game = { match: { catalogCompetitionId: 'liga' }, teams: { home: { catalogTeamId: 't14' }, away: { catalogTeamId: 't01' } } };
   assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'around' }, game)).pages[0].map(item => item.position), [1, 2, 3, 13, 14, 15]);
-  assert.equal(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'around' }, game)).pages[0].length, 20, 'completa: ao redor vira a página inteira');
+  assert.equal(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'around' }, game)).pages[0].length, 12, 'completa: ao redor vira a página inteira (24 times = páginas de 12)');
   const detail = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'around' }, game, {}, { detail: true }));
   const first = detail.pages[0][0];
   assert.deepEqual([first.teamId, first.d, first.l, first.crest, first.primary, first.secondary, first.textColor, first.gap], ['t01', 1, 2, '/t01.png', '#c3281e', '#000000', '#ffffff', false]);
