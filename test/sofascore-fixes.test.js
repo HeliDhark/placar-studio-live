@@ -92,6 +92,7 @@ test('escalação provável é buscada de novo até a oficial ser confirmada', a
   const FakeDate = class extends Date { static now() { return now; } };
   let lineupCalls = 0;
   let confirmed = false;
+  let status = { code: 0, description: 'Not started', type: 'notstarted' };
   const json = body => ({ ok: true, json: async () => body });
   const win = {
     location: { href: url, hash: '#id:123456' },
@@ -99,7 +100,7 @@ test('escalação provável é buscada de novo até a oficial ser confirmada', a
       if (request.endsWith('/lineups')) { lineupCalls += 1; return json({ confirmed, home: { players: [] }, away: { players: [] } }); }
       if (request.endsWith('/incidents')) return json({ incidents: [] });
       if (request.endsWith('/statistics')) return json({ statistics: [] });
-      return json({ event: event({ code: 0, description: 'Not started', type: 'notstarted' }) });
+      return json({ event: event(status) });
     }
   };
   const context = { window: win, document: { title: '', getElementById: () => null, querySelector: () => null }, Date: FakeDate };
@@ -124,6 +125,20 @@ test('escalação provável é buscada de novo até a oficial ser confirmada', a
   win.PlacarStudioSofaScoreReader();
   await flush();
   assert.equal(lineupCalls, 3, 'oficial confirmada: não busca mais');
+  // Jogo em andamento: as notas dos jogadores mudam — busca a cada minuto; no fim, uma última vez e para.
+  status = { code: 7, description: '2nd half', type: 'inprogress' };
+  now += 61_000; win.PlacarStudioSofaScoreReader(); await flush();
+  now += 61_000; win.PlacarStudioSofaScoreReader(); await flush();
+  assert.equal(lineupCalls, 4, 'em andamento: busca de novo depois de 1 minuto');
+  now += 61_000; win.PlacarStudioSofaScoreReader(); await flush();
+  assert.equal(lineupCalls, 5);
+  status = { code: 100, description: 'Ended', type: 'finished' };
+  now += 6_000; win.PlacarStudioSofaScoreReader(); await flush();
+  now += 6_000; win.PlacarStudioSofaScoreReader(); await flush();
+  const afterEnd = lineupCalls;
+  assert.ok(afterEnd >= 6, 'depois do fim: uma última busca (notas finais)');
+  now += 120_000; win.PlacarStudioSofaScoreReader(); await flush();
+  assert.equal(lineupCalls, afterEnd, 'encerrado: não busca mais');
 });
 
 test('escalação chega depois de uma substituição: preenche o time e reaplica a troca (Aleñá → Hugo Novoa)', () => {

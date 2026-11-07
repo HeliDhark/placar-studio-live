@@ -1108,8 +1108,16 @@
       return liveDataCache;
     }
     try {
-      // A cada minuto (as notas dos jogadores mudam durante o jogo).
-      const shouldFetchLineups = !liveDataCache.lineups || now - liveDataCache.lastLineupsAt > 60000;
+      // Provável: a cada minuto até a oficial. Confirmada: só durante o jogo (as notas mudam), a cada minuto, e uma
+      // última vez depois do fim (notas finais).
+      const statusType = String((liveDataCache.event && liveDataCache.event.status && liveDataCache.event.status.type) || '').toLowerCase();
+      const lineupsStale = now - liveDataCache.lastLineupsAt > 60000;
+      const finalPending = statusType === 'finished' && !liveDataCache.lineupsFinal;
+      const shouldFetchLineups = !liveDataCache.lineups
+        || (liveDataCache.lineups.confirmed !== true && lineupsStale)
+        || (statusType === 'inprogress' && lineupsStale)
+        || finalPending;
+      if (finalPending) liveDataCache.lineupsFinal = true;
       const shouldFetchStats = !liveDataCache.stats || now - liveDataCache.lastStatsAt > 10000;
 
       const fetchEndpoint = async path => {
