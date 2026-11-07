@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.133
+PLACAR STUDIO LIVE 1.0.134
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Contagem regressiva (1.0.134, Modelo Geométrico): Ao vivo → Apresentação → "Contagem regressiva". No centro da
+tela, "COMEÇA EM" com os dois escudos, o relógio (MM:SS; acima de uma hora, H:MM:SS), os nomes, a faixinha das cores
+e a competição · rodada · estádio embaixo. A hora vem do SofaScore quando o jogo tem link, ou digite a hora do
+início (a digitada tem a vez). O placar sai enquanto ela está no ar; no zero ela some sozinha e o placar volta.
 
 Situações fora do comum (1.0.133): gol tirado pelo SofaScore (VAR) mostra sozinho a faixa "GOL ANULADO" nos três
 modelos e o "Autor do gol" do Ao vivo volta para o gol que ficou; autor corrigido ou gol normal que virou contra

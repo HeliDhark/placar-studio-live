@@ -807,6 +807,9 @@ function normalizeMatchTimes(match) {
   match.extraMinutes = durationMinutes(match.extraMinutes, 15);
   // Apresentação dos times (Modelo 3): estádio, cidade e rodada/fase digitados por jogo.
   match.stadium = cleanText(match.stadium, 60);
+  // Contagem regressiva: início pelo SofaScore (segundos) e a hora digitada no painel ("16:00"), que tem a vez.
+  match.startAt = Math.max(0, Math.floor(Number(match.startAt) || 0));
+  match.kickoff = /^\d{1,2}:\d{2}$/.test(cleanText(match.kickoff, 5)) ? cleanText(match.kickoff, 5) : '';
   match.city = cleanText(match.city, 60);
   // Estádio e clima (Geométrico): público e clima digitados.
   match.attendance = cleanText(match.attendance, 12);
@@ -1408,6 +1411,9 @@ function migrateState(value) {
     fixed: Boolean(roundShow.fixed)
   };
   // Melhor em campo e Estádio (Geométrico): pedidos com tempo/fixa; melhor em campo pode escolher o jogador.
+  // Contagem regressiva (Geométrico): até a hora marcada (ms); no zero some sozinha.
+  const countdown = safeObject(value.visual.countdownShow) ? value.visual.countdownShow : {};
+  value.visual.countdownShow = { id: Math.max(0, Math.floor(Number(countdown.id) || 0)), action: countdown.action === 'show' ? 'show' : 'hide', endsAt: Math.max(0, Math.floor(Number(countdown.endsAt) || 0)) };
   ['motmShow', 'venueShow'].forEach(key => {
     const raw = safeObject(value.visual[key]) ? value.visual[key] : {};
     const seconds = Math.round(Number(raw.seconds) || 0);
@@ -3511,6 +3517,7 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
   // Apresentação: Estádio, Cidade, Rodada e Árbitro
   if (sync.presentation !== false && shouldFeedModule(game, 'sofascore', 'presentation')) {
     if (payload.stadium) match.stadium = cleanText(payload.stadium, 60);
+    if (Number(payload.startTimestamp) > 0) match.startAt = Math.floor(Number(payload.startTimestamp));
     if (payload.city) match.city = cleanText(payload.city, 60);
     if (payload.roundName || payload.round) match.round = cleanText(payload.roundName || (payload.round ? `${payload.round}ª rodada` : ''), 60);
     applyOfficials(game, payload);
@@ -4161,7 +4168,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       const primary = primaryGame();
-      if (safeObject(patch.match)) deepMerge(primary.match, patch.match);
+      if (safeObject(patch.match)) { deepMerge(primary.match, patch.match); normalizeMatchTimes(primary.match); }
       if (safeObject(patch.teams)) { deepMerge(primary.teams, patch.teams); normalizeTeamCities(primary.teams); }
       if (safeObject(patch.penalties)) deepMerge(primary.penalties, patch.penalties);
       if (safeObject(patch.lineups)) primary.lineups = normalizeLineups(deepMerge(primary.lineups, clone(patch.lineups)));

@@ -1136,6 +1136,15 @@
       control.toast('Estádio e clima no ar (Modelo Geométrico).');
     });
     $('#venueHideButton').addEventListener('click', () => control.queuePatch({ visual: { venueShow: { id: Date.now(), action: 'hide' } } }));
+    // Contagem regressiva (Geométrico): até a hora digitada ou a do SofaScore.
+    $('#countdownShowButton').addEventListener('click', () => {
+      const endsAt = window.PlacarGeoCountdownRules.kickoffAt(game().match);
+      if (!endsAt) return control.toast('Digite a hora do início (ou ligue o jogo ao SofaScore).', true);
+      if (endsAt <= Date.now()) return control.toast('Essa hora já passou.', true);
+      control.queuePatch({ visual: { countdownShow: { id: Date.now(), action: 'show', endsAt } } });
+      control.toast(`Contagem regressiva no ar: ${window.PlacarGeoCountdownRules.formatCountdown(endsAt - Date.now())} (Modelo Geométrico).`);
+    });
+    $('#countdownHideButton').addEventListener('click', () => control.queuePatch({ visual: { countdownShow: { id: Date.now(), action: 'hide', endsAt: 0 } } }));
     $('#tickerToggle').addEventListener('change', event => {
       const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
       control.queuePatch({ visual: { tickerShow: { enabled: event.target.checked, competitionId } } });
@@ -1427,6 +1436,16 @@
     renderOfficials();
     renderHalfStats();
     renderNextTeams();
+    renderCountdownInfo();
+  }
+
+  // Contagem regressiva: de onde vem a hora (digitada ou SofaScore).
+  function renderCountdownInfo() {
+    const info = $('#countdownInfo');
+    if (!info || !game()) return;
+    const match = game().match || {};
+    const sofa = Number(match.startAt) > 0 ? new Date(Number(match.startAt) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+    info.textContent = match.kickoff ? `Usando a hora digitada (${match.kickoff}).${sofa ? ` SofaScore: ${sofa}.` : ''}` : sofa ? `Hora do SofaScore: ${sofa}.` : 'Sem hora do SofaScore: digite a hora do início.';
   }
 
   // Lista dos times do Banco para a busca dos próximos jogos (refeita só quando o Banco muda).

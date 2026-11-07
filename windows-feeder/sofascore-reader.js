@@ -1047,6 +1047,7 @@
       status: period || clean(status.description),
       statusCode: status.code ?? null,
       statusType: clean(status.type),
+      startTimestamp: Number(event && event.startTimestamp) || 0,
       clock,
       clockPrecision,
       additionalTime,
