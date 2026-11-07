@@ -11,9 +11,10 @@
   const number = text => { const value = parseFloat(String(text || '').replace(',', '.')); return Number.isFinite(value) ? Math.max(0, value) : 0; };
 
   // ---- Regras puras (testadas) ----
-  // Cor muito escura (preto, marinho, vinho escuro) some sobre a linha preta: a barra vira cinza claro.
-  const luminance = hex => { const [r, g, b] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const isDark = hex => !/^#[0-9a-f]{6}$/i.test(hex || '') || luminance(hex) < 70;
+  // Cor quase preta (nenhum canal passa de 60) some sobre a linha preta: a barra vira cinza claro. Vermelho puro, grená
+  // e marinho continuam com a própria cor.
+  const darkest = hex => Math.max(...[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)));
+  const isDark = hex => !/^#[0-9a-f]{6}$/i.test(hex || '') || darkest(hex) <= 60;
   function barColor(hex) {
     return isDark(hex) ? '#9a9a9a' : String(hex).toLowerCase();
   }
@@ -36,7 +37,8 @@
     const team = side => {
       const value = teams[side] || {};
       const lift = window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack ? window.PlacarLinhaRules.liftBlack : color => color;
-      return { name: upper(value.name) || upper(value.abbr), abbr: upper(value.abbr), crest: value.crest || '', color: lift(/^#[0-9a-f]{6}$/i.test(value.primary || '') ? value.primary : (side === 'home' ? '#e33b2f' : '#1769d2')) };
+      const stripColors = P.geoStripColors ? P.geoStripColors(value) : [];
+      return { stripColors, name: upper(value.name) || upper(value.abbr), abbr: upper(value.abbr), crest: value.crest || '', color: lift(/^#[0-9a-f]{6}$/i.test(value.primary || '') ? value.primary : (side === 'home' ? '#e33b2f' : '#1769d2')) };
     };
     const home = team('home');
     const away = team('away');
@@ -102,7 +104,9 @@
     play(head, [{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 400, 500);
     const band = place(make('ghs-band', stage), L, HEAD_Y, W, HEAD_H);
     play(band, fromLeft, 500, 100);
-    const strips = [[L, 960 - SQ / 2 - L, view.home.color], [960 + SQ / 2, L + W - 960 - SQ / 2, view.away.color]].map(([x, w, color]) => {
+    const P = window.Placar;
+    const paint = (team, reverse) => (P.geoStripPaint && team.stripColors.length ? `linear-gradient(90deg, ${P.geoStripPaint(team.stripColors, 0, 100, reverse)})` : team.color);
+    const strips = [[L, 960 - SQ / 2 - L, paint(view.home, false)], [960 + SQ / 2, L + W - 960 - SQ / 2, paint(view.away, true)]].map(([x, w, color]) => {
       const strip = place(make('ghs-strip', stage), x, HEAD_Y + HEAD_H, w, 12);
       make('', strip, 'i');
       make('', strip, 'b').style.background = color;

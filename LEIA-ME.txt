@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.126
+PLACAR STUDIO LIVE 1.0.127
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Faixinha do uniforme no Geométrico (1.0.127): a "Faixinha (uniforme)" do Preparar jogo (2 ou 3 cores, como no
+Modelo TV) agora vale também no Geométrico — placar do canto, placar embaixo e estatísticas do intervalo: as cores em
+partes iguais, a de fora na ponta. Sem faixinha, continua só a cor principal. Estatísticas do intervalo: só a cor
+quase preta vira cinza claro (vermelho puro e grená ficam com a própria cor).
 
 Estatísticas do intervalo (1.0.126, Modelo Geométrico): no Ao vivo → Estatísticas, o cartão novo "Estatísticas do
 intervalo" tem a lista de todas as estatísticas com os números atuais; marque até 8 na ordem em que devem aparecer

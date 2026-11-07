@@ -38,7 +38,10 @@
       const value = teams[side] || {};
       const abbr = upper(value.abbr) || (side === 'home' ? 'CAS' : 'FOR');
       const primary = hex(value.primary) || (side === 'home' ? '#e33b2f' : '#1769d2');
-      return { abbr, name: upper(value.name) || abbr, crest: value.crest || '', strip: L.liftBlack(primary), ring: ringColors(primary, hex(value.secondary)) };
+      const P = window.Placar;
+      const stripColors = P.geoStripColors ? P.geoStripColors({ ...value, primary }) : [L.liftBlack(primary)];
+      const paint = P.geoStripPaint ? P.geoStripPaint(stripColors, 0, 100, side === 'away') : L.liftBlack(primary);
+      return { abbr, name: upper(value.name) || abbr, crest: value.crest || '', strip: L.liftBlack(primary), stripPaint: paint.includes('%') ? `linear-gradient(90deg, ${paint})` : paint, ring: ringColors(primary, hex(value.secondary)) };
     };
     const score = value => Math.max(0, Math.floor(Number(value) || 0));
     // Decidido nos pênaltis (aprovado: opção A): "PÊN. 4 × 3" na caixa do relógio e quem caiu apagado.
@@ -280,7 +283,7 @@
       fitAbbr(el[`${side}Abbr`], snap[side].abbr);
       el[`${side}Abbr`].classList.toggle('is-lose', snap.lose === side);
       fitName(el[`${side}Name`], snap[side].name);
-      el[`${side}Strip`].style.background = snap[side].strip;
+      el[`${side}Strip`].style.background = snap[side].stripPaint || snap[side].strip;
       fillOpenCrest(side, usable(snap[side]));
     });
     // Competição: League Spartan, diminui para caber na faixa.

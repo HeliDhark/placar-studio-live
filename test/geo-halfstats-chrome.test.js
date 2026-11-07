@@ -81,6 +81,10 @@ test('regras: até 8 linhas na ordem escolhida, proporção, quem lidera, títul
   assert.equal(window.PlacarGeoHalfStatsRules.halfStatsView(game, ['shots'], 'Fim do 1º tempo').head, 'FIM DO 1º TEMPO');
   assert.equal(window.PlacarGeoHalfStatsRules.barColor('#000000'), '#9a9a9a');
   assert.equal(window.PlacarGeoHalfStatsRules.barColor('#c3281e'), '#c3281e');
+  // Vitória × Fluminense (caso real): vermelho puro e grená não são escuros; cada um com a própria cor.
+  const vf = window.PlacarGeoHalfStatsRules.halfStatsView({ ...game, teams: { home: { primary: '#ff0000', secondary: '#000000' }, away: { primary: '#660000', secondary: '#006633' } } }, ['shots']);
+  assert.deepEqual([vf.home.bar, vf.away.bar], ['#ff0000', '#660000']);
+  assert.equal(window.PlacarGeoHalfStatsRules.barColor('#1a1a1a'), '#9a9a9a');
   // Os dois escuros: o visitante usa a secundária clara; sem ela (ou escura), branco.
   const dark = (secondary) => ({ ...game, teams: { home: { name: 'Botafogo', primary: '#000000' }, away: { name: 'Corinthians', primary: '#111111', secondary } } });
   const both = window.PlacarGeoHalfStatsRules.halfStatsView(dark('#f2f2f2'), ['shots']);
@@ -149,4 +153,15 @@ test('Geométrico: estatísticas do intervalo pelo painel (ordem da marcação),
   const after = await look();
   assert.deepEqual(after.labels, [], 'tela retirada');
   assert.equal(after.scene, 'visible', 'placar de volta');
+});
+
+test('faixinha do uniforme no Geométrico: 2 ou 3 cores em partes iguais (a de fora na ponta); sem faixinha, só a principal', () => {
+  const window = rules();
+  const P = window.Placar;
+  assert.deepEqual([...P.geoStripColors({ primary: '#660000', stripColors: ['#7a0f2b', '#006633', '#ffffff'] })], ['#7a0f2b', '#006633', '#ffffff']);
+  assert.deepEqual([...P.geoStripColors({ primary: '#ff0000', stripColors: ['#ff0000', '#000000'] })], ['#ff0000', '#363636'], 'preto vira cinza escuro');
+  assert.deepEqual([...P.geoStripColors({ primary: '#ff0000' })], ['#ff0000'], 'sem faixinha: só a principal');
+  assert.equal(P.geoStripPaint(['#a00000'], 0, 100), '#a00000');
+  assert.equal(P.geoStripPaint(['#111111', '#222222', '#333333'], 0, 50), '#111111 0.00% 16.67%, #222222 16.67% 33.33%, #333333 33.33% 50.00%');
+  assert.equal(P.geoStripPaint(['#111111', '#222222'], 50, 100, true), '#222222 50.00% 75.00%, #111111 75.00% 100.00%', 'visitante: a de fora na ponta direita');
 });

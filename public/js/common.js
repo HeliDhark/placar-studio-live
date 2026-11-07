@@ -764,6 +764,20 @@
     return fallback ? file(fallback.name, fallback) : null;
   }
 
+  function geoStripColors(team) {
+    const value = team || {};
+    const lift = color => { const clean = validHex(color); if (!clean) return ''; const max = Math.max(...[1, 3, 5].map(at => parseInt(clean.slice(at, at + 2), 16))); return max < 28 ? '#363636' : clean; };
+    const manual = (Array.isArray(value.stripColors) ? value.stripColors : []).map(lift).filter(Boolean).slice(0, 3);
+    return manual.length >= 2 ? manual : [lift(value.primary) || '#363636'];
+  }
+  // Fundo da faixinha: as cores em partes iguais entre from% e to% (reverse: a de fora fica na ponta direita).
+  function geoStripPaint(colors, from = 0, to = 100, reverse = false) {
+    const list = reverse ? colors.slice().reverse() : colors.slice();
+    if (list.length === 1 && from === 0 && to === 100) return list[0];
+    const step = (to - from) / list.length;
+    return list.map((color, index) => `${color} ${(from + index * step).toFixed(2)}% ${(from + (index + 1) * step).toFixed(2)}%`).join(', ');
+  }
+
   function shootoutOutcome(game) {
     const match = (game && game.match) || {};
     if (match.period !== 'FINISHED') return null;
@@ -776,7 +790,7 @@
   }
 
   window.Placar = {
-    shootoutOutcome,
+    shootoutOutcome, geoStripColors, geoStripPaint,
     resolveGoalTrack,
     CARD_LABELS, CARD_PROJECTS, VAR_KINDS, VAR_MOTIVES, VAR_DECISIONS,
     STAT_KEYS, STAT_LABELS, STAT_PERCENT_KEYS, STAT_DECIMAL_KEYS, STAT_GROUPS, formatStatValue, possessionPair, model3StatSnapshot,
