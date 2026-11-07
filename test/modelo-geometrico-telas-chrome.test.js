@@ -307,26 +307,57 @@ test('Geométrico no Chrome: apresentação em degrau (posições, conteúdo, co
   // Testar Mini Tabela
   const startMiniExpr = `(() => {
     const raw = {
-      competition: 'Campeonato Brasileiro',
+      competition: 'Libertadores',
       kind: 'mini',
       pages: [[
-        { position: 1, name: 'Flamengo', abbr: 'FLA', p: 72, primary: '#c3281e' },
-        { position: 2, name: 'Palmeiras', abbr: 'PAL', p: 70, primary: '#006437' }
+        { position: 1, name: 'Flamengo', abbr: 'FLA', p: 72, sg: 6, primary: '#c3281e', teamId: 'team_fla' },
+        { position: 2, name: 'Estudiantes de La Plata', abbr: 'EST', p: 70, sg: -2, primary: '#006437' }
       ]],
-      zones: []
+      pageTitles: ['Libertadores · Grupo A · AO VIVO'],
+      zones: [{ name: 'Oitavas', from: 1, to: 1, color: '#17bc4b' }]
     };
-    const snap = window.PlacarGeoTableRules.geoTableSnapshot(raw, {});
+    const snap = window.PlacarGeoTableRules.geoTableSnapshot(raw, { teams: { home: { id: 'team_fla' } } });
     window.PlacarGeoTable.start(snap, { fixed: true, instant: true });
     return true;
   })()`;
 
   await client.run(startMiniExpr);
-  await wait(200);
+  await wait(400);
 
   assert.equal(await client.run('window.PlacarGeoTable.kind()'), 'mini', 'Kind deve ser mini');
   assert.equal(await client.run("Boolean(document.querySelector('.geo-table-stage.is-mini'))"), true, 'Stage mini montado');
-  const miniCardW = await client.run("document.querySelector('.geo-mini-table').offsetWidth");
-  assert.equal(miniCardW, 320, 'Mini tabela deve ter exatamente 320px de largura');
+  // Bloco C (2026-11-06): da largura do placar, cabeçalho branco com "AO VIVO", posição na cor da zona, nome inteiro
+  // (apertado), saldo, pontos na caixa branca e a faixa no time do jogo.
+  const mini = await client.run(`(() => {
+    const table = document.querySelector('.geo-mini-table').getBoundingClientRect();
+    const rows = [...document.querySelectorAll('.geo-mini-row')];
+    const label = rows[1].querySelector('.geo-mini-label');
+    return {
+      box: [Math.round(table.left), Math.round(table.top), Math.round(table.width)],
+      title: document.querySelector('.geo-mini-title').textContent,
+      live: (document.querySelector('.geo-mini-live') || {}).textContent,
+      pos: rows.map(r => getComputedStyle(r.querySelector('.geo-mini-pos')).backgroundColor),
+      names: rows.map(r => r.querySelector('.geo-mini-label').textContent),
+      squeezed: label.style.transform.startsWith('scaleX('),
+      sg: rows.map(r => r.querySelector('.geo-mini-sg').textContent),
+      pts: rows.map(r => r.querySelector('.geo-mini-pts').textContent),
+      strips: document.querySelectorAll('.geo-mini-strip').length
+    };
+  })()`);
+  assert.deepEqual(mini.box, [54, 182, 337], 'presa embaixo do placar, da largura dele');
+  assert.equal(mini.title, 'LIBERTADORES · GRUPO A');
+  assert.equal(mini.live, '● AO VIVO');
+  assert.deepEqual(mini.pos, ['rgb(23, 188, 75)', 'rgb(255, 255, 255)'], 'cor da zona; sem zona, branco');
+  assert.deepEqual(mini.names, ['FLAMENGO', 'ESTUDIANTES DE LA PLATA'], 'nome inteiro');
+  assert.equal(mini.squeezed, true, 'nome comprido apertado, não cortado');
+  assert.deepEqual([mini.sg, mini.pts], [['+6', '-2'], ['72', '70']]);
+  assert.equal(mini.strips, 1, 'faixa só no time do jogo');
+  if (process.env.GEO_SHOTS) {
+    await client.run("document.documentElement.style.background = '#2f6b34'");
+    const { data } = await client.cdp('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(process.env.GEO_SHOTS, 'codigo-c-mini.png'), Buffer.from(data, 'base64'));
+    await client.run("document.documentElement.style.background = ''");
+  }
 
   // Parar mini tabela
   await client.run('window.PlacarGeoTable.stop(false)');

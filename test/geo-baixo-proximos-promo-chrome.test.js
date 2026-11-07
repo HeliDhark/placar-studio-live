@@ -217,17 +217,29 @@ test('Modelo Geométrico no Chrome: Próximos jogos e Promo em escadinha no cant
         fixed: true,
         title: 'Brasileirão · Série A',
         when: 'Quarta · 21:30',
-        games: [{ homeId: 'team_pal', awayId: 'team_cor' }, { homeId: 'team_sao', awayId: 'team_cam' }]
+        games: [{ homeId: 'team_pal', awayId: 'team_cor', when: 'Sábado 16h' }, { homeId: 'team_sao', awayId: 'team_cam' }, { homeId: 'team_cor', awayId: 'team_sao', when: 'Domingo · 18:30' }, { homeId: 'team_cam', awayId: 'team_pal', when: 'Hoje' }]
       }
     }
   });
-  await wait(1400);
+  await wait(1800);
   assert.equal(await client.run('window.PlacarTvNext.busy()'), true);
   assert.equal(await client.run("document.querySelector('.tvn-box').classList.contains('is-geo')"), true);
-  assert.deepEqual(await client.run("[document.querySelector('.tvn-title').textContent, document.querySelector('.tvn-when').textContent]"), ['BRASILEIRÃO · SÉRIE A', 'QUARTA · 21:30']);
-  assert.deepEqual(await client.run("[...document.querySelectorAll('.tvn-geo-abbr')].map(n => n.textContent)"), ['PAL', 'COR', 'SAO', 'CAM']);
-  const nextBox = await rect('.tvn-box');
-  assert.ok(nextBox.x >= 1450 && nextBox.x + nextBox.w <= 1880, `Próximos jogos no canto superior direito (${JSON.stringify(nextBox)})`);
+  // Escadinha (bloco C, 2026-11-06): título no bloco preto; 4 jogos; hora grande e dia de cada jogo (vazio: o geral).
+  assert.equal(await client.run("document.querySelector('.tvn-geo-title').textContent"), 'PRÓXIMOS JOGOS · BRASILEIRÃO · SÉRIE A');
+  assert.deepEqual(await client.run("[...document.querySelectorAll('.tvn-geo-abbr')].map(n => n.textContent)"), ['PAL', 'COR', 'SAO', 'CAM', 'COR', 'SAO', 'CAM', 'PAL']);
+  assert.deepEqual(await client.run("[...document.querySelectorAll('.tvn-geo-time')].map(n => [n.querySelector('.tvn-geo-hour').textContent, (n.querySelector('.tvn-geo-day') || {}).textContent || ''])"),
+    [['16:00', 'SÁBADO'], ['21:30', 'QUARTA'], ['18:30', 'DOMINGO'], ['HOJE', '']]);
+  const bands = await client.run("[...document.querySelectorAll('.tvn-geo-band')].map(n => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right)]; })");
+  assert.deepEqual(bands, [[1536, 75, 1866], [1496, 171, 1826], [1456, 267, 1786], [1416, 363, 1746]], 'cada jogo desce 96 px e anda 40 px para a esquerda');
+  const title = await rect('.tvn-geo-title');
+  assert.equal(title.x + title.w, 1866, 'título encostado na direita do canto');
+  assert.equal(await client.run("document.querySelectorAll('.tvn-geo-vs').length"), 0, 'sem X');
+  if (process.env.GEO_SHOTS) {
+    await client.run("document.documentElement.style.background = '#2f6b34'");
+    const { data } = await client.cdp('Page.captureScreenshot', { format: 'png' });
+    require('node:fs').writeFileSync(require('node:path').join(process.env.GEO_SHOTS, 'codigo-c-proximos.png'), Buffer.from(data, 'base64'));
+    await client.run("document.documentElement.style.background = ''");
+  }
 
   // 2) Promo pelo painel: entra no mesmo canto e tira os Próximos jogos.
   await call('/api/patch', {

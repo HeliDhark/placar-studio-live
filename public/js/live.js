@@ -1337,14 +1337,14 @@
         return wanted ? teams.find(team => team.name.toLocaleLowerCase('pt-BR') === wanted) : null;
       };
       const games = [];
-      for (const index of [1, 2]) {
+      for (const index of [1, 2, 3, 4]) {
         const homeText = $('#nextHome' + index).value.trim();
         const awayText = $('#nextAway' + index).value.trim();
         if (!homeText && !awayText) continue;
         const home = byName(homeText);
         const away = byName(awayText);
         if (!home || !away) return control.toast('Jogo ' + index + ': escolha os dois times da lista do Banco.', true);
-        games.push({ homeId: home.id, awayId: away.id });
+        games.push({ homeId: home.id, awayId: away.id, when: $('#nextWhen' + index).value.trim() });
       }
       if (!games.length) return control.toast('Escolha os times de pelo menos um jogo.', true);
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#nextSeconds').value) || 10)));

@@ -319,6 +319,110 @@ test('Modelo Geométrico no Chrome: GC de entrevista (escudo no quadrado preto, 
   assert.ok(res.barBg.includes('#e10600') || res.barBg.includes('225, 6, 0'), 'Barra deve conter a cor primária do time (#e10600)');
 });
 
+// Bloco C (mockups aprovados em 2026-11-06). GEO_SHOTS=pasta: salva a foto de cada tela para conferir com o mockup.
+async function shot(client, name) {
+  if (!process.env.GEO_SHOTS) return;
+  await client.run("document.documentElement.style.background = '#2f6b34'");
+  const { data } = await client.cdp('Page.captureScreenshot', { format: 'png' });
+  await client.run("document.documentElement.style.background = ''");
+  fs.writeFileSync(path.join(process.env.GEO_SHOTS, `codigo-c-${name}.png`), Buffer.from(data, 'base64'));
+}
+const boxOf = selector => `(() => { const n = document.querySelector('${selector}'); if (!n) return null; const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })()`;
+
+test('Modelo Geométrico no Chrome: resultado é o placar grande com escudos, texto na caixa do relógio e título em cima', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce || (pageOnce = openPage()));
+  const game = { match: { competition: 'Copa do Brasil', round: 'Oitavas', scoreHome: 2, scoreAway: 1 }, teams: { home: { abbr: 'FLA', primary: '#e10600', crest: '' }, away: { abbr: 'SAO', primary: '#ffffff', crest: '' } } };
+  const res = await client.run(`(() => {
+    PlacarTvTexts.stop(false);
+    PlacarTvTexts.start('result', { body: 'Fim de jogo' }, { instant: true, geo: true, game: ${JSON.stringify(game)} });
+    return {
+      square: ${boxOf('.tvt-box.is-geo .tg-res-square')},
+      nums: [...document.querySelectorAll('.tg-res-num')].map(n => n.textContent),
+      abbrs: [...document.querySelectorAll('.tg-res-abbr')].map(n => n.textContent),
+      body: ${boxOf('.tvt-box.is-geo .tg-res-body')},
+      bodyText: document.querySelector('.tg-res-body').textContent,
+      title: document.querySelector('.tg-res-title').textContent,
+      crests: document.querySelectorAll('.tg-crest').length,
+      oldBands: document.querySelectorAll('.tvt-band').length
+    };
+  })()`);
+  assert.deepEqual(res.square, [325, 850, 168, 101], 'quadro do placar');
+  assert.deepEqual(res.nums, ['2', '1']);
+  assert.deepEqual(res.abbrs, ['FLA', 'SAO']);
+  assert.equal(res.body[1], 951, 'caixa branca encostada embaixo do quadro');
+  assert.equal(res.bodyText, 'FIM DE JOGO');
+  assert.equal(res.title, 'COPA DO BRASIL · OITAVAS');
+  assert.equal(res.crests, 2);
+  assert.equal(res.oldBands, 0, 'nada do resultado do Modelo TV');
+  await shot(client, 'resultado');
+});
+
+test('Modelo Geométrico no Chrome: público com o número grande, título em cima e PRESENTES no pé', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce || (pageOnce = openPage()));
+  const res = await client.run(`(() => {
+    PlacarTvTexts.stop(false);
+    PlacarTvTexts.start('crowd', { number: '42318' }, { instant: true, geo: true, game: { teams: { home: { primary: '#e10600' } } } });
+    return { num: ${boxOf('.tg-crowd-num')}, text: document.querySelector('.tg-crowd-num').textContent, title: ${boxOf('.tg-crowd-title')}, line: ${boxOf('.tg-crowd-line')}, lineText: document.querySelector('.tg-crowd-line').textContent, bar: document.querySelector('.tvt-box.is-geo .tg-strip b').style.background };
+  })()`);
+  assert.equal(res.text, '42.318');
+  assert.deepEqual([res.num[0], res.num[1], res.num[3]], [120, 858, 118]);
+  assert.equal(res.title[1] + res.title[3], 858, 'título encostado em cima do número');
+  assert.equal(res.line[0], res.num[0] + res.num[2], 'PRESENTES começa onde o número acaba');
+  assert.equal(res.line[1] + res.line[3], 976, 'PRESENTES encosta no pé do bloco');
+  assert.equal(res.lineText, 'PRESENTES');
+  assert.ok(res.bar.includes('225, 6, 0') || res.bar.includes('#e10600'), 'faixa na cor do time da casa');
+  await shot(client, 'publico');
+});
+
+test('Modelo Geométrico no Chrome: próximo jogo no centro sem X, linha de cima e de baixo centradas', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce || (pageOnce = openPage()));
+  const catalog = { teams: [{ id: 'team_fla', name: 'Flamengo', abbr: 'FLA', primary: '#e10600', crest: '' }, { id: 'team_sao', name: 'São Paulo', abbr: 'SAO', primary: '#ffffff', crest: '' }] };
+  const res = await client.run(`(() => {
+    PlacarTvTexts.stop(false);
+    PlacarTvTexts.start('matchup', { homeId: 'team_fla', awayId: 'team_sao', top: 'Próximo jogo · Copa do Brasil', bottomMode: 'free', free: 'Quarta · 21h30', tag: 'Ao vivo aqui' }, { instant: true, geo: true, catalog: ${JSON.stringify(catalog)} });
+    return {
+      names: [...document.querySelectorAll('.tg-mu-name')].map(n => n.textContent),
+      mid: ${boxOf('.tg-mu-mid')},
+      top: ${boxOf('.tg-mu-top')},
+      bottom: ${boxOf('.tg-mu-bottom')},
+      tag: document.querySelector('.tg-mu-tag').textContent,
+      text: document.querySelector('.tvt-box.is-geo').textContent
+    };
+  })()`);
+  assert.deepEqual(res.names, ['FLAMENGO', 'SÃO PAULO']);
+  assert.equal(res.mid[0] + res.mid[2] / 2, 960, 'linha branca no meio da tela');
+  assert.equal(Math.round(res.top[0] + res.top[2] / 2), 960, 'linha de cima centrada');
+  assert.equal(res.top[1] + res.top[3], 858);
+  assert.equal(res.bottom[1], 958);
+  assert.equal(res.tag, 'AO VIVO AQUI');
+  assert.ok(!/ X /.test(res.text), 'sem X');
+  await shot(client, 'centro');
+});
+
+test('Modelo Geométrico no Chrome: enquete em degraus, a opção da frente branca e as outras cinza', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce || (pageOnce = openPage()));
+  const res = await client.run(`(() => {
+    PlacarTvTexts.stop(false);
+    PlacarTvTexts.start('poll', { question: 'Quem vence o jogo?', options: [{ label: 'Flamengo', value: '46' }, { label: 'Empate', value: '21,5' }, { label: 'São Paulo', value: '32,5' }] }, { instant: true, geo: true });
+    const rows = [...document.querySelectorAll('.tg-poll-row')];
+    return {
+      rows: rows.map(r => { const b = r.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.height)]; }),
+      pct: rows.map(r => r.querySelector('.tg-poll-pct').textContent),
+      win: rows.map(r => r.classList.contains('is-win')),
+      fill: rows.map(r => r.querySelector('.tg-poll-track i').style.width),
+      question: ${boxOf('.tg-poll-question')},
+      tag: ${boxOf('.tg-poll-tag')}
+    };
+  })()`);
+  assert.deepEqual(res.rows, [[744, 62], [816, 62], [888, 62]], 'última linha encosta em 950');
+  assert.deepEqual(res.pct, ['46%', '21,50%', '32,50%'], 'mesmo número do Modelo TV');
+  assert.deepEqual(res.win, [true, false, false]);
+  assert.deepEqual(res.fill, ['46%', '21.5%', '32.5%']);
+  assert.equal(res.question[1] + res.question[3], 724, 'pergunta 20 px acima das linhas');
+  assert.equal(res.tag[1] + res.tag[3], res.question[1], 'ENQUETE em cima da pergunta');
+  await shot(client, 'enquete');
+});
+
 test('Modelo Geométrico no Chrome: Acionamento pelo painel via /api/patch', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
   const client = await (pageOnce || (pageOnce = openPage()));
 

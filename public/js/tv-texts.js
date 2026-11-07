@@ -68,6 +68,8 @@
     let home;
     let away;
     let scores;
+    // Título (Geométrico): campeonato e rodada do jogo da cena; outro jogo usa o digitado.
+    let title = upper(req.title);
     if (req.mode === 'other') {
       const teams = (catalog && catalog.teams) || [];
       const h = teams.find(item => item.id === req.homeId);
@@ -82,9 +84,10 @@
       home = fromTeam(teams.home || {}, 'CAS');
       away = fromTeam(teams.away || {}, 'FOR');
       scores = [match.scoreHome, match.scoreAway];
+      title = [upper(match.competition), upper(match.round)].filter(Boolean).join(' · ');
     }
-    const score = value => (value === '' || value === null || value === undefined || !Number.isFinite(Number(value)) ? '' : String(Math.max(0, Math.floor(Number(value)))));
-    return { home: { ...home, score: score(scores[0]) }, away: { ...away, score: score(scores[1]) }, body: upper(req.body) };
+    const score =value => (value === '' || value === null || value === undefined || !Number.isFinite(Number(value)) ? '' : String(Math.max(0, Math.floor(Number(value)))));
+    return { home: { ...home, score: score(scores[0]) }, away: { ...away, score: score(scores[1]) }, body: upper(req.body), title };
   }
 
   // Público no estádio: título e linha (padrões "PÚBLICO NO ESTÁDIO" e "PRESENTES") e o número com ponto de milhar.
@@ -444,6 +447,196 @@
     };
   }
 
+  // ---- Bloco C do Geométrico (mockups aprovados em 2026-11-06: resultado, público, próximo jogo no centro, enquete) ----
+  const geoLift = color => {
+    const lift = window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack;
+    return color ? (lift ? lift(color) : color) : '#737373';
+  };
+  // Faixa branca + metade na cor do time (lado de fora): side 'home' = cor à esquerda.
+  function geoStrip(parent, color, side, className = 'tg-strip') {
+    const node = make(className, parent);
+    make('', node, 'i');
+    make('', node, 'b').style.background = side === 'home' ? `linear-gradient(90deg, ${geoLift(color)} 50%, #000 50%)` : `linear-gradient(90deg, #000 50%, ${geoLift(color)} 50%)`;
+    return node;
+  }
+  const place = (node, left, top, width, height) => {
+    if (left !== null) node.style.left = `${left}px`;
+    if (top !== null) node.style.top = `${top}px`;
+    if (width) node.style.width = `${width}px`;
+    if (height) node.style.height = `${height}px`;
+    return node;
+  };
+  const geoCrest = (parent, team, left, top, size, inner) => {
+    const square = place(make('tg-crest', parent), left, top, size, size);
+    const img = crestNode(square, 'tg-crest-img', team, inner);
+    return { square, img };
+  };
+
+  // Resultado: o placar do Geométrico maior, com escudos nas pontas em quadrados pretos; o texto na caixa branca do
+  // relógio; título (campeonato · rodada) no bloco preto em cima. Entra como o placar: o quadro abre de dentro para fora,
+  // os números saem da linha, os blocos dos times saem do quadro e a caixa branca desce.
+  const GR = { x: 120, y: 850, crest: 84.57, abbr: 120, square: 167.6, h: 100.83, bh: 74.4 };
+  function buildGeoResult(snap, root) {
+    const by = GR.y + (GR.h - GR.bh) / 2;
+    const sqX = GR.x + GR.crest + GR.abbr;
+    const team = (data, side) => {
+      const left = side === 'home' ? GR.x : sqX + GR.square;
+      const group = place(make(`tg-res-team is-${side}`, root), left, by, GR.crest + GR.abbr, GR.bh + 12);
+      const crest = geoCrest(group, data, side === 'home' ? 0 : GR.abbr, 0, null, 56);
+      place(crest.square, null, null, GR.crest, GR.bh);
+      const abbr = place(make('tg-res-abbr', group), side === 'home' ? GR.crest : 0, 0, GR.abbr, GR.bh);
+      make('tvt-label', abbr, 'span').textContent = data.abbr;
+      squeeze(abbr.firstChild, GR.abbr - 10);
+      place(geoStrip(group, data.color, side), 0, GR.bh, GR.crest + GR.abbr);
+      return { group, crest: crest.img };
+    };
+    const title = snap.title ? place(make('tg-res-title', root), GR.x, GR.y - 40) : null;
+    if (title) { make('tvt-label', title, 'span').textContent = snap.title; squeeze(title.firstChild, 900); }
+    const home = team(snap.home, 'home');
+    const away = team(snap.away, 'away');
+    const square = place(make('tg-res-square', root), sqX, GR.y, GR.square, GR.h);
+    const nums = [snap.home.score, snap.away.score].map(value => { const node = make('tg-res-num', square, 'span'); node.textContent = value; return node; });
+    const line = make('tg-res-line', square, 'i');
+    const body = snap.body ? make('tg-res-body', root) : null;
+    if (body) {
+      make('tvt-label', body, 'span').textContent = snap.body;
+      const width = Math.max(GR.square, Math.min(520, body.firstChild.scrollWidth + 36));
+      place(body, sqX + GR.square / 2 - width / 2, GR.y + GR.h, width, 32);
+      squeeze(body.firstChild, width - 24);
+    }
+    return ms => {
+      const open = span(ms, 0, 400);
+      square.style.clipPath = open >= 1 ? '' : `inset(0 ${((1 - open) * 50).toFixed(2)}% 0 ${((1 - open) * 50).toFixed(2)}%)`;
+      line.style.transform = `scaleY(${span(ms, 150, 450).toFixed(3)})`;
+      const rise = span(ms, 300, 700);
+      nums.forEach(node => { node.style.opacity = String(rise); node.style.transform = rise >= 1 ? '' : `translateY(${(30 * (1 - rise)).toFixed(1)}px)`; });
+      const out = span(ms, 400, 850);
+      home.group.style.clipPath = out >= 1 ? '' : `inset(0 0 0 ${((1 - out) * 100).toFixed(2)}%)`;
+      away.group.style.clipPath = out >= 1 ? '' : `inset(0 ${((1 - out) * 100).toFixed(2)}% 0 0)`;
+      popCrests([home.crest, away.crest], Math.max(0, ms - 700));
+      if (body) {
+        const drop = span(ms, 800, 1100);
+        body.style.clipPath = drop >= 1 ? '' : `inset(${((1 - drop) * 100).toFixed(2)}% 0 0 0)`;
+      }
+      if (title) wipe(title, span(ms, 850, 1200));
+    };
+  }
+
+  // Público: o número grande no bloco preto (conta de 0 até o total), o título na caixa branca em cima, "PRESENTES"
+  // na caixa branca encostada no pé do bloco e a faixa do time da casa embaixo do número.
+  const GC = { x: 120, top: 858, h: 118, min: 400 };
+  function buildGeoCrowd(snap, root) {
+    const num = place(make('tg-crowd-num', root), GC.x, GC.top, null, GC.h);
+    num.textContent = thousands(snap.total);
+    const width = Math.max(GC.min, num.scrollWidth + 60);
+    num.style.width = `${width}px`;
+    const strip = place(geoStrip(root, snap.color, 'home'), GC.x, GC.top + GC.h, width);
+    const title = place(make('tg-crowd-title', root), GC.x, GC.top - 40);
+    make('tvt-label', title, 'span').textContent = snap.title;
+    squeeze(title.firstChild, 700);
+    const line = snap.line ? place(make('tg-crowd-line', root), GC.x + width, GC.top + GC.h - 44) : null;
+    if (line) { make('tvt-label', line, 'span').textContent = snap.line; squeeze(line.firstChild, 500); }
+    return ms => {
+      wipe(num, span(ms, 0, 400));
+      wipe(strip, span(ms, 150, 550));
+      num.textContent = thousands(snap.total * span(ms, 250, 1100));
+      if (ms >= 1100) num.textContent = thousands(snap.total);
+      wipe(title, span(ms, 650, 1000));
+      if (line) wipe(line, span(ms, 800, 1150));
+    };
+  }
+
+  // Próximo jogo no centro: os dois times de frente (escudo no quadrado preto na ponta, nome no bloco, faixa embaixo),
+  // no meio só a linha branca do placar (sem X); a linha de cima na caixa branca em cima, a de baixo no bloco preto
+  // embaixo (com etiqueta: caixa branca encostada à direita).
+  const GM = { y: 858, h: 100, crest: 100, name: 330, mid: 64 };
+  function buildGeoMatchup(snap, root) {
+    const total = 2 * (GM.crest + GM.name) + GM.mid;
+    const x0 = 960 - total / 2;
+    const side = (team, which) => {
+      const left = which === 'home' ? x0 : x0 + GM.crest + GM.name + GM.mid;
+      const group = place(make(`tg-mu-team is-${which}`, root), left, GM.y, GM.crest + GM.name, GM.h + 12);
+      const crest = geoCrest(group, team, which === 'home' ? 0 : GM.name, 0, GM.crest, 74);
+      const name = place(make('tg-mu-name', group), which === 'home' ? GM.crest : 0, 0, GM.name, GM.h);
+      make('tvt-label', name, 'span').textContent = team.name;
+      squeeze(name.firstChild, GM.name - 40);
+      place(geoStrip(group, team.color, which), 0, GM.h, GM.crest + GM.name);
+      return { group, crest: crest.img };
+    };
+    const home = side(snap.home, 'home');
+    const away = side(snap.away, 'away');
+    const mid = place(make('tg-mu-mid', root), x0 + GM.crest + GM.name, GM.y, GM.mid, GM.h);
+    const line = make('tg-res-line', mid, 'i');
+    const top = snap.top ? place(make('tg-mu-top', root), 960, GM.y - 40) : null;
+    if (top) { make('tvt-label', top, 'span').textContent = snap.top; squeeze(top.firstChild, 1100); }
+    const bottom = snap.bottom || snap.tag ? place(make(`tg-mu-bottom${snap.mode === 'now' ? ' is-now' : ''}`, root), 960, GM.y + GM.h) : null;
+    if (bottom) {
+      if (snap.bottom) make('tg-mu-when', bottom, 'span').textContent = snap.bottom;
+      if (snap.tag) make('tg-mu-tag', bottom, 'span').textContent = snap.tag;
+    }
+    return ms => {
+      line.style.transform = `scaleY(${span(ms, 0, 250).toFixed(3)})`;
+      const open = span(ms, 100, 600);
+      home.group.style.clipPath = open >= 1 ? '' : `inset(0 0 0 ${((1 - open) * 100).toFixed(2)}%)`;
+      away.group.style.clipPath = open >= 1 ? '' : `inset(0 ${((1 - open) * 100).toFixed(2)}% 0 0)`;
+      popCrests([home.crest, away.crest], Math.max(0, ms - 450));
+      [[top, 600, 1], [bottom, 650, -1]].forEach(([node, from, dir]) => {
+        if (!node) return;
+        const p = span(ms, from, from + 400);
+        node.style.clipPath = p >= 1 ? '' : (dir > 0 ? `inset(${((1 - p) * 100).toFixed(2)}% 0 0 0)` : `inset(0 0 ${((1 - p) * 100).toFixed(2)}% 0)`);
+        node.style.transform = p >= 1 ? 'translateX(-50%)' : `translate(-50%, ${(40 * dir * (1 - p)).toFixed(1)}px)`;
+      });
+    };
+  }
+
+  // Enquete em degraus: "ENQUETE" na caixa branca, a pergunta no bloco preto alto e uma linha por opção (nome, barra
+  // fina até a porcentagem, número na caixa da ponta; a que está na frente fica branca, as outras cinza). QR opcional
+  // num quadrado branco ao lado, com a chamada no bloco preto embaixo. A última linha encosta em y 950.
+  const GP = { x: 120, bottom: 950, row: 62, gap: 10, width: 860, label: 300, bar: 380, pct: 150 };
+  function buildGeoPoll(snap, root) {
+    const n = snap.options.length;
+    const rowsTop = GP.bottom - (n * (GP.row + GP.gap) - GP.gap);
+    const questionTop = rowsTop - 20 - 92;
+    const tag = place(make('tg-poll-tag', root), GP.x, (snap.question ? questionTop : rowsTop - 20) - 40);
+    tag.textContent = 'ENQUETE';
+    const question = snap.question ? place(make('tg-poll-question', root), GP.x, questionTop) : null;
+    if (question) { make('tvt-label', question, 'span').textContent = snap.question; squeeze(question.firstChild, 1500); }
+    const rows = snap.options.map((option, index) => {
+      const row = place(make(`tg-poll-row${option.win ? ' is-win' : ''}`, root), GP.x, rowsTop + index * (GP.row + GP.gap), GP.width, GP.row);
+      const label = make('tg-poll-label', row);
+      make('tvt-label', label, 'span').textContent = option.label;
+      squeeze(label.firstChild, GP.label - 40);
+      const track = make('tg-poll-track', row);
+      const fill = make('', track, 'i');
+      make('tg-poll-space', row);
+      const pct = make('tg-poll-pct', row);
+      return { row, fill, pct, option };
+    });
+    let qr = null;
+    if (snap.qr) {
+      qr = place(make('tg-poll-qr', root), GP.x + GP.width + 20, rowsTop, 206, 206);
+      const code = make('tg-poll-code', qr, 'img');
+      code.alt = '';
+      code.src = snap.qr;
+      if (snap.qrText) make('tg-poll-call', qr).textContent = snap.qrText;
+    }
+    return ms => {
+      wipe(tag, span(ms, 0, 300));
+      if (question) wipe(question, span(ms, 100, 550));
+      rows.forEach(({ row, fill, pct, option }, index) => {
+        wipe(row, span(ms, 400 + index * 90, 800 + index * 90));
+        const p = span(ms, 700 + index * 80, 1350 + index * 80);
+        fill.style.width = `${(option.value * p).toFixed(2)}%`;
+        pct.textContent = p >= 1 ? option.text : pollLabel(Math.round(option.value * p * 100) / 100);
+      });
+      if (qr) {
+        const p = span(ms, 600, 950);
+        qr.style.opacity = String(p);
+        qr.style.transform = p >= 1 ? '' : `translateX(${(30 * (1 - p)).toFixed(1)}px)`;
+      }
+    };
+  }
+
   function buildResult(snap, root) {
     const { top, height, crest: size, gap } = RESULT;
     const band = (side, team) => {
@@ -629,7 +822,12 @@
     if (kind === 'name') { const snap = nameSnapshot(request); return snap.name ? snap : null; }
     if (kind === 'text') { const snap = textSnapshot(request); return snap.topic || snap.body ? snap : null; }
     if (kind === 'interview') { const snap = interviewSnapshot(request, options.game); return snap.name ? snap : null; }
-    if (kind === 'crowd') return crowdSnapshot(request);
+    if (kind === 'crowd') {
+      // Faixa do Geométrico na cor do time da casa do jogo da cena.
+      const snap = crowdSnapshot(request);
+      const home = options.game && options.game.teams && options.game.teams.home;
+      return snap ? { ...snap, color: validHex(home && home.primary) } : null;
+    }
     if (kind === 'matchup') return matchupSnapshot(request, options.catalog);
     if (kind === 'poll') return pollSnapshot(request);
     return resultSnapshot(request, options.game, options.catalog);
@@ -651,10 +849,10 @@
       name: buildGeoName,
       text: buildGeoText,
       interview: buildGeoInterview,
-      result: buildResult,
-      crowd: buildCrowd,
-      matchup: buildMatchup,
-      poll: buildPoll
+      result: buildGeoResult,
+      crowd: buildGeoCrowd,
+      matchup: buildGeoMatchup,
+      poll: buildGeoPoll
     } : {
       name: buildName,
       text: buildText,

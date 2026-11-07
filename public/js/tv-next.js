@@ -9,7 +9,8 @@
   const upper = value => text(value).toLocaleUpperCase('pt-BR');
   const validHex = value => (/^#[0-9a-f]{6}$/i.test(text(value)) ? text(value).toLowerCase() : '');
 
-  function nextSnapshot(request, catalog) {
+  // max: 2 no Modelo TV, 4 no Geométrico (escadinha). Cada jogo pode ter o seu dia e hora (when); vazio usa o geral.
+  function nextSnapshot(request, catalog, max = 2) {
     const teams = (catalog && catalog.teams) || [];
     const team = (id, fallback) => {
       const found = teams.find(item => item.id === id);
@@ -17,13 +18,26 @@
       const abbr = upper(found.abbr) || upper(found.name).slice(0, 3) || fallback;
       return { abbr, name: upper(found.name) || abbr, crest: text(found.crest), color: validHex(found.primary) || '#333333' };
     };
-    const games = ((request && request.games) || []).slice(0, 2)
-      .map(game => ({ home: team(game && game.homeId, 'CAS'), away: team(game && game.awayId, 'FOR') }))
+    const games = ((request && request.games) || []).slice(0, max)
+      .map(game => ({ home: team(game && game.homeId, 'CAS'), away: team(game && game.awayId, 'FOR'), when: upper(game && game.when) }))
       .filter(game => game.home && game.away);
     return { games, title: upper(request && request.title), when: upper(request && request.when) };
   }
 
-  window.PlacarTvNextRules = { nextSnapshot };
+  // Dia e hora de um jogo separados: a hora vai grande na caixa branca, o dia embaixo. "21H30", "21:30", "19H".
+  function whenParts(value) {
+    const full = upper(value);
+    const match = full.match(/(^|[^\d])(\d{1,2})\s*(?:[:H]\s*(\d{2})?)(?!\d)/);
+    if (!match || Number(match[2]) > 23 || (match[3] && Number(match[3]) > 59)) {
+      return /\d/.test(full) ? { time: '', day: full } : { time: full, day: '' };
+    }
+    const time = `${match[2].padStart(2, '0')}:${match[3] || '00'}`;
+    const day = (full.slice(0, match.index + match[1].length) + ' ' + full.slice(match.index + match[0].length))
+      .replace(/\s+/g, ' ').replace(/^[\s·\-,|]+|[\s·\-,|]+$/g, '').trim();
+    return { time, day };
+  }
+
+  window.PlacarTvNextRules = { nextSnapshot, whenParts };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -141,44 +155,58 @@
     return img;
   }
 
+  // Próximos jogos do Geométrico em escadinha (mockup aprovado em 2026-11-06, opção C): o título no bloco preto no
+  // canto; cada jogo uma linha que desce e anda um degrau (40 px) para a esquerda; os times no bloco preto separados
+  // pela linha branca (sem X), a faixa de cada time embaixo do seu lado, e na ponta o bloco branco com a hora grande e o
+  // dia embaixo. Até 4 jogos; cada um com o seu dia e hora (vazio: o dia e hora geral).
+  const GEO_RIGHT = 1866;
+  const GEO_TOP = 39;
+  const GEO_TITLE_H = 36;
+  const GEO_ROW_STEP = 96;
+  const GEO_STEP_X = 40;
+  const GEO_BAND_W = 330;
+  const GEO_TIME_W = 150;
   function buildGeo(snap) {
     const root = document.getElementById('overlayRoot') || document.body;
     box = make('tvn-box is-geo', root);
-    info = null;
-    if (snap.title || snap.when) {
-      info = make('tvn-info', box);
-      if (snap.title) make('tvn-title', info).textContent = snap.title;
-      if (snap.when) make('tvn-when', info).textContent = snap.when;
-    }
-    const gamesWrap = make('tvn-geo-games', box);
-    gamesWrap.style.height = `${snap.games.length * 66 + 2}px`;
+    info = make('tvn-geo-title', box);
+    info.textContent = ['PRÓXIMOS JOGOS', snap.title].filter(Boolean).join(' · ');
+    info.style.right = `${1920 - GEO_RIGHT}px`;
+    info.style.top = `${GEO_TOP}px`;
+    const parts = window.PlacarTvNextRules.whenParts;
     rows = snap.games.map((game, index) => {
-      const row = make('tvn-geo-row', gamesWrap);
-      row.style.top = `${index * 66}px`;
-      const home = make('tvn-band is-home', row);
-      const cHome = geoCrestInto(home, game.home);
-      const abbrHome = make('tvn-geo-abbr', home, 'span');
-      abbrHome.textContent = game.home.abbr;
-      const homeFoot = make('tvn-geo-foot', home);
-      make('tvn-geo-wline', homeFoot, 'i');
-      const homeBar = make('tvn-geo-bar', homeFoot, 'b');
-      homeBar.style.background = `linear-gradient(90deg, ${liftColor(game.home.color)} 50%, #000 50%)`;
-
-      const vs = make('tvn-geo-vs', row);
-      make('', vs, 'span').textContent = 'X';
-
-      const away = make('tvn-band is-away', row);
-      const abbrAway = make('tvn-geo-abbr', away, 'span');
-      abbrAway.textContent = game.away.abbr;
-      const cAway = geoCrestInto(away, game.away);
-      const awayFoot = make('tvn-geo-foot', away);
-      make('tvn-geo-wline', awayFoot, 'i');
-      const awayBar = make('tvn-geo-bar', awayFoot, 'b');
-      awayBar.style.background = `linear-gradient(90deg, #000 50%, ${liftColor(game.away.color)} 50%)`;
-
-      return { home, away, vs, crests: [cHome, cAway] };
+      const top = GEO_TOP + GEO_TITLE_H + index * GEO_ROW_STEP;
+      const bandLeft = GEO_RIGHT - index * GEO_STEP_X - GEO_BAND_W;
+      const time = make('tvn-geo-time', box);
+      Object.assign(time.style, { left: `${bandLeft - GEO_TIME_W}px`, top: `${top}px` });
+      const when = parts(game.when || snap.when);
+      const hour = make('tvn-geo-hour', time);
+      hour.textContent = when.time;
+      if (when.day) make('tvn-geo-day', time).textContent = when.day;
+      else time.classList.add('is-single');
+      const band = make('tvn-geo-band', box);
+      Object.assign(band.style, { left: `${bandLeft}px`, top: `${top}px` });
+      const half = (team, side) => {
+        const node = make(`tvn-geo-half is-${side}`, band);
+        const crest = geoCrestInto(node, team);
+        make('tvn-geo-abbr', node, 'span').textContent = team.abbr;
+        return crest;
+      };
+      const cHome = half(game.home, 'home');
+      make('tvn-geo-line', band, 'i');
+      const cAway = half(game.away, 'away');
+      const foot = (team, side) => {
+        const node = make(`tvn-geo-foot is-${side}`, band);
+        make('tvn-geo-wline', node, 'i');
+        const bar = make('tvn-geo-bar', node, 'b');
+        const color = liftColor(team.color);
+        bar.style.background = side === 'home' ? `linear-gradient(90deg, ${color} 50%, #000 50%)` : `linear-gradient(90deg, #000 50%, ${color} 50%)`;
+      };
+      foot(game.home, 'home');
+      foot(game.away, 'away');
+      return { band, time, hour, crests: [cHome, cAway] };
     });
-    entryMs = 850 + rows.length * STAGGER;
+    entryMs = 700 + rows.length * STAGGER;
   }
 
   function build(snap, geo = false) {
@@ -212,23 +240,21 @@
   // Entrada: escudos surgem (um jogo depois do outro); as faixas saem de trás deles rumo ao meio; o texto por último.
   function applyEntry(ms) {
     if (isGeo) {
+      // O título desce; cada degrau: o bloco dos times abre da direita para a esquerda e o bloco branco sai de trás
+      // dele; a hora sobe por último.
+      const t = span(ms, 0, 350);
+      info.style.clipPath = t >= 1 ? '' : `inset(${((1 - t) * 100).toFixed(2)}% 0 0 0)`;
+      info.style.transform = t >= 1 ? '' : `translateY(${(-(1 - t) * 20).toFixed(1)}px)`;
       rows.forEach((row, index) => {
-        const d = index * STAGGER;
-        const pop = span(ms, d, d + 300);
-        const open = span(ms, d + 180, d + 600);
-        if (row.vs) {
-          const side = ((1 - pop) * 50).toFixed(2);
-          row.vs.style.clipPath = pop >= 1 ? '' : `inset(0 ${side}% 0 ${side}%)`;
-        }
-        row.home.style.clipPath = open >= 1 ? '' : `inset(0 0 0 ${((1 - open) * 100).toFixed(2)}%)`;
-        row.away.style.clipPath = open >= 1 ? '' : `inset(0 ${((1 - open) * 100).toFixed(2)}% 0 0)`;
+        const d = 200 + index * STAGGER;
+        const open = span(ms, d, d + 420);
+        row.band.style.clipPath = open >= 1 ? '' : `inset(0 0 0 ${((1 - open) * 100).toFixed(2)}%)`;
+        const slide = span(ms, d + 250, d + 600);
+        row.time.style.clipPath = slide >= 1 ? '' : `inset(0 0 0 ${((1 - slide) * 100).toFixed(2)}%)`;
+        row.time.style.transform = slide >= 1 ? '' : `translateX(${((1 - slide) * 60).toFixed(1)}px)`;
+        const up = span(ms, d + 400, d + 650);
+        row.hour.style.opacity = String(up);
       });
-      if (info) {
-        const start = 450 + rows.length * STAGGER;
-        const p = span(ms, start, start + 380);
-        info.style.clipPath = p >= 1 ? '' : `inset(${((1 - p) * 100).toFixed(2)}% 0 0 0)`;
-        info.style.transform = p >= 1 ? '' : `translateY(${((1 - p) * 24).toFixed(1)}px)`;
-      }
       return;
     }
     rows.forEach((row, index) => {
@@ -260,7 +286,7 @@
   }
 
   function start(request, catalog, options = {}) {
-    const snap = nextSnapshot(request, catalog);
+    const snap = nextSnapshot(request, catalog, options.geo ? 4 : 2);
     if (!snap.games.length) return false;
     stop(false);
     isGeo = Boolean(options.geo);

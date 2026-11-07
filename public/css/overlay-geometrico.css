@@ -135,20 +135,22 @@
 .geo-legend-box{width:12px;height:12px}
 
 /* Mini Tabela Lateral (320px) */
-.geo-mini-table{position:absolute;left:54.13px;top:180px;width:320px;background:#000;border:2px solid #fff;user-select:none;pointer-events:auto}
-.geo-mini-top{background:#fff;color:#000;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font:900 15px/1 'League Spartan',Arial,sans-serif;text-transform:uppercase;letter-spacing:1px}
-.geo-mini-tag{font:400 14px/1 Anton,Impact,sans-serif;background:#000;color:#fff;padding:1px 8px}
-.geo-mini-row{display:grid;grid-template-columns:44px 1fr 55px;height:42px;background:#000;border-bottom:1px solid #1f1f1f;align-items:center;position:relative}
-.geo-mini-row.active{background:#0e0e0e}
-.geo-mini-pillar{position:absolute;left:0;top:0;bottom:0;width:5px;z-index:10}
-.geo-mini-pos{height:100%;display:flex;align-items:center;justify-content:center;font:400 20px/1 Anton,Impact,sans-serif;color:#fff}
-.geo-mini-pos.g4{background:#fff;color:#000}
-.geo-mini-pos.z4{background:#c3281e;color:#fff}
-.geo-mini-team{height:100%;display:flex;align-items:center;gap:10px;padding-left:12px;overflow:hidden}
-.geo-mini-crest{width:22px;height:22px;background:#111;border:1px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 9px/1 Anton,Impact,sans-serif;color:#fff;flex-shrink:0;overflow:hidden}
+/* Tabela mini (mockup aprovado em 2026-11-06): presa embaixo do placar, da largura dele; medidas no geo-table.js. */
+.geo-mini-table{position:absolute;height:400px;user-select:none}
+.geo-mini-head{position:absolute;left:0;top:0;right:0;height:34px;background:#fff;color:#111;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 12px 0;box-sizing:border-box;font:700 17px/1 'League Spartan',Arial,sans-serif;letter-spacing:.5px;white-space:nowrap}
+.geo-mini-title{overflow:hidden;text-overflow:clip}
+.geo-mini-live{color:#c00;flex:none}
+.geo-mini-row{position:absolute;left:0;right:0;height:44px;background:#000;display:flex;align-items:center}
+.geo-mini-pos{flex:none;width:44px;height:44px;color:#000;font:400 26px/44px Anton,Impact,sans-serif;text-align:center}
+.geo-mini-crest{flex:none;width:30px;height:30px;margin:0 10px;display:flex;align-items:center;justify-content:center;color:#fff;font:400 13px/1 Anton,Impact,sans-serif}
 .geo-mini-crest-img{width:100%;height:100%;object-fit:contain}
-.geo-mini-name{font:400 22px/1 Anton,Impact,sans-serif;color:#fff;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.geo-mini-pts{height:100%;display:flex;align-items:center;justify-content:flex-end;font:400 26px/1 Anton,Impact,sans-serif;color:#fff;padding-right:14px}
+.geo-mini-name{flex:1;min-width:0;overflow:hidden}
+.geo-mini-label{display:inline-block;color:#fff;font:400 25px/44px Anton,Impact,sans-serif;white-space:nowrap;transform-origin:left center}
+.geo-mini-sg{flex:none;width:44px;color:#9a9a9a;font:700 17px/44px 'League Spartan',Arial,sans-serif;text-align:center}
+.geo-mini-pts{flex:none;width:52px;height:44px;background:#fff;color:#000;font:400 28px/44px Anton,Impact,sans-serif;text-align:center}
+.geo-mini-strip{position:absolute;left:0;right:0;height:12px}
+.geo-mini-strip i{display:block;height:2px;background:#fff}
+.geo-mini-strip b{display:block;height:10px}
 
 
 /* Escalação do Geométrico em tela cheia: linhas (painéis em degrau) e depois o campo. */
@@ -345,23 +347,26 @@
 .tvl-box.is-geo .tvl-comp .tvl-geo-wline{height:2px}
 .tvl-box.is-geo .tvl-geo-bar{display:block;height:7.53px}
 .tvl-box.is-geo .tvl-comp .tvl-geo-bar{height:5.5px}
-/* Próximos jogos no Modelo Geométrico (escadinha no canto superior direito). */
-.tvn-box.is-geo{position:absolute;left:1480px;top:39.32px;width:386px;height:auto;font-family:'League Spartan',Arial,sans-serif;z-index:15}
-.tvn-box.is-geo .tvn-info{position:relative;left:auto;top:auto;width:100%;height:36px;margin-bottom:-6px;padding:0;background:transparent;box-shadow:none;display:flex;align-items:flex-end;z-index:1}
-.tvn-box.is-geo .tvn-title{height:36px;background:#fff;color:#111;font:700 18px/32px 'League Spartan',Arial,sans-serif;padding:0 14px 6px;letter-spacing:.6px;white-space:nowrap;box-sizing:border-box}
-.tvn-box.is-geo .tvn-when{flex:1;height:30px;margin:0;background:#000;color:#fff;font:700 15px/24px 'League Spartan',Arial,sans-serif;padding:0 12px 6px;letter-spacing:.6px;white-space:nowrap;text-align:center;border-top:2px solid #fff;box-sizing:border-box}
-.tvn-box.is-geo .tvn-geo-games{position:relative;width:386px;z-index:2}
-.tvn-box.is-geo .tvn-geo-row{position:absolute;left:0;width:386px;height:68px}
-.tvn-box.is-geo .tvn-band{position:absolute;top:6px;width:162px;height:56px;background:#000;box-shadow:none;display:flex;align-items:center;padding:0 12px 8px;gap:10px;box-sizing:border-box}
-.tvn-box.is-geo .tvn-band.is-home{left:0}
-.tvn-box.is-geo .tvn-band.is-away{left:224px}
-.tvn-box.is-geo .tvn-crest{position:relative;left:auto;top:auto;width:36px;height:36px;flex:none;filter:none}
-.tvn-box.is-geo .tvn-crest.is-fallback{background:#111;border:1.5px solid #fff;border-radius:50%;font:400 15px/33px Anton,Impact,sans-serif;color:#fff}
-.tvn-box.is-geo .tvn-geo-abbr{flex:1;font:400 33px/1 Anton,Impact,sans-serif;color:#fff;text-align:center;letter-spacing:.5px;white-space:nowrap}
-.tvn-box.is-geo .tvn-geo-vs{position:absolute;left:162px;top:0;width:62px;height:68px;background:#000;display:flex;align-items:center;justify-content:center;border-left:2px solid #222;border-right:2px solid #222;box-sizing:border-box;z-index:2;font:400 32px/1 Anton,Impact,sans-serif;color:#fff}
-.tvn-box.is-geo .tvn-geo-foot{position:absolute;left:0;right:0;bottom:0;height:8px}
+/* Próximos jogos no Modelo Geométrico: escadinha no canto superior direito (opção C aprovada em 2026-11-06). */
+.tvn-box.is-geo{position:absolute;left:0;top:0;width:1920px;height:1080px;font-family:'League Spartan',Arial,sans-serif;z-index:15;pointer-events:none}
+.tvn-box.is-geo .tvn-geo-title{position:absolute;height:36px;background:#000;color:#fff;font:700 18px/38px 'League Spartan',Arial,sans-serif;padding:0 16px;letter-spacing:1px;white-space:nowrap}
+.tvn-box.is-geo .tvn-geo-time{position:absolute;width:150px;height:72px;background:#fff;color:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.tvn-box.is-geo .tvn-geo-hour{font:400 40px/44px Anton,Impact,sans-serif;white-space:nowrap}
+.tvn-box.is-geo .tvn-geo-time.is-single .tvn-geo-hour{font-size:36px}
+.tvn-box.is-geo .tvn-geo-day{font:700 15px/18px 'League Spartan',Arial,sans-serif;letter-spacing:.5px;white-space:nowrap;max-width:140px;overflow:hidden}
+.tvn-box.is-geo .tvn-geo-band{position:absolute;width:330px;height:84px;display:flex;align-items:flex-start}
+.tvn-box.is-geo .tvn-geo-half{flex:1;height:72px;background:#000;display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box}
+.tvn-box.is-geo .tvn-geo-half.is-away{flex-direction:row-reverse}
+.tvn-box.is-geo .tvn-geo-line{width:2px;height:72px;background:#000;position:relative;flex:none}
+.tvn-box.is-geo .tvn-geo-line:after{content:"";position:absolute;left:0;top:16px;width:2px;height:40px;background:#fff}
+.tvn-box.is-geo .tvn-crest{position:relative;left:auto;top:auto;width:44px;height:44px;flex:none;filter:none;object-fit:contain}
+.tvn-box.is-geo .tvn-crest.is-fallback{width:auto;height:auto;background:transparent;border:0;font:400 18px/1 Anton,Impact,sans-serif;color:#fff}
+.tvn-box.is-geo .tvn-geo-abbr{font:400 40px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:.5px;white-space:nowrap}
+.tvn-box.is-geo .tvn-geo-foot{position:absolute;top:72px;width:165px;height:12px}
+.tvn-box.is-geo .tvn-geo-foot.is-home{left:0}
+.tvn-box.is-geo .tvn-geo-foot.is-away{right:0}
 .tvn-box.is-geo .tvn-geo-wline{display:block;height:2px;background:#fff}
-.tvn-box.is-geo .tvn-geo-bar{display:block;height:6px}
+.tvn-box.is-geo .tvn-geo-bar{display:block;height:10px}
 /* Promo de evento no Modelo Geométrico (escadinha no canto superior direito). */
 /* Promo de evento (mockup aprovado 2026-11-06): logo no quadrado branco grande no canto, título e linha em degrau à esquerda. */
 .tvp-box.is-geo{position:absolute;left:0;top:0;width:1920px;height:300px;font-family:'League Spartan',Arial,sans-serif;z-index:15;pointer-events:none}
@@ -455,3 +460,51 @@
 .ggr-live b{display:block;height:10px}
 /* Número da página nas telas cheias com mais de uma página (confrontos, jogos da rodada). */
 .gcu-page-count{position:absolute;right:120px;top:96px;color:#9a9a9a;font:700 18px/1 'League Spartan',Arial,sans-serif;letter-spacing:2px}
+
+/* ---- Bloco C do Geométrico (mockups aprovados em 2026-11-06): resultado, público, próximo jogo no centro, enquete ---- */
+.tvt-box.is-geo .tg-strip{position:absolute;height:12px}
+.tvt-box.is-geo .tg-strip i{display:block;height:2px;background:#fff}
+.tvt-box.is-geo .tg-strip b{display:block;height:10px}
+.tvt-box.is-geo .tg-crest{position:absolute;background:#000;display:flex;align-items:center;justify-content:center}
+.tvt-box.is-geo .tg-crest-img{object-fit:contain}
+.tvt-box.is-geo .tg-crest-img.is-fallback{color:#fff;font:400 26px/1 Anton,Impact,sans-serif;text-align:center}
+/* Resultado */
+.tvt-box.is-geo .tg-res-title{position:absolute;height:40px;background:#000;color:#fff;padding:0 18px;display:flex;align-items:center;font:700 20px/1 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap}
+.tvt-box.is-geo .tg-res-title .tvt-label{padding-top:3px}
+.tvt-box.is-geo .tg-res-team{position:absolute}
+.tvt-box.is-geo .tg-res-abbr{position:absolute;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:400 54px/1 Anton,Impact,sans-serif;letter-spacing:.5px}
+.tvt-box.is-geo .tg-res-abbr .tvt-label{transform-origin:center center}
+.tvt-box.is-geo .tg-res-square{position:absolute;background:#000;color:#fff;display:flex;z-index:2}
+.tvt-box.is-geo .tg-res-num{flex:1;text-align:center;font:400 90px/100px Anton,Impact,sans-serif}
+.tvt-box.is-geo .tg-res-line{position:absolute;left:50%;top:22px;width:2px;height:56px;margin-left:-1px;background:#fff}
+.tvt-box.is-geo .tg-res-body{position:absolute;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font:700 22px/1 'League Spartan',Arial,sans-serif;letter-spacing:.5px;white-space:nowrap;z-index:1}
+.tvt-box.is-geo .tg-res-body .tvt-label{padding-top:3px;transform-origin:center center}
+/* Público */
+.tvt-box.is-geo .tg-crowd-num{position:absolute;background:#000;color:#fff;text-align:center;font:400 104px/122px Anton,Impact,sans-serif;letter-spacing:2px;white-space:nowrap}
+.tvt-box.is-geo .tg-crowd-title,.tvt-box.is-geo .tg-crowd-line{position:absolute;background:#fff;color:#111;display:flex;align-items:center;font:700 20px/1 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap}
+.tvt-box.is-geo .tg-crowd-title{height:40px;padding:3px 18px 0}
+.tvt-box.is-geo .tg-crowd-line{height:44px;padding:3px 22px 0;font-size:24px}
+/* Próximo jogo no centro */
+.tvt-box.is-geo .tg-mu-team{position:absolute}
+.tvt-box.is-geo .tg-mu-name{position:absolute;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:400 56px/1 Anton,Impact,sans-serif;letter-spacing:.5px}
+.tvt-box.is-geo .tg-mu-name .tvt-label{transform-origin:center center}
+.tvt-box.is-geo .tg-mu-mid{position:absolute;background:#000}
+.tvt-box.is-geo .tg-mu-top{position:absolute;transform:translateX(-50%);height:40px;background:#fff;color:#111;padding:3px 22px 0;display:flex;align-items:center;font:700 20px/1 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap}
+.tvt-box.is-geo .tg-mu-bottom{position:absolute;transform:translateX(-50%);height:44px;display:flex;white-space:nowrap;font:700 24px/47px 'League Spartan',Arial,sans-serif;letter-spacing:1px}
+.tvt-box.is-geo .tg-mu-when{background:#000;color:#fff;padding:0 26px}
+.tvt-box.is-geo .tg-mu-bottom.is-now .tg-mu-when{background:#e10600}
+.tvt-box.is-geo .tg-mu-tag{background:#fff;color:#111;padding:0 20px}
+/* Enquete */
+.tvt-box.is-geo .tg-poll-tag{position:absolute;height:40px;background:#fff;color:#111;padding:3px 18px 0;display:flex;align-items:center;font:700 20px/1 'League Spartan',Arial,sans-serif;letter-spacing:1px}
+.tvt-box.is-geo .tg-poll-question{position:absolute;height:92px;background:#000;color:#fff;padding:0 28px;display:flex;align-items:center;font:400 54px/1 Anton,Impact,sans-serif;letter-spacing:.5px;white-space:nowrap}
+.tvt-box.is-geo .tg-poll-row{position:absolute;background:#000;display:flex;align-items:center}
+.tvt-box.is-geo .tg-poll-label{width:300px;padding-left:26px;box-sizing:border-box;color:#fff;font:400 34px/1 Anton,Impact,sans-serif;white-space:nowrap}
+.tvt-box.is-geo .tg-poll-track{width:380px;height:14px;background:#2b2b2b;position:relative}
+.tvt-box.is-geo .tg-poll-track i{position:absolute;left:0;top:0;height:14px;width:0;background:#737373}
+.tvt-box.is-geo .tg-poll-row.is-win .tg-poll-track i{background:#fff}
+.tvt-box.is-geo .tg-poll-space{flex:1}
+.tvt-box.is-geo .tg-poll-pct{width:150px;height:100%;background:#737373;color:#fff;font:400 36px/62px Anton,Impact,sans-serif;text-align:center}
+.tvt-box.is-geo .tg-poll-row.is-win .tg-poll-pct{background:#fff;color:#000}
+.tvt-box.is-geo .tg-poll-qr{position:absolute;background:#fff}
+.tvt-box.is-geo .tg-poll-code{position:absolute;left:19px;top:19px;width:168px;height:168px;object-fit:contain}
+.tvt-box.is-geo .tg-poll-call{position:absolute;left:0;top:206px;width:206px;height:34px;background:#000;color:#fff;font:700 17px/36px 'League Spartan',Arial,sans-serif;text-align:center;letter-spacing:.5px;white-space:nowrap;overflow:hidden}

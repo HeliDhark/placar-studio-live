@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.123
+PLACAR STUDIO LIVE 1.0.124
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,13 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Geométrico, bloco C (1.0.124): telas novas no desenho do Geométrico. Tabela mini presa embaixo do placar, da largura
+dele (cabeçalho branco com "AO VIVO", posição na cor da zona, nome inteiro, saldo, pontos e faixa nos times do jogo),
+com entrada e saída animadas. Resultado: o placar grande com escudos, o texto na caixa do relógio e o campeonato em
+cima. Público: o número grande contando, título em cima e "PRESENTES" no pé. Próximo jogo no centro: os dois times
+de frente, só a linha branca no meio (sem X). Enquete em degraus (a opção da frente branca, as outras cinza).
+Próximos jogos: escadinha no canto, até 4 jogos (o Modelo TV continua com 2), cada um com o seu dia e hora no painel.
 
 Geométrico, bloco B (1.0.123): o acréscimo entra animado no relógio do placar (o cinza abre e o "+N" sobe; troca
 subindo; sai fechando). Jogo decidido nos pênaltis: no fim, a caixa do relógio mostra "PÊN. 4 × 3" e, no placar

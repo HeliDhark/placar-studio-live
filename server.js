@@ -1455,8 +1455,9 @@ function migrateState(value) {
     action: nextShow.action === 'show' ? 'show' : 'hide',
     seconds: nextSeconds ? Math.max(1, Math.min(120, nextSeconds)) : 10,
     fixed: Boolean(nextShow.fixed),
-    games: (Array.isArray(nextShow.games) ? nextShow.games : []).filter(safeObject).slice(0, 2)
-      .map(game => ({ homeId: cleanId(game.homeId), awayId: cleanId(game.awayId) })),
+    // Até 4 jogos (o Geométrico mostra 4 em escadinha; o Modelo TV usa os 2 primeiros), cada um com o seu dia e hora.
+    games: (Array.isArray(nextShow.games) ? nextShow.games : []).filter(safeObject).slice(0, 4)
+      .map(game => ({ homeId: cleanId(game.homeId), awayId: cleanId(game.awayId), when: cleanText(game.when, 30) })),
     title: cleanText(nextShow.title, 40),
     when: cleanText(nextShow.when, 40)
   };

@@ -193,44 +193,76 @@
     if (snap.pages.length > 1) make('gtb-legend-page', foot, 'span').textContent = `PÁGINA ${pageIndex + 1} DE ${snap.pages.length}`;
   }
 
-  function renderMiniTable(snap, pageIndex, container) {
+  // Tabela mini (mockup aprovado em 2026-11-06): presa embaixo do placar, da largura dele. Cabeçalho na caixa branca
+  // (campeonato · grupo, "● AO VIVO" com a rodada rolando); cada linha: posição no quadrado na cor da zona (branco sem
+  // zona), escudo, nome inteiro (apertado se não couber), saldo em cinza e pontos na caixa branca; os dois times do
+  // jogo com a faixa branca + cor embaixo. Entrada: o cabeçalho desce de trás do relógio, as linhas abrem da esquerda
+  // uma após a outra e as faixas aparecem por último; a saída faz o contrário.
+  const MINI = { left: 54.13, top: 182, width: 336.74, head: 34, row: 44, step: 58, max: 6 };
+  function miniTitle(snap, pageIndex) {
+    const full = (snap.pageTitles && snap.pageTitles[pageIndex]) || snap.competition || '';
+    const live = / · AO VIVO$/.test(full);
+    return { title: full.replace(/ · AO VIVO$/, ''), live };
+  }
+  function renderMiniTable(snap, pageIndex, container, instant) {
     container.innerHTML = '';
     const mini = make('geo-mini-table', container);
-
-    const top = make('div', mini);
-    top.className = 'geo-mini-top';
-    const topTitle = make('span', top);
-    topTitle.textContent = snap.competition;
-    if (snap.group) {
-      const topGrp = make('span', top);
-      topGrp.className = 'geo-mini-tag';
-      topGrp.textContent = snap.group;
-    }
-
-    const rows = (snap.pages && snap.pages[pageIndex]) || [];
-    rows.slice(0, 6).forEach(r => {
-      const rowEl = make(`geo-mini-row ${r.live ? 'active' : ''}`, mini);
-
-      const pillar = make('div', rowEl);
-      pillar.className = 'geo-mini-pillar';
-      pillar.style.background = r.primary;
-
-      const posEl = make(`geo-mini-pos ${r.zoneType || ''}`, rowEl);
-      posEl.textContent = r.position;
-
-      const teamEl = make('geo-mini-team', rowEl);
-      const crestWrap = make('geo-mini-crest', teamEl);
-      if (r.crest) image(r.crest, 'geo-mini-crest-img', crestWrap);
-      else crestWrap.textContent = r.abbr.slice(0, 3);
-
-      const nameEl = make('span', teamEl);
-      nameEl.className = 'geo-mini-name';
-      nameEl.textContent = r.name;
-
-      const ptsEl = make('div', rowEl);
-      ptsEl.className = 'geo-mini-pts';
-      ptsEl.textContent = r.p;
+    Object.assign(mini.style, { left: `${MINI.left}px`, top: `${MINI.top}px`, width: `${MINI.width}px` });
+    const { title, live } = miniTitle(snap, pageIndex);
+    const head = make('geo-mini-head', mini);
+    make('geo-mini-title', head, 'span').textContent = title;
+    if (live) make('geo-mini-live', head, 'span').textContent = '● AO VIVO';
+    const rows = ((snap.pages && snap.pages[pageIndex]) || []).slice(0, MINI.max);
+    const parts = rows.map((r, index) => {
+      const row = make(`geo-mini-row${r.live ? ' is-live' : ''}`, mini);
+      row.style.top = `${MINI.head + 6 + index * MINI.step}px`;
+      const pos = make('geo-mini-pos', row);
+      pos.textContent = r.position;
+      pos.style.background = r.zoneColor || '#fff';
+      const crest = make('geo-mini-crest', row);
+      if (r.crest) image(r.crest, 'geo-mini-crest-img', crest, () => { crest.textContent = r.abbr.slice(0, 3); });
+      else crest.textContent = r.abbr.slice(0, 3);
+      const nameBox = make('geo-mini-name', row);
+      const name = make('geo-mini-label', nameBox, 'span');
+      name.textContent = r.name;
+      make('geo-mini-sg', row).textContent = r.sg;
+      make('geo-mini-pts', row).textContent = r.p;
+      let strip = null;
+      if (r.live) {
+        strip = make('geo-mini-strip', mini);
+        strip.style.top = `${MINI.head + 6 + index * MINI.step + MINI.row}px`;
+        make('', strip, 'i');
+        make('', strip, 'b').style.background = `linear-gradient(90deg, ${r.primary} 50%, #000 50%)`;
+      }
+      return { row, name, nameBox, strip };
     });
+    // Nome comprido: aperta na horizontal (não corta com "...").
+    const fit = () => parts.forEach(({ name, nameBox }) => {
+      name.style.transform = '';
+      const room = nameBox.clientWidth;
+      if (name.scrollWidth > room && room > 0) name.style.transform = `scaleX(${(room / name.scrollWidth).toFixed(4)})`;
+    });
+    fit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    if (instant) return;
+    const curve = 'cubic-bezier(.42,0,0,1)';
+    head.animate([{ clipPath: 'inset(0 0 100% 0)', transform: 'translateY(-34px)' }, { clipPath: 'inset(0 0 0 0)', transform: 'translateY(0)' }], { duration: 350, easing: curve, fill: 'both' });
+    parts.forEach(({ row }, index) => row.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 400, delay: 250 + index * 90, easing: curve, fill: 'both' }));
+    const stripsAt = 250 + parts.length * 90 + 250;
+    parts.forEach(({ strip }) => { if (strip) strip.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 350, delay: stripsAt, easing: curve, fill: 'both' }); });
+  }
+
+  // Saída da mini: faixas, linhas de baixo para cima e o cabeçalho sobe para trás do relógio.
+  function leaveMini(oldStage, onEnd) {
+    const curve = 'cubic-bezier(.42,0,0,1)';
+    const strips = [...oldStage.querySelectorAll('.geo-mini-strip')];
+    const rows = [...oldStage.querySelectorAll('.geo-mini-row')].reverse();
+    const head = oldStage.querySelector('.geo-mini-head');
+    strips.forEach(node => node.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], { duration: 200, easing: curve, fill: 'forwards' }));
+    rows.forEach((node, index) => node.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], { duration: 300, delay: 100 + index * 60, easing: curve, fill: 'forwards' }));
+    const headAt = 100 + rows.length * 60 + 150;
+    if (head) head.animate([{ clipPath: 'inset(0 0 0 0)', transform: 'translateY(0)' }, { clipPath: 'inset(0 0 100% 0)', transform: 'translateY(-34px)' }], { duration: 250, delay: headAt, easing: curve, fill: 'forwards' });
+    setTimeout(onEnd, headAt + 260);
   }
 
   function start(snap, options = {}, onDone) {
@@ -248,7 +280,7 @@
     function showCurrent() {
       if (!stage || !running) return;
       if (snap.kind === 'full') renderFullTable(snap, currentPageIndex, stage);
-      else renderMiniTable(snap, currentPageIndex, stage);
+      else renderMiniTable(snap, currentPageIndex, stage, Boolean(options.instant));
     }
 
     showCurrent();
@@ -284,6 +316,7 @@
     timer = null;
     pageTimer = null;
     const oldStage = stage;
+    const wasMini = currentKind === 'mini';
     stage = null;
     running = false;
     currentKind = null;
@@ -296,6 +329,14 @@
     if (!animated) {
       if (oldStage.parentNode) oldStage.parentNode.removeChild(oldStage);
       if (done) { const fn = done; done = null; fn(); }
+      return;
+    }
+
+    if (wasMini && oldStage.querySelector('.geo-mini-head')) {
+      leaveMini(oldStage, () => {
+        if (oldStage.parentNode) oldStage.parentNode.removeChild(oldStage);
+        if (done) { const fn = done; done = null; fn(); }
+      });
       return;
     }
 
