@@ -697,6 +697,34 @@
     };
   }
 
+  // Notas dos jogadores (SofaScore), com os números do jogo: para o "melhor em campo".
+  function extractRatings(nextData) {
+    const lineupsData = ((nextData && nextData.props && nextData.props.pageProps) || {}).lineups || (nextData && nextData.lineups) || null;
+    if (!lineupsData) return null;
+    const count = value => Math.max(0, Math.floor(Number(value) || 0));
+    const list = [];
+    ['home', 'away'].forEach(side => {
+      const players = lineupsData[side] && Array.isArray(lineupsData[side].players) ? lineupsData[side].players : [];
+      players.forEach(p => {
+        const stats = (p && p.statistics) || {};
+        const rating = Number(stats.rating);
+        if (!Number.isFinite(rating) || rating <= 0) return;
+        const pl = (p && p.player) || {};
+        list.push({
+          side, externalId: pl.id ? String(pl.id) : '', name: clean(pl.name || pl.shortName || ''),
+          number: clean(pl.jerseyNumber || pl.shirtNumber || p.jerseyNumber || p.shirtNumber || ''),
+          position: normalizePlayerPosition(p.position || pl.position),
+          rating: Math.round(rating * 10) / 10,
+          goals: count(stats.goals), assists: count(stats.goalAssist),
+          shots: count(stats.onTargetScoringAttempt) + count(stats.shotOffTarget) + count(stats.blockedScoringAttempt),
+          passes: count(stats.totalPass), accuratePasses: count(stats.accuratePass),
+          photo: pl.id ? `/api/image-proxy?url=${encodeURIComponent(`https://img.sofascore.com/api/v1/player/${pl.id}/image`)}` : ''
+        });
+      });
+    });
+    return list.length ? list : null;
+  }
+
   function extractLineups(nextData, doc, event) {
     const pageProps = (nextData && nextData.props && nextData.props.pageProps) || {};
     const lineupsData = pageProps.lineups || (nextData && nextData.lineups) || null;
@@ -975,6 +1003,7 @@
     const cards = extractCards(incidents);
     const substitutions = extractSubstitutions(incidents);
     const lineups = extractLineups(nextData, doc, event);
+    const ratings = extractRatings(nextData);
     const stats = extractStats(nextData, doc);
     const aggregate = extractAggregate(event, doc);
     const shootout = extractPenaltyShootout(nextData, event, incidents, doc);
@@ -1046,6 +1075,7 @@
       cards,
       substitutions,
       lineups,
+      ratings,
       stats,
       roundFeed,
       standingsFeed,
@@ -1078,8 +1108,8 @@
       return liveDataCache;
     }
     try {
-      const shouldFetchLineups = !liveDataCache.lineups
-        || (liveDataCache.lineups.confirmed !== true && now - liveDataCache.lastLineupsAt > 60000);
+      // A cada minuto (as notas dos jogadores mudam durante o jogo).
+      const shouldFetchLineups = !liveDataCache.lineups || now - liveDataCache.lastLineupsAt > 60000;
       const shouldFetchStats = !liveDataCache.stats || now - liveDataCache.lastStatsAt > 10000;
 
       const fetchEndpoint = async path => {
@@ -1206,6 +1236,7 @@
       extractAggregate,
       extractPenaltyShootout,
       extractRoundFeed,
+      extractRatings,
       extractStandingsFeed,
       extractReferee
     };

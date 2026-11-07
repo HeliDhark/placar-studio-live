@@ -804,6 +804,9 @@ function normalizeMatchTimes(match) {
   // Apresentação dos times (Modelo 3): estádio, cidade e rodada/fase digitados por jogo.
   match.stadium = cleanText(match.stadium, 60);
   match.city = cleanText(match.city, 60);
+  // Estádio e clima (Geométrico): público e clima digitados.
+  match.attendance = cleanText(match.attendance, 12);
+  match.weather = cleanText(match.weather, 40);
   match.round = cleanText(match.round, 60);
   // Rodapé da apresentação (Modelo Linha): data e hora digitadas por jogo.
   match.date = cleanText(match.date, 30);
@@ -909,6 +912,18 @@ function normalizeTeamCities(teams) {
   return teams;
 }
 
+// Notas do SofaScore por jogador (até 60), com os números do jogo; vazio quando não vieram.
+function normalizeRatings(source) {
+  const count = value => Math.max(0, Math.min(999, Math.floor(Number(value) || 0)));
+  return (Array.isArray(source) ? source : []).filter(safeObject).slice(0, 60).map(item => ({
+    side: item.side === 'away' ? 'away' : 'home', externalId: cleanText(item.externalId, 20), name: cleanText(item.name, 80),
+    number: cleanText(item.number, 4), position: cleanText(item.position, 4),
+    rating: Math.max(0, Math.min(10, Math.round((Number(item.rating) || 0) * 10) / 10)),
+    goals: count(item.goals), assists: count(item.assists), shots: count(item.shots), passes: count(item.passes), accuratePasses: count(item.accuratePasses),
+    photo: cleanImage(item.photo)
+  })).filter(item => item.name && item.rating > 0);
+}
+
 function newGame(id, name, source = {}) {
   return {
     id,
@@ -918,6 +933,7 @@ function newGame(id, name, source = {}) {
     penalties: deepMerge(defaultPenalties(), clone(source.penalties || {})),
     lineups: normalizeLineups(source.lineups),
     stats: normalizeStats(source.stats),
+    ratings: normalizeRatings(source.ratings),
     statsLocks: safeObject(source.statsLocks) ? { ...source.statsLocks } : {},
     sofascore: deepMerge(defaultSofaScore(), clone(source.sofascore || {})),
     feedSources: deepMerge(defaultFeedSources(), clone(source.feedSources || {}))
@@ -1383,6 +1399,16 @@ function migrateState(value) {
     seconds: roundSeconds ? Math.max(1, Math.min(120, roundSeconds)) : 10,
     fixed: Boolean(roundShow.fixed)
   };
+  // Melhor em campo e Estádio (Geométrico): pedidos com tempo/fixa; melhor em campo pode escolher o jogador.
+  ['motmShow', 'venueShow'].forEach(key => {
+    const raw = safeObject(value.visual[key]) ? value.visual[key] : {};
+    const seconds = Math.round(Number(raw.seconds) || 0);
+    value.visual[key] = {
+      id: Math.max(0, Math.floor(Number(raw.id) || 0)), action: raw.action === 'show' ? 'show' : 'hide',
+      seconds: seconds ? Math.max(1, Math.min(120, seconds)) : 10, fixed: Boolean(raw.fixed),
+      ...(key === 'motmShow' ? { side: raw.side === 'away' ? 'away' : raw.side === 'home' ? 'home' : '', externalId: cleanText(raw.externalId, 20), name: cleanText(raw.name, 80) } : {})
+    };
+  });
   // Letreiro de outros jogos (Geométrico): ligado ou não, e de qual competição (vazio = a do jogo).
   const ticker = safeObject(value.visual.tickerShow) ? value.visual.tickerShow : {};
   value.visual.tickerShow = { enabled: ticker.enabled === true, competitionId: cleanId(ticker.competitionId) };
@@ -3586,6 +3612,9 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
   if (payload.lineups) applyAutomaticLineups(game, payload.lineups, payload);
   if (payload.stats) applyAutomaticStats(game, payload.stats, isFirstReading, config, payload);
 
+  // Notas dos jogadores (melhor em campo).
+  if (Array.isArray(payload.ratings) && payload.ratings.length) game.ratings = normalizeRatings(payload.ratings);
+
   // Tabela oficial (antes da rodada, para as bases dos jogos usarem a tabela nova) e outros jogos da rodada
   if (payload.standingsFeed) applyStandingsFeed(game, payload);
   if (payload.roundFeed) applyRoundFeed(game, payload);
@@ -4036,6 +4065,12 @@ const server = http.createServer(async (req, res) => {
           });
           deepMerge(prim.stats, patch.stats);
         }
+      }
+      // Notas dos jogadores (melhor em campo) pelo atalho do jogo principal: troca a lista inteira.
+      if (Array.isArray(patch.ratings)) {
+        const prim = primaryGame();
+        if (prim) prim.ratings = normalizeRatings(patch.ratings);
+        delete patch.ratings;
       }
       if (safeObject(patch.visual) && safeObject(patch.visual.subShow) && !Array.isArray(patch.visual.subShow.events) && Array.isArray(patch.visual.subShow.pairs)) {
         const subSide = patch.visual.subShow.side === 'away' ? 'away' : 'home';

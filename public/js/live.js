@@ -1123,6 +1123,19 @@
       control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, seconds, fixed: $('#tableFixed').checked } } });
     });
     $('#roundHideButton').addEventListener('click', () => control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'hide' } } }));
+    $('#motmShowButton').addEventListener('click', () => {
+      const chosen = $('#motmPlayer').value ? JSON.parse($('#motmPlayer').value) : {};
+      if (!((game() && game().ratings) || []).length) return control.toast('Ainda não há notas do SofaScore neste jogo.', true);
+      control.queuePatch({ visual: { motmShow: { id: Date.now(), action: 'show', seconds: Math.max(1, Math.min(120, Math.round(Number($('#motmSeconds').value) || 12))), fixed: $('#motmFixed').checked, side: chosen.side || '', externalId: chosen.externalId || '', name: chosen.name || '' } } });
+      control.toast('Melhor em campo no ar (Modelo Geométrico).');
+    });
+    $('#motmHideButton').addEventListener('click', () => control.queuePatch({ visual: { motmShow: { id: Date.now(), action: 'hide' } } }));
+    $('#venueShowButton').addEventListener('click', () => {
+      if (!String(game().match.stadium || '').trim()) return control.toast('Preencha o estádio.', true);
+      control.queuePatch({ visual: { venueShow: { id: Date.now(), action: 'show', seconds: Math.max(1, Math.min(120, Math.round(Number($('#venueSeconds').value) || 10))), fixed: $('#venueFixed').checked } } });
+      control.toast('Estádio e clima no ar (Modelo Geométrico).');
+    });
+    $('#venueHideButton').addEventListener('click', () => control.queuePatch({ visual: { venueShow: { id: Date.now(), action: 'hide' } } }));
     $('#tickerToggle').addEventListener('change', event => {
       const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
       control.queuePatch({ visual: { tickerShow: { enabled: event.target.checked, competitionId } } });
@@ -1138,6 +1151,7 @@
       } else halfStatsOrder = halfStatsOrder.filter(key => key !== item);
       renderHalfStats();
     renderTicker();
+    renderMotm();
     });
     $$('[data-hs-preset]').forEach(button => button.addEventListener('click', () => { halfStatsOrder = (HALF_STATS_PRESETS[button.dataset.hsPreset] || []).slice(); renderHalfStats(); }));
     $('#halfStatsShowButton').addEventListener('click', () => {
@@ -1423,6 +1437,23 @@
     if (key === nextTeamsKey) return;
     nextTeamsKey = key;
     $$('[data-team-field]').forEach(input => window.PlacarTeamField && window.PlacarTeamField.attach(input, () => state().catalog));
+  }
+
+  // Melhor em campo: lista dos jogadores com nota (maior primeiro).
+  let motmKey = '';
+  function renderMotm() {
+    const select = $('#motmPlayer');
+    if (!select) return;
+    const ratings = ((game() && game().ratings) || []).slice().sort((a, b) => b.rating - a.rating);
+    const key = JSON.stringify(ratings.map(item => [item.side, item.externalId, item.name, item.rating]));
+    if (key === motmKey || document.activeElement === select) return;
+    motmKey = key;
+    const previous = select.value;
+    select.textContent = '';
+    select.appendChild(new Option(ratings.length ? 'Automático (maior nota)' : 'Automático (sem notas ainda)', ''));
+    const abbr = side => (game().teams[side] || {}).abbr || (side === 'home' ? 'CAS' : 'FOR');
+    ratings.forEach(item => select.appendChild(new Option(`${item.rating.toFixed(1)} · ${item.name} (${abbr(item.side)})`, JSON.stringify({ side: item.side, externalId: item.externalId, name: item.name }))));
+    select.value = [...select.options].some(option => option.value === previous) ? previous : '';
   }
 
   // Letreiro de outros jogos: chave ligada (da competição escolhida em Tabelas ou a do jogo).

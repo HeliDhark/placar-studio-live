@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.129
+PLACAR STUDIO LIVE 1.0.130
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Melhor em campo e Estádio e clima (1.0.130, Modelo Geométrico): Ao vivo → Estatísticas → "Melhor em campo": canto de
+baixo à direita com foto, nome, time e posição, os números do jogo e a nota do SofaScore (automático = maior nota; as
+notas chegam com as escalações, a cada minuto). Ao vivo → Apresentação → "Estádio e clima": canto de baixo à esquerda
+com o estádio e "cidade · público · clima" (público e clima digitados). Os dois somem durante as telas cheias e o
+placar embaixo.
 
 Letreiro de outros jogos (1.0.129, Modelo Geométrico): no Ao vivo → Tabelas, a chave "Letreiro de outros jogos ao vivo"
 liga uma faixa no pé da tela com os jogos da rodada (SofaScore) passando, sem o jogo da transmissão: placar, minuto ou

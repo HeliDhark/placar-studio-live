@@ -242,6 +242,8 @@
     if (window.PlacarTvOfficials) window.PlacarTvOfficials.update(visual.officialsShow || {}, game, scoreboardModule.template === 'tv', { blocked: model3LineupBusy() });
     if (window.PlacarGeoOfficials) window.PlacarGeoOfficials.update(visual.officialsShow || {}, game, scoreboardModule.template === 'geometrico');
     if (window.PlacarGeoRound) window.PlacarGeoRound.update(visual.roundShow || {}, game, scoreboardModule.template === 'geometrico', { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
+    if (window.PlacarGeoMotm) window.PlacarGeoMotm.update(visual.motmShow || {}, game, scoreboardModule.template === 'geometrico');
+    if (window.PlacarGeoVenue) window.PlacarGeoVenue.update(visual.venueShow || {}, game, scoreboardModule.template === 'geometrico');
     if (window.PlacarGeoTicker) window.PlacarGeoTicker.update(visual.tickerShow || {}, game, scoreboardModule.template === 'geometrico', { catalog: state.catalog, liveRounds: visual.liveRounds || {} });
     if (window.PlacarGeoHalfStats) window.PlacarGeoHalfStats.update(visual.halfStatsShow || {}, game, scoreboardModule.template === 'geometrico', () => renderScoreboard());
     // Página anterior/seguinte pelo painel: vale para a tela cheia no ar (jogos da rodada, confrontos ou tabela).
