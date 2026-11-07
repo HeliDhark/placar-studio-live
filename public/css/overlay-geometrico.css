@@ -508,3 +508,23 @@
 .tvt-box.is-geo .tg-poll-qr{position:absolute;background:#fff}
 .tvt-box.is-geo .tg-poll-code{position:absolute;left:19px;top:19px;width:168px;height:168px;object-fit:contain}
 .tvt-box.is-geo .tg-poll-call{position:absolute;left:0;top:206px;width:206px;height:34px;background:#000;color:#fff;font:700 17px/36px 'League Spartan',Arial,sans-serif;text-align:center;letter-spacing:.5px;white-space:nowrap;overflow:hidden}
+
+/* Estatísticas do intervalo (bloco D, variação 4): faixa com escudos grandes, linhas alternadas, barras do centro. */
+.geo-halfstats-stage .ghs-bg{position:absolute;inset:0}
+.geo-halfstats-stage .ghs-head{position:absolute;left:960px;transform:translateX(-50%);height:48px;padding:0 22px;background:#fff;color:#111;font:700 24px/52px 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap}
+.geo-halfstats-stage .ghs-band{position:absolute;background:#000}
+.geo-halfstats-stage .ghs-strip{position:absolute}
+.geo-halfstats-stage .ghs-strip i{display:block;height:2px;background:#fff}
+.geo-halfstats-stage .ghs-strip b{display:block;height:10px}
+.geo-halfstats-stage .ghs-name{position:absolute;display:flex;align-items:center;color:#fff;font:400 48px/1 Anton,Impact,sans-serif;white-space:nowrap;overflow:hidden}
+.geo-halfstats-stage .ghs-name.is-away{justify-content:flex-end}
+.geo-halfstats-stage .ghs-score{position:absolute;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:18px;font:400 96px/1 Anton,Impact,sans-serif;z-index:2}
+.geo-halfstats-stage .ghs-score i{width:2px;height:66px;background:#000}
+.geo-halfstats-stage .ghs-crest{position:absolute;object-fit:contain;z-index:3}
+.geo-halfstats-stage .ghs-crest.is-round{border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font:400 40px/1 Anton,Impact,sans-serif}
+.geo-halfstats-stage .ghs-row{position:absolute;background:#000}
+.geo-halfstats-stage .ghs-row.is-alt{background:#141414}
+.geo-halfstats-stage .ghs-label{position:absolute;left:0;right:0;top:14px;text-align:center;color:#fff;font:700 22px/1 'League Spartan',Arial,sans-serif;letter-spacing:1.5px;white-space:nowrap}
+.geo-halfstats-stage .ghs-num{position:absolute;top:14px;color:#fff;font:400 54px/1 Anton,Impact,sans-serif;white-space:nowrap}
+.geo-halfstats-stage .ghs-num.is-behind{color:#7a7a7a}
+.geo-halfstats-stage .ghs-bar{position:absolute}

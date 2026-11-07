@@ -1383,6 +1383,17 @@ function migrateState(value) {
     seconds: roundSeconds ? Math.max(1, Math.min(120, roundSeconds)) : 10,
     fixed: Boolean(roundShow.fixed)
   };
+  // Estatísticas do intervalo (Geométrico): até 8 chaves de estatística na ordem escolhida.
+  const halfStats = safeObject(value.visual.halfStatsShow) ? value.visual.halfStatsShow : {};
+  const halfStatsSeconds = Math.round(Number(halfStats.seconds) || 0);
+  value.visual.halfStatsShow = {
+    id: Math.max(0, Math.floor(Number(halfStats.id) || 0)),
+    action: halfStats.action === 'show' ? 'show' : 'hide',
+    keys: [...new Set((Array.isArray(halfStats.keys) ? halfStats.keys : []).map(key => String(key || '')).filter(key => /^[a-zA-Z]{2,30}$/.test(key)))].slice(0, 8),
+    title: cleanText(halfStats.title, 60),
+    seconds: halfStatsSeconds ? Math.max(1, Math.min(120, halfStatsSeconds)) : 15,
+    fixed: Boolean(halfStats.fixed)
+  };
   // Página anterior/seguinte da tela cheia no ar (tabela, confrontos, jogos da rodada), pelo painel.
   const pageStep = safeObject(value.visual.pageStep) ? value.visual.pageStep : {};
   value.visual.pageStep = { id: Math.max(0, Math.floor(Number(pageStep.id) || 0)), step: Number(pageStep.step) < 0 ? -1 : 1 };

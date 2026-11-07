@@ -242,6 +242,7 @@
     if (window.PlacarTvOfficials) window.PlacarTvOfficials.update(visual.officialsShow || {}, game, scoreboardModule.template === 'tv', { blocked: model3LineupBusy() });
     if (window.PlacarGeoOfficials) window.PlacarGeoOfficials.update(visual.officialsShow || {}, game, scoreboardModule.template === 'geometrico');
     if (window.PlacarGeoRound) window.PlacarGeoRound.update(visual.roundShow || {}, game, scoreboardModule.template === 'geometrico', { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
+    if (window.PlacarGeoHalfStats) window.PlacarGeoHalfStats.update(visual.halfStatsShow || {}, game, scoreboardModule.template === 'geometrico', () => renderScoreboard());
     // Página anterior/seguinte pelo painel: vale para a tela cheia no ar (jogos da rodada, confrontos ou tabela).
     const pageStep = visual.pageStep || {};
     if (lastPageStepId === null) lastPageStepId = pageStep.id || 0;

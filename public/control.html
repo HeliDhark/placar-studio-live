@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.125">
-  <link rel="stylesheet" href="css/live.css?v=1.0.125">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.125">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.125">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.125">
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.126">
+  <link rel="stylesheet" href="css/live.css?v=1.0.126">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.126">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.126">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.126">
 </head>
 <body>
   <div class="app-shell">
@@ -398,6 +398,14 @@
               <div class="stat-row" data-stat-key="goalsPrevented" data-stat-groups="goalkeeping"><span class="stat-name">Gols evitados (xG)</span><span class="stat-side"><button class="step small" data-stat-step="home" data-delta="-0.1" aria-label="Diminuir">−</button><b data-stat-value="home">0,00</b><button class="step small" data-stat-step="home" data-delta="0.1" aria-label="Aumentar">+</button></span><span class="stat-side"><button class="step small" data-stat-step="away" data-delta="-0.1" aria-label="Diminuir">−</button><b data-stat-value="away">0,00</b><button class="step small" data-stat-step="away" data-delta="0.1" aria-label="Aumentar">+</button></span><div class="stat-actions"><button class="step small stat-restore-btn" data-stat-restore title="Restaurar para o SofaScore" style="display:none;">↺</button><button class="chip" data-stat-show>Mostrar</button></div></div>
             </div>
             <div class="stat-footer"><label>Tempo (s)<input id="statSeconds" type="number" min="1" max="120" value="7"></label><label class="switch"><input id="statFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="statRestoreAll" class="chip" style="display:none;" title="Voltar todas as estatísticas para os números do SofaScore">↺ Restaurar SofaScore</button><button id="statHide" class="button ghost">Retirar</button></div>
+          </article>
+          <article class="card live-halfstats-card" data-live-section="stats">
+            <span class="eyebrow">MODELO GEOMÉTRICO</span><h2>Estatísticas do intervalo</h2>
+            <p class="hint">Tela cheia com até 8 estatísticas (o placar sai e volta no fim). Marque na ordem em que devem aparecer; os números são os da lista de Estatísticas (SofaScore ou digitados).</p>
+            <div class="chips hs-presets"><button type="button" class="chip" data-hs-preset="default">Padrão do intervalo</button><button type="button" class="chip" data-hs-preset="attack">Ataque</button><button type="button" class="chip" data-hs-preset="defense">Defesa</button><button type="button" class="chip" data-hs-preset="clear">Limpar</button></div>
+            <div id="halfStatsList" class="hs-list"></div>
+            <label>Título (opcional)<input id="halfStatsTitle" maxlength="60" placeholder="Ex.: Intervalo · Copa do Brasil (vazio = automático)"></label>
+            <div class="stat-footer"><button id="halfStatsShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="halfStatsSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="halfStatsFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="halfStatsHideButton" class="button ghost">Retirar</button></div>
           </article>
         </div>
 
@@ -880,27 +888,27 @@
   </div>
   <div id="toast" class="toast"></div>
   <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
-  <script src="js/common.js?v=1.0.125"></script>
-  <script src="js/standings.js?v=1.0.125"></script>
-  <script src="js/round-feed.js?v=1.0.125"></script>
-  <script src="js/control-rules.js?v=1.0.125"></script>
-  <script src="js/cup-feed.js?v=1.0.125"></script>
-  <script src="js/catalog-apply.js?v=1.0.125"></script>
-  <script src="js/catalog-standings.js?v=1.0.125"></script>
-  <script src="js/knockout.js?v=1.0.125"></script>
-  <script src="js/catalog-knockout.js?v=1.0.125"></script>
-  <script src="js/sofascore-import.js?v=1.0.125"></script>
-  <script src="js/catalog-tree.js?v=1.0.125"></script>
-  <script src="js/tracks-player.js?v=1.0.125"></script>
-  <script src="js/tracks-panel.js?v=1.0.125"></script>
-  <script src="js/flag-shield.js?v=1.0.125"></script>
-  <script src="js/catalog.js?v=1.0.125"></script>
-  <script src="js/control-core.js?v=1.0.125"></script>
-  <script src="js/team-field.js?v=1.0.125"></script>
-  <script src="js/live.js?v=1.0.125"></script>
-  <script src="js/prepare-tree.js?v=1.0.125"></script>
-  <script src="js/prepare.js?v=1.0.125"></script>
-  <script src="js/scenes.js?v=1.0.125"></script>
-  <script src="js/settings.js?v=1.0.125"></script>
+  <script src="js/common.js?v=1.0.126"></script>
+  <script src="js/standings.js?v=1.0.126"></script>
+  <script src="js/round-feed.js?v=1.0.126"></script>
+  <script src="js/control-rules.js?v=1.0.126"></script>
+  <script src="js/cup-feed.js?v=1.0.126"></script>
+  <script src="js/catalog-apply.js?v=1.0.126"></script>
+  <script src="js/catalog-standings.js?v=1.0.126"></script>
+  <script src="js/knockout.js?v=1.0.126"></script>
+  <script src="js/catalog-knockout.js?v=1.0.126"></script>
+  <script src="js/sofascore-import.js?v=1.0.126"></script>
+  <script src="js/catalog-tree.js?v=1.0.126"></script>
+  <script src="js/tracks-player.js?v=1.0.126"></script>
+  <script src="js/tracks-panel.js?v=1.0.126"></script>
+  <script src="js/flag-shield.js?v=1.0.126"></script>
+  <script src="js/catalog.js?v=1.0.126"></script>
+  <script src="js/control-core.js?v=1.0.126"></script>
+  <script src="js/team-field.js?v=1.0.126"></script>
+  <script src="js/live.js?v=1.0.126"></script>
+  <script src="js/prepare-tree.js?v=1.0.126"></script>
+  <script src="js/prepare.js?v=1.0.126"></script>
+  <script src="js/scenes.js?v=1.0.126"></script>
+  <script src="js/settings.js?v=1.0.126"></script>
 </body>
 </html>

@@ -1123,6 +1123,24 @@
       control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, seconds, fixed: $('#tableFixed').checked } } });
     });
     $('#roundHideButton').addEventListener('click', () => control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'hide' } } }));
+    // Estatísticas do intervalo: marcar põe no fim da ordem; desmarcar tira; até 8.
+    $('#halfStatsList').addEventListener('change', event => {
+      const item = event.target.dataset.hsKey;
+      if (!item) return;
+      if (event.target.checked) {
+        if (halfStatsOrder.length >= 8) { event.target.checked = false; return control.toast('No máximo 8 estatísticas.', true); }
+        halfStatsOrder.push(item);
+      } else halfStatsOrder = halfStatsOrder.filter(key => key !== item);
+      renderHalfStats();
+    });
+    $$('[data-hs-preset]').forEach(button => button.addEventListener('click', () => { halfStatsOrder = (HALF_STATS_PRESETS[button.dataset.hsPreset] || []).slice(); renderHalfStats(); }));
+    $('#halfStatsShowButton').addEventListener('click', () => {
+      if (!halfStatsOrder.length) return control.toast('Marque ao menos uma estatística.', true);
+      const seconds = Math.max(1, Math.min(120, Math.round(Number($('#halfStatsSeconds').value) || 15)));
+      control.queuePatch({ visual: { halfStatsShow: { id: Date.now(), action: 'show', keys: halfStatsOrder.slice(), title: $('#halfStatsTitle').value.trim(), seconds, fixed: $('#halfStatsFixed').checked } } });
+      control.toast('Estatísticas do intervalo no ar (Modelo Geométrico).');
+    });
+    $('#halfStatsHideButton').addEventListener('click', () => control.queuePatch({ visual: { halfStatsShow: { id: Date.now(), action: 'hide' } } }));
     // Página anterior/seguinte da tela cheia no ar (tabela, confrontos, jogos da rodada).
     $$('[data-page-step]').forEach(button => button.addEventListener('click', () => control.queuePatch({ visual: { pageStep: { id: Date.now(), step: Number(button.dataset.pageStep) } } })));
     // Copa.
@@ -1387,6 +1405,7 @@
     playTrackEvents();
     renderTrackControls();
     renderOfficials();
+    renderHalfStats();
     renderNextTeams();
   }
 
@@ -1398,6 +1417,41 @@
     if (key === nextTeamsKey) return;
     nextTeamsKey = key;
     $$('[data-team-field]').forEach(input => window.PlacarTeamField && window.PlacarTeamField.attach(input, () => state().catalog));
+  }
+
+  // Estatísticas do intervalo (Geométrico): a ordem é a da marcação (até 8); cada item mostra os números atuais.
+  const HALF_STATS_PRESETS = {
+    default: ['possession', 'shots', 'shotsOnTarget', 'expectedGoals', 'corners', 'fouls', 'yellowCards', 'saves'],
+    attack: ['possession', 'shots', 'shotsOnTarget', 'shotsInsideBox', 'bigChances', 'expectedGoals', 'corners', 'touchesInBox'],
+    defense: ['tackles', 'interceptions', 'clearances', 'recoveries', 'duelsWonPercent', 'aerialDuels', 'fouls', 'saves'],
+    clear: []
+  };
+  let halfStatsOrder = HALF_STATS_PRESETS.default.slice();
+  let halfStatsKey = '';
+  function renderHalfStats() {
+    const P = window.Placar;
+    const box = $('#halfStatsList');
+    if (!P || !box) return;
+    const stats = (game() && game().stats) || {};
+    const keys = P.STAT_KEYS.filter(key => key !== 'custom' && P.STAT_LABELS[key]);
+    const key = JSON.stringify([halfStatsOrder, keys.map(item => [item, (stats[item] || {}).home, (stats[item] || {}).away])]);
+    if (key === halfStatsKey) return;
+    halfStatsKey = key;
+    box.textContent = '';
+    keys.forEach(item => {
+      const at = halfStatsOrder.indexOf(item);
+      const value = stats[item] || {};
+      const label = document.createElement('label');
+      label.className = `hs-item${at >= 0 ? ' is-on' : ''}`;
+      const order = Object.assign(document.createElement('span'), { className: 'hs-order', textContent: at >= 0 ? String(at + 1) : '' });
+      const input = Object.assign(document.createElement('input'), { type: 'checkbox', checked: at >= 0 });
+      input.dataset.hsKey = item;
+      const name = document.createElement('span');
+      name.textContent = P.STAT_LABELS[item].charAt(0) + P.STAT_LABELS[item].slice(1).toLocaleLowerCase('pt-BR');
+      const val = Object.assign(document.createElement('span'), { className: 'hs-val', textContent: `${P.formatStatValue(item, value.home)} × ${P.formatStatValue(item, value.away)}` });
+      label.append(order, input, name, val);
+      box.appendChild(label);
+    });
   }
 
   // Aviso da arbitragem: nenhum árbitro preenchido no jogo ativo.
