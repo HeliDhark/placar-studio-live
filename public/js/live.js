@@ -1377,8 +1377,7 @@
     const key = teams.map(team => team.id + team.name).join('|');
     if (key === nextTeamsKey) return;
     nextTeamsKey = key;
-    const list = $('#nextTeamList');
-    list.replaceChildren(...teams.map(team => { const option = document.createElement('option'); option.value = team.name; return option; }));
+    $$('[data-team-field]').forEach(input => window.PlacarTeamField && window.PlacarTeamField.attach(input, () => state().catalog));
   }
 
   // Aviso da arbitragem: nenhum árbitro preenchido no jogo ativo.

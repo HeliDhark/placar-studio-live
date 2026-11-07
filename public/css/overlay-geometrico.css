@@ -267,10 +267,10 @@
 .gcu-team .gcu-abbr{flex:1;font:400 46px/1 Anton,Impact,sans-serif;white-space:nowrap;overflow:hidden}
 .gcu-team .gcu-score{font:400 64px/1 Anton,Impact,sans-serif;min-width:56px;text-align:right}
 .gcu-team.is-lose,.gcu-bteam.is-lose{opacity:.42}
-.gcu-team.is-empty .gcu-abbr,.gcu-bteam.is-empty .gcu-abbr{color:#555}
+.gcu-team.is-empty .gcu-abbr,.gcu-bteam.is-empty .gcu-abbr{color:#8a8a8a}
 .gcu-sep{height:2px;background:#333;margin:0 22px}
 .gcu-tag{position:absolute;left:22px;bottom:56px;color:#111;font:700 21px/40px 'League Spartan',Arial,sans-serif;padding:0 16px;white-space:nowrap;max-width:346px;overflow:hidden;box-sizing:border-box}
-.gcu-note{position:absolute;left:22px;bottom:14px;color:#9a9a9a;font:700 18px/30px 'League Spartan',Arial,sans-serif;letter-spacing:2px;white-space:nowrap}
+.gcu-note{position:absolute;left:22px;bottom:12px;color:#b5b5b5;font:700 24px/32px 'League Spartan',Arial,sans-serif;letter-spacing:2px;white-space:nowrap}
 .gcu-strip{height:18px;border-top:4px solid #fff}
 .gcu-col{position:absolute;top:262px;color:#9a9a9a;font:700 19px/30px 'League Spartan',Arial,sans-serif;letter-spacing:4px}
 .gcu-block{position:absolute;width:300px;background:#000}
@@ -442,12 +442,12 @@
 .ggr-side{flex:1;min-width:0;display:flex;align-items:center;padding:0 18px}
 .ggr-side.is-right{flex-direction:row-reverse}
 .ggr-side.is-lose{opacity:.42}
-.ggr-side.is-empty .ggr-abbr{color:#555}
+.ggr-side.is-empty .ggr-abbr{color:#8a8a8a}
 .ggr-crest{object-fit:contain;flex:none}
 .ggr-abbr{font-family:Anton,Impact,sans-serif;line-height:1;white-space:nowrap}
 .ggr-center{flex:none;display:flex;align-items:center;justify-content:center;border-left:2px solid #fff;border-right:2px solid #fff;font-family:Anton,Impact,sans-serif;line-height:1;white-space:nowrap}
 .ggr-center.is-white{background:#fff;color:#111}
-.ggr-note{position:absolute;height:26px;background:#fff;color:#111;font:700 14px/27px 'League Spartan',Arial,sans-serif;text-align:center;letter-spacing:1px;white-space:nowrap}
+.ggr-note{position:absolute;height:38px;background:#fff;color:#111;font:700 22px/39px 'League Spartan',Arial,sans-serif;text-align:center;letter-spacing:1px;white-space:nowrap}
 .ggr-live{position:absolute;left:0;right:0;top:100%;height:12px}
 .ggr-live i{display:block;height:2px;background:#fff}
 .ggr-live b{display:block;height:10px}

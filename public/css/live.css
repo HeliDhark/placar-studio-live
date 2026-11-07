@@ -56,6 +56,10 @@ body[data-active-page="live"] .page-heading p{display:none}
 .clock-row .button{min-height:36px}
 .chip{min-height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:12px;font-weight:650;cursor:pointer}
 .chip:hover{background:var(--surface-3)}
+.team-field{position:relative}
+.team-field input{width:100%}
+.team-field-results{position:absolute;left:0;right:0;top:100%;z-index:30;display:grid;gap:4px;max-height:320px;overflow:auto;margin-top:4px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.team-field-results[hidden]{display:none}
 .wo-row{align-items:center}
 .wo-row[hidden]{display:none}
 .wo-row input{width:44px;min-height:30px;padding:0 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);text-align:center}

@@ -193,6 +193,9 @@
       home.style.cssText = `left:${LEFT + 46}px;top:${y + 14}px;background:linear-gradient(90deg, ${game.home.color}, ${game.home.color}cc)`;
       const away = make('tvn-band is-away', box);
       away.style.cssText = `left:${LEFT + 174}px;top:${y + 14}px;background:linear-gradient(90deg, ${game.away.color}cc, ${game.away.color})`;
+      // Sigla na parte da faixa que o escudo não cobre (casa à direita do escudo, visitante à esquerda).
+      make('tvn-abbr', home, 'span').textContent = game.home.abbr;
+      make('tvn-abbr', away, 'span').textContent = game.away.abbr;
       const crests = [crestInto(box, game.home, LEFT, y), crestInto(box, game.away, RIGHT - CREST, y)];
       return { home, away, crests };
     });
