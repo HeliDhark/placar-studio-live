@@ -201,6 +201,9 @@ test('Preparar: escolha por lado', { skip: !browserPath && 'sem Chrome/Edge', ti
   await click('[data-prepare-step="teams"]');
   await wait(300);
   await setValue('#trackModeHome', 'none');
+  // Pausa de gente: com o PC ocupado, trocar duas vezes no mesmo instante perdia a segunda (a tela redesenhava com a
+  // resposta da primeira antes de a segunda sair).
+  await wait(600);
   await setValue('#trackModeHome', 'team');
   await setValue('#trackModeAway', 'general');
   await wait(300);
