@@ -72,7 +72,7 @@ test('ordem VAR → cartão → substituição → gol; pedidos vão para o jogo
   const { events } = run(memory, state, { origin: 'sofascore', gameId: 'game_2' });
   assert.deepEqual(types(events), ['var', 'card', 'sub', 'goal']);
   assert.ok(events.every(event => event.gameId === 'game_2'));
-  assert.deepEqual(events[1].data, { side: 'away', type: 'yellow', catalogPlayerId: '', number: '8', name: 'Gerson' });
+  assert.deepEqual(events[1].data, { side: 'away', role: '', type: 'yellow', catalogPlayerId: '', number: '8', name: 'Gerson' });
   assert.deepEqual(events[2].data, { events: [{ side: 'home', pairs: [{ outNumber: '9', outName: 'A', inNumber: '19', inName: 'B' }] }] });
 });
 
