@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.138
+PLACAR STUDIO LIVE 1.0.139
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,9 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Registro do alimentador (1.0.139): data/windows-feeder.log guarda os passos da leitura da chave da copa e os erros da
+leitura das competições (com data e hora; passou de 500 KB, vira .old). Serve para descobrir por que uma chave não atualiza.
 
 Correções (1.0.138): chave da copa com o agregado da volta mesmo quando a ida não veio do SofaScore (usa o "agregado
 anterior" do jogo); letreiro ligado numa copa faz o alimentador ler a rodada dela; campos de time (Próximos jogos,

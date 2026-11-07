@@ -12,6 +12,16 @@ const sofascoreReaderSource = fs.readFileSync(path.join(__dirname, 'sofascore-re
 const SofaScoreImport = require('../public/js/sofascore-import');
 const Reader = require('./sofascore-reader');
 const profilePath = path.join(root, 'data', 'windows-feeder-profile');
+// Registro do alimentador (data/windows-feeder.log): passos da chave da copa e erros das leituras de competição. Passou
+// de 500 KB, o atual vira .old e começa outro.
+const logPath = path.join(root, 'data', 'windows-feeder.log');
+function feederLog(message) {
+  try {
+    if (fs.existsSync(logPath) && fs.statSync(logPath).size > 500 * 1024) fs.renameSync(logPath, `${logPath}.old`);
+    const stamp = new Date().toLocaleString('pt-BR');
+    fs.appendFileSync(logPath, `[${stamp}] ${message}\n`);
+  } catch {}
+}
 const READ_INTERVAL_MS = 400;
 const SYNC_INTERVAL_MS = 2000;
 const REPORT_INTERVAL_MS = 2000;
@@ -256,6 +266,7 @@ async function synchronizeTabs(allAssignments) {
         continue;
       }
     }
+    if ((tab.cupTournamentId || '') !== (assignment.cupTournamentId || '')) feederLog(`aba do jogo ${assignment.gameId}: chave da copa ${assignment.cupTournamentId ? 'ligada (torneio ' + assignment.cupTournamentId + ')' : 'desligada'}`);
     tab.cupTournamentId = assignment.cupTournamentId || '';
     if (tab.client && (tab.urlRevision !== assignment.urlRevision || tab.url !== assignment.url)) {
       tab.url = assignment.url;
@@ -407,23 +418,29 @@ const slimEvent = event => ({
 
 async function readCupTree(client, id, feed, onProgress) {
   if (!feed.seasonId) feed.seasonId = await cupSeason(client, id);
-  if (!feed.seasonId) return null;
+  if (!feed.seasonId) { feederLog(`chave ${id}: o SofaScore não devolveu a temporada`); return null; }
   const trees = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${feed.seasonId}/cuptrees`);
-  if (!trees || !Array.isArray(trees.cupTrees)) return null;
-  const ids = SofaScoreImport.cupPhaseRounds(trees).flatMap(({ round }) => (round.blocks || []).flatMap(block => block.events || []));
+  if (!trees || !Array.isArray(trees.cupTrees)) { feederLog(`chave ${id}: cuptrees vazio (temporada ${feed.seasonId})`); return null; }
+  const phases = SofaScoreImport.cupPhaseRounds(trees);
+  if (!phases.length) feederLog(`chave ${id}: nenhuma fase reconhecida (${trees.cupTrees.map(tree => (tree.rounds || []).map(round => `${round.description}:${(round.blocks || []).length}`).join(',')).join(' | ')})`);
+  const ids = phases.flatMap(({ round }) => (round.blocks || []).flatMap(block => block.events || []));
   const now = Date.now();
   const wanted = ids.filter(eventId => {
     const known = feed.events.get(eventId);
     return !known || (known.status.type !== 'finished' && (Number(known.startTimestamp) || 0) * 1000 < now + CUP_SOON_MS);
   });
+  let missing = 0;
   for (const [index, eventId] of wanted.entries()) {
     if (onProgress) await onProgress(index, wanted.length);
     const data = await fetchInTab(client, `/api/v1/event/${eventId}`);
     if (data && data.event) feed.events.set(eventId, slimEvent(data.event));
+    else missing += 1;
     await wait(CUP_EVENT_PAUSE_MS);
   }
   const events = Object.fromEntries(ids.filter(eventId => feed.events.has(eventId)).map(eventId => [eventId, feed.events.get(eventId)]));
-  return SofaScoreImport.normalizeCupTree(trees, events);
+  const cup = SofaScoreImport.normalizeCupTree(trees, events);
+  feederLog(`chave ${id}: ${phases.map(phase => phase.key).join(',') || 'sem fases'}; ${wanted.length} jogos pedidos, ${missing} sem resposta; ${cup && cup.phases ? cup.phases.length : 0} fases montadas`);
+  return cup;
 }
 
 // Chave ligada no cartão Copa: a cada 2 min, pela aba do jogo dessa copa, sem esperar (a leitura do placar segue).
@@ -438,7 +455,8 @@ function checkCupFeeds(now = Date.now()) {
     feed.at = now;
     readCupTree(tab.client, id, feed)
       .then(cup => (cup && cup.phases.length ? jsonRequest(`${serverUrl}/api/windows-feeder/cup-feed`, { method: 'POST', body: JSON.stringify({ tournamentId: id, cup }) }) : null))
-      .catch(() => {})
+      .then(answer => { if (answer) feederLog(`chave ${id} (aba do jogo): servidor ${answer.applied ? 'gravou' : 'NÃO gravou (competição sem o ID ou chave desligada no cartão Copa)'}`); })
+      .catch(error => feederLog(`chave ${id} (aba do jogo): ERRO ${error && error.message}`))
       .finally(() => { feed.busy = false; });
   }
 }
@@ -498,7 +516,10 @@ async function readCompetition(client, item) {
       feed.at = Date.now();
       try {
         const cup = await readCupTree(client, id, feed);
-        if (cup && cup.phases.length) await jsonRequest(`${serverUrl}/api/windows-feeder/cup-feed`, { method: 'POST', body: JSON.stringify({ tournamentId: id, cup }) }).catch(() => {});
+        if (cup && cup.phases.length) {
+          const answer = await jsonRequest(`${serverUrl}/api/windows-feeder/cup-feed`, { method: 'POST', body: JSON.stringify({ tournamentId: id, cup }) }).catch(error => { feederLog(`chave ${id} (competição): ERRO ao enviar ${error.message}`); return null; });
+          if (answer) feederLog(`chave ${id} (competição): servidor ${answer.applied ? 'gravou' : 'NÃO gravou'}`);
+        }
       } finally { feed.busy = false; }
     }
   }
@@ -517,9 +538,9 @@ function checkCompetitionFeeds(now = Date.now()) {
     const client = await competitionClient();
     for (const item of due) {
       competitionSeen.set(item.competitionId, { at: Date.now(), refreshAt: Math.max(Number(item.refreshAt) || 0, (competitionSeen.get(item.competitionId) || {}).refreshAt || 0) });
-      try { await readCompetition(client, item); } catch {}
+      try { await readCompetition(client, item); } catch (error) { feederLog(`competição ${item.tournamentId}: ERRO na leitura ${error && error.message}`); }
     }
-  })().catch(() => { competitionTab = null; }).finally(() => { competitionBusy = false; });
+  })().catch(error => { feederLog(`competições: ERRO ao abrir a aba ${error && error.message}`); competitionTab = null; }).finally(() => { competitionBusy = false; });
 }
 
 async function runImportJob(job) {
