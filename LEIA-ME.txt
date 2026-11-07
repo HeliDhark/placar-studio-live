@@ -131,7 +131,8 @@ blocos quando estão longe na tabela; vale também para o Modelo 3.
 
 Faixinha do uniforme no Geométrico (1.0.127): a "Faixinha (uniforme)" do Preparar jogo (2 ou 3 cores, como no
 Modelo TV) agora vale também no Geométrico — placar do canto, placar embaixo e estatísticas do intervalo: as cores em
-partes iguais, a de fora na ponta. Sem faixinha, continua só a cor principal. Estatísticas do intervalo: só a cor
+partes iguais ocupando a faixinha inteira, a de fora na ponta. Sem faixinha, a faixinha é metade cor principal (de
+fora) e metade cor secundária (de dentro) — antes a outra metade era sempre preta. Estatísticas do intervalo: só a cor
 quase preta vira cinza claro (vermelho puro e grená ficam com a própria cor).
 
 Estatísticas do intervalo (1.0.126, Modelo Geométrico): no Ao vivo → Estatísticas, o cartão novo "Estatísticas do

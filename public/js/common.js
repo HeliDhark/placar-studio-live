@@ -768,7 +768,7 @@
     const value = team || {};
     const lift = color => { const clean = validHex(color); if (!clean) return ''; const max = Math.max(...[1, 3, 5].map(at => parseInt(clean.slice(at, at + 2), 16))); return max < 28 ? '#363636' : clean; };
     const manual = (Array.isArray(value.stripColors) ? value.stripColors : []).map(lift).filter(Boolean).slice(0, 3);
-    return manual.length >= 2 ? manual : [lift(value.primary) || '#363636'];
+    return manual.length >= 2 ? manual : [lift(value.primary) || '#363636', lift(value.secondary) || '#363636'];
   }
   // Fundo da faixinha: as cores em partes iguais entre from% e to% (reverse: a de fora fica na ponta direita).
   function geoStripPaint(colors, from = 0, to = 100, reverse = false) {

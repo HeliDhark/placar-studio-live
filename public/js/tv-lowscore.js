@@ -63,7 +63,7 @@
         crest: text(team.crest),
         score: Math.max(0, Math.floor(Number(key === 'home' ? match.scoreHome : match.scoreAway) || 0)),
         strip: liftBlack(primary),
-        stripColors: window.Placar && window.Placar.geoStripColors ? window.Placar.geoStripColors({ ...team, primary }) : [liftBlack(primary)]
+        stripColors: window.Placar && window.Placar.geoStripColors ? window.Placar.geoStripColors({ ...team, primary }) : [liftBlack(primary), '#000000']
       };
     };
     return {
@@ -178,7 +178,7 @@
     const homeFoot = make('tvl-geo-foot', home);
     make('tvl-geo-wline', homeFoot, 'i');
     const homeBar = make('tvl-geo-bar', homeFoot, 'b');
-    homeBar.style.background = window.Placar && window.Placar.geoStripPaint ? `linear-gradient(90deg, ${window.Placar.geoStripPaint(snap.home.stripColors, 0, 50)}, #000 50%)` : `linear-gradient(90deg, ${snap.home.strip} 50%, #000 50%)`;
+    homeBar.style.background = window.Placar && window.Placar.geoStripPaint ? `linear-gradient(90deg, ${window.Placar.geoStripPaint(snap.home.stripColors, 0, 100)})` : `linear-gradient(90deg, ${snap.home.strip} 50%, #000 50%)`;
 
     const square = make('tvl-geo-square', box);
     const scoreHome = make('tvl-score is-home', square);
@@ -195,7 +195,7 @@
     const awayFoot = make('tvl-geo-foot', away);
     make('tvl-geo-wline', awayFoot, 'i');
     const awayBar = make('tvl-geo-bar', awayFoot, 'b');
-    awayBar.style.background = window.Placar && window.Placar.geoStripPaint ? `linear-gradient(90deg, #000 50%, ${window.Placar.geoStripPaint(snap.away.stripColors, 50, 100, true)})` : `linear-gradient(90deg, #000 50%, ${snap.away.strip} 50%)`;
+    awayBar.style.background = window.Placar && window.Placar.geoStripPaint ? `linear-gradient(90deg, ${window.Placar.geoStripPaint(snap.away.stripColors, 0, 100, true)})` : `linear-gradient(90deg, #000 50%, ${snap.away.strip} 50%)`;
 
     const crestHome = crestInto(box, 'tvl-crest is-home', snap.home);
     const crestAway = crestInto(box, 'tvl-crest is-away', snap.away);

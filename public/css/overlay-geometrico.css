@@ -8,7 +8,7 @@
 .geo-block.home{left:0}.geo-block.away{left:252.17px}
 .geo-abbr{position:absolute;left:50%;top:10.61px;transform:translateX(-50%);text-align:center;font:400 50.17px/1 Anton,Impact,sans-serif;color:#fff;white-space:nowrap}
 .geo-wline{position:absolute;left:0;right:0;top:64.9px;height:2.1px;background:#fff}
-.geo-strip{position:absolute;top:66.87px;height:7.53px;width:50%}
+.geo-strip{position:absolute;top:66.87px;height:7.53px;width:100%}
 .geo-block.home .geo-strip{left:0}.geo-block.away .geo-strip{right:0}
 .geo-square{position:absolute;left:84.57px;top:0;width:167.6px;height:100.83px;background:#000;overflow:hidden;z-index:3}
 .geo-vline{position:absolute;left:82.3px;top:15.6px;width:3px;height:69.6px;background:#fff}
