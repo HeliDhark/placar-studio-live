@@ -628,7 +628,8 @@ function normalizeCatalog(source) {
       const keys = ['main', ...format.groups.map(group => group.id)];
       return { format, standings: normalizeStandingsTables(item.standings, keys), manualOrder: normalizeManualOrder(item.manualOrder, keys), round: normalizeRound(item.round), knockout: normalizeKnockout(item.knockout) };
     })(),
-    externalIds: normalizeExternalIds(item.externalIds)
+    externalIds: normalizeExternalIds(item.externalIds),
+    scorers: normalizeScorers(item.scorers), scorersUpdatedAt: Math.max(0, Math.floor(Number(item.scorersUpdatedAt) || 0))
   }));
   catalog.teams = normalizeList('teams', 3000, (item, id) => ({
     id, type: item.type === 'national' ? 'national' : 'club', name: cleanText(item.name, 120),
@@ -799,6 +800,28 @@ function haltOf(value) {
   return '';
 }
 
+// Confronto direto do SofaScore (jogos entre os dois times; ids do SofaScore para saber quem é quem).
+function normalizeH2h(value) {
+  const source = safeObject(value) ? value : {};
+  const side = item => ({ id: cleanText(item && item.id, 20), name: cleanText(item && item.name, 60), code: cleanText(item && item.code, 6) });
+  const score = number => Math.max(0, Math.min(99, Math.floor(Number(number) || 0)));
+  return {
+    updatedAt: Math.max(0, Math.floor(Number(source.updatedAt) || 0)),
+    homeId: cleanText(source.homeId, 20), awayId: cleanText(source.awayId, 20),
+    games: (Array.isArray(source.games) ? source.games : []).filter(safeObject).slice(0, 80).map(game => ({
+      ts: Math.max(0, Math.floor(Number(game.ts) || 0)), home: side(game.home), away: side(game.away),
+      hs: score(game.hs), as: score(game.as), comp: cleanText(game.comp, 60)
+    })).filter(game => game.ts && game.home.id && game.away.id)
+  };
+}
+// Artilharia de uma competição (do SofaScore ou digitada): até 20.
+function normalizeScorers(list) {
+  return (Array.isArray(list) ? list : []).filter(safeObject).slice(0, 20).map(item => ({
+    name: cleanText(item.name, 60), team: cleanText(item.team, 60), teamId: cleanId(item.teamId),
+    crest: cleanImage(item.crest), photo: cleanImage(item.photo), goals: Math.max(0, Math.min(999, Math.floor(Number(item.goals) || 0)))
+  })).filter(item => item.name);
+}
+
 function normalizeMatchTimes(match) {
   match.additionalTime = Math.max(0, Math.min(99, Math.floor(Number(match.additionalTime) || 0)));
   match.halt = HALTS.includes(match.halt) ? match.halt : '';
@@ -809,6 +832,7 @@ function normalizeMatchTimes(match) {
   match.stadium = cleanText(match.stadium, 60);
   // Contagem regressiva: início pelo SofaScore (segundos) e a hora digitada no painel ("16:00"), que tem a vez.
   match.startAt = Math.max(0, Math.floor(Number(match.startAt) || 0));
+  match.h2h = normalizeH2h(match.h2h);
   match.kickoff = /^\d{1,2}:\d{2}$/.test(cleanText(match.kickoff, 5)) ? cleanText(match.kickoff, 5) : '';
   match.city = cleanText(match.city, 60);
   // Estádio e clima (Geométrico): público e clima digitados.
@@ -1411,6 +1435,15 @@ function migrateState(value) {
     fixed: Boolean(roundShow.fixed)
   };
   // Melhor em campo e Estádio (Geométrico): pedidos com tempo/fixa; melhor em campo pode escolher o jogador.
+  // Confronto direto e artilharia (Geométrico): recorte do confronto; artilharia em tela cheia (10) ou no canto (5).
+  const h2hShow = safeObject(value.visual.h2hShow) ? value.visual.h2hShow : {};
+  const scorersShow = safeObject(value.visual.scorersShow) ? value.visual.scorersShow : {};
+  const showSeconds = raw => { const seconds = Math.round(Number(raw) || 0); return seconds ? Math.max(1, Math.min(120, seconds)) : 12; };
+  value.visual.h2hShow = { id: Math.max(0, Math.floor(Number(h2hShow.id) || 0)), action: h2hShow.action === 'show' ? 'show' : 'hide',
+    cut: ['all', '10', '5', 'year'].includes(String(h2hShow.cut)) ? String(h2hShow.cut) : 'all', year: Math.max(0, Math.min(2100, Math.floor(Number(h2hShow.year) || 0))),
+    seconds: showSeconds(h2hShow.seconds), fixed: Boolean(h2hShow.fixed) };
+  value.visual.scorersShow = { id: Math.max(0, Math.floor(Number(scorersShow.id) || 0)), action: scorersShow.action === 'show' ? 'show' : 'hide',
+    kind: scorersShow.kind === 'corner' ? 'corner' : 'full', competitionId: cleanId(scorersShow.competitionId), seconds: showSeconds(scorersShow.seconds), fixed: Boolean(scorersShow.fixed) };
   // Contagem regressiva (Geométrico): até a hora marcada (ms); no zero some sozinha.
   const countdown = safeObject(value.visual.countdownShow) ? value.visual.countdownShow : {};
   value.visual.countdownShow = { id: Math.max(0, Math.floor(Number(countdown.id) || 0)), action: countdown.action === 'show' ? 'show' : 'hide', endsAt: Math.max(0, Math.floor(Number(countdown.endsAt) || 0)),
@@ -3903,11 +3936,11 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/catalog/import') {
       const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
-      const kind = ['team', 'competition', 'cuptree', 'search'].includes(body.kind) ? body.kind : '';
+      const kind = ['team', 'competition', 'cuptree', 'search', 'h2h', 'scorers'].includes(body.kind) ? body.kind : '';
       const sofascoreId = /^\d{1,12}$/.test(String(body.id || '').trim()) ? String(body.id).trim() : '';
-      // Busca por nome (competições do SofaScore): o texto vai no lugar do ID.
-      const query = kind === 'search' ? cleanText(body.query, 60) : '';
-      if (!kind || (kind === 'search' ? query.length < 2 : !sofascoreId)) return sendJson(res, 400, { ok: false, message: 'Cole o link (ou o ID) do time ou da competição no SofaScore.' });
+      // Busca por nome (competições do SofaScore): o texto vai no lugar do ID. Confronto direto: o código do jogo (fim do link).
+      const query = kind === 'search' ? cleanText(body.query, 60) : kind === 'h2h' && /^[A-Za-z0-9]{3,20}$/.test(String(body.query || '')) ? String(body.query) : '';
+      if (!kind || (kind === 'search' ? query.length < 2 : kind === 'h2h' ? !query : !sofascoreId)) return sendJson(res, 400, { ok: false, message: 'Cole o link (ou o ID) do time ou da competição no SofaScore.' });
       if (!(state.windowsFeeder && state.windowsFeeder.enabled)) {
         return sendJson(res, 409, { ok: false, message: 'A importação usa o alimentador do Windows: ligue “Executar jogos em segundo plano” em Ajustes.' });
       }

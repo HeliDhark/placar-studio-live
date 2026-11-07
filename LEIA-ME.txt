@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.135
+PLACAR STUDIO LIVE 1.0.136
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,14 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Confronto direto e artilharia (1.0.136, Modelo Geométrico): Ao vivo → Apresentação.
+- Confronto direto: "Buscar no SofaScore" traz todos os jogos entre os dois times (pelo link do jogo, alimentador do
+  Windows). Tela cheia com os números do recorte (empates, vitórias, gols, maior goleada, vitórias em casa) e as
+  últimas 6 partidas. Recorte: histórico todo, últimos 10, últimos 5 ou desde um ano.
+- Artilharia: da competição do jogo; "Buscar no SofaScore" (precisa do ID do SofaScore na competição do Banco) ou
+  digite; dá para corrigir, tirar e pôr artilheiros e salvar na competição. Top 10 em tela cheia (o 1º com foto) ou
+  Top 5 no canto, com o placar no ar.
 
 Renomear trilha (1.0.135): no Banco, "✎ Renomear" em cada trilha geral e na trilha do time muda o nome mostrado
 (o arquivo continua o mesmo). O nome da trilha do time agora fica guardado no cadastro.

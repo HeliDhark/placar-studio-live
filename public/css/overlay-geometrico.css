@@ -585,3 +585,54 @@
 .geo-countdown .gcd-strip{position:absolute;left:0;top:210px;height:12px}
 .geo-countdown .gcd-strip i{display:block;height:2px;background:#fff}.geo-countdown .gcd-strip b{display:block;height:10px}
 .geo-countdown .gcd-foot{position:absolute;left:0;top:222px;height:40px;padding:0 20px;background:#fff;color:#111;font:700 20px/44px 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap}
+
+/* Confronto direto (mockup h2h-f.png, F1): números à esquerda, últimas 6 partidas à direita. */
+.geo-h2h-stage .gh2-head,.geo-scorers-stage .gsc-head,.geo-scorers-corner .gsc-head{position:absolute;height:40px;padding:0 20px;background:#fff;color:#111;font:700 22px/44px 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap}
+.geo-h2h-stage .gh2-title{position:absolute;color:#fff;font:400 92px/1 Anton,Impact,sans-serif;white-space:nowrap}
+.geo-h2h-stage .gh2-crest{position:absolute;display:flex;align-items:center;justify-content:center}
+.geo-h2h-stage .gh2-crest img{width:100%;height:100%;object-fit:contain}
+.geo-h2h-stage .gh2-crest.is-text,.gsc-crest.is-text{border-radius:50%;box-shadow:inset 0 0 0 6px #fff;font-family:Anton,Impact,sans-serif;color:#fff}
+.geo-h2h-stage .gh2-table{position:absolute;background:#000;color:#fff}
+.geo-h2h-stage .gh2-draws{height:80px;background:#fff;color:#111;text-align:center;font:400 60px/88px Anton,Impact,sans-serif}
+.geo-h2h-stage .gh2-row{position:relative;height:80px;border-top:1px solid #333;box-sizing:border-box}
+.geo-h2h-stage .gh2-a,.geo-h2h-stage .gh2-b{position:absolute;top:16px;font:400 48px/1 Anton,Impact,sans-serif;white-space:nowrap}
+.geo-h2h-stage .gh2-a{left:28px}.geo-h2h-stage .gh2-b{right:28px}
+.geo-h2h-stage .gh2-label{position:absolute;left:0;right:0;top:30px;text-align:center;color:#bdbdbd;font:700 20px 'League Spartan',Arial,sans-serif;letter-spacing:1px}
+.geo-h2h-stage .gh2-strip{position:absolute}
+.geo-h2h-stage .gh2-strip i{display:block;height:2px;background:#fff}.geo-h2h-stage .gh2-strip b{display:flex;height:10px}.geo-h2h-stage .gh2-half{flex:1}
+.geo-h2h-stage .gh2-list{position:absolute;display:flex;flex-direction:column;gap:8px}
+.geo-h2h-stage .gh2-game{position:relative;height:78px;background:#000;color:#fff;border-left:10px solid #9a9a9a;box-sizing:border-box}
+.geo-h2h-stage .gh2-game.win-home{border-left-color:var(--gh2-home,#c3281e)}.geo-h2h-stage .gh2-game.win-away{border-left-color:var(--gh2-away,#006437)}
+.geo-h2h-stage .gh2-when{position:absolute;left:16px;top:16px;display:flex;flex-direction:column;gap:4px}
+.geo-h2h-stage .gh2-when b{font:700 18px 'League Spartan',Arial,sans-serif}.geo-h2h-stage .gh2-when small{font:700 15px/22px 'League Spartan',Arial,sans-serif;color:#9a9a9a;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.geo-h2h-stage .gh2-team{position:absolute;top:16px;width:150px;font:400 40px/1.1 Anton,Impact,sans-serif;text-align:right;left:300px}
+.geo-h2h-stage .gh2-team.is-b{left:610px;text-align:left}
+.geo-h2h-stage .gh2-team.is-lose{color:#777}
+.geo-h2h-stage .gh2-score{position:absolute;left:460px;top:0;width:140px;height:78px;background:#fff;color:#111;text-align:center;font:400 44px/84px Anton,Impact,sans-serif}
+
+/* Artilharia (mockup h2h-artilharia.png): Top 10 em tela cheia e Top 5 no canto. */
+.geo-scorers-stage .gsc-head{left:120px;top:90px}
+.geo-scorers-stage .gsc-first{position:absolute;left:120px;top:130px;width:520px;height:640px;background:#000;color:#fff}
+.geo-scorers-stage .gsc-photo{position:absolute;left:40px;top:40px;width:440px;height:400px;background:#2a2a2a;overflow:hidden}
+.geo-scorers-stage .gsc-photo img{width:100%;height:100%;object-fit:cover;object-position:top}
+.geo-scorers-stage .gsc-first-name{position:absolute;left:20px;right:20px;top:460px;font:400 60px/1 Anton,Impact,sans-serif;white-space:nowrap}
+.geo-scorers-stage .gsc-first-team{position:absolute;left:26px;top:538px;display:flex;align-items:center;gap:14px;font:700 24px 'League Spartan',Arial,sans-serif}
+.geo-scorers-stage .gsc-first-team .gsc-crest{width:70px;height:70px;font-size:24px}
+.geo-scorers-stage .gsc-first-goals{position:absolute;left:640px;top:130px;width:200px;height:640px;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.geo-scorers-stage .gsc-first-goals b{font:400 170px/1 Anton,Impact,sans-serif;font-weight:400}.geo-scorers-stage .gsc-first-goals small{font:700 26px 'League Spartan',Arial,sans-serif}
+.geo-scorers-stage .gsc-strip{position:absolute;left:120px;top:770px;width:720px}
+.gsc-strip i{display:block;height:2px;background:#fff}.gsc-strip b{display:block;height:10px;background:#363636}
+.geo-scorers-stage .gsc-list{position:absolute;left:900px;top:130px;width:900px;display:flex;flex-direction:column;gap:10px}
+.gsc-crest{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;font-size:15px}
+.gsc-crest img{width:100%;height:100%;object-fit:contain}
+.gsc-row{position:relative;display:flex;align-items:center;gap:14px;height:62px;background:#000;color:#fff;padding-left:16px;box-sizing:border-box}
+.gsc-pos{width:40px;text-align:center;color:#bdbdbd;font:400 38px/1 Anton,Impact,sans-serif}
+.gsc-name{flex:1;font:400 38px/1 Anton,Impact,sans-serif;white-space:nowrap;overflow:hidden}
+.gsc-goals{width:100px;height:100%;background:#fff;color:#111;text-align:center;font:400 42px/68px Anton,Impact,sans-serif}
+.geo-scorers-corner{position:absolute;left:120px;bottom:60px;width:620px;z-index:16;font-family:'League Spartan',Arial,sans-serif}
+.geo-scorers-corner .gsc-head{position:relative;display:inline-block}
+.geo-scorers-corner .gsc-row{height:52px;margin-top:6px;gap:10px;padding-left:12px}
+.geo-scorers-corner .gsc-pos{width:30px;font-size:32px}.geo-scorers-corner .gsc-name{font-size:32px}.geo-scorers-corner .gsc-goals{width:80px;font-size:36px;line-height:56px}
+.geo-scorers-corner .gsc-crest{width:38px;height:38px;font-size:13px}
+#overlayRoot:has(.geo-cup-stage) .geo-scorers-corner,#overlayRoot:has(.geo-table-stage.is-full) .geo-scorers-corner,#overlayRoot:has(.geo-lineup-stage) .geo-scorers-corner,#overlayRoot:has(.tvl-box.is-geo) .geo-scorers-corner{opacity:0!important;visibility:hidden!important}
+.geo-h2h-stage .gh2-a.is-long,.geo-h2h-stage .gh2-b.is-long{font-size:38px;top:21px}

@@ -244,6 +244,8 @@
     if (window.PlacarGeoRound) window.PlacarGeoRound.update(visual.roundShow || {}, game, scoreboardModule.template === 'geometrico', { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
     if (window.PlacarGeoMotm) window.PlacarGeoMotm.update(visual.motmShow || {}, game, scoreboardModule.template === 'geometrico');
     if (window.PlacarGeoVenue) window.PlacarGeoVenue.update(visual.venueShow || {}, game, scoreboardModule.template === 'geometrico');
+    if (window.PlacarGeoH2h) window.PlacarGeoH2h.update(visual.h2hShow || {}, game, scoreboardModule.template === 'geometrico', () => renderScoreboard());
+    if (window.PlacarGeoScorers) window.PlacarGeoScorers.update(visual.scorersShow || {}, game, scoreboardModule.template === 'geometrico', state.catalog, () => renderScoreboard());
     if (window.PlacarGeoTicker) window.PlacarGeoTicker.update(visual.tickerShow || {}, game, scoreboardModule.template === 'geometrico', { catalog: state.catalog, liveRounds: visual.liveRounds || {} });
     if (window.PlacarGeoHalfStats) window.PlacarGeoHalfStats.update(visual.halfStatsShow || {}, game, scoreboardModule.template === 'geometrico', () => renderScoreboard());
     // Página anterior/seguinte pelo painel: vale para a tela cheia no ar (jogos da rodada, confrontos ou tabela).

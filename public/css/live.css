@@ -357,3 +357,9 @@ body[data-active-page="live"] .page-heading p{display:none}
 .gc-person .gc-person-tag{align-self:center;font-weight:700;font-size:12px;color:var(--muted)}
 .halt-row{flex-wrap:nowrap}
 .halt-row .chip{padding:0 7px;white-space:nowrap}
+
+/* Artilharia editável (Ao vivo → Apresentação). */
+.scorers-edit{display:grid;gap:6px;margin:8px 0}
+.scorers-edit .scorer-row{display:grid;grid-template-columns:28px 1fr 1fr 80px 32px;gap:8px;align-items:center}
+.scorers-edit .scorer-row b{color:var(--muted);text-align:center}
+.scorers-edit .scorer-row button{border:0;background:transparent;color:#ff7a7a;font-weight:800;cursor:pointer;font-size:16px}

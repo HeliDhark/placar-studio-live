@@ -541,6 +541,34 @@ async function runImportJob(job) {
         .slice(0, 12).map(entity => ({ id: String(entity.id), name: String(entity.name || ''), country: String((entity.category && entity.category.name) || ''), gender: entity.gender === 'F' ? 'F' : 'M' }));
       return finish({ ok: true, data: { results } });
     }
+    if (job.kind === 'h2h') {
+      // Jogos entre os dois times (o SofaScore pede o código do jogo); o jogo em si diz quem é o mandante agora.
+      const list = await fetchInTab(client, `/api/v1/event/${encodeURIComponent(job.query)}/h2h/events`);
+      const event = job.sofascoreId ? await fetchInTab(client, `/api/v1/event/${job.sofascoreId}`).catch(() => null) : null;
+      const team = item => ({ id: String((item && item.id) || ''), name: String((item && (item.shortName || item.name)) || ''), code: String((item && item.nameCode) || '') });
+      const games = (list && Array.isArray(list.events) ? list.events : []).filter(item => item && item.status && item.status.type === 'finished').map(item => ({
+        ts: Number(item.startTimestamp) || 0, home: team(item.homeTeam), away: team(item.awayTeam),
+        hs: Number((item.homeScore || {}).display ?? (item.homeScore || {}).current) || 0, as: Number((item.awayScore || {}).display ?? (item.awayScore || {}).current) || 0,
+        comp: String((item.tournament && ((item.tournament.uniqueTournament && item.tournament.uniqueTournament.name) || item.tournament.name)) || '')
+      })).sort((a, b) => b.ts - a.ts);
+      if (!games.length) return finish({ ok: false, message: 'O SofaScore não tem jogos entre esses dois times.' });
+      const current = event && event.event;
+      return finish({ ok: true, data: { homeId: current ? String(current.homeTeam.id) : '', awayId: current ? String(current.awayTeam.id) : '', games } });
+    }
+    if (job.kind === 'scorers') {
+      // Artilharia da temporada atual da competição.
+      const seasons = await fetchInTab(client, `/api/v1/unique-tournament/${job.sofascoreId}/seasons`);
+      const season = seasons && Array.isArray(seasons.seasons) && seasons.seasons[0];
+      if (!season) return finish({ ok: false, message: 'O SofaScore não devolveu a temporada dessa competição.' });
+      const top = await fetchInTab(client, `/api/v1/unique-tournament/${job.sofascoreId}/season/${season.id}/top-players/overall`);
+      const goals = (top && top.topPlayers && Array.isArray(top.topPlayers.goals) ? top.topPlayers.goals : []).slice(0, 20).map(item => ({
+        name: String((item.player && item.player.name) || ''), playerId: String((item.player && item.player.id) || ''),
+        team: String((item.team && (item.team.shortName || item.team.name)) || ''), teamId: String((item.team && item.team.id) || ''),
+        goals: Number(item.statistics && item.statistics.goals) || 0
+      })).filter(item => item.name && item.goals > 0);
+      if (!goals.length) return finish({ ok: false, message: 'O SofaScore ainda não tem artilharia dessa competição.' });
+      return finish({ ok: true, data: { season: String(season.year || season.name || ''), goals } });
+    }
     if (job.kind === 'team') {
       const team = await importTeam(client, job.sofascoreId);
       if (!team || !team.externalId) return finish({ ok: false, message: 'O SofaScore não devolveu esse time. Confira o link e tente de novo em alguns minutos.' });

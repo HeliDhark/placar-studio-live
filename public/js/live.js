@@ -1136,6 +1136,105 @@
       control.toast('Estádio e clima no ar (Modelo Geométrico).');
     });
     $('#venueHideButton').addEventListener('click', () => control.queuePatch({ visual: { venueShow: { id: Date.now(), action: 'hide' } } }));
+    // Confronto direto e artilharia (Geométrico): pedidos ao alimentador como no Banco.
+    const importJob = async (kind, id, query = '') => {
+      const created = await fetch('/api/catalog/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id, query }) });
+      const answer = await created.json().catch(() => ({}));
+      if (!created.ok) throw new Error(answer.message || 'Não foi possível pedir ao alimentador.');
+      const started = Date.now();
+      while (Date.now() - started < 3 * 60 * 1000) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const job = (await (await fetch(`/api/catalog/import/${answer.job.id}`)).json()).job;
+        if (!job) throw new Error('O pedido se perdeu. Tente de novo.');
+        if (job.status === 'done') return job.result;
+        if (job.status === 'error') throw new Error(job.message);
+      }
+      throw new Error('O alimentador não respondeu a tempo.');
+    };
+    // Link do jogo: ".../match/slug/CODIGO#id:NUMERO" — o confronto pede o código; o número diz quem é o mandante.
+    const sofaGameCodes = () => {
+      const url = String((game().sofascore && game().sofascore.url) || '');
+      const code = (url.split('#')[0].split('?')[0].split('/').filter(Boolean).pop() || '');
+      const number = (url.match(/#id:(\d{4,12})\b/) || [])[1] || '';
+      return { code: /^[A-Za-z0-9]{3,20}$/.test(code) ? code : '', number };
+    };
+    $('#h2hFetch').addEventListener('click', async () => {
+      const { code, number } = sofaGameCodes();
+      if (!code) return control.toast('Ligue o jogo a um link do SofaScore (Preparar jogo) para buscar o confronto.', true);
+      const button = $('#h2hFetch');
+      button.disabled = true;
+      $('#h2hInfo').textContent = 'Buscando no SofaScore…';
+      try {
+        const data = await importJob('h2h', number, code);
+        control.queuePatch({ match: { h2h: { updatedAt: Date.now(), homeId: data.homeId || '', awayId: data.awayId || '', games: data.games || [] } } });
+        control.toast(`Confronto direto: ${(data.games || []).length} jogos.`);
+      } catch (error) { $('#h2hInfo').textContent = ''; control.toast(error.message, true); }
+      finally { button.disabled = false; }
+    });
+    $('#h2hShowButton').addEventListener('click', () => {
+      const cut = $('#h2hCut').value;
+      const year = Number($('#h2hYear').value) || 0;
+      if (cut === 'year' && !year) return control.toast('Digite o ano do recorte.', true);
+      if (!window.PlacarGeoH2hRules.h2hView(game(), { cut, year })) return control.toast('Sem jogos para esse recorte (busque no SofaScore primeiro).', true);
+      control.queuePatch({ visual: { h2hShow: { id: Date.now(), action: 'show', cut, year, seconds: Math.max(1, Math.min(120, Math.round(Number($('#h2hSeconds').value) || 15))), fixed: $('#h2hFixed').checked } } });
+      control.toast('Confronto direto no ar (Modelo Geométrico).');
+    });
+    $('#h2hHideButton').addEventListener('click', () => control.queuePatch({ visual: { h2hShow: { id: Date.now(), action: 'hide' } } }));
+
+    const scorersCompetition = () => ((state().catalog && state().catalog.competitions) || []).find(item => item.id === (game().match.catalogCompetitionId || '')) || null;
+    const scorerRow = (item = {}) => {
+      const row = document.createElement('div');
+      row.className = 'scorer-row';
+      row.innerHTML = '<b></b><input data-scorer="name" maxlength="60" placeholder="Jogador"><input data-scorer="team" maxlength="60" placeholder="Time"><input data-scorer="goals" type="number" min="0" max="999" placeholder="Gols"><button type="button" title="Tirar">✕</button>';
+      row.querySelector('[data-scorer="name"]').value = item.name || '';
+      row.querySelector('[data-scorer="team"]').value = item.team || '';
+      row.querySelector('[data-scorer="goals"]').value = item.goals ?? '';
+      row.dataset.extra = JSON.stringify({ teamId: item.teamId || '', crest: item.crest || '', photo: item.photo || '' });
+      row.querySelector('button').addEventListener('click', () => { row.remove(); numberScorers(); });
+      return row;
+    };
+    const numberScorers = () => $$('#scorersList .scorer-row').forEach((row, index) => { row.querySelector('b').textContent = String(index + 1); });
+    const fillScorers = list => { const root = $('#scorersList'); root.textContent = ''; list.forEach(item => root.appendChild(scorerRow(item))); numberScorers(); };
+    const readScorers = () => $$('#scorersList .scorer-row').map(row => ({ ...JSON.parse(row.dataset.extra || '{}'), name: row.querySelector('[data-scorer="name"]').value.trim(), team: row.querySelector('[data-scorer="team"]').value.trim(), goals: Number(row.querySelector('[data-scorer="goals"]').value) || 0 })).filter(item => item.name);
+    const saveScorers = (list, message) => {
+      const competition = scorersCompetition();
+      if (!competition) return control.toast('Escolha a competição do jogo (Preparar jogo > Competição).', true);
+      const catalog = state().catalog;
+      control.queuePatch({ catalog: { ...catalog, competitions: catalog.competitions.map(item => item.id === competition.id ? { ...item, scorers: list.slice().sort((a, b) => b.goals - a.goals), scorersUpdatedAt: Date.now() } : item) } });
+      if (message) control.toast(message);
+    };
+    $('#scorersList').addEventListener('scorers-fill', event => fillScorers(event.detail));
+    $('#scorersAdd').addEventListener('click', () => { $('#scorersList').appendChild(scorerRow()); numberScorers(); });
+    $('#scorersSave').addEventListener('click', () => saveScorers(readScorers(), 'Artilharia salva na competição.'));
+    $('#scorersFetch').addEventListener('click', async () => {
+      const competition = scorersCompetition();
+      const id = competition && competition.externalIds ? String(competition.externalIds.sofascore || '') : '';
+      if (!competition) return control.toast('Escolha a competição do jogo (Preparar jogo > Competição).', true);
+      if (!/^\d+$/.test(id)) return control.toast('A competição não tem o ID do SofaScore (Banco > competição > Importar do SofaScore).', true);
+      const button = $('#scorersFetch');
+      button.disabled = true;
+      $('#scorersInfo').textContent = 'Buscando no SofaScore…';
+      try {
+        const data = await importJob('scorers', id);
+        const teams = (state().catalog && state().catalog.teams) || [];
+        const list = (data.goals || []).map(item => {
+          const team = teams.find(entry => entry.externalIds && String(entry.externalIds.sofascore || '') === item.teamId);
+          return { name: item.name, team: team ? team.name : item.team, teamId: team ? team.id : '', goals: item.goals,
+            crest: team && team.crest ? '' : (item.teamId ? `https://img.sofascore.com/api/v1/team/${item.teamId}/image` : ''),
+            photo: item.playerId ? `https://img.sofascore.com/api/v1/player/${item.playerId}/image` : '' };
+        });
+        fillScorers(list);
+        saveScorers(list, `Artilharia do SofaScore: ${list.length} jogadores.`);
+      } catch (error) { $('#scorersInfo').textContent = ''; control.toast(error.message, true); }
+      finally { button.disabled = false; }
+    });
+    $('#scorersShowButton').addEventListener('click', () => {
+      const competition = scorersCompetition();
+      if (!competition || !(competition.scorers || []).length) return control.toast('Sem artilharia nessa competição (busque no SofaScore ou digite e salve).', true);
+      control.queuePatch({ visual: { scorersShow: { id: Date.now(), action: 'show', kind: $('#scorersKind').value, competitionId: competition.id, seconds: Math.max(1, Math.min(120, Math.round(Number($('#scorersSeconds').value) || 15))), fixed: $('#scorersFixed').checked } } });
+      control.toast('Artilharia no ar (Modelo Geométrico).');
+    });
+    $('#scorersHideButton').addEventListener('click', () => control.queuePatch({ visual: { scorersShow: { id: Date.now(), action: 'hide' } } }));
     // Contagem regressiva (Geométrico): até a hora digitada ou a do SofaScore.
     $('#countdownShowButton').addEventListener('click', () => {
       const endsAt = window.PlacarGeoCountdownRules.kickoffAt(game().match);
@@ -1437,6 +1536,22 @@
     renderHalfStats();
     renderNextTeams();
     renderCountdownInfo();
+    renderH2hScorers();
+  }
+
+  // Confronto: quantos jogos já buscados; artilharia: a lista da competição do jogo (refeita quando a competição muda).
+  let scorersKey = '';
+  function renderH2hScorers() {
+    const info = $('#h2hInfo');
+    if (!info || !game()) return;
+    const h2h = game().match.h2h || {};
+    if (!$('#h2hFetch').disabled) info.textContent = (h2h.games || []).length ? `${h2h.games.length} jogos entre os dois (buscado ${new Date(h2h.updatedAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}).` : 'Ainda não buscado.';
+    const competition = ((state().catalog && state().catalog.competitions) || []).find(item => item.id === (game().match.catalogCompetitionId || '')) || null;
+    if (!$('#scorersFetch').disabled) $('#scorersInfo').textContent = competition ? `${competition.name}${competition.scorersUpdatedAt ? ` · atualizada ${new Date(competition.scorersUpdatedAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}` : 'O jogo não tem competição do Banco.';
+    const key = competition ? `${competition.id}|${competition.scorersUpdatedAt || 0}` : '';
+    if (key === scorersKey) return;
+    scorersKey = key;
+    $('#scorersList').dispatchEvent(new CustomEvent('scorers-fill', { detail: (competition && competition.scorers) || [] }));
   }
 
   // Contagem regressiva: de onde vem a hora (digitada ou SofaScore).
