@@ -482,13 +482,14 @@
     const sqX = GR.x + GR.crest + GR.abbr;
     const team = (data, side) => {
       const left = side === 'home' ? GR.x : sqX + GR.square;
-      const group = place(make(`tg-res-team is-${side}`, root), left, by, GR.crest + GR.abbr, GR.bh + 12);
+      // Como no placar: o bloco (74,4) já conta a faixa de cor; o quadro do placar sobra 13 px em cima e embaixo.
+      const group = place(make(`tg-res-team is-${side}`, root), left, by, GR.crest + GR.abbr, GR.bh);
       const crest = geoCrest(group, data, side === 'home' ? 0 : GR.abbr, 0, null, 56);
-      place(crest.square, null, null, GR.crest, GR.bh);
-      const abbr = place(make('tg-res-abbr', group), side === 'home' ? GR.crest : 0, 0, GR.abbr, GR.bh);
+      place(crest.square, null, null, GR.crest, GR.bh - 12);
+      const abbr = place(make('tg-res-abbr', group), side === 'home' ? GR.crest : 0, 0, GR.abbr, GR.bh - 12);
       make('tvt-label', abbr, 'span').textContent = data.abbr;
       squeeze(abbr.firstChild, GR.abbr - 10);
-      place(geoStrip(group, data.color, side), 0, GR.bh, GR.crest + GR.abbr);
+      place(geoStrip(group, data.color, side), 0, GR.bh - 12, GR.crest + GR.abbr);
       return { group, crest: crest.img };
     };
     const title = snap.title ? place(make('tg-res-title', root), GR.x, GR.y - 40) : null;

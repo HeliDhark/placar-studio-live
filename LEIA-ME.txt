@@ -130,7 +130,8 @@ redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
 
 Correção (1.0.125): no Geométrico, "Próximo jogo no centro" — a caixa da data/hora fica embaixo das faixas de cor
-dos times (antes cobria as cores); em "Próximos jogos", o título não repete "PRÓXIMOS JOGOS".
+dos times (antes cobria as cores); em "Próximos jogos", o título não repete "PRÓXIMOS JOGOS"; no Resultado, o quadro
+do placar passa da base dos blocos dos times como no placar do canto.
 
 Geométrico, bloco C (1.0.124): telas novas no desenho do Geométrico. Tabela mini presa embaixo do placar, da largura
 dele (cabeçalho branco com "AO VIVO", posição na cor da zona, nome inteiro, saldo, pontos e faixa nos times do jogo),

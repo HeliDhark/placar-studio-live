@@ -343,7 +343,8 @@ test('Modelo Geométrico no Chrome: resultado é o placar grande com escudos, te
       bodyText: document.querySelector('.tg-res-body').textContent,
       title: document.querySelector('.tg-res-title').textContent,
       crests: document.querySelectorAll('.tg-crest').length,
-      oldBands: document.querySelectorAll('.tvt-band').length
+      oldBands: document.querySelectorAll('.tvt-band').length,
+      team: ${boxOf('.tvt-box.is-geo .tg-res-team.is-home')}
     };
   })()`);
   assert.deepEqual(res.square, [325, 850, 168, 101], 'quadro do placar');
@@ -354,6 +355,8 @@ test('Modelo Geométrico no Chrome: resultado é o placar grande com escudos, te
   assert.equal(res.title, 'COPA DO BRASIL · OITAVAS');
   assert.equal(res.crests, 2);
   assert.equal(res.oldBands, 0, 'nada do resultado do Modelo TV');
+  // Como no placar: o bloco dos times (com a faixa) fica dentro do quadro, que sobra uns 13 px em cima e embaixo.
+  assert.ok(res.square[1] + res.square[3] - (res.team[1] + res.team[3]) >= 12, `quadro passa da base do bloco (${res.team} / ${res.square})`);
   await shot(client, 'resultado');
 });
 
