@@ -655,18 +655,48 @@
       root.innerHTML = '<div class="catalog-empty">Cadastre um clube ou seleção primeiro.</div>';
       return;
     }
+    // Só os times do jogador (o resto se acha pela busca "+ Vincular a um time").
     const memberships = new Map((player.memberships || []).map(item => [item.teamId, item]));
-    catalog().teams.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).forEach(team => {
-      const membership = memberships.get(team.id) || {};
+    if (!memberships.size) root.innerHTML = '<div class="catalog-empty">Sem time: use a busca abaixo para vincular.</div>';
+    catalog().teams.filter(team => memberships.has(team.id)).forEach(team => appendMembershipRow(team, memberships.get(team.id), player));
+  }
+
+  function appendMembershipRow(team, membership = {}, player = {}) {
+    const root = $('#catalogPlayerMemberships');
+    $('.catalog-empty', root)?.remove();
+    {
       const row = document.createElement('div');
       row.className = 'catalog-membership-row';
       row.dataset.teamId = team.id;
       row.dataset.photo = membership.photo || '';
-      row.innerHTML = `<input class="membership-enabled" type="checkbox"${membership.teamId ? ' checked' : ''}><span>${esc(team.name)}</span><input class="membership-number" maxlength="4" value="${esc(membership.number || player.number || '')}" placeholder="Nº"><select class="membership-position"><option value="GK">Goleiro</option><option value="DF">Defesa</option><option value="MF">Meio</option><option value="FW">Ataque</option></select><label class="catalog-membership-photo${membership.photo ? ' has-image' : ''}" title="Foto específica neste time">▣<input type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>`;
+      row.innerHTML = `<input class="membership-enabled" type="checkbox" checked><span>${esc(team.name)} <small>${team.type === 'national' ? 'Seleção' : 'Clube'}${countryName(team.placeId) ? ` · ${esc(countryName(team.placeId))}` : ''}</small></span><input class="membership-number" maxlength="4" value="${esc(membership.number || player.number || '')}" placeholder="Nº"><select class="membership-position"><option value="GK">Goleiro</option><option value="DF">Defesa</option><option value="MF">Meio</option><option value="FW">Ataque</option></select><label class="catalog-membership-photo${membership.photo ? ' has-image' : ''}" title="Foto específica neste time">▣<input type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button type="button" class="membership-remove" title="Tirar este vínculo">✕</button>`;
       $('.membership-position', row).value = membership.position || player.position || 'MF';
       root.appendChild(row);
-    });
+    }
   }
+
+  // Técnico: só os times dele (o resto pela busca).
+  function renderCoachTeams(teamIds) {
+    const root = $('#catalogCoachTeams');
+    root.textContent = '';
+    const ids = new Set(teamIds);
+    const teams = catalog().teams.filter(team => ids.has(team.id));
+    if (!teams.length) root.innerHTML = '<div class="catalog-empty">Sem time: use a busca abaixo para vincular.</div>';
+    teams.forEach(appendCoachTeam);
+  }
+  function appendCoachTeam(team) {
+    const root = $('#catalogCoachTeams');
+    $('.catalog-empty', root)?.remove();
+    if ($(`input[value="${team.id}"]`, root)) return;
+    const label = document.createElement('label');
+    label.className = 'catalog-check-row';
+    label.innerHTML = `<input type="checkbox" value="${esc(team.id)}" checked hidden><span>${esc(team.name)}<br><small>${esc(countryName(team.placeId) || 'Outros')}</small></span><button type="button" class="membership-remove" title="Tirar">✕</button>`;
+    root.appendChild(label);
+  }
+  // Busca de times do Banco para vincular (escudo, sigla, país).
+  const teamSearch = (query, exclude = []) => window.PlacarCatalogApply.searchTeams(catalog(), query, 10)
+    .filter(team => !exclude.includes(team.id))
+    .map(team => ({ id: team.id, label: team.name, image: team.crest, meta: [team.abbr, team.type === 'national' ? 'Seleção' : 'Clube', countryName(team.placeId)].filter(Boolean).join(' · ') }));
 
   function fillPeople() {
     const c = catalog();
@@ -685,8 +715,9 @@
     setOptions($('#catalogCoachNationality'), countries(), 'Nacionalidade opcional', coach.nationalityCountryId || '');
     images.coachPhoto = coach.photo || '';
     setPreview('#catalogCoachPhotoPreview', images.coachPhoto);
-    renderChecks('#catalogCoachTeams', c.teams, coach.teamIds || [], team => countryName(team.placeId) || 'Outros');
+    renderCoachTeams(coach.teamIds || []);
     markLoaded('players', 'coaches');
+    if (peopleTree) peopleTree.render();
   }
 
   // Atualiza todos os formulários; só os de `reload` e os cuja ficha mudou perdem o que foi digitado.
@@ -965,6 +996,7 @@
     editorRoot('teams').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  let peopleTree = null;
   function bind() {
     $$('[data-catalog-tab]').forEach(button => button.addEventListener('click', () => {
       $$('[data-catalog-tab]').forEach(item => item.classList.toggle('active', item === button));
@@ -987,6 +1019,50 @@
       onNewTeam: (placeId, type) => { editing.addToCompetition = ''; openTeam('', placeId, type); }
     });
     tree.bind();
+    // Jogadores e técnicos: árvore e busca à esquerda; clicar abre a ficha.
+    peopleTree = window.PlacarPeopleTree.create({
+      getCatalog: () => catalog(),
+      getSelected: kind => selected[kind] || '',
+      onPick: (kind, id) => { selected[kind] = id; refreshForms([kind]); },
+      onNew: kind => newEntity(kind)
+    });
+    peopleTree.bind();
+    const P = window.PlacarPeopleTree;
+    P.picker({ input: $('#catalogTeamAddPlayerSearch'), empty: 'Nenhum atleta encontrado.',
+      search: query => {
+        const select = $('#catalogTeamAddPlayerSelect');
+        const available = new Set([...select.options].map(option => option.value).filter(Boolean));
+        const free = new Set(P.freePeople(catalog(), 'players').map(player => player.id));
+        const list = String(query || '').trim()
+          ? P.searchPeople(catalog(), 'players', query, '').filter(player => available.has(player.id))
+          : catalog().players.filter(player => free.has(player.id) && available.has(player.id)).slice(0, 30);
+        return list.slice(0, 30).map(player => {
+          const team = P.firstTeamOf(catalog(), 'players', player);
+          return { id: player.id, label: player.name, image: player.photo, meta: [team ? team.name : 'Sem clube', countryName(player.nationalityCountryId), player.position].filter(Boolean).join(' · ') };
+        });
+      },
+      onPick: id => { const select = $('#catalogTeamAddPlayerSelect'); select.value = id; $('#catalogTeamAddPlayerBtn').click(); } });
+    P.picker({ input: $('#catalogPlayerLinkSearch'), empty: 'Nenhum time encontrado.',
+      search: query => teamSearch(query, $$('#catalogPlayerMemberships .catalog-membership-row').map(row => row.dataset.teamId)),
+      onPick: id => {
+        const team = byId('teams', id);
+        if (!team) return;
+        // Um clube e uma seleção por vez: o novo do mesmo tipo troca o anterior (transferência).
+        $$('#catalogPlayerMemberships .catalog-membership-row').forEach(row => {
+          const other = byId('teams', row.dataset.teamId);
+          if (other && (other.type === 'national') === (team.type === 'national')) { row.remove(); control.toast(`${other.name} trocado por ${team.name}. Salve para confirmar.`); }
+        });
+        appendMembershipRow(team, {}, entity('players') || {});
+      } });
+    P.picker({ input: $('#catalogCoachLinkSearch'), empty: 'Nenhum time encontrado.',
+      search: query => teamSearch(query, checkedValues('#catalogCoachTeams input')),
+      onPick: id => { const team = byId('teams', id); if (team) appendCoachTeam(team); } });
+    ['#catalogPlayerMemberships', '#catalogCoachTeams'].forEach(selector => $(selector).addEventListener('click', event => {
+      const remove = event.target.closest('.membership-remove');
+      if (!remove) return;
+      event.preventDefault();
+      remove.closest('.catalog-membership-row, .catalog-check-row').remove();
+    }));
     $('#catalogCompetitionClose').addEventListener('click', () => { editing.competition = false; refreshForms(['competitions']); });
     $('#catalogTeamClose').addEventListener('click', () => { editing.team = false; editing.addToCompetition = ''; refreshForms(['teams']); });
     $('#catalogCompetitionTeamSearch').addEventListener('input', filterCompetitionTeams);

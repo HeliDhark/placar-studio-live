@@ -691,7 +691,7 @@
                 </div>
                 <div id="catalogTeamRoster" class="catalog-roster-list tall"></div>
                 <div class="catalog-roster-add-bar" style="margin-top:8px; display:flex; gap:8px; align-items:center;">
-                  <select id="catalogTeamAddPlayerSelect" style="flex:1;"><option value="">+ Selecionar atleta para adicionar ou transferir…</option></select>
+                  <input id="catalogTeamAddPlayerSearch" type="search" placeholder="+ Buscar atleta para adicionar ou transferir (vazio = livres)" style="flex:1;"><select id="catalogTeamAddPlayerSelect" class="catalog-team-roster-add-select-hidden"><option value="">+ Selecionar atleta para adicionar ou transferir…</option></select>
                   <button type="button" class="button small secondary" id="catalogTeamAddPlayerBtn">Adicionar ao time</button>
                 </div>
               </fieldset>
@@ -712,13 +712,20 @@
         </div>
 
         <div class="catalog-panel" data-catalog-panel="people">
+          <div class="people-layout" data-kind="players">
+          <aside class="card people-browser">
+            <span class="eyebrow">PROCURAR</span><h2>Jogadores e técnicos</h2>
+            <div class="people-filters"><input id="peopleSearch" type="search" placeholder="Buscar jogador pelo nome…" autocomplete="off"><select id="peopleNationality" aria-label="Nacionalidade"></select></div>
+            <div class="people-kinds"><button type="button" class="chip active" data-people-kind="players">Jogadores</button><button type="button" class="chip" data-people-kind="coaches">Técnicos</button><button type="button" id="peopleNew" class="button small">+ Novo</button></div>
+            <div id="peopleTree" class="people-tree"></div>
+          </aside>
           <div class="catalog-editor-grid people">
             <article class="card catalog-editor" data-catalog-editor="players">
               <div class="card-head"><div><span class="eyebrow">ATLETAS</span><h2>Jogadores</h2></div><button class="button ghost" data-catalog-new="players">Novo</button></div>
               <label>Cadastro<select data-catalog-select="players"></select></label><label>Nome<input id="catalogPlayerName" maxlength="100"></label>
               <div class="form-grid two"><label>Nacionalidade<select id="catalogPlayerNationality"></select></label><label>Número padrão<input id="catalogPlayerNumber" maxlength="4"></label><label>Posição<select id="catalogPlayerPosition"><option value="GK">Goleiro</option><option value="DF">Defesa</option><option value="MF">Meio</option><option value="FW">Ataque</option></select></label></div>
               <div class="catalog-image-field"><img id="catalogPlayerPhotoPreview" alt=""><label class="button file-button">Foto opcional<input id="catalogPlayerPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogPlayerPhotoClear" class="button ghost">Remover</button></div>
-              <fieldset><legend>Vínculos com clubes e seleções</legend><div id="catalogPlayerMemberships" class="catalog-membership-list tall"></div></fieldset>
+              <fieldset><legend>Times do jogador (vínculos)</legend><div id="catalogPlayerMemberships" class="catalog-membership-list"></div><input id="catalogPlayerLinkSearch" type="search" placeholder="+ Vincular a um time (buscar no Banco)"></fieldset>
               <p class="hint">Cada vínculo pode ter número, posição e foto próprios. Assim, a mesma pessoa pode usar imagens diferentes no clube e na seleção.</p>
               <div class="button-row"><button class="button primary" data-catalog-save="players">Salvar jogador</button><button class="button danger ghost" data-catalog-delete="players">Excluir</button></div>
             </article>
@@ -726,9 +733,10 @@
               <div class="card-head"><div><span class="eyebrow">COMISSÃO</span><h2>Técnicos</h2></div><button class="button ghost" data-catalog-new="coaches">Novo</button></div>
               <label>Cadastro<select data-catalog-select="coaches"></select></label><label>Nome<input id="catalogCoachName" maxlength="100"></label><label>Nacionalidade<select id="catalogCoachNationality"></select></label>
               <div class="catalog-image-field"><img id="catalogCoachPhotoPreview" alt=""><label class="button file-button">Foto opcional<input id="catalogCoachPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="catalogCoachPhotoClear" class="button ghost">Remover</button></div>
-              <fieldset><legend>Times comandados</legend><div id="catalogCoachTeams" class="catalog-check-list tall"></div></fieldset>
+              <fieldset><legend>Times comandados</legend><div id="catalogCoachTeams" class="catalog-check-list"></div><input id="catalogCoachLinkSearch" type="search" placeholder="+ Vincular a um time (buscar no Banco)"></fieldset>
               <div class="button-row"><button class="button primary" data-catalog-save="coaches">Salvar técnico</button><button class="button danger ghost" data-catalog-delete="coaches">Excluir</button></div>
             </article>
+          </div>
           </div>
         </div>
       </section>
@@ -916,6 +924,7 @@
   <script src="js/tracks-player.js?v=1.0.130"></script>
   <script src="js/tracks-panel.js?v=1.0.130"></script>
   <script src="js/flag-shield.js?v=1.0.130"></script>
+  <script src="js/catalog-people-tree.js?v=1.0.130"></script>
   <script src="js/catalog.js?v=1.0.130"></script>
   <script src="js/control-core.js?v=1.0.130"></script>
   <script src="js/team-field.js?v=1.0.130"></script>
