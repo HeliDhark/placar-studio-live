@@ -377,6 +377,7 @@
   }
 
   function update(request = {}, game = null, context = {}, isGeometric = false, onDone = null) {
+    if (request.groupId === 'grid') request = { ...request, action: 'hide' };
     if (!isGeometric || !game) {
       if (running) stop(false);
       lastRequestId = request.id || lastRequestId;
@@ -417,7 +418,17 @@
     }
   }
 
+  // Aviso automático (time do jogo mudou de posição): abre a mini sem pedido do painel; não atropela uma tabela no ar.
+  function show(request, game, context = {}, onDone = null) {
+    if (running || !window.PlacarStandings || !game) return false;
+    const raw = window.PlacarStandings.tableSnapshot(context.catalog, request, game, context.liveRounds || {}, { detail: true });
+    if (!raw) return false;
+    start(geoTableSnapshot(raw, game), { seconds: request.seconds, fixed: false, instant: false }, onDone);
+    return true;
+  }
+
   window.PlacarGeoTable = {
+    show,
     page,
     refresh: refreshMini,
     start,

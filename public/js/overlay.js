@@ -258,12 +258,16 @@
     }
     // Aviso automático: um time do jogo mudou de posição na classificação ao vivo → mini "Times do jogo" ao vivo.
     const auto = visual.tableAuto || {};
-    if (model3TableLink && scoreboardModule.template === 'tv' && auto.enabled && window.PlacarStandings) {
+    const autoGeo = scoreboardModule.template === 'geometrico' && window.PlacarGeoTable && window.PlacarGeoTable.show;
+    if (((model3TableLink && scoreboardModule.template === 'tv') || autoGeo) && auto.enabled && window.PlacarStandings) {
       const request = { id: 0, action: 'show', competitionId: auto.competitionId, groupId: auto.groupId, kind: 'mini', mode: 'match', page: 1, top: 4, teamIds: [], seconds: auto.seconds || 6, fixed: false, live: true };
       const snapshot = window.PlacarStandings.tableSnapshot(state.catalog, request, game, visual.liveRounds || {});
       const positions = snapshot ? Object.fromEntries(snapshot.pages[0].map(row => [row.abbr, row.position])) : null;
       const key = `${game.id}|${auto.competitionId}|${auto.groupId}`;
-      if (positions && autoTableKey === key && window.PlacarStandings.positionsChanged(autoTablePositions, positions)) model3TableLink.show(request, game, tableState);
+      if (positions && autoTableKey === key && window.PlacarStandings.positionsChanged(autoTablePositions, positions)) {
+        if (autoGeo) window.PlacarGeoTable.show(request, game, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
+        else model3TableLink.show(request, game, tableState);
+      }
       autoTableKey = key;
       autoTablePositions = positions;
     } else {
@@ -282,6 +286,7 @@
         if (window.PlacarGeoStats) window.PlacarGeoStats.clear();
         if (window.PlacarGeoIntro) window.PlacarGeoIntro.stop(false);
         if (window.PlacarGeoTable) window.PlacarGeoTable.stop(false);
+        if (window.PlacarGeoGroups) window.PlacarGeoGroups.stop(false);
       } else if (lastScoreboardTemplate === 'linha') {
         leaveLinha(visual, game, true);
       } else if (lastScoreboardTemplate === 'tv') {
@@ -357,6 +362,7 @@
       leaveLinha(visual, game, templateChanged);
       if (window.PlacarGeoIntro) window.PlacarGeoIntro.update(visual.introShow || {}, game, true, () => renderScoreboard());
       if (window.PlacarGeoTable) window.PlacarGeoTable.update(visual.tableShow || {}, game, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, true, () => renderScoreboard());
+      if (window.PlacarGeoGroups) window.PlacarGeoGroups.update(visual.tableShow || {}, game, true, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
       if (window.PlacarGeoCountdown) window.PlacarGeoCountdown.update(visual.countdownShow || {}, game, true, () => renderScoreboard());
       const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy()) || Boolean(window.PlacarGeoCountdown && window.PlacarGeoCountdown.coversScoreboard());
       const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
@@ -405,6 +411,7 @@
     if (window.PlacarGeoStats) window.PlacarGeoStats.clear();
     if (window.PlacarGeoIntro) window.PlacarGeoIntro.stop(false);
     if (window.PlacarGeoTable) window.PlacarGeoTable.stop(false);
+    if (window.PlacarGeoGroups) window.PlacarGeoGroups.update(visual.tableShow || {}, game, false);
     if (scoreboardModule.template === 'linha' && linha) {
       if (model3) model3.deactivate();
       linha.mount($('#linhaRoot'));

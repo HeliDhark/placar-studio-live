@@ -636,3 +636,22 @@
 .geo-scorers-corner .gsc-crest{width:38px;height:38px;font-size:13px}
 #overlayRoot:has(.geo-cup-stage) .geo-scorers-corner,#overlayRoot:has(.geo-table-stage.is-full) .geo-scorers-corner,#overlayRoot:has(.geo-lineup-stage) .geo-scorers-corner,#overlayRoot:has(.tvl-box.is-geo) .geo-scorers-corner{opacity:0!important;visibility:hidden!important}
 .geo-h2h-stage .gh2-a.is-long,.geo-h2h-stage .gh2-b.is-long{font-size:38px;top:21px}
+
+/* Todos os grupos numa tela (mockup grupos-juntos.png). */
+.geo-groups-stage .ggr-head{position:absolute;height:40px;padding:0 20px;background:#fff;color:#111;font:700 22px/44px 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap}
+.geo-groups-stage .ggr-title{position:absolute;color:#fff;font:400 80px/1 Anton,Impact,sans-serif;white-space:nowrap}
+.geo-groups-stage .ggr-block,.geo-groups-stage .ggr-bar,.geo-groups-stage .ggr-row,.geo-groups-stage .ggr-row>*,.geo-groups-stage .ggr-col{position:absolute;box-sizing:border-box}
+.geo-groups-stage .ggr-bar{background:#fff;color:#111}
+.geo-groups-stage .ggr-name{position:absolute;left:14px;top:4px;font:400 30px/1.1 Anton,Impact,sans-serif}
+.geo-groups-stage .ggr-col{text-align:center;font:700 16px/1 'League Spartan',Arial,sans-serif;letter-spacing:.5px}
+.geo-groups-stage .ggr-row{background:#000;color:#fff}
+.geo-groups-stage .ggr-row.is-live{outline:3px solid #fff;outline-offset:-3px}
+.geo-groups-stage .ggr-pos{text-align:center;font-family:Anton,Impact,sans-serif;display:flex;align-items:center;justify-content:center}
+.geo-groups-stage .ggr-crest{display:flex;align-items:center;justify-content:center}
+.geo-groups-stage .ggr-crest img{width:100%;height:100%;object-fit:contain}
+.geo-groups-stage .ggr-crest.is-text{border-radius:50%;box-shadow:inset 0 0 0 3px #fff;font-family:Anton,Impact,sans-serif;color:#fff}
+.geo-groups-stage .ggr-team{font-family:Anton,Impact,sans-serif;white-space:nowrap;overflow:hidden}
+.geo-groups-stage .ggr-num{text-align:center;color:#d6d6d6;font-family:Anton,Impact,sans-serif}
+.geo-groups-stage .ggr-pts{background:#fff;color:#111;text-align:center;font-family:Anton,Impact,sans-serif}
+.geo-groups-stage .ggr-legend{position:absolute;display:flex;gap:28px;color:#fff;font:700 24px 'League Spartan',Arial,sans-serif}
+.geo-groups-stage .ggr-legend span{display:flex;align-items:center;gap:8px}.geo-groups-stage .ggr-legend i{width:20px;height:20px;display:inline-block}
