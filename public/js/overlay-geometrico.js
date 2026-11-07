@@ -41,7 +41,10 @@
       return { abbr, name: upper(value.name) || abbr, crest: value.crest || '', strip: L.liftBlack(primary), ring: ringColors(primary, hex(value.secondary)) };
     };
     const score = value => Math.max(0, Math.floor(Number(value) || 0));
-    return { gameId: (game && game.id) || null, home: team('home'), away: team('away'), homeScore: score(match.scoreHome), awayScore: score(match.scoreAway), clock: clockLabel(match, now), competition: upper(match.competition) };
+    // Decidido nos pênaltis (aprovado: opção A): "PÊN. 4 × 3" na caixa do relógio e quem caiu apagado.
+    const shootout = window.Placar.shootoutOutcome ? window.Placar.shootoutOutcome(game) : null;
+    const clock = shootout && !match.halt ? { text: `PÊN. ${shootout.home} × ${shootout.away}`, added: '', continuous: true } : clockLabel(match, now);
+    return { gameId: (game && game.id) || null, home: team('home'), away: team('away'), homeScore: score(match.scoreHome), awayScore: score(match.scoreAway), clock, competition: upper(match.competition), lose: shootout ? shootout.lose : '' };
   }
 
   window.PlacarGeometricoRules = { geoSnapshot, digitScale, ringColors, clockLabel };
@@ -275,6 +278,7 @@
   function paint(snap) {
     ['home', 'away'].forEach(side => {
       fitAbbr(el[`${side}Abbr`], snap[side].abbr);
+      el[`${side}Abbr`].classList.toggle('is-lose', snap.lose === side);
       fitName(el[`${side}Name`], snap[side].name);
       el[`${side}Strip`].style.background = snap[side].strip;
       fillOpenCrest(side, usable(snap[side]));
@@ -286,11 +290,30 @@
     el.comp.hidden = !snap.competition;
     // Relógio do tamanho do quadro: acréscimo no pedaço cinza da direita; tempo e "+N" diminuem para caber.
     const grey = snap.clock.added ? GREY[snap.clock.continuous ? 'continuous' : 'period'] : 0;
+    const before = el.lastAdded || { text: '', grey: 0 };
+    el.lastAdded = { text: snap.clock.added || '', grey };
     el.clockText.style.width = `${SQUARE - grey}px`;
     el.clockAdded.style.width = `${grey}px`;
     el.clockAdded.hidden = !grey;
     fitText(el.clockText, snap.clock.text, SQUARE - grey - 8, CLOCK_FONT);
-    fitText(el.clockAdded, snap.clock.added, grey - 16, CLOCK_FONT);
+    if (grey) fitText(el.clockAdded, snap.clock.added, grey - 16, CLOCK_FONT);
+    // Acréscimo (aprovado B1): entra com o cinza abrindo da esquerda e o "+N" subindo; troca subindo; sai fechando.
+    if (shown && before.text !== el.lastAdded.text && typeof el.clockAdded.animate === 'function') {
+      const rise = delay => el.clockAdded.animate([{ paddingTop: '40px' }, { paddingTop: '6.66px' }], { duration: 300, delay, easing: EASE, fill: 'backwards' });
+      if (!before.text && grey) {
+        el.clockText.animate([{ width: `${SQUARE}px` }, { width: `${SQUARE - grey}px` }], { duration: 400, easing: EASE });
+        el.clockAdded.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 300, easing: EASE });
+        rise(150);
+      } else if (before.text && grey) {
+        rise(0);
+      } else if (before.text && !grey) {
+        el.clockAdded.hidden = false;
+        el.clockAdded.style.width = `${before.grey}px`;
+        el.clockText.animate([{ width: `${SQUARE - before.grey}px` }, { width: `${SQUARE}px` }], { duration: 400, easing: EASE });
+        const close = el.clockAdded.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], { duration: 300, easing: EASE, fill: 'forwards' });
+        close.onfinish = () => { if (!(el.lastAdded && el.lastAdded.grey)) el.clockAdded.hidden = true; close.cancel(); };
+      }
+    }
   }
 
   // Número: o antigo sai para cima, o novo entra de baixo; dois dígitos diminuem para caber.

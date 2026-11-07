@@ -65,3 +65,18 @@ test('copa: o confronto por vir guarda a data do próximo jogo e a tela mostra d
   assert.equal(whenText({ startAt: ts, nextLeg: 1 }), 'QUA · 11/11 · 21:30');
   assert.equal(whenText({ startAt: 0 }), '');
 });
+
+test('decidido nos pênaltis (opção A): "PÊN. 4 × 3" no relógio do canto, "PÊNALTIS 4 × 3" no placar embaixo, quem caiu apagado', () => {
+  const window = browser(['public/js/common.js', 'public/js/overlay-linha.js', 'public/js/overlay-geometrico.js', 'public/js/tv-lowscore.js']);
+  const game = period => ({ id: 'g', match: { period, scoreHome: 1, scoreAway: 1, clock: { seconds: 0, running: false, mode: 'manual' } }, teams: { home: { abbr: 'FLA', name: 'Flamengo' }, away: { abbr: 'PAL', name: 'Palmeiras' } },
+    penalties: { rounds: [{ id: 'round_1', home: [true, true, false, true, true], away: [true, false, true, true, false] }], activeRoundId: 'round_1' } });
+  const geo = window.PlacarGeometricoRules.geoSnapshot(game('FINISHED'));
+  assert.deepEqual([geo.clock.text, geo.clock.added, geo.lose], ['PÊN. 4 × 3', '', 'away']);
+  const low = window.PlacarTvLowScoreRules.geoLowScoreSnapshot(game('FINISHED'));
+  assert.deepEqual([low.moment, low.lose], ['PÊNALTIS 4 × 3', 'away']);
+  // Durante a disputa e em jogo sem pênaltis, nada muda.
+  assert.equal(window.PlacarGeometricoRules.geoSnapshot(game('PENALTIES')).lose, '');
+  const plain = game('FINISHED');
+  plain.penalties.rounds = [{ id: 'round_1', home: [], away: [] }];
+  assert.equal(window.PlacarGeometricoRules.geoSnapshot(plain).clock.text, 'FINAL');
+});

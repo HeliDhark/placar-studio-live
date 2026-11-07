@@ -51,6 +51,7 @@
   // Modelo Geométrico (Opção 3B — 3 degraus contínuos): separa competição·fase (degrau do meio) do momento (degrau branco inferior).
   function geoLowScoreSnapshot(game) {
     const match = (game && game.match) || {};
+    const shootout = window.Placar && window.Placar.shootoutOutcome ? window.Placar.shootoutOutcome(game) : null;
     const teams = (game && game.teams) || {};
     const side = key => {
       const team = teams[key] || {};
@@ -68,7 +69,8 @@
       home: side('home'),
       away: side('away'),
       comp: [upper(match.competition), upper(match.round)].filter(Boolean),
-      moment: MOMENTS[match.period] || ''
+      moment: shootout ? `PÊNALTIS ${shootout.home} × ${shootout.away}` : MOMENTS[match.period] || '',
+      lose: shootout ? shootout.lose : ''
     };
   }
 
@@ -187,6 +189,8 @@
     const away = make('tvl-team is-away', box);
     const awayName = make('tvl-name', away, 'span');
     awayName.textContent = snap.away.name;
+    awayName.classList.toggle('is-lose', snap.lose === 'away');
+    homeName.classList.toggle('is-lose', snap.lose === 'home');
     const awayFoot = make('tvl-geo-foot', away);
     make('tvl-geo-wline', awayFoot, 'i');
     const awayBar = make('tvl-geo-bar', awayFoot, 'b');

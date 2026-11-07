@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.122
+PLACAR STUDIO LIVE 1.0.123
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Geométrico, bloco B (1.0.123): o acréscimo entra animado no relógio do placar (o cinza abre e o "+N" sobe; troca
+subindo; sai fechando). Jogo decidido nos pênaltis: no fim, a caixa do relógio mostra "PÊN. 4 × 3" e, no placar
+embaixo, "PÊNALTIS 4 × 3"; quem caiu fica apagado. Jogos da rodada (copa): agregado e pênaltis embaixo do jogo e quem
+caiu apagado. Tela da copa: confronto por vir com dia e hora ("QUA · 11/11 · 21:30"; a volta com "VOLTA").
 
 Competições sem jogo e chave da copa (1.0.122): o alimentador do Windows agora atualiza, a cada 2 minutos, a tabela
 oficial, os jogos da rodada atual e a chave das competições com essas chaves ligadas no Ao vivo, mesmo sem nenhum jogo

@@ -21,7 +21,9 @@
 .geo-clock{position:absolute;left:168.37px;top:100.83px;width:167.6px;height:31.76px;background:#fff;color:#000;transform:translate(-50%,0);z-index:1;font:700 35px/1 'League Spartan',Arial,sans-serif}
 .geo-clock-text,.geo-clock-added{position:absolute;top:0;height:100%;padding-top:6.66px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:nowrap}
 .geo-clock-text{left:0}
-.geo-clock-added{right:0;background:#737373;color:#000}
+.geo-clock-added{right:0;background:#737373;color:#000;overflow:hidden}
+.geo-abbr.is-lose{color:#6a6a6a}
+.tvl-box.is-geo .tvl-name.is-lose{color:#6a6a6a}
 .geo-clock-added[hidden]{display:none}
 /* Escudos da entrada: contornos (filtro SVG sobre o escudo), silhueta branca e o escudo. */
 .geo-crest-wrap{position:absolute;top:9.46px;width:81.9px;height:81.9px;z-index:1}

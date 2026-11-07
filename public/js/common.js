@@ -764,7 +764,19 @@
     return fallback ? file(fallback.name, fallback) : null;
   }
 
+  function shootoutOutcome(game) {
+    const match = (game && game.match) || {};
+    if (match.period !== 'FINISHED') return null;
+    const rounds = Array.isArray(game.penalties && game.penalties.rounds) ? game.penalties.rounds : [];
+    const total = side => rounds.reduce((sum, round) => sum + ((round && round[side]) || []).filter(value => value === true).length, 0);
+    const home = total('home');
+    const away = total('away');
+    if (home === away) return null;
+    return { home, away, lose: home > away ? 'away' : 'home' };
+  }
+
   window.Placar = {
+    shootoutOutcome,
     resolveGoalTrack,
     CARD_LABELS, CARD_PROJECTS, VAR_KINDS, VAR_MOTIVES, VAR_DECISIONS,
     STAT_KEYS, STAT_LABELS, STAT_PERCENT_KEYS, STAT_DECIMAL_KEYS, STAT_GROUPS, formatStatValue, possessionPair, model3StatSnapshot,
