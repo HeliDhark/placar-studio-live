@@ -434,7 +434,7 @@
     // vermelho somado (assim ela vem depois do GC).
     if (model3) fresh.forEach(event => {
       const data = event.data || {};
-      if (event.type === 'card') model3.playCard(data.side, { type: data.type, number: data.number, name: data.name, photo: photo(data.side, data) });
+      if (event.type === 'card') model3.playCard(data.side, { type: data.type, number: data.role === 'coach' ? '' : data.number, name: data.role === 'coach' ? `${data.name} · ${data.type === 'yellow' ? 'TÉCNICO' : 'TÉCNICO EXPULSO'}` : data.name, photo: data.role === 'coach' ? '' : photo(data.side, data) });
       else if (event.type === 'sub') (data.events || []).forEach(item => model3.playSubstitution(item.side, item.pairs || []));
       else if (event.type === 'var') {
         const side = data.side === 'home' || data.side === 'away' ? data.side : '';

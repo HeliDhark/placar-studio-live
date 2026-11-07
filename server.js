@@ -1155,7 +1155,9 @@ function migrateSourceFields(game, original) {
     catalogPlayerId: cleanId(rawScorer.catalogPlayerId),
     number: cleanText(rawScorer.number, 4),
     name: cleanText(rawScorer.name, 80),
-    minute: cleanText(rawScorer.minute, 20)
+    minute: cleanText(rawScorer.minute, 20),
+    key: cleanText(rawScorer.key, 160),
+    ownGoal: Boolean(rawScorer.ownGoal)
   } : null;
 
   // Gols do jogo como o SofaScore manda (autor e minuto), para a escalação fixa marcar até os de antes do link.
@@ -1572,7 +1574,8 @@ function migrateState(value) {
     type: ['yellow', 'red', 'secondYellow'].includes(card.type) ? card.type : 'yellow',
     catalogPlayerId: cleanId(card.catalogPlayerId),
     number: cleanText(card.number, 4),
-    name: cleanText(card.name, 80)
+    name: cleanText(card.name, 80),
+    role: card.role === 'coach' ? 'coach' : ''
   };
   // Autor do gol (Modelo 3): pedido do painel com o lado e o jogador; a foto o overlay busca na escalação/Banco.
   const scorer = safeObject(value.visual.scorerShow) ? value.visual.scorerShow : {};
@@ -2627,7 +2630,7 @@ function replayPendingSubstitutions(target, pairs) {
     const matchedIn = findBestPlayerMatch(incoming.name, incoming.externalId, incoming.catalogPlayerId, bench.filter(player => player && player.name), { number: incoming.number });
     const benchIndex = matchedIn ? bench.indexOf(matchedIn) : -1;
     const outPlayer = target.starters[slot];
-    target.starters[slot] = normalizeLineupPlayer({ ...(matchedIn || incoming), position: outPlayer.position }, outPlayer);
+    target.starters[slot] = normalizeLineupPlayer({ ...(matchedIn || incoming), position: (matchedIn || incoming).position === 'GK' ? 'GK' : outPlayer.position }, outPlayer);
     if (benchIndex >= 0) target.bench = bench.filter((_, index) => index !== benchIndex);
     pair.slot = slot;
     pair.benchIndex = benchIndex;
@@ -2809,6 +2812,19 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
     });
   }
 
+  // Autor corrigido / gol normal ↔ contra / gol anulado depois: o "Autor do gol" do Ao vivo acompanha o SofaScore
+  // pela chave do lance (sem tocar o gol de novo); se o gol sumiu, volta para o último gol que ficou.
+  if (hasGoalsArray && config.lastScorer && config.lastScorer.key) {
+    const same = rawGoals.find(goal => cleanText(goal.key, 160) === config.lastScorer.key);
+    const target = same || rawGoals.slice().reverse().find(goal => cleanText(goal.playerName, 80) && (goal.side === 'home' || goal.side === 'away'));
+    if (!target) config.lastScorer = null;
+    else if (cleanText(target.playerName, 80)) {
+      const ownGoal = isOwnGoal(target);
+      const scorer = resolveGoalScorer(game, ownGoal ? otherSide(target.side) : target.side, target, payload);
+      config.lastScorer = { side: target.side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(target.minute, 20), key: cleanText(target.key, 160), ownGoal };
+    }
+  }
+
   if (!shouldFeedModule(game, provider, 'score')) {
     rawGoals.forEach(rememberGoal);
     return;
@@ -2831,7 +2847,7 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
     const latest = rawGoals[rawGoals.length - 1];
     if (latest && cleanText(latest.playerName, 80) && (latest.side === 'home' || latest.side === 'away')) {
       const scorer = resolveGoalScorer(game, latest.side, latest, payload);
-      config.lastScorer = { side: latest.side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latest.minute, 20) };
+      config.lastScorer = { side: latest.side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latest.minute, 20), key: cleanText(latest.key, 160), ownGoal: false };
     }
     if (sync.score !== false) {
       const home = finiteNumber(payload.scoreHome);
@@ -2865,6 +2881,10 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
       clearPendingGoal(game.id, side);
       match[scoreField] = nextScore;
       newSideGoals.forEach(rememberGoal);
+      // Gol tirado pelo SofaScore (VAR): faixa "GOL ANULADO" sozinha, como a decisão do VAR do painel (o placar já baixou).
+      if (sync.scorerAuto !== false) {
+        state.visual.varShow = { id: nextEventId(), phase: 'decision', side, kind: 'check', motive: '', decision: 'goalCancelled', decisionText: '', cardType: 'yellow', catalogPlayerId: '', number: '', name: '' };
+      }
       continue;
     }
 
@@ -2876,7 +2896,7 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
         const latestGoal = newSideGoals[newSideGoals.length - 1];
         const ownGoal = isOwnGoal(latestGoal);
         const scorer = resolveGoalScorer(game, ownGoal ? otherSide(side) : side, latestGoal, payload);
-        config.lastScorer = { side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latestGoal.minute, 20), ownGoal };
+        config.lastScorer = { side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latestGoal.minute, 20), key: cleanText(latestGoal.key, 160), ownGoal };
         if (sync.scorerAuto !== false && scorer.name) {
           state.visual.scorerShow = {
             id: nextEventId(),
@@ -2916,7 +2936,7 @@ function applyAutomaticGoalsAndScore(game, payload, isFirstReading) {
       const latestGoal = newSideGoals[newSideGoals.length - 1];
       const ownGoal = isOwnGoal(latestGoal);
       const scorer = resolveGoalScorer(game, ownGoal ? otherSide(side) : side, latestGoal, payload);
-      config.lastScorer = { side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latestGoal.minute, 20), ownGoal };
+      config.lastScorer = { side, catalogPlayerId: scorer.catalogPlayerId, number: scorer.number, name: scorer.name, minute: cleanText(latestGoal.minute, 20), key: cleanText(latestGoal.key, 160), ownGoal };
       if (sync.scorerAuto !== false && scorer.name) {
         state.visual.scorerShow = {
           id: nextEventId(),
@@ -3055,7 +3075,8 @@ function applyAutomaticSubstitutions(game, payload, isFirstReading) {
         if (benchIndex >= 0) usedBench.add(benchIndex);
         outPlayer = normalizeLineupPlayer(lineup.starters[slot], defaultLineupStarters()[slot]);
         const sourceIn = benchIndex >= 0 ? lineup.bench[benchIndex] : inResolved;
-        inPlayer = normalizeLineupPlayer({ ...sourceIn, position: outPlayer.position || sourceIn.position }, outPlayer);
+        // Goleiro reserva entrando no lugar de um jogador de linha (goleiro expulso): continua goleiro (marca GOL).
+        inPlayer = normalizeLineupPlayer({ ...sourceIn, position: sourceIn.position === 'GK' ? 'GK' : (outPlayer.position || sourceIn.position) }, outPlayer);
         lineup.starters[slot] = inPlayer;
         if (!Array.isArray(lineup.subbedOff)) lineup.subbedOff = [];
         lineup.subbedOff.push(outPlayer);
@@ -3218,9 +3239,13 @@ function applyAutomaticCards(game, payload, isFirstReading) {
         name: cleanText(card.playerName, 80)
       };
 
+      // Técnico: o SofaScore manda o cartão sem jogador; a faixa diz TÉCNICO EXPULSO / ADVERTIDO (não conta no placar).
+      const coachName = normalizeSearchName((game.lineups && game.lineups[side] && game.lineups[side].coach) || '');
+      const isCoach = card.hasPlayer === false || (!matched && coachName && normalizeSearchName(card.playerName) === coachName);
       state.visual.cardShow = {
         id: nextEventId(),
         side,
+        role: isCoach ? 'coach' : '',
         type: cardType,
         catalogPlayerId: resolvedPlayer.catalogPlayerId || resolvedPlayer.id || '',
         number: cleanText(resolvedPlayer.number || card.number || card.jerseyNumber, 4),

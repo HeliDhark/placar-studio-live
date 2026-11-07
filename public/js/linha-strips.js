@@ -56,7 +56,8 @@
     const team = teamOf(game, side);
     const type = ['yellow', 'red', 'secondYellow'].includes(card.type) ? card.type : 'yellow';
     const line = [{ tone: 'black', icon: type }, teamPill(team, { text: playerName(card, team) }), { tone: 'grey', text: minute || '', num: true }];
-    if (type === 'secondYellow') line.push({ tone: 'red', text: 'EXPULSO' });
+    if (card.role === 'coach') line.push({ tone: type === 'yellow' ? 'grey' : 'red', text: type === 'yellow' ? 'TÉCNICO' : 'TÉCNICO EXPULSO' });
+    else if (type === 'secondYellow') line.push({ tone: 'red', text: 'EXPULSO' });
     return { key: 'card', lines: [line], hold: 5000 };
   }
 

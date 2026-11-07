@@ -53,6 +53,7 @@
   const CARD_TITLES = { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' };
   function cardStrip(game, side, card) {
     const type = ['yellow', 'red', 'secondYellow'].includes(card && card.type) ? card.type : 'yellow';
+    if (card && card.role === 'coach') return base('card', game, side, { top: type === 'yellow' ? 'TÉCNICO ADVERTIDO' : 'TÉCNICO EXPULSO', card: type, line: upper(card.name) || 'TÉCNICO' });
     return base('card', game, side, { top: CARD_TITLES[type], card: type, line: playerWithNumber(card, game, side) });
   }
 

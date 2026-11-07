@@ -48,7 +48,7 @@
     const record = pairs.map(pair => {
       const slot = Number(pair.slot);
       const out = starters[slot];
-      const incoming = { ...subPlayer(pair.player), position: out.position };
+      const incoming = { ...subPlayer(pair.player), position: subPlayer(pair.player).position === 'GK' ? 'GK' : out.position };
       starters[slot] = incoming;
       return { slot, benchIndex: Number(pair.benchIndex), out, in: incoming };
     });
