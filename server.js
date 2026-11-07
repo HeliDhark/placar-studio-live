@@ -1413,7 +1413,8 @@ function migrateState(value) {
   // Melhor em campo e Estádio (Geométrico): pedidos com tempo/fixa; melhor em campo pode escolher o jogador.
   // Contagem regressiva (Geométrico): até a hora marcada (ms); no zero some sozinha.
   const countdown = safeObject(value.visual.countdownShow) ? value.visual.countdownShow : {};
-  value.visual.countdownShow = { id: Math.max(0, Math.floor(Number(countdown.id) || 0)), action: countdown.action === 'show' ? 'show' : 'hide', endsAt: Math.max(0, Math.floor(Number(countdown.endsAt) || 0)) };
+  value.visual.countdownShow = { id: Math.max(0, Math.floor(Number(countdown.id) || 0)), action: countdown.action === 'show' ? 'show' : 'hide', endsAt: Math.max(0, Math.floor(Number(countdown.endsAt) || 0)),
+    pos: ['center', 'top', 'topLeft', 'bottomLeft'].includes(countdown.pos) ? countdown.pos : 'center', size: ['large', 'medium', 'small'].includes(countdown.size) ? countdown.size : 'large' };
   ['motmShow', 'venueShow'].forEach(key => {
     const raw = safeObject(value.visual[key]) ? value.visual[key] : {};
     const seconds = Math.round(Number(raw.seconds) || 0);

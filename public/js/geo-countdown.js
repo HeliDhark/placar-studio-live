@@ -63,34 +63,40 @@
     return holder;
   }
 
-  function fit(node, max) {
-    if (node.scrollWidth > max) node.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(node).fontSize) * max / node.scrollWidth)}px`;
+  // Posições (canto de cima da caixa, em px de 1920×1080) e tamanhos (escala).
+  const SIZES = { large: 1.25, medium: 0.9, small: 0.6 };
+  function place(box, request) {
+    const scale = SIZES[request.size] || SIZES.large;
+    const block = box.querySelector('.gcd-block');
+    const width = block.offsetWidth;
+    const height = box.querySelector('.gcd-foot') ? 262 : 222;
+    const pos = request.pos || 'center';
+    const left = pos === 'topLeft' ? 54 : pos === 'bottomLeft' ? 120 : (1920 - width * scale) / 2;
+    const top = pos === 'center' ? (1080 - height * scale) / 2 : pos === 'bottomLeft' ? 1080 - height * scale - 60 : 40;
+    Object.assign(box.style, { left: `${Math.round(left)}px`, top: `${Math.round(top)}px`, width: `${width}px`, transform: `scale(${scale})` });
+    box.querySelector('.gcd-strip').style.width = `${width}px`;
+    ['.gcd-head', '.gcd-foot'].forEach(selector => { const node = box.querySelector(selector); if (node) node.style.left = `${Math.round((width - node.offsetWidth) / 2)}px`; });
   }
 
-  function build(view) {
+  function build(view, request) {
     const root = document.getElementById('overlayRoot') || document.body;
     const box = make('geo-countdown', root);
     const head = make('gcd-head', box, 'div', 'COMEÇA EM');
     const block = make('gcd-block', box);
     crest(block, view.home, 'home');
+    const clock = make('gcd-clock', block, 'div', '00:00');
     crest(block, view.away, 'away');
-    const clock = make('gcd-clock', block);
-    const homeName = make('gcd-name gcd-name-home', block, 'div', view.home.name);
-    const awayName = make('gcd-name gcd-name-away', block, 'div', view.away.name);
     const strip = make('gcd-strip', box);
     make('', strip, 'i');
     const bar = make('', strip, 'b');
     const P = window.Placar;
     bar.style.background = P && P.geoStripPaint ? `linear-gradient(90deg, ${P.geoStripPaint(view.home.colors, 0, 50)}, ${P.geoStripPaint(view.away.colors, 50, 100, true)})` : '#363636';
     const foot = view.foot ? make('gcd-foot', box, 'div', view.foot) : null;
-    fit(homeName, 300);
-    fit(awayName, 300);
-    if (foot) fit(foot, 1060);
     play(block, [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0 0 0)' }], 550, 0);
     play(head, [{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 350, 400);
     play(strip, [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0 0 0)' }], 450, 300);
     if (foot) play(foot, [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], 350, 550);
-    return { box, clock };
+    return { box, clock, request };
   }
 
   // Pedido do painel (visual.countdownShow): { id, action, endsAt }. Fica até o zero ou até retirar; troca de jogo tira.
@@ -118,16 +124,20 @@
     stop(false);
     const endsAt = Number(request.endsAt) || 0;
     if (endsAt <= Date.now()) return;
-    shown = build(countdownView(game));
+    shown = build(countdownView(game), request);
     shown.endsAt = endsAt;
+    shown.clock.textContent = formatCountdown(endsAt - Date.now());
+    place(shown.box, request);
     gameId = game.id;
     if (instant) shown.box.getAnimations({ subtree: true }).forEach(animation => animation.finish());
     const tick = () => {
       if (!shown) return;
       const left = shown.endsAt - Date.now();
       if (left <= 0) return stop(true);
-      shown.clock.textContent = formatCountdown(left);
-      shown.box.classList.toggle('is-long', left >= 3600 * 1000);
+      const text = formatCountdown(left);
+      // A largura só muda quando muda o número de casas (05:00 → 1:00:00): aí a caixa se arruma de novo.
+      if (shown.clock.textContent.length !== text.length) { shown.clock.textContent = text; place(shown.box, shown.request); }
+      else shown.clock.textContent = text;
     };
     tick();
     ticker = setInterval(tick, 250);
@@ -149,5 +159,6 @@
     start(request, game, false);
   }
 
-  window.PlacarGeoCountdown = { update, stop, busy: () => Boolean(shown) };
+  // busy: está no ar; covers: está no lugar do placar (em cima, à esquerda) — só aí o placar sai.
+  window.PlacarGeoCountdown = { update, stop, busy: () => Boolean(shown), coversScoreboard: () => Boolean(shown && shown.request.pos === 'topLeft') };
 })();

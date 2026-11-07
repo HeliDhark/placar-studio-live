@@ -1141,7 +1141,7 @@
       const endsAt = window.PlacarGeoCountdownRules.kickoffAt(game().match);
       if (!endsAt) return control.toast('Digite a hora do início (ou ligue o jogo ao SofaScore).', true);
       if (endsAt <= Date.now()) return control.toast('Essa hora já passou.', true);
-      control.queuePatch({ visual: { countdownShow: { id: Date.now(), action: 'show', endsAt } } });
+      control.queuePatch({ visual: { countdownShow: { id: Date.now(), action: 'show', endsAt, pos: $('#countdownPos').value, size: $('#countdownSize').value } } });
       control.toast(`Contagem regressiva no ar: ${window.PlacarGeoCountdownRules.formatCountdown(endsAt - Date.now())} (Modelo Geométrico).`);
     });
     $('#countdownHideButton').addEventListener('click', () => control.queuePatch({ visual: { countdownShow: { id: Date.now(), action: 'hide', endsAt: 0 } } }));

@@ -129,10 +129,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
 
-Contagem regressiva (1.0.134, Modelo Geométrico): Ao vivo → Apresentação → "Contagem regressiva". No centro da
-tela, "COMEÇA EM" com os dois escudos, o relógio (MM:SS; acima de uma hora, H:MM:SS), os nomes, a faixinha das cores
-e a competição · rodada · estádio embaixo. A hora vem do SofaScore quando o jogo tem link, ou digite a hora do
-início (a digitada tem a vez). O placar sai enquanto ela está no ar; no zero ela some sozinha e o placar volta.
+Contagem regressiva (1.0.134, Modelo Geométrico): Ao vivo → Apresentação → "Contagem regressiva". "COMEÇA EM", os dois escudos
+colados no relógio (MM:SS; acima de uma hora, H:MM:SS), a faixinha das cores e a competição · rodada · estádio
+embaixo. Posição (centro, em cima no meio, em cima à esquerda no lugar do placar, embaixo à esquerda) e tamanho
+(grande, média, pequena) escolhidos no cartão. A hora vem do SofaScore quando o jogo tem link, ou digite a hora do
+início (a digitada tem a vez). O placar só sai quando ela está em cima, à esquerda; no zero ela some sozinha.
 
 Situações fora do comum (1.0.133): gol tirado pelo SofaScore (VAR) mostra sozinho a faixa "GOL ANULADO" nos três
 modelos e o "Autor do gol" do Ao vivo volta para o gol que ficou; autor corrigido ou gol normal que virou contra

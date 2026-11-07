@@ -574,18 +574,14 @@
 .geo-venue .gvn-strip i{display:block;height:2px;background:#fff}.geo-venue .gvn-strip b{display:block;height:10px}
 #overlayRoot:has(.geo-cup-stage) :is(.geo-motm,.geo-venue),#overlayRoot:has(.geo-table-stage.is-full) :is(.geo-motm,.geo-venue),#overlayRoot:has(.geo-lineup-stage) :is(.geo-motm,.geo-venue),#overlayRoot:has(.geo-officials-stage) :is(.geo-motm,.geo-venue),#overlayRoot:has(.geo-intro-stage) :is(.geo-motm,.geo-venue),#overlayRoot:has(.tvl-box.is-geo) :is(.geo-motm,.geo-venue){opacity:0!important;visibility:hidden!important}
 
-/* Contagem regressiva (mockup contagem.png, A): no centro, escudos, relógio, nomes, faixinha e a competição embaixo. */
-.geo-countdown{position:absolute;left:410px;top:300px;width:1100px;height:388px;z-index:18;font-family:'League Spartan',Arial,sans-serif;color:#fff}
-.geo-countdown .gcd-head{position:absolute;left:350px;top:0;width:400px;height:40px;background:#fff;color:#111;text-align:center;font:700 24px/44px 'League Spartan',Arial,sans-serif;letter-spacing:1px}
-.geo-countdown .gcd-block{position:absolute;left:0;top:40px;width:1100px;height:300px;background:#000}
-.geo-countdown .gcd-crest{position:absolute;top:55px;width:190px;height:190px;display:flex;align-items:center;justify-content:center}
-.geo-countdown .gcd-crest img{width:170px;height:170px;object-fit:contain}
-.geo-countdown .gcd-crest.is-text{border-radius:50%;box-shadow:inset 0 0 0 12px #fff;font:400 68px/1 Anton,Impact,sans-serif;color:#fff}
-.geo-countdown .gcd-crest-home{left:40px}.geo-countdown .gcd-crest-away{right:40px}
-.geo-countdown .gcd-clock{position:absolute;left:250px;width:600px;top:45px;text-align:center;font:400 180px/1 Anton,Impact,sans-serif;letter-spacing:4px;white-space:nowrap}
-.geo-countdown.is-long .gcd-clock{font-size:150px;top:62px;letter-spacing:2px}
-.geo-countdown .gcd-name{position:absolute;top:252px;width:300px;text-align:center;font:400 30px/1 Anton,Impact,sans-serif;white-space:nowrap}
-.geo-countdown .gcd-name-home{left:-15px}.geo-countdown .gcd-name-away{right:-15px}
-.geo-countdown .gcd-strip{position:absolute;left:0;top:340px;width:1100px;height:12px}
+/* Contagem regressiva (mockup contagem2.png): barra justa escudo · relógio · escudo; posição e tamanho pelo painel. */
+.geo-countdown{position:absolute;left:0;top:0;height:262px;z-index:18;transform-origin:0 0;font-family:'League Spartan',Arial,sans-serif;color:#fff}
+.geo-countdown .gcd-head{position:absolute;left:0;top:0;height:40px;padding:0 20px;background:#fff;color:#111;font:700 22px/44px 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap}
+.geo-countdown .gcd-block{position:absolute;left:0;top:40px;height:170px;display:inline-flex;align-items:center;gap:28px;padding:0 30px;background:#000;box-sizing:border-box;white-space:nowrap}
+.geo-countdown .gcd-crest{width:120px;height:120px;flex:none;display:flex;align-items:center;justify-content:center}
+.geo-countdown .gcd-crest img{width:120px;height:120px;object-fit:contain}
+.geo-countdown .gcd-crest.is-text{border-radius:50%;box-shadow:inset 0 0 0 8px #fff;font:400 44px/1 Anton,Impact,sans-serif;color:#fff}
+.geo-countdown .gcd-clock{font:400 176px/1 Anton,Impact,sans-serif;letter-spacing:3px;padding-top:6px}
+.geo-countdown .gcd-strip{position:absolute;left:0;top:210px;height:12px}
 .geo-countdown .gcd-strip i{display:block;height:2px;background:#fff}.geo-countdown .gcd-strip b{display:block;height:10px}
-.geo-countdown .gcd-foot{position:absolute;left:50%;transform:translateX(-50%);top:368px;height:40px;padding:0 28px;background:#fff;color:#111;font:700 20px/44px 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap}
+.geo-countdown .gcd-foot{position:absolute;left:0;top:222px;height:40px;padding:0 20px;background:#fff;color:#111;font:700 20px/44px 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap}

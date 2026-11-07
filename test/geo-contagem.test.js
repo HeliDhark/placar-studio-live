@@ -62,7 +62,15 @@ test('servidor: guarda a hora do SofaScore, a digitada (só HH:MM) e o pedido', 
     await post('/api/patch', { match: { kickoff: '16:00' }, visual: { countdownShow: { id: 9, action: 'show', endsAt: 1794070000123 } } });
     s = await (await fetch(origin + '/api/state')).json();
     assert.equal(s.match.kickoff, '16:00');
-    assert.deepEqual(s.visual.countdownShow, { id: 9, action: 'show', endsAt: 1794070000123 });
+    assert.deepEqual(s.visual.countdownShow, { id: 9, action: 'show', endsAt: 1794070000123, pos: 'center', size: 'large' });
+    await post('/api/patch', { visual: { countdownShow: { id: 10, action: 'show', endsAt: 5, pos: 'topLeft', size: 'small' } } });
+    s = await (await fetch(origin + '/api/state')).json();
+    assert.equal(s.visual.countdownShow.pos, 'topLeft');
+    assert.equal(s.visual.countdownShow.size, 'small');
+    await post('/api/patch', { visual: { countdownShow: { id: 11, action: 'show', endsAt: 5, pos: 'lua', size: 'gigante' } } });
+    s = await (await fetch(origin + '/api/state')).json();
+    assert.equal(s.visual.countdownShow.pos, 'center');
+    assert.equal(s.visual.countdownShow.size, 'large');
     await post('/api/patch', { match: { kickoff: 'amanhã' } });
     assert.equal((await (await fetch(origin + '/api/state')).json()).match.kickoff, '');
   } finally {

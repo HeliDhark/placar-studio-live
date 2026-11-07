@@ -303,7 +303,7 @@
     const isTvOrGeo = scoreboardModule.template === 'tv' || scoreboardModule.template === 'geometrico';
     const isGeo = scoreboardModule.template === 'geometrico';
     const geoFullBusy = () => Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy())
-      || Boolean(window.PlacarGeoCountdown && window.PlacarGeoCountdown.busy())
+      || Boolean(window.PlacarGeoCountdown && window.PlacarGeoCountdown.coversScoreboard())
       || Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
       || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy())
       || Boolean(window.PlacarGeoCup && window.PlacarGeoCup.busy && window.PlacarGeoCup.busy())
@@ -356,7 +356,7 @@
       if (window.PlacarGeoIntro) window.PlacarGeoIntro.update(visual.introShow || {}, game, true, () => renderScoreboard());
       if (window.PlacarGeoTable) window.PlacarGeoTable.update(visual.tableShow || {}, game, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, true, () => renderScoreboard());
       if (window.PlacarGeoCountdown) window.PlacarGeoCountdown.update(visual.countdownShow || {}, game, true, () => renderScoreboard());
-      const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy()) || Boolean(window.PlacarGeoCountdown && window.PlacarGeoCountdown.busy());
+      const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy()) || Boolean(window.PlacarGeoCountdown && window.PlacarGeoCountdown.coversScoreboard());
       const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
         || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
       const lowScoreBusy = Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy());
@@ -609,7 +609,7 @@
           renderLinha(game, module, Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false);
         } else if (game && module.template === 'geometrico' && window.PlacarGeometrico) {
           const shown = Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false;
-          const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy()) || Boolean(window.PlacarGeoCountdown && window.PlacarGeoCountdown.busy());
+          const introBusy = Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy()) || Boolean(window.PlacarGeoCountdown && window.PlacarGeoCountdown.coversScoreboard());
           const tableBusy = Boolean(window.PlacarGeoTable && window.PlacarGeoTable.busy() && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
             || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
           const lowScoreBusy = Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy());
