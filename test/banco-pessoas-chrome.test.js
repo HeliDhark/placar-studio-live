@@ -137,3 +137,39 @@ test('painel: árvore com o time e os livres, ficha pelo clique, vínculo pela b
   const saved = (await call('/api/state')).catalog.players.find(player => player.id === 'pp_1');
   assert.deepEqual(saved.memberships.map(item => item.teamId), ['tp_b'], 'salvo no Banco');
 });
+
+test('competição: seção do SofaScore — ID direto escolhe sem buscar; importar salva a competição junto, com o ID e o logo', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  // Busca por nome: o servidor exige 2+ letras e o alimentador ligado.
+  const short = await fetch(`${origin}/api/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'search', query: 'a' }) });
+  assert.equal(short.status, 400);
+  const off = await fetch(`${origin}/api/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'search', query: 'copa do brasil' }) });
+  assert.equal(off.status, 409, 'sem o alimentador do Windows ligado');
+  const pages = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()).filter(item => item.type === 'page');
+  const client = await connect(pages[0].webSocketDebuggerUrl);
+  await client.cdp('Page.navigate', { url: `${origin}/control.html` });
+  await wait(3000);
+  const result = await client.run(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    document.querySelector('[data-catalog-tab="tree"]').click();
+    await wait(200);
+    document.querySelector('#catalogPlaceNewCompetition, [data-new-competition], [data-place-new="competition"]')?.click();
+    await wait(400);
+    const editor = document.querySelector('[data-catalog-editor="competitions"]');
+    if (editor.hidden) editor.hidden = false;
+    document.querySelector('#catalogCompetitionSofaQuery').value = '373';
+    document.querySelector('#catalogCompetitionSofaSearch').click();
+    await wait(200);
+    const chosen = document.querySelector('#catalogCompetitionSofaStatus').textContent;
+    document.querySelector('#catalogSofaTeams').checked = false;
+    document.querySelector('#catalogCompetitionSofaImport').click();
+    await wait(1500);
+    return { chosen, status: document.querySelector('#catalogCompetitionSofaStatus').textContent, id: document.querySelector('#catalogCompetitionIdSofascore').value };
+  })()`);
+  assert.match(result.chosen, /ID 373/);
+  assert.equal(result.id, '373');
+  assert.match(result.status, /nome e logo/);
+  const saved = (await call('/api/state')).catalog.competitions.find(item => item.externalIds && item.externalIds.sofascore === '373');
+  assert.ok(saved, 'competição salva sem clicar em Salvar');
+  assert.equal(saved.logo, 'https://img.sofascore.com/api/v1/unique-tournament/373/image');
+  assert.equal(saved.name, 'Competição 373', 'nome provisório até o SofaScore trazer o oficial');
+});

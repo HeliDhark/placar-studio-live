@@ -535,6 +535,12 @@ async function runImportJob(job) {
     await client.connect();
     await client.call('Runtime.enable');
     await wait(3000);
+    if (job.kind === 'search') {
+      const found = await fetchInTab(client, `/api/v1/search/unique-tournaments?q=${encodeURIComponent(job.query || '')}&page=0`);
+      const results = (found && Array.isArray(found.results) ? found.results : []).map(item => item && item.entity).filter(entity => entity && entity.id && (!entity.category || !entity.category.sport || entity.category.sport.slug === 'football'))
+        .slice(0, 12).map(entity => ({ id: String(entity.id), name: String(entity.name || ''), country: String((entity.category && entity.category.name) || ''), gender: entity.gender === 'F' ? 'F' : 'M' }));
+      return finish({ ok: true, data: { results } });
+    }
     if (job.kind === 'team') {
       const team = await importTeam(client, job.sofascoreId);
       if (!team || !team.externalId) return finish({ ok: false, message: 'O SofaScore não devolveu esse time. Confira o link e tente de novo em alguns minutos.' });

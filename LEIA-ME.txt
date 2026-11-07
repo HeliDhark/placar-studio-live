@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.130
+PLACAR STUDIO LIVE 1.0.131
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Banco (1.0.131): Jogadores e técnicos em árvore — à esquerda, busca pelo nome, filtro de nacionalidade e a árvore
+Lugar → time → pessoas, com "Jogadores livres" no fim; clique abre a ficha. Os vínculos mostram só os times da pessoa
+(+ Vincular a um time pela busca de times do Banco; um clube por vez). No elenco do time, "adicionar atleta" virou
+busca (vazio = livres). Competição: seção "Importar do SofaScore" no topo — link, ID ou nome (busca no SofaScore pelo
+alimentador), marcar nome e logo / times / chave e importar sem salvar antes; o logo vem do SofaScore.
 
 Melhor em campo e Estádio e clima (1.0.130, Modelo Geométrico): Ao vivo → Estatísticas → "Melhor em campo": canto de
 baixo à direita com foto, nome, time e posição, os números do jogo e a nota do SofaScore (automático = maior nota; as

@@ -253,8 +253,8 @@
   }
 
   // Importar pelo link: o painel pede, o alimentador do Windows busca no SofaScore e o painel acompanha até o fim.
-  async function runImport(kind, id, onProgress) {
-    const created = await fetch('/api/catalog/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id }) });
+  async function runImport(kind, id, onProgress, query = '') {
+    const created = await fetch('/api/catalog/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id, query }) });
     const answer = await created.json().catch(() => ({}));
     if (!created.ok) { const error = new Error(answer.message || 'Não foi possível pedir a importação.'); error.status = created.status; throw error; }
     const started = Date.now();
@@ -1101,6 +1101,80 @@
       } finally {
         button.disabled = false;
       }
+    });
+    // Seção do SofaScore: link/ID direto ou busca pelo nome (pelo alimentador); importar salva a competição junto.
+    let sofaChoice = null;
+    const sofaStatus = text => { $('#catalogCompetitionSofaStatus').textContent = text; };
+    const chooseSofa = choice => {
+      sofaChoice = choice;
+      $('#catalogCompetitionIdSofascore').value = choice.id;
+      $$('#catalogCompetitionSofaResults .source-result').forEach(button => button.classList.toggle('chosen', button.dataset.sofaId === choice.id));
+      sofaStatus(`Escolhida: ${choice.name}${choice.country ? ` (${choice.country})` : ''} · ID ${choice.id}`);
+    };
+    const sofaLogo = id => `https://img.sofascore.com/api/v1/unique-tournament/${id}/image`;
+    $('#catalogCompetitionSofaSearch').addEventListener('click', async () => {
+      const text = $('#catalogCompetitionSofaQuery').value.trim();
+      const box = $('#catalogCompetitionSofaResults');
+      const direct = window.PlacarSofaScoreImport.tournamentIdFromLink(text);
+      if (direct) { box.hidden = true; return chooseSofa({ id: direct, name: '', country: '' }); }
+      if (text.length < 2) return control.toast('Digite o nome, o ID ou cole o link da competição.', true);
+      sofaStatus('Buscando no SofaScore (alimentador do Windows)…');
+      try {
+        const data = await runImport('search', '', null, text);
+        const results = (data && data.results) || [];
+        box.textContent = '';
+        if (!results.length) { box.hidden = true; return sofaStatus('Nada encontrado no SofaScore com esse nome.'); }
+        results.forEach(item => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'source-result';
+          button.dataset.sofaId = item.id;
+          button.innerHTML = `<img src="${esc(sofaLogo(item.id))}" alt=""><span><b>${esc(item.name)}</b><small>${esc([item.country, item.gender === 'F' ? 'Feminino' : '', `ID ${item.id}`].filter(Boolean).join(' · '))}</small></span>`;
+          button.addEventListener('click', () => chooseSofa(item));
+          box.appendChild(button);
+        });
+        box.hidden = false;
+        sofaStatus('Escolha a competição na lista.');
+      } catch (error) { sofaStatus(error.message); control.toast(error.message, true); }
+    });
+    $('#catalogCompetitionSofaQuery').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); $('#catalogCompetitionSofaSearch').click(); } });
+    $('#catalogCompetitionSofaImport').addEventListener('click', async () => {
+      const id = window.PlacarSofaScoreImport.tournamentIdFromLink($('#catalogCompetitionIdSofascore').value || $('#catalogCompetitionSofaQuery').value);
+      if (!id) return control.toast('Escolha a competição (busca, ID ou link) antes de importar.', true);
+      const basics = $('#catalogSofaBasics').checked;
+      const wantTeams = $('#catalogSofaTeams').checked;
+      const wantCup = $('#catalogSofaCup').checked;
+      if (!basics && !wantTeams && !wantCup) return control.toast('Marque o que trazer do SofaScore.', true);
+      const button = $('#catalogCompetitionSofaImport');
+      button.disabled = true;
+      try {
+        // Sem salvar antes: usa o nome escolhido (ou um provisório) e salva já com o ID do SofaScore.
+        $('#catalogCompetitionIdSofascore').value = id;
+        if (!$('#catalogCompetitionName').value.trim()) $('#catalogCompetitionName').value = (sofaChoice && sofaChoice.name) || `Competição ${id}`;
+        if (basics && !images.competitionLogo) { images.competitionLogo = sofaLogo(id); setPreview('#catalogCompetitionLogoPreview', images.competitionLogo); }
+        if (!selected.competitions || basics) save('competitions');
+        if (!selected.competitions) throw new Error('Não deu para salvar a competição.');
+        const parts = [];
+        if (wantTeams) {
+          sofaStatus('Importando os times…');
+          const data = await runImport('competition', id, job => sofaStatus(job.total ? `Times: ${job.done} de ${job.total}${job.message ? ` · ${job.message}` : ''}` : job.message || 'Buscando no SofaScore…'));
+          const { catalog: next, summary } = window.PlacarCatalogApply.importCompetition(catalog(), selected.competitions, data);
+          const item = next.competitions.find(competition => competition.id === selected.competitions);
+          if (item && basics) { item.name = data.name || item.name; item.logo = item.logo || sofaLogo(id); }
+          persist(next, `${data.name}: ${summary.teams} times importados.`);
+          parts.push(`${summary.teams} times (${summary.created} novos, ${summary.players} jogadores)`);
+        }
+        if (wantCup) {
+          sofaStatus('Importando a chave…');
+          refreshForms(['competitions']);
+          $('#catalogKnockoutImport').click();
+          parts.push('a chave (veja o andamento no Mata-mata)');
+        }
+        if (basics) parts.unshift('nome e logo');
+        sofaStatus(`✓ Importado do SofaScore: ${parts.join(', ')}.`);
+        refreshForms(['competitions']);
+      } catch (error) { sofaStatus(error.message); control.toast(error.message, true); }
+      finally { button.disabled = false; }
     });
     // Importar chave: fases e confrontos do SofaScore no mata-mata; os times que faltam nascem sem elenco.
     $('#catalogKnockoutImport').addEventListener('click', async () => {

@@ -160,3 +160,16 @@
 .catalog-membership-row .membership-enabled{display:none}
 .catalog-team-roster-add-select-hidden{display:none!important}
 #catalogTeamAddPlayerBtn{display:none}
+
+/* Competição: seção do SofaScore no topo (mockup banco-competicao.png). */
+.sofa-import{border:1px solid var(--primary);border-radius:12px;background:color-mix(in srgb,var(--primary) 8%,transparent);padding:12px 14px;margin-bottom:14px}
+.sofa-import h3{margin:0 0 4px;display:flex;align-items:center;gap:8px;font-size:16px}
+.sofa-badge{background:var(--primary);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:6px;letter-spacing:.5px}
+.sofa-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sofa-row input{flex:1;min-width:220px}
+.sofa-results{display:grid;gap:4px;margin:8px 0;max-width:640px}
+.sofa-results[hidden]{display:none}
+.sofa-results .source-result.chosen{outline:1px solid var(--primary)}
+.sofa-checks{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0}
+.sofa-ids-hidden{display:none}
+#catalogCompetitionImport{display:none}

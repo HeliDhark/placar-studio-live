@@ -3864,14 +3864,16 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/catalog/import') {
       const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
-      const kind = ['team', 'competition', 'cuptree'].includes(body.kind) ? body.kind : '';
+      const kind = ['team', 'competition', 'cuptree', 'search'].includes(body.kind) ? body.kind : '';
       const sofascoreId = /^\d{1,12}$/.test(String(body.id || '').trim()) ? String(body.id).trim() : '';
-      if (!kind || !sofascoreId) return sendJson(res, 400, { ok: false, message: 'Cole o link (ou o ID) do time ou da competição no SofaScore.' });
+      // Busca por nome (competições do SofaScore): o texto vai no lugar do ID.
+      const query = kind === 'search' ? cleanText(body.query, 60) : '';
+      if (!kind || (kind === 'search' ? query.length < 2 : !sofascoreId)) return sendJson(res, 400, { ok: false, message: 'Cole o link (ou o ID) do time ou da competição no SofaScore.' });
       if (!(state.windowsFeeder && state.windowsFeeder.enabled)) {
         return sendJson(res, 409, { ok: false, message: 'A importação usa o alimentador do Windows: ligue “Executar jogos em segundo plano” em Ajustes.' });
       }
       pruneImportJobs();
-      const job = { id: crypto.randomBytes(6).toString('hex'), kind, sofascoreId, status: 'pending', done: 0, total: 0, message: 'Aguardando o alimentador do Windows', result: null, createdAt: Date.now() };
+      const job = { id: crypto.randomBytes(6).toString('hex'), kind, sofascoreId, query, status: 'pending', done: 0, total: 0, message: 'Aguardando o alimentador do Windows', result: null, createdAt: Date.now() };
       importJobs.set(job.id, job);
       return sendJson(res, 200, { ok: true, job: importJobView(job) });
     }
@@ -3885,7 +3887,7 @@ const server = http.createServer(async (req, res) => {
       pruneImportJobs();
       const jobs = [...importJobs.values()].filter(job => job.status === 'pending');
       jobs.forEach(job => { job.status = 'running'; job.message = 'Buscando no SofaScore'; });
-      return sendJson(res, 200, { ok: true, jobs: jobs.map(job => ({ id: job.id, kind: job.kind, sofascoreId: job.sofascoreId })) });
+      return sendJson(res, 200, { ok: true, jobs: jobs.map(job => ({ id: job.id, kind: job.kind, sofascoreId: job.sofascoreId, query: job.query || '' })) });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/windows-feeder/import-progress') {
