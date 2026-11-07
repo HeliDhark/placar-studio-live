@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.128
+PLACAR STUDIO LIVE 1.0.129
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Letreiro de outros jogos (1.0.129, Modelo Geométrico): no Ao vivo → Tabelas, a chave "Letreiro de outros jogos ao vivo"
+liga uma faixa no pé da tela com os jogos da rodada (SofaScore) passando, sem o jogo da transmissão: placar, minuto ou
+FIM. Gol num desses jogos: o placar fica branco com "GOL" por 12 s. Some durante as telas cheias e o placar embaixo.
+Precisa dos "Jogos da rodada pelo SofaScore" ligados na competição.
 
 Faixinha em todas as telas do Geométrico (1.0.128): a faixinha (principal + secundária, ou a do uniforme) também
 na faixa da competição do placar embaixo (metade de cada time), no Resultado, no Próximo jogo no centro e nos GCs de

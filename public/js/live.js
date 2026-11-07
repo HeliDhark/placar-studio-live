@@ -1123,6 +1123,11 @@
       control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, seconds, fixed: $('#tableFixed').checked } } });
     });
     $('#roundHideButton').addEventListener('click', () => control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'hide' } } }));
+    $('#tickerToggle').addEventListener('change', event => {
+      const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+      control.queuePatch({ visual: { tickerShow: { enabled: event.target.checked, competitionId } } });
+      control.toast(event.target.checked ? 'Letreiro de outros jogos ligado (Modelo Geométrico).' : 'Letreiro desligado.');
+    });
     // Estatísticas do intervalo: marcar põe no fim da ordem; desmarcar tira; até 8.
     $('#halfStatsList').addEventListener('change', event => {
       const item = event.target.dataset.hsKey;
@@ -1132,6 +1137,7 @@
         halfStatsOrder.push(item);
       } else halfStatsOrder = halfStatsOrder.filter(key => key !== item);
       renderHalfStats();
+    renderTicker();
     });
     $$('[data-hs-preset]').forEach(button => button.addEventListener('click', () => { halfStatsOrder = (HALF_STATS_PRESETS[button.dataset.hsPreset] || []).slice(); renderHalfStats(); }));
     $('#halfStatsShowButton').addEventListener('click', () => {
@@ -1417,6 +1423,17 @@
     if (key === nextTeamsKey) return;
     nextTeamsKey = key;
     $$('[data-team-field]').forEach(input => window.PlacarTeamField && window.PlacarTeamField.attach(input, () => state().catalog));
+  }
+
+  // Letreiro de outros jogos: chave ligada (da competição escolhida em Tabelas ou a do jogo).
+  function renderTicker() {
+    const toggle = $('#tickerToggle');
+    if (!toggle) return;
+    const ticker = state().visual.tickerShow || {};
+    if (document.activeElement !== toggle) toggle.checked = Boolean(ticker.enabled);
+    const id = ticker.competitionId || $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    const live = (state().visual.liveRounds || {})[id] || {};
+    $('#tickerInfo').textContent = !ticker.enabled ? '' : live.feed && live.feed.games && live.feed.games.length ? `${live.feed.games.length} jogos da rodada` : 'Sem jogos da rodada: ligue "Jogos da rodada pelo SofaScore" (ou Atualizar agora).';
   }
 
   // Estatísticas do intervalo (Geométrico): a ordem é a da marcação (até 8); cada item mostra os números atuais.

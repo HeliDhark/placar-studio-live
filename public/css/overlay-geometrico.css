@@ -528,3 +528,24 @@
 .geo-halfstats-stage .ghs-num{position:absolute;top:14px;color:#fff;font:400 54px/1 Anton,Impact,sans-serif;white-space:nowrap}
 .geo-halfstats-stage .ghs-num.is-behind{color:#7a7a7a}
 .geo-halfstats-stage .ghs-bar{position:absolute}
+
+/* Letreiro de outros jogos (bloco D, opção A): faixa preta no pé, caixa branca na ponta, jogos passando. */
+.geo-ticker{position:absolute;left:0;right:0;top:1000px;height:60px;z-index:17;font-family:'League Spartan',Arial,sans-serif}
+.geo-ticker::before{content:'';position:absolute;left:0;right:0;top:0;height:56px;background:#000}
+.geo-ticker::after{content:'';position:absolute;left:0;right:0;top:56px;height:4px;background:#fff}
+.geo-ticker .gtk-head{position:absolute;left:0;top:-8px;width:330px;height:72px;background:#fff;color:#111;z-index:2;box-sizing:border-box;padding:16px 24px 0}
+.geo-ticker .gtk-head b{display:block;font:700 26px/1 'League Spartan',Arial,sans-serif;letter-spacing:1px}
+.geo-ticker .gtk-head small{display:block;margin-top:6px;color:#666;font:700 16px/1 'League Spartan',Arial,sans-serif;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.geo-ticker .gtk-window{position:absolute;left:330px;right:0;top:0;height:56px;overflow:hidden}
+.geo-ticker .gtk-track{position:absolute;left:0;top:0;height:56px;display:flex;white-space:nowrap;animation:gtk-scroll 40s linear infinite}
+@keyframes gtk-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.geo-ticker .gtk-row{display:flex;height:56px}
+.geo-ticker .gtk-game{display:flex;align-items:center;gap:10px;padding:0 40px 0 40px;height:56px;color:#fff}
+.geo-ticker .gtk-crest{width:40px;height:40px;object-fit:contain}
+.geo-ticker .gtk-abbr{font:400 38px/1 Anton,Impact,sans-serif}
+.geo-ticker .gtk-score{display:inline-flex;align-items:center;justify-content:center;min-width:96px;height:44px;border:2px solid #fff;box-sizing:border-box;padding:0 10px;font:400 36px/1 Anton,Impact,sans-serif}
+.geo-ticker .gtk-tag{margin-left:6px;font:700 22px/1 'League Spartan',Arial,sans-serif}
+.geo-ticker .gtk-game.is-done .gtk-tag{color:#9a9a9a}
+.geo-ticker .gtk-game.is-goal .gtk-score{background:#fff;color:#000}
+.geo-ticker .gtk-game.is-goal .gtk-tag{background:#fff;color:#000;padding:6px 8px 3px}
+#overlayRoot:has(.geo-cup-stage) .geo-ticker,#overlayRoot:has(.geo-table-stage.is-full) .geo-ticker,#overlayRoot:has(.geo-lineup-stage) .geo-ticker,#overlayRoot:has(.geo-officials-stage) .geo-ticker,#overlayRoot:has(.geo-intro-stage) .geo-ticker,#overlayRoot:has(.tvl-box.is-geo) .geo-ticker{opacity:0!important;visibility:hidden!important}

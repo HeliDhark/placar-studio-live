@@ -1383,6 +1383,9 @@ function migrateState(value) {
     seconds: roundSeconds ? Math.max(1, Math.min(120, roundSeconds)) : 10,
     fixed: Boolean(roundShow.fixed)
   };
+  // Letreiro de outros jogos (Geométrico): ligado ou não, e de qual competição (vazio = a do jogo).
+  const ticker = safeObject(value.visual.tickerShow) ? value.visual.tickerShow : {};
+  value.visual.tickerShow = { enabled: ticker.enabled === true, competitionId: cleanId(ticker.competitionId) };
   // Estatísticas do intervalo (Geométrico): até 8 chaves de estatística na ordem escolhida.
   const halfStats = safeObject(value.visual.halfStatsShow) ? value.visual.halfStatsShow : {};
   const halfStatsSeconds = Math.round(Number(halfStats.seconds) || 0);
