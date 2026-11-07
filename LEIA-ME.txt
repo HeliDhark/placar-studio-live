@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.127
+PLACAR STUDIO LIVE 1.0.128
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,10 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Faixinha em todas as telas do Geométrico (1.0.128): a faixinha (principal + secundária, ou a do uniforme) também
+na faixa da competição do placar embaixo (metade de cada time), no Resultado, no Próximo jogo no centro e nos GCs de
+jogador/entrevista.
 
 Faixinha do uniforme no Geométrico (1.0.127): a "Faixinha (uniforme)" do Preparar jogo (2 ou 3 cores, como no
 Modelo TV) agora vale também no Geométrico — placar do canto, placar embaixo e estatísticas do intervalo: as cores em

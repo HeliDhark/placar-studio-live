@@ -209,7 +209,7 @@
       const compFoot = make('tvl-geo-foot', comp);
       make('tvl-geo-wline', compFoot, 'i');
       const compBar = make('tvl-geo-bar', compFoot, 'b');
-      compBar.style.background = `linear-gradient(90deg, ${snap.home.strip} 50%, ${snap.away.strip} 50%)`;
+      compBar.style.background = window.Placar && window.Placar.geoStripPaint ? `linear-gradient(90deg, ${window.Placar.geoStripPaint(snap.home.stripColors, 0, 50)}, ${window.Placar.geoStripPaint(snap.away.stripColors, 50, 100, true)})` : `linear-gradient(90deg, ${snap.home.strip} 50%, ${snap.away.strip} 50%)`;
     }
 
     let moment = null;

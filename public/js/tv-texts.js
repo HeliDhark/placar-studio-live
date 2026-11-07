@@ -56,7 +56,7 @@
       const side = person.side === 'away' ? 'away' : 'home';
       const team = (game && game.teams && game.teams[side]) || {};
       const color = validHex(team.primary) || (side === 'home' ? '#2f59c4' : '#e10600');
-      return { name: upper(person.name), role: upper(person.role), crest: text(team.crest), abbr: upper(team.abbr) || (side === 'home' ? 'CAS' : 'FOR'), color, side, position: positionOf(person.position) };
+      return { name: upper(person.name), role: upper(person.role), crest: text(team.crest), abbr: upper(team.abbr) || (side === 'home' ? 'CAS' : 'FOR'), color, stripColors: window.Placar && window.Placar.geoStripColors ? window.Placar.geoStripColors(team) : null, side, position: positionOf(person.position) };
     });
     return { ...(people[0] || { name: '', role: '', crest: '', abbr: '', color: '#2f59c4', side: 'home' }), people };
   }
@@ -64,7 +64,7 @@
   // Resultado: o jogo da cena (times e placar atuais) ou outro jogo (times do Banco e placar digitado).
   function resultSnapshot(request, game, catalog) {
     const req = request || {};
-    const fromTeam = (team, fallback) => ({ abbr: upper(team.abbr) || upper(team.name).slice(0, 3) || fallback, crest: text(team.crest), color: validHex(team.primary) || '#333333' });
+    const fromTeam = (team, fallback) => ({ abbr: upper(team.abbr) || upper(team.name).slice(0, 3) || fallback, crest: text(team.crest), color: validHex(team.primary) || '#333333', stripColors: window.Placar && window.Placar.geoStripColors ? window.Placar.geoStripColors(team) : null });
     let home;
     let away;
     let scores;
@@ -107,7 +107,7 @@
       const team = teams.find(item => item.id === id);
       if (!team) return null;
       const darkColor = color => { const c = validHex(color); if (!c) return true; const n = parseInt(c.slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l < 0.12 || l > 0.85; };
-      return { name: upper(typed) || upper(team.name) || fallback, abbr: upper(team.abbr) || fallback, crest: text(team.crest), color: darkColor(team.primary) ? '' : validHex(team.primary) };
+      return { name: upper(typed) || upper(team.name) || fallback, abbr: upper(team.abbr) || fallback, crest: text(team.crest), color: darkColor(team.primary) ? '' : validHex(team.primary), stripColors: window.Placar && window.Placar.geoStripColors ? window.Placar.geoStripColors(team) : null };
     };
     const home = side(req.homeId, req.homeName, 'CAS');
     const away = side(req.awayId, req.awayName, 'FOR');
@@ -452,11 +452,17 @@
     const lift = window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack;
     return color ? (lift ? lift(color) : color) : '#737373';
   };
-  // Faixa branca + metade na cor do time (lado de fora): side 'home' = cor à esquerda.
-  function geoStrip(parent, color, side, className = 'tg-strip') {
+  // Faixa branca + faixinha do time: principal (de fora) + secundária, ou as cores da faixinha do uniforme, ocupando
+  // tudo (side 'home' = a de fora à esquerda). Sem as cores do time: metade na cor e metade preta (como antes).
+  function geoStrip(parent, team, side, className = 'tg-strip') {
     const node = make(className, parent);
     make('', node, 'i');
-    make('', node, 'b').style.background = side === 'home' ? `linear-gradient(90deg, ${geoLift(color)} 50%, #000 50%)` : `linear-gradient(90deg, #000 50%, ${geoLift(color)} 50%)`;
+    const value = team && typeof team === 'object' ? team : { color: team };
+    const P = window.Placar;
+    const paint = Array.isArray(value.stripColors) && value.stripColors.length && P && P.geoStripPaint ? P.geoStripPaint(value.stripColors, 0, 100, side !== 'home') : '';
+    make('', node, 'b').style.background = paint
+      ? (paint.includes('%') ? `linear-gradient(90deg, ${paint})` : paint)
+      : side === 'home' ? `linear-gradient(90deg, ${geoLift(value.color)} 50%, #000 50%)` : `linear-gradient(90deg, #000 50%, ${geoLift(value.color)} 50%)`;
     return node;
   }
   const place = (node, left, top, width, height) => {
@@ -489,7 +495,7 @@
       const abbr = place(make('tg-res-abbr', group), side === 'home' ? GR.crest : 0, 0, GR.abbr, GR.bh - 12);
       make('tvt-label', abbr, 'span').textContent = data.abbr;
       squeeze(abbr.firstChild, GR.abbr - 10);
-      place(geoStrip(group, data.color, side), 0, GR.bh - 12, GR.crest + GR.abbr);
+      place(geoStrip(group, data, side), 0, GR.bh - 12, GR.crest + GR.abbr);
       return { group, crest: crest.img };
     };
     const title = snap.title ? place(make('tg-res-title', root), GR.x, GR.y - 40) : null;
@@ -532,7 +538,7 @@
     num.textContent = thousands(snap.total);
     const width = Math.max(GC.min, num.scrollWidth + 60);
     num.style.width = `${width}px`;
-    const strip = place(geoStrip(root, snap.color, 'home'), GC.x, GC.top + GC.h, width);
+    const strip = place(geoStrip(root, snap, 'home'), GC.x, GC.top + GC.h, width);
     const title = place(make('tg-crowd-title', root), GC.x, GC.top - 40);
     make('tvt-label', title, 'span').textContent = snap.title;
     squeeze(title.firstChild, 700);
@@ -562,7 +568,7 @@
       const name = place(make('tg-mu-name', group), which === 'home' ? GM.crest : 0, 0, GM.name, GM.h);
       make('tvt-label', name, 'span').textContent = team.name;
       squeeze(name.firstChild, GM.name - 40);
-      place(geoStrip(group, team.color, which), 0, GM.h, GM.crest + GM.name);
+      place(geoStrip(group, team, which), 0, GM.h, GM.crest + GM.name);
       return { group, crest: crest.img };
     };
     const home = side(snap.home, 'home');
