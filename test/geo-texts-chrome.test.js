@@ -393,7 +393,7 @@ test('Modelo Geométrico no Chrome: próximo jogo no centro sem X, linha de cima
   assert.equal(res.mid[0] + res.mid[2] / 2, 960, 'linha branca no meio da tela');
   assert.equal(Math.round(res.top[0] + res.top[2] / 2), 960, 'linha de cima centrada');
   assert.equal(res.top[1] + res.top[3], 858);
-  assert.equal(res.bottom[1], 958);
+  assert.equal(res.bottom[1], 970); // embaixo da faixa de cor dos times (958 + 12)
   assert.equal(res.tag, 'AO VIVO AQUI');
   assert.ok(!/ X /.test(res.text), 'sem X');
   await shot(client, 'centro');

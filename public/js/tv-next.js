@@ -166,7 +166,7 @@
     const root = document.getElementById('overlayRoot') || document.body;
     box = make('tvn-box is-geo', root);
     info = make('tvn-geo-title', box);
-    info.textContent = ['PRÓXIMOS JOGOS', snap.title].filter(Boolean).join(' · ');
+    info.textContent = ['PRÓXIMOS JOGOS', snap.title].filter((item, index, list) => item && list.indexOf(item) === index && !(index && /^PR[OÓ]XIMOS JOGOS$/i.test(item))).join(' · ');
     info.style.right = `${1920 - GEO_RIGHT}px`;
     info.style.top = `${GEO_TOP}px`;
     const parts = window.PlacarTvNextRules.whenParts;

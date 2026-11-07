@@ -570,7 +570,7 @@
     const line = make('tg-res-line', mid, 'i');
     const top = snap.top ? place(make('tg-mu-top', root), 960, GM.y - 40) : null;
     if (top) { make('tvt-label', top, 'span').textContent = snap.top; squeeze(top.firstChild, 1100); }
-    const bottom = snap.bottom || snap.tag ? place(make(`tg-mu-bottom${snap.mode === 'now' ? ' is-now' : ''}`, root), 960, GM.y + GM.h) : null;
+    const bottom = snap.bottom || snap.tag ? place(make(`tg-mu-bottom${snap.mode === 'now' ? ' is-now' : ''}`, root), 960, GM.y + GM.h + 12) : null; // embaixo da faixa de cor (12 px), sem cobri-la
     if (bottom) {
       if (snap.bottom) make('tg-mu-when', bottom, 'span').textContent = snap.bottom;
       if (snap.tag) make('tg-mu-tag', bottom, 'span').textContent = snap.tag;
