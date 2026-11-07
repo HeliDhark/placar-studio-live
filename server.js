@@ -565,7 +565,9 @@ function competitionFeedTargets(target = state, now = Date.now()) {
     const item = safeObject(live[competition.id]) ? live[competition.id] : {};
     const refreshAt = competitionRefreshAt.get(competition.id) || 0;
     const forced = now - refreshAt < 60000;
-    const wantRound = Boolean(item.feed && item.feed.enabled !== false) || forced;
+    // Letreiro ligado nesta competição (ex.: copa sem "Jogos da rodada" ligado): lê a rodada também.
+    const ticker = target && safeObject(target.visual) && safeObject(target.visual.tickerShow) ? target.visual.tickerShow : {};
+    const wantRound = Boolean(item.feed && item.feed.enabled !== false) || forced || (ticker.enabled === true && ticker.competitionId === competition.id);
     const wantStandings = Boolean(item.official && item.official.enabled === true);
     const wantCup = Boolean(item.cup && item.cup.enabled === true);
     if (!wantRound && !wantStandings && !wantCup) return null;

@@ -227,7 +227,7 @@
 .gso-row{display:flex;height:46px}
 .gso-who{position:relative;width:84.57px;background:#000;color:#fff;font:400 30px/1 Anton,'Arial Narrow',sans-serif;display:flex;align-items:center;justify-content:center;padding-bottom:5px;box-sizing:border-box}
 .gso-bar{position:absolute;left:0;bottom:0;width:100%;height:5px}
-.gso-kicks{flex:1;background:#000;display:flex;align-items:center;gap:7px;padding:0 8px;border-left:2px solid #fff}
+.gso-kicks{flex:1;background:#000;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 8px;border-left:2px solid #fff}
 .gso-k{width:26px;height:26px;box-sizing:border-box;flex:none}
 .gso-k.is-wait{border:2px solid #555}
 .gso-k.is-hit{background:#fff}
@@ -655,3 +655,8 @@
 .geo-groups-stage .ggr-pts{background:#fff;color:#111;text-align:center;font-family:Anton,Impact,sans-serif}
 .geo-groups-stage .ggr-legend{position:absolute;display:flex;gap:28px;color:#fff;font:700 24px 'League Spartan',Arial,sans-serif}
 .geo-groups-stage .ggr-legend span{display:flex;align-items:center;gap:8px}.geo-groups-stage .ggr-legend i{width:20px;height:20px;display:inline-block}
+
+/* Expulsões no placar: cartõezinhos vermelhos acima do bloco do time, junto do quadrado do placar. */
+.geo-reds{position:absolute;top:1.2px;display:flex;gap:3px;z-index:3}
+.geo-reds.home{transform:translateX(-100%);flex-direction:row-reverse}
+.geo-red{display:block;width:8px;height:11px;background:#e10600;border-radius:1px}

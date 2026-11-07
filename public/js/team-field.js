@@ -18,7 +18,31 @@
     box.hidden = true;
     wrap.appendChild(box);
 
+    // Campo vazio: a árvore do Preparar jogo (lugar › competição › times); digitando: a busca. Clicar na árvore não
+    // tira o foco do campo (senão a lista fecharia antes do clique).
+    let tree = null;
+    box.addEventListener('mousedown', event => { if (event.target.closest('.team-field-tree')) event.preventDefault(); });
+    const pick = team => {
+      input.value = team.name;
+      box.hidden = true;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const renderTree = () => {
+      const catalog = getCatalog() || {};
+      box.textContent = '';
+      box.classList.add('is-tree');
+      const root = document.createElement('div');
+      root.className = 'team-field-tree prepare-tree';
+      box.appendChild(root);
+      tree = window.PlacarPrepareTree.create({ root, kind: 'team', getCatalog: () => getCatalog() || {}, getSelectedId: () => ((catalog.teams || []).find(team => team.name === input.value.trim()) || {}).id || '',
+        onPick: id => { const team = ((getCatalog() || {}).teams || []).find(item => item.id === id); if (team) pick(team); } });
+      tree.bind();
+      tree.render();
+      box.hidden = false;
+    };
     const render = () => {
+      if (!input.value.trim() && window.PlacarPrepareTree && ((getCatalog() || {}).teams || []).length) return renderTree();
+      box.classList.remove('is-tree');
       const catalog = getCatalog() || {};
       const apply = window.PlacarCatalogApply;
       const teams = apply ? apply.searchTeams(catalog, input.value, 8) : [];

@@ -67,6 +67,17 @@
   const SIZES = { large: 1.25, medium: 0.9, small: 0.6 };
   function place(box, request) {
     const scale = SIZES[request.size] || SIZES.large;
+    // Relógio com largura fixa (o algarismo mais largo da Anton em todas as casas): a barra não muda a cada segundo.
+    const clock = box.querySelector('.gcd-clock');
+    const text = clock.textContent;
+    clock.style.width = '';
+    let widest = '0';
+    let max = 0;
+    for (const digit of '0123456789') { clock.textContent = digit; if (clock.offsetWidth > max) { max = clock.offsetWidth; widest = digit; } }
+    clock.textContent = text.replace(/\d/g, widest);
+    const clockWidth = clock.offsetWidth;
+    clock.textContent = text;
+    Object.assign(clock.style, { width: `${clockWidth}px`, textAlign: 'center', flex: 'none' });
     const block = box.querySelector('.gcd-block');
     const width = block.offsetWidth;
     const height = box.querySelector('.gcd-foot') ? 262 : 222;
@@ -128,6 +139,7 @@
     shown.endsAt = endsAt;
     shown.clock.textContent = formatCountdown(endsAt - Date.now());
     place(shown.box, request);
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (shown) place(shown.box, shown.request); });
     gameId = game.id;
     if (instant) shown.box.getAnimations({ subtree: true }).forEach(animation => animation.finish());
     const tick = () => {

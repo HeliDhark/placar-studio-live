@@ -193,8 +193,11 @@
       // Cobranças guardadas só contam depois que o jogo chegou às penalidades (dados antigos ficam de fora).
       const shootoutPeriod = ['PENALTY_WAIT', 'PENALTIES', 'FINISHED'].includes(period);
       const status = period === 'PRE_GAME' || period === 'WARMUP' ? 'pending' : period === 'FINISHED' ? 'finished' : 'live';
+      // Volta sem a ida na chave (SofaScore ainda não trouxe): a ida vem do "agregado anterior" do jogo.
+      const baseOf = side => Math.max(0, Math.floor(Number(side === 'home' ? game.match.aggregateHomeBase : game.match.aggregateAwayBase) || 0));
+      const firstLeg = leg === 'leg2' && !tie.leg1 && game.match.aggregateEnabled ? orient(baseOf('home'), baseOf('away')) : null;
       return {
-        phaseKey: phase.key, index, tieId: tie.id, leg, flipped,
+        phaseKey: phase.key, index, tieId: tie.id, leg, flipped, firstLeg,
         score: orient(goals('home'), goals('away')),
         penalties: kicked && deciding && shootoutPeriod ? orient(converted('home'), converted('away')) : null,
         status
@@ -211,6 +214,7 @@
     for (let index = list.length; index <= found.index; index += 1) list.push(emptyTie(found.phaseKey, index));
     const tie = list[found.index];
     tie[found.leg] = { ...found.score };
+    if (found.firstLeg && !tie.leg1) tie.leg1 = { ...found.firstLeg };
     if (found.penalties) tie.penalties = { ...found.penalties };
     return copy;
   }

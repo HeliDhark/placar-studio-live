@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.137
+PLACAR STUDIO LIVE 1.0.138
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,12 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Correções (1.0.138): chave da copa com o agregado da volta mesmo quando a ida não veio do SofaScore (usa o "agregado
+anterior" do jogo); letreiro ligado numa copa faz o alimentador ler a rodada dela; campos de time (Próximos jogos,
+Resultado, Próximo jogo no centro, Confronto) com a árvore do Banco quando vazios; quadrados dos pênaltis centrados no
+Geométrico; barra da contagem regressiva com largura fixa. Geométrico: expulsões no placar (cartõezinhos vermelhos
+acima do bloco do time, junto do quadrado do placar).
 
 Todos os grupos numa tela (1.0.137, Modelo Geométrico): Ao vivo → Tabelas, no grupo escolha "Todos os grupos (numa
 tela, Geométrico)". Cada grupo num bloco (posição na cor da zona, escudo, sigla — nome inteiro com até 4 grupos —, J, SG

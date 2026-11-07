@@ -363,3 +363,7 @@ body[data-active-page="live"] .page-heading p{display:none}
 .scorers-edit .scorer-row{display:grid;grid-template-columns:28px 1fr 1fr 80px 32px;gap:8px;align-items:center}
 .scorers-edit .scorer-row b{color:var(--muted);text-align:center}
 .scorers-edit .scorer-row button{border:0;background:transparent;color:#ff7a7a;font-weight:800;cursor:pointer;font-size:16px}
+
+/* Campo de time: com o campo vazio, a árvore do Banco (como no Preparar jogo). */
+.team-field-results.is-tree{width:min(640px,90vw);max-height:420px;overflow:auto;padding:10px}
+.team-field-tree .prepare-tree-places{max-height:none}

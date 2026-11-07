@@ -41,7 +41,7 @@
       const P = window.Placar;
       const stripColors = P.geoStripColors ? P.geoStripColors({ ...value, primary }) : [L.liftBlack(primary)];
       const paint = P.geoStripPaint ? P.geoStripPaint(stripColors, 0, 100, side === 'away') : L.liftBlack(primary);
-      return { abbr, name: upper(value.name) || abbr, crest: value.crest || '', strip: L.liftBlack(primary), stripPaint: paint.includes('%') ? `linear-gradient(90deg, ${paint})` : paint, ring: ringColors(primary, hex(value.secondary)) };
+      return { abbr, name: upper(value.name) || abbr, crest: value.crest || '', strip: L.liftBlack(primary), stripPaint: paint.includes('%') ? `linear-gradient(90deg, ${paint})` : paint, ring: ringColors(primary, hex(value.secondary)), reds: Math.max(0, Math.min(5, Math.floor(Number(value.redCards) || 0))) };
     };
     const score = value => Math.max(0, Math.floor(Number(value) || 0));
     // Decidido nos pênaltis (aprovado: opção A): "PÊN. 4 × 3" na caixa do relógio e quem caiu apagado.
@@ -148,6 +148,8 @@
       el[`${side}Strip`] = make('geo-strip', block);
     });
     el.square = make('geo-square', placar);
+    // Expulsões (opção A, vermelho-opcoes.png): cartõezinhos acima do bloco do time, colados no quadrado do placar.
+    ['home', 'away'].forEach(side => { el[`${side}Reds`] = make(`geo-reds ${side}`, placar); });
     el.vline = make('geo-vline', el.square);
     el.homeDig = make('geo-dig-track', make('geo-dig home', el.square));
     el.awayDig = make('geo-dig-track', make('geo-dig away', el.square));
@@ -285,7 +287,15 @@
       fitName(el[`${side}Name`], snap[side].name);
       el[`${side}Strip`].style.background = snap[side].stripPaint || snap[side].strip;
       fillOpenCrest(side, usable(snap[side]));
+      const reds = el[`${side}Reds`];
+      if (reds.childElementCount !== snap[side].reds) {
+        reds.textContent = '';
+        for (let index = 0; index < snap[side].reds; index += 1) make('geo-red', reds, 'i');
+      }
     });
+    // Ancorados no quadrado do placar (que não sai do lugar quando os nomes abrem).
+    el.homeReds.style.left = `${el.square.offsetLeft - 3}px`;
+    el.awayReds.style.left = `${el.square.offsetLeft + el.square.offsetWidth + 3}px`;
     // Competição: League Spartan, diminui para caber na faixa.
     el.compText.textContent = snap.competition;
     el.compText.style.fontSize = '29.75px';
