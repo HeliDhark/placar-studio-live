@@ -204,6 +204,8 @@
     if (row) drawScene(ctx, row.scene, row.ms, makeBind(row.key));
   }
 
+  // Siglas do placar: largura disponível e necessária de cada lado (do último quadro), para as duas terem o mesmo tamanho.
+  const abbrFit = { home: null, away: null };
   function makeBind(key, goal, scorer, entrance = null, stoppageRow = false, combined = false, periodTransition = null) {
     const data = snapshot;
     const isSingleBar = p => ['INTERVALO', 'FINAL', 'INT PRORROGAÇÃO'].includes(p) || /INT.*PRORROG/i.test(p);
@@ -590,6 +592,19 @@
         const available = side === 'home'
           ? Math.min(align === 'right' ? deviceX(context, wrap) : Infinity, score.left - GAP) - (block.left + EDGE)
           : (block.right - EDGE) - Math.max(align === 'left' ? deviceX(context, -wrap) : -Infinity, score.right + GAP);
+        // Siglas do mesmo tamanho dos dois lados: as duas encolhem o quanto a mais apertada precisar (CAM com o "M" largo
+        // não fica menor que GRE). A outra sigla é a do quadro anterior (o placar redesenha sem parar).
+        if (original === 'CAS' || original === 'FOR') {
+          const family = this.font(layer);
+          context.save();
+          context.font = `${this.weight(layer, family)}${layer.text.size * 3}px ${family}`;
+          const need = context.measureText(content).width * scale;
+          context.restore();
+          abbrFit[side] = { available: Math.max(20, available), need };
+          const other = abbrFit[side === 'home' ? 'away' : 'home'];
+          const shrink = Math.min(1, abbrFit[side].available / (need || 1), other && other.need ? other.available / other.need : 1);
+          return shrink >= 1 ? Math.max(20, available) / scale : Math.max(1, need * shrink - 0.5) / scale;
+        }
         return Math.max(20, available) / scale;
       },
       shiftX(layer, content, context, width) {
