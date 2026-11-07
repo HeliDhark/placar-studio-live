@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.121
+PLACAR STUDIO LIVE 1.0.122
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,14 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Competições sem jogo e chave da copa (1.0.122): o alimentador do Windows agora atualiza, a cada 2 minutos, a tabela
+oficial, os jogos da rodada atual e a chave das competições com essas chaves ligadas no Ao vivo, mesmo sem nenhum jogo
+delas no placar (antes só a competição do jogo lido se atualizava). Nos cartões Tabelas e Copa, o botão
+"Atualizar agora" busca na hora. Na Copa, "Chave" ganhou o "Começar em" (16 avos, oitavas, quartas) no lugar da
+"Chave completa"; no Modelo TV, começando antes das quartas, sai a chave completa. Também: campos de time com a busca
+do Banco (escudo, sigla e país) em Resultado e Próximos jogos; siglas no Próximos jogos do Modelo TV; textos maiores
+nos confrontos e jogos da rodada do Geométrico.
 
 Resultado decretado / W.O. (1.0.121): no Ao vivo, embaixo de Paralisar/Suspender, digite os gols (ex.: 3 × 0) e
 clique em "Resultado decretado": o placar fica com esses números sem tocar animação de gol, o relógio para e a caixa

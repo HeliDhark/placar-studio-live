@@ -10,6 +10,7 @@ const root = path.resolve(__dirname, '..');
 const serverUrl = String(process.env.PLACAR_SERVER_URL || 'http://127.0.0.1:4567').replace(/\/+$/, '');
 const sofascoreReaderSource = fs.readFileSync(path.join(__dirname, 'sofascore-reader.js'), 'utf8');
 const SofaScoreImport = require('../public/js/sofascore-import');
+const Reader = require('./sofascore-reader');
 const profilePath = path.join(root, 'data', 'windows-feeder-profile');
 const READ_INTERVAL_MS = 400;
 const SYNC_INTERVAL_MS = 2000;
@@ -442,6 +443,85 @@ function checkCupFeeds(now = Date.now()) {
   }
 }
 
+// Competições sem jogo ligado (lista vem com as tarefas do servidor): numa aba própria do SofaScore, uma de cada vez —
+// jogos da rodada atual, tabela oficial e chave da copa; a cada 2 min ou na hora pelo botão "Atualizar agora".
+let competitionTargets = [];
+let competitionFeedMs = 120000;
+let competitionBusy = false;
+let competitionTab = null;
+const competitionSeen = new Map();
+
+async function competitionClient() {
+  if (competitionTab && competitionTab.client.isOpen()) return competitionTab.client;
+  await ensureEdge();
+  const target = await jsonRequest(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent('https://www.sofascore.com/pt/')}`, { method: 'PUT' });
+  const client = new CdpClient(target.webSocketDebuggerUrl);
+  await client.connect();
+  await client.call('Runtime.enable');
+  await wait(3000);
+  competitionTab = { client, targetId: target.id };
+  return client;
+}
+
+// Evento "de mentira" com torneio, temporada e rodada: é o que o leitor precisa para montar rodada e tabela.
+const competitionEvent = (tournamentId, seasonId, round) => ({ tournament: { uniqueTournament: { id: Number(tournamentId) } }, season: { id: Number(seasonId) }, roundInfo: { round } });
+
+async function readCompetition(client, item) {
+  const id = item.tournamentId;
+  const seasonId = item.seasonId || (cupFeeds.get(id) || {}).seasonId || await cupSeason(client, id);
+  if (!seasonId) return;
+  const body = { tournamentId: id };
+  if (item.wantRound) {
+    const rounds = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${seasonId}/rounds`);
+    const current = rounds && rounds.currentRound;
+    const round = current && Number(current.round);
+    if (round) {
+      const slug = current.slug ? `/slug/${current.slug}` : '';
+      const events = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${seasonId}/events/round/${round}${slug}`);
+      body.roundFeed = Reader.extractRoundFeed(competitionEvent(id, seasonId, round), events);
+    }
+  }
+  if (item.wantStandings) {
+    const standings = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${seasonId}/standings/total`);
+    body.standingsFeed = Reader.extractStandingsFeed(competitionEvent(id, seasonId, 0), standings);
+  }
+  if (body.roundFeed || body.standingsFeed) {
+    await jsonRequest(`${serverUrl}/api/windows-feeder/competition-feed`, { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
+  }
+  // Chave da copa: só se nenhuma aba de jogo já lê essa copa (ou no botão).
+  const tabReadsCup = [...tabs.values()].some(tab => tab.cupTournamentId === id);
+  if (item.wantCup && (!tabReadsCup || item.forced)) {
+    const feed = cupFeeds.get(id) || { at: 0, busy: false, seasonId: String(seasonId), events: new Map() };
+    cupFeeds.set(id, feed);
+    if (!feed.busy) {
+      feed.busy = true;
+      feed.at = Date.now();
+      try {
+        const cup = await readCupTree(client, id, feed);
+        if (cup && cup.phases.length) await jsonRequest(`${serverUrl}/api/windows-feeder/cup-feed`, { method: 'POST', body: JSON.stringify({ tournamentId: id, cup }) }).catch(() => {});
+      } finally { feed.busy = false; }
+    }
+  }
+}
+
+function checkCompetitionFeeds(now = Date.now()) {
+  if (competitionBusy || stopping) return;
+  const due = competitionTargets.map(item => {
+    const seen = competitionSeen.get(item.competitionId) || { at: 0, refreshAt: 0 };
+    const forced = Number(item.refreshAt) > seen.refreshAt;
+    return (forced || now - seen.at >= competitionFeedMs) ? { ...item, forced } : null;
+  }).filter(Boolean);
+  if (!due.length) return;
+  competitionBusy = true;
+  (async () => {
+    const client = await competitionClient();
+    for (const item of due) {
+      competitionSeen.set(item.competitionId, { at: Date.now(), refreshAt: Math.max(Number(item.refreshAt) || 0, (competitionSeen.get(item.competitionId) || {}).refreshAt || 0) });
+      try { await readCompetition(client, item); } catch {}
+    }
+  })().catch(() => { competitionTab = null; }).finally(() => { competitionBusy = false; });
+}
+
 async function runImportJob(job) {
   const progress = (done, total, message = '') => jsonRequest(`${serverUrl}/api/windows-feeder/import-progress`, { method: 'POST', body: JSON.stringify({ id: job.id, done, total, message }) }).catch(() => {});
   const finish = body => jsonRequest(`${serverUrl}/api/windows-feeder/import-result`, { method: 'POST', body: JSON.stringify({ id: job.id, ...body }) }).catch(() => {});
@@ -514,6 +594,8 @@ async function loop() {
       try {
         const response = await jsonRequest(`${serverUrl}/api/windows-feeder/assignments`);
         const assignments = response.enabled && Array.isArray(response.assignments) ? response.assignments : [];
+        competitionTargets = response.enabled && Array.isArray(response.competitions) ? response.competitions : [];
+        if (Number(response.competitionFeedMs) > 0) competitionFeedMs = Number(response.competitionFeedMs);
         await synchronizeTabs(assignments);
       } catch (error) {
         for (const tab of tabs.values()) {
@@ -525,6 +607,7 @@ async function loop() {
     await Promise.all([...tabs.values()].map(readTab));
     await checkImportJobs();
     checkCupFeeds();
+    checkCompetitionFeeds();
     if (Date.now() - lastReportAt >= REPORT_INTERVAL_MS) {
       lastReportAt = Date.now();
       await report();
@@ -538,6 +621,7 @@ async function stop() {
   if (stopping) return;
   stopping = true;
   for (const tab of [...tabs.values()]) await closeTab(tab);
+  if (competitionTab) { try { await jsonRequest(`http://127.0.0.1:${debugPort}/json/close/${competitionTab.targetId}`); } catch {} }
   try { if (edgeProcess) edgeProcess.kill(); } catch {}
   process.exit(0);
 }
@@ -551,5 +635,5 @@ if (require.main === module) {
 module.exports = {
   CdpClient, edgeCandidates, findEdgeExecutable, freePort, jsonRequest, wait,
   isSofaScore, assignmentKey, browserVersion, desktopUserAgent, recoverSofaScoreChallenge, closeTab, orphanEdgePids,
-  READ_INTERVAL_MS, SYNC_INTERVAL_MS, REPORT_INTERVAL_MS
+  READ_INTERVAL_MS, SYNC_INTERVAL_MS, REPORT_INTERVAL_MS, readCompetition
 };

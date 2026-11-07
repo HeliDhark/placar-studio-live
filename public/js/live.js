@@ -488,8 +488,12 @@
     const teams = new Map((catalogData.teams || []).map(team => [team.id, team]));
     const abbr = id => (teams.get(id) || {}).abbr || 'a definir';
     $('#cupPhaseField').style.display = kind === 'phase' ? '' : 'none';
+    $('#cupFromField').style.display = kind === 'bracket' ? '' : 'none';
+    const fromPhases = phases.filter(phase => ['r64', 'r32', 'r16', 'qf'].includes(phase.key));
+    const fromSelect = $('#cupFrom');
+    const fromKey = fromPhases.some(phase => phase.key === fromSelect.value) ? fromSelect.value : (fromPhases[0] || {}).key || '';
     $('#cupTiesField').style.display = kind === 'phase' ? '' : 'none';
-    const token = JSON.stringify([competitions.map(item => [item.id, item.name]), select.value, kind, phases.map(phase => phase.key), phaseKey, resolved && resolved.ties.map(tie => [tie.id, tie.homeId, tie.awayId])]);
+    const token = JSON.stringify([competitions.map(item => [item.id, item.name]), select.value, kind, phases.map(phase => phase.key), phaseKey, fromKey, resolved && resolved.ties.map(tie => [tie.id, tie.homeId, tie.awayId])]);
     if (token === cupToken || select.closest('.live-cup-card').contains(document.activeElement)) return;
     cupToken = token;
     const previous = select.value;
@@ -500,6 +504,9 @@
     phaseSelect.textContent = '';
     phases.forEach(phase => phaseSelect.appendChild(new Option(phase.name, phase.key)));
     phaseSelect.value = phaseKey;
+    fromSelect.textContent = '';
+    fromPhases.forEach(phase => fromSelect.appendChild(new Option(phase.name, phase.key)));
+    fromSelect.value = fromKey;
     const box = $('#cupTies');
     box.textContent = '';
     if (!competition) box.appendChild(Object.assign(document.createElement('span'), { className: 'hint', textContent: 'Escolha uma competição com mata-mata (Banco esportivo > competição > Mata-mata).' }));
@@ -523,15 +530,16 @@
     }
     const competition = cupCompetition();
     if (!K || !competition) return control.toast('Escolha uma competição com mata-mata (ou ligue o jogo a ela em Preparar jogo).', true);
-    const kind = ['phase', 'full'].includes($('#cupKind').value) ? $('#cupKind').value : 'bracket';
+    const kind = $('#cupKind').value === 'phase' ? 'phase' : 'bracket';
     const phase = kind === 'phase' ? $('#cupPhase').value : '';
+    const from = kind === 'bracket' ? $('#cupFrom').value : '';
     const valid = new Set(((K.resolveKnockout(competition).phases.find(item => item.key === phase)) || { ties: [] }).ties.map(tie => tie.id));
     const tieIds = [...cupChecked].filter(id => valid.has(id));
     const seconds = Math.max(1, Math.min(120, Math.round(Number($('#cupSeconds').value) || 10)));
-    const snapshot = kind === 'phase' ? K.phaseSnapshot(competition, state().catalog, phase, tieIds) : kind === 'full' ? K.fullBracketSnapshot(competition, state().catalog) : K.bracketSnapshot(competition, state().catalog);
-    if (!snapshot) return control.toast(kind === 'full' ? 'A chave completa é para copas que passam pelas oitavas (veja a fase de início no Banco).' : 'Essa copa não tem o que mostrar.', true);
-    control.queuePatch({ visual: { cupShow: { id: Date.now(), action: 'show', competitionId: competition.id, kind, phase, tieIds, seconds, fixed: $('#cupFixed').checked } } });
-    control.toast(kind === 'phase' ? 'Confrontos da fase no ar.' : kind === 'full' ? 'Chave completa no ar.' : 'Chave da copa no ar.');
+    const snapshot = kind === 'phase' ? K.phaseSnapshot(competition, state().catalog, phase, tieIds) : K.bracketSnapshot(competition, state().catalog);
+    if (!snapshot) return control.toast('Essa copa não tem o que mostrar.', true);
+    control.queuePatch({ visual: { cupShow: { id: Date.now(), action: 'show', competitionId: competition.id, kind, phase, from, tieIds, seconds, fixed: $('#cupFixed').checked } } });
+    control.toast(kind === 'phase' ? 'Confrontos da fase no ar.' : 'Chave da copa no ar.');
   }
 
   function showTable() {
@@ -1077,6 +1085,18 @@
       control.queuePatch({ catalog: next });
       control.toast(`${missing.length} time(s) cadastrado(s) no Banco. Entram na tabela na próxima leitura.`);
     });
+    // "Atualizar agora": o alimentador lê a competição na próxima volta (tabela e rodada atual; na Copa, a chave).
+    const refreshCompetition = async id => {
+      if (!id) return control.toast('Escolha a competição.', true);
+      try {
+        const response = await fetch('/api/competition-refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ competitionId: id }) });
+        const result = await response.json();
+        if (!result.ok) return control.toast('Essa competição não tem o número do SofaScore no Banco (importe ou ligue a um jogo dela uma vez).', true);
+        control.toast(result.feeder ? 'Buscando no SofaScore… (alguns segundos)' : 'Pedido feito, mas o alimentador do Windows está desligado.', !result.feeder);
+      } catch { control.toast('Não deu para pedir a atualização.', true); }
+    };
+    $('#tableRefreshNow').addEventListener('click', () => refreshCompetition($('#tableCompetition').value || game().match.catalogCompetitionId || ''));
+    $('#cupRefreshNow').addEventListener('click', () => refreshCompetition($('#cupCompetition').value || game().match.catalogCompetitionId || ''));
     $('#tableOfficialToggle').addEventListener('change', () => {
       const id = feedCompetitionId();
       const toggle = $('#tableOfficialToggle');
@@ -1114,7 +1134,7 @@
       control.queuePatch({ visual: { liveRounds: { [competition.id]: { cup: { enabled: toggle.checked } } } } });
       renderCupFeed();
     });
-    ['#cupCompetition', '#cupKind', '#cupPhase'].forEach(selector => $(selector).addEventListener('change', () => { cupToken = ''; renderCupCard(); }));
+    ['#cupCompetition', '#cupKind', '#cupPhase', '#cupFrom'].forEach(selector => $(selector).addEventListener('change', () => { cupToken = ''; renderCupCard(); }));
     $('#cupShowButton').addEventListener('click', showCup);
     $('#cupHideButton').addEventListener('click', () => {
       if ($('#cupKind').value === 'tie') return control.queuePatch({ visual: { statShow: { id: Date.now(), active: false } } });

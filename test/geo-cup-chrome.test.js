@@ -152,6 +152,15 @@ test('Geométrico: copa — confrontos da fase em degrau e chave das quartas', {
     assert.ok(view.labels.includes(phase === 'r32' ? '16 AVOS' : 'OITAVAS') && view.labels.includes('FINAL'));
   }
 
+  // "Começar em" (painel): a copa dos 16 avos mostrada desde as oitavas (15 blocos) e desde as quartas (7).
+  for (const [from, total, firstLabel] of [['r16', 15, 'OITAVAS'], ['qf', 7, 'QUARTAS']]) {
+    await call('/api/patch', { visual: { cupShow: { id: Date.now(), action: 'show', competitionId: 'copa_r32', kind: 'bracket', phase: '', from, tieIds: [], seconds: 30, fixed: true } } });
+    await wait(4500);
+    const view = await client.run(`({ blocks: document.querySelectorAll('.gcu-block').length, labels: [...document.querySelectorAll('.gcu-col')].map(n => n.textContent) })`);
+    assert.equal(view.blocks, total, `começando em ${from}`);
+    assert.ok(view.labels.includes(firstLabel) && !view.labels.includes('16 AVOS'), `${from}: ${view.labels}`);
+  }
+
   // Confrontos dos 16 avos (16 jogos): 2 páginas de 8; o painel troca de página.
   await call('/api/patch', { visual: { cupShow: { id: Date.now(), action: 'show', competitionId: 'copa_r32', kind: 'phase', phase: 'r32', tieIds: [], seconds: 30, fixed: true } } });
   await wait(2500);

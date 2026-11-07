@@ -541,6 +541,40 @@ function cupTournamentForGame(game, target = state) {
   return live && live.cup && live.cup.enabled === true && /^\d+$/.test(tournamentId) ? tournamentId : '';
 }
 
+// Competições lidas pelo alimentador mesmo sem jogo ligado (a cada 2 min e na hora pelo "Atualizar agora"): jogos da
+// rodada (chave já ligada), tabela oficial e chave da copa. O pedido do botão fica só na memória.
+const COMPETITION_FEED_MS = 120000;
+const competitionRefreshAt = new Map();
+function competitionFeedTargets(target = state, now = Date.now()) {
+  const competitions = target && safeObject(target.catalog) && Array.isArray(target.catalog.competitions) ? target.catalog.competitions : [];
+  const live = target && safeObject(target.visual) && safeObject(target.visual.liveRounds) ? target.visual.liveRounds : {};
+  return competitions.map(competition => {
+    const tournamentId = competition.externalIds ? String(competition.externalIds.sofascore || '') : '';
+    if (!/^\d+$/.test(tournamentId)) return null;
+    const item = safeObject(live[competition.id]) ? live[competition.id] : {};
+    const refreshAt = competitionRefreshAt.get(competition.id) || 0;
+    const forced = now - refreshAt < 60000;
+    const wantRound = Boolean(item.feed && item.feed.enabled !== false) || forced;
+    const wantStandings = Boolean(item.official && item.official.enabled === true);
+    const wantCup = Boolean(item.cup && item.cup.enabled === true);
+    if (!wantRound && !wantStandings && !wantCup) return null;
+    return {
+      competitionId: competition.id, tournamentId, seasonId: cleanText(item.feed && item.feed.seasonId, 20),
+      wantRound, wantStandings, wantCup, refreshAt
+    };
+  }).filter(Boolean);
+}
+
+// Leitura de uma competição sem jogo: os mesmos dados que a aba do jogo manda, aplicados pelo ID do torneio.
+function applyCompetitionFeed(body, target = state) {
+  if (!safeObject(body)) return false;
+  const pseudoGame = { match: {} };
+  let applied = false;
+  if (safeObject(body.standingsFeed) && applyStandingsFeed(pseudoGame, { standingsFeed: body.standingsFeed }, target)) applied = true;
+  if (safeObject(body.roundFeed) && applyRoundFeed(pseudoGame, { roundFeed: body.roundFeed }, target)) applied = true;
+  return applied;
+}
+
 // Trilha de gol: id trk_<hex> e arquivo <id><extensão de áudio>; qualquer outra coisa vira nada.
 function normalizeTrackRef(id, file) {
   const cleanTrackId = String(id || '');
@@ -1301,6 +1335,7 @@ function migrateState(value) {
     competitionId: cleanId(cup.competitionId),
     kind: ['phase', 'full'].includes(cup.kind) ? cup.kind : 'bracket',
     phase: ['r64', 'r32', 'r16', 'qf', 'sf', 'final', 'third'].includes(cup.phase) ? cup.phase : '',
+    from: ['r64', 'r32', 'r16', 'qf'].includes(cup.from) ? cup.from : '',
     tieIds: uniqueIds(cup.tieIds, 32),
     seconds: cupSeconds ? Math.max(1, Math.min(120, cupSeconds)) : 10,
     fixed: Boolean(cup.fixed)
@@ -3756,7 +3791,7 @@ const server = http.createServer(async (req, res) => {
       for (const game of gameItems().filter(g => ['auto', 'windows'].includes(activeFeederMode(g)) && hasValidFeederUrl(g))) {
         assignments.push(...assignmentsForGame(game, source, false));
       }
-      return sendJson(res, 200, { ok: true, enabled: Boolean(state.windowsFeeder && state.windowsFeeder.enabled), revision: state.revision, assignments: assignments.slice(0, maximum) });
+      return sendJson(res, 200, { ok: true, enabled: Boolean(state.windowsFeeder && state.windowsFeeder.enabled), revision: state.revision, assignments: assignments.slice(0, maximum), competitions: competitionFeedTargets(), competitionFeedMs: COMPETITION_FEED_MS });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/windows-feeder/report') {
@@ -3822,6 +3857,24 @@ const server = http.createServer(async (req, res) => {
         job.message = body.ok ? 'Importação pronta' : cleanText(body.message, 200) || 'A importação falhou.';
       }
       return sendJson(res, 200, { ok: Boolean(job) });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/windows-feeder/competition-feed') {
+      const body = JSON.parse(await readBody(req, 2 * 1024 * 1024) || '{}');
+      const applied = applyCompetitionFeed(body);
+      if (applied) commit('sofascore');
+      return sendJson(res, 200, { ok: true, applied });
+    }
+
+    // Botão "Atualizar agora" (Tabelas e Copa): o alimentador lê essa competição na próxima volta (até 2 s).
+    if (req.method === 'POST' && url.pathname === '/api/competition-refresh') {
+      const body = JSON.parse(await readBody(req, 4096) || '{}');
+      const id = cleanId(body.competitionId);
+      const competition = id && (state.catalog.competitions || []).find(item => item.id === id);
+      const tournamentId = competition && competition.externalIds ? String(competition.externalIds.sofascore || '') : '';
+      if (!/^\d+$/.test(tournamentId)) return sendJson(res, 200, { ok: false, reason: 'no_sofascore' });
+      competitionRefreshAt.set(id, Date.now());
+      return sendJson(res, 200, { ok: true, feeder: Boolean(state.windowsFeeder && state.windowsFeeder.enabled) });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/windows-feeder/cup-feed') {
@@ -4256,7 +4309,7 @@ if (require.main === module) {
 
 module.exports = {
   normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge,
-  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, applyCupFeed, applyOfficials, cupTournamentForGame, normalizeLiveRounds,
+  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, applyCupFeed, competitionFeedTargets, applyCompetitionFeed, competitionRefreshAt, applyOfficials, cupTournamentForGame, normalizeLiveRounds,
   namesCompatible, findBestPlayerMatch, applyAutomaticCards, applyAutomaticStats, restoreGameStats, applyTeamIdentities,
   packageState, applySofaScore, resetSofaScoreMatch, linkGameToCatalog, buildPenaltyRounds, applyPenaltyShootout
 };

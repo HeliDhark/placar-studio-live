@@ -3,7 +3,7 @@
 
   // Copa do Modelo Geométrico (mockups aprovados): "confrontos" da fase em painéis em degrau (4 por página) e "chave"
   // das quartas à final em blocos pretos com ligações brancas. Mesmo pedido do painel do Modelo TV (visual.cupShow);
-  // a chave completa (desde as oitavas) vira a chave das quartas aqui.
+  // a chave começa na fase escolhida no painel ("Começar em"); sem escolha, na fase inicial da copa.
 
   // ---- Regras puras (testadas) ----
   const PAGE = 8;
@@ -35,7 +35,7 @@
 
   // Chave desde a fase inicial da copa (16 avos, oitavas ou quartas) até a final; sem o 3º lugar.
   const ROUND_LABELS = { r64: '32 AVOS', r32: '16 AVOS', r16: 'OITAVAS', qf: 'QUARTAS', sf: 'SEMIFINAIS', final: 'FINAL' };
-  function geoBracketSnapshot(competition, catalog) {
+  function geoBracketSnapshot(competition, catalog, from = '') {
     const K = window.PlacarKnockout;
     if (!K || !competition || !competition.knockout || !competition.knockout.enabled) return null;
     const rounds = K.resolveKnockout(competition).phases.filter(phase => phase.key !== 'third').map(phase => ({
@@ -45,7 +45,9 @@
         winner: tie.result.winnerId ? (tie.result.winnerId === tie.homeId ? 'home' : 'away') : ''
       }))
     }));
-    return rounds.length ? { kind: 'bracket', title: upper(competition.name), rounds } : null;
+    const start = Math.max(0, rounds.findIndex(round => round.key === from));
+    const shown = rounds.slice(start);
+    return shown.length ? { kind: 'bracket', title: upper(competition.name), rounds: shown } : null;
   }
 
   window.PlacarGeoCupRules = { geoCupView, geoBracketSnapshot, scoreText, tieNote };
@@ -345,7 +347,7 @@
     const stored = ((catalog && catalog.competitions) || []).find(item => item.id === request.competitionId);
     if (!K || !stored) return null;
     const competition = K.liveKnockout(stored, game);
-    return request.kind === 'phase' ? K.phaseSnapshot(competition, catalog, request.phase, request.tieIds || []) : geoBracketSnapshot(competition, catalog);
+    return request.kind === 'phase' ? K.phaseSnapshot(competition, catalog, request.phase, request.tieIds || []) : geoBracketSnapshot(competition, catalog, request.from || '');
   }
   function update(request = {}, game = null, active = false, state = {}, onDone = null) {
     if (running && (!active || !game || game.id !== gameId)) stop(false);
