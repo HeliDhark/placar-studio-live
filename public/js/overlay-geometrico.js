@@ -301,7 +301,6 @@
     if (shown && before.text !== el.lastAdded.text && typeof el.clockAdded.animate === 'function') {
       const rise = delay => el.clockAdded.animate([{ paddingTop: '40px' }, { paddingTop: '6.66px' }], { duration: 300, delay, easing: EASE, fill: 'backwards' });
       if (!before.text && grey) {
-        el.clockText.animate([{ width: `${SQUARE}px` }, { width: `${SQUARE - grey}px` }], { duration: 400, easing: EASE });
         el.clockAdded.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 300, easing: EASE });
         rise(150);
       } else if (before.text && grey) {
@@ -309,9 +308,10 @@
       } else if (before.text && !grey) {
         el.clockAdded.hidden = false;
         el.clockAdded.style.width = `${before.grey}px`;
-        el.clockText.animate([{ width: `${SQUARE - before.grey}px` }, { width: `${SQUARE}px` }], { duration: 400, easing: EASE });
+        // O tempo já ocupa a caixa inteira (cabe nela); o cinza fecha por cima dele.
         const close = el.clockAdded.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], { duration: 300, easing: EASE, fill: 'forwards' });
-        close.onfinish = () => { if (!(el.lastAdded && el.lastAdded.grey)) el.clockAdded.hidden = true; close.cancel(); };
+        // Esconde pelo relógio (não pelo fim da animação, que pode ser cancelada no meio).
+        setTimeout(() => { if (!(el.lastAdded && el.lastAdded.grey)) el.clockAdded.hidden = true; close.cancel(); }, 320);
       }
     }
   }

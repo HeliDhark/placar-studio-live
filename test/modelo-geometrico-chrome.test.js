@@ -120,6 +120,7 @@ test('Geométrico: entrada, medidas da arte, dois dígitos, troca de número e s
   near(await box(linha, '.geo-clock-added'), [244.77, 140.15, 61.53, 31.76], 'acréscimo corrido');
   await linha.run(rerender({ period: 'EXTRA_INTERVAL', additionalTime: 0 }));
   assert.ok(await linha.run(fits), 'contexto cabe');
+  await wait(500); // o cinza fecha em 0,3 s (acréscimo animado)
   assert.equal(await linha.run("getComputedStyle(document.querySelector('.geo-clock-added')).display"), 'none', 'sem acréscimo, sem cinza');
   await linha.run(rerender({ period: 'SECOND_HALF', additionalTime: 3 }));
 
