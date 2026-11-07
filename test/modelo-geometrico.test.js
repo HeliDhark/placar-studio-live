@@ -51,7 +51,7 @@ const game = (match = {}, teams = {}) => ({
 
 test('retrato: siglas, nomes, faixas, contornos, placar e campeonato', () => {
   const snap = plain(R().geoSnapshot(game(), NOW));
-  assert.deepEqual(snap.home, { abbr: 'FLA', name: 'FLAMENGO', crest: '/fla.png', strip: '#c3281e', stripPaint: 'linear-gradient(90deg, #c3281e 0.00% 50.00%, #363636 50.00% 100.00%)', ring: ['#c3281e', '#000000'] });
+  assert.deepEqual(snap.home, { abbr: 'FLA', name: 'FLAMENGO', crest: '/fla.png', strip: '#c3281e', stripPaint: 'linear-gradient(90deg, #c3281e 0.00% 50.00%, #363636 50.00% 100.00%)', ring: ['#c3281e', '#000000'], reds: 0 });
   assert.match(snap.away.stripPaint, /^linear-gradient\(90deg, .* 0\.00% 50\.00%, #006437 50\.00% 100\.00%\)$/, 'visitante: a principal na ponta de fora (direita)');
   assert.equal(snap.away.ring[0], '#006437');
   assert.notEqual(snap.away.ring[1], '#006437', 'secundária igual: principal escurecida');
