@@ -11,6 +11,12 @@
   const number = text => { const value = parseFloat(String(text || '').replace(',', '.')); return Number.isFinite(value) ? Math.max(0, value) : 0; };
 
   // ---- Regras puras (testadas) ----
+  // Cor muito escura (preto, marinho, vinho escuro) some sobre a linha preta: a barra vira cinza claro.
+  const luminance = hex => { const [r, g, b] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const isDark = hex => !/^#[0-9a-f]{6}$/i.test(hex || '') || luminance(hex) < 70;
+  function barColor(hex) {
+    return isDark(hex) ? '#9a9a9a' : String(hex).toLowerCase();
+  }
   function halfStatsView(game, keys = [], title = '') {
     const P = window.Placar;
     if (!P || !game) return null;
@@ -32,15 +38,19 @@
       const lift = window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack ? window.PlacarLinhaRules.liftBlack : color => color;
       return { name: upper(value.name) || upper(value.abbr), abbr: upper(value.abbr), crest: value.crest || '', color: lift(/^#[0-9a-f]{6}$/i.test(value.primary || '') ? value.primary : (side === 'home' ? '#e33b2f' : '#1769d2')) };
     };
+    const home = team('home');
+    const away = team('away');
+    const raw = side => ({ primary: (teams[side] || {}).primary, secondary: (teams[side] || {}).secondary });
+    home.bar = barColor(raw('home').primary);
+    away.bar = barColor(raw('away').primary);
+    if (isDark(raw('home').primary) && isDark(raw('away').primary)) {
+      const second = raw('away').secondary;
+      away.bar = /^#[0-9a-f]{6}$/i.test(second || '') && !isDark(second) && second.toLowerCase() !== home.bar ? second : '#ffffff';
+    }
     const head = upper(title) || [MOMENTS[match.period] || 'ESTATÍSTICAS', upper(match.competition)].filter(Boolean).join(' · ');
-    return { head, home: team('home'), away: team('away'), score: { home: Math.max(0, Math.floor(Number(match.scoreHome) || 0)), away: Math.max(0, Math.floor(Number(match.scoreAway) || 0)) }, rows };
+    return { head, home, away, score: { home: Math.max(0, Math.floor(Number(match.scoreHome) || 0)), away: Math.max(0, Math.floor(Number(match.scoreAway) || 0)) }, rows };
   }
 
-  function barColor(hex) {
-    const clean = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#888888';
-    const [r, g, b] = [1, 3, 5].map(at => parseInt(clean.slice(at, at + 2), 16));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 70 ? '#9a9a9a' : clean;
-  }
 
   window.PlacarGeoHalfStatsRules = { halfStatsView, barColor };
   if (typeof document === 'undefined') return;
@@ -125,8 +135,8 @@
       away.style.right = '30px';
       const homeBar = place(make('ghs-bar', line), W / 2 - HALF * row.share, 48, HALF * row.share, 12);
       const awayBar = place(make('ghs-bar', line), W / 2, 48, HALF * (1 - row.share), 12);
-      homeBar.style.background = barColor(view.home.color);
-      awayBar.style.background = barColor(view.away.color);
+      homeBar.style.background = view.home.bar;
+      awayBar.style.background = view.away.bar;
       const delay = 700 + index * 70;
       play(line, fromLeft, 450, delay);
       play(homeBar, [{ transform: 'scaleX(0)', transformOrigin: 'right' }, { transform: 'scaleX(1)', transformOrigin: 'right' }], 500, delay + 300);

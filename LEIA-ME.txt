@@ -133,7 +133,8 @@ Estatísticas do intervalo (1.0.126, Modelo Geométrico): no Ao vivo → Estatí
 intervalo" tem a lista de todas as estatísticas com os números atuais; marque até 8 na ordem em que devem aparecer
 (ou use Padrão do intervalo, Ataque, Defesa, Limpar) e clique em Mostrar. Tela cheia: faixa com os escudos grandes e o
 placar, uma linha por estatística com os números nas pontas (quem está atrás em cinza) e as barras saindo do centro
-nas cores dos times. O placar sai e volta no fim (ou em Retirar). Título automático: "INTERVALO · competição".
+nas cores dos times (cor muito escura vira cinza claro; os dois escuros: o visitante usa a secundária clara ou branco).
+O placar sai e volta no fim (ou em Retirar). Título automático: "INTERVALO · competição".
 
 Correção (1.0.125): no Geométrico, "Próximo jogo no centro" — a caixa da data/hora fica embaixo das faixas de cor
 dos times (antes cobria as cores); em "Próximos jogos", o título não repete "PRÓXIMOS JOGOS"; no Resultado, o quadro

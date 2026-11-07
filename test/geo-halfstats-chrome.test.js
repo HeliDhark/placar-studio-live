@@ -81,6 +81,15 @@ test('regras: até 8 linhas na ordem escolhida, proporção, quem lidera, títul
   assert.equal(window.PlacarGeoHalfStatsRules.halfStatsView(game, ['shots'], 'Fim do 1º tempo').head, 'FIM DO 1º TEMPO');
   assert.equal(window.PlacarGeoHalfStatsRules.barColor('#000000'), '#9a9a9a');
   assert.equal(window.PlacarGeoHalfStatsRules.barColor('#c3281e'), '#c3281e');
+  // Os dois escuros: o visitante usa a secundária clara; sem ela (ou escura), branco.
+  const dark = (secondary) => ({ ...game, teams: { home: { name: 'Botafogo', primary: '#000000' }, away: { name: 'Corinthians', primary: '#111111', secondary } } });
+  const both = window.PlacarGeoHalfStatsRules.halfStatsView(dark('#f2f2f2'), ['shots']);
+  assert.deepEqual([both.home.bar, both.away.bar], ['#9a9a9a', '#f2f2f2']);
+  assert.equal(window.PlacarGeoHalfStatsRules.halfStatsView(dark('#202020'), ['shots']).away.bar, '#ffffff');
+  assert.equal(window.PlacarGeoHalfStatsRules.halfStatsView(dark(''), ['shots']).away.bar, '#ffffff');
+  // Só um escuro: ele fica cinza claro e o outro com a própria cor.
+  const one = window.PlacarGeoHalfStatsRules.halfStatsView({ ...game, teams: { home: { primary: '#000000' }, away: { primary: '#006437', secondary: '#ffffff' } } }, ['shots']);
+  assert.deepEqual([one.home.bar, one.away.bar], ['#9a9a9a', '#006437']);
 });
 
 test('Geométrico: estatísticas do intervalo pelo painel (ordem da marcação), placar some e volta ao retirar', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
