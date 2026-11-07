@@ -277,10 +277,12 @@
     const root = document.getElementById('overlayRoot') || document.body;
     stage = make(`geo-table-stage ${snap.kind === 'full' ? 'is-full' : 'is-mini'}`, root);
 
+    currentSnap = snap;
+    miniSig = signatureOf(snap);
     function showCurrent() {
       if (!stage || !running) return;
-      if (snap.kind === 'full') renderFullTable(snap, currentPageIndex, stage);
-      else renderMiniTable(snap, currentPageIndex, stage, Boolean(options.instant));
+      if (snap.kind === 'full') renderFullTable(currentSnap, currentPageIndex, stage);
+      else renderMiniTable(currentSnap, currentPageIndex, stage, Boolean(options.instant));
     }
 
     showCurrent();
@@ -296,6 +298,26 @@
     showPage = showCurrent;
     pageCount = snap.pages ? snap.pages.length : 1;
     schedulePage();
+  }
+
+  // Mini no ar e a classificação muda (gol na rodada ao vivo): redesenha sem a entrada e as linhas que mudaram de
+  // posição deslizam do lugar antigo para o novo.
+  let currentSnap = null;
+  let miniSig = '';
+  const signatureOf = snap => JSON.stringify(((snap && snap.pages) || []).map(list => list.map(r => [r.position, r.name, r.p, r.sg, r.live])));
+  function refreshMini(snap) {
+    const sig = signatureOf(snap);
+    if (!stage || sig === miniSig) return;
+    miniSig = sig;
+    const before = new Map([...stage.querySelectorAll('.geo-mini-row')].map(row => [row.querySelector('.geo-mini-label').textContent, row.offsetTop]));
+    currentSnap = snap;
+    currentPageIndex = Math.min(currentPageIndex, Math.max(0, snap.pages.length - 1));
+    renderMiniTable(snap, currentPageIndex, stage, true);
+    stage.querySelectorAll('.geo-mini-row').forEach(row => {
+      const old = before.get(row.querySelector('.geo-mini-label').textContent);
+      if (old === undefined || old === row.offsetTop) return;
+      row.animate([{ transform: `translateY(${old - row.offsetTop}px)` }, { transform: 'translateY(0)' }], { duration: 600, easing: 'cubic-bezier(.42,0,0,1)' });
+    });
   }
 
   let schedulePage = () => {};
@@ -373,7 +395,13 @@
       return;
     }
 
-    if (!request.id || request.id === lastRequestId) return;
+    if (!request.id || request.id === lastRequestId) {
+      if (running && currentKind === 'mini' && request.action === 'show' && window.PlacarStandings) {
+        const raw = window.PlacarStandings.tableSnapshot(context.catalog, request, game, context.liveRounds || {}, { detail: true });
+        if (raw) refreshMini(geoTableSnapshot(raw, game));
+      }
+      return;
+    }
     lastRequestId = request.id;
 
     if (request.action !== 'show') {
@@ -391,6 +419,7 @@
 
   window.PlacarGeoTable = {
     page,
+    refresh: refreshMini,
     start,
     stop,
     busy: () => running,

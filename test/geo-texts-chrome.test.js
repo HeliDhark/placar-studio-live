@@ -423,6 +423,20 @@ test('Modelo Geométrico no Chrome: enquete em degraus, a opção da frente bran
   await shot(client, 'enquete');
 });
 
+test('Modelo Geométrico no Chrome: resultado (com título digitado) e público pelo painel chegam no desenho novo', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+  const client = await (pageOnce || (pageOnce = openPage()));
+  await client.run('PlacarTvTexts.stop(false)');
+  await call('/api/patch', { visual: { resultShow: { id: Date.now(), action: 'show', fixed: true, mode: 'game', body: 'Intervalo', title: 'Final da Copa' } } });
+  await wait(1800);
+  const result = await client.run("({ title: (document.querySelector('.tg-res-title') || {}).textContent, body: (document.querySelector('.tg-res-body') || {}).textContent, nums: [...document.querySelectorAll('.tg-res-num')].map(n => n.textContent) })");
+  assert.deepEqual(result, { title: 'FINAL DA COPA', body: 'INTERVALO', nums: ['2', '1'] });
+  await call('/api/patch', { visual: { crowdShow: { id: Date.now(), action: 'show', fixed: true, number: '35000' } } });
+  await wait(1800);
+  assert.equal(await client.run("(document.querySelector('.tg-crowd-num') || {}).textContent"), '35.000');
+  await call('/api/patch', { visual: { crowdShow: { id: Date.now(), action: 'hide' } } });
+  await wait(600);
+});
+
 test('Modelo Geométrico no Chrome: Acionamento pelo painel via /api/patch', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
   const client = await (pageOnce || (pageOnce = openPage()));
 

@@ -360,7 +360,7 @@
 .tvn-box.is-geo .tvn-geo-line{width:2px;height:72px;background:#000;position:relative;flex:none}
 .tvn-box.is-geo .tvn-geo-line:after{content:"";position:absolute;left:0;top:16px;width:2px;height:40px;background:#fff}
 .tvn-box.is-geo .tvn-crest{position:relative;left:auto;top:auto;width:44px;height:44px;flex:none;filter:none;object-fit:contain}
-.tvn-box.is-geo .tvn-crest.is-fallback{width:auto;height:auto;background:transparent;border:0;font:400 18px/1 Anton,Impact,sans-serif;color:#fff}
+.tvn-box.is-geo .tvn-crest.is-fallback{width:44px;height:44px;background:transparent;border:0}
 .tvn-box.is-geo .tvn-geo-abbr{font:400 40px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:.5px;white-space:nowrap}
 .tvn-box.is-geo .tvn-geo-foot{position:absolute;top:72px;width:165px;height:12px}
 .tvn-box.is-geo .tvn-geo-foot.is-home{left:0}

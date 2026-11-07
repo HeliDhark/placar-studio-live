@@ -84,7 +84,7 @@
       home = fromTeam(teams.home || {}, 'CAS');
       away = fromTeam(teams.away || {}, 'FOR');
       scores = [match.scoreHome, match.scoreAway];
-      title = [upper(match.competition), upper(match.round)].filter(Boolean).join(' · ');
+      title = title || [upper(match.competition), upper(match.round)].filter(Boolean).join(' · ');
     }
     const score =value => (value === '' || value === null || value === undefined || !Number.isFinite(Number(value)) ? '' : String(Math.max(0, Math.floor(Number(value)))));
     return { home: { ...home, score: score(scores[0]) }, away: { ...away, score: score(scores[1]) }, body: upper(req.body), title };
@@ -468,7 +468,8 @@
   };
   const geoCrest = (parent, team, left, top, size, inner) => {
     const square = place(make('tg-crest', parent), left, top, size, size);
-    const img = crestNode(square, 'tg-crest-img', team, inner);
+    // Sem escudo: o quadrado fica vazio (a sigla já está no bloco ao lado).
+    const img = team.crest ? crestNode(square, 'tg-crest-img', team, inner) : make('tg-crest-img', square, 'span');
     return { square, img };
   };
 

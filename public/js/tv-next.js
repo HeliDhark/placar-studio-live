@@ -132,12 +132,9 @@
     return Math.max(r, g, b) < 28 ? '#363636' : clean;
   };
 
+  // Sem escudo (ou link quebrado): espaço vazio do tamanho do escudo; a sigla já está ao lado.
   function geoCrestInto(parent, team) {
-    if (!team.crest) {
-      const fallback = make('tvn-crest is-fallback', parent);
-      fallback.textContent = team.abbr;
-      return fallback;
-    }
+    if (!team.crest) return make('tvn-crest is-fallback', parent);
     const img = make('tvn-crest', parent, 'img');
     img.alt = team.name;
     img.referrerPolicy = 'no-referrer';
@@ -148,7 +145,6 @@
         return;
       }
       const fallback = make('tvn-crest is-fallback', null);
-      fallback.textContent = team.abbr;
       if (img.parentNode) img.parentNode.replaceChild(fallback, img);
     };
     img.src = team.crest;

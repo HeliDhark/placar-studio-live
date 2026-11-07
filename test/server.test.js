@@ -2526,10 +2526,10 @@ test('entrevista e resultado (Modelo TV): servidor normaliza os pedidos; painel 
   const post = body => json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const saved = await post({ visual: {
     interviewShow: { id: 21, action: 'show', side: 'x', name: 'N'.repeat(80), role: 'R'.repeat(60), seconds: 0, fixed: 1 },
-    resultShow: { id: 22, action: 'show', mode: 'other', homeId: 'team_a', awayId: 'team_b', homeScore: '150', awayScore: 'x', body: 'B'.repeat(200), seconds: 5 }
+    resultShow: { id: 22, action: 'show', mode: 'other', homeId: 'team_a', awayId: 'team_b', homeScore: '150', awayScore: 'x', body: 'B'.repeat(200), title: 'T'.repeat(80), seconds: 5 }
   } });
   assert.deepEqual(saved.visual.interviewShow, { id: 21, action: 'show', seconds: 10, fixed: true, name: 'N'.repeat(60), role: 'R'.repeat(40), side: 'home', position: 'auto', people: [] });
-  assert.deepEqual(saved.visual.resultShow, { id: 22, action: 'show', seconds: 5, fixed: false, body: 'B'.repeat(160), mode: 'other', homeId: 'team_a', awayId: 'team_b', homeScore: 99, awayScore: '' });
+  assert.deepEqual(saved.visual.resultShow, { id: 22, action: 'show', seconds: 5, fixed: false, body: 'B'.repeat(160), title: 'T'.repeat(60), mode: 'other', homeId: 'team_a', awayId: 'team_b', homeScore: 99, awayScore: '' });
   // Até 3 pessoas; sem nome sai; lado e posição validados.
   const many = await post({ visual: { interviewShow: { id: 24, action: 'show', people: [
     { name: 'A', role: 'Goleiro', side: 'away', position: 'center' }, { name: '', role: 'x' }, { name: 'B', side: 'x', position: 'meio' },

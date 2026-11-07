@@ -44,6 +44,7 @@ test('Resultado: título com campeonato e rodada do jogo da cena; outro jogo usa
   const game = { match: { competition: 'Copa do Brasil', round: 'Oitavas', scoreHome: 2, scoreAway: 1 }, teams: { home: { abbr: 'CAP' }, away: { abbr: 'FLA' } } };
   assert.equal(resultSnapshot({ body: 'fim de jogo' }, game).title, 'COPA DO BRASIL · OITAVAS');
   assert.equal(resultSnapshot({ body: '' }, { match: {}, teams: {} }).title, '');
+  assert.equal(resultSnapshot({ title: 'Final' }, game).title, 'FINAL', 'o título digitado vale mais que o automático');
   const other = resultSnapshot({ mode: 'other', homeId: 'a', awayId: 'b', homeScore: 1, awayScore: 0, title: 'Libertadores' }, game, catalog);
   assert.equal(other.title, 'LIBERTADORES');
 });

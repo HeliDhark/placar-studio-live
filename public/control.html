@@ -247,6 +247,7 @@
             <div class="form-grid two"><label>Jogo<select id="resultMode"><option value="game">Jogo da cena</option><option value="other">Outro jogo</option></select></label><span></span></div>
             <div class="form-grid two result-other" hidden><label>Casa<input id="resultHome" data-team-field placeholder="Buscar time"></label><label>Visitante<input id="resultAway" data-team-field placeholder="Buscar time"></label></div>
             <div class="form-grid two result-other" hidden><label>Gols da casa<input id="resultHomeScore" type="number" min="0" max="99"></label><label>Gols do visitante<input id="resultAwayScore" type="number" min="0" max="99"></label></div>
+            <label>Título (Geométrico)<input id="resultTitle" maxlength="60" placeholder="Vazio: campeonato · rodada do jogo da cena; outro jogo: sem título"></label>
             <label>Texto<textarea id="resultBody" maxlength="160" rows="2" placeholder="Ex.: Palmeiras vence jogo de ida e larga na frente na semifinal"></textarea></label>
             <div class="stat-footer"><button id="resultShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="resultSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="resultFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="resultHideButton" class="button ghost">Retirar</button></div>
           </article>

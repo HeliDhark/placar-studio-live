@@ -1440,7 +1440,7 @@ function migrateState(value) {
   const resultRaw = safeObject(value.visual.resultShow) ? value.visual.resultShow : {};
   const resultScore = raw => (raw === '' || raw === null || raw === undefined || !Number.isFinite(Number(raw)) ? '' : Math.max(0, Math.min(99, Math.floor(Number(raw)))));
   value.visual.resultShow = {
-    ...textRequest(resultRaw, { body: 160 }),
+    ...textRequest(resultRaw, { body: 160, title: 60 }),
     mode: resultRaw.mode === 'other' ? 'other' : 'game',
     homeId: cleanId(resultRaw.homeId),
     awayId: cleanId(resultRaw.awayId),

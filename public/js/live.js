@@ -1268,7 +1268,7 @@
     $('#resultMode').addEventListener('change', event => { $('.result-other').forEach(row => { row.hidden = event.target.value !== 'other'; }); });
     $('#resultShowButton').addEventListener('click', () => {
       const mode = $('#resultMode').value;
-      const request = { id: Date.now(), action: 'show', seconds: textSeconds('#resultSeconds'), fixed: $('#resultFixed').checked, mode, body: $('#resultBody').value.trim() };
+      const request = { id: Date.now(), action: 'show', seconds: textSeconds('#resultSeconds'), fixed: $('#resultFixed').checked, mode, body: $('#resultBody').value.trim(), title: $('#resultTitle').value.trim() };
       if (mode === 'other') {
         const teams = (state().catalog && state().catalog.teams) || [];
         const byName = value => { const wanted = String(value || '').trim().toLocaleLowerCase('pt-BR'); return wanted ? teams.find(team => team.name.toLocaleLowerCase('pt-BR') === wanted) : null; };

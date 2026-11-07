@@ -352,6 +352,16 @@ test('Geométrico no Chrome: apresentação em degrau (posições, conteúdo, co
   assert.equal(mini.squeezed, true, 'nome comprido apertado, não cortado');
   assert.deepEqual([mini.sg, mini.pts], [['+6', '-2'], ['72', '70']]);
   assert.equal(mini.strips, 1, 'faixa só no time do jogo');
+  // Gol muda a ordem com a mini no ar: as linhas trocam de lugar deslizando (sem refazer a entrada).
+  const swap = await client.run(`(() => {
+    const raw = { competition: 'Libertadores', kind: 'mini', pageTitles: ['Libertadores · Grupo A · AO VIVO'], zones: [],
+      pages: [[{ position: 1, name: 'Estudiantes de La Plata', abbr: 'EST', p: 73, sg: 1 }, { position: 2, name: 'Flamengo', abbr: 'FLA', p: 72, sg: 6, teamId: 'team_fla' }]] };
+    window.PlacarGeoTable.refresh(window.PlacarGeoTableRules.geoTableSnapshot(raw, { teams: { home: { id: 'team_fla' } } }));
+    const rows = [...document.querySelectorAll('.geo-mini-row')];
+    return { names: rows.map(r => r.querySelector('.geo-mini-label').textContent), sliding: rows.filter(r => r.getAnimations().length).length };
+  })()`);
+  assert.deepEqual(swap.names, ['ESTUDIANTES DE LA PLATA', 'FLAMENGO']);
+  assert.equal(swap.sliding, 2, 'as duas linhas deslizam');
   if (process.env.GEO_SHOTS) {
     await client.run("document.documentElement.style.background = '#2f6b34'");
     const { data } = await client.cdp('Page.captureScreenshot', { format: 'png' });
