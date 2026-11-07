@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.132
+PLACAR STUDIO LIVE 1.0.133
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,14 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Situações fora do comum (1.0.133): gol tirado pelo SofaScore (VAR) mostra sozinho a faixa "GOL ANULADO" nos três
+modelos e o "Autor do gol" do Ao vivo volta para o gol que ficou; autor corrigido ou gol normal que virou contra
+corrigem também o "Autor do gol" (sem tocar o gol de novo); cartão de técnico mostra "TÉCNICO EXPULSO" (ou
+ADVERTIDO) e não tira jogador do placar; goleiro reserva que entra no lugar de um jogador de linha continua goleiro
+(marca GOL na escalação). Time sem sigla ganha a sigla pelo nome (Corinthians Paulista → CP) em vez do CAS/FOR fixo.
+Modelo Linha: nome enorme no placar aberto diminui/corta sem empurrar o relógio; apresentação sem escudo mostra a
+sigla no círculo; escudo que não carrega some (sem ícone quebrado). Geométrico: jogador sem número mostra a inicial.
 
 Trilhas do YouTube (1.0.132): no Banco, na trilha do time e nas Trilhas gerais, cole o link do vídeo do YouTube e
 clique em "Baixar do YouTube": o programa baixa só o áudio (M4A, vídeos até 10 minutos, sem lives, até 30 MB) e já

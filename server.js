@@ -908,6 +908,8 @@ function normalizeStats(source) {
 function normalizeTeamCities(teams) {
   ['home', 'away'].forEach(side => {
     teams[side].city = cleanText(teams[side].city, 60);
+    // Sem sigla: sai do nome (ex.: Corinthians Paulista → CP), em vez do CAS/FOR fixo das telas.
+    if (!cleanText(teams[side].abbr, 8) && cleanText(teams[side].name, 80)) teams[side].abbr = abbreviation(teams[side].name, '');
     // Trilha do gol deste lado: do time (padrão), uma geral, a de outro time ou nenhuma.
     const choice = safeObject(teams[side].trackChoice) ? teams[side].trackChoice : {};
     const mode = ['team', 'general', 'other', 'none'].includes(choice.mode) ? choice.mode : 'team';
@@ -4160,7 +4162,7 @@ const server = http.createServer(async (req, res) => {
       }
       const primary = primaryGame();
       if (safeObject(patch.match)) deepMerge(primary.match, patch.match);
-      if (safeObject(patch.teams)) deepMerge(primary.teams, patch.teams);
+      if (safeObject(patch.teams)) { deepMerge(primary.teams, patch.teams); normalizeTeamCities(primary.teams); }
       if (safeObject(patch.penalties)) deepMerge(primary.penalties, patch.penalties);
       if (safeObject(patch.lineups)) primary.lineups = normalizeLineups(deepMerge(primary.lineups, clone(patch.lineups)));
       if (safeObject(patch.stats)) deepMerge(primary.stats, patch.stats);

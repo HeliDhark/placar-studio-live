@@ -169,7 +169,7 @@
     const img = make(`ls-crest${alone ? ' is-alone' : ''}`, pill, 'img');
     img.src = src;
     img.referrerPolicy = 'no-referrer';
-    img.onerror = () => { if (/^https?:\/\//i.test(src) && !img.dataset.proxy) { img.dataset.proxy = '1'; img.src = `/api/image-proxy?url=${encodeURIComponent(src)}`; } };
+    img.onerror = () => { if (/^https?:\/\//i.test(src) && !img.dataset.proxy) { img.dataset.proxy = '1'; img.src = `/api/image-proxy?url=${encodeURIComponent(src)}`; } else img.remove(); };
   }
 
   function pillNode(pill, row) {

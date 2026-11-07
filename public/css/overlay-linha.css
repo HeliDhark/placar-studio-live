@@ -205,3 +205,7 @@
 .ll-dot-cards{position:absolute;right:-16px;top:-8px;display:flex;gap:3px}
 .ll-dot-cards .ll-card{width:16px;height:22px}
 .ll-label{margin-top:8px;height:32px;border-radius:11px;background:#0b0b0b;padding:4px 14px 0;box-sizing:border-box;font-size:21px;line-height:28px;white-space:nowrap}
+
+/* Sem escudo: sigla no círculo branco; nome que não cabe diminui (linha-intro.js). */
+.li-crest-abbr{font:700 120px/1 'League Spartan',Arial,sans-serif;color:#111;transform:translateY(8px)}
+.li-name{overflow:hidden;padding-left:24px;padding-right:24px}

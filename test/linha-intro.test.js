@@ -22,8 +22,8 @@ test('apresentação: textos, faixas e campos vazios', () => {
     teams: { home: { name: 'Flamengo', abbr: 'FLA', primary: '#c3281e', crest: '/fla.png', city: 'Rio de Janeiro - RJ' }, away: { name: 'Corinthians', abbr: 'COR', primary: '#000000', crest: '' } }
   });
   assert.deepEqual([value.competition, value.logo, value.round, value.date, value.time, value.stadium, value.city], ['BRASILEIRÃO SÉRIE A', '/br.png', 'RODADA 15', 'SÁB 26 ABR 2025', '16h00', 'MARACANÃ', 'RIO DE JANEIRO - RJ']);
-  assert.deepEqual(value.home, { name: 'FLAMENGO', crest: '/fla.png', band: '#c3281e', city: 'RIO DE JANEIRO - RJ' });
-  assert.deepEqual(value.away, { name: 'CORINTHIANS', crest: '', band: '#363636', city: '' });
+  assert.deepEqual(value.home, { abbr: 'FLA', name: 'FLAMENGO', crest: '/fla.png', band: '#c3281e', city: 'RIO DE JANEIRO - RJ' });
+  assert.deepEqual(value.away, { abbr: 'COR', name: 'CORINTHIANS', crest: '', band: '#363636', city: '' });
   const empty = snap({ match: {}, teams: {} });
   assert.deepEqual([empty.competition, empty.round, empty.date, empty.time, empty.stadium, empty.city, empty.home.name, empty.away.name], ['', '', '', '', '', '', 'CAS', 'FOR']);
 });

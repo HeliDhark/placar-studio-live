@@ -213,7 +213,7 @@
       const panel = make('geo-lineup-panel', card);
       // Com foto: número pequeno em cima e a foto num quadrado embaixo; sem foto (ou foto que não carrega), número grande.
       const num = make('geo-lineup-number', panel);
-      num.textContent = who.number;
+      num.textContent = who.number || String(who.last || '').charAt(0);
       const big = () => { num.classList.remove('is-small'); num.style.fontSize = `${Math.round(230 * width / 300)}px`; };
       if (who.photo) {
         num.classList.add('is-small');
@@ -291,7 +291,7 @@
       token.style.left = `${spot.x}px`;
       token.style.top = `${spot.y - 40}px`;
       const square = make('geo-lineup-token-square', token);
-      square.textContent = spot.number;
+      square.textContent = spot.number || String(spot.last || '').charAt(0); // sem número: a inicial (não fica o quadrado vazio)
       if (spot.captain) make('geo-lineup-token-cap', square, 'span').textContent = 'C';
       cardMarks(square, spot.cards, 'geo-lineup-token-cards');
       make('geo-lineup-token-name', token).textContent = spot.last;

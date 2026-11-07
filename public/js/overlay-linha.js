@@ -150,7 +150,21 @@
   }
 
   // Posições na tela (px): cada peça visível começa onde a anterior termina; a parte escondida fica por baixo.
+  // Nome aberto enorme: diminui a letra até caber em NAME_MAX; se nem assim couber, corta com reticências (a barra
+  // não pode empurrar o relógio para fora da tela).
+  const NAME_MAX = 480;
+  function fitOpenName(node) {
+    Object.assign(node.style, { fontSize: '', maxWidth: '', overflow: '', textOverflow: '' });
+    if (!isOpen) return;
+    const width = textWidth(node);
+    if (width <= NAME_MAX) return;
+    node.style.fontSize = `${Math.max(24, Math.floor(36 * NAME_MAX / width))}px`;
+    if (textWidth(node) > NAME_MAX) Object.assign(node.style, { maxWidth: `${NAME_MAX}px`, overflow: 'hidden', textOverflow: 'ellipsis' });
+  }
+
   function place(snap) {
+    fitOpenName(el.homeText);
+    fitOpenName(el.awayText);
     const homeW = isOpen ? Math.max(TEAM_W, textWidth(el.homeText) + 44) : TEAM_W;
     const awayW = isOpen ? Math.max(TEAM_W, textWidth(el.awayText) + 44) : TEAM_W;
     const maxDigits = Math.max(String(snap.home.score).length, String(snap.away.score).length);
@@ -382,7 +396,7 @@
       const crest = make('lg-crest', box, 'img');
       crest.src = team.crest;
       crest.referrerPolicy = 'no-referrer';
-      crest.onerror = () => { if (/^https?:\/\//i.test(team.crest) && !crest.dataset.proxy) { crest.dataset.proxy = '1'; crest.src = `/api/image-proxy?url=${encodeURIComponent(team.crest)}`; } };
+      crest.onerror = () => { if (/^https?:\/\//i.test(team.crest) && !crest.dataset.proxy) { crest.dataset.proxy = '1'; crest.src = `/api/image-proxy?url=${encodeURIComponent(team.crest)}`; } else crest.style.visibility = 'hidden'; };
       const center = width / 2 - 20;
       run(crest, [{ transform: `translate(${center}px, 30px)`, opacity: 0 }, { transform: `translate(${center}px, 0)`, opacity: 1 }], 250);
       await wait(250);

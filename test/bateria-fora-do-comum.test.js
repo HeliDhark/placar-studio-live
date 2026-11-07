@@ -179,3 +179,12 @@ test('troca manual no painel: goleiro do banco continua goleiro', () => {
   const field = JSON.parse(JSON.stringify(rules.applySubstitutions(lineup, [{ slot: 9, benchIndex: 0, player: home.bench[0] }])));
   assert.equal(field.starters[9].position, 'FW');
 });
+
+test('time sem sigla: a sigla sai do nome (não fica o CAS/FOR fixo)', async () => {
+  await post('/api/patch', { teams: { home: { name: 'Corinthians Paulista', abbr: '' }, away: { name: 'Bahia', abbr: '' } } });
+  const s = await state();
+  assert.equal(s.teams.home.abbr, 'CP');
+  assert.equal(s.teams.away.abbr, 'BAH');
+  await post('/api/patch', { teams: { home: { abbr: 'COR' } } });
+  assert.equal((await state()).teams.home.abbr, 'COR', 'a sigla digitada vale');
+});

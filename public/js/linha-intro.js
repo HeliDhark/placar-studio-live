@@ -16,7 +16,7 @@
     const side = key => {
       const value = teams[key] || {};
       const abbr = text(value.abbr) || (key === 'home' ? 'CAS' : 'FOR');
-      return { name: upper(value.name) || upper(abbr), crest: value.crest || '', band: window.PlacarLinhaRules.liftBlack(hex(value.primary) || (key === 'home' ? '#e33b2f' : '#1769d2')), city: upper(value.city) };
+      return { abbr: upper(abbr), name: upper(value.name) || upper(abbr), crest: value.crest || '', band: window.PlacarLinhaRules.liftBlack(hex(value.primary) || (key === 'home' ? '#e33b2f' : '#1769d2')), city: upper(value.city) };
     };
     return {
       competition: upper(match.competition), logo: match.competitionLogo || '', round: upper(match.round),
@@ -38,11 +38,15 @@
   const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; if (parent) parent.appendChild(node); return node; };
   const strips = () => window.PlacarLinhaStrips;
 
-  function image(src, className, parent) {
+  function image(src, className, parent, onFail) {
     const img = make(className, parent, 'img');
     img.src = src;
     img.referrerPolicy = 'no-referrer';
-    img.onerror = () => { if (/^https?:\/\//i.test(src) && !img.dataset.proxy) { img.dataset.proxy = '1'; img.src = `/api/image-proxy?url=${encodeURIComponent(src)}`; } };
+    img.onerror = () => {
+      if (/^https?:\/\//i.test(src) && !img.dataset.proxy) { img.dataset.proxy = '1'; img.src = `/api/image-proxy?url=${encodeURIComponent(src)}`; return; }
+      img.remove();
+      if (onFail) onFail();
+    };
     return img;
   }
 
@@ -58,12 +62,19 @@
     const band = make(`li-band li-band-${key}`, box);
     band.style.background = snapSide.band;
     const crest = make(`li-crest li-crest-${key}${snapSide.crest ? ' has-img' : ''}`, box);
-    if (snapSide.crest) image(snapSide.crest, 'li-crest-img', crest);
+    const initials = () => { crest.classList.remove('has-img'); make('li-crest-abbr', crest, 'span').textContent = snapSide.abbr || ''; };
+    if (snapSide.crest) image(snapSide.crest, 'li-crest-img', crest, initials);
+    else initials();
     nodes.push(band, crest);
     if (snapSide.city) { const city = make(`li-city li-city-${key}`, box); city.textContent = snapSide.city; nodes.push(city); }
     const name = make(`li-name li-name-${key}${snapSide.name.length > 13 ? ' is-long' : ''}`, box);
     name.textContent = snapSide.name;
     nodes.push(name);
+    requestAnimationFrame(() => {
+      for (let size = snapSide.name.length > 13 ? 58 : 78; size > 30 && name.scrollWidth > name.clientWidth; size -= 4) name.style.fontSize = `${size - 4}px`;
+      // Nem com a letra pequena coube: corta com reticências (o flex centralizado cortaria as duas pontas).
+      if (name.scrollWidth > name.clientWidth) Object.assign(name.style, { display: 'block', textAlign: 'center', lineHeight: '94px', textOverflow: 'ellipsis' });
+    });
     return nodes;
   }
 
