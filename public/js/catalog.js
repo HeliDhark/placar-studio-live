@@ -503,6 +503,8 @@
     $('#catalogTeamTrackFile').disabled = !saved;
     $('#catalogTeamTrackName').textContent = !saved ? 'Salve o time para enviar uma trilha.' : track ? `Trilha enviada${name ? `: ${name}` : ''}` : 'Sem trilha: toca a trilha padrão do Banco.';
     $('#catalogTeamTrackPlay').disabled = !track;
+    $('#catalogTeamTrackYoutubeBtn').disabled = !saved;
+    $('#catalogTeamTrackYoutube').disabled = !saved;
     $('#catalogTeamTrackClear').disabled = !track;
   }
 
@@ -594,6 +596,33 @@
         if (team.goalTrack) panel().removeFile(team.goalTrack.id);
       } catch (error) { control.toast(error.message, true); }
       event.target.value = '';
+    });
+    // Link do YouTube: baixa o áudio e grava como a trilha geral (vira padrão se ainda não houver) ou a do time.
+    const youtubeButton = (button, input, statusEl, save) => $(button).addEventListener('click', async () => {
+      const link = $(input).value.trim();
+      if (!link) return control.toast('Cole o link do vídeo do YouTube.', true);
+      $(button).disabled = true;
+      const status = text => { $(statusEl).textContent = text; };
+      try {
+        const data = await panel().fromYoutube(link, status);
+        save(data);
+        $(input).value = '';
+      } catch (error) { status(''); control.toast(error.message, true); }
+      finally { $(button).disabled = false; }
+    });
+    youtubeButton('#catalogTrackYoutubeBtn', '#catalogTrackYoutube', '#catalogTrackYoutubeStatus', data => {
+      const next = clone(catalog());
+      next.tracks = [...(next.tracks || []), { id: data.id, name: data.name, file: data.file }];
+      if (!next.defaultTrackId) next.defaultTrackId = data.id;
+      persist(next, `Trilha baixada: ${data.name}`);
+    });
+    youtubeButton('#catalogTeamTrackYoutubeBtn', '#catalogTeamTrackYoutube', '#catalogTeamTrackYoutubeStatus', data => {
+      const team = entity('teams');
+      if (!team) { panel().removeFile(data.id); throw new Error('Salve o time antes de baixar a trilha.'); }
+      const next = clone(catalog());
+      next.teams.find(item => item.id === team.id).goalTrack = { id: data.id, file: data.file };
+      persist(next, `Trilha do time baixada: ${data.name}`);
+      if (team.goalTrack) panel().removeFile(team.goalTrack.id);
     });
     $('#catalogTeamTrackPlay').addEventListener('click', () => {
       const team = entity('teams');

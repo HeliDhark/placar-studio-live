@@ -173,3 +173,7 @@
 .sofa-checks{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0}
 .sofa-ids-hidden{display:none}
 #catalogCompetitionImport{display:none}
+
+/* Trilha pelo link do YouTube. */
+.catalog-track-youtube{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;margin:6px 0}
+.catalog-track-youtube input{flex:1;min-width:220px}

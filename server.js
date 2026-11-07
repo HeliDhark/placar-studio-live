@@ -12,6 +12,7 @@ const { createZipStream } = require('./zip-export');
 const RoundFeed = require('./public/js/round-feed');
 const CupFeed = require('./public/js/cup-feed');
 const EventCentral = require('./public/js/event-central');
+const YoutubeTracks = require('./youtube-tracks');
 const EVENTS_LIMIT = 200;
 
 const root = __dirname;
@@ -26,6 +27,9 @@ const fontTypes = { '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff'
 const tracksRoot = path.join(dataRoot, 'trilhas');
 const trackTypes = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 const TRACK_LIMIT = 30 * 1024 * 1024;
+// yt-dlp para baixar trilhas do YouTube (fica fora do Exportar pacote; cada um baixa o seu na primeira vez).
+const ytdlpPath = () => process.env.PLACAR_YTDLP ? path.resolve(process.env.PLACAR_YTDLP) : path.join(dataRoot, 'ferramentas', 'yt-dlp.exe');
+let youtubeBusy = false;
 const defaultStatePath = path.join(root, 'data', 'default-state.json');
 const pidPath = path.join(dataRoot, 'server.pid');
 const port = Math.max(1, Math.min(65535, Number(process.env.PORT) || 4567));
@@ -1787,7 +1791,7 @@ function isLoopback(req) {
 
 // Exportar pacote: programa + banco limpo para compartilhar. Só entra o que está nestas listas.
 const PACKAGE_ROOT = 'Placar-Studio-Live';
-const PACKAGE_FILES = ['server.js', 'zip-export.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
+const PACKAGE_FILES = ['server.js', 'zip-export.js', 'youtube-tracks.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
   'LEIA-ME.txt', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'ANTON-OFL.txt', 'Placar Studio Live.exe', 'tools/cloudflared.exe'];
 const PACKAGE_FOLDERS = ['public', 'runtime', 'node_modules', 'windows-feeder', 'launcher', 'licenses'];
 
@@ -3980,6 +3984,38 @@ const server = http.createServer(async (req, res) => {
       return res.end(fs.readFileSync(file));
     }
 
+    // Trilha do YouTube: status/instalação do yt-dlp e o download (só o áudio M4A, até 10 min).
+    if (req.method === 'GET' && url.pathname === '/api/tracks/youtube') {
+      return sendJson(res, 200, { ok: true, installed: fs.existsSync(ytdlpPath()) });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/tracks/youtube/install') {
+      req.resume();
+      if (youtubeBusy) return sendJson(res, 409, { ok: false, message: 'Já tem um download do YouTube em andamento.' });
+      youtubeBusy = true;
+      try {
+        await YoutubeTracks.installYtdlp(ytdlpPath(), process.env.PLACAR_YTDLP_URL || YoutubeTracks.RELEASE_URL);
+        return sendJson(res, 200, { ok: true });
+      } catch (error) {
+        return sendJson(res, 502, { ok: false, message: `Não deu para baixar o yt-dlp: ${error.message}` });
+      } finally { youtubeBusy = false; }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/tracks/youtube') {
+      let body = {};
+      try { body = JSON.parse(await readBody(req, 4096) || '{}'); } catch { body = {}; }
+      const videoId = YoutubeTracks.youtubeId(body.url);
+      if (!videoId) return sendJson(res, 400, { ok: false, message: 'Cole um link do YouTube (youtube.com ou youtu.be).' });
+      if (!fs.existsSync(ytdlpPath())) return sendJson(res, 409, { ok: false, needInstall: true, message: 'O yt-dlp ainda não foi baixado.' });
+      if (youtubeBusy) return sendJson(res, 409, { ok: false, message: 'Já tem um download do YouTube em andamento.' });
+      youtubeBusy = true;
+      const id = 'trk_' + crypto.randomBytes(6).toString('hex');
+      try {
+        const result = await YoutubeTracks.downloadAudio({ exe: ytdlpPath(), videoId, outDir: tracksRoot, id });
+        const name = cleanText(result.title, 60) || 'Trilha do YouTube';
+        return sendJson(res, 200, { ok: true, id, file: result.file, name });
+      } catch (error) {
+        return sendJson(res, 422, { ok: false, canUpdate: Boolean(error.ytdlpFailed), message: error.message });
+      } finally { youtubeBusy = false; }
+    }
     if (req.method === 'POST' && url.pathname === '/api/tracks') {
       const ext = '.' + String(req.headers['x-track-ext'] || '').replace(/^\./, '').toLowerCase();
       if (!trackTypes[ext]) {
