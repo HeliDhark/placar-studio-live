@@ -365,7 +365,8 @@ function normalizeKnockout(source) {
     const list = Array.isArray(ties[key]) ? ties[key] : [];
     knockout.ties[key] = Array.from({ length: count }, (_, index) => {
       const tie = safeObject(list[index]) ? list[index] : {};
-      return { id: `${key}_${index + 1}`, homeId: cleanId(tie.homeId), awayId: cleanId(tie.awayId), leg1: score(tie.leg1), leg2: score(tie.leg2), penalties: score(tie.penalties), winnerId: cleanId(tie.winnerId) };
+      return { id: `${key}_${index + 1}`, homeId: cleanId(tie.homeId), awayId: cleanId(tie.awayId), leg1: score(tie.leg1), leg2: score(tie.leg2), penalties: score(tie.penalties), winnerId: cleanId(tie.winnerId),
+        startAt: Math.max(0, Math.floor(Number(tie.startAt) || 0)), nextLeg: [1, 2].includes(Number(tie.nextLeg)) ? Number(tie.nextLeg) : 0 };
     });
   });
   return knockout;
@@ -402,6 +403,9 @@ function normalizeRoundFeed(source) {
       status: ['pending', 'live', 'finished'].includes(game.status) ? game.status : 'pending',
       minute: Number.isFinite(Number(game.minute)) && game.minute !== null && game.minute !== '' ? Math.max(0, Math.floor(Number(game.minute))) : null,
       startAt: Math.max(0, Math.floor(Number(game.startAt) || 0)),
+      homePen: optionalScore(game.homePen), awayPen: optionalScore(game.awayPen),
+      homeAgg: optionalScore(game.homeAgg), awayAgg: optionalScore(game.awayAgg),
+      winner: ['home', 'away'].includes(game.winner) ? game.winner : '',
       unknown: game.unknown === true || !cleanId(game.homeId) || !cleanId(game.awayId),
       homeBase: feedBase(game.homeBase), awayBase: feedBase(game.awayBase)
     })).filter(game => game.id && game.eventId),
@@ -423,6 +427,9 @@ function normalizeOfficialFeed(source) {
   if (!safeObject(source)) return undefined;
   return { enabled: source.enabled === true, updatedAt: Math.max(0, Math.floor(Number(source.updatedAt) || 0)), unknownTeams: normalizeUnknownTeams(source.unknownTeams) };
 }
+
+// Número opcional (pênaltis, agregado): vazio continua vazio (null), não vira 0.
+const optionalScore = value => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Math.max(0, Math.min(99, Math.floor(Number(value)))));
 
 function normalizeLiveRounds(source) {
   const rounds = safeObject(source) ? source : {};

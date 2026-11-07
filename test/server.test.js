@@ -451,8 +451,8 @@ test('copas: servidor normaliza o mata-mata da competição', async () => {
   assert.equal(k.legs.sf, 2, 'pernas inválidas voltam ao padrão');
   assert.deepEqual(Object.keys(k.ties).sort(), ['final', 'qf', 'sf', 'third'], 'fase fora da lista sai');
   assert.deepEqual(Object.values(k.ties).map(list => list.length).sort(), [1, 1, 2, 4]);
-  assert.deepEqual(k.ties.qf[0], { id: 'qf_1', homeId: 'time-a', awayId: '', leg1: { home: 2, away: 99 }, leg2: null, penalties: { home: 0, away: 3 }, winnerId: 'time-a' }, 'time inexistente fica vazio');
-  assert.deepEqual(k.ties.sf[1], { id: 'sf_2', homeId: '', awayId: '', leg1: null, leg2: null, penalties: null, winnerId: '' });
+  assert.deepEqual(k.ties.qf[0], { id: 'qf_1', homeId: 'time-a', awayId: '', leg1: { home: 2, away: 99 }, leg2: null, penalties: { home: 0, away: 3 }, winnerId: 'time-a', startAt: 0, nextLeg: 0 }, 'time inexistente fica vazio');
+  assert.deepEqual(k.ties.sf[1], { id: 'sf_2', homeId: '', awayId: '', leg1: null, leg2: null, penalties: null, winnerId: '', startAt: 0, nextLeg: 0 });
 });
 
 test('copas: faixa do confronto, agregado da copa e versão 1.0.43', async () => {

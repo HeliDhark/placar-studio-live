@@ -31,10 +31,15 @@
       const score = `${Number(item.homeScore) || 0} × ${Number(item.awayScore) || 0}`;
       const isBroadcast = Boolean(item.homeId && item.homeId === broadcast('home') && item.awayId === broadcast('away'));
       const row = { home, away, live: isBroadcast ? { home: lift(home.primary), away: lift(away.primary) } : null };
-      if (item.status === 'live') return { ...row, center: score, centerWhite: false, note: item.minute !== null && item.minute !== undefined ? `AO VIVO · ${item.minute}'` : 'AO VIVO', lose: '' };
+      const extra = [
+        item.homeAgg !== null && item.homeAgg !== undefined && item.awayAgg !== null && item.awayAgg !== undefined ? `AGREGADO ${item.homeAgg} × ${item.awayAgg}` : '',
+        item.homePen !== null && item.homePen !== undefined && item.awayPen !== null && item.awayPen !== undefined ? `PÊNALTIS ${item.homePen} × ${item.awayPen}` : ''
+      ].filter(Boolean);
+      if (item.status === 'live') return { ...row, center: score, centerWhite: false, note: [item.minute !== null && item.minute !== undefined ? `AO VIVO · ${item.minute}'` : 'AO VIVO', ...extra].join(' · '), lose: '' };
       if (item.status === 'finished') {
-        const lose = item.homeScore > item.awayScore ? 'away' : item.awayScore > item.homeScore ? 'home' : '';
-        return { ...row, center: score, centerWhite: false, note: 'ENCERRADO', lose };
+        const byScore = item.homeScore > item.awayScore ? 'away' : item.awayScore > item.homeScore ? 'home' : '';
+        const lose = item.winner === 'home' ? 'away' : item.winner === 'away' ? 'home' : (extra.length ? '' : byScore);
+        return { ...row, center: score, centerWhite: false, note: extra.length ? extra.join(' · ') : 'ENCERRADO', lose };
       }
       const start = Number(item.startAt) > 0 ? new Date(Number(item.startAt) * 1000) : null;
       return { ...row, center: start ? `${two(start.getHours())}:${two(start.getMinutes())}` : '×', centerWhite: true, note: start ? `${DAYS[start.getDay()]} · ${two(start.getDate())}/${two(start.getMonth() + 1)}` : 'A JOGAR', lose: '' };

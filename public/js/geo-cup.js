@@ -21,6 +21,16 @@
     return parts.join(' · ');
   }
 
+  // Dia e hora do próximo jogo do confronto: "QUA · 12/11 · 21:30" (a volta com "VOLTA · " na frente).
+  const WEEK = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+  const pad = value => String(value).padStart(2, '0');
+  function whenText(pair) {
+    if (!pair || !(Number(pair.startAt) > 0)) return '';
+    const date = new Date(Number(pair.startAt) * 1000);
+    const text = `${WEEK[date.getDay()]} · ${pad(date.getDate())}/${pad(date.getMonth() + 1)} · ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return pair.nextLeg === 2 ? `VOLTA · ${text}` : text;
+  }
+
   // snapshot: PlacarKnockout.phaseSnapshot ou bracketSnapshot.
   function geoCupView(snapshot) {
     if (!snapshot) return null;
@@ -50,7 +60,7 @@
     return shown.length ? { kind: 'bracket', title: upper(competition.name), rounds: shown } : null;
   }
 
-  window.PlacarGeoCupRules = { geoCupView, geoBracketSnapshot, scoreText, tieNote };
+  window.PlacarGeoCupRules = { geoCupView, geoBracketSnapshot, scoreText, tieNote, whenText };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -140,7 +150,7 @@
         x: 120 + column * 860, y: 280 + row * 170 + (column ? 40 : 0), w: 820, h: 96,
         home: pair.home, away: pair.away,
         center: played ? `${pair.home.score} × ${pair.away.score}` : '×', centerWhite: !played,
-        note: tieNote(pair) || (played ? '' : 'A JOGAR'),
+        note: played ? [tieNote(pair), pair.nextLeg === 2 ? whenText(pair) : ''].filter(Boolean).join(' · ') : (whenText(pair) || 'A JOGAR'),
         lose: pair.winner === 'home' ? 'away' : pair.winner === 'away' ? 'home' : '',
         delay: 250 + index * 90
       });

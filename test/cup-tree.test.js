@@ -49,7 +49,7 @@ test('semi ainda por jogar: times certos, sem pernas nem vencedor; final sem tim
   const result = cup();
   const sf = phase(result, 'sf').ties;
   assert.deepEqual(sf.map(tie => [tie.home.externalId, tie.away.externalId, tie.leg1, tie.leg2, tie.winnerExternalId]), [['1963', '1974', null, null, ''], ['5926', '1977', null, null, '']]);
-  assert.deepEqual(plain(phase(result, 'final').ties), [{ home: null, away: null, leg1: null, leg2: null, penalties: null, winnerExternalId: '' }]);
+  assert.deepEqual(plain(phase(result, 'final').ties), [{ home: null, away: null, leg1: null, leg2: null, penalties: null, winnerExternalId: '', startAt: 0, nextLeg: 0 }]);
 });
 
 // Conferência cruzada da fixture inteira: soma das pernas = resultado do bloco, pênaltis = "(n)", vencedor = winner.
@@ -115,7 +115,7 @@ test('junção: liga o mata-mata, começa nos 16 avos, pernas do SofaScore, venc
   assert.equal(knockout.enabled, true);
   assert.equal(knockout.startPhase, 'r32');
   assert.deepEqual(plain(knockout.legs), { final: 2, r32: 2, r16: 2, qf: 2, sf: 2 });
-  assert.deepEqual(plain(knockout.ties.r32[6]), { id: 'r32_7', homeId: 't1967', awayId: 't7314', leg1: { home: 0, away: 0 }, leg2: { home: 0, away: 0 }, penalties: { home: 4, away: 1 }, winnerId: 't1967' });
+  assert.deepEqual(plain(knockout.ties.r32[6]), { id: 'r32_7', homeId: 't1967', awayId: 't7314', leg1: { home: 0, away: 0 }, leg2: { home: 0, away: 0 }, penalties: { home: 4, away: 1 }, winnerId: 't1967', startAt: 0, nextLeg: 0 });
   assert.deepEqual(plain(unknownTeams), []);
   const resolved = K.resolveKnockout({ knockout });
   const sf = resolved.phases.find(item => item.key === 'sf').ties;

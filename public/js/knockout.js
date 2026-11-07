@@ -109,7 +109,9 @@
   // winner: lado que passou ('home'/'away'), vazio enquanto o confronto não tem vencedor.
   const pairsOf = (phase, catalog) => phase.ties.map(tie => ({
     id: tie.id, home: slotView(tie, 'home', phase.legs, catalog), away: slotView(tie, 'away', phase.legs, catalog),
-    winner: tie.result.winnerId ? (tie.result.winnerId === tie.homeId ? 'home' : 'away') : ''
+    winner: tie.result.winnerId ? (tie.result.winnerId === tie.homeId ? 'home' : 'away') : '',
+    // Próximo jogo do confronto (segundos desde 1970) e se é a ida (1) ou a volta (2); 0 = sem data.
+    startAt: Number(tie.startAt) || 0, nextLeg: Number(tie.nextLeg) || 0
   }));
 
   // Chave do pacote: quartas, semis e final; o título da direita é a fase mais adiantada que já tem time.

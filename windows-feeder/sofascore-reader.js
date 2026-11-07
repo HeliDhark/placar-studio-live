@@ -837,6 +837,9 @@
     if (!tournamentId || !seasonId || !round || !roundEvents || !Array.isArray(roundEvents.events)) return null;
     const colors = team => (team && team.teamColors ? { primary: clean(team.teamColors.primary), secondary: clean(team.teamColors.secondary), text: clean(team.teamColors.text) } : null);
     const score = value => Math.max(0, Math.min(99, Math.floor(Number(value && (value.current ?? value.display)) || 0)));
+    const pens = value => Math.max(0, Math.floor(Number(value && value.penalties) || 0));
+    const hasPens = item => Number.isFinite(Number(item.homeScore && item.homeScore.penalties)) && item.homeScore.penalties !== undefined && item.homeScore.penalties !== null;
+    const hasAgg = item => item.homeScore && item.awayScore && item.homeScore.aggregated !== undefined && item.homeScore.aggregated !== null && Number.isFinite(Number(item.homeScore.aggregated));
     const games = roundEvents.events.map(item => {
       const status = ROUND_STATUS[clean(item && item.status && item.status.type).toLowerCase()];
       if (!status) return null;
@@ -855,8 +858,14 @@
         homeAbbr: clean(home.nameCode || home.shortName || home.name).toUpperCase().slice(0, 8),
         awayAbbr: clean(away.nameCode || away.shortName || away.name).toUpperCase().slice(0, 8),
         homeColors: colors(home), awayColors: colors(away),
-        homeScore: status === 'pending' ? 0 : score(item.homeScore),
-        awayScore: status === 'pending' ? 0 : score(item.awayScore),
+        homeScore: status === 'pending' ? 0 : Math.max(0, score(item.homeScore) - pens(item.homeScore)),
+        awayScore: status === 'pending' ? 0 : Math.max(0, score(item.awayScore) - pens(item.awayScore)),
+        // Copa: pênaltis e agregado (só quando o SofaScore traz) e quem passou (1 = casa, 2 = visitante).
+        homePen: hasPens(item) ? pens(item.homeScore) : null,
+        awayPen: hasPens(item) ? pens(item.awayScore) : null,
+        homeAgg: hasAgg(item) ? Math.floor(Number(item.homeScore.aggregated)) : null,
+        awayAgg: hasAgg(item) ? Math.floor(Number(item.awayScore.aggregated)) : null,
+        winner: ({ 1: 'home', 2: 'away' })[Number(item.aggregatedWinnerCode || item.winnerCode)] || '',
         minute,
         // Hora de início (segundos desde 1970), para a tela de jogos da rodada mostrar o horário dos que não começaram.
         startAt: Number(item.startTimestamp) || 0

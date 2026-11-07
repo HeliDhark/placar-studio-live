@@ -145,7 +145,9 @@
           leg1 = flip ? { home: g2, away: g1 } : { home: g1, away: g2 };
         }
         const winner = finished ? (block.participants || []).find(item => item.winner && item.team && item.team.id) : null;
-        return { home, away, leg1, leg2, penalties, winnerExternalId: winner ? String(winner.team.id) : '' };
+        const nextIndex = finished ? -1 : events.findIndex(event => !(event.status && event.status.type === 'finished'));
+        const startAt = nextIndex >= 0 ? Math.max(0, Math.floor(Number(events[nextIndex].startTimestamp) || 0)) : 0;
+        return { home, away, leg1, leg2, penalties, winnerExternalId: winner ? String(winner.team.id) : '', startAt, nextLeg: startAt ? nextIndex + 1 : 0 };
       });
       return { key, legs, ties };
     });

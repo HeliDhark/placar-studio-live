@@ -16,6 +16,7 @@
     return {
       id: stored.id, homeId, awayId,
       leg1: tie.leg1 || kept.leg1 || null, leg2: tie.leg2 || kept.leg2 || null, penalties: tie.penalties || kept.penalties || null,
+      startAt: Number(tie.startAt) || 0, nextLeg: Number(tie.nextLeg) || 0,
       keptWinner: same || flipped ? stored.winnerId || '' : ''
     };
   }
