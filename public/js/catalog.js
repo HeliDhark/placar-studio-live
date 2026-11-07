@@ -499,13 +499,14 @@
   function renderTeamTrack(team) {
     const saved = Boolean(team.id);
     const track = team.goalTrack;
-    const name = track ? window.PlacarTrackPanel.nameOf(track.id) : '';
+    const name = track ? (track.name || window.PlacarTrackPanel.nameOf(track.id)) : '';
     $('#catalogTeamTrackFile').disabled = !saved;
     $('#catalogTeamTrackName').textContent = !saved ? 'Salve o time para enviar uma trilha.' : track ? `Trilha enviada${name ? `: ${name}` : ''}` : 'Sem trilha: toca a trilha padrão do Banco.';
     $('#catalogTeamTrackPlay').disabled = !track;
     $('#catalogTeamTrackYoutubeBtn').disabled = !saved;
     $('#catalogTeamTrackYoutube').disabled = !saved;
     $('#catalogTeamTrackClear').disabled = !track;
+    $('#catalogTeamTrackRename').disabled = !track;
   }
 
   // Trilhas gerais: nome, ouvir, padrão e remover.
@@ -546,9 +547,21 @@
       remove.className = 'button small danger ghost';
       remove.dataset.trackRemove = '';
       remove.textContent = 'Remover';
-      row.append(name, play, standard, remove);
+      const rename = document.createElement('button');
+      rename.type = 'button';
+      rename.className = 'button small ghost';
+      rename.dataset.trackRename = '';
+      rename.textContent = '✎ Renomear';
+      row.append(name, play, rename, standard, remove);
       list.appendChild(row);
     });
+  }
+
+  // Novo nome da trilha (só o nome mostrado; o arquivo continua o mesmo). Vazio ou cancelado: nada muda.
+  function askTrackName(current) {
+    const typed = prompt('Novo nome da trilha:', current || '');
+    const name = String(typed || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    return name && name !== current ? name : '';
   }
 
   function bindTracks() {
@@ -570,6 +583,13 @@
       const track = row && (catalog().tracks || []).find(item => item.id === row.dataset.trackId);
       if (!track) return;
       if (button.hasAttribute('data-track-play')) panel().listen(`/trilhas/${track.file}`);
+      else if (button.hasAttribute('data-track-rename')) {
+        const name = askTrackName(track.name);
+        if (!name) return;
+        const next = clone(catalog());
+        next.tracks.find(item => item.id === track.id).name = name;
+        persist(next, 'Trilha renomeada.');
+      }
       else if (button.hasAttribute('data-track-default')) {
         const next = clone(catalog());
         next.defaultTrackId = next.defaultTrackId === track.id ? '' : track.id;
@@ -591,7 +611,7 @@
         if (!team) throw new Error('Salve o time antes de enviar a trilha.');
         const data = await panel().upload(file);
         const next = clone(catalog());
-        next.teams.find(item => item.id === team.id).goalTrack = { id: data.id, file: data.file };
+        next.teams.find(item => item.id === team.id).goalTrack = { id: data.id, file: data.file, name: data.name };
         persist(next, 'Trilha do time enviada.');
         if (team.goalTrack) panel().removeFile(team.goalTrack.id);
       } catch (error) { control.toast(error.message, true); }
@@ -620,9 +640,18 @@
       const team = entity('teams');
       if (!team) { panel().removeFile(data.id); throw new Error('Salve o time antes de baixar a trilha.'); }
       const next = clone(catalog());
-      next.teams.find(item => item.id === team.id).goalTrack = { id: data.id, file: data.file };
+      next.teams.find(item => item.id === team.id).goalTrack = { id: data.id, file: data.file, name: data.name };
       persist(next, `Trilha do time baixada: ${data.name}`);
       if (team.goalTrack) panel().removeFile(team.goalTrack.id);
+    });
+    $('#catalogTeamTrackRename').addEventListener('click', () => {
+      const team = entity('teams');
+      if (!team || !team.goalTrack) return;
+      const name = askTrackName(team.goalTrack.name || panel().nameOf(team.goalTrack.id));
+      if (!name) return;
+      const next = clone(catalog());
+      next.teams.find(item => item.id === team.id).goalTrack.name = name;
+      persist(next, 'Trilha do time renomeada.');
     });
     $('#catalogTeamTrackPlay').addEventListener('click', () => {
       const team = entity('teams');

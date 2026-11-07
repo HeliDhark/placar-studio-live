@@ -646,7 +646,7 @@ function normalizeCatalog(source) {
     flagPositionX: Math.max(0, Math.min(100, Math.round(Number(item.flagPositionX) || 0))),
     formation: cleanText(item.formation, 20) || '4-3-3', playerIds: uniqueIds(item.playerIds, 120),
     defaultStarterIds: uniqueIds(item.defaultStarterIds, 11), coachIds: uniqueIds(item.coachIds, 12),
-    ...(() => { const ref = safeObject(item.goalTrack) && normalizeTrackRef(item.goalTrack.id, item.goalTrack.file); return ref ? { goalTrack: ref } : {}; })()
+    ...(() => { const ref = safeObject(item.goalTrack) && normalizeTrackRef(item.goalTrack.id, item.goalTrack.file); const name = ref ? cleanText(item.goalTrack.name, 60) : ''; return ref ? { goalTrack: name ? { ...ref, name } : ref } : {}; })()
   }));
   // Trilhas gerais (sem repetir id) e a padrão, que precisa ser uma delas.
   const usedTrackIds = new Set();

@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.134
+PLACAR STUDIO LIVE 1.0.135
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,9 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Renomear trilha (1.0.135): no Banco, "✎ Renomear" em cada trilha geral e na trilha do time muda o nome mostrado
+(o arquivo continua o mesmo). O nome da trilha do time agora fica guardado no cadastro.
 
 Contagem regressiva (1.0.134, Modelo Geométrico): Ao vivo → Apresentação → "Contagem regressiva". "COMEÇA EM", os dois escudos
 colados no relógio (MM:SS; acima de uma hora, H:MM:SS), a faixinha das cores e a competição · rodada · estádio
