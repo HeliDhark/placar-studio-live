@@ -568,7 +568,8 @@
       const name = place(make('tg-mu-name', group), which === 'home' ? GM.crest : 0, 0, GM.name, GM.h);
       make('tvt-label', name, 'span').textContent = team.name;
       squeeze(name.firstChild, GM.name - 40);
-      place(geoStrip(group, team, which), 0, GM.h, GM.crest + GM.name);
+      // A faixinha vai até o centro (cobre o bloco do meio): sem vão em cima da caixa da data.
+      place(geoStrip(group, team, which), which === 'home' ? 0 : -GM.mid / 2, GM.h, GM.crest + GM.name + GM.mid / 2);
       return { group, crest: crest.img };
     };
     const home = side(snap.home, 'home');
