@@ -12,7 +12,7 @@ test('Bug 1: Preservação da posição (x, y, scale) ao trocar o modelo do plac
   const scenesJs = fs.readFileSync(path.join(__dirname, '../public/js/scenes.js'), 'utf8');
   // Verifica que o evento de troca de template não sobrescreve x, y, scale com zeros
   assert.doesNotMatch(scenesJs, /visual\.modules\.scoreboard,\s*\{[^}]*x:\s*0,\s*y:\s*0,\s*scale:\s*1[^}]*\}/, 'não deve resetar x, y e scale para 0 e 1 ao trocar template');
-  assert.match(scenesJs, /visual\.modules\.scoreboard\.template\s*=\s*\['linha',\s*'geometrico'\]\.includes/, 'deve apenas alterar o campo template');
+  assert.match(scenesJs, /visual\.modules\.scoreboard\.template\s*=\s*\['linha',\s*'geometrico',\s*'soma'\]\.includes/, 'deve apenas alterar o campo template');
 });
 
 test('Bug 2: Acréscimo limpo e não travado no Modelo 3', () => {
