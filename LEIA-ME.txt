@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.142
+PLACAR STUDIO LIVE 1.0.143
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,10 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Faixas do Soma (1.0.143): gaveta preta que abre embaixo da faixa azul (o relógio desce junto) com o autor do
+gol, gol contra, cartões (também do técnico), substituição, VAR (checagem fica até a decisão) e a estatística do
+Ao vivo com a barra nas cores dos times; do lado do time que fez. A faixa de escalação também sai no desenho do Soma.
 
 Modelo Soma (1.0.142): placar novo com a identidade da Soma Esportiva (fonte Cocogoose). Entrada com o sinal
 de soma vazado que gira e vira o ×; gol com a onda azul e o GOL esticando em GOOOOOOL; aberto com os nomes e o
