@@ -51,6 +51,7 @@
   const LEFT = RIGHT - WIDTH;
   const TOP = 84;
   const ROW = 142;
+  const SINGLE_SCALE = 1.35;
   const STAGGER = 180;
   const EXIT_MS = 300;
   const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
@@ -233,8 +234,17 @@
     if (snap.title || snap.when) {
       info = make('tvn-info', box);
       info.style.cssText = `left:${LEFT}px;top:${TOP + (snap.games.length - 1) * ROW + CREST + 28}px;width:${WIDTH}px`;
-      if (snap.title) make('tvn-title', info).textContent = snap.title;
+      // "LIBERTADORES (SEMIFINAL)": a fase vai numa linha própria, mais leve (como na Globo).
+      const phase = snap.title.match(/^(.*\S)\s*(\([^()]+\))$/);
+      if (snap.title) make('tvn-title', info).textContent = phase ? phase[1] : snap.title;
+      if (phase) make('tvn-phase', info).textContent = phase[2];
       if (snap.when) make('tvn-when', info).textContent = snap.when;
+    }
+    // Um jogo só: tudo maior, preso no canto (escudos de ~140 como na Globo).
+    if (snap.games.length === 1) {
+      box.classList.add('is-single');
+      box.style.transformOrigin = `${RIGHT}px ${TOP}px`;
+      box.style.transform = `scale(${SINGLE_SCALE})`;
     }
     entryMs = 900 + rows.length * STAGGER;
   }
