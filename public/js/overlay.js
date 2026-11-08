@@ -208,7 +208,8 @@
   if (window.PlacarModel3Cup && $('#model3CupRoot')) window.PlacarModel3Cup.mount($('#model3CupRoot'));
   // Escalação, apresentação dos times, tabela completa ou copa no ar: o placar espera.
   const model3LineupBusy = () => Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy())
-    || Boolean(model3TableLink && model3TableLink.busy()) || Boolean(model3CupLink && model3CupLink.busy());
+    || Boolean(model3TableLink && model3TableLink.busy()) || Boolean(model3CupLink && model3CupLink.busy())
+    || Boolean(window.PlacarTvRound && window.PlacarTvRound.busy()) || Boolean(window.PlacarTvHalfStats && window.PlacarTvHalfStats.busy());
   function renderModel3(game, module, shouldShow) {
     const model3 = window.PlacarModel3;
     if (!model3) return;
@@ -248,12 +249,18 @@
     if (window.PlacarGeoScorers) window.PlacarGeoScorers.update(visual.scorersShow || {}, game, scoreboardModule.template === 'geometrico', state.catalog, () => renderScoreboard());
     if (window.PlacarGeoTicker) window.PlacarGeoTicker.update(visual.tickerShow || {}, game, scoreboardModule.template === 'geometrico', { catalog: state.catalog, liveRounds: visual.liveRounds || {} });
     if (window.PlacarGeoHalfStats) window.PlacarGeoHalfStats.update(visual.halfStatsShow || {}, game, scoreboardModule.template === 'geometrico', () => renderScoreboard());
+    // Modelo TV: jogos da rodada e estatísticas do intervalo (telas cheias, o placar sai e volta) e o letreiro (some com
+    // as telas cheias, a escalação e o placar embaixo no ar). Mesmos pedidos do Geométrico.
+    const isTv = scoreboardModule.template === 'tv';
+    if (window.PlacarTvRound) window.PlacarTvRound.update(visual.roundShow || {}, game, isTv, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
+    if (window.PlacarTvHalfStats) window.PlacarTvHalfStats.update(visual.halfStatsShow || {}, game, isTv, () => renderScoreboard());
+    if (window.PlacarTvTicker) window.PlacarTvTicker.update(visual.tickerShow || {}, game, isTv, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, { blocked: model3LineupBusy() || Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy()) || Boolean(window.PlacarTvLineupBar && window.PlacarTvLineupBar.busy()) });
     // Página anterior/seguinte pelo painel: vale para a tela cheia no ar (jogos da rodada, confrontos ou tabela).
     const pageStep = visual.pageStep || {};
     if (lastPageStepId === null) lastPageStepId = pageStep.id || 0;
     else if (pageStep.id && pageStep.id !== lastPageStepId) {
       lastPageStepId = pageStep.id;
-      const screen = [window.PlacarGeoRound, window.PlacarGeoCup, window.PlacarGeoTable].find(item => item && item.busy && item.busy() && item.page);
+      const screen = [window.PlacarGeoRound, window.PlacarTvRound, window.PlacarGeoCup, window.PlacarGeoTable].find(item => item && item.busy && item.busy() && item.page);
       if (screen) screen.page(pageStep.step);
     }
     // Aviso automático: um time do jogo mudou de posição na classificação ao vivo → mini "Times do jogo" ao vivo.

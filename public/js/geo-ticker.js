@@ -18,7 +18,7 @@
     const teams = (catalog && catalog.teams) || [];
     const teamOf = (id, abbr, name) => {
       const found = id && teams.find(team => team.id === id);
-      return { abbr: upper((found && found.abbr) || abbr || (found && found.name) || name).slice(0, 4), crest: (found && found.crest) || '' };
+      return { abbr: upper((found && found.abbr) || abbr || (found && found.name) || name).slice(0, 4), crest: (found && found.crest) || '', primary: (found && found.primary) || '' };
     };
     const broadcast = side => game && game.teams && game.teams[side] && game.teams[side].catalogTeamId;
     const games = feed.games

@@ -202,8 +202,8 @@
               <div class="table-live-actions"><button id="tableAddGame" class="chip">+ jogo</button><label class="switch"><input id="tableAuto" type="checkbox"><span></span>Mostrar quando um time do jogo mudar de posição</label><label class="table-auto-seconds">por<input id="tableAutoSeconds" type="number" min="1" max="60" value="6">s</label><button id="tableCloseRound" class="button ghost">Fechar rodada</button></div>
             </div>
             <div class="stat-footer"><button id="tableShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="tableSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="tableFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="tableHide" class="button ghost">Retirar</button><span class="page-step"><button class="chip" data-page-step="-1" title="Página anterior da tela no ar">◀ Página</button><button class="chip" data-page-step="1" title="Página seguinte da tela no ar">Página ▶</button></span></div>
-            <div class="stat-footer round-footer"><b>Jogos da rodada</b><button id="roundShowButton" class="button success" title="Os jogos da rodada da competição (Modelo Geométrico)">Mostrar jogos da rodada</button><button id="roundHideButton" class="button ghost">Retirar</button></div>
-            <div class="stat-footer ticker-footer"><label class="switch" title="Faixa no pé da tela com os outros jogos da rodada passando (Modelo Geométrico); some durante as telas cheias e o placar embaixo"><input id="tickerToggle" type="checkbox"><span></span>Letreiro de outros jogos ao vivo</label><span id="tickerInfo" class="hint"></span></div>
+            <div class="stat-footer round-footer"><b>Jogos da rodada</b><button id="roundShowButton" class="button success" title="Os jogos da rodada da competição (Modelo Geométrico e Modelo TV)">Mostrar jogos da rodada</button><button id="roundHideButton" class="button ghost">Retirar</button></div>
+            <div class="stat-footer ticker-footer"><label class="switch" title="Faixa no pé da tela com os outros jogos da rodada passando (Modelo Geométrico e Modelo TV); some durante as telas cheias e o placar embaixo"><input id="tickerToggle" type="checkbox"><span></span>Letreiro de outros jogos ao vivo</label><span id="tickerInfo" class="hint"></span></div>
           </article>
           <article class="card live-intro-card" data-live-section="intro">
             <span class="eyebrow">MODELO 3</span><h2>Apresentação dos times</h2>
@@ -431,7 +431,7 @@
             <div class="stat-footer"><label>Tempo (s)<input id="statSeconds" type="number" min="1" max="120" value="7"></label><label class="switch"><input id="statFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="statRestoreAll" class="chip" style="display:none;" title="Voltar todas as estatísticas para os números do SofaScore">↺ Restaurar SofaScore</button><button id="statHide" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-halfstats-card" data-live-section="stats">
-            <span class="eyebrow">MODELO GEOMÉTRICO</span><h2>Estatísticas do intervalo</h2>
+            <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Estatísticas do intervalo</h2>
             <p class="hint">Tela cheia com até 8 estatísticas (o placar sai e volta no fim). Marque na ordem em que devem aparecer; os números são os da lista de Estatísticas (SofaScore ou digitados).</p>
             <div class="chips hs-presets"><button type="button" class="chip" data-hs-preset="default">Padrão do intervalo</button><button type="button" class="chip" data-hs-preset="attack">Ataque</button><button type="button" class="chip" data-hs-preset="defense">Defesa</button><button type="button" class="chip" data-hs-preset="clear">Limpar</button></div>
             <div id="halfStatsList" class="hs-list"></div>

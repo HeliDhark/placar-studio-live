@@ -1,0 +1,64 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function load(file) {
+  const window = {};
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/js', file), 'utf8'), vm.createContext({ window, Math, JSON, Number, String, Object, Array, Date, Map, Set }));
+  return window;
+}
+const plain = value => JSON.parse(JSON.stringify(value));
+const at = (y, m, d, h, min) => Math.floor(new Date(y, m - 1, d, h, min).getTime() / 1000);
+
+test('jogos da rodada (Modelo TV): nomes inteiros, situação, dia só para jogo de outro dia, 8 por página', () => {
+  const { PlacarTvRoundRules: R } = load('tv-round.js');
+  const catalog = { competitions: [{ id: 'br', name: 'Brasileirão' }], teams: [{ id: 'fla', name: 'Flamengo', abbr: 'FLA' }, { id: 'pal', name: 'Palmeiras', abbr: 'PAL' }] };
+  const now = new Date(2026, 10, 9, 15, 0).getTime();
+  const games = [
+    { homeId: 'fla', awayId: 'pal', status: 'finished', homeScore: 2, awayScore: 1, startAt: at(2026, 11, 8, 16, 0) },
+    { homeName: 'Cruzeiro', awayName: 'Atlético-MG', status: 'live', homeScore: 1, awayScore: 2, minute: 67, startAt: at(2026, 11, 9, 14, 0) },
+    { homeName: 'Botafogo', awayName: 'Vasco', status: 'notstarted', startAt: at(2026, 11, 9, 16, 0) },
+    { homeName: 'Santos', awayName: 'Fortaleza', status: 'notstarted', startAt: at(2026, 11, 10, 20, 0) },
+    { homeName: 'Ceará', awayName: 'Vitória', status: 'notstarted' }
+  ];
+  const view = plain(R.tvRoundView(catalog, { br: { feed: { enabled: true, round: 32, games } } }, 'br', null, now));
+  assert.equal(view.title, 'BRASILEIRÃO');
+  assert.equal(view.round, 'RODADA 32');
+  assert.deepEqual(view.pages[0].map(row => [row.home, row.away, row.state, row.homeScore, row.awayScore, row.tag, row.day]), [
+    ['FLAMENGO', 'PALMEIRAS', 'finished', 2, 1, 'FIM', 'DOM · 08/11'],
+    ['CRUZEIRO', 'ATLÉTICO-MG', 'live', 1, 2, "67'", ''],
+    ['BOTAFOGO', 'VASCO', 'scheduled', null, null, '16:00', ''],
+    ['SANTOS', 'FORTALEZA', 'scheduled', null, null, '20:00', 'TER · 10/11'],
+    ['CEARÁ', 'VITÓRIA', 'scheduled', null, null, 'A DEFINIR', '']
+  ]);
+  const many = Array.from({ length: 10 }, (_, i) => ({ homeName: `Casa ${i}`, awayName: `Fora ${i}`, status: 'finished', homeScore: 0, awayScore: 0 }));
+  assert.deepEqual(plain(R.tvRoundView(catalog, { br: { games: many } }, 'br', null, now).pages.map(page => page.length)), [8, 2], 'sem leitura: os digitados; 8 por página');
+  assert.equal(R.tvRoundView(catalog, {}, 'br', null, now), null, 'sem jogos: não entra');
+});
+
+test('estatísticas do intervalo (Modelo TV): quem lidera e o tamanho das barras', () => {
+  const { PlacarTvHalfStatsRules: R } = load('tv-halfstats.js');
+  assert.deepEqual(plain(R.rowShape({ home: '58%', away: '42%' })), { lead: 'home', homeShare: 0.58, awayShare: 0.42 });
+  assert.deepEqual(plain(R.rowShape({ home: '0,31', away: '1,12' })).lead, 'away', 'vírgula decimal');
+  assert.deepEqual(plain(R.rowShape({ home: '0', away: '0' })), { lead: '', homeShare: 0, awayShare: 0 }, 'sem números: sem barra e sem destaque');
+});
+
+test('letreiro do Modelo TV: o retrato do Geométrico leva a cor dos times', () => {
+  const { PlacarGeoTickerRules: R } = load('geo-ticker.js');
+  const catalog = { competitions: [{ id: 'br', name: 'Brasileirão' }], teams: [{ id: 'fla', name: 'Flamengo', abbr: 'FLA', primary: '#c3281e' }] };
+  const view = R.tickerView(catalog, { br: { feed: { enabled: true, games: [{ eventId: 1, homeId: 'fla', awayName: 'Palmeiras', status: 'finished', homeScore: 1, awayScore: 0 }] } } }, 'br', null);
+  assert.equal(view.games[0].home.primary, '#c3281e');
+  assert.equal(view.games[0].away.primary, '', 'time fora do Banco: sem cor (o desenho usa a padrão)');
+});
+
+test('painel e overlay: telas do lote 1 do Modelo TV carregadas e o painel avisa que valem para o TV', () => {
+  const overlay = fs.readFileSync(path.join(__dirname, '../public/overlay.html'), 'utf8');
+  for (const file of ['tv-round.js', 'tv-halfstats.js', 'tv-ticker.js']) assert.match(overlay, new RegExp(file.replace('.', '\.')));
+  const control = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
+  assert.match(control, /Os jogos da rodada da competição \(Modelo Geométrico e Modelo TV\)/);
+  assert.match(control, /MODELO GEOMÉTRICO E MODELO TV<\/span><h2>Estatísticas do intervalo/);
+});
