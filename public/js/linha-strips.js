@@ -127,7 +127,16 @@
     return { key: 'cup', lines: [line], hold: 8000 };
   }
 
-  window.PlacarLinhaStripRules = { liftBlack, teamPill, goalOrder, fromEvent, cupStrip };
+  // Estatística do placar (statShow) no Linha: tempo do painel; fixa fica até retirar.
+  function statStrip(game, stat, seconds = 7, fixed = false) {
+    if (!stat) return null;
+    const home = teamOf(game, 'home');
+    const away = teamOf(game, 'away');
+    const line = [teamPill(home, { text: String(stat.home), num: true }), { tone: 'black', text: upper(stat.label) }, teamPill(away, { text: String(stat.away), num: true })];
+    return { key: 'stat', lines: [line], hold: Math.max(1, Number(seconds) || 7) * 1000, sticky: Boolean(fixed) };
+  }
+
+  window.PlacarLinhaStripRules = { liftBlack, teamPill, goalOrder, fromEvent, cupStrip, statStrip };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho: uma faixa por vez, em fila; espera o GOOOOL; a checagem do VAR fica até a decisão ou "limpar". ----

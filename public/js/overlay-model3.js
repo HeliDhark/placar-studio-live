@@ -1683,7 +1683,8 @@
       snapshot: snapshot ? { clock: snapshot.clock, period: snapshot.period } : null }),
     showStat, hideStat, updateStat,
     setStatTimeScale(value) { statScale = Number(value) > 0 ? Number(value) : 1; },
-    suspend(on) { suspended = Boolean(on); applyPlacement(); if (!suspended) draw(); },
+    // Desligado (cena em outro modelo): só guarda o estado; não redesenha o placar do TV por cima do outro modelo.
+    suspend(on) { suspended = Boolean(on); if (!active) return; applyPlacement(); if (!suspended) draw(); },
     // Depuração/comparação com o pacote: desenha um projeto num instante fixo.
     drawAt(key, ms, goal, scorer, entrance = null, options = {}) {
       if (!ctx || !snapshot || !timelines[key]) return false;

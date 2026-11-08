@@ -18,6 +18,7 @@
   let lastScoreboardTemplate = null;
   let lastStatShowId = null;
   let lastPageStepId = null;
+  let lastLinhaStatId = null;
   // Faixa "Confronto do jogo": troca de linha a cada 3 s (entrada da faixa: 1716 ms).
   const TIE_STRIP_IN = 1716;
   const TIE_STRIP_STEP = 3000;
@@ -243,9 +244,9 @@
     if (model3TableLink) model3TableLink.update(tvTableShow, game, scoreboardModule.template, tableState);
     // Copa (Modelo 3): espera escalação, apresentação e tabela completa.
     if (model3CupLink) model3CupLink.update(visual.cupShow || {}, game, scoreboardModule.template, { catalog: state.catalog, blocked: Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy()) || Boolean(model3TableLink && model3TableLink.busy()) });
-    if (window.PlacarGeoCup) window.PlacarGeoCup.update(visual.cupShow || {}, game, scoreboardModule.template === 'geometrico', { catalog: state.catalog }, () => renderScoreboard());
+    if (window.PlacarGeoCup) window.PlacarGeoCup.update(visual.cupShow || {}, game, scoreboardModule.template === 'geometrico' || scoreboardModule.template === 'linha', { catalog: state.catalog }, () => renderScoreboard());
     // Arbitragem (Modelo TV): canto inferior esquerdo; as telas cheias do Modelo 3 têm a vez.
-    if (window.PlacarTvOfficials) window.PlacarTvOfficials.update(visual.officialsShow || {}, game, scoreboardModule.template === 'tv', { blocked: model3LineupBusy() });
+    if (window.PlacarTvOfficials) window.PlacarTvOfficials.update(visual.officialsShow || {}, game, scoreboardModule.template === 'tv' || scoreboardModule.template === 'linha', { blocked: model3LineupBusy() });
     if (window.PlacarGeoOfficials) window.PlacarGeoOfficials.update(visual.officialsShow || {}, game, scoreboardModule.template === 'geometrico');
     if (window.PlacarGeoRound) window.PlacarGeoRound.update(visual.roundShow || {}, game, scoreboardModule.template === 'geometrico', { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
     if (window.PlacarGeoMotm) window.PlacarGeoMotm.update(visual.motmShow || {}, game, scoreboardModule.template === 'geometrico');
@@ -256,7 +257,10 @@
     if (window.PlacarGeoHalfStats) window.PlacarGeoHalfStats.update(visual.halfStatsShow || {}, game, scoreboardModule.template === 'geometrico', () => renderScoreboard());
     // Modelo TV: jogos da rodada e estatísticas do intervalo (telas cheias, o placar sai e volta) e o letreiro (some com
     // as telas cheias, a escalação e o placar embaixo no ar). Mesmos pedidos do Geométrico.
-    const isTv = scoreboardModule.template === 'tv';
+    const overlayRootNode = document.getElementById('overlayRoot');
+    if (overlayRootNode && overlayRootNode.dataset.template !== scoreboardModule.template) overlayRootNode.dataset.template = scoreboardModule.template || '';
+    // Telas do Modelo TV que o Linha também usa (no desenho do Linha, pelo CSS [data-template="linha"]).
+    const isTv = scoreboardModule.template === 'tv' || scoreboardModule.template === 'linha';
     if (window.PlacarTvRound) window.PlacarTvRound.update(visual.roundShow || {}, game, isTv, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
     if (window.PlacarTvHalfStats) window.PlacarTvHalfStats.update(visual.halfStatsShow || {}, game, isTv, () => renderScoreboard());
     // Lote 3 (Modelo TV): confronto direto, artilharia (tela cheia ou canto) e todos os grupos numa tela.
@@ -330,7 +334,7 @@
     const maxGameEventId = list.filter(e => e.gameId === game.id || (e.type === 'goalTest' && (e.data || {}).visualId === selectedVisual.id)).reduce((max, e) => Math.max(max, Number(e.id) || 0), lastGameEventId);
     lastEventByGame.set(gameKey, maxGameEventId);
     const firstRender = isNewGameForOverlay;
-    const isTvOrGeo = scoreboardModule.template === 'tv' || scoreboardModule.template === 'geometrico';
+    const isTvOrGeo = scoreboardModule.template === 'tv' || scoreboardModule.template === 'geometrico' || scoreboardModule.template === 'linha';
     const isGeo = scoreboardModule.template === 'geometrico';
     const geoFullBusy = () => Boolean(window.PlacarGeoIntro && window.PlacarGeoIntro.busy())
       || Boolean(window.PlacarGeoCountdown && window.PlacarGeoCountdown.coversScoreboard())
@@ -441,7 +445,8 @@
     if (scoreboardModule.template === 'linha' && linha) {
       if (model3) model3.deactivate();
       linha.mount($('#linhaRoot'));
-      if (window.PlacarLinhaTable) window.PlacarLinhaTable.update(visual.tableShow || {}, game, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, true);
+      const linhaTableShow = (visual.tableShow || {}).groupId === 'grid' ? { ...visual.tableShow, action: 'hide' } : (visual.tableShow || {});
+      if (window.PlacarLinhaTable) window.PlacarLinhaTable.update(linhaTableShow, game, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, true);
       if (window.PlacarLinhaIntro) window.PlacarLinhaIntro.update(visual.introShow || {}, game, {}, true);
       if (strips) {
         strips.attach(linha.layer('strips'));
@@ -461,6 +466,14 @@
         } else if (event.type === 'goalTest' && shown) linha.testGoal(data.side);
         eventStrips.forEach(strips.play);
       });
+      // Estatística do placar (statShow) no Linha: faixa de pílulas; desligar tira a faixa.
+      const linhaStat = visual.statShow || {};
+      if (lastLinhaStatId === null) lastLinhaStatId = linhaStat.id || 0;
+      else if (linhaStat.id && linhaStat.id !== lastLinhaStatId && strips && stripRules && stripRules.statStrip) {
+        lastLinhaStatId = linhaStat.id;
+        strips.drop('stat');
+        if (linhaStat.active) strips.play(stripRules.statStrip(game, window.Placar.model3StatSnapshot(game, linhaStat, state.catalog, 0), linhaStat.seconds, linhaStat.fixed));
+      }
       // Ao abrir com uma checagem de VAR em andamento, ela volta parada (como no Modelo 3).
       const varOpen = visual.varShow || {};
       if (firstRender && strips && stripRules && varOpen.phase === 'check' && varOpen.id) stripRules.fromEvent({ type: 'var', data: varOpen }, game, {}).forEach(strips.play);
@@ -557,7 +570,9 @@
   }
 
   const linhaShootout = game => (window.PlacarLinhaShootoutRules ? window.PlacarLinhaShootoutRules.shootoutSnapshot(game) : null);
-  const linhaBarShown = (game, shown) => shown && !linhaShootout(game) && !(window.PlacarLinhaShootout && (window.PlacarLinhaShootout.debug().shown || window.PlacarLinhaShootout.busy())) && !(window.PlacarLinhaStage && window.PlacarLinhaStage.busy());
+  const sharedFullBusy = () => [window.PlacarTvRound, window.PlacarTvHalfStats, window.PlacarTvH2h, window.PlacarTvScorers, window.PlacarTvGroups, window.PlacarGeoCup, window.PlacarTvLowScore].some(item => item && item.busy && item.busy())
+    || Boolean(window.PlacarTvCountdown && window.PlacarTvCountdown.coversScoreboard());
+  const linhaBarShown = (game, shown) => shown && !sharedFullBusy() && !linhaShootout(game) && !(window.PlacarLinhaShootout && (window.PlacarLinhaShootout.debug().shown || window.PlacarLinhaShootout.busy())) && !(window.PlacarLinhaStage && window.PlacarLinhaStage.busy());
   function renderLinha(game, module, shown) {
     const shootout = linhaShootout(game);
     const barShown = linhaBarShown(game, shown);

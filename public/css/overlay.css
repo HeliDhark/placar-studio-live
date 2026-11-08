@@ -366,3 +366,59 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .tvlb-box.is-linha .tvlb-bar{background:#111;border-radius:17px}
 .tvlb-box.is-linha .tvlb-number{color:#fff;background:#555356;border-radius:10px;padding:0 10px;line-height:36px}
 .tvlb-box.is-linha .tvlb-wipe{border-radius:17px}
+/* ===== Modelo Linha: as telas compartilhadas com o TV no desenho do Linha (pílulas arredondadas, League Spartan,
+   preto / cinza / cinza claro e as cores dos times; sem o azul-marinho e o verde-limão do TV). ===== */
+[data-template="linha"] :is(.tvr-stage,.tvh-stage,.tv2-box,.tv2-cd,.tv-ticker,.tvt-box,.tvn-box,.tvp-box,.tvl-box,.tvo-box,.tv3-corner,.tvlb-box){font-family:'League Spartan',Arial,sans-serif!important}
+/* Cabeçalhos e caixas azul-marinho → preto; destaque verde-limão → branco com letra preta. */
+[data-template="linha"] :is(.tvr-head,.tv2-head,.tv2-vhead,.tvt-crowd-head){background:#000!important;border-radius:16px}
+[data-template="linha"] :is(.tvr-round,.tvr-tag-day,.tvr-goal,.tvr-x,.tvr-count,.tvh-num,.tvk-tag,.tv3-team){color:#fff!important}
+[data-template="linha"] .tvh-num.is-behind{color:rgba(255,255,255,.45)!important}
+[data-template="linha"] .tvr-tag{background:#555356!important;color:#fff!important;border-radius:16px}
+[data-template="linha"] .tvr-tag.is-live,[data-template="linha"] :is(.tv2-num,.tv2-vnum,.tv2-tag,.tvk-goal,.tvt-crowd-num,.tv2-cd-foot,.tvt-mu-tag){background:#fff!important;color:#111!important;border-radius:14px}
+[data-template="linha"] :is(.tvr-row,.tvh-row,.tv2-band,.tv2-vband,.tv2-stats,.tvt-crowd-band){background:#111!important;border-radius:16px;color:#fff!important}
+[data-template="linha"] .tvh-row.is-alt{background:#1f1f1f!important}
+[data-template="linha"] .tvr-sep{background:#fff!important}
+[data-template="linha"] :is(.tvl-comp,.tvt-mu-box,.tv2-cd-top){background:#000!important;color:#fff!important;border-radius:14px}
+[data-template="linha"] :is(.tvl-team,.tvt-mu-band,.tv2-cd-band){border-radius:16px}
+[data-template="linha"] .tvl-team.is-home{border-radius:16px 0 0 16px}[data-template="linha"] .tvl-team.is-away{border-radius:0 16px 16px 0}
+/* Letreiro do Linha: faixa preta arredondada, etiqueta cinza. */
+[data-template="linha"] .tv-ticker{background:#111!important;left:24px!important;width:1872px!important;border-radius:18px;overflow:hidden}
+[data-template="linha"] .tvk-head{background:#555356!important;color:#fff!important;border-right:none!important;border-radius:18px}
+[data-template="linha"] .tvk-band{border-radius:12px}
+/* Mini tabelas (artilharia no canto, grupos) do Linha: posição e cabeçalho em pílulas. */
+[data-template="linha"] :is(.tv3-mhead,.tv3-ghead){background:#000!important;border-radius:14px;overflow:hidden}
+[data-template="linha"] :is(.tv3-mhead .tv3-mcol,.tv3-ghead .tv3-gcol){background:#555356!important}
+[data-template="linha"] :is(.tv3-mpos,.tv3-gpos){border-radius:12px 0 0 12px}
+[data-template="linha"] :is(.tv3-mbody,.tv3-gbody){background:#111!important;border-radius:0 12px 12px 0}
+[data-template="linha"] .tv3-gname.is-live{color:#fff;text-decoration:underline;text-underline-offset:5px}
+/* Textos (GC de nome, lower third, entrevista, resultado, enquete), próximos jogos, promo e arbitragem: cantos de pílula. */
+[data-template="linha"] .tvt-box [class*="tvt-"]:not(.tvt-box):not(.tvt-label):not(img):not(svg){border-radius:14px}
+[data-template="linha"] .tvo-box [class*="tvo-"]:not(.tvo-box):not(img){border-radius:12px}
+[data-template="linha"] :is(.tvn-band,.tvp-box [class*="tvp-"]:not(img)){border-radius:14px}
+[data-template="linha"] .tv2-photo{border-radius:16px}
+
+/* Linha: cores dos GCs, arbitragem, próximos jogos e promo (geradas do CSS do TV: azul-marinho → preto, verde-limão → branco). */
+[data-template="linha"] .tvo-head{background:#000!important}
+[data-template="linha"] .tvo-row{background:#111!important}
+[data-template="linha"] .tvo-icon{background:#fff!important}
+[data-template="linha"] .tvo-block{background:#fff!important}
+[data-template="linha"] .tvt-name{background:#000!important}
+[data-template="linha"] .tvt-line{background:#111!important;color:#fff!important}
+[data-template="linha"] .tvt-topic{background:#000!important}
+[data-template="linha"] .tvt-body{background:#111!important}
+[data-template="linha"] .tvt-block{background:#fff!important}
+[data-template="linha"] .tvn-when{color:#fff!important}
+[data-template="linha"] .tvt-name.is-interview{background:#111!important}
+[data-template="linha"] .tvt-body.is-result{color:#fff!important}
+[data-template="linha"] .tvt-crowd-band{background:#111!important;color:#fff!important}
+[data-template="linha"] .tvt-crowd-num{background:#fff!important;color:#111!important}
+[data-template="linha"] .tvt-mu-box{color:#fff!important}
+[data-template="linha"] .tvt-mu-box.is-now{background:#fff!important;color:#111!important}
+[data-template="linha"] .tvt-mu-tag{background:#fff!important;color:#111!important}
+[data-template="linha"] .tvt-poll-pct{color:#fff!important}
+[data-template="linha"] .tvt-poll-bar i{background:#fff!important}
+[data-template="linha"] .tvt-poll-question{background:#000!important}
+[data-template="linha"] .tvt-poll-qr{background:#111!important}
+[data-template="linha"] .tvt-poll-call{color:#fff!important}
+[data-template="linha"] :is(.tvt-body,.tvt-body.is-result){color:#fff!important}
+[data-template="linha"] :is(.tvt-box,.tvo-box) [class*="tv"]{border-right-color:#555356!important;border-left-color:#555356!important}
