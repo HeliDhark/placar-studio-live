@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.139
+PLACAR STUDIO LIVE 1.0.140
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,14 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Modelo TV igual à transmissão da Globo (1.0.140): mini tabela só com P (pontos brancos, sigla dos times do jogo em
+verde-limão, título curto); próximos jogos com escudos grandes e faixas curtas na cor do time (1 jogo maior; fase entre
+parênteses numa linha própria); siglas dos dois times do mesmo tamanho no placar; escalação com luva e [c] nas medidas
+da Globo e painéis translúcidos. Novidades no TV: faixa de escalação no pé da tela (botão Faixa na Escalação do Ao vivo:
+a escalação do momento linha por linha), letreiro de outros jogos (mini placar da Globo), jogos da rodada (caixa de
+outros jogos da Globo, com o dia dos jogos de outro dia) e estatísticas do intervalo (barra de intervalo no alto e as
+linhas com barras nas cores). Os botões são os mesmos do Geométrico.
 
 Registro do alimentador (1.0.139): data/windows-feeder.log guarda os passos da leitura da chave da copa e os erros da
 leitura das competições (com data e hora; passou de 500 KB, vira .old). Serve para descobrir por que uma chave não atualiza.
