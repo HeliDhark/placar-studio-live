@@ -39,10 +39,57 @@
     const base = window.PlacarGeometricoRules.geoSnapshot(game, now);
     const teams = (game && game.teams) || {};
     ['home', 'away'].forEach(side => { base[side] = { ...base[side], primary: hex((teams[side] || {}).primary) || (side === 'away' ? '#1769d2' : '#e33b2f') }; });
+    base.state = somaState(game, base.clock, now);
     return base;
   }
 
-  window.PlacarSomaRules = { teamGradient, layout, goalLetters, somaSnapshot };
+  // Estado da aba embaixo do placar (mockup aprovado: imagens-soma/mockups/soma-estados.html).
+  // tone: blue (jogo), black (prorrogação, fim), white (intervalo), red (paralisado/VAR). empty: pré-jogo sem números.
+  // shoot: disputa de pênaltis (bolinhas de cada lado e "PÊN. h × a" no meio), no lugar da aba.
+  const two = value => String(value).padStart(2, '0');
+  function kickoffText(match, now) {
+    const rules = window.PlacarGeoCountdownRules;
+    const at = rules && rules.kickoffAt ? rules.kickoffAt(match, now) : 0;
+    if (!at) return 'PRÉ-JOGO';
+    const date = new Date(at);
+    const today = new Date(now);
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    const day = same(date, today) ? 'HOJE' : same(date, tomorrow) ? 'AMANHÃ' : `${two(date.getDate())}/${two(date.getMonth() + 1)}`;
+    return `${day} · ${two(date.getHours())}:${two(date.getMinutes())}`;
+  }
+  function shootMarks(game) {
+    const penalties = (game && game.penalties) || {};
+    const rounds = Array.isArray(penalties.rounds) && penalties.rounds.length ? penalties.rounds : [{ id: 'round_1', home: [], away: [] }];
+    const active = rounds.find(round => round && round.id === penalties.activeRoundId) || rounds[0];
+    const marks = kicks => Array.from({ length: 5 }, (_, index) => {
+      const value = (kicks || [])[index];
+      return value === true ? 'hit' : value === false ? 'miss' : null;
+    });
+    const total = side => rounds.reduce((sum, round) => sum + (((round && round[side]) || []).filter(value => value === true).length), 0);
+    return { home: marks(active.home), away: marks(active.away), homeTotal: total('home'), awayTotal: total('away') };
+  }
+  function somaState(game, clock, now = Date.now()) {
+    const match = (game && game.match) || {};
+    const period = match.period || 'PRE_GAME';
+    const view = clock || {};
+    if (match.halt) return { tone: 'red', text: String(match.halt), added: '', empty: false, shoot: null };
+    if (period === 'PENALTY_WAIT' || period === 'PENALTIES') {
+      const shoot = shootMarks(game);
+      return { tone: 'blue', text: '', added: '', empty: false, shoot: { ...shoot, text: `PÊN. ${shoot.homeTotal} × ${shoot.awayTotal}` } };
+    }
+    if (period === 'PRE_GAME' || period === 'WARMUP') return { tone: 'blue', text: kickoffText(match, now), added: '', empty: true, shoot: null };
+    if (period === 'HALF_TIME' || period === 'EXTRA_INTERVAL') return { tone: 'white', text: view.text || 'INTERVALO', added: '', empty: false, shoot: null };
+    if (period === 'FINISHED') {
+      const outcome = /^PÊN\./.test(view.text || '') ? view.text : '';
+      return { tone: 'black', text: outcome ? `FIM · ${outcome}` : 'FIM DE JOGO', added: '', empty: false, shoot: null };
+    }
+    const extra = period === 'EXTRA_FIRST' || period === 'EXTRA_SECOND';
+    return { tone: extra ? 'black' : 'blue', text: view.text || '', added: view.added || '', empty: false, shoot: null };
+  }
+
+  window.PlacarSomaRules = { teamGradient, layout, goalLetters, somaSnapshot, somaState };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -91,7 +138,9 @@
     el.line = make('soma-line', box);
     el.blue = make('soma-blue', box);
     el.clock = make('soma-clock', box);
-    el.clockText = make('', el.clock, 'span');
+    el.clockText = make('soma-tab', el.clock, 'span');
+    el.clockAdded = make('soma-added', el.clock, 'span');
+    el.shoot = make('soma-shoot', box);
     el.comp = make('soma-comp', box);
     el.wave = make('soma-wave', box);
     el.waveSigns = make('soma-wave-signs', el.wave);
@@ -137,13 +186,36 @@
       label.style.transform = '';
       const room = layout(open).sig - 20;
       if (label.scrollWidth > room) label.style.transform = `scaleX(${(room / label.scrollWidth).toFixed(3)})`;
+      // Expulsões: uma marquinha vermelha por cartão, só na faixa azul, do número para fora.
       const reds = el[`${side}Reds`];
       if (reds.childElementCount !== (team.reds || 0)) { reds.textContent = ''; for (let i = 0; i < (team.reds || 0); i += 1) make('soma-red', reds, 'i'); }
+      el[`${side}Num`].classList.toggle('is-empty', Boolean(snap.state && snap.state.empty));
     });
-    const clock = snap.clock || {};
-    el.clockText.textContent = clock.added ? `${clock.text} ${clock.added}` : (clock.text || '');
+    const state = snap.state || { tone: 'blue', text: (snap.clock || {}).text || '', added: (snap.clock || {}).added || '' };
+    el.clock.dataset.tone = state.tone;
+    el.clock.classList.toggle('has-added', Boolean(state.added));
+    el.clock.style.visibility = state.shoot ? 'hidden' : '';
+    el.clockText.textContent = state.text;
+    el.clockAdded.textContent = state.added;
+    paintShoot(state.shoot);
     el.comp.textContent = snap.competition || '';
     el.comp.style.display = open && snap.competition ? '' : 'none';
+  }
+
+  // Pênaltis: bolinhas (verde = gol, vermelha = perdeu, vazia = falta) de cada lado e o placar da disputa no meio.
+  function paintShoot(shoot) {
+    el.shoot.style.display = shoot ? '' : 'none';
+    if (!shoot) { el.shoot.dataset.key = ''; return; }
+    const key = JSON.stringify(shoot);
+    if (el.shoot.dataset.key === key) return;
+    el.shoot.dataset.key = key;
+    const dot = (mark, x) => `<i class="soma-dot${mark ? ` is-${mark}` : ''}" style="left:${x}px"></i>`;
+    const half = layout(open).half;
+    let html = '';
+    shoot.home.forEach((mark, i) => { html += dot(mark, half - 142 - i * 30); });
+    shoot.away.forEach((mark, i) => { html += dot(mark, half + 120 + i * 30); });
+    html += `<b class="soma-shoot-score" style="left:${half - 100}px">${shoot.text}</b>`;
+    el.shoot.innerHTML = html;
   }
 
   // Um quadro da animação: entrada (t desde o começo), saída, gol e o número que troca.
@@ -177,6 +249,7 @@
     Object.assign(el.blue.style, { left: `${C - half}px`, width: `${half * 2}px` });
     clip(el.clock, 1, true);
     el.clock.style.clipPath = `inset(0 0 ${(1 - span(t, 2450, 2850)) * 100}% 0)`;
+    Object.assign(el.shoot.style, { left: `${C - g.half}px`, width: `${g.width}px`, clipPath: `inset(0 0 ${(1 - span(t, 2450, 2850)) * 100}% 0)` });
     el.comp.style.left = `${C - 230}px`;
     // Números: o mostrado só troca no fim da onda (gol) ou na hora (correção de placar).
     const target = { home: snap ? snap.homeScore : 0, away: snap ? snap.awayScore : 0 };

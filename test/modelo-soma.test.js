@@ -40,3 +40,45 @@ test('Modelo Soma: servidor aceita o modelo, painel tem a opção e o overlay ca
   assert.ok(fs.existsSync(path.join(root, 'public/fonts/cocogoose-pro-bold-trial.ttf')));
   assert.match(fs.readFileSync(path.join(root, 'public/css/overlay-soma.css'), 'utf8'), /unicode-range:U\+0030-003A/, 'números e dois-pontos da trial vêm da League Spartan');
 });
+
+function loadWith(extra) {
+  const window = { ...extra };
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/overlay-soma.js'), 'utf8'), vm.createContext({ window, Math, JSON, Number, String, Object, Array, parseInt, Date }));
+  return window.PlacarSomaRules;
+}
+
+test('Modelo Soma: aba do relógio muda conforme o momento do jogo', () => {
+  const R = loadWith({});
+  const game = match => ({ match });
+  assert.deepEqual(plain(R.somaState(game({ period: 'SECOND_HALF' }), { text: '2T 47:00', added: '+3' })), { tone: 'blue', text: '2T 47:00', added: '+3', empty: false, shoot: null });
+  assert.equal(R.somaState(game({ period: 'SECOND_HALF' }), { text: '92:00', added: '' }).text, '92:00', 'relógio corrido: só o tempo');
+  const extra = R.somaState(game({ period: 'EXTRA_FIRST' }), { text: '1P 03:12', added: '+1' });
+  assert.equal(extra.tone, 'black'); assert.equal(extra.added, '+1');
+  assert.equal(R.somaState(game({ period: 'HALF_TIME' }), { text: 'INTERVALO' }).tone, 'white');
+  assert.deepEqual([R.somaState(game({ period: 'FINISHED' }), { text: 'FINAL' }).text, R.somaState(game({ period: 'FINISHED' }), { text: 'PÊN. 4 × 3' }).text], ['FIM DE JOGO', 'FIM · PÊN. 4 × 3']);
+  const halt = R.somaState(game({ period: 'SECOND_HALF', halt: 'PARALISADO' }), { text: 'PARALISADO', added: '' });
+  assert.equal(halt.tone, 'red'); assert.equal(halt.text, 'PARALISADO');
+  const pre = R.somaState(game({ period: 'PRE_GAME' }), {});
+  assert.equal(pre.empty, true); assert.equal(pre.text, 'PRÉ-JOGO', 'sem hora: PRÉ-JOGO');
+});
+
+test('Modelo Soma: pré-jogo com a hora do início (hoje, amanhã ou a data)', () => {
+  const now = new Date(2026, 10, 8, 10, 0).getTime();
+  const R = loadWith({ PlacarGeoCountdownRules: { kickoffAt: match => match.at } });
+  assert.equal(R.somaState({ match: { period: 'PRE_GAME', at: new Date(2026, 10, 8, 16, 0).getTime() } }, {}, now).text, 'HOJE · 16:00');
+  assert.equal(R.somaState({ match: { period: 'WARMUP', at: new Date(2026, 10, 9, 9, 5).getTime() } }, {}, now).text, 'AMANHÃ · 09:05');
+  assert.equal(R.somaState({ match: { period: 'PRE_GAME', at: new Date(2026, 10, 12, 21, 30).getTime() } }, {}, now).text, '12/11 · 21:30');
+});
+
+test('Modelo Soma: pênaltis com as cobranças de cada lado e o placar da disputa', () => {
+  const R = loadWith({});
+  const state = R.somaState({ match: { period: 'PENALTIES' }, penalties: { activeRoundId: 'r1', rounds: [{ id: 'r1', home: [true, true, false, true], away: [true, false, true] }] } }, {});
+  assert.deepEqual(plain(state.shoot), { home: ['hit', 'hit', 'miss', 'hit', null], away: ['hit', 'miss', 'hit', null, null], homeTotal: 3, awayTotal: 2, text: 'PÊN. 3 × 2' });
+  assert.equal(R.somaState({ match: { period: 'PENALTY_WAIT' } }, {}).shoot.text, 'PÊN. 0 × 0');
+});
+
+test('Modelo Soma: expulsões são marquinhas na faixa azul (não cobrem o filete branco)', () => {
+  const css = fs.readFileSync(path.join(root, 'public/css/overlay-soma.css'), 'utf8');
+  assert.match(css, /\.soma-reds\{top:116px;height:10px/);
+  assert.match(css, /\.soma-red\{display:block;width:26px;height:10px/);
+});

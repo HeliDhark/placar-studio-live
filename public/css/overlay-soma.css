@@ -18,10 +18,27 @@
 .soma-crest-img{width:62px;height:62px;object-fit:contain;filter:drop-shadow(0 3px 5px rgba(0,0,0,.45))}
 .soma-line{top:112px;height:4px;background:#fff}
 .soma-blue{top:116px;height:10px;background:#0a5bff}
-.soma-clock{left:874px;top:126px;width:172px;height:42px;background:#0a5bff;border-radius:0 0 14px 14px;display:flex;align-items:center;justify-content:center;font-size:26px;padding-top:4px;white-space:nowrap}
+/* Aba do relógio + acréscimo: um grupo só, centralizado no meio do placar. */
+.soma-clock{left:0;top:126px;width:1920px;height:42px;display:flex;justify-content:center;white-space:nowrap}
+.soma-tab,.soma-added{display:flex;align-items:center;justify-content:center;height:42px;font-size:26px;padding:4px 22px 0;box-sizing:border-box}
+.soma-tab{min-width:130px;background:#0a5bff;color:#fff;border-radius:0 0 14px 14px}
+.soma-clock.has-added .soma-tab{border-radius:0 0 0 14px}
+.soma-added{min-width:62px;padding:4px 12px 0;background:#fff;color:#0a5bff;border-radius:0 0 14px 0}
+.soma-added:empty{display:none}
+.soma-clock[data-tone="black"] .soma-tab{background:#000}
+.soma-clock[data-tone="white"] .soma-tab{background:#fff;color:#0a5bff}
+.soma-clock[data-tone="red"] .soma-tab{background:#e10600}
+.soma-num.is-empty .soma-num-text{visibility:hidden}
+/* Pênaltis: faixa escura embaixo com as cobranças; "PÊN. h × a" na caixa azul do meio. */
+.soma-shoot{top:126px;height:44px;background:rgba(0,0,0,.85);border-radius:0 0 16px 16px}
+.soma-dot{position:absolute;top:10px;width:22px;height:22px;border-radius:50%;box-sizing:border-box;border:3px solid rgba(255,255,255,.75)}
+.soma-dot.is-hit{background:#2bd46a;border:0}.soma-dot.is-miss{background:#e10600;border:0}
+.soma-shoot-score{position:absolute;top:0;width:200px;height:44px;background:#0a5bff;display:flex;align-items:center;justify-content:center;font-size:24px;padding-top:4px;box-sizing:border-box;font-weight:700}
 .soma-comp{top:2px;width:460px;height:32px;background:#000;border-radius:12px 12px 0 0;display:flex;align-items:center;justify-content:center;font-size:20px;padding-top:3px;white-space:nowrap}
-.soma-reds{top:24px;display:flex;gap:3px;transform:translateX(-50%)}
-.soma-red{display:block;width:9px;height:13px;background:#e10600;border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.5)}
+/* Expulsões: marquinhas vermelhas só na faixa azul, do número para fora. */
+.soma-reds{top:116px;height:10px;display:flex;gap:6px;z-index:1}
+.soma-reds.is-home{transform:translateX(-100%);flex-direction:row-reverse}
+.soma-red{display:block;width:26px;height:10px;background:#e10600}
 .soma-wave{background:#0a5bff;overflow:hidden;z-index:3}
 .soma-wave-signs i{position:absolute;color:#fff;opacity:.35;display:block;line-height:0}
 .soma-wave-text{position:absolute;left:0;right:0;top:0;height:72px;display:flex;align-items:center;justify-content:center;font-size:54px;padding-top:6px}
