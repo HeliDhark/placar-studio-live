@@ -1,9 +1,9 @@
-PLACAR STUDIO LIVE 1.0.141
+PLACAR STUDIO LIVE 1.0.142
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
 
-- Painel em cinco áreas: Ao vivo, Preparar jogo, Cenas do OBS, Banco esportivo e Ajustes.
+- Painel em seis áreas: Ao vivo, Preparar jogo, Cenas do OBS, Banco esportivo, Remover placar e Ajustes.
 - Ao vivo numa tela só (também no celular): placar, cartões, relógio, período,
   acréscimo, escalação e pênaltis, sem rolar.
 - Preparar jogo em quatro passos: Jogo, Times, Competição e Escalação, com a
@@ -128,6 +128,18 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Modelo Soma (1.0.142): placar novo com a identidade da Soma Esportiva (fonte Cocogoose). Entrada com o sinal
+de soma vazado que gira e vira o ×; gol com a onda azul e o GOL esticando em GOOOOOOL; aberto com os nomes e o
+campeonato. Estados: expulsões em marquinhas vermelhas na faixa azul, acréscimo colado ao relógio e centralizado,
+prorrogação em aba preta, pênaltis com as bolinhas de cada lado, pré-jogo com a hora do início, intervalo, fim de
+jogo e paralisado. Atenção: a Cocogoose incluída é a versão de teste (uso não comercial); os números usam a League
+Spartan. Para uso comercial, compre a licença da fonte.
+
+Remover placar (1.0.142): página nova do painel que conversa com o OBS pelo WebSocket (Ferramentas → Configurações
+do WebSocket) e usa o plugin Shader Filter. Tire uma foto da fonte com o jogo, arraste em volta do placar da emissora
+e ele some: cada recorte vira um filtro "Remover placar N" na fonte, que liga e desliga pelo painel. Modos: Copiar de
+ao lado (cobre com outro pedaço da imagem), Preencher, Desfocar e Mostrar (vermelho, para conferir).
 
 Os três modelos com as mesmas funções (1.0.141): o Modelo TV ganhou melhor em campo, estádio e clima, contagem
 regressiva, confronto direto, artilharia (Top 10 e Top 5 no canto) e todos os grupos numa tela; a faixa de escalação
