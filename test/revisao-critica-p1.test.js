@@ -107,7 +107,7 @@ test('P1: overlay-linha setDigit restaura opacity e garante span mesmo quando va
   // Simula o bug: dígito com opacity: '0' (ex: gol ou saída) e span perdido
   const stage = container.children[0];
   const bar = stage.children.find(c => c.children && c.children.some(k => k.children && k.children.some(d => d.classList)));
-  const scoreBox = bar.children.find(c => c.children && c.children.length >= 2);
+  const scoreBox = bar.children.find(c => String(c.className || '').includes('lp-score'));
   const homeDig = scoreBox.children[0];
   homeDig.style.opacity = '0';
   homeDig.children.length = 0; // span sumiu

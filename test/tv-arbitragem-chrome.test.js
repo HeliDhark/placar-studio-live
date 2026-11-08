@@ -192,11 +192,11 @@ test('Modelo TV no Chrome: arbitragem pelo painel (tempo, fixa, retirar, tela ch
   await call('/api/patch', { visual: { introShow: { id: Date.now(), action: 'hide', seconds: 8, fixed: false } } });
   await wait(1500);
 
-  // Outro modelo: o pedido é ignorado.
+  // Linha (2026-11-08): a arbitragem do TV também entra no Linha, no desenho dele.
   const items = state.visuals.items.map((scene, index) => (index === 0 ? { ...scene, modules: { ...scene.modules, scoreboard: { ...scene.modules.scoreboard, template: 'linha', gameId: 'game_1' } } } : scene));
   await call('/api/patch', { visuals: { ...state.visuals, items } });
   await wait(800);
   await show({ fixed: true });
   await wait(1200);
-  assert.equal(await busy(), false, 'no Linha não aparece');
+  assert.equal(await busy(), true, 'no Linha também aparece');
 });

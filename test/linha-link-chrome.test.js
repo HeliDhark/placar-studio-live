@@ -149,7 +149,8 @@ test('central → Linha: cartão, autor, VAR parado ao reabrir, copa, troca de c
   await wait(300);
   assert.equal(await linha.run('window.PlacarLinha.debug().shown'), false, 'a barra espera a disputa sair');
   await wait(1700);
-  assert.equal(await linha.run('window.PlacarLinha.debug().shown'), true, 'barra de volta');
+  // Fim de jogo: a barra volta, ou o placar embaixo automático (como no TV) está no ar no lugar dela.
+  assert.equal(await linha.run('window.PlacarLinha.debug().shown || Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy())'), true, 'barra de volta (ou placar embaixo no lugar)');
   assert.equal(await linha.run('window.PlacarLinhaShootout.debug().shown'), false);
   linha.ws.close();
 });

@@ -26,7 +26,7 @@ const game = (match = {}, teams = {}) => ({
 
 test('formato 90 minutos: relógio corrido, sem período; times com sigla, cores, texto, placar e escudo', () => {
   const snap = plain(linhaSnapshot(game({ period: 'SECOND_HALF', clock: { seconds: 70 * 60 + 5, running: false, mode: 'countup', displayMode: 'continuous' } }), NOW));
-  assert.deepEqual(snap.home, { abbr: 'FLA', primary: '#ff0000', secondary: '#000000', text: '#ffffff', score: 0, crest: '/fla.png' });
+  assert.deepEqual(snap.home, { abbr: 'FLA', primary: '#ff0000', secondary: '#000000', text: '#ffffff', score: 0, crest: '/fla.png', reds: 0 });
   assert.equal(snap.clockText, '70:05');
   assert.equal(snap.showPeriod, false);
   assert.equal(snap.contextual, false);
