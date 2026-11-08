@@ -24,6 +24,8 @@
   let tieStripId = 0;
   let tieStripStart = 0;
   let tieStripRow = null;
+  // Letreiro do Modelo TV esperando o pé da tela liberar (GC, arbitragem, telas de canto): confere a cada 0,5 s.
+  setInterval(() => { if (window.PlacarTvTicker && window.PlacarTvTicker.held()) renderScoreboard(); }, 500);
   setInterval(() => {
     if (tieStripRow === null) return;
     const row = Math.max(0, Math.floor((performance.now() - tieStripStart - TIE_STRIP_IN) / TIE_STRIP_STEP));
@@ -219,7 +221,7 @@
     // Durante a escalação quem manda no canvas é ela; o placar volta quando ela termina.
     if (model3LineupBusy()) return;
     // Placar embaixo no ar: o de cima sai e volta quando ele some.
-    if (shouldShow && !(window.PlacarTvLowScore && window.PlacarTvLowScore.busy())) model3.show();
+    if (shouldShow && !(window.PlacarTvLowScore && window.PlacarTvLowScore.busy()) && !(window.PlacarTvCountdown && window.PlacarTvCountdown.coversScoreboard())) model3.show();
     else model3.hide();
     model3.setOpen(currentNameRevealOpen());
   }
@@ -254,7 +256,14 @@
     const isTv = scoreboardModule.template === 'tv';
     if (window.PlacarTvRound) window.PlacarTvRound.update(visual.roundShow || {}, game, isTv, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
     if (window.PlacarTvHalfStats) window.PlacarTvHalfStats.update(visual.halfStatsShow || {}, game, isTv, () => renderScoreboard());
-    if (window.PlacarTvTicker) window.PlacarTvTicker.update(visual.tickerShow || {}, game, isTv, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, { blocked: model3LineupBusy() || Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy()) || Boolean(window.PlacarTvLineupBar && window.PlacarTvLineupBar.busy()) });
+    // Lote 2 (Modelo TV): melhor em campo, estádio e clima (canto de baixo) e contagem regressiva.
+    if (window.PlacarTvMotm) window.PlacarTvMotm.update(visual.motmShow || {}, game, isTv);
+    if (window.PlacarTvVenue) window.PlacarTvVenue.update(visual.venueShow || {}, game, isTv);
+    if (window.PlacarTvCountdown) window.PlacarTvCountdown.update(visual.countdownShow || {}, game, isTv, () => renderScoreboard());
+    // O letreiro divide o pé da tela com os GCs, a arbitragem e as telas de canto: sai enquanto eles estão no ar.
+    const bottomBusy = [window.PlacarTvLowScore, window.PlacarTvLineupBar, window.PlacarTvTexts, window.PlacarTvOfficials, window.PlacarTvMotm, window.PlacarTvVenue, window.PlacarTvCountdown]
+      .some(item => item && item.busy && item.busy());
+    if (window.PlacarTvTicker) window.PlacarTvTicker.update(visual.tickerShow || {}, game, isTv, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, { blocked: model3LineupBusy() || bottomBusy });
     // Página anterior/seguinte pelo painel: vale para a tela cheia no ar (jogos da rodada, confrontos ou tabela).
     const pageStep = visual.pageStep || {};
     if (lastPageStepId === null) lastPageStepId = pageStep.id || 0;

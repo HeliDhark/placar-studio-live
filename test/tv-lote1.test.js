@@ -62,3 +62,14 @@ test('painel e overlay: telas do lote 1 do Modelo TV carregadas e o painel avisa
   assert.match(control, /Os jogos da rodada da competição \(Modelo Geométrico e Modelo TV\)/);
   assert.match(control, /MODELO GEOMÉTRICO E MODELO TV<\/span><h2>Estatísticas do intervalo/);
 });
+
+test('lote 2 do Modelo TV: estádio com cidade e público na faixa e o clima à parte; script e painel', () => {
+  const { PlacarTvLote2Rules: R } = load('tv-lote2.js');
+  assert.deepEqual(plain(R.tvVenueView({ match: { stadium: 'Arena do Grêmio', city: 'Porto Alegre', attendance: '42.318 pessoas', weather: '24° ensolarado' } })),
+    { stadium: 'ARENA DO GRÊMIO', line: 'PORTO ALEGRE · PÚBLICO 42.318', weather: '24° ENSOLARADO' });
+  assert.deepEqual(plain(R.tvVenueView({ match: { stadium: 'Maracanã' } })), { stadium: 'MARACANÃ', line: '', weather: '' }, 'só o estádio');
+  assert.equal(R.tvVenueView({ match: {} }), null, 'sem estádio: não entra');
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/overlay.html'), 'utf8'), /tv-lote2\.js/);
+  const control = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
+  for (const title of ['Estádio e clima', 'Contagem regressiva', 'Melhor em campo']) assert.match(control, new RegExp(`MODELO GEOMÉTRICO E MODELO TV</span><h2>${title}`));
+});

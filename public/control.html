@@ -211,14 +211,14 @@
             <div class="stat-footer"><button id="introShow" class="button success">Mostrar</button><label>Tempo (s)<input id="introSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="introFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="introHide" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-venue-card" data-live-section="intro">
-            <span class="eyebrow">MODELO GEOMÉTRICO</span><h2>Estádio e clima</h2>
+            <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Estádio e clima</h2>
             <p class="hint">Canto de baixo, à esquerda: o estádio e, embaixo, cidade · público · clima. Estádio e cidade vêm do SofaScore (ou digite); público e clima são digitados.</p>
             <div class="form-grid two"><label>Estádio<input data-bind="match.stadium" maxlength="60" placeholder="Ex.: Maracanã"></label><label>Cidade<input data-bind="match.city" maxlength="60" placeholder="Ex.: Rio de Janeiro"></label></div>
             <div class="form-grid two"><label>Público<input data-bind="match.attendance" maxlength="12" inputmode="numeric" placeholder="Ex.: 62418"></label><label>Clima<input data-bind="match.weather" maxlength="40" placeholder="Ex.: 24° nublado"></label></div>
             <div class="stat-footer"><button id="venueShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="venueSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="venueFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="venueHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-countdown-card" data-live-section="intro">
-            <span class="eyebrow">MODELO GEOMÉTRICO</span><h2>Contagem regressiva</h2>
+            <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Contagem regressiva</h2>
             <p class="hint">"COMEÇA EM" no centro com os escudos, até a hora do início; no zero some sozinha. A hora vem do SofaScore (se o jogo tem link) ou digite aqui — a digitada tem a vez.</p>
             <div class="form-grid two"><label>Hora do início<input data-bind="match.kickoff" type="time" placeholder="16:00"></label><div><span class="hint" id="countdownInfo"></span></div></div>
             <div class="form-grid two"><label>Posição<select id="countdownPos"><option value="center">Centro</option><option value="top">Em cima, no meio</option><option value="topLeft">Em cima, à esquerda (no lugar do placar)</option><option value="bottomLeft">Embaixo, à esquerda</option></select></label><label>Tamanho<select id="countdownSize"><option value="large">Grande</option><option value="medium">Média</option><option value="small">Pequena</option></select></label></div>
@@ -439,8 +439,8 @@
             <div class="stat-footer"><button id="halfStatsShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="halfStatsSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="halfStatsFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="halfStatsHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-motm-card" data-live-section="stats">
-            <span class="eyebrow">MODELO GEOMÉTRICO</span><h2>Melhor em campo</h2>
-            <p class="hint">Canto de baixo, à direita: foto, nome, time e a nota do SofaScore. Automático = a maior nota do jogo (as notas chegam com as escalações do SofaScore, a cada minuto).</p>
+            <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Melhor em campo</h2>
+            <p class="hint">Canto de baixo (Geométrico à direita, TV à esquerda): foto, nome, time e a nota do SofaScore. Automático = a maior nota do jogo (as notas chegam com as escalações do SofaScore, a cada minuto).</p>
             <label>Jogador<select id="motmPlayer"><option value="">Automático (maior nota)</option></select></label>
             <div class="stat-footer"><button id="motmShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="motmSeconds" type="number" min="1" max="120" value="12"></label><label class="switch"><input id="motmFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="motmHideButton" class="button ghost">Retirar</button></div>
           </article>

@@ -289,3 +289,28 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .tvh-label{position:absolute;left:110px;right:110px;top:6px;height:30px;line-height:30px;text-align:center;font-weight:700;font-size:24px;white-space:nowrap;overflow:hidden}
 .tvh-bar{position:absolute;top:44px;height:7px}
 .tvh-mid{position:absolute;left:calc(50% - 1px);top:40px;width:2px;height:15px;background:rgba(255,255,255,.8)}
+/* Lote 2 do Modelo TV: melhor em campo, estádio e clima (peças do GC de público) e contagem regressiva (barra de próximo jogo). */
+.tv2-box{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:20;pointer-events:none;font-family:"Segoe UI",Arial,sans-serif}
+.tv2-photo{position:absolute;left:160px;top:868px;width:132px;height:144px;background:#0c1a2e;overflow:hidden}
+.tv2-photo img{width:100%;height:100%;object-fit:cover}
+.tv2-motm-crest{position:absolute;left:252px;top:870px;width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.tv2-tag{position:absolute;left:300px;top:868px;height:28px;line-height:28px;padding:0 10px;background:#cdf79d;color:#14254f;font-weight:800;font-size:18px;letter-spacing:.6px}
+.tv2-head{position:absolute;left:300px;top:902px;width:470px;height:50px;line-height:50px;padding-left:18px;box-sizing:border-box;background:#1b2a6b;color:#fff;font-weight:700;font-size:28px;white-space:nowrap;overflow:hidden}
+.tv2-band{position:absolute;left:300px;top:958px;width:470px;height:36px;line-height:36px;padding-left:18px;box-sizing:border-box;background:linear-gradient(90deg,rgba(10,22,40,.92),rgba(10,30,52,.84));color:#e9f7d2;font-weight:700;font-size:24px;white-space:nowrap;overflow:hidden}
+.tv2-num{position:absolute;left:646px;top:958px;width:124px;height:36px;line-height:36px;background:#cdf79d;color:#14254f;font-weight:700;font-size:24px;text-align:center}
+.tv2-stats{position:absolute;left:300px;top:1000px;width:470px;height:32px;line-height:32px;padding-left:18px;box-sizing:border-box;background:rgba(10,22,40,.75);color:#fff;font-weight:700;font-size:19px;white-space:nowrap;overflow:hidden}
+.tv2-vhead{position:absolute;left:160px;top:924px;width:600px;height:44px;line-height:44px;padding-left:18px;box-sizing:border-box;background:#1b2a6b;color:#fff;font-weight:700;font-size:22px;letter-spacing:.3px;white-space:nowrap;overflow:hidden}
+.tv2-vhead svg{position:absolute;right:12px;top:6px}
+.tv2-vband{position:absolute;left:160px;top:976px;width:600px;height:36px;line-height:36px;padding-left:18px;box-sizing:border-box;background:linear-gradient(90deg,rgba(10,22,40,.92),rgba(10,30,52,.84));color:#e9f7d2;font-weight:700;font-size:24px;white-space:nowrap;overflow:hidden}
+.tv2-vnum{position:absolute;right:1160px;top:976px;height:36px;line-height:36px;background:#cdf79d;color:#14254f;font-weight:700;font-size:24px;text-align:center;white-space:nowrap}
+.tv2-cd{position:absolute;width:869px;height:145px;z-index:20;pointer-events:none;transform-origin:0 0;font-family:"Segoe UI",Arial,sans-serif}
+.tv2-cd-top{position:absolute;left:50%;top:0;transform:translateX(-50%);height:37px;line-height:37px;padding:0 30px;background:linear-gradient(90deg,rgba(12,14,10,.9),rgba(24,26,20,.84));color:#e4f191;font-weight:700;font-size:24px;white-space:nowrap}
+.tv2-cd-band{position:absolute;top:44px;width:400px;height:56px;line-height:56px;color:#fff;font-weight:700;font-size:30px;text-align:center;white-space:nowrap;overflow:hidden}
+.tv2-cd-band.is-home{left:32px}.tv2-cd-band.is-away{left:437px}
+.tv2-cd-crest{position:absolute;top:40px;width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.tv2-cd-crest.is-home{left:0}.tv2-cd-crest.is-away{left:805px}
+/* "COMEÇA EM" e o relógio na mesma linha de base: rótulo menor e firme, números grandes de largura fixa. */
+.tv2-cd-foot{position:absolute;left:50%;top:105px;transform:translateX(-50%);height:44px;display:flex;align-items:baseline;justify-content:center;gap:14px;padding:0 34px;background:linear-gradient(90deg,#cdf79d,#b9ec7e);color:#14254f;white-space:nowrap}
+.tv2-cd-label{font-weight:700;font-size:22px;letter-spacing:.8px;line-height:44px}
+.tv2-cd-clock{font-weight:800;font-size:36px;line-height:44px;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.tv2-photo img.is-crest{object-fit:contain;padding:14px;box-sizing:border-box;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}

@@ -26,6 +26,8 @@
   let totals = null;
   const goalUntil = new Map();
   let goalTimer = null;
+  // Ligado mas fora do ar por causa de outra peça no pé da tela: o overlay confere de novo até liberar.
+  let held = false;
 
   function crest(parent, team) {
     const img = make('tvk-crest', parent, 'img');
@@ -104,6 +106,7 @@
     const rules = window.PlacarGeoTickerRules;
     const competitionId = request.competitionId || (game && game.match && game.match.catalogCompetitionId) || '';
     const view = active && request.enabled && game && rules ? rules.tickerView(state.catalog, state.liveRounds, competitionId, game) : null;
+    held = false;
     if (!view) { totals = null; return hide(); }
     const fresh = rules.newGoals(totals, view.games);
     totals = new Map(view.games.map(game_ => [game_.eventId, game_.homeScore + game_.awayScore]));
@@ -113,9 +116,9 @@
       clearTimeout(goalTimer);
       goalTimer = setTimeout(() => { if (box) { lastKey = ''; render(rules.tickerView(state.catalog, state.liveRounds, competitionId, game) || view); } }, GOAL_MS + 50);
     }
-    if (options.blocked) return hide();
+    if (options.blocked) { held = true; return hide(); }
     show(view);
   }
 
-  window.PlacarTvTicker = { update, hide, visible: () => Boolean(box) };
+  window.PlacarTvTicker = { update, hide, visible: () => Boolean(box), held: () => held };
 })();
