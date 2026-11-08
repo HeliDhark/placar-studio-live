@@ -113,6 +113,7 @@
   }
 
   // Desenha a luva de goleiro (traçado geométrico idêntico ao GC da transmissão).
+  const PANEL_OPACITY = 0.7;
   function drawGoalkeeperGlove(ctx, x, y, w, h, strokeColor = '#ffffff', lineWidth = 1.5) {
     ctx.save();
     ctx.strokeStyle = strokeColor;
@@ -301,29 +302,25 @@
           const sqHeight = sq ? sq.height : 42;
 
           if (player.position === 'GK') {
-            // Goleiro: luva na mesma altura do quadro (42 px), alinhada ao topo/base do quadro
-            // e posicionada 4 px à direita do quadrado verde (sem qualquer sobreposição, mesmo com 2 dígitos!)
-            const gloveH = 38;
-            const gloveW = 24;
-            const gloveY = sqTop + (sqHeight - gloveH) / 2;
-            drawGoalkeeperGlove(context, sqRight + 4, gloveY, gloveW, gloveH, '#ffffff', 1.8);
+            // Goleiro (medido na Globo): luva com ~84% da altura visível do quadrado e ~63% da largura, toda dentro da altura
+            // do quadrado (a base não passa da borda de baixo), 4 px à direita.
+            const gloveH = Math.round(sqHeight * 0.68);
+            const gloveW = Math.round(sqHeight * 0.52);
+            const gloveY = sqTop + (sqHeight - gloveH) / 2 + 1;
+            drawGoalkeeperGlove(context, sqRight + 4, gloveY, gloveW, gloveH, '#ffffff', 1.5);
           } else {
             const cards = Math.max(0, Math.min(3, parseInt(player.yellowCards, 10) || 0));
             const hasCap = Boolean(player.captain);
-            const cardW = 9;
-            const cardH = 16;
+            // Medido na Globo (Neymar, Santos): cartões no topo do quadrado e o [c] embaixo, com a base na base do
+            // quadrado; 7 px de folga do quadrado. Tamanhos proporcionais ao quadrado.
+            const gap = Math.round(sqHeight * 0.14);
+            const cardW = Math.round(sqHeight * 0.17);
+            const cardH = Math.round(sqHeight * 0.33);
             const cardGap = 2.5;
-            // No CG da Globo, os cartões ficam alinhados ao topo do quadrado (iniciando 2 px abaixo do topo da curva, sem ultrapassar o topo)
-            const cardsY = sqTop + 2;
-
-            if (cards > 0 && hasCap) {
-              drawYellowCards(context, sqRight + 3, cardsY, cards, cardW, cardH, cardGap);
-              drawCaptainBadge(context, sqRight + 3, sqCenterY + 2, 18, 13, 10);
-            } else if (cards > 0) {
-              drawYellowCards(context, sqRight + 3, cardsY, cards, cardW, cardH, cardGap);
-            } else if (hasCap) {
-              drawCaptainBadge(context, sqRight + 3, sqCenterY - 6.5, 18, 13, 10);
-            }
+            const capW = Math.round(sqHeight * 0.46);
+            const capH = Math.round(sqHeight * 0.36);
+            if (cards > 0) drawYellowCards(context, sqRight + gap, sqTop + 1, cards, cardW, cardH, cardGap);
+            if (hasCap) drawCaptainBadge(context, sqRight + gap, sqTop + sqHeight - capH - 1, capW, capH, Math.round(capH * 0.75));
           }
           context.restore();
         }
@@ -348,8 +345,8 @@
         return (state.nameRight + FORMATION_GAP - (m.e + m.a * left)) / (m.a || 1);
       },
       opacity(layer, at) {
-        // Coluna de reservas translúcida (vidro escuro fumê), idêntico ao CG da Globo
-        if (layer.lineupRole === 'benchPanel') return 0.82;
+        // Painéis escuros translúcidos (vidro fumê) como na Globo: o das fotos, o do técnico, o do campo e o dos reservas.
+        if (layer.kind === 'shape' && String(layer.fill && layer.fill.color).toLowerCase() === '#ff161616') return PANEL_OPACITY;
         return null;
       },
       // Barras em degradê (#11113B → #1D2964 no pacote): na cor do time, do escuro para o claro.
