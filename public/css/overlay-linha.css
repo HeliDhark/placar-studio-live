@@ -209,3 +209,9 @@
 /* Sem escudo: sigla no círculo branco; nome que não cabe diminui (linha-intro.js). */
 .li-crest-abbr{font:700 120px/1 'League Spartan',Arial,sans-serif;color:#111;transform:translateY(8px)}
 .li-name{overflow:hidden;padding-left:24px;padding-right:24px}
+
+/* Expulsões no placar do Linha: cartõezinhos vermelhos em cima da pílula do time (casa à direita, visitante à esquerda). */
+.lp-reds{position:absolute;top:-15px;display:flex;gap:3px;z-index:5;pointer-events:none}
+.lp-reds.is-home{right:14px;flex-direction:row-reverse}
+.lp-reds.is-away{left:14px}
+.lp-red{display:block;width:9px;height:13px;background:#e10600;border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.5)}

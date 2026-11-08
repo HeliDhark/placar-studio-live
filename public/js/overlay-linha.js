@@ -43,7 +43,9 @@
         secondary: hex(value.secondary),
         text: teamTextColor(primary, hex(value.textColor) || '#ffffff', hex(value.secondary)),
         score: Math.max(0, Math.floor(Number(side === 'home' ? match.scoreHome : match.scoreAway) || 0)),
-        crest: value.crest || ''
+        crest: value.crest || '',
+        // Expulsões (cartões vermelhos) do time: cartõezinhos em cima da pílula, como no Geométrico.
+        reds: Math.max(0, Math.min(5, Math.floor(Number(value.redCards) || 0)))
       };
     };
     const contextual = !PERIODS[match.period];
@@ -118,6 +120,8 @@
     el.awayText = make('lp-abbr', el.away, 'span');
     el.home = make('lp lp-team lp-home', bar);
     el.homeText = make('lp-abbr', el.home, 'span');
+    el.homeReds = make('lp-reds is-home', el.home);
+    el.awayReds = make('lp-reds is-away', el.away);
     el.score = make('lp lp-score', bar);
     el.homeDigit = make('lp-digit lp-digit-home', el.score);
     el.awayDigit = make('lp-digit lp-digit-away', el.score);
@@ -198,6 +202,13 @@
     el.awayText.style.color = snap.away.text;
     el.homeText.textContent = snap.home.abbr;
     el.awayText.textContent = snap.away.abbr;
+    ['home', 'away'].forEach(side => {
+      const box = el[`${side}Reds`];
+      const count = snap[side].reds || 0;
+      if (!box || box.childElementCount === count) return;
+      box.textContent = '';
+      for (let i = 0; i < count; i += 1) make('lp-red', box, 'i');
+    });
     // "1ºT": o "º" é um pontinho redondo, como na arte.
     el.periodText.textContent = '';
     if (snap.period) {
