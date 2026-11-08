@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.140
+PLACAR STUDIO LIVE 1.0.141
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,14 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Os três modelos com as mesmas funções (1.0.141): o Modelo TV ganhou melhor em campo, estádio e clima, contagem
+regressiva, confronto direto, artilharia (Top 10 e Top 5 no canto) e todos os grupos numa tela; a faixa de escalação
+chegou ao Geométrico e ao Linha; o Linha ganhou todas as telas dos outros modelos no desenho dele (textos, placar
+embaixo, arbitragem, próximos jogos, promo, copa, jogos da rodada, letreiro, estatísticas do intervalo e no placar,
+melhor em campo, estádio, contagem, confronto direto, artilharia, grupos) e as expulsões no placar. O letreiro do TV sai
+enquanto um GC ou a arbitragem estão no ar. Trilhas do YouTube: o yt-dlp usa o node do programa (o YouTube passou a
+exigir um runtime de JavaScript) e a mensagem falsa de restrição de idade em vídeo público foi corrigida.
 
 Modelo TV igual à transmissão da Globo (1.0.140): mini tabela só com P (pontos brancos, sigla dos times do jogo em
 verde-limão, título curto); próximos jogos com escudos grandes e faixas curtas na cor do time (1 jogo maior; fase entre
