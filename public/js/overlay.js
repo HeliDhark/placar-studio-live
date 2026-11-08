@@ -319,6 +319,8 @@
     // Próximos jogos e Promo (Modelo TV e Modelo Geométrico): dividem o canto superior direito; quem entra por último fica.
     if (window.PlacarTvNext) window.PlacarTvNext.update(visual.nextShow || {}, state.catalog || {}, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, onEnter: () => { if (window.PlacarTvPromo) window.PlacarTvPromo.stop(true); } });
     if (window.PlacarTvPromo) window.PlacarTvPromo.update(visual.promoShow || {}, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, onEnter: () => { if (window.PlacarTvNext) window.PlacarTvNext.stop(true); } });
+    // Faixa de escalação (só Modelo TV): no pé da tela, a escalação do momento linha por linha.
+    if (window.PlacarTvLineupBar) window.PlacarTvLineupBar.update(visual.lineupBarShow || {}, game, scoreboardModule.template === 'tv');
     // Textos (Modelo TV e Modelo Geométrico): GC de nome, lower third e entrevista; as telas cheias têm a vez.
     if (window.PlacarTvTexts) window.PlacarTvTexts.update({ name: visual.nameShow, text: visual.textShow, interview: visual.interviewShow, result: visual.resultShow, crowd: visual.crowdShow, matchup: visual.matchupShow, poll: visual.pollShow }, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, game, catalog: state.catalog });
     // Placar embaixo (Modelo TV e Modelo Geométrico): pedido do painel e o automático no intervalo e no fim de jogo (chave ligada).

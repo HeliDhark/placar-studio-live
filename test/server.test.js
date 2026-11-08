@@ -2498,6 +2498,16 @@ test('textos (Modelo TV): servidor normaliza o GC de nome e o lower third; paine
   assert.match(overlay, /tv-texts.js/);
 });
 
+test('faixa de escalação (Modelo TV): servidor normaliza o pedido; botão no painel; script no overlay', async () => {
+  const post = body => json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.deepEqual((await post({ visual: { lineupBarShow: { id: 5.7, action: 'show', mode: 'both' } } })).visual.lineupBarShow, { id: 5, action: 'show', mode: 'both' });
+  assert.deepEqual((await post({ visual: { lineupBarShow: { id: 6, action: 'x', mode: 'nada' } } })).visual.lineupBarShow, { id: 6, action: 'hide', mode: 'home' });
+  const control = await fetch(`${origin}/control.html`).then(response => response.text());
+  assert.match(control, /id="showLineupBar"/);
+  const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
+  assert.match(overlay, /tv-lineup-bar.js/);
+});
+
 test('próximos jogos (Modelo TV): servidor normaliza o pedido; painel tem a aba e o cartão', async () => {
   const post = body => json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const saved = await post({ visual: { nextShow: { id: 9, action: 'show', seconds: 0, fixed: 1, games: [{ homeId: 'a', awayId: 'b', when: 'Sábado 16:00' }, { homeId: 'c', awayId: 'd' }, 'x', { homeId: 'e', awayId: 'f', when: 'D'.repeat(40) }, { homeId: 'g', awayId: 'h' }, { homeId: 'i', awayId: 'j' }], title: 'T'.repeat(60), when: 'W'.repeat(60) } } });

@@ -1977,7 +1977,16 @@
     $('#showLineupBoard').addEventListener('click', () => showLineup('board'));
     $('#showLineupBoth').addEventListener('click', () => showLineup('board', 'both'));
     $('#replayLineup').addEventListener('click', () => updateLineup(lineup => { lineup.enabled = true; lineup.playId = Date.now(); }, 'Apresentação reiniciada.'));
-    $('#hideLineup').addEventListener('click', () => updateLineup(lineup => { lineup.enabled = false; }));
+    $('#hideLineup').addEventListener('click', () => {
+      updateLineup(lineup => { lineup.enabled = false; });
+      control.queuePatch({ visual: { lineupBarShow: { id: Date.now(), action: 'hide' } } });
+    });
+    // Faixa de escalação (Modelo TV): a escalação do momento no pé da tela, linha por linha.
+    $('#showLineupBar').addEventListener('click', () => {
+      const mode = $('#lineupQuickSide').value;
+      control.queuePatch({ visual: { lineupBarShow: { id: Date.now(), action: 'show', mode } } });
+      control.toast(`Faixa de escalação ${mode === 'both' ? 'dos dois times' : mode === 'home' ? 'da casa' : 'do visitante'} no ar (Modelo TV).`);
+    });
     // Escalação do Modelo 3: Avançar passa para a próxima parte; Automático liga/desliga o andar sozinho.
     $('#advanceLineup').addEventListener('click', () => updateLineup(lineup => { lineup.advanceId = Date.now(); }));
     $('#lineupAuto').addEventListener('change', event => updateLineup(lineup => { lineup.auto = event.target.checked; }));

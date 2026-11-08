@@ -41,7 +41,8 @@
   if (typeof document === 'undefined') return;
 
   // ---- Desenho (medidas da Globo em 1920×1080) ----
-  const TAG = { left: 138, top: 918, height: 54, crest: 64, nameWidth: 262, formWidth: 128 };
+  // Etiqueta começa junto com a barra de baixo e o centro do escudo fica em cima desse começo (como na Globo).
+  const TAG = { left: 165, top: 918, height: 54, crest: 64, nameWidth: 262, formWidth: 128 };
   const BAR = { left: 165, top: 978, width: 1479, height: 53 };
   const LIME = '#cdfe92';
   const ease = t => { t = Math.max(0, Math.min(1, t)); return 1 - Math.pow(1 - t, 3); };
@@ -91,7 +92,7 @@
     form.style.width = `${TAG.formWidth}px`;
     const crest = make('tvlb-crest', box, 'img');
     crest.referrerPolicy = 'no-referrer';
-    Object.assign(crest.style, { left: `${TAG.left - 22}px`, top: `${TAG.top + (TAG.height - TAG.crest) / 2}px`, width: `${TAG.crest}px`, height: `${TAG.crest}px` });
+    Object.assign(crest.style, { left: `${TAG.left - TAG.crest / 2}px`, top: `${TAG.top + (TAG.height - TAG.crest) / 2}px`, width: `${TAG.crest}px`, height: `${TAG.crest}px` });
     const bar = make('tvlb-bar', box);
     Object.assign(bar.style, { left: `${BAR.left}px`, top: `${BAR.top}px`, width: `${BAR.width}px`, height: `${BAR.height}px` });
     line = make('tvlb-line', bar);
@@ -192,9 +193,26 @@
     onDone = null;
   }
 
+  // Pedido do painel (visual.lineupBarShow): mode casa/visitante/os dois; a escalação do momento (as trocas já
+  // entram nos titulares). Só no Modelo TV; a primeira leitura só anota o pedido.
+  let lastRequestId = 0;
+  let seeded = false;
+  function update(request = {}, game = null, active = false) {
+    if (box && !active) stop();
+    if (!active || !seeded) { seeded = true; lastRequestId = request.id || 0; return; }
+    if (!request.id || request.id === lastRequestId) return;
+    lastRequestId = request.id;
+    if (request.action !== 'show') { stop(); return; }
+    if (!game || !window.Placar || !window.Placar.model3LineupSnapshot) return;
+    const sides = request.mode === 'both' ? ['home', 'away'] : [request.mode === 'away' ? 'away' : 'home'];
+    const snapshots = sides.map(side => ({ ...window.Placar.model3LineupSnapshot(game, side, {}), primary: ((game.teams || {})[side] || {}).primary || '' }));
+    start(snapshots);
+  }
+
   window.PlacarTvLineupBar = {
     start,
     stop,
+    update,
     busy: () => Boolean(box),
     // Para prints e testes: para a animação e mostra o instante pedido.
     setProgress: ms => { if (rafId) cancelAnimationFrame(rafId); rafId = 0; applyAt(ms); }

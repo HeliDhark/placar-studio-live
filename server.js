@@ -1551,6 +1551,13 @@ function migrateState(value) {
     title: cleanText(nextShow.title, 40),
     when: cleanText(nextShow.when, 40)
   };
+  // Faixa de escalação (Modelo TV): casa, visitante ou os dois.
+  const lineupBarShow = safeObject(value.visual.lineupBarShow) ? value.visual.lineupBarShow : {};
+  value.visual.lineupBarShow = {
+    id: Math.max(0, Math.floor(Number(lineupBarShow.id) || 0)),
+    action: lineupBarShow.action === 'show' ? 'show' : 'hide',
+    mode: ['home', 'away', 'both'].includes(lineupBarShow.mode) ? lineupBarShow.mode : 'home'
+  };
   // Promo de evento (Modelo TV): logo (imagem) e duas linhas de texto.
   const promoShow = safeObject(value.visual.promoShow) ? value.visual.promoShow : {};
   const promoSeconds = Math.round(Number(promoShow.seconds) || 0);
