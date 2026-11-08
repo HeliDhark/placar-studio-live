@@ -977,7 +977,7 @@ function newGame(id, name, source = {}) {
 
 // Placar da cena: Modelo 3 (TV) ou Modelo Linha. Cena antiga do Padrão/Simplificado (removidos na 1.0.55) entra no
 // Modelo 3 com a posição e a escala dele, porque x/y/escala deles tinham outro sentido.
-const SCOREBOARD_TEMPLATES = ['tv', 'linha', 'geometrico'];
+const SCOREBOARD_TEMPLATES = ['tv', 'linha', 'geometrico', 'soma'];
 const OLD_SCOREBOARD_KEYS = ['width', 'penaltyX', 'penaltyY', 'penaltyScale', 'brightness', 'contrast', 'saturation', 'animationSpeed', 'fontFamily', 'fontSharpness', 'competitionFontSize', 'teamFontSize', 'scoreFontSize', 'clockFontSize'];
 function defaultVisualModule(source = {}) {
   const incoming = clone(source || {});

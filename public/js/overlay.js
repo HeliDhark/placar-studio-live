@@ -387,6 +387,7 @@
     const stripRules = window.PlacarLinhaStripRules;
     // Modelo Geométrico: Modelo 3 e Linha saem; o gol só troca o número (a animação do gol vem depois).
     const geo = window.PlacarGeometrico;
+    if (scoreboardModule.template !== 'soma' && window.PlacarSoma) window.PlacarSoma.hide();
     if (scoreboardModule.template === 'geometrico' && geo) {
       if (model3) model3.deactivate();
       leaveLinha(visual, game, templateChanged);
@@ -481,6 +482,18 @@
       return;
     }
     leaveLinha(visual, game, templateChanged);
+    if (scoreboardModule.template === 'soma' && window.PlacarSoma) {
+      if (model3) model3.deactivate();
+      const somaShown = shown && !sharedFullBusy();
+      window.PlacarSoma.mount($('#somaRoot'));
+      fresh.forEach(event => {
+        const side = (event.data || {}).side;
+        if (event.type === 'goalCancel') window.PlacarSoma.cancelGoal();
+        else if ((event.type === 'goal' || event.type === 'goalTest') && somaShown && (side === 'home' || side === 'away')) window.PlacarSoma.goal(side);
+      });
+      renderSoma(game, scoreboardPlacement(scoreboardModule), somaShown, firstRender);
+      return;
+    }
     // Antes do placar: VAR, cartão e substituição entram na fila antes de o placar tocar a animação do cartão
     // vermelho somado (assim ela vem depois do GC).
     if (model3) fresh.forEach(event => {
@@ -560,6 +573,13 @@
   }
 
   // Modelo Geométrico: abrir/fechar pelo Nome no placar (ou campo open da cena); ao reabrir o OBS com ele aberto, aparece aberto, parado.
+  function renderSoma(game, module, shown, firstRender) {
+    const soma = window.PlacarSoma;
+    soma.mount($('#somaRoot'));
+    soma.render(window.PlacarSomaRules.somaSnapshot(game), module, shown, { still: false });
+    soma.setOpen(Boolean(module.open) || currentNameRevealOpen());
+  }
+
   function renderGeo(game, module, shown, firstRender) {
     const geo = window.PlacarGeometrico;
     geo.mount($('#geoRoot'));
@@ -664,6 +684,8 @@
             || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
           const lowScoreBusy = Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy());
           renderGeo(game, scoreboardPlacement(module), shown && !introBusy && !tableBusy && !lowScoreBusy, false);
+        } else if (game && module.template === 'soma' && window.PlacarSoma) {
+          renderSoma(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy(), false);
         } else if (game && window.PlacarModel3) {
           window.PlacarModel3.render(model3Snapshot(game), scoreboardPlacement(module));
         }

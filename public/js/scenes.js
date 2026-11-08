@@ -162,9 +162,12 @@
     $('#deleteVisual').disabled = items.length <= 1;
     const linha = module.template === 'linha';
     const geo = module.template === 'geometrico';
-    if (document.activeElement !== $('#visualScoreboardTemplate')) $('#visualScoreboardTemplate').value = geo ? 'geometrico' : linha ? 'linha' : 'tv';
-    $('#visualTvOptions').classList.toggle('field-hidden', linha || geo);
-    $('#visualTemplateHint').textContent = geo
+    const soma = module.template === 'soma';
+    if (document.activeElement !== $('#visualScoreboardTemplate')) $('#visualScoreboardTemplate').value = soma ? 'soma' : geo ? 'geometrico' : linha ? 'linha' : 'tv';
+    $('#visualTvOptions').classList.toggle('field-hidden', linha || geo || soma);
+    $('#visualTemplateHint').textContent = soma
+      ? 'Placar da Soma Esportiva (Modelo Soma): no alto e no meio. Entrada com o sinal de soma virando o ×; gol com a onda azul. Nome no placar mostra os nomes completos e o campeonato.'
+      : geo
       ? 'Placar geométrico (Modelo Geométrico). Posição 0/0 e escala 1 = como na arte, no canto superior esquerdo. Nome no placar mostra os nomes completos, os escudos e o campeonato.'
       : linha
         ? 'Placar em barra única (Modelo Linha). Posição 0/0 e escala 1 = como na arte, no canto superior esquerdo. Nome no placar mostra os nomes completos dos times.'
@@ -297,7 +300,7 @@
     $('#visualScoreboardTemplate').addEventListener('change', event => patchActiveVisual(visual => {
       if (!visual.modules) visual.modules = {};
       if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
-      visual.modules.scoreboard.template = ['linha', 'geometrico'].includes(event.target.value) ? event.target.value : 'tv';
+      visual.modules.scoreboard.template = ['linha', 'geometrico', 'soma'].includes(event.target.value) ? event.target.value : 'tv';
     }));
     function resetScoreboardPosition() {
       patchActiveVisual(visual => {
