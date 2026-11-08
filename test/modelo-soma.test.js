@@ -38,5 +38,5 @@ test('Modelo Soma: servidor aceita o modelo, painel tem a opção e o overlay ca
   const overlay = fs.readFileSync(path.join(root, 'public/overlay.html'), 'utf8');
   for (const piece of ['overlay-soma.js', 'overlay-soma.css', 'id="somaRoot"']) assert.ok(overlay.includes(piece), piece);
   assert.ok(fs.existsSync(path.join(root, 'public/fonts/cocogoose-pro-bold-trial.ttf')));
-  assert.match(fs.readFileSync(path.join(root, 'public/css/overlay-soma.css'), 'utf8'), /unicode-range:U\+0030-0039/, 'números da trial vêm da League Spartan');
+  assert.match(fs.readFileSync(path.join(root, 'public/css/overlay-soma.css'), 'utf8'), /unicode-range:U\+0030-003A/, 'números e dois-pontos da trial vêm da League Spartan');
 });
