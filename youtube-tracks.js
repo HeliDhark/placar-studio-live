@@ -66,20 +66,34 @@ function friendlyError(stderr) {
   const line = String(stderr || '').split(/\r?\n/).reverse().find(item => /ERROR:/.test(item)) || '';
   const text = line.replace(/^.*?ERROR:\s*/, '').replace(/^\[[^\]]+\]\s*[\w-]+:\s*/, '').trim();
   if (/private/i.test(text)) return 'Esse vídeo é privado.';
-  if (/sign in|age|confirm your age/i.test(text)) return 'O YouTube pede login para esse vídeo (idade ou restrição).';
+  // "Sign in to confirm you're not a bot" = o YouTube barrou muitos pedidos seguidos (não é restrição do vídeo).
+  if (/not a bot|too many requests|HTTP Error 429/i.test(text)) return 'O YouTube barrou o download por excesso de pedidos. Espere alguns minutos e tente de novo.';
+  if (/confirm your age|age[- ]restricted|inappropriate for some users/i.test(text)) return 'O YouTube pede login para esse vídeo (restrição de idade).';
+  if (/sign in/i.test(text)) return 'O YouTube pediu login para esse vídeo. Tente de novo em alguns minutos.';
   if (/unavailable|not available|removed/i.test(text)) return 'Esse vídeo não está disponível.';
   if (/format.*not available|requested format/i.test(text)) return 'Esse vídeo não tem áudio em M4A.';
   return text ? `O yt-dlp não conseguiu: ${text.slice(0, 160)}` : 'O yt-dlp não conseguiu baixar esse vídeo.';
 }
 
 // Roda o yt-dlp e devolve { file, title } com o áudio salvo em outDir/<id>.m4a.
-function downloadAudio({ exe, videoId, outDir, id, timeoutMs = 180000 }) {
+// Pedido de login (idade/robô) num vídeo público costuma ser só o caminho de acesso: tenta de novo uma vez com outros
+// clientes do YouTube. jsRuntime: o node do programa (o YouTube exige um runtime de JavaScript para liberar os formatos).
+function downloadAudio(options) {
+  return downloadOnce(options).catch(error => {
+    if (!error.ytdlpFailed || options.retried || !/sign in|confirm|not a bot/i.test(error.raw || '')) throw error;
+    return downloadOnce({ ...options, retried: true, clients: 'tv_simply,web_safari,mweb' });
+  });
+}
+
+function downloadOnce({ exe, videoId, outDir, id, timeoutMs = 180000, jsRuntime = '', clients = '' }) {
   return new Promise((resolve, reject) => {
     fs.mkdirSync(outDir, { recursive: true });
     const args = ['--ignore-config', '--no-playlist', '--no-warnings', '--no-progress', '--encoding', 'utf-8',
       '-f', 'bestaudio[ext=m4a]/140', '--match-filters', `duration<=${MAX_SECONDS} & !is_live`, '--max-filesize', '30M',
       '--no-mtime', '-o', path.join(outDir, `${id}.%(ext)s`), '--no-simulate', '--print', '%(title)s',
       `https://www.youtube.com/watch?v=${videoId}`];
+    if (jsRuntime) args.unshift('--js-runtimes', `node:${jsRuntime}`);
+    if (clients) args.unshift('--extractor-args', `youtube:player_client=${clients}`);
     // Nos testes o "yt-dlp" é um script .js rodado com o próprio node.
     const child = exe.toLowerCase().endsWith('.js')
       ? spawn(process.execPath, [exe, ...args], { windowsHide: true })
@@ -96,7 +110,7 @@ function downloadAudio({ exe, videoId, outDir, id, timeoutMs = 180000 }) {
     child.on('close', code => {
       clearTimeout(timer);
       const file = path.join(outDir, `${id}.m4a`);
-      if (code !== 0) { cleanup(); return reject(Object.assign(new Error(friendlyError(stderr)), { ytdlpFailed: true })); }
+      if (code !== 0) { cleanup(); return reject(Object.assign(new Error(friendlyError(stderr)), { ytdlpFailed: true, raw: stderr })); }
       if (!fs.existsSync(file)) { cleanup(); return reject(new Error('Vídeo longo demais (máximo de 10 minutos), ao vivo ou acima de 30 MB.')); }
       if (fs.statSync(file).size > MAX_BYTES) { cleanup(); return reject(new Error('Áudio grande demais (máximo de 30 MB).')); }
       const title = stdout.split(/\r?\n/).map(line => line.trim()).filter(Boolean).pop() || '';

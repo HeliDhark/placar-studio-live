@@ -4086,7 +4086,7 @@ const server = http.createServer(async (req, res) => {
       youtubeBusy = true;
       const id = 'trk_' + crypto.randomBytes(6).toString('hex');
       try {
-        const result = await YoutubeTracks.downloadAudio({ exe: ytdlpPath(), videoId, outDir: tracksRoot, id });
+        const result = await YoutubeTracks.downloadAudio({ exe: ytdlpPath(), videoId, outDir: tracksRoot, id, jsRuntime: process.execPath });
         const name = cleanText(result.title, 60) || 'Trilha do YouTube';
         return sendJson(res, 200, { ok: true, id, file: result.file, name });
       } catch (error) {

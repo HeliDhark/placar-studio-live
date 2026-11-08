@@ -141,3 +141,11 @@ test('o Exportar pacote leva o youtube-tracks.js mas não o yt-dlp', () => {
   assert.match(source, /PACKAGE_FILES = \[[^\]]*'youtube-tracks\.js'/);
   assert.doesNotMatch(source, /addFolder\([^)]*ferramentas/);
 });
+
+test('yt-dlp: mensagens certas (robô/excesso ≠ idade; "webpage" não é idade) e o runtime do node vai junto', () => {
+  assert.equal(YoutubeTracks.friendlyError("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies"), 'O YouTube barrou o download por excesso de pedidos. Espere alguns minutos e tente de novo.');
+  assert.equal(YoutubeTracks.friendlyError('ERROR: [youtube] abc: Sign in to confirm your age. This video may be inappropriate for some users.'), 'O YouTube pede login para esse vídeo (restrição de idade).');
+  assert.match(YoutubeTracks.friendlyError('ERROR: [youtube] abc: Unable to download webpage'), /^O yt-dlp não conseguiu: Unable to download webpage/, '"webpage" tem "age" mas não é idade');
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../server.js'), 'utf8');
+  assert.match(src, /downloadAudio\(\{ exe: ytdlpPath\(\), videoId, outDir: tracksRoot, id, jsRuntime: process\.execPath \}\)/);
+});
