@@ -253,7 +253,7 @@
       groups.forEach(group => groupSelect.appendChild(new Option(group.name, group.id)));
       // Todos os grupos: uma página por grupo, um depois do outro.
       if (groups.length > 1) groupSelect.appendChild(new Option('Todos os grupos', 'all'));
-      if (groups.length > 1) groupSelect.appendChild(new Option('Todos os grupos (numa tela, Geométrico)', 'grid'));
+      if (groups.length > 1) groupSelect.appendChild(new Option('Todos os grupos (numa tela, Geométrico e TV)', 'grid'));
       if (groups.some(group => group.id === previousGroup) || (['all', 'grid'].includes(previousGroup) && groups.length > 1)) groupSelect.value = previousGroup;
     }
     $('#tableGroupField').style.display = groups.length ? '' : 'none';

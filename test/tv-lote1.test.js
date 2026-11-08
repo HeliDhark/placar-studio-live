@@ -73,3 +73,19 @@ test('lote 2 do Modelo TV: estádio com cidade e público na faixa e o clima à 
   const control = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
   for (const title of ['Estádio e clima', 'Contagem regressiva', 'Melhor em campo']) assert.match(control, new RegExp(`MODELO GEOMÉTRICO E MODELO TV</span><h2>${title}`));
 });
+
+test('lote 3 do Modelo TV: células do confronto, grade dos grupos e nome curto da competição', () => {
+  const { PlacarTvLote3Rules: R } = load('tv-lote3.js');
+  assert.deepEqual(plain(R.splitCell('3 × 0 (2023)')), { main: '3 × 0', sub: '2023', kind: 'below' });
+  assert.deepEqual(plain(R.splitCell('2 de 3')), { main: '2', sub: 'de 3', kind: 'after' });
+  assert.deepEqual(plain(R.splitCell('—')), { main: '—', sub: '', kind: '' });
+  assert.deepEqual(plain([2, 4, 6, 8].map(count => R.groupsGrid(count, 4).cols)), [2, 2, 3, 4], 'até 4 por linha');
+  const eight = R.groupsGrid(8, 4);
+  assert.ok(eight.top + eight.rows * eight.blockH + (eight.rows - 1) * eight.gap <= 1080, 'oito grupos cabem na tela');
+  assert.ok(eight.left >= 0 && eight.left + eight.cols * eight.width + (eight.cols - 1) * eight.colGap <= 1920);
+  assert.equal(R.shortTitle('ARTILHARIA · CAMPEONATO BRASILEIRO'), 'ARTILHARIA · BRASILEIRÃO');
+  assert.equal(R.shortTitle('CAMPEONATO PAULISTA · FASE DE GRUPOS'), 'PAULISTA · FASE DE GRUPOS');
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/overlay.html'), 'utf8'), /tv-lote3\.js/);
+  const control = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
+  for (const title of ['Confronto direto', 'Artilharia']) assert.match(control, new RegExp(`MODELO GEOMÉTRICO E MODELO TV</span><h2>${title}`));
+});

@@ -211,7 +211,8 @@
   // Escalação, apresentação dos times, tabela completa ou copa no ar: o placar espera.
   const model3LineupBusy = () => Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy())
     || Boolean(model3TableLink && model3TableLink.busy()) || Boolean(model3CupLink && model3CupLink.busy())
-    || Boolean(window.PlacarTvRound && window.PlacarTvRound.busy()) || Boolean(window.PlacarTvHalfStats && window.PlacarTvHalfStats.busy());
+    || Boolean(window.PlacarTvRound && window.PlacarTvRound.busy()) || Boolean(window.PlacarTvHalfStats && window.PlacarTvHalfStats.busy())
+    || [window.PlacarTvH2h, window.PlacarTvScorers, window.PlacarTvGroups].some(item => item && item.busy());
   function renderModel3(game, module, shouldShow) {
     const model3 = window.PlacarModel3;
     if (!model3) return;
@@ -237,7 +238,9 @@
     if (model3IntroLink) model3IntroLink.update(visual.introShow || {}, game, scoreboardModule.template, { blocked: Boolean(model3LineupLink && model3LineupLink.busy()) });
     // Tabelas (Modelo 3): mini com o placar no ar; completa tira o placar.
     const tableState = { catalog: state.catalog, liveRounds: visual.liveRounds || {}, blocked: Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy()) || Boolean(model3CupLink && model3CupLink.busy()) };
-    if (model3TableLink) model3TableLink.update(visual.tableShow || {}, game, scoreboardModule.template, tableState);
+    // Grade de todos os grupos (groupId 'grid'): é da tela de grupos; a tabela do TV não toca.
+    const tvTableShow = (visual.tableShow || {}).groupId === 'grid' ? { ...visual.tableShow, action: 'hide' } : (visual.tableShow || {});
+    if (model3TableLink) model3TableLink.update(tvTableShow, game, scoreboardModule.template, tableState);
     // Copa (Modelo 3): espera escalação, apresentação e tabela completa.
     if (model3CupLink) model3CupLink.update(visual.cupShow || {}, game, scoreboardModule.template, { catalog: state.catalog, blocked: Boolean(model3LineupLink && model3LineupLink.busy()) || Boolean(model3IntroLink && model3IntroLink.busy()) || Boolean(model3TableLink && model3TableLink.busy()) });
     if (window.PlacarGeoCup) window.PlacarGeoCup.update(visual.cupShow || {}, game, scoreboardModule.template === 'geometrico', { catalog: state.catalog }, () => renderScoreboard());
@@ -256,6 +259,10 @@
     const isTv = scoreboardModule.template === 'tv';
     if (window.PlacarTvRound) window.PlacarTvRound.update(visual.roundShow || {}, game, isTv, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
     if (window.PlacarTvHalfStats) window.PlacarTvHalfStats.update(visual.halfStatsShow || {}, game, isTv, () => renderScoreboard());
+    // Lote 3 (Modelo TV): confronto direto, artilharia (tela cheia ou canto) e todos os grupos numa tela.
+    if (window.PlacarTvH2h) window.PlacarTvH2h.update(visual.h2hShow || {}, game, isTv, () => renderScoreboard());
+    if (window.PlacarTvScorers) window.PlacarTvScorers.update(visual.scorersShow || {}, game, isTv, state.catalog, () => renderScoreboard());
+    if (window.PlacarTvGroups) window.PlacarTvGroups.update(visual.tableShow || {}, game, isTv, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
     // Lote 2 (Modelo TV): melhor em campo, estádio e clima (canto de baixo) e contagem regressiva.
     if (window.PlacarTvMotm) window.PlacarTvMotm.update(visual.motmShow || {}, game, isTv);
     if (window.PlacarTvVenue) window.PlacarTvVenue.update(visual.venueShow || {}, game, isTv);
