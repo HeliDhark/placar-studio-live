@@ -13,6 +13,7 @@
       name: snap.name,
       crest: snap.crest || '',
       color: snap.primary || (snap.colors && snap.colors.light) || '',
+      secondary: snap.secondary || '',
       formation: snap.formation || '',
       lines: snap.lines.filter(line => line.length).map(line => line.map(player => ({
         number: String(player.number === undefined || player.number === null ? '' : player.number).trim(),
@@ -45,6 +46,10 @@
   const TAG = { left: 165, top: 918, height: 54, crest: 64, nameWidth: 262, formWidth: 128 };
   const BAR = { left: 165, top: 978, width: 1479, height: 53 };
   const LIME = '#cdfe92';
+  // Cor da varredura em cada modelo: verde-limão no TV, branco no Geométrico, cinza claro no Linha.
+  const WIPE_COLOR = { tv: LIME, geo: '#ffffff', linha: '#d9d9d9' };
+  // Nome de cada linha (etiqueta branca do Geométrico): goleiro, defesa, meio-campo(s), ataque.
+  const lineName = (index, total) => (index === 0 ? 'GOLEIRO' : index === 1 ? 'DEFESA' : index === total - 1 ? 'ATAQUE' : 'MEIO-CAMPO');
   const ease = t => { t = Math.max(0, Math.min(1, t)); return 1 - Math.pow(1 - t, 3); };
 
   const make = (className, parent, tag = 'div') => {
@@ -77,11 +82,12 @@
   let t0 = 0;
   let rafId = 0;
   let onDone = null;
+  let style = 'tv';
 
   function build() {
     const root = document.getElementById('overlayRoot') || document.body;
-    box = make('tvlb-box', root);
-    const family = textFont();
+    box = make(`tvlb-box is-${style}`, root);
+    const family = style === 'tv' ? textFont() : '';
     if (family) box.style.fontFamily = family;
     const tag = make('tvlb-tag', box);
     Object.assign(tag.style, { left: `${TAG.left}px`, top: `${TAG.top}px`, height: `${TAG.height}px` });
@@ -98,13 +104,25 @@
     line = make('tvlb-line', bar);
     const wipe = make('tvlb-wipe', box);
     Object.assign(wipe.style, { left: `${BAR.left}px`, top: `${BAR.top}px`, width: `${BAR.width}px`, height: `${BAR.height}px`, background: LIME });
-    parts = { tag, name, nameText, form, crest, bar, wipe };
+    wipe.style.background = WIPE_COLOR[style] || LIME;
+    // Geométrico: etiqueta branca com o nome da linha e a faixinha das cores do time embaixo da barra.
+    const label = style === 'geo' ? make('tvlb-label', box) : null;
+    const strip = style === 'geo' ? make('tvlb-strip', box) : null;
+    if (strip) Object.assign(strip.style, { left: `${BAR.left}px`, top: `${BAR.top + BAR.height}px`, width: `${BAR.width}px` });
+    parts = { tag, name, nameText, form, crest, bar, wipe, label, strip };
   }
 
   function showTeam(index) {
     const team = plan[index];
     const color = lift(team.color);
-    parts.name.style.background = `linear-gradient(90deg, ${color}, ${darken(color, 0.35)})`;
+    // TV: degradê na cor do time; Geométrico: bloco preto (a cor vai na faixinha); Linha: pílula na cor do time.
+    parts.name.style.background = style === 'geo' ? '#000' : style === 'linha' ? color : `linear-gradient(90deg, ${color}, ${darken(color, 0.35)})`;
+    if (parts.strip) {
+      const P = window.Placar;
+      const colors = P && P.geoStripColors ? P.geoStripColors({ primary: team.color, secondary: team.secondary }) : [color];
+      const paint = P && P.geoStripPaint ? P.geoStripPaint(colors, 0, 100) : color;
+      parts.strip.style.background = String(paint).includes('%') ? `linear-gradient(90deg, ${paint})` : paint;
+    }
     parts.nameText.textContent = team.name;
     parts.form.textContent = team.formation;
     if (team.crest) { parts.crest.style.visibility = ''; parts.crest.src = team.crest; } else parts.crest.style.visibility = 'hidden';
@@ -115,6 +133,7 @@
     if (shown.team !== teamIndex) showTeam(teamIndex);
     shown = { team: teamIndex, line: lineIndex };
     const players = plan[teamIndex].lines[lineIndex];
+    if (parts.label) parts.label.textContent = `ESCALAÇÃO · ${lineName(lineIndex, plan[teamIndex].lines.length)}`;
     line.textContent = '';
     players.forEach(player => {
       const cell = make('tvlb-player', line);
@@ -125,7 +144,8 @@
       // Nome que não cabe na vaga: só o sobrenome (como a Globo); se ainda não couber, letra menor (até 20 px).
       const fits = () => cell.scrollWidth <= cell.clientWidth;
       if (!fits() && window.Placar && window.Placar.shortPlayerName) label.textContent = window.Placar.shortPlayerName(player.name).toLocaleUpperCase('pt-BR');
-      for (let size = 26; !fits() && size >= 20; size -= 1) cell.style.fontSize = size + "px";
+      const base = style === 'geo' ? 34 : 26;
+      for (let size = base; !fits() && size >= base - 8; size -= 1) cell.style.fontSize = size + "px";
     });
   }
 
@@ -197,7 +217,10 @@
   // entram nos titulares). Só no Modelo TV; a primeira leitura só anota o pedido.
   let lastRequestId = 0;
   let seeded = false;
-  function update(request = {}, game = null, active = false) {
+  function update(request = {}, game = null, active = false, options = {}) {
+    const wanted = options.style || 'tv';
+    if (box && wanted !== style) stop();
+    style = wanted;
     if (box && !active) stop();
     if (!active || !seeded) { seeded = true; lastRequestId = request.id || 0; return; }
     if (!request.id || request.id === lastRequestId) return;
@@ -205,7 +228,7 @@
     if (request.action !== 'show') { stop(); return; }
     if (!game || !window.Placar || !window.Placar.model3LineupSnapshot) return;
     const sides = request.mode === 'both' ? ['home', 'away'] : [request.mode === 'away' ? 'away' : 'home'];
-    const snapshots = sides.map(side => ({ ...window.Placar.model3LineupSnapshot(game, side, {}), primary: ((game.teams || {})[side] || {}).primary || '' }));
+    const snapshots = sides.map(side => ({ ...window.Placar.model3LineupSnapshot(game, side, {}), primary: ((game.teams || {})[side] || {}).primary || '', secondary: ((game.teams || {})[side] || {}).secondary || '' }));
     start(snapshots);
   }
 

@@ -1985,7 +1985,7 @@
     $('#showLineupBar').addEventListener('click', () => {
       const mode = $('#lineupQuickSide').value;
       control.queuePatch({ visual: { lineupBarShow: { id: Date.now(), action: 'show', mode } } });
-      control.toast(`Faixa de escalação ${mode === 'both' ? 'dos dois times' : mode === 'home' ? 'da casa' : 'do visitante'} no ar (Modelo TV).`);
+      control.toast(`Faixa de escalação ${mode === 'both' ? 'dos dois times' : mode === 'home' ? 'da casa' : 'do visitante'} no ar.`);
     });
     // Escalação do Modelo 3: Avançar passa para a próxima parte; Automático liga/desliga o andar sozinho.
     $('#advanceLineup').addEventListener('click', () => updateLineup(lineup => { lineup.advanceId = Date.now(); }));
