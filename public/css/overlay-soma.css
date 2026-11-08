@@ -1,6 +1,6 @@
 /* Modelo Soma: Cocogoose Pro Bold (a versão trial troca os algarismos por um selo, então os números vêm da League Spartan). */
-@font-face{font-family:'Soma';src:url('../fonts/league-spartan-latin-700-normal.woff2') format('woff2');font-weight:700;unicode-range:U+0030-0039;font-display:block}
-@font-face{font-family:'Soma';src:url('../fonts/cocogoose-pro-bold-trial.ttf') format('truetype');font-weight:700;unicode-range:U+0000-002F,U+003A-FFFF;font-display:block}
+@font-face{font-family:'Soma';src:url('../fonts/league-spartan-latin-700-normal.woff2') format('woff2');font-weight:700;unicode-range:U+0030-003A;font-display:block}
+@font-face{font-family:'Soma';src:url('../fonts/cocogoose-pro-bold-trial.ttf') format('truetype');font-weight:700;unicode-range:U+0000-002F,U+003B-FFFF;font-display:block}
 .soma-root{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;transform-origin:0 0;z-index:5}
 .soma-box{position:absolute;inset:0;font-family:'Soma','League Spartan',Arial,sans-serif;font-weight:700;color:#fff}
 .soma-box>div{position:absolute;box-sizing:border-box}
