@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="css/live.css?v=1.0.141">
   <link rel="stylesheet" href="css/prepare.css?v=1.0.141">
   <link rel="stylesheet" href="css/scenes.css?v=1.0.141">
+  <link rel="stylesheet" href="css/obs-remover.css?v=1.0.141">
   <link rel="stylesheet" href="css/catalog.css?v=1.0.141">
 </head>
 <body>
@@ -20,6 +21,7 @@
         <button class="nav-item" data-page-target="prepare"><span aria-hidden="true">✎</span>Preparar jogo</button>
         <button class="nav-item" data-page-target="scenes"><span aria-hidden="true">◫</span>Cenas do OBS</button>
         <button class="nav-item" data-page-target="library"><span aria-hidden="true">◆</span>Banco esportivo</button>
+        <button class="nav-item" data-page-target="obsremove"><span aria-hidden="true">✂</span>Remover placar</button>
         <button class="nav-item" data-page-target="settings"><span aria-hidden="true">⚙</span>Ajustes</button>
       </nav>
       <div class="sidebar-foot"><i id="serverDot"></i><span id="serverText">Conectando…</span></div>
@@ -861,6 +863,33 @@
         </div>
       </section>
 
+      <section id="obsRemoverPage" class="page obs-remover" data-page="obsremove">
+        <div class="obs-remover-grid">
+          <div class="obs-remover-side">
+            <article class="card"><div class="card-head"><div><span class="eyebrow">PASSO 1</span><h2>Conexão com o OBS</h2></div></div>
+              <label>Endereço<input id="obsUrl" placeholder="ws://127.0.0.1:4455"></label>
+              <label>Senha do WebSocket<input id="obsPassword" type="password" autocomplete="off"></label>
+              <label class="switch"><input id="obsRemember" type="checkbox"><span></span>Lembrar a senha neste computador</label>
+              <div class="button-row"><button id="obsConnect" class="button primary" type="button">Conectar</button></div>
+              <p id="obsStatus" class="obs-status"></p>
+              <p class="hint">No OBS: Ferramentas → Configurações do WebSocket → Ativar servidor WebSocket. Precisa do plugin Shader Filter.</p>
+            </article>
+            <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">PASSO 2</span><h2>Onde está a transmissão</h2></div></div>
+              <label>Fonte do OBS com o jogo<select id="obsSource"></select></label>
+              <div class="button-row"><button id="obsShot" class="button" type="button">Tirar foto da fonte</button></div>
+              <p class="hint">A foto serve só para marcar. Cada recorte vira um filtro "Remover placar N" nessa fonte, no OBS.</p>
+            </article>
+            <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">PASSO 3</span><h2>Recortes</h2></div><button id="obsAllOff" class="button ghost" type="button">Desligar todos</button></div>
+              <div id="obsCuts" class="obs-cuts"></div>
+              <p class="hint">Arraste na foto em volta do placar da emissora (deixe 2–3 px de folga). O logo da emissora não precisa marcar. "Copiar de ao lado" cobre com outro pedaço da imagem; "Mostrar" pinta de vermelho para conferir.</p>
+            </article>
+          </div>
+          <article class="card obs-remover-photo"><div class="card-head"><div><span class="eyebrow">FOTO DA FONTE</span><h2>Marque o placar</h2></div></div>
+            <div id="obsStage" class="obs-stage"><img id="obsPhoto" alt=""><div id="obsRects" class="obs-rects"></div><p class="obs-empty">Conecte, escolha a fonte e tire uma foto.</p></div>
+          </article>
+        </div>
+      </section>
+
       <section id="settingsWorkspace" class="page" data-page="settings">
         <div class="settings-intro"><span class="eyebrow">AJUSTES</span><h2>Controle remoto, alimentadores e backup</h2><p>A aparência das cenas fica em Cenas do OBS. Aqui ficam só as conexões e a segurança.</p></div>
 
@@ -968,5 +997,6 @@
   <script src="js/prepare.js?v=1.0.141"></script>
   <script src="js/scenes.js?v=1.0.141"></script>
   <script src="js/settings.js?v=1.0.141"></script>
+  <script src="js/obs-remover.js?v=1.0.141"></script>
 </body>
 </html>

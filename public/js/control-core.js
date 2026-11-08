@@ -9,6 +9,7 @@
     prepare: ['Preparar jogo', 'Fonte, times, competição e escalação, passo a passo.'],
     scenes: ['Cenas do OBS', 'Saídas do OBS e toda a aparência de cada cena.'],
     library: ['Banco esportivo', 'Cadastros reutilizáveis de competições, equipes e profissionais.'],
+    obsremove: ['Remover placar', 'Some com o placar da emissora na fonte do OBS: marque na foto e o OBS cobre o pedaço.'],
     settings: ['Ajustes', 'Controle remoto, alimentadores e backup.']
   };
 

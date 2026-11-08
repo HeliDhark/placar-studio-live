@@ -1,6 +1,6 @@
 // Remover placar — efeito para o plugin "Shader Filter" (obs-shaderfilter) do OBS.
 // Apaga um recorte retangular da imagem (o placar da emissora) e preenche com a imagem em volta dele.
-// O Placar Studio Live configura os números deste filtro sozinho (tela "Remover placar"); dá também para ajustar à mão.
+// O Placar Studio Live configura os números deste filtro sozinho (página "Remover placar" do painel, pelo WebSocket do OBS); dá também para ajustar à mão.
 // Modo 0 = copiar de ao lado (cobre o recorte com outro pedaço da própria imagem, deslocado por DeslocX/DeslocY;
 //          em cima de torcida fica quase invisível e continua se mexendo, porque é o vídeo ao vivo).
 // Modo 1 = preencher com a imagem em volta (puxa as cores das quatro bordas para dentro, pesando pela distância).
