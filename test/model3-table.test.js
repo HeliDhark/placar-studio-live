@@ -71,16 +71,27 @@ test('completa: entra, fica fixa até Retirar e esmaece', async () => {
   assert.equal(done, true);
 });
 
-test('textos da mini (linhas do tempo reais): sigla, P, J e posição; linhas a mais somem', () => {
+test('textos da mini (linhas do tempo reais): sigla, P e posição (sem J, como na Globo); linhas a mais somem', () => {
   const { table, texts } = loadTable();
   table.drawAt(snapshot('mini', [[line(1, 'FLA', 'Flamengo'), line(2, 'PAL', 'Palmeiras'), line(14, 'BOT', 'Botafogo', { guaranteed: true, color: '#0c70b3' })]]), 6000);
-  for (const text of ['FLA', 'PAL', 'BOT', 'BRASILEIRÃO', '1', '2', '29', '28', '16', '10']) assert.ok(texts.includes(text), `${text}: ${texts.join('|')}`);
+  for (const text of ['FLA', 'PAL', 'BOT', 'BRASILEIRÃO', '1', '2', '29', '28', '16']) assert.ok(texts.includes(text), `${text}: ${texts.join('|')}`);
   assert.ok(texts.includes('14'), 'número da vaga garantida sozinho (centralizado)');
   assert.ok(texts.includes('•'), 'bolinha desenhada à direita do número');
   assert.equal(texts.includes('14•'), false);
   assert.equal(texts.includes('CLU'), false);
   assert.equal(texts.includes('00'), false);
   assert.equal(texts.includes('4'), false, 'a linha 4 do pacote não aparece');
+  assert.equal(texts.includes('10'), false, 'coluna J escondida');
+  assert.equal(texts.includes('J'), false, 'cabeçalho J escondido');
+});
+
+test('título curto da mini: sem CAMPEONATO e sem AO VIVO (grupo continua)', () => {
+  const { table, texts } = loadTable();
+  table.drawAt({ kind: 'mini', title: 'CAMPEONATO BRASILEIRO · AO VIVO', pages: [[line(1, 'FLA', 'Flamengo')]] }, 6000);
+  assert.ok(texts.includes('BRASILEIRÃO'), texts.join('|'));
+  const other = loadTable();
+  other.table.drawAt({ kind: 'mini', title: 'LIBERTADORES · GRUPO A · AO VIVO', pages: [[line(1, 'FLA', 'Flamengo')]] }, 6000);
+  assert.ok(other.texts.includes('LIBERTADORES · GRUPO A'), other.texts.join('|'));
 });
 
 test('textos da completa (linhas do tempo reais): nome, P, J, V, SG e GP', () => {

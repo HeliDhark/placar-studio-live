@@ -117,7 +117,8 @@ test('retrato da tabela para a tela: competição do jogo, grupo, recortes e pá
   assert.equal(page.title, 'BRASILEIRÃO');
   assert.equal(page.pages.length, 1);
   assert.equal(page.pages[0].length, 10);
-  assert.deepEqual(page.pages[0][0], { position: 1, abbr: 'T01', name: 'T01', p: 72, j: 24, w: 24, sg: 0, gf: 0, color: '#17bc4b', guaranteed: false, delta: 0 });
+  assert.deepEqual(page.pages[0][0], { position: 1, abbr: 'T01', name: 'T01', p: 72, j: 24, w: 24, sg: 0, gf: 0, color: '#17bc4b', guaranteed: false, delta: 0, inGame: true }, 't01 joga: inGame');
+  assert.equal(page.pages[0][1].inGame, false);
   assert.equal(page.pages[0][5].color, '');
   assert.equal(plain(S.tableSnapshot(catalog, { kind: 'full', mode: 'page', page: 2 }, game)).pages[0].length, 12, 'completa com mais de 20: páginas iguais (24 = 12 + 12)');
   assert.deepEqual(plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'all' }, game)).pages.map(list => list.length), [10, 10, 4]);
@@ -173,7 +174,7 @@ test('"Ao redor do jogo": janela de 5 com os dois times, ou dois blocos de 3 com
   assert.equal(detail.group, '');
   assert.equal(detail.pages[0][1].primary, '#e33b2f', 'time sem cor: a padrão');
   const plainRow = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'around' }, game)).pages[0][0];
-  assert.deepEqual(Object.keys(plainRow), ['position', 'abbr', 'name', 'p', 'j', 'w', 'sg', 'gf', 'color', 'guaranteed', 'delta'], 'sem detalhe, como sempre');
+  assert.deepEqual(Object.keys(plainRow), ['position', 'abbr', 'name', 'p', 'j', 'w', 'sg', 'gf', 'color', 'guaranteed', 'delta', 'inGame'], 'sem detalhe, como sempre');
 });
 
 // Classificação ao vivo.

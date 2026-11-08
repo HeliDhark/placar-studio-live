@@ -17,6 +17,15 @@
   const ARROW_DOWN = '#e8141c';
   const BADGE_GAP = 6;
   const MINI_TITLE_WIDTH = 136;
+  const LIME = '#ffcdfe92';
+  const MINI_RIGHT = 410;
+  // Título curto da mini (como "BRASILEIRÃO" na Globo): sem "CAMPEONATO" na frente e sem o " · AO VIVO".
+  const SHORT_TITLES = { 'CAMPEONATO BRASILEIRO': 'BRASILEIRÃO', 'BRASILEIRO SÉRIE A': 'BRASILEIRÃO', 'CAMPEONATO BRASILEIRO SÉRIE A': 'BRASILEIRÃO' };
+  const miniTitle = title => {
+    const parts = String(title || '').split(' · ').filter(part => part !== 'AO VIVO');
+    parts[0] = SHORT_TITLES[parts[0]] || parts[0].replace(/^CAMPEONATO\s+/, '');
+    return parts.join(' · ');
+  };
   // Completa: o projeto do pacote é parado (camadas de 16 a 2048 ms). A cena fica num instante fixo e a entrada é uma
   // cortina: título e cabeçalho primeiro, depois as linhas uma a uma (como a chave da copa).
   const FULL_SCENE_MS = 1000;
@@ -92,10 +101,14 @@
     const item = layer => rows[row(layer)] || null;
     const x = layer => (valueAt(layer.tracks.location, TIMES[kind].rest) || [0])[0];
     const parentColor = layer => { const parent = map.parentOf(layer); return parent ? String(parent.fill && parent.fill.color).toLowerCase() : ''; };
+    const colorOf = layer => String(layer.fill && layer.fill.color || '').toLowerCase();
+    // Mini como na transmissão da Globo: só a coluna P (a caixa branca do J, o número e o cabeçalho J somem).
+    const miniJ = layer => kind === 'mini' && ((layer.kind === 'shape' && colorOf(layer) === '#ffffffff' && row(layer) >= 0)
+      || (layer.kind === 'text' && ['00', 'J'].includes(String(layer.text.content).trim()) && x(layer) >= 410));
     return {
       text(layer, original) {
         const content = String(original || '').trim();
-        if (TITLES.includes(content)) return data.title;
+        if (TITLES.includes(content)) return kind === 'mini' ? miniTitle(data.title) : data.title;
         const entry = item(layer);
         if (!entry) return original;
         if (content === 'CLU') return entry.abbr;
@@ -109,12 +122,18 @@
         }
         return original;
       },
-      hidden: layer => row(layer) >= 0 && !item(layer),
+      hidden: layer => (row(layer) >= 0 && !item(layer)) || miniJ(layer),
       fill(layer, original, context) {
         const color = String(original || '').toLowerCase();
         const entry = item(layer);
-        // Caixa mais à direita da linha (J na mini; J/V/SG/GP na completa): onde o selo ao vivo encosta.
-        if (entry && context && color === (kind === 'mini' ? '#ffffffff' : '#ffe3dee4')) {
+        // Mini: pontos em branco e a sigla dos times do jogo em verde-limão (como na transmissão).
+        if (kind === 'mini' && entry && layer.kind === 'text') {
+          const content = String(layer.text.content).trim();
+          if (content === '00') return '#ffffffff';
+          if (content === 'CLU' && entry.inGame) return LIME;
+        }
+        // Fim da linha (painel escuro na mini; caixa J/V/SG/GP na completa): onde o selo ao vivo encosta.
+        if (entry && context && color === (kind === 'mini' ? '#ff161616' : '#ffe3dee4')) {
           const m = context.getTransform();
           const [w, h] = layer.size || [100, 100];
           marks[row(layer)] = { right: m.e + Math.abs(m.a) * w, y: m.f, half: Math.abs(m.d) * h };
@@ -173,7 +192,15 @@
   function paint(ctx, kind, data, rows, ms, marks) {
     const map = layout(kind);
     if (kind === 'full') paintFull(ctx, map, data, rows, ms, marks);
-    else drawScene(ctx, map.scene, ms, makeBind(kind, data, rows, marks));
+    else {
+      // Sem a coluna J, o cabeçalho azul termina junto com as linhas (corte no fim do painel dos pontos).
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, MINI_RIGHT, 1080);
+      ctx.clip();
+      drawScene(ctx, map.scene, ms, makeBind(kind, data, rows, marks));
+      ctx.restore();
+    }
   }
 
   function currentMs() {
