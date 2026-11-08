@@ -39,7 +39,7 @@ test('faixa de escalação: linha do tempo (entrada, 3,2 s por linha, varredura 
 
 test('faixa de escalação nos três modelos: o overlay liga no TV, no Geométrico e no Linha, cada um no seu desenho', () => {
   const overlay = fs.readFileSync(path.join(__dirname, '../public/js/overlay.js'), 'utf8');
-  assert.match(overlay, /const lineupBarStyle = \{ tv: 'tv', geometrico: 'geo', linha: 'linha' \}\[scoreboardModule\.template\]/);
+  assert.match(overlay, /const lineupBarStyle = \{ tv: 'tv', geometrico: 'geo', linha: 'linha', soma: 'soma' \}\[scoreboardModule\.template\]/);
   const css = fs.readFileSync(path.join(__dirname, '../public/css/overlay.css'), 'utf8');
   for (const rule of ['.tvlb-box.is-geo .tvlb-name', '.tvlb-box.is-linha .tvlb-bar', '.tvlb-label', '.tvlb-strip']) assert.ok(css.includes(rule), rule);
 });

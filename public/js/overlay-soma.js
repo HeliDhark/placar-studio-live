@@ -117,6 +117,8 @@
   let goal = null; // { side, start }
   const displayed = { home: null, away: null };
   let raf = 0;
+  // Gaveta das faixas (js/soma-strips.js): altura aberta embaixo da faixa azul; o relógio desce junto.
+  let drawerH = 0;
 
   function build() {
     root.textContent = '';
@@ -249,6 +251,8 @@
     Object.assign(el.blue.style, { left: `${C - half}px`, width: `${half * 2}px` });
     clip(el.clock, 1, true);
     el.clock.style.clipPath = `inset(0 0 ${(1 - span(t, 2450, 2850)) * 100}% 0)`;
+    el.clock.style.top = `${126 + drawerH}px`;
+    el.shoot.style.top = `${126 + drawerH}px`;
     Object.assign(el.shoot.style, { left: `${C - g.half}px`, width: `${g.width}px`, clipPath: `inset(0 0 ${(1 - span(t, 2450, 2850)) * 100}% 0)` });
     el.comp.style.left = `${C - 230}px`;
     // Números: o mostrado só troca no fim da onda (gol) ou na hora (correção de placar).
@@ -337,8 +341,15 @@
       loop();
     },
     cancelGoal() { goal = null; frame(performance.now()); },
+    // Gaveta: camada do placar (acompanha posição/escala da cena), medidas do momento e altura aberta.
+    layer: () => (el ? el.box : null),
+    geometry: () => { const g = layout(open); return { center: C, left: C - g.half, width: g.width, top: Y + H + 14, crest: g.crest, sig: g.sig, num: g.num, tile: g.tile }; },
+    setDrawer(height) {
+      drawerH = Math.max(0, Number(height) || 0);
+      if (el) { el.clock.style.top = `${126 + drawerH}px`; el.shoot.style.top = `${126 + drawerH}px`; }
+    },
     hide() { if (shown) { shown = false; goal = null; phase = 'leaving'; phaseStart = performance.now(); loop(); } },
-    debug: () => ({ shown, phase, open, goal: Boolean(goal), displayed: { ...displayed } })
+    debug: () => ({ shown, phase, open, goal: Boolean(goal), displayed: { ...displayed }, drawer: drawerH })
   };
   window.PlacarSoma = api;
 })();

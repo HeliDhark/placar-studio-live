@@ -19,6 +19,7 @@
   let lastStatShowId = null;
   let lastPageStepId = null;
   let lastLinhaStatId = null;
+  let lastSomaStatId = null;
   // Faixa "Confronto do jogo": troca de linha a cada 3 s (entrada da faixa: 1716 ms).
   const TIE_STRIP_IN = 1716;
   const TIE_STRIP_STEP = 3000;
@@ -347,7 +348,7 @@
     if (window.PlacarTvNext) window.PlacarTvNext.update(visual.nextShow || {}, state.catalog || {}, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, onEnter: () => { if (window.PlacarTvPromo) window.PlacarTvPromo.stop(true); } });
     if (window.PlacarTvPromo) window.PlacarTvPromo.update(visual.promoShow || {}, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, onEnter: () => { if (window.PlacarTvNext) window.PlacarTvNext.stop(true); } });
     // Faixa de escalação (TV, Geométrico e Linha, cada um no seu desenho): no pé da tela, a escalação do momento linha por linha.
-    const lineupBarStyle = { tv: 'tv', geometrico: 'geo', linha: 'linha' }[scoreboardModule.template] || '';
+    const lineupBarStyle = { tv: 'tv', geometrico: 'geo', linha: 'linha', soma: 'soma' }[scoreboardModule.template] || '';
     if (window.PlacarTvLineupBar) window.PlacarTvLineupBar.update(visual.lineupBarShow || {}, game, Boolean(lineupBarStyle), { style: lineupBarStyle || 'tv' });
     // Textos (Modelo TV e Modelo Geométrico): GC de nome, lower third e entrevista; as telas cheias têm a vez.
     if (window.PlacarTvTexts) window.PlacarTvTexts.update({ name: visual.nameShow, text: visual.textShow, interview: visual.interviewShow, result: visual.resultShow, crowd: visual.crowdShow, matchup: visual.matchupShow, poll: visual.pollShow }, isTvOrGeo, { blocked: cornerBlocked, geo: isGeo, game, catalog: state.catalog });
@@ -388,6 +389,7 @@
     // Modelo Geométrico: Modelo 3 e Linha saem; o gol só troca o número (a animação do gol vem depois).
     const geo = window.PlacarGeometrico;
     if (scoreboardModule.template !== 'soma' && window.PlacarSoma) window.PlacarSoma.hide();
+    if (scoreboardModule.template !== 'soma' && window.PlacarSomaStrips) window.PlacarSomaStrips.clear();
     if (scoreboardModule.template === 'geometrico' && geo) {
       if (model3) model3.deactivate();
       leaveLinha(visual, game, templateChanged);
@@ -492,6 +494,26 @@
         else if ((event.type === 'goal' || event.type === 'goalTest') && somaShown && (side === 'home' || side === 'away')) window.PlacarSoma.goal(side);
       });
       renderSoma(game, scoreboardPlacement(scoreboardModule), somaShown, firstRender);
+      // Faixas do Soma (gaveta embaixo da faixa azul): autor, cartão, substituição, VAR e a estatística do Ao vivo.
+      const somaStrips = window.PlacarSomaStrips;
+      const somaRules = window.PlacarSomaStripRules;
+      if (somaStrips && somaRules) {
+        somaStrips.setGame(game);
+        somaStrips.setLive(somaShown);
+        fresh.forEach(event => {
+          if (event.type === 'goalCancel') { somaStrips.drop('goal'); return; }
+          somaRules.fromEvent(event, game).forEach(somaStrips.play);
+        });
+        const somaStat = visual.statShow || {};
+        if (lastSomaStatId === null) lastSomaStatId = somaStat.id || 0;
+        else if (somaStat.id && somaStat.id !== lastSomaStatId) {
+          lastSomaStatId = somaStat.id;
+          if (somaStat.active) somaStrips.play(somaRules.statStrip(game, window.Placar.model3StatSnapshot(game, somaStat, state.catalog, 0), somaStat.seconds, somaStat.fixed));
+          else somaStrips.drop('stat');
+        }
+        const varSoma = visual.varShow || {};
+        if (firstRender && varSoma.phase === 'check' && varSoma.id) somaRules.fromEvent({ type: 'var', data: varSoma }, game).forEach(somaStrips.play);
+      }
       return;
     }
     // Antes do placar: VAR, cartão e substituição entram na fila antes de o placar tocar a animação do cartão
