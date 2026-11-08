@@ -1,0 +1,202 @@
+(function () {
+  'use strict';
+
+  // Faixa de escalação do Modelo TV (como na transmissão da Globo, Flu×Santos 18/10): no pé da tela, uma etiqueta com
+  // escudo + nome do time na cor dele + esquema; embaixo uma barra escura que mostra uma linha do time por vez
+  // (goleiro, defesa, meio, ataque), número em verde-limão e nome em branco. A troca de linha (e de time) é uma
+  // varredura verde-limão da esquerda para a direita.
+
+  // ---- Regras puras (testadas) ----
+  // Linhas de cada time a partir dos retratos da escalação (window.Placar.model3LineupSnapshot).
+  function barPlan(snapshots) {
+    return (snapshots || []).filter(snap => snap && (snap.lines || []).some(line => line.length)).map(snap => ({
+      name: snap.name,
+      crest: snap.crest || '',
+      color: snap.primary || (snap.colors && snap.colors.light) || '',
+      formation: snap.formation || '',
+      lines: snap.lines.filter(line => line.length).map(line => line.map(player => ({
+        number: String(player.number === undefined || player.number === null ? '' : player.number).trim(),
+        name: String(player.name || '').trim().toLocaleUpperCase('pt-BR')
+      })))
+    }));
+  }
+
+  // Linha do tempo: entrada, cada linha LINE_MS, varredura entre linhas (e entre times), saída.
+  const IN_MS = 600;
+  const LINE_MS = 3200;
+  const WIPE_MS = 500;
+  const OUT_MS = 400;
+  function timeline(plan) {
+    const steps = [];
+    let t = IN_MS;
+    plan.forEach((team, teamIndex) => team.lines.forEach((line, lineIndex) => {
+      steps.push({ team: teamIndex, line: lineIndex, from: t, to: t + LINE_MS });
+      t += LINE_MS + WIPE_MS;
+    }));
+    const end = t - WIPE_MS + OUT_MS;
+    return { steps, end };
+  }
+
+  window.PlacarTvLineupBarRules = { barPlan, timeline, IN_MS, LINE_MS, WIPE_MS, OUT_MS };
+  if (typeof document === 'undefined') return;
+
+  // ---- Desenho (medidas da Globo em 1920×1080) ----
+  const TAG = { left: 138, top: 918, height: 54, crest: 64, nameWidth: 262, formWidth: 128 };
+  const BAR = { left: 165, top: 978, width: 1479, height: 53 };
+  const LIME = '#cdfe92';
+  const ease = t => { t = Math.max(0, Math.min(1, t)); return 1 - Math.pow(1 - t, 3); };
+
+  const make = (className, parent, tag = 'div') => {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (parent) parent.appendChild(node);
+    return node;
+  };
+
+  function textFont() {
+    try {
+      const hooks = window.PlacarModel3 && window.PlacarModel3.fontHooks;
+      const family = hooks && hooks.font({ text: { font: 'texto' } });
+      return family ? `"${family}", "Segoe UI", Arial, sans-serif` : '';
+    } catch { return ''; }
+  }
+
+  const darken = (hex, amount) => {
+    const clean = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#333333';
+    const channel = i => Math.max(0, Math.round(parseInt(clean.slice(i, i + 2), 16) * (1 - amount)));
+    return `rgb(${channel(1)}, ${channel(3)}, ${channel(5)})`;
+  };
+  const lift = hex => (window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack ? window.PlacarLinhaRules.liftBlack(hex || '#333333') : (hex || '#333333'));
+
+  let box = null;
+  let parts = null;
+  let plan = [];
+  let line = null;
+  let shown = { team: -1, line: -1 };
+  let t0 = 0;
+  let rafId = 0;
+  let onDone = null;
+
+  function build() {
+    const root = document.getElementById('overlayRoot') || document.body;
+    box = make('tvlb-box', root);
+    const family = textFont();
+    if (family) box.style.fontFamily = family;
+    const tag = make('tvlb-tag', box);
+    Object.assign(tag.style, { left: `${TAG.left}px`, top: `${TAG.top}px`, height: `${TAG.height}px` });
+    const name = make('tvlb-name', tag);
+    name.style.width = `${TAG.nameWidth}px`;
+    const nameText = make('tvlb-name-text', name, 'span');
+    const form = make('tvlb-form', tag);
+    form.style.width = `${TAG.formWidth}px`;
+    const crest = make('tvlb-crest', box, 'img');
+    crest.referrerPolicy = 'no-referrer';
+    Object.assign(crest.style, { left: `${TAG.left - 22}px`, top: `${TAG.top + (TAG.height - TAG.crest) / 2}px`, width: `${TAG.crest}px`, height: `${TAG.crest}px` });
+    const bar = make('tvlb-bar', box);
+    Object.assign(bar.style, { left: `${BAR.left}px`, top: `${BAR.top}px`, width: `${BAR.width}px`, height: `${BAR.height}px` });
+    line = make('tvlb-line', bar);
+    const wipe = make('tvlb-wipe', box);
+    Object.assign(wipe.style, { left: `${BAR.left}px`, top: `${BAR.top}px`, width: `${BAR.width}px`, height: `${BAR.height}px`, background: LIME });
+    parts = { tag, name, nameText, form, crest, bar, wipe };
+  }
+
+  function showTeam(index) {
+    const team = plan[index];
+    const color = lift(team.color);
+    parts.name.style.background = `linear-gradient(90deg, ${color}, ${darken(color, 0.35)})`;
+    parts.nameText.textContent = team.name;
+    parts.form.textContent = team.formation;
+    if (team.crest) { parts.crest.style.visibility = ''; parts.crest.src = team.crest; } else parts.crest.style.visibility = 'hidden';
+  }
+
+  function showLine(teamIndex, lineIndex) {
+    if (shown.team === teamIndex && shown.line === lineIndex) return;
+    if (shown.team !== teamIndex) showTeam(teamIndex);
+    shown = { team: teamIndex, line: lineIndex };
+    const players = plan[teamIndex].lines[lineIndex];
+    line.textContent = '';
+    players.forEach(player => {
+      const cell = make('tvlb-player', line);
+      cell.style.width = `${100 / players.length}%`;
+      if (player.number) make('tvlb-number', cell, 'b').textContent = player.number;
+      const label = make('tvlb-player-name', cell, 'span');
+      label.textContent = player.name;
+      // Nome que não cabe na vaga: só o sobrenome (como a Globo); se ainda não couber, letra menor (até 20 px).
+      const fits = () => cell.scrollWidth <= cell.clientWidth;
+      if (!fits() && window.Placar && window.Placar.shortPlayerName) label.textContent = window.Placar.shortPlayerName(player.name).toLocaleUpperCase('pt-BR');
+      for (let size = 26; !fits() && size >= 20; size -= 1) cell.style.fontSize = size + "px";
+    });
+  }
+
+  // Estado num instante (ms desde o começo): usado pela animação e pelos prints/testes.
+  function applyAt(ms) {
+    if (!box) return;
+    const { steps, end } = timeline(plan);
+    const open = ease(ms / IN_MS);
+    parts.tag.style.clipPath = open >= 1 ? '' : `inset(0 ${((1 - open) * 100).toFixed(2)}% 0 0)`;
+    parts.crest.style.opacity = String(Math.min(1, ms / (IN_MS / 2)));
+    const barOpen = ease((ms - IN_MS * 0.3) / IN_MS);
+    parts.bar.style.clipPath = barOpen >= 1 ? '' : `inset(0 ${((1 - Math.max(0, barOpen)) * 100).toFixed(2)}% 0 0)`;
+    const out = Math.max(0, Math.min(1, (ms - (end - OUT_MS)) / OUT_MS));
+    box.style.opacity = String(1 - out);
+    // Linha no ar: a do passo atual; na varredura, a metade que cobre ainda mostra a velha e a que descobre a nova.
+    let current = steps[0];
+    let wipe = null;
+    for (let i = 0; i < steps.length; i += 1) {
+      if (ms >= steps[i].from) current = steps[i];
+      const next = steps[i + 1];
+      if (next && ms >= steps[i].to && ms < next.from) wipe = { progress: (ms - steps[i].to) / WIPE_MS, next };
+    }
+    if (wipe) {
+      const p = wipe.progress;
+      // Primeira metade: o verde cresce da esquerda até cobrir; segunda: troca o conteúdo e o verde sai pela direita.
+      if (p < 0.5) {
+        const grow = ease(p / 0.5);
+        parts.wipe.style.clipPath = `inset(0 ${((1 - grow) * 100).toFixed(2)}% 0 0)`;
+      } else {
+        current = wipe.next;
+        const leave = ease((p - 0.5) / 0.5);
+        parts.wipe.style.clipPath = `inset(0 0 0 ${(leave * 100).toFixed(2)}%)`;
+      }
+      parts.wipe.style.display = '';
+    } else parts.wipe.style.display = 'none';
+    if (current) showLine(current.team, current.line);
+  }
+
+  function start(snapshots, done) {
+    stop();
+    plan = barPlan(snapshots);
+    if (!plan.length) return false;
+    onDone = done || null;
+    shown = { team: -1, line: -1 };
+    build();
+    applyAt(0);
+    t0 = performance.now();
+    const { end } = timeline(plan);
+    const tick = () => {
+      const ms = performance.now() - t0;
+      if (ms >= end) { const callback = onDone; stop(); if (callback) callback(); return; }
+      applyAt(ms);
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return true;
+  }
+
+  function stop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    if (box) box.remove();
+    box = null;
+    parts = null;
+    onDone = null;
+  }
+
+  window.PlacarTvLineupBar = {
+    start,
+    stop,
+    busy: () => Boolean(box),
+    // Para prints e testes: para a animação e mostra o instante pedido.
+    setProgress: ms => { if (rafId) cancelAnimationFrame(rafId); rafId = 0; applyAt(ms); }
+  };
+})();

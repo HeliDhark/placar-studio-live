@@ -237,3 +237,14 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .lw-chat-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
 .flu-ball.is-own{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 0 1px;box-sizing:border-box;line-height:1;background:#e1251b;border-radius:13px}
 .flu-ball.is-own:has(.flu-count){padding:0 6px 1px}
+/* Faixa de escalação do Modelo TV (como na Globo). */
+.tvlb-box{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:18;pointer-events:none;font-family:"Segoe UI",Arial,sans-serif;color:#fff}
+.tvlb-tag{position:absolute;display:flex}
+.tvlb-name{height:100%;display:flex;align-items:center;padding-left:52px;box-sizing:border-box;font-weight:700;font-size:27px;letter-spacing:.3px;white-space:nowrap;overflow:hidden}
+.tvlb-form{height:100%;display:flex;align-items:center;justify-content:center;background:rgba(24,24,24,.9);font-weight:500;font-size:27px;letter-spacing:.5px}
+.tvlb-crest{position:absolute;object-fit:contain;z-index:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.tvlb-bar{position:absolute;background:rgba(22,24,22,.9);overflow:hidden}
+.tvlb-line{display:flex;height:100%}
+.tvlb-player{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:27px;white-space:nowrap;overflow:hidden}
+.tvlb-number{color:#cdfe92;font-weight:800}
+.tvlb-wipe{position:absolute;z-index:2}
