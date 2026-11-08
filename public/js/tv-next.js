@@ -41,12 +41,16 @@
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
-  const RIGHT = 1840;
-  const WIDTH = 340;
+  // Medidas da transmissão da Globo (Palmeiras×Vasco, 01/11): escudos grandes nas pontas, duas faixas curtas na cor
+  // de cada time entre eles (com uma fresta no meio), sem sigla; embaixo o campeonato e o dia/hora em verde-limão.
+  const RIGHT = 1836;
+  const CREST = 104;
+  const BAND_GAP = 8;
+  const BAND_H = 80;
+  const WIDTH = CREST * 2 + 120;
   const LEFT = RIGHT - WIDTH;
-  const TOP = 52;
-  const ROW = 104;
-  const CREST = 92;
+  const TOP = 84;
+  const ROW = 142;
   const STAGGER = 180;
   const EXIT_MS = 300;
   const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
@@ -213,20 +217,22 @@
     if (family) box.style.fontFamily = family;
     rows = snap.games.map((game, index) => {
       const y = TOP + index * ROW;
+      // Cada faixa sai do meio do escudo e vai até a fresta central; preto vira cinza escuro (como o Corinthians na Globo).
+      const bandW = (WIDTH - CREST - BAND_GAP) / 2;
+      const top = y + (CREST - BAND_H) / 2;
+      const homeColor = liftColor(game.home.color);
+      const awayColor = liftColor(game.away.color);
       const home = make('tvn-band is-home', box);
-      home.style.cssText = `left:${LEFT + 46}px;top:${y + 14}px;background:linear-gradient(90deg, ${game.home.color}, ${game.home.color}cc)`;
+      home.style.cssText = `left:${LEFT + CREST / 2}px;top:${top}px;width:${bandW}px;height:${BAND_H}px;background:linear-gradient(90deg, ${homeColor}, ${homeColor}d9)`;
       const away = make('tvn-band is-away', box);
-      away.style.cssText = `left:${LEFT + 174}px;top:${y + 14}px;background:linear-gradient(90deg, ${game.away.color}cc, ${game.away.color})`;
-      // Sigla na parte da faixa que o escudo não cobre (casa à direita do escudo, visitante à esquerda).
-      make('tvn-abbr', home, 'span').textContent = game.home.abbr;
-      make('tvn-abbr', away, 'span').textContent = game.away.abbr;
+      away.style.cssText = `left:${LEFT + CREST / 2 + bandW + BAND_GAP}px;top:${top}px;width:${bandW}px;height:${BAND_H}px;background:linear-gradient(90deg, ${awayColor}d9, ${awayColor})`;
       const crests = [crestInto(box, game.home, LEFT, y), crestInto(box, game.away, RIGHT - CREST, y)];
       return { home, away, crests };
     });
     info = null;
     if (snap.title || snap.when) {
       info = make('tvn-info', box);
-      info.style.cssText = `left:${LEFT}px;top:${TOP + snap.games.length * ROW - 4}px;width:${WIDTH}px`;
+      info.style.cssText = `left:${LEFT}px;top:${TOP + (snap.games.length - 1) * ROW + CREST + 28}px;width:${WIDTH}px`;
       if (snap.title) make('tvn-title', info).textContent = snap.title;
       if (snap.when) make('tvn-when', info).textContent = snap.when;
     }

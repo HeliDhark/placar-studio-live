@@ -136,12 +136,13 @@ test('Modelo TV no Chrome: próximos jogos (medidas, um e dois jogos, entrada)',
   const catalog = { teams: TEAMS };
   const start = request => client.run(`window.PlacarTvNext.start(${JSON.stringify(request)}, ${JSON.stringify(catalog)}, { fixed: true, instant: true })`);
   assert.equal(await start({ games: [{ homeId: 'team_a', awayId: 'team_b' }, { homeId: 'team_c', awayId: 'team_a' }], title: 'Brasileirão', when: 'Quarta 21:30' }), true);
-  // Dois jogos: escudos nas pontas (x 1500 e 1748), linhas a 104 px; texto embaixo.
-  assert.deepEqual((await rects('.tvn-crest')).map(r => [r[0], r[1]]), [[1500, 52], [1748, 52], [1500, 156], [1748, 156]]);
-  assert.deepEqual(await rects('.tvn-band'), [[1546, 66, 120, 64], [1674, 66, 120, 64], [1546, 170, 120, 64], [1674, 170, 120, 64]]);
+  // Dois jogos (medidas da Globo): escudos de 104 nas pontas (x 1508 e 1732), linhas a 142 px; faixas de 108 com fresta de 8, sem sigla; texto embaixo.
+  assert.deepEqual((await rects('.tvn-crest')).map(r => [r[0], r[1]]), [[1508, 84], [1732, 84], [1508, 226], [1732, 226]]);
+  assert.deepEqual(await rects('.tvn-band'), [[1560, 96, 108, 80], [1676, 96, 108, 80], [1560, 238, 108, 80], [1676, 238, 108, 80]]);
+  assert.equal(await client.run("document.querySelectorAll('.tvn-abbr').length"), 0, 'sem sigla nas faixas');
   assert.deepEqual(await client.run("[...document.querySelectorAll('.tvn-crest.is-fallback')].map(n => n.textContent)"), ['ALF', 'BET', 'GAM', 'ALF']);
   assert.deepEqual(await client.run("[document.querySelector('.tvn-title').textContent, document.querySelector('.tvn-when').textContent]"), ['BRASILEIRÃO', 'QUARTA 21:30']);
-  assert.equal((await rects('.tvn-info'))[0][1], 52 + 2 * 104 - 4);
+  assert.equal((await rects('.tvn-info'))[0][1], 84 + 142 + 104 + 28);
   assert.deepEqual(await client.run("[...document.querySelectorAll('.tvn-box *')].filter(n => n.style.clipPath || n.style.transform).map(n => n.className)"), [], 'fim da entrada sem pendência');
   // Começo: só os escudos do primeiro jogo, faixas fechadas.
   await client.run('window.PlacarTvNext.setProgress(150)');
