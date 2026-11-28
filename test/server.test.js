@@ -1598,7 +1598,7 @@ test('fontes do usuário: lista só fontes e entrega sem sair da pasta', async (
 
 test('painel oferece o Modelo 3 (TV) com suas opções', async () => {
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
-  assert.ok(control.includes('<select id="visualScoreboardTemplate"><option value="tv">Modelo 3 (TV)</option><option value="linha">Modelo Linha</option><option value="geometrico">Modelo Geométrico</option><option value="soma">Modelo Soma</option></select>'));
+  assert.ok(control.includes('<select id="visualScoreboardTemplate"><option value="tv">Modelo 3 (TV)</option><option value="linha">Modelo Linha</option><option value="geometrico">Modelo Geométrico</option><option value="soma">Modelo Soma</option><option value="sportv">Modelo SporTV</option></select>'));
   for (const id of ['visualTvOptions', 'visualTvOpenOnEnter', 'visualTvTextFont', 'visualTvNumberFont']) assert.match(control, new RegExp(`id="${id}"`));
 });
 

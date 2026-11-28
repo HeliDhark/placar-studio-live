@@ -33,7 +33,7 @@ test('Modelo Soma: blocos encostados (uma peça só), aberto mais largo; GOL est
 });
 
 test('Modelo Soma: servidor aceita o modelo, painel tem a opção e o overlay carrega o placar, o CSS e a fonte', () => {
-  assert.match(fs.readFileSync(path.join(root, 'server.js'), 'utf8'), /const SCOREBOARD_TEMPLATES = \['tv', 'linha', 'geometrico', 'soma'\];/);
+  assert.match(fs.readFileSync(path.join(root, 'server.js'), 'utf8'), /const SCOREBOARD_TEMPLATES = \['tv', 'linha', 'geometrico', 'soma', 'sportv'\];/);
   assert.match(fs.readFileSync(path.join(root, 'public/control.html'), 'utf8'), /<option value="soma">Modelo Soma<\/option>/);
   const overlay = fs.readFileSync(path.join(root, 'public/overlay.html'), 'utf8');
   for (const piece of ['overlay-soma.js', 'overlay-soma.css', 'id="somaRoot"']) assert.ok(overlay.includes(piece), piece);

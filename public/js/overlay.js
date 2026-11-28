@@ -20,6 +20,7 @@
   let lastPageStepId = null;
   let lastLinhaStatId = null;
   let lastSomaStatId = null;
+  let lastSportvStatId = null;
   // Faixa "Confronto do jogo": troca de linha a cada 3 s (entrada da faixa: 1716 ms).
   const TIE_STRIP_IN = 1716;
   const TIE_STRIP_STEP = 3000;
@@ -390,6 +391,7 @@
     const geo = window.PlacarGeometrico;
     if (scoreboardModule.template !== 'soma' && window.PlacarSoma) window.PlacarSoma.hide();
     if (scoreboardModule.template !== 'soma' && window.PlacarSomaStrips) window.PlacarSomaStrips.clear();
+    if (scoreboardModule.template !== 'sportv' && window.PlacarSportv) window.PlacarSportv.hide();
     if (scoreboardModule.template === 'geometrico' && geo) {
       if (model3) model3.deactivate();
       leaveLinha(visual, game, templateChanged);
@@ -484,6 +486,27 @@
       return;
     }
     leaveLinha(visual, game, templateChanged);
+    if (scoreboardModule.template === 'sportv' && window.PlacarSportv) {
+      if (model3) model3.deactivate();
+      const sportvShown = shown && !sharedFullBusy();
+      const sportv = window.PlacarSportv;
+      sportv.mount($('#sportvRoot'));
+      fresh.forEach(event => {
+        const side = (event.data || {}).side;
+        if (event.type === 'goalCancel') sportv.cancelGoal();
+        else if ((event.type === 'goal' || event.type === 'goalTest') && sportvShown && (side === 'home' || side === 'away')) sportv.goal(side);
+      });
+      renderSportv(game, scoreboardPlacement(scoreboardModule), sportvShown);
+      // Estatística do Ao vivo: faixa no pé da tela (pacote: GC Estatísiticas v.2).
+      const sportvStat = visual.statShow || {};
+      if (lastSportvStatId === null) lastSportvStatId = sportvStat.id || 0;
+      else if (sportvStat.id && sportvStat.id !== lastSportvStatId) {
+        lastSportvStatId = sportvStat.id;
+        if (sportvStat.active) sportv.showStat(window.PlacarSportvRules.statView(window.Placar.model3StatSnapshot(game, sportvStat, state.catalog, 0)), sportvStat.seconds, sportvStat.fixed);
+        else sportv.hideStat();
+      }
+      return;
+    }
     if (scoreboardModule.template === 'soma' && window.PlacarSoma) {
       if (model3) model3.deactivate();
       const somaShown = shown && !sharedFullBusy();
@@ -595,6 +618,14 @@
   }
 
   // Modelo Geométrico: abrir/fechar pelo Nome no placar (ou campo open da cena); ao reabrir o OBS com ele aberto, aparece aberto, parado.
+  // Modelo SporTV: nomes inteiros pelo Nome no placar (ou campo open da cena).
+  function renderSportv(game, module, shown) {
+    const sportv = window.PlacarSportv;
+    sportv.mount($('#sportvRoot'));
+    sportv.render(window.PlacarSportvRules.sportvSnapshot(game), module, shown);
+    sportv.setOpen(Boolean(module.open) || currentNameRevealOpen());
+  }
+
   function renderSoma(game, module, shown, firstRender) {
     const soma = window.PlacarSoma;
     soma.mount($('#somaRoot'));
@@ -706,6 +737,8 @@
             || Boolean(window.PlacarGeoLineup && window.PlacarGeoLineup.busy());
           const lowScoreBusy = Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy());
           renderGeo(game, scoreboardPlacement(module), shown && !introBusy && !tableBusy && !lowScoreBusy, false);
+        } else if (game && module.template === 'sportv' && window.PlacarSportv) {
+          renderSportv(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy());
         } else if (game && module.template === 'soma' && window.PlacarSoma) {
           renderSoma(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy(), false);
         } else if (game && window.PlacarModel3) {

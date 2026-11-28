@@ -1,0 +1,50 @@
+/* Modelo SporTV (pacote oficial, placar vertical 2022). Fontes do pacote: Poppins Bold (siglas, nomes, textos),
+   "Cronômetro SporTV" (números e relógio; só tem algarismos e º — letras e % caem na Poppins), Galeana Condensed
+   (título da estatística) e Galeana Condensed Black Italic (GOOOOL). Medidas do pacote em px de 1920. */
+@font-face{font-family:'SporTV Pop';src:url('../fonts/sportv-poppins-bold.otf') format('opentype');font-weight:700;font-display:block}
+@font-face{font-family:'SporTV Crono';src:url('../fonts/sportv-cronometro.ttf') format('truetype');font-weight:700;font-display:block}
+@font-face{font-family:'SporTV Galeana';src:url('../fonts/sportv-galeana-condensed-bold.otf') format('opentype');font-weight:700;font-display:block}
+@font-face{font-family:'SporTV Gol';src:url('../fonts/sportv-galeana-condensed-blackit.otf') format('opentype');font-weight:700;font-display:block}
+.sportv-root{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;z-index:5}
+.sptv-board{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;font-family:'SporTV Pop',Arial,sans-serif;font-weight:700}
+.sptv-board>div{position:absolute;box-sizing:border-box}
+.sptv-stat>div{box-sizing:border-box}
+.sptv-row{height:41px;display:flex;white-space:nowrap}
+.sptv-strip{width:12px;height:41px;flex:none;transition:background .35s}
+.sptv-sig{height:41px;flex:none;background:#e7e6ed;color:#130b44;font-size:29px;line-height:43px;letter-spacing:1px;text-align:center;overflow:hidden;transition:width .4s cubic-bezier(.42,0,0,1),background .35s,color .35s}
+.sptv-sig>span{display:inline-block;transform-origin:center}
+.sptv-row.is-open .sptv-sig{font-size:25px;letter-spacing:.5px}
+.sptv-rows{width:600px;overflow:visible}
+.sptv-rows>div{position:absolute}
+.sptv-cover{top:0;height:85px;z-index:2}
+.sptv-cover.is-sig{background:#000}
+.sptv-cover.is-num{background:#2dfcff}
+.sptv-line{overflow:hidden}
+.sptv-line-cyan{position:absolute;top:0;height:100%;background:#2dfcff}
+.sptv-num{width:52px;height:41px;flex:none;background:#130b44;color:#2dfcff;font-family:'SporTV Crono','SporTV Pop',Arial,sans-serif;font-size:32px;line-height:43px;text-align:center;overflow:hidden;position:relative}
+.sptv-num b{position:absolute;left:0;width:100%;font-weight:700}
+.sptv-num.is-empty b{visibility:hidden}
+.sptv-clock{height:40px;width:155px;background:#2dfcff;color:#130b44;font-family:'SporTV Crono','SporTV Pop',Arial,sans-serif;font-size:29px;line-height:42px;padding-left:12px;white-space:pre;overflow:hidden}
+.sptv-clock.is-word{font-family:'SporTV Pop',Arial,sans-serif;font-size:22px;padding-left:0;text-align:center;letter-spacing:.5px}
+.sptv-added{height:40px;width:50px;background:#130b44;color:#2dfcff;font-family:'SporTV Crono','SporTV Pop',Arial,sans-serif;font-size:27px;line-height:42px;text-align:center}
+.sptv-agg{height:41px;width:50px;background:#2dfcff;color:#130b44;font-family:'SporTV Crono','SporTV Pop',Arial,sans-serif;font-size:30px;line-height:43px;text-align:center;transition:left .4s cubic-bezier(.42,0,0,1)}
+.sptv-reds{height:41px;width:0}
+.sptv-card{position:absolute;top:10px;width:16px;height:21px;border-radius:2px;background:linear-gradient(90deg,#af0d17,#e40615 25%,#e40615 75%,#af0d17)}
+.sptv-goal-row{height:41px;width:308px;display:flex;transform-origin:0 50%;z-index:3}
+.sptv-goal-name{width:256px;height:41px;background:#1701f3;color:#fff;font-size:26px;line-height:43px;letter-spacing:.5px;text-align:center;overflow:hidden;white-space:nowrap}
+.sptv-goal-name>span{display:inline-block;transform-origin:center}
+.sptv-num.is-goal b{transform-origin:center}
+.sptv-gol{height:41px;width:308px;background:#6b01f4;color:#fff;transform-origin:0 50%;z-index:3;overflow:visible}
+.sptv-gol-crest{position:absolute;left:-4px;top:-3px;width:47px;height:47px;display:flex;align-items:center;justify-content:center}
+.sptv-gol-crest img{max-width:47px;max-height:47px;object-fit:contain}
+.sptv-gol-text{position:absolute;right:14px;top:0;height:41px;font-family:'SporTV Gol','SporTV Pop',Arial,sans-serif;font-size:36px;line-height:43px;letter-spacing:-.5px;white-space:nowrap}
+.sptv-gol-text span{display:inline-block;transform-origin:50% 70%}
+/* Faixa de estatística no pé da tela (pacote: "GC Estatísiticas v.2", 555 × 83). */
+.sptv-stat{position:absolute;left:93px;top:943px;width:555px;height:83px;background:#08003e;display:flex;align-items:center;overflow:hidden;font-family:'SporTV Pop',Arial,sans-serif;font-weight:700}
+.sptv-stat-crest{width:86px;height:83px;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.sptv-stat-crest img{height:96px;width:96px;object-fit:contain}
+.sptv-stat-crest.is-home{border-right:3px solid #fff}
+.sptv-stat-crest.is-away{border-left:3px solid #fff}
+.sptv-stat-pct{width:86px;flex:none;text-align:center;color:#b9b7e6;font-family:'SporTV Crono','SporTV Pop',Arial,sans-serif;font-size:30px}
+.sptv-stat-label{flex:1;text-align:center;color:#e7e6ed;font-family:'SporTV Galeana','SporTV Pop',Arial,sans-serif;font-size:32px;letter-spacing:.5px;white-space:nowrap;overflow:hidden}
+.sptv-stat-label>span{display:inline-block}

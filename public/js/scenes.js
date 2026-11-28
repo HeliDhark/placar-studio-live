@@ -163,9 +163,12 @@
     const linha = module.template === 'linha';
     const geo = module.template === 'geometrico';
     const soma = module.template === 'soma';
-    if (document.activeElement !== $('#visualScoreboardTemplate')) $('#visualScoreboardTemplate').value = soma ? 'soma' : geo ? 'geometrico' : linha ? 'linha' : 'tv';
-    $('#visualTvOptions').classList.toggle('field-hidden', linha || geo || soma);
-    $('#visualTemplateHint').textContent = soma
+    const sportv = module.template === 'sportv';
+    if (document.activeElement !== $('#visualScoreboardTemplate')) $('#visualScoreboardTemplate').value = sportv ? 'sportv' : soma ? 'soma' : geo ? 'geometrico' : linha ? 'linha' : 'tv';
+    $('#visualTvOptions').classList.toggle('field-hidden', linha || geo || soma || sportv);
+    $('#visualTemplateHint').textContent = sportv
+      ? 'Placar do SporTV (pacote oficial, vertical 2022): no canto de cima à esquerda. Entra com as siglas, abre os nomes inteiros com o relógio por alguns segundos e volta; gol com a linha azul e a faixa roxa GOOOOL. Nome no placar mostra os nomes inteiros.'
+      : soma
       ? 'Placar da Soma Esportiva (Modelo Soma): no alto e no meio. Entrada com o sinal de soma virando o ×; gol com a onda azul. Nome no placar mostra os nomes completos e o campeonato.'
       : geo
       ? 'Placar geométrico (Modelo Geométrico). Posição 0/0 e escala 1 = como na arte, no canto superior esquerdo. Nome no placar mostra os nomes completos, os escudos e o campeonato.'
@@ -300,7 +303,7 @@
     $('#visualScoreboardTemplate').addEventListener('change', event => patchActiveVisual(visual => {
       if (!visual.modules) visual.modules = {};
       if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
-      visual.modules.scoreboard.template = ['linha', 'geometrico', 'soma'].includes(event.target.value) ? event.target.value : 'tv';
+      visual.modules.scoreboard.template = ['linha', 'geometrico', 'soma', 'sportv'].includes(event.target.value) ? event.target.value : 'tv';
     }));
     function resetScoreboardPosition() {
       patchActiveVisual(visual => {
