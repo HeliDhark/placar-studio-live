@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.143
+PLACAR STUDIO LIVE 1.0.144
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,13 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Modelo SporTV (1.0.144): placar vertical do pacote do SporTV (2022), no canto de cima à esquerda, com as fontes
+do pacote (Poppins Bold e Cronômetro SporTV). Animações iguais às da transmissão: a entrada abre de uma linha fina,
+mostra os nomes inteiros por alguns segundos e volta às siglas; no gol a linha do time fica azul com o nome e a outra
+vira a faixa roxa GOOOOOOOOOOOOL! com o escudo; a saída fecha numa linha. Acréscimo, agregado, faixa de 1 a 3 cores,
+cartões vermelhos e a estatística do Ao vivo na faixa do pé da tela. Atenção: confirme com o SporTV a licença das
+fontes Galeana e Poppins do pacote antes de distribuir.
 
 Faixas do Soma (1.0.143): gaveta preta que abre embaixo da faixa azul (o relógio desce junto) com o autor do
 gol, gol contra, cartões (também do técnico), substituição, VAR (checagem fica até a decisão) e a estatística do
