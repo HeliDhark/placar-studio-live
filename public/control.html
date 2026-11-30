@@ -258,6 +258,7 @@
             <span class="eyebrow">MODELO 3</span><h2>GC de nome</h2>
             <p class="hint">Canto inferior esquerdo: nome e, embaixo, a função ou o local. Um texto por vez: se o lower third estiver no ar, ele sai.</p>
             <div class="form-grid two"><label>Nome<input id="nameShowName" maxlength="60" placeholder="Ex.: Ana Ribeiro"></label><label>Segunda linha<input id="nameShowLine" maxlength="80" placeholder="Ex.: Repórter · Allianz Parque"></label></div>
+            <label>Desenho no SporTV<select id="nameShowStyle"><option value="reporter">Repórter (nome e cidade)</option><option value="narrator">Narrador (com o campeonato em cima)</option></select></label>
             <div class="gc-people-bar"><label>Posição<select id="nameShowPosition"><option value="auto">Automática</option><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></label><button type="button" id="nameAddPerson" class="button ghost small">+ pessoa</button><span class="hint">Até 3 ao mesmo tempo. Automática: 1 à esquerda; 2 esquerda e direita; 3 esquerda, centro e direita.</span></div><div id="nameExtraPeople" class="gc-extra-people"></div>
             <div class="stat-footer"><button id="nameShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="nameShowSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="nameShowFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="nameHideButton" class="button ghost">Retirar</button></div>
           </article>
@@ -265,6 +266,7 @@
             <span class="eyebrow">MODELO 3</span><h2>Lower third</h2>
             <p class="hint">Faixa de uso geral embaixo: o assunto na caixa azul e o texto (até duas linhas) ao lado.</p>
             <div class="form-grid two"><label>Assunto<input id="textShowTopic" maxlength="50" placeholder="Ex.: Copa do Brasil: semifinal"></label><label>Texto<textarea id="textShowBody" maxlength="160" rows="2" placeholder="Até duas linhas"></textarea></label></div>
+            <div class="form-grid two"><label>Linha de cima (SporTV, opcional)<input id="textShowTop" maxlength="80" placeholder="Ex.: Após saída de Zubeldía"></label><label>Escudo (SporTV)<select id="textShowSide"><option value="">Sem escudo</option><option value="home">Casa</option><option value="away">Visitante</option></select></label></div>
             <div class="stat-footer"><button id="textShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="textShowSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="textShowFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="textHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-interview-card" data-live-section="texts">

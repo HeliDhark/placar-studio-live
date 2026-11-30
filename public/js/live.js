@@ -1503,14 +1503,14 @@
       const name = $('#nameShowName').value.trim();
       if (!name) return control.toast('Escreva o nome.', true);
       const main = { name, line: $('#nameShowLine').value.trim(), position: $('#nameShowPosition').value };
-      control.queuePatch({ visual: { nameShow: { id: Date.now(), action: 'show', seconds: textSeconds('#nameShowSeconds'), fixed: $('#nameShowFixed').checked, ...main, people: [main, ...gcExtraPeople('name')] } } });
+      control.queuePatch({ visual: { nameShow: { id: Date.now(), action: 'show', seconds: textSeconds('#nameShowSeconds'), fixed: $('#nameShowFixed').checked, style: $('#nameShowStyle').value, ...main, people: [main, ...gcExtraPeople('name')] } } });
     });
     $('#nameHideButton').addEventListener('click', () => control.queuePatch({ visual: { nameShow: { id: Date.now(), action: 'hide' } } }));
     $('#textShowButton').addEventListener('click', () => {
       const topic = $('#textShowTopic').value.trim();
       const body = $('#textShowBody').value.trim();
       if (!topic && !body) return control.toast('Escreva o assunto ou o texto.', true);
-      control.queuePatch({ visual: { textShow: { id: Date.now(), action: 'show', seconds: textSeconds('#textShowSeconds'), fixed: $('#textShowFixed').checked, topic, body } } });
+      control.queuePatch({ visual: { textShow: { id: Date.now(), action: 'show', seconds: textSeconds('#textShowSeconds'), fixed: $('#textShowFixed').checked, topic, body, top: $('#textShowTop').value.trim(), side: $('#textShowSide').value } } });
     });
     $('#textHideButton').addEventListener('click', () => control.queuePatch({ visual: { textShow: { id: Date.now(), action: 'hide' } } }));
     // Placar embaixo (Modelo TV): pelo tempo ou fixa até Retirar.

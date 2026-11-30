@@ -1511,8 +1511,11 @@ function migrateState(value) {
     .map(person => ({ ...Object.fromEntries(Object.entries(fields).map(([key, max]) => [key, cleanText(person[key], max)])), side: person.side === 'away' ? 'away' : 'home', position: gcPosition(person.position) }))
     .filter(person => person.name).slice(0, 3);
   const gcRequest = (source, fields) => ({ ...textRequest(source, fields), side: safeObject(source) && source.side === 'away' ? 'away' : 'home', position: gcPosition(safeObject(source) && source.position), people: gcPeople(source, fields) });
-  value.visual.nameShow = gcRequest(value.visual.nameShow, { name: 60, line: 80 });
-  value.visual.textShow = textRequest(value.visual.textShow, { topic: 50, body: 160 });
+  // SporTV: o GC de nome pode ser de repórter ou de narrador; a notícia tem linha de cima e escudo de um dos times.
+  const nameStyle = safeObject(value.visual.nameShow) && value.visual.nameShow.style === 'narrator' ? 'narrator' : 'reporter';
+  value.visual.nameShow = { ...gcRequest(value.visual.nameShow, { name: 60, line: 80 }), style: nameStyle };
+  const textSide = safeObject(value.visual.textShow) && ['home', 'away'].includes(value.visual.textShow.side) ? value.visual.textShow.side : '';
+  value.visual.textShow = { ...textRequest(value.visual.textShow, { topic: 50, body: 160, top: 80 }), side: textSide };
   // GC de entrevista (lado, nome, função) e lower third de resultado (jogo da cena ou outro jogo do Banco + texto).
   value.visual.interviewShow = gcRequest(value.visual.interviewShow, { name: 60, role: 40 });
   // Próximo jogo no centro: times do Banco (nomes podem ser trocados), linha de cima e a de baixo (dia e hora,

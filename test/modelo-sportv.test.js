@@ -375,3 +375,43 @@ test('Som da troca do SporTV: só na cena que toca trilhas; jogos da rodada e es
   assert.deepEqual(played, [['assets/sportv-troca.wav', 0.5]]);
   for (const file of ['sportv-round.js', 'sportv-lineup.js']) assert.ok(fs.readFileSync(path.join(root, 'public/js', file), 'utf8').includes('PlacarSportvSound.play('), file);
 });
+
+test('Faixas e nomes do SporTV: cada pedido do painel vira a sua peça', () => {
+  const window = {};
+  const context = vm.createContext({ window, Math, JSON, Number, String, Object, Array, Set, Date, parseInt, parseFloat, RegExp, encodeURIComponent });
+  for (const file of ['common', 'tv-texts', 'tv-officials', 'tv-lineup-bar', 'sportv-texts']) vm.runInContext(fs.readFileSync(path.join(root, `public/js/${file}.js`), 'utf8'), context);
+  const R = window.PlacarSportvTextRules;
+  const game = { teams: { home: { name: 'Fluminense', abbr: 'FLU', crest: 'f.png', catalogTeamId: 'f' }, away: { name: 'Cruzeiro', abbr: 'CRU', crest: 'c.png' } }, match: { competition: 'Campeonato Brasileiro', round: '37ª rodada', scoreHome: 1, scoreAway: 2, stadium: 'Maracanã', city: 'Rio de Janeiro', weather: '19º chuva', officials: { referee: 'Juiz', assistant1: 'Um', var: 'Vídeo' } } };
+  assert.deepEqual(plain(R.slots(['auto'])), [0]);
+  assert.deepEqual(plain(R.slots(['auto', 'auto'])), [-560, 560]);
+  assert.deepEqual(plain(R.slots(['right', 'auto', 'auto'])), [560, -560, 0]);
+  assert.deepEqual(plain(R.nameView({ name: 'Ricardo Lay', line: 'Rio' }, game)), { kind: 'reporter', people: [{ name: 'RICARDO LAY', line: 'RIO', x: 0 }] });
+  assert.deepEqual(plain(R.nameView({ name: 'Luiz', line: 'Beira-Rio', style: 'narrator' }, game)), { kind: 'narrator', title: 'BRASILEIRÃO', name: 'LUIZ', line: 'BEIRA-RIO' });
+  assert.equal(R.nameView({ name: ' ' }, game), null);
+  assert.deepEqual(plain(R.interviewView({ name: 'Abel', role: 'Técnico', side: 'home' }, game)).people[0], { name: 'ABEL', line: 'TÉCNICO', crest: 'f.png', x: 0 });
+  assert.deepEqual(plain(R.newsView({ topic: 'Marcão', body: 'Tem 11 vitórias', top: 'Após saída', side: 'home' }, game)), { kind: 'news', topic: 'MARCÃO', body: 'TEM 11 VITÓRIAS', top: 'APÓS SAÍDA', crest: 'f.png' });
+  assert.equal(R.newsView({ topic: 'Só assunto' }, game), null);
+  const catalog = { teams: [{ id: 'p', name: 'Palmeiras', abbr: 'PAL' }, { id: 'e', name: 'Estudiantes', abbr: 'ELP' }] };
+  const next = plain(R.matchupView({ homeId: 'p', awayId: 'e', top: 'Final', when: 'Amanhã - 17:00', bottomMode: 'when' }, game, catalog));
+  assert.deepEqual([next.kind, next.title, next.home.name, next.score, next.bottom], ['duel', ['FINAL'], 'PALMEIRAS', null, 'AMANHÃ - 17:00']);
+  const nowOne = plain(R.matchupView({ homeId: 'p', awayId: 'e', top: 'Manchete', bottomMode: 'now' }, game, catalog));
+  assert.deepEqual([nowOne.kind, nowOne.home.abbr, nowOne.top, nowOne.body], ['now', 'PAL', 'BRASILEIRÃO - 37ª RODADA', 'MANCHETE']);
+  const result = plain(R.resultView({ mode: 'game', body: 'Encerrado' }, game, catalog));
+  assert.deepEqual([result.title, result.home.name, result.score], [['BRASILEIRÃO - 37ª RODADA', 'ENCERRADO'], 'FLUMINENSE', ['1', '2']]);
+  assert.deepEqual(plain(R.weatherView(game)), { kind: 'weather', title: 'Rio de Janeiro', weather: '19º CHUVA', icon: 'rain', line: 'MARACANÃ' });
+  assert.equal(R.weatherView({ match: {} }), null);
+  assert.deepEqual(plain(R.officialsView(game)).rows.map(row => [row.name, row.strong]), [['JUIZ', true], ['UM', false], ['VÍDEO', true]]);
+  assert.equal(R.officialsView({ match: {} }), null);
+  const lineup = plain(R.lineupView([{ name: 'CRUZEIRO', formation: '4-4-2', coach: { name: 'Artur' }, lines: [[{ number: 1, name: 'a' }], [{ number: 2, name: 'b' }], [{ number: 8, name: 'c' }], [{ number: 9, name: 'd' }]] }]));
+  assert.deepEqual([lineup.teams[0].coach, lineup.teams[0].lines.map(item => item.label)], ['ARTUR', ['GOL', 'DEFESA', 'MEIO', 'ATAQUE']]);
+  // Toda tabela de movimento anda para a frente no tempo.
+  Object.entries(plain(R.M)).forEach(([key, points]) => points.forEach((point, i) => { if (i) assert.ok(point[0] > points[i - 1][0], `${key} ${point[0]}`); }));
+});
+
+test('Faixas do SporTV: ligadas no overlay, no painel e no servidor', () => {
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  for (const piece of ['js/sportv-texts.js', 'id="sportvTextRoot"']) assert.ok(read('public/overlay.html').includes(piece), piece);
+  assert.equal((read('public/js/overlay.js').match(/sportvTextRequests\(visual\)/g) || []).length, 2);
+  for (const id of ['nameShowStyle', 'textShowTop', 'textShowSide']) { assert.ok(read('public/control.html').includes(`id="${id}"`), id); assert.ok(read('public/js/live.js').includes(`#${id}`), id); }
+  (read('public/css/overlay-sportv.css').match(/fonts\/[\w.-]+/g) || []).forEach(font => assert.ok(fs.existsSync(path.join(root, 'public', font)), font));
+});

@@ -8,6 +8,8 @@
 @font-face{font-family:'SporTV Italic';src:url('../fonts/sportv-galeana-condensed-boldit.otf') format('opentype');font-weight:700;font-display:block}
 @font-face{font-family:'SporTV Num';src:url('../fonts/sportv-galeana-standard-bold.otf') format('opentype');font-weight:700;font-display:block}
 @font-face{font-family:'SporTV Larga';src:url('../fonts/sportv-galeana-extended-heavy.otf') format('opentype');font-weight:700;font-display:block}
+@font-face{font-family:'SporTV Media';src:url('../fonts/sportv-poppins-medium.otf') format('opentype');font-weight:700;font-display:block}
+@font-face{font-family:'SporTV Reg';src:url('../fonts/sportv-galeana-condensed-regular.otf') format('opentype');font-weight:700;font-display:block}
 @font-face{font-family:'SporTV Fino';src:url('../fonts/sportv-galeana-condensed-regularit.otf') format('opentype');font-weight:700;font-display:block}
 @font-face{font-family:'SporTV Tabela';src:url('../fonts/sportv-galeana-compressed-blackit.otf') format('opentype');font-weight:700;font-display:block}
 @font-face{font-family:'SporTV Cab';src:url('../fonts/sportv-galeana-condensed-bold.otf') format('opentype');font-weight:700;font-display:block}
@@ -207,3 +209,52 @@
 .sptv-rd-logo.is-premiere{top:80px;height:22px}
 .sptv-rd-place{background:#07022e;overflow:hidden;border-top:5px solid #4fe3ec}
 .sptv-rd-shade{z-index:5;background:linear-gradient(180deg,rgba(5,2,20,.45),rgba(5,2,20,.72))}
+
+/* Faixas e nomes (js/sportv-texts.js). */
+.sptv-tx{position:absolute;inset:0;font-family:'SporTV Pop',Arial,sans-serif;font-weight:700}
+.sptv-tx div{position:absolute;box-sizing:border-box;white-space:nowrap}
+.sptv-tx span{display:inline-block;transform-origin:50% 50%}
+.sptv-tx-it{font-family:'SporTV Italic','SporTV Pop',Arial,sans-serif;font-weight:700}
+.sptv-tx-fine{font-family:'SporTV Fino','SporTV Italic','SporTV Pop',Arial,sans-serif;font-weight:700}
+.sptv-tx-reg{font-family:'SporTV Reg','SporTV Pop',Arial,sans-serif}
+.sptv-tx-bold{font-family:'SporTV Cab','SporTV Pop',Arial,sans-serif}
+.sptv-tx-black{font-family:'SporTV Galeana','SporTV Pop',Arial,sans-serif;font-weight:700}
+.sptv-tx-medium{font-family:'SporTV Media','SporTV Pop',Arial,sans-serif}
+.sptv-tx-wide{font-family:'SporTV Larga','SporTV Pop',Arial,sans-serif}
+.sptv-tx .is-ink{color:#100a3c}
+.sptv-tx .is-light{color:#f0eef8}
+.sptv-tx .is-white{color:#fff}
+.sptv-tx .is-cyan{color:#4fe3ec}
+.sptv-tx .is-center{text-align:center}
+.sptv-tx .is-right{text-align:right}
+.sptv-tx-rep{background:#4fe3ec;overflow:hidden}
+.sptv-tx-rep.is-bright{background:#00fdfd}
+.sptv-tx.is-reporter .sptv-tx-rep>div{opacity:var(--alpha,1);clip-path:inset(0 var(--clip,0px) 0 0)}
+.sptv-tx-navy{background:#0b0338;overflow:hidden}
+.sptv-tx-navy.is-deep{background:#02052e}
+.sptv-tx-clip{overflow:hidden}
+.sptv-tx-crest{position:absolute;object-fit:contain}
+.sptv-tx-box{overflow:hidden}
+.sptv-tx-cy{background:#4fe3ec}
+.sptv-tx-vi{background:#5a2fe0}
+.sptv-tx-ba{background:#dedde2}
+.sptv-tx-box.is-navy .sptv-tx-ba{background:#0b0338}
+.sptv-tx-strip{background:#7a1fc4;overflow:hidden}
+.sptv-tx-coach{background:#4b1474;overflow:hidden}
+.sptv-tx-tag{background:#5a2fe0;overflow:hidden}
+.sptv-tx-tagin{display:flex;align-items:center;justify-content:center;gap:8px;font-family:'SporTV Italic','SporTV Pop',Arial,sans-serif;font-size:32px;line-height:42px;color:#fff}
+.sptv-tx-tagin img{height:22px}
+.sptv-tx-plate{background:#dedde2;overflow:hidden}
+.sptv-tx.is-duel .sptv-tx-plate>div{transform:translateX(var(--shift,0px))}
+.sptv-tx.is-news .sptv-tx-plate>div,.sptv-tx.is-lineup .sptv-tx-plate>div{transform:translateX(var(--shift,0px))}
+.sptv-tx-x{background:#0b0338}
+.sptv-tx-edge{background:#4fe3ec}
+.sptv-tx-weather{display:flex;align-items:center;justify-content:center;gap:22px;font-size:46px;line-height:80px}
+.sptv-tx-off{background:rgba(9,3,52,.93);overflow:hidden}
+.sptv-tx-offrow.is-strong{background:#0b0338}
+.sptv-tx-offrow+.sptv-tx-offrow{border-top:2px solid rgba(90,70,200,.45)}
+.sptv-tx-officon{display:flex;align-items:center;justify-content:center}
+.sptv-tx-flag{width:30px;height:34px;background:conic-gradient(#f4d21a 25%,#e8262d 0 50%,#f4d21a 0 75%,#e8262d 0)}
+.sptv-tx-var{border:3px solid #4fe3ec;color:#4fe3ec;font-size:21px;line-height:26px;padding:0 4px}
+.sptv-tx-var.is-dim{border-color:#8f86e8;color:#8f86e8;font-size:18px}
+.sptv-tx-line b{font-family:'SporTV Italic','SporTV Pop',Arial,sans-serif;font-size:37px}

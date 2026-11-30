@@ -394,6 +394,7 @@
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportv) window.PlacarSportv.hide();
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvIntro) window.PlacarSportvIntro.update(visual.introShow || {}, {}, game, { active: false });
     if (window.PlacarSportvSound) window.PlacarSportvSound.set(!isPreviewFrame && selectedVisual.playTracks === true, (Number(visual.trackVolume) || 0) / 100);
+    if (scoreboardModule.template !== 'sportv' && window.PlacarSportvTexts) window.PlacarSportvTexts.update(sportvTextRequests(visual), null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvRound) window.PlacarSportvRound.update(visual.roundShow || {}, {}, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvTable) window.PlacarSportvTable.update(visual.tableShow || {}, {}, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvGcs) {
@@ -523,6 +524,8 @@
         if (event.type === 'goalCancel') { sportvGcs.drop('goal'); return; }
         sportvGcRules.fromEvent(event, game).forEach(sportvGcs.play);
       });
+      // Faixas e nomes no pé: uma de cada vez; as telas cheias têm a vez.
+      if (window.PlacarSportvTexts) window.PlacarSportvTexts.update(sportvTextRequests(visual), game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvRoundBusy(), catalog: state.catalog || {} });
       sportvGcs.setLive(sportvShown);
       // Estatística do Ao vivo: faixa no pé da tela (pacote: GC Estatísiticas v.2), na mesma fila.
       const sportvStat = visual.statShow || {};
@@ -646,6 +649,7 @@
 
   // Modelo Geométrico: abrir/fechar pelo Nome no placar (ou campo open da cena); ao reabrir o OBS com ele aberto, aparece aberto, parado.
   const sportvIntroBusy = () => Boolean(window.PlacarSportvIntro && window.PlacarSportvIntro.busy());
+  const sportvTextRequests = visual => ({ name: visual.nameShow, interview: visual.interviewShow, text: visual.textShow, matchup: visual.matchupShow, result: visual.resultShow, venue: visual.venueShow, officials: visual.officialsShow, lineup: visual.lineupBarShow });
   const sportvRoundBusy = () => Boolean(window.PlacarSportvRound && window.PlacarSportvRound.busy());
   // Logos da transmissão (as mesmas escolhidas no pré-jogo).
   const sportvLogos = intro => { const logos = (intro || {}).logos || 'both'; return [logos !== 'premiere' && logos !== 'none' ? 'assets/sportv-logo.png' : '', logos !== 'sportv' && logos !== 'none' ? 'assets/sportv-premiere.png' : ''].filter(Boolean); };
