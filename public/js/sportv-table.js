@@ -304,6 +304,8 @@
     onChange = state.onChange || onChange;
     if (!state.active || !game) { memory = Number((nextRequest || {}).id) || 0; if (el) end(); return; }
     if (el && (game.id !== gameId || state.blocked)) end();
+    // Outra tela cheia saindo: o pedido espera a vez.
+    if (state.defer && !el) return;
     const step = tableStep(memory, nextRequest, state.blocked);
     memory = step.memory;
     if (step.action === 'hide') hide(true);

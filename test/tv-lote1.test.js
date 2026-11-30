@@ -71,7 +71,8 @@ test('lote 2 do Modelo TV: estádio com cidade e público na faixa e o clima à 
   assert.equal(R.tvVenueView({ match: {} }), null, 'sem estádio: não entra');
   assert.match(fs.readFileSync(path.join(__dirname, '../public/overlay.html'), 'utf8'), /tv-lote2\.js/);
   const control = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
-  for (const title of ['Estádio e clima', 'Contagem regressiva', 'Melhor em campo']) assert.match(control, new RegExp(`MODELO GEOMÉTRICO E MODELO TV</span><h2>${title}`));
+  assert.ok(control.includes('SPORTV</span><h2>Estádio, clima e público'));
+  for (const title of ['Contagem regressiva', 'Melhor em campo']) assert.match(control, new RegExp(`MODELO GEOMÉTRICO E MODELO TV</span><h2>${title}`));
 });
 
 test('lote 3 do Modelo TV: células do confronto, grade dos grupos e nome curto da competição', () => {

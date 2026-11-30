@@ -56,16 +56,17 @@
     return { kind: 'groups', season, groups: view.groups.slice(0, 12).map(group => ({ name: group.name, rows: group.rows.slice(0, 6).map(row => ({ name: text(row.name).length > 17 && text(row.abbr) ? row.abbr : row.name, crest: text(row.crest), p: row.p, j: row.j, sg: row.sg, zone: row.zone, playing: Boolean(row.live) })) })) };
   }
   // Copa: a chave (fases da esquerda e da direita até a final) ou os confrontos de uma fase, até 8 por página.
-  function cupView(snapshot, season, scoreText, tieNote, whenText) {
+  // firstLeg: confrontos com a ida jogada e a volta por jogar (o número é o da ida, com a etiqueta).
+  function cupView(snapshot, season, scoreText, tieNote, whenText, firstLeg = new Set()) {
     if (!snapshot) return null;
     const slot = item => (item ? { name: text(item.name).length > 15 && text(item.abbr) ? upper(item.abbr) : upper(item.name || item.abbr), crest: text(item.crest), score: scoreText(item) } : null);
     if (snapshot.kind === 'phase') {
-      const pairs = [].concat(...snapshot.pages).map(pair => ({ home: slot(pair.home), away: slot(pair.away), winner: pair.winner || '', note: [tieNote(pair), pair.winner ? '' : whenText(pair)].filter(Boolean).join(' · ') })).filter(pair => pair.home || pair.away);
+      const pairs = [].concat(...snapshot.pages).map(pair => ({ home: slot(pair.home), away: slot(pair.away), winner: pair.winner || '', note: [firstLeg.has(pair.id) ? 'PLACAR DA IDA' : tieNote(pair), pair.winner ? '' : whenText(pair)].filter(Boolean).join(' · ') })).filter(pair => pair.home || pair.away);
       const pages = [];
       for (let i = 0; i < pairs.length; i += 8) pages.push(pairs.slice(i, i + 8));
       return pages.length ? { kind: 'phase', season, title: snapshot.phaseTitle, pages } : null;
     }
-    const rounds = snapshot.rounds.map(round => ({ label: round.label, pairs: round.pairs.map(pair => ({ home: slot(pair.home), away: slot(pair.away), winner: pair.winner || '' })) }));
+    const rounds = snapshot.rounds.map(round => ({ label: round.label, pairs: round.pairs.map(pair => ({ home: slot(pair.home), away: slot(pair.away), winner: pair.winner || '', ida: firstLeg.has(pair.id) })) }));
     return rounds.length ? { kind: 'bracket', season, rounds } : null;
   }
   // Lugar de cada confronto na chave: metade de cada lado, a final no meio.
@@ -328,8 +329,9 @@
             const row = box(make(`sptv-sc-slot${k ? ' is-low' : ''}${pair.winner && pair.winner !== side ? ' is-out' : ''}`, node), 0, k * h, layout.width, h);
             crest(row, team ? team.crest : '', 6, 3, h - 6, h - 6);
             label(row, 'sptv-sc-italic', team ? team.name : 'A DEFINIR', h + 8, 0, layout.width - h - (team && team.score.length > 3 ? 100 : 58), h, h * 0.68);
-            label(row, 'sptv-sc-pop is-right is-cyan', team ? team.score : '', layout.width - 100, 0, 90, h, h * 0.56);
+            label(row, `sptv-sc-pop is-right ${pair.ida ? 'is-ida' : 'is-cyan'}`, team ? team.score : '', layout.width - 100, 0, 90, h, h * 0.56);
           });
+          if (pair.ida) label(node, 'sptv-sc-italic is-ida is-center', 'IDA', layout.width - 96, h / 2, 52, h, h * 0.5);
           el.rows.push({ node, at });
           // Linha até a próxima fase.
           if (r < view.rounds.length - 1) {
@@ -464,7 +466,7 @@
       if (!K || !R || !stored) return null;
       const competition = K.liveKnockout ? K.liveKnockout(stored, game) : stored;
       const snapshot = req.kind === 'phase' ? K.phaseSnapshot(competition, state.catalog, req.phase, req.tieIds || []) : R.geoBracketSnapshot(competition, state.catalog, req.from || '');
-      return cupView(snapshot, seasonOf(req, game, state), R.scoreText, R.tieNote, R.whenText);
+      return cupView(snapshot, seasonOf(req, game, state), R.scoreText, R.tieNote, R.whenText, new Set(K.resolveKnockout(competition).phases.flatMap(phase => (phase.legs === 2 ? phase.ties.filter(tie => tie.leg1 && !tie.leg2 && !tie.result.winnerId).map(tie => tie.id) : []))));
     }
   };
 
@@ -491,6 +493,8 @@
     const ids = Object.fromEntries(Object.keys(READ).map(key => [key, Number((requests[key] || {}).id) || 0]));
     if (!state.active || !game) { memory = ids; if (el) end(); return; }
     if (el && (game.id !== gameId || state.blocked)) end();
+    // Outra tela cheia saindo: o pedido espera a vez.
+    if (state.defer && !el) return;
     const first = memory === null;
     const previous = memory || {};
     memory = ids;

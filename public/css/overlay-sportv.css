@@ -327,6 +327,7 @@
 .sptv-sc-slot.is-low{background:#5a00d0}
 .sptv-sc-slot.is-out{filter:saturate(.5) brightness(.6)}
 .sptv-sc-line{background:#fff}
+.sptv-sc .is-ida{color:#ffd400}
 /* GC do VAR. */
 .sptv-gc-crest.is-var{background:#2dfcff}
 .sptv-gc-var{position:absolute;display:flex;align-items:center;justify-content:center;font-family:'SporTV Num','SporTV Pop',Arial,sans-serif;font-size:42px;font-style:italic;color:#100a3c}

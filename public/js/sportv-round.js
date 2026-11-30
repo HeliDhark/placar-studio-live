@@ -308,6 +308,7 @@
     onChange = state.onChange || onChange;
     if (!state.active || !game) { memory = Number((nextRequest || {}).id) || 0; if (el) end(); return; }
     if (el && (game.id !== gameId || state.blocked)) end();
+    if (state.defer && !el) return;
     const step = window.PlacarSportvTableRules.tableStep(memory, nextRequest, state.blocked);
     memory = step.memory;
     if (step.action === 'hide') hide(true);

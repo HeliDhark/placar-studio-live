@@ -513,12 +513,13 @@
       sportvGcs.result(visual.lowScoreShow || {}, game, list, { active: true, autoPeriod: visual.lowScoreAuto !== false ? sportvReached : '', onChange: () => renderScoreboard() });
       // Pré-jogo (botão Apresentação): o placar e os GCs esperam; escalação e placar embaixo têm a vez.
       if (window.PlacarSportvIntro) window.PlacarSportvIntro.update(visual.introShow || {}, visual.sportvIntro || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy(), onChange: () => renderScoreboard() });
+      sportvFullTurn(visual);
       // Tabela: completa no meio ou mini no canto do placar; o placar sai e volta depois.
-      if (window.PlacarSportvTable) window.PlacarSportvTable.update(((visual.tableShow || {}).style === 'columns' || (visual.tableShow || {}).groupId === 'grid') && visual.tableShow.action === 'show' ? { ...visual.tableShow, action: 'hide' } : visual.tableShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvRoundBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
+      if (window.PlacarSportvTable) window.PlacarSportvTable.update(((visual.tableShow || {}).style === 'columns' || (visual.tableShow || {}).groupId === 'grid') && visual.tableShow.action === 'show' ? { ...visual.tableShow, action: 'hide' } : visual.tableShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy(), defer: sportvRoundBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
       // Jogos da rodada: um por vez, com o som na troca.
-      if (window.PlacarSportvRound) window.PlacarSportvRound.update(visual.roundShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvTableBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, logos: sportvLogos(visual.sportvIntro), onChange: () => renderScoreboard() });
+      if (window.PlacarSportvRound) window.PlacarSportvRound.update(visual.roundShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy(), defer: sportvTableBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, logos: sportvLogos(visual.sportvIntro), onChange: () => renderScoreboard() });
       // Telas cheias: estatísticas do jogo, ranking, duas colunas e tela dividida.
-      if (window.PlacarSportvScreens) window.PlacarSportvScreens.update(sportvScreenRequests(visual), game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvTableBusy() || sportvRoundBusy(), covered: shown, catalog: state.catalog || {}, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
+      if (window.PlacarSportvScreens) window.PlacarSportvScreens.update(sportvScreenRequests(visual), game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy(), defer: sportvTableBusy() || sportvRoundBusy(), covered: shown, catalog: state.catalog || {}, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
       const sportvShown = shown && !sharedFullBusy() && !sportvGcs.resultBusy() && !sportvLineupBusy() && !sportvIntroBusy() && !sportvTableBusy() && !sportvRoundBusy() && !sportvScreenBusy() && !(window.PlacarSportvMore && window.PlacarSportvMore.coversScoreboard());
       sportv.mount($('#sportvRoot'));
       fresh.forEach(event => {
@@ -674,6 +675,21 @@
   };
   const sportvTextRequests = visual => ({ name: visual.nameShow, interview: visual.interviewShow, text: visual.textShow, matchup: visual.matchupShow, result: visual.resultShow, venue: visual.venueShow, officials: visual.officialsShow, lineup: visual.lineupBarShow });
   const sportvMoreRequests = visual => ({ motm: visual.motmShow, crowd: visual.crowdShow, poll: visual.pollShow, promo: visual.promoShow, next: visual.nextShow, scorers: visual.scorersShow, countdown: visual.countdownShow, ticker: visual.tickerShow });
+  // Tela cheia nova com outra no ar: a que está sai e a nova entra em seguida (o pedido não se perde).
+  let sportvFullIds = null;
+  function sportvFullTurn(visual) {
+    const table = visual.tableShow || {};
+    const screens = [visual.halfStatsShow, visual.rankingShow, visual.splitShow, visual.h2hShow, visual.cupShow, (visual.scorersShow || {}).kind === 'corner' ? null : visual.scorersShow];
+    const owners = { round: [visual.roundShow], screens: [...screens, table.style === 'columns' || table.groupId === 'grid' ? table : null], table: [table.style === 'columns' || table.groupId === 'grid' ? null : table] };
+    const ids = Object.fromEntries(Object.entries(owners).map(([key, list]) => [key, Math.max(0, ...list.filter(request => request && request.action === 'show').map(request => Number(request.id) || 0))]));
+    const before = sportvFullIds;
+    sportvFullIds = ids;
+    if (!before) return;
+    const asked = Object.keys(ids).filter(key => ids[key] > before[key]).sort((a, b) => ids[b] - ids[a])[0];
+    if (!asked) return;
+    const modules = { round: window.PlacarSportvRound, screens: window.PlacarSportvScreens, table: window.PlacarSportvTable };
+    Object.keys(modules).forEach(key => { if (key !== asked && modules[key] && modules[key].busy()) modules[key].hide(true); });
+  }
   const sportvScreenBusy = () => Boolean(window.PlacarSportvScreens && window.PlacarSportvScreens.busy());
   const sportvScreenRequests = visual => ({ stats: visual.halfStatsShow, ranking: visual.rankingShow, columns: ((visual.tableShow || {}).style === 'columns' && (visual.tableShow || {}).groupId !== 'grid') || (visual.tableShow || {}).action !== 'show' ? visual.tableShow : { ...(visual.tableShow || {}), action: 'hide' }, split: visual.splitShow, h2h: visual.h2hShow, scorers: visual.scorersShow, groups: (visual.tableShow || {}).groupId === 'grid' || (visual.tableShow || {}).action !== 'show' ? visual.tableShow : { ...(visual.tableShow || {}), action: 'hide' }, cup: visual.cupShow });
   const sportvRoundBusy = () => Boolean(window.PlacarSportvRound && window.PlacarSportvRound.busy());
