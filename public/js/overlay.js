@@ -251,6 +251,12 @@
     model3.setOpen(currentNameRevealOpen());
   }
 
+  // A vinheta começou nesta tela (a prévia do painel não conta): o painel sabe e só então troca a cena do OBS.
+  function vinhetaStarted(id) {
+    if (isPreviewFrame) return;
+    fetch('/api/vinheta/started', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {});
+  }
+
   function renderScoreboard() {
     if (!state) return;
     applyOverlaySupersampling();
@@ -419,7 +425,7 @@
     if (window.PlacarSportvSound) window.PlacarSportvSound.set(!isPreviewFrame && selectedVisual.playTracks === true, (Number(visual.trackVolume) || 0) / 100);
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvMore) window.PlacarSportvMore.update(sportvMoreRequests(visual), null, { active: false });
     // Vinheta em tela cheia por cima de tudo.
-    if (window.PlacarSportvVinheta) window.PlacarSportvVinheta.update(visual.vinhetaShow || {}, { active: scoreboardModule.template === 'sportv' });
+    if (window.PlacarSportvVinheta) window.PlacarSportvVinheta.update(visual.vinhetaShow || {}, { active: scoreboardModule.template === 'sportv', onStart: vinhetaStarted });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvScreens) window.PlacarSportvScreens.update(sportvScreenRequests(visual), null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvTexts) window.PlacarSportvTexts.update(sportvTextRequests(visual), null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvRound) window.PlacarSportvRound.update(visual.roundShow || {}, {}, { active: false });

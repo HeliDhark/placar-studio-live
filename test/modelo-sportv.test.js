@@ -441,7 +441,15 @@ test('Vinhetas e transição do SporTV: textos, movimentos, painel e vídeos do 
   const window = {};
   vm.runInContext(fs.readFileSync(path.join(root, 'public/js/sportv-vinheta.js'), 'utf8'), vm.createContext({ window, Math, Number, String, Object, Array, RegExp }));
   const R = window.PlacarSportvVinhetaRules;
-  assert.deepEqual(plain(R.vinhetaView({ kind: 'halftime' }, 2026)), { lines: ['Intervalo', 'Campeão'], color: '#5a10c0', sport: 'Futebol 2026' });
+  const half = plain(R.vinhetaView({ kind: 'halftime' }, 2026));
+  assert.deepEqual([half.lines, half.color, half.sport, half.hold], [['Intervalo', 'Campeão'], '#6800ef', 'Futebol 2026', 1913]);
+  for (const kind of Object.values(R.KINDS)) {
+    assert.deepEqual([kind.squares.length, kind.blocks.length, kind.strips.length, kind.hide.length, kind.text.x.length], [3, 3, 2, 3, 2]);
+    for (const key of ['color', 'band', 'outline', 'box', 'cyan', 'ground', 'grey', 'white', 'dark', 'red']) assert.match(kind[key], /^#[0-9a-f]{6}$/, key);
+  }
+  const source = file => fs.readFileSync(path.join(root, file), 'utf8');
+  assert.ok(source('public/js/sportv-sound.js').includes('assets/sportv-vinheta-2.wav') && fs.existsSync(path.join(root, 'public/assets/sportv-vinheta-2.wav')));
+  assert.match(source('server.js'), /\/api\/vinheta\/started/);
   assert.deepEqual(plain(R.vinhetaView({ kind: 'custom', text: 'Show do Intervalo' }, 2026)).lines, ['Show do', 'Intervalo']);
   assert.equal(R.vinhetaView({ kind: 'custom', text: ' ' }, 2026), null);
   Object.entries(plain(R.M)).forEach(([key, points]) => points.forEach((point, i) => { if (i) assert.ok(point[0] > points[i - 1][0], `${key} ${point[0]}`); }));

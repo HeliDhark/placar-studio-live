@@ -1405,6 +1405,7 @@ function migrateState(value) {
     seconds: rankingSeconds ? Math.max(1, Math.min(120, rankingSeconds)) : 12, fixed: Boolean(ranking.fixed)
   };
   const vinheta = safeObject(value.visual.vinhetaShow) ? value.visual.vinhetaShow : {};
+  value.visual.vinhetaStarted = Math.max(0, Math.floor(Number(value.visual.vinhetaStarted) || 0));
   value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', kind: ['highlights', 'halftime', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40), sound: vinheta.sound !== false };
   const split = safeObject(value.visual.splitShow) ? value.visual.splitShow : {};
   const splitSeconds = Math.round(Number(split.seconds) || 0);
@@ -4085,6 +4086,17 @@ const server = http.createServer(async (req, res) => {
       startLivepix();
       return sendJson(res, 200, { ok: true, ...livepixStatus() });
     }
+    // A tela do placar avisa que a vinheta pedida começou a aparecer.
+    if (req.method === 'POST' && url.pathname === '/api/vinheta/started') {
+      const body = JSON.parse(await readBody(req, 1024) || '{}');
+      const id = Number(body && body.id) || 0;
+      if (id && state.visual.vinhetaShow && id === state.visual.vinhetaShow.id && state.visual.vinhetaStarted !== id) {
+        state.visual.vinhetaStarted = id;
+        commit('painel');
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/livepix/test') {
       state.visual.donationShow = { id: nextEventId(), action: 'show', name: 'Torcedor de teste', message: 'Vai, time! Mensagem de teste do alerta.', amount: 1000, currency: 'BRL' };
       commit('painel');

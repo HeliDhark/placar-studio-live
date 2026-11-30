@@ -1576,6 +1576,8 @@
       } catch (error) { control.toast(error.message, true); }
     });
     // Troca escondida embaixo da vinheta: retirar (ou pedir outra) cancela. O corte do OBS muda de nome com o idioma.
+    const VINHETA_WAIT = 10000;
+    const VINHETA_COVER = 1300;
     let vinhetaCut = 0;
     const cutTo = async (link, sceneName) => {
       const { transitions = [] } = await link.request('GetSceneTransitionList');
@@ -1591,10 +1593,24 @@
       const scene = $('#obsSceneTarget').value;
       const link = scene ? obs() : null;
       if (scene && !link) return;
-      control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'show', kind, text, sound: $('#vinhetaSound').checked } } });
-      // A vinheta já cobre a tela inteira nesse instante (folga para o pedido chegar ao overlay).
+      const id = Date.now();
+      control.queuePatch({ visual: { vinhetaShow: { id, action: 'show', kind, text, sound: $('#vinhetaSound').checked } } });
+      // A cena só troca depois que a tela do placar avisa que a vinheta começou (ela cobre tudo de 1,2 s a 4,9 s).
       clearTimeout(vinhetaCut);
-      if (link) vinhetaCut = setTimeout(() => cutTo(link, scene).catch(error => control.toast(error.message, true)), 2600);
+      const limit = Date.now() + VINHETA_WAIT;
+      const watch = () => {
+        if ((state().visual.vinhetaShow || {}).id !== id) return;
+        if (state().visual.vinhetaStarted === id) {
+          if (link) vinhetaCut = setTimeout(() => cutTo(link, scene).catch(error => control.toast(error.message, true)), VINHETA_COVER);
+          return;
+        }
+        if (Date.now() > limit) {
+          control.toast(`A vinheta não apareceu: nenhuma tela do placar no Modelo SporTV está à vista (aba escondida ou fonte fora da cena no ar).${link ? ' A cena do OBS não foi trocada.' : ''}`, true);
+          return;
+        }
+        vinhetaCut = setTimeout(watch, 100);
+      };
+      vinhetaCut = setTimeout(watch, 100);
     });
     $('#vinhetaHideButton').addEventListener('click', () => { clearTimeout(vinhetaCut); control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'hide' } } }); });
     const wipe = async transitionName => {

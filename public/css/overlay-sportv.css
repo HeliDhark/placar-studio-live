@@ -385,6 +385,7 @@
 .sptv-vn-scene.is-white{background:#f2f2f4}
 .sptv-vn-clip{overflow:hidden}
 .sptv-vn-band{inset:0;background:#5a10c0}
+.sptv-vn-mark{background:#fa072c;clip-path:polygon(20px 76px,64px 76px,52px 102px,8px 102px)}
 .sptv-vn-logo{background:#0b0630;-webkit-mask:url(../assets/sportv-logo-hd.png) center/contain no-repeat;mask:url(../assets/sportv-logo-hd.png) center/contain no-repeat}
 .sptv-vn-logo.is-white{background:#fff}
 .sptv-vn-slash{background:#e02a3c;transform:skewX(-20deg)}
