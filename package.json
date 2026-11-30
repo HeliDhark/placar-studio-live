@@ -1,6 +1,6 @@
 {
   "name": "placar-studio-live",
-  "version": "1.0.145",
+  "version": "1.0.146",
   "private": true,
   "description": "Placar de futebol para OBS com controle manual e alimentador do SofaScore",
   "main": "server.js",
