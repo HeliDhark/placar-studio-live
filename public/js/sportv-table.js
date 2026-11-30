@@ -61,69 +61,25 @@
     if (!show) return { memory: id, action: 'hide' };
     return { memory: id, action: blocked ? '' : 'show' };
   }
-  // ---- Movimentos (medidos em 1280 × 720; 1 = a tela toda aberta, do topo do cabeçalho ao pé da última linha) ----
-  // Cada linha da tabela: [ms, topo, pé, centro das 10 linhas]. A tabela abre de um risco no meio; as linhas saem juntas.
-  const REST = [207.5, 247, 286.5, 325.5, 365.5, 405, 444.5, 484.5, 523.5, 563.5];
-  const ENTER = [
-    [0, 394, 396, [394, 395, 395, 395, 395, 395, 396, 396, 396, 396]],
-    [67, 395, 410, [380, 399, 400, 400, 402, 402, 403, 403, 404, 404]],
-    [100, 383, 480, [389, 412.5, 428, 444, 456, 468, 470, 471, 472, 473]],
-    [167, 376, 524, [385.5, 412.5, 436.5, 458, 476, 494, 500, 507, 513, 516]],
-    [200, 354, 559, [377.5, 408.5, 436, 462.5, 485.5, 506.5, 519, 531, 544, 548]],
-    [233, 312, 563, [349.5, 381.5, 412, 440, 466.5, 491, 511, 528, 545.5, 551]],
-    [267, 277, 569, [323.5, 356.5, 389.5, 419.5, 448.5, 475, 500, 522.5, 542, 558.5]],
-    [300, 229, 577, [286.5, 322.5, 358, 391, 424, 453, 484.5, 512.5, 537, 560.5]],
-    [367, 200, 583, [263.5, 300.5, 337.5, 373.5, 408.5, 440.5, 476, 507.5, 535, 564.5]],
-    [433, 192, 585, [255, 292.5, 330.5, 367, 403.5, 437.5, 473.5, 506.5, 535, 567.5]],
-    [467, 176, 591, [243, 281.5, 320.5, 357.5, 395.5, 431.5, 469.5, 504.5, 536.5, 572]],
-    [500, 171, 592, [238.5, 277.5, 316.5, 354.5, 392.5, 429.5, 467.5, 504, 537.5, 574]],
-    [533, 160, 588, [229, 268, 306.5, 345.5, 384.5, 421.5, 460.5, 497.5, 532.5, 569.5]],
-    [600, 148, 584, [217, 256.5, 295.5, 334.5, 373.5, 412.5, 451.5, 490.5, 527.5, 566]],
-    [633, 144, 584, [213.5, 253.5, 292.5, 331.5, 371.5, 410, 449, 488.5, 526.5, 565.5]],
-    [700, 140, 583, [209.5, 249.5, 288, 327.5, 367, 406.5, 446.5, 485.5, 525, 564.5]],
-    [733, 139, 583, [208.5, 247.5, 287, 326.5, 366.5, 405.5, 445, 484.5, 524.5, 564.5]],
-    [800, 139, 583, REST]
-  ];
-  const LEAVE = [
-    [0, 139, 583, REST],
-    [33, 142, 581, [211.5, 250.5, 290, 329, 368.5, 408.5, 447, 486, 524, 562.5]],
-    [100, 148, 581, [217.5, 256.5, 296, 334, 373.5, 411.5, 450.5, 488, 524.5, 562.5]],
-    [133, 152, 581, [221.5, 260.5, 300, 338.5, 377.5, 414.5, 453, 490, 525.5, 562]],
-    [200, 170, 585, [238.5, 276.5, 316, 353, 391, 427, 464.5, 500, 531.5, 567]],
-    [233, 175, 583, [242.5, 280.5, 320, 356.5, 393.5, 428, 465.5, 499.5, 529.5, 563.5]],
-    [267, 181, 576, [248.5, 285.5, 324, 360, 396.5, 430, 466.5, 499, 528, 559.5]],
-    [300, 190, 572, [254.5, 291.5, 330, 364.5, 400.5, 432, 468, 498.5, 526, 555.5]],
-    [333, 200, 566, [262.5, 298.5, 336, 370, 404.5, 435, 469, 498.5, 524.5, 550.5]],
-    [367, 212, 560, [272.5, 308, 344, 377, 410, 439, 471, 498.5, 522.5, 546]],
-    [400, 228, 554, [285.5, 320, 355, 386.5, 417.5, 445.5, 473.5, 500, 521.5, 542]],
-    [433, 249, 548, [303, 335.5, 369.5, 399, 428, 454.5, 478.5, 501.5, 521, 537.5]],
-    [467, 275, 534, [322, 353.5, 384.5, 413, 439, 463.5, 483.5, 500.5, 517.5, 526]],
-    [500, 310, 526, [347, 377, 405, 431.5, 454.5, 475.5, 488, 501, 513, 520]],
-    [567, 345, 516, [378, 403.5, 427.5, 450, 467.5, 485, 494, 504, 508, 512]],
-    [600, 362, 436, [382, 403.5, 409, 413, 417, 420, 423, 426, 428, 430]],
-    [667, 370, 391, [380, 382, 383, 384, 385, 386, 387, 388, 389, 390]],
-    [733, 375, 393, [383, 384, 385, 386, 387, 388, 389, 390, 391, 392]],
-    [767, 384, 384, [384, 384, 384, 384, 384, 384, 384, 384, 384, 384]]
-  ];
-  const ENTER_MS = 800;
-  const OUT_MS = 767;
+  // ---- Movimentos (1 = a tela toda aberta, do topo do cabeçalho ao pé da última linha) ----
+  // Abre de um risco no meio e as linhas saem umas de trás das outras, na mesma curva da lista de reservas da escalação
+  // (pedido do usuário em 2026-11-30: a cópia quadro a quadro do vídeo trazia os trechos parados dele).
+  const ENTER_MS = 1050;
+  const OUT_MS = 520;
   const SWAP_FADE = 85; // os números trocam por fusão
   const SWAP_MS = 400; // e o título rola para cima e volta de baixo
-  const TOP = 139;
-  const SPAN = 583 - 139;
-  const mix = (a, b, k) => a + (b - a) * k;
-  // Um instante da tabela de movimentos: topo, pé e centro da linha `i` de `count`, em frações da altura (0 a 1).
-  function shapeAt(keys, t, count) {
-    let a = keys[0];
-    let b = keys[0];
-    for (let i = 1; i < keys.length && t > a[0]; i += 1) { b = keys[i]; if (t <= b[0]) break; a = b; }
-    const k = b[0] > a[0] ? Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))) : 0;
-    const row = (list, at) => { const i = Math.min(8, Math.floor(at)); return mix(list[i], list[i + 1], at - i); };
-    const moved = i => { const at = count > 1 ? (i * 9) / (count - 1) : 4.5; return (mix(row(a[3], at), row(b[3], at), k) - row(REST, at)) / SPAN; };
-    return { top: (mix(a[1], b[1], k) - TOP) / SPAN, bottom: (mix(a[2], b[2], k) - TOP) / SPAN, moved: Array.from({ length: count }, (_, i) => moved(i)) };
+  const MIDDLE = 0.576;
+  const glide = t => (t <= 0 ? 0 : t >= 900 ? 1 : (1 - Math.exp(-t / 135)) / (1 - Math.exp(-900 / 135)));
+  const rest = (i, count) => (count > 1 ? 0.154 + (0.802 * i) / (count - 1) : 0.55);
+  function enterAt(t, count) {
+    const top = glide(t - 70);
+    const bottom = glide(t);
+    return { top: MIDDLE * (1 - top), bottom: MIDDLE + (1 - MIDDLE) * bottom, moved: Array.from({ length: count }, (_, i) => (MIDDLE - rest(i, count)) * (1 - glide(t - 60 - 9 * (count - 1 - i)))) };
   }
-  const enterAt = (t, count) => shapeAt(ENTER, t, count);
-  const leaveAtShape = (t, count) => shapeAt(LEAVE, t, count);
+  function leaveAtShape(t, count) {
+    const k = Math.pow(Math.max(0, Math.min(1, t / OUT_MS)), 3);
+    return { top: MIDDLE * k, bottom: MIDDLE + (1 - MIDDLE) * (1 - k), moved: Array.from({ length: count }, (_, i) => (MIDDLE - rest(i, count)) * k) };
+  }
   // Título na troca de página: quanto subiu (0 a 1 saindo por cima; depois vem de baixo, 1 a 0).
   function titleRoll(t) {
     if (t <= 0 || t >= SWAP_MS) return 0;
@@ -239,8 +195,8 @@
     el.rows.forEach((row, i) => { const move = shape.moved[i] * height; row.node.style.transform = Math.abs(move) > 0.2 ? `translateY(${move.toFixed(1)}px)` : ''; });
   }
   // O título sai de baixo da emenda quando o cabeçalho já abriu, e volta para ela na saída.
-  const titleIn = t => (t < 267 ? 1 : t < 300 ? 1 - ((t - 267) / 33) * 0.62 : t < 367 ? 0.38 * (1 - (t - 300) / 67) : 0);
-  const titleOut = t => (t < 290 ? 0 : t < 367 ? ((t - 290) / 77) * 0.4 : t < 410 ? 0.4 + ((t - 367) / 43) * 0.6 : 1);
+  const titleIn = t => 1 - glide(t - 190);
+  const titleOut = t => Math.pow(Math.max(0, Math.min(1, (t - 120) / 260)), 2);
   const still = () => ({ top: 0, bottom: 1.2, moved: el.rows.map(() => 0) });
   function frame() {
     if (!el) return;

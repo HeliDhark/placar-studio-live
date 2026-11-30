@@ -497,7 +497,7 @@ test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pe
 
 test('tabelas: pedido da tela normalizado e vaga garantida guardada', async () => {
   const shown = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { tableShow: { id: 5, action: 'x', competitionId: 'liga', groupId: 'g1', kind: 'x', mode: 'x', page: 99, top: 0, teamIds: ['a', 'b'], seconds: 500, fixed: 1 } } }) });
-  assert.deepEqual(shown.visual.tableShow, { id: 5, action: 'hide', competitionId: 'liga', groupId: 'g1', kind: 'mini', mode: 'page', page: 10, top: 4, teamIds: ['a', 'b'], seconds: 120, fixed: true, live: false, style: 'table' });
+  assert.deepEqual(shown.visual.tableShow, { id: 5, action: 'hide', competitionId: 'liga', groupId: 'g1', kind: 'mini', mode: 'page', page: 10, top: 4, teamIds: ['a', 'b'], seconds: 120, fixed: true, live: false, style: 'table', season: '', heading: '' });
   const around = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { tableShow: { id: 6, action: 'show', mode: 'around' } } }) });
   assert.equal(around.visual.tableShow.mode, 'around', 'Ao redor do jogo');
   const logo = 'data:image/png;base64,iVBORw0KGgo=';

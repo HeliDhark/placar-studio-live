@@ -170,6 +170,7 @@
 .sptv-tb div{position:absolute;box-sizing:border-box;white-space:nowrap}
 .sptv-tb span{display:inline-block;transform-origin:0 50%}
 .sptv-tb-body{left:0;top:0;width:1100px;height:900px;z-index:0}
+.sptv-tb-row,.sptv-tb-titlebox{will-change:transform}
 .sptv-tb-head{z-index:2;overflow:hidden}
 .sptv-tb-titleclip{overflow:hidden}
 .sptv-tb-head,.sptv-tb-dark{background:#03062f}
@@ -306,7 +307,7 @@
 .sptv-vn-scene.is-white{background:#f2f2f4}
 .sptv-vn-clip{overflow:hidden}
 .sptv-vn-band{inset:0;background:#5a10c0}
-.sptv-vn-logo{background:#0b0630;-webkit-mask:url(../assets/sportv-logo.png) center/contain no-repeat;mask:url(../assets/sportv-logo.png) center/contain no-repeat}
+.sptv-vn-logo{background:#0b0630;-webkit-mask:url(../assets/sportv-logo-hd.png) center/contain no-repeat;mask:url(../assets/sportv-logo-hd.png) center/contain no-repeat}
 .sptv-vn-logo.is-white{background:#fff}
 .sptv-vn-slash{background:#e02a3c;transform:skewX(-20deg)}
 .sptv-vn-navy{background:#0a0548}

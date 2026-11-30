@@ -1388,7 +1388,9 @@ function migrateState(value) {
     fixed: Boolean(table.fixed),
     live: Boolean(table.live),
     // SporTV: tabela normal ou classificação em duas colunas.
-    style: table.style === 'columns' ? 'columns' : 'table'
+    style: table.style === 'columns' ? 'columns' : 'table',
+    season: cleanText(table.season, 40),
+    heading: cleanText(table.heading, 40)
   };
   // SporTV: ranking de uma estatística (digitado) e tela dividida (duas câmeras do OBS).
   const ranking = safeObject(value.visual.rankingShow) ? value.visual.rankingShow : {};
