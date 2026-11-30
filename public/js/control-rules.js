@@ -195,6 +195,31 @@
     });
   }
 
+  // Selo do Ao vivo. program: cenas do placar que o OBS está mostrando agora (null = OBS não conectado, não dá para saber).
+  function airStatus(state, gameId, program = null) {
+    const scenes = onAirScenes(state, gameId);
+    const names = list => list.map(visual => visual.name).join(', ');
+    if (!scenes.length) return { on: false, text: 'SEM CENA', title: 'Nenhuma cena do placar mostra este jogo.' };
+    if (state.visual && state.visual.scoreboardVisible === false) return { on: false, text: `PLACAR RETIRADO · ${names(scenes)}`, title: 'O placar está retirado pelo botão (ou F12).' };
+    if (!program) return { on: true, text: `LIGADO · ${names(scenes)}`, title: 'Placar ligado na cena. Conecte o OBS (página OBS) para saber se ela está no ar.' };
+    const live = scenes.filter(visual => program.includes(visual.id));
+    if (!live.length) return { on: false, text: 'FORA DO AR NO OBS', title: `A cena no ar no OBS não mostra: ${names(scenes)}.` };
+    return { on: true, text: `NO AR · ${names(live)}`, title: 'Confirmado pela cena no ar no OBS.' };
+  }
+
+  // Artes que nem todo modelo tem: um pedido sem nenhuma cena ligada com um modelo dela não aparece em lugar nenhum.
+  const SPORTV_ONLY = ['rankingShow', 'splitShow', 'vinhetaShow'];
+  const NOT_SOMA = ['countdownShow', 'crowdShow', 'cupShow', 'h2hShow', 'halfStatsShow', 'interviewShow', 'introShow', 'lowScoreShow', 'matchupShow', 'motmShow', 'nameShow', 'nextShow', 'officialsShow', 'pollShow', 'promoShow', 'resultShow', 'roundShow', 'scorersShow', 'tableShow', 'textShow', 'venueShow'];
+  const templatesOn = state => visualItems(state).map(visual => visual && visual.modules && visual.modules.scoreboard).filter(board => board && board.enabled !== false).map(board => board.template || 'tv');
+  function missingOutput(state, patch) {
+    const asked = Object.entries((patch && patch.visual) || {}).filter(([, value]) => value && value.action === 'show').map(([key]) => key);
+    if (!asked.length) return '';
+    const templates = templatesOn(state);
+    if (asked.some(key => SPORTV_ONLY.includes(key)) && !templates.includes('sportv')) return 'Essa arte só existe no Modelo SporTV, e nenhuma cena ligada usa ele.';
+    if (asked.some(key => NOT_SOMA.includes(key)) && !templates.some(template => template !== 'soma')) return 'O Modelo Soma não tem essa arte, e nenhuma cena ligada usa outro modelo.';
+    return '';
+  }
+
   function clockStartPatch(clock, now) {
     return {
       ...clock,
@@ -245,6 +270,6 @@
 
   window.PlacarRules = {
     PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, rearmFeedSubs, varDecisionEffect, varChainedCard, manualOverride, restoreAuto, syncBadge,
-    mainVisual, onAirScenes, clockStartPatch, clockAdjustPatch, clockResetPatch, clockInputSeconds, normalizeName
+    mainVisual, onAirScenes, airStatus, missingOutput, templatesOn, clockStartPatch, clockAdjustPatch, clockResetPatch, clockInputSeconds, normalizeName
   };
 })();

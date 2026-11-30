@@ -17,6 +17,7 @@
   let lastRevision = -1;
   let pollBusy = false;
   let saveBusy = false;
+  let saveCount = 0;
   let pendingPatch = {};
   let pendingTimer = 0;
   let toastTimer = 0;
@@ -32,16 +33,8 @@
     return value && typeof value === 'object' && !Array.isArray(value);
   }
 
-  function deepMerge(target, patch) {
-    if (!safeObject(patch)) return target;
-    for (const [key, value] of Object.entries(patch)) {
-      if (safeObject(value)) {
-        if (!safeObject(target[key])) target[key] = {};
-        deepMerge(target[key], value);
-      } else target[key] = value;
-    }
-    return target;
-  }
+  const queue = window.PlacarPatchQueue;
+  const { deepMerge } = queue;
 
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
@@ -51,19 +44,11 @@
     return resolveGame(state, state && state.games && state.games.activeId);
   }
 
-  function routeGamePatch(patch) {
-    const keys = ['match', 'teams', 'penalties', 'lineups', 'stats', 'statsLocks', 'sofascore'];
-    if (!keys.some(key => Object.prototype.hasOwnProperty.call(patch, key))) return patch;
-    const routed = clone(patch);
-    const items = clone(gameItems(state));
-    const game = items.find(item => item.id === activeGame().id) || items[0];
-    keys.forEach(key => {
-      if (!Object.prototype.hasOwnProperty.call(routed, key)) return;
-      deepMerge(game, { [key]: routed[key] });
-      delete routed[key];
-    });
-    routed.games = { ...(routed.games || {}), items };
-    return routed;
+  // Estado que chegou do servidor, com o que ainda está na fila por cima (nada do que foi pedido some da tela).
+  function adoptState(next) {
+    state = next;
+    lastRevision = Number(state.revision) || 0;
+    if (Object.keys(pendingPatch).length) queue.apply(state, pendingPatch);
   }
 
   function toast(message, error = false) {
@@ -83,9 +68,12 @@
 
   function queuePatch(patch, delay = 0) {
     if (!state) return;
-    patch = routeGamePatch(patch);
-    deepMerge(state, patch);
-    deepMerge(pendingPatch, patch);
+    // O aviso vem depois do "no ar" do botão, por cima dele.
+    const warning = window.PlacarRules.missingOutput(state, patch);
+    if (warning) setTimeout(() => toast(warning, true), 0);
+    patch = queue.routeGames(patch, gameItems(state), activeGame().id);
+    queue.apply(state, patch);
+    pendingPatch = queue.combine(pendingPatch, patch);
     renderAll(false);
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(flushPatch, delay);
@@ -96,19 +84,22 @@
     const patch = pendingPatch;
     pendingPatch = {};
     saveBusy = true;
+    saveCount += 1;
+    let wait = 60;
     setSaveStatus('Salvando…', 'saving');
     try {
-      state = await api.patch(patch);
-      lastRevision = Number(state.revision) || 0;
+      adoptState(await api.patch(patch));
       setSaveStatus('Salvo');
       renderAll();
     } catch (error) {
-      deepMerge(pendingPatch, patch);
+      // O que foi pedido depois vale mais que o pedido que falhou; nova tentativa em 1 s.
+      pendingPatch = queue.combine(patch, pendingPatch);
+      wait = 1000;
       setSaveStatus('Erro', 'error');
       toast(error.message, true);
     } finally {
       saveBusy = false;
-      if (Object.keys(pendingPatch).length) pendingTimer = setTimeout(flushPatch, 60);
+      if (Object.keys(pendingPatch).length) { clearTimeout(pendingTimer); pendingTimer = setTimeout(flushPatch, wait); }
     }
   }
 
@@ -179,7 +170,7 @@
     const select = $('#activeGameSelect');
     const labels = games.map(game => {
       const scenes = window.PlacarRules.onAirScenes(state, game.id).map(visual => visual.name).join(', ');
-      return scenes ? `${game.name} · NO AR · ${scenes}` : `${game.name} · fora do ar`;
+      return scenes ? `${game.name} · cena ${scenes}` : `${game.name} · sem cena`;
     });
     const token = games.map((game, index) => `${game.id}:${labels[index]}`).join('|');
     if (token !== lastGameOptionsToken) {
@@ -257,13 +248,15 @@
   async function poll() {
     if (pollBusy || saveBusy) return;
     pollBusy = true;
+    const saves = saveCount;
     try {
       const next = await api.state();
       $('#serverDot').classList.add('ok');
       $('#serverText').textContent = 'Servidor conectado';
+      // Leitura feita antes de uma gravação: já está velha.
+      if (saves !== saveCount) return;
       if (!state || Number(next.revision) !== lastRevision) {
-        state = next;
-        lastRevision = Number(next.revision) || 0;
+        adoptState(next);
         renderAll();
       }
     } catch {

@@ -108,7 +108,7 @@
       const data = JSON.parse(message.data);
       if (data.op === 0) {
         const auth = data.d.authentication;
-        const identify = { rpcVersion: 1, eventSubscriptions: 0 };
+        const identify = { rpcVersion: 1, eventSubscriptions: 4 | 128 };
         if (auth) {
           if (!password) { status('O OBS pede senha: digite a senha do WebSocket.', 'bad'); refused = true; ws.close(); return; }
           identify.authentication = await authString(password, auth.salt, auth.challenge);
@@ -116,6 +116,8 @@
         ws.send(JSON.stringify({ op: 1, d: identify }));
       } else if (data.op === 2) {
         onConnected().catch(error => status(error.message, 'bad'));
+      } else if (data.op === 5) {
+        if (window.PlacarObsScene) window.PlacarObsScene.changed(data.d.eventType);
       } else if (data.op === 7) {
         const wait = pending.get(data.d.requestId);
         if (!wait) return;
@@ -204,7 +206,7 @@
       item.addEventListener('click', event => { if (selected !== cut.name && !event.target.closest('[data-act],[data-mode]')) { selected = cut.name; renderCuts(); drawStage(); } });
       item.querySelector('[data-act="enabled"]').addEventListener('change', event => {
         cut.enabled = event.target.checked;
-        request('SetSourceFilterEnabled', { sourceName: source(), filterName: cut.name, filterEnabled: cut.enabled }).catch(error => status(error.message, 'bad'));
+        request('SetSourceFilterEnabled', { sourceName: source(), filterName: cut.name, filterEnabled: cut.enabled }).catch(error => { cut.enabled = !cut.enabled; renderCuts(); status(error.message, 'bad'); });
       });
       item.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => {
         cut.mode = Number(button.dataset.mode);
@@ -219,7 +221,7 @@
         push(cut);
       }));
       item.querySelector('[data-act="delete"]').addEventListener('click', async () => {
-        await request('RemoveSourceFilter', { sourceName: source(), filterName: cut.name }).catch(error => status(error.message, 'bad'));
+        try { await request('RemoveSourceFilter', { sourceName: source(), filterName: cut.name }); } catch (error) { status(error.message, 'bad'); return; }
         cuts = cuts.filter(other => other !== cut);
         if (selected === cut.name) selected = cuts.length ? cuts[0].name : '';
         renderCuts();
@@ -240,6 +242,7 @@
 
   // whole: recorte completo (de um modelo salvo); senão só o retângulo arrastado.
   async function createCut(rect, whole = false) {
+    const before = selected;
     const cut = whole ? { ...rect, name: nextName(cuts), enabled: true } : { name: nextName(cuts), enabled: true, ...rect, ...defaultOffset(rect, photo), radius: 6, soft: 6, mode: 0 };
     cuts.push(cut);
     selected = cut.name;
@@ -249,7 +252,15 @@
       await request('CreateSourceFilter', { sourceName: source(), filterName: cut.name, filterKind: 'shader_filter', filterSettings: filterSettings(cut, shaderText) });
       // De novo só os números: garante que valem depois que o efeito compila.
       await request('SetSourceFilterSettings', { sourceName: source(), filterName: cut.name, filterSettings: filterSettings(cut), overlay: true });
-    } catch (error) { status(`Não deu para criar o filtro: ${error.message}`, 'bad'); }
+    } catch (error) {
+      // O OBS recusou: o recorte sai da lista.
+      cuts = cuts.filter(other => other !== cut);
+      selected = before;
+      renderCuts();
+      drawStage();
+      status(`Não deu para criar o filtro: ${error.message}`, 'bad');
+      if (whole) throw error;
+    }
   }
 
   // ---- Foto: marcar, mover, redimensionar e escolher de onde copiar ----
@@ -346,9 +357,13 @@
   $('#obsSource').addEventListener('change', () => loadSource().catch(error => status(error.message, 'bad')));
   $('#obsShot').addEventListener('click', () => takePhoto().catch(error => status(error.message, 'bad')));
   $('#obsAllOff').addEventListener('click', () => {
-    cuts.forEach(cut => { cut.enabled = false; request('SetSourceFilterEnabled', { sourceName: source(), filterName: cut.name, filterEnabled: false }).catch(() => {}); });
-    renderCuts();
-    drawStage();
+    const sourceName = source();
+    Promise.all(cuts.map(cut => request('SetSourceFilterEnabled', { sourceName, filterName: cut.name, filterEnabled: false }).then(() => { cut.enabled = false; return ''; }, () => cut.name))).then(failed => {
+      failed = failed.filter(Boolean);
+      if (failed.length) status(`O OBS não desligou: ${failed.join(', ')}.`, 'bad');
+      renderCuts();
+      drawStage();
+    });
   });
   $('#obsStage').addEventListener('pointerdown', startDrag);
   window.addEventListener('resize', drawStage);

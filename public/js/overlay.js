@@ -27,6 +27,27 @@
   let tieStripId = 0;
   let tieStripStart = 0;
   let tieStripRow = null;
+  // Estatística na faixa do Linha, do Soma e do SporTV. Confronto da copa com várias linhas (ida, volta, agregado,
+  // pênaltis): uma de cada vez, todas ao menos uma vez mesmo com o tempo curto.
+  const TIE_CYCLE = 5000;
+  let statCycle = 0;
+  function playStat(stat, game, play, drop) {
+    clearInterval(statCycle);
+    if (!stat.active) { drop(); return; }
+    const snapshot = row => window.Placar.model3StatSnapshot(game, stat, state.catalog, row);
+    const first = snapshot(0);
+    if (stat.key !== 'tie' || !first || !(first.rows > 1)) { play(first, stat.seconds, stat.fixed); return; }
+    const template = lastScoreboardTemplate;
+    const turns = stat.fixed ? Infinity : Math.max(first.rows, Math.ceil((Number(stat.seconds) || 7) * 1000 / TIE_CYCLE));
+    let turn = 0;
+    play(first, TIE_CYCLE / 1000, true);
+    statCycle = setInterval(() => {
+      turn += 1;
+      const same = ((state.visual && state.visual.statShow) || {}).id === stat.id && lastScoreboardTemplate === template;
+      if (!same || turn >= turns) { clearInterval(statCycle); if (same) drop(); return; }
+      play(snapshot(turn), TIE_CYCLE / 1000, true);
+    }, TIE_CYCLE);
+  }
   // Letreiro do Modelo TV esperando o pé da tela liberar (GC, arbitragem, telas de canto): confere a cada 0,5 s.
   setInterval(() => { if (window.PlacarTvTicker && window.PlacarTvTicker.held()) renderScoreboard(); }, 500);
   setInterval(() => {
@@ -492,7 +513,7 @@
       else if (linhaStat.id && linhaStat.id !== lastLinhaStatId && strips && stripRules && stripRules.statStrip) {
         lastLinhaStatId = linhaStat.id;
         strips.drop('stat');
-        if (linhaStat.active) strips.play(stripRules.statStrip(game, window.Placar.model3StatSnapshot(game, linhaStat, state.catalog, 0), linhaStat.seconds, linhaStat.fixed));
+        playStat(linhaStat, game, (data, seconds, fixed) => { strips.drop('stat'); strips.play(stripRules.statStrip(game, data, seconds, fixed)); }, () => strips.drop('stat'));
       }
       // Ao abrir com uma checagem de VAR em andamento, ela volta parada (como no Modelo 3).
       const varOpen = visual.varShow || {};
@@ -547,8 +568,7 @@
       if (lastSportvStatId === null) lastSportvStatId = sportvStat.id || 0;
       else if (sportvStat.id && sportvStat.id !== lastSportvStatId) {
         lastSportvStatId = sportvStat.id;
-        if (sportvStat.active) sportvGcs.stat(window.PlacarSportvRules.statView(window.Placar.model3StatSnapshot(game, sportvStat, state.catalog, 0)), sportvStat.seconds, sportvStat.fixed);
-        else sportvGcs.stat(null);
+        playStat(sportvStat, game, (data, seconds, fixed) => sportvGcs.stat(window.PlacarSportvRules.statView(data), seconds, fixed), () => sportvGcs.stat(null));
       }
       return;
     }
@@ -576,8 +596,7 @@
         if (lastSomaStatId === null) lastSomaStatId = somaStat.id || 0;
         else if (somaStat.id && somaStat.id !== lastSomaStatId) {
           lastSomaStatId = somaStat.id;
-          if (somaStat.active) somaStrips.play(somaRules.statStrip(game, window.Placar.model3StatSnapshot(game, somaStat, state.catalog, 0), somaStat.seconds, somaStat.fixed));
-          else somaStrips.drop('stat');
+          playStat(somaStat, game, (data, seconds, fixed) => { somaStrips.drop('stat'); somaStrips.play(somaRules.statStrip(game, data, seconds, fixed)); }, () => somaStrips.drop('stat'));
         }
         const varSoma = visual.varShow || {};
         if (firstRender && varSoma.phase === 'check' && varSoma.id) somaRules.fromEvent({ type: 'var', data: varSoma }, game).forEach(somaStrips.play);

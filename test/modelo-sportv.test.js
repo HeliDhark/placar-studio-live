@@ -554,6 +554,8 @@ test('Página OBS: lugares das fontes, endereço do placar, modelos de recorte e
   assert.deepEqual(plain(R.scenePlan({ ...layout, capture: { x: 0, y: 0, w: 9, h: 9 } }, { capture: 'Jogo', board: 'Placar' })).map(item => item.role), ['capture', 'board']);
   const board = 'http://127.0.0.1:4567/overlay.html?visual=visual_1';
   assert.deepEqual(['http://localhost:4567/overlay.html?visual=visual_1', 'http://127.0.0.1:4567/overlay.html?visual=visual_2', 'https://widget.livepix.gg/embed/x', ''].map(url => R.isBoardUrl(url, board)), [true, false, false, false]);
+  assert.equal(R.isBoardUrl('http://192.168.0.9:4567/overlay.html?visual=visual_1', board), false, 'placar de outro computador');
+  assert.equal(R.isBoardUrl('http://127.0.0.1:4568/overlay.html?visual=visual_1', board), false, 'outra instalação');
   const cut = { x: 100, y: 50, w: 200, h: 60, dx: 0, dy: 70, radius: 6, soft: 4, mode: 1 };
   assert.deepEqual(plain(R.modelToCuts(R.cutsToModel([cut], { w: 1000, h: 500 }), { w: 2000, h: 1000 })), [{ x: 200, y: 100, w: 400, h: 120, dx: 0, dy: 140, radius: 6, soft: 4, mode: 1 }]);
   const css = R.livepixCss({ home: '#111111', away: '#222222' });

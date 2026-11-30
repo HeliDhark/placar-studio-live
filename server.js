@@ -4190,7 +4190,14 @@ const server = http.createServer(async (req, res) => {
       }]));
       const patchGameItems = Array.isArray(patch.games) ? patch.games
         : (safeObject(patch.games) && Array.isArray(patch.games.items) ? patch.games.items : []);
-      patchGameItems.forEach(g => {
+      // Pedido por jogo (o painel não manda mais a lista inteira): só o que mudou, com o id do jogo.
+      const gamePatches = safeObject(patch.gamePatches) ? patch.gamePatches : {};
+      const gamesAdd = safeObject(patch.gamesAdd) ? patch.gamesAdd : {};
+      const gamesRemove = safeObject(patch.gamesRemove) ? patch.gamesRemove : {};
+      const gameUnset = safeObject(patch.gameUnset) ? patch.gameUnset : {};
+      ['gamePatches', 'gamesAdd', 'gamesRemove', 'gameUnset'].forEach(key => delete patch[key]);
+      const gameParts = Object.entries(gamePatches).filter(([, part]) => safeObject(part)).map(([id, part]) => ({ ...part, id }));
+      [...patchGameItems, ...gameParts].forEach(g => {
         if (!g || !g.id) return;
         const target = gameItems().find(item => item.id === g.id);
         if (!target) return;
@@ -4234,6 +4241,23 @@ const server = http.createServer(async (req, res) => {
         patch.visual.subShow.events = [{ side: subSide, pairs: patch.visual.subShow.pairs }];
       }
       deepMerge(state, patch);
+      if (safeObject(state.games) && Array.isArray(state.games.items)) {
+        Object.entries(gamesAdd).forEach(([id, game]) => { if (safeObject(game) && !gameItems().some(item => item.id === id)) state.games.items.push({ ...game, id }); });
+        Object.entries(gameUnset).filter(([, paths]) => safeObject(paths)).forEach(([id, paths]) => {
+          const target = gameItems().find(item => item.id === id);
+          if (!target) return;
+          Object.keys(paths).forEach(pathName => {
+            const keys = pathName.split('.');
+            const last = keys.pop();
+            if ([...keys, last].some(key => ['__proto__', 'prototype', 'constructor', 'id'].includes(key))) return;
+            const parent = keys.reduce((value, key) => (safeObject(value) ? value[key] : undefined), target);
+            if (safeObject(parent)) delete parent[last];
+          });
+        });
+        gameParts.forEach(part => { const target = gameItems().find(item => item.id === part.id); if (target) deepMerge(target, part); });
+        const left = gameItems().filter(game => gamesRemove[game.id] !== true);
+        if (left.length) state.games.items = left;
+      }
       migrateState(state);
       if (remoteWasEnabled && !state.remote.enabled) {
         pendingPairings.clear();

@@ -911,7 +911,7 @@
           <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">3 · CENA DA LIVE</span><h2>Montar a cena no OBS</h2></div></div>
             <p class="hint">Cria a cena e põe a câmera, a captura, o placar e o alerta no lugar e no tamanho certos. Nada do que você já tem é apagado.</p>
             <p id="obsSceneWarning" class="obs-status" data-tone="bad" hidden>A cena escolhida em Cenas do OBS não usa o Modelo SporTV: a montagem só aparece nele.</p>
-            <div class="form-grid two"><label>Montagem<select id="obsLayout"><option value="C">C · Câmera e campo lado a lado</option><option value="B">B · Câmera grande</option><option value="D">D · Captura do jogo</option></select></label><label>Nome da cena no OBS<input id="obsSceneName" maxlength="80"></label><label>Minha câmera<select id="obsCamera"></select></label><label>Captura do jogo (só na D)<select id="obsCapture"></select></label></div>
+            <div class="form-grid two"><label>Montagem<select id="obsLayout"><option value="C">C · Câmera e campo lado a lado</option><option value="B">B · Câmera grande</option><option value="D">D · Captura do jogo</option></select></label><label>Nome da cena no OBS<input id="obsSceneName" maxlength="80"></label><label>Fonte do placar<select id="obsBoard"></select></label><label>Minha câmera<select id="obsCamera"></select></label><label>Captura do jogo (só na D)<select id="obsCapture"></select></label></div>
             <div class="button-row"><button id="obsBuild" class="button primary" type="button">Montar no OBS</button><button id="obsArrange" class="button" type="button">Só arrumar as posições</button><button id="obsBuildGo" class="button" type="button">Ir para esta cena com a faixa ciano</button></div>
           </article>
           <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">4 · LIVEPIX</span><h2>Alerta no visual do SporTV</h2></div></div>
@@ -1046,6 +1046,7 @@
   <script src="js/flag-shield.js?v=1.0.152"></script>
   <script src="js/catalog-people-tree.js?v=1.0.152"></script>
   <script src="js/catalog.js?v=1.0.152"></script>
+  <script src="js/patch-queue.js?v=1.0.152"></script>
   <script src="js/control-core.js?v=1.0.152"></script>
   <script src="js/team-field.js?v=1.0.152"></script>
   <script src="js/geo-countdown.js?v=1.0.152"></script>

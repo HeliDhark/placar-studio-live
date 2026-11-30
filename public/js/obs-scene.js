@@ -25,10 +25,17 @@
       { role: 'alert', name: text(names.alert), rect: alert }
     ].filter(item => item.name && item.rect).map(item => ({ role: item.role, name: item.name, transform: transformFor(item.rect, canvas) }));
   }
-  // A fonte de navegador é o placar desta cena? (endereço do overlay com o mesmo visual)
+  // Endereço de uma fonte do placar: { place: computador e porta, visual }. localhost e 127.0.0.1 são o mesmo lugar.
+  function boardAddress(value) {
+    const match = text(value).match(/^https?:\/\/([^/]+)\/overlay\.html(?:\?([^#]*))?/i);
+    if (!match) return null;
+    const visual = (match[2] || '').split('&').map(part => part.split('=')).find(([key]) => key === 'visual');
+    return { place: match[1].toLowerCase().replace(/^(localhost|\[::1\])(?=:|$)/, '127.0.0.1'), visual: visual ? decodeURIComponent(visual[1] || '') : '' };
+  }
+  // A fonte de navegador é o placar desta cena, neste computador?
   function isBoardUrl(url, boardUrl) {
-    const pick = value => { const match = text(value).match(/\/overlay\.html\?(?:.*&)?visual=([^&#]+)/); return match ? decodeURIComponent(match[1]) : /\/overlay\.html/.test(text(value)) ? '' : null; };
-    return pick(url) !== null && pick(url) === pick(boardUrl);
+    const [a, b] = [boardAddress(url), boardAddress(boardUrl)];
+    return Boolean(a && b && a.place === b.place && a.visual === b.visual);
   }
   // Recortes guardados como modelo: em fração da foto, para valer em fontes de outro tamanho.
   const cutsToModel = (cuts, size) => cuts.map(cut => ({ x: cut.x / size.w, y: cut.y / size.h, w: cut.w / size.w, h: cut.h / size.h, dx: cut.dx / size.w, dy: cut.dy / size.h, radius: cut.radius, soft: cut.soft, mode: cut.mode }));
@@ -58,7 +65,7 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
 `;
   }
 
-  window.PlacarObsSceneRules = { transformFor, scenePlan, isBoardUrl, cutsToModel, modelToCuts, livepixCss, ALERT };
+  window.PlacarObsSceneRules = { transformFor, scenePlan, boardAddress, isBoardUrl, cutsToModel, modelToCuts, livepixCss, ALERT };
   if (typeof document === 'undefined' || !document.getElementById('obsRemoverPage')) return;
 
   // ---- Página ----
@@ -95,8 +102,10 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
       const reply = await request('GetInputSettings', { inputName: item.inputName }).catch(() => ({}));
       return { name: item.inputName, url: text((reply.inputSettings || {}).url) };
     }));
-    const board = browsers.find(item => isBoardUrl(item.url, control.activeOverlayUrl()));
-    boardName = board ? board.name : '';
+    const boards = browsers.filter(item => boardAddress(item.url));
+    const found = boards.filter(item => isBoardUrl(item.url, control.activeOverlayUrl()));
+    fill($('#obsBoard'), boards.map(item => item.name), found.length > 1 ? 'Automática (há mais de uma: escolha)' : 'Automática', saved.board);
+    boardName = $('#obsBoard').value || (found[0] ? found[0].name : '');
     const livepix = browsers.find(item => /widget\.livepix\.gg/.test(item.url));
     fill($('#obsCamera'), names, 'Não usar', saved.camera);
     fill($('#obsCapture'), names, 'Não usar', saved.capture);
@@ -237,7 +246,9 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
     const { photo } = link().cuts();
     if (!model) throw new Error('Escolha um modelo.');
     if (!photo) throw new Error('Escolha a fonte e tire uma foto primeiro.');
-    for (const cut of modelToCuts(model, photo)) await link().addCut(cut);
+    const list = modelToCuts(model, photo);
+    let done = 0;
+    for (const cut of list) { try { await link().addCut(cut); done += 1; } catch (error) { throw new Error(`${done} de ${list.length} recortes aplicados: ${error.message}`); } }
     toast('Modelo aplicado na fonte.');
   });
   $('#obsModelDelete').addEventListener('click', () => {
@@ -284,5 +295,47 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
     $('#obsSceneWarning').hidden = (((visual() || {}).modules || {}).scoreboard || {}).template === 'sportv';
   }));
   renderModels('');
-  window.PlacarObsScene = { connected: () => check().catch(error => toast(error.message, true)) };
+  $('#obsBoard').addEventListener('change', event => save({ board: event.target.value }));
+
+  // Cenas do placar que o OBS está mostrando (a cena no ar, os grupos e as cenas dentro dela). null = não sabemos.
+  let program = null;
+  let reading = false;
+  let again = false;
+  async function visibleSources(sceneName, depth = 0, group = false) {
+    const { sceneItems = [] } = await request(group ? 'GetGroupSceneItemList' : 'GetSceneItemList', { sceneName });
+    const names = [];
+    for (const item of sceneItems.filter(entry => entry.sceneItemEnabled !== false)) {
+      names.push(item.sourceName);
+      if (depth < 4 && (item.isGroup || item.sourceType === 'OBS_SOURCE_TYPE_SCENE')) names.push(...await visibleSources(item.sourceName, depth + 1, Boolean(item.isGroup)));
+    }
+    return names;
+  }
+  async function readProgram() {
+    if (reading) { again = true; return; }
+    if (!link().connected()) { program = null; return; }
+    reading = true;
+    try {
+      const current = await request('GetCurrentProgramScene');
+      const names = new Set(await visibleSources(text(current.currentProgramSceneName || current.sceneName)));
+      const { place } = boardAddress(control.activeOverlayUrl()) || {};
+      const { inputs: list = [] } = await request('GetInputList', { inputKind: 'browser_source' });
+      const ids = [];
+      for (const item of list.filter(entry => names.has(entry.inputName))) {
+        const address = boardAddress(((await request('GetInputSettings', { inputName: item.inputName })).inputSettings || {}).url);
+        // Sem "visual" no endereço, o overlay usa a primeira cena.
+        if (address && address.place === place) ids.push(address.visual || (window.Placar.visualItems(control.getState())[0] || {}).id);
+      }
+      program = ids;
+    } catch { program = null; } finally {
+      reading = false;
+      if (again) { again = false; readProgram(); }
+    }
+  }
+  setInterval(readProgram, 5000);
+
+  window.PlacarObsScene = {
+    program: () => (link().connected() ? program : null),
+    changed: type => { if (['CurrentProgramSceneChanged', 'SceneItemEnableStateChanged', 'SceneItemCreated', 'SceneItemRemoved'].includes(type)) readProgram(); },
+    connected: () => { readProgram(); return check().catch(error => toast(error.message, true)); }
+  };
 })();

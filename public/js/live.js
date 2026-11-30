@@ -191,10 +191,11 @@
   }
 
   function renderStatus(current) {
-    const scenes = rules.onAirScenes(state(), current.id);
+    const status = rules.airStatus(state(), current.id, window.PlacarObsScene ? window.PlacarObsScene.program() : null);
     const air = $('#liveAirBadge');
-    air.textContent = scenes.length ? `NO AR · ${scenes.map(visual => visual.name).join(', ')}` : 'FORA DO AR';
-    air.classList.toggle('on', scenes.length > 0);
+    air.textContent = status.text;
+    air.title = status.title;
+    air.classList.toggle('on', status.on);
     const sofaConfig = current.sofascore || {};
     const hasSs = /sofascore\.com/i.test(String(sofaConfig.url || ''));
     const ssFresh = Date.now() - Number(sofaConfig.lastUpdate || 0) < FEED_FRESH_MS;
@@ -1255,6 +1256,7 @@
       const item = event.target.dataset.hsKey;
       if (!item) return;
       if (event.target.checked) {
+        if (halfStatsOrder.length === 6 && rules.templatesOn(state()).includes('sportv')) control.toast('No SporTV entram só as 6 primeiras estatísticas.', true);
         if (halfStatsOrder.length >= 8) { event.target.checked = false; return control.toast('No máximo 8 estatísticas.', true); }
         halfStatsOrder.push(item);
       } else halfStatsOrder = halfStatsOrder.filter(key => key !== item);
@@ -1573,6 +1575,15 @@
         control.toast(`${scenes.length} cenas lidas do OBS.`);
       } catch (error) { control.toast(error.message, true); }
     });
+    // Troca escondida embaixo da vinheta: retirar (ou pedir outra) cancela. O corte do OBS muda de nome com o idioma.
+    let vinhetaCut = 0;
+    const cutTo = async (link, sceneName) => {
+      const { transitions = [] } = await link.request('GetSceneTransitionList');
+      const cut = transitions.find(item => item.transitionKind === 'cut_transition');
+      if (!cut) throw new Error('O OBS não tem a transição de corte: a cena não foi trocada.');
+      await link.request('SetCurrentSceneTransition', { transitionName: cut.transitionName });
+      await link.request('SetCurrentProgramScene', { sceneName });
+    };
     $('#vinhetaShowButton').addEventListener('click', () => {
       const kind = $('#vinhetaKind').value;
       const text = $('#vinhetaText').value.trim();
@@ -1582,9 +1593,10 @@
       if (scene && !link) return;
       control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'show', kind, text, sound: $('#vinhetaSound').checked } } });
       // A vinheta já cobre a tela inteira nesse instante (folga para o pedido chegar ao overlay).
-      if (link) setTimeout(() => link.request('SetCurrentSceneTransition', { transitionName: 'Cut' }).catch(() => {}).then(() => link.request('SetCurrentProgramScene', { sceneName: scene })).catch(error => control.toast(error.message, true)), 2600);
+      clearTimeout(vinhetaCut);
+      if (link) vinhetaCut = setTimeout(() => cutTo(link, scene).catch(error => control.toast(error.message, true)), 2600);
     });
-    $('#vinhetaHideButton').addEventListener('click', () => control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'hide' } } }));
+    $('#vinhetaHideButton').addEventListener('click', () => { clearTimeout(vinhetaCut); control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'hide' } } }); });
     const wipe = async transitionName => {
       const sceneName = $('#obsSceneTarget').value;
       if (!sceneName) return control.toast('Leia as cenas e escolha para qual trocar.', true);
@@ -2125,6 +2137,10 @@
       control.queuePatch({ penalties: { rounds, activeRoundId: 'round_1' } });
     });
 
+    // O foco veio do Tab? (o :focus-visible também liga com qualquer tecla depois de um clique do mouse)
+    let byTab = false;
+    document.addEventListener('keydown', event => { if (event.key === 'Tab') byTab = true; }, true);
+    document.addEventListener('pointerdown', () => { byTab = false; }, true);
     document.addEventListener('keydown', event => {
       if (['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName)) return;
       if (event.key === 'F12') {
@@ -2132,7 +2148,12 @@
         control.queuePatch({ visual: { scoreboardVisible: false } });
       }
       if (event.code === 'Space') {
+        // Só na página Ao vivo; com um botão escolhido pelo teclado (Tab), o Espaço é do botão. Depois de um clique do
+        // mouse continua sendo o relógio (senão repetiria o botão clicado, como um gol).
+        if (document.body.dataset.activePage !== 'live' || event.target.isContentEditable) return;
+        if (byTab && event.target.matches && event.target.matches('button,summary,a')) return;
         event.preventDefault();
+        if (event.repeat) return;
         if (game().match.clock.running) pauseClock(); else startClock();
       }
     });
