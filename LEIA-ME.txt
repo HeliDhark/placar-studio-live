@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.151
+PLACAR STUDIO LIVE 1.0.152
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,10 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Cena live do SporTV (1.0.152): Cenas do OBS > Cena live, montagens C, B e D; a página OBS (antiga Remover placar) conecta
+sozinha, confere o que falta, monta a cena no OBS, põe o visual do SporTV no alerta do LivePix (CSS), troca de cena e guarda
+modelos de recorte.
 
 Modelo SporTV (1.0.151): VAR, pênaltis, copa (chave e confrontos com ida e volta), grupos, artilharia, confronto direto,
 contagem, letreiro, enquete, melhor em campo, próximos jogos e promo; clima e público separados; logos próprias; trilha nas
