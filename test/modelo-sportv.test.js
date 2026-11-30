@@ -311,17 +311,25 @@ test('Tabela do SporTV: telas de 10, título da rodada, cores da posição, time
   const base = { kind: 'full', title: 'BRASILEIRO', pageTitles: ['BRASILEIRO'], zones, pages: [Array.from({ length: 20 }, (_, i) => row(i))] };
   const game = { teams: { home: { catalogTeamId: 't1' }, away: {} } };
   const snap = plain(R.sportvTableSnapshot(base, game));
-  assert.deepEqual(snap.pages.map(page => [page.title, page.rows.length]), [['37ª RODADA', 10], ['37ª RODADA', 10]]);
+  assert.deepEqual(snap.pages.map(page => [page.title, page.rows.length]), [['BRASILEIRO - 37ª RODADA', 10], ['BRASILEIRO - 37ª RODADA', 10]]);
   assert.deepEqual([snap.pages[0].rows[1].playing, snap.pages[0].rows[1].delta, snap.pages[0].rows[1].stats], [false, 0, [36, 9, -3, 20]]);
   const live = plain(R.sportvTableSnapshot(base, game, true));
-  assert.deepEqual([live.pages[0].title, live.pages[0].rows[1].playing, live.pages[0].rows[1].delta], ['AO VIVO', true, -1]);
-  assert.deepEqual([R.titleOf('COPA · GRUPO B · AO VIVO', 2, true), R.titleOf('COPA · GRUPO B', 2, false), R.titleOf('LIGA', 0, false)], ['GRUPO B · AO VIVO', 'GRUPO B', 'CLASSIFICAÇÃO']);
+  assert.deepEqual([live.pages[0].title, live.pages[0].rows[1].playing, live.pages[0].rows[1].delta], ['BRASILEIRO - AO VIVO', true, -1]);
+  assert.deepEqual([R.titleOf('COPA · GRUPO B · AO VIVO', 2, true), R.titleOf('COPA · GRUPO B', 2, false), R.titleOf('LIGA', 0, false)], ['COPA - GRUPO B - AO VIVO', 'COPA - GRUPO B', 'LIGA']);
   assert.deepEqual(plain(R.split(Array.from({ length: 18 }))).map(part => part.length), [9, 9]);
   assert.equal(R.sportvTableSnapshot({ pages: [] }, game), null);
   // Pedido: primeira leitura só anota (fixa volta parada); bloqueado é gasto; retirar sempre vale.
   const ask = (id, action, fixed) => ({ id, action, fixed });
   assert.deepEqual([R.tableStep(null, ask(5, 'show', false), false).action, R.tableStep(null, ask(5, 'show', true), false).action, R.tableStep(5, ask(6, 'show'), true).action, R.tableStep(5, ask(6, 'show'), false).action, R.tableStep(6, ask(7, 'hide'), true).action, R.tableStep(7, ask(7, 'show'), false).action], ['', 'still', '', 'show', 'hide', '']);
-  assert.deepEqual([R.openAt(0), R.openAt(9999), R.rowIn(0, 0), R.rowIn(R.ENTER_MS, 9), R.closeAt(R.OUT_MS), R.rowOut(0)], [0, 1, 0, 1, 0, 1]);
+  // Movimentos medidos: abre de um risco, fecha num risco e para no lugar com qualquer número de linhas.
+  for (const count of [1, 4, 10]) {
+    const done = R.enterAt(R.ENTER_MS, count);
+    assert.deepEqual([done.top, done.bottom, done.moved.every(move => Math.abs(move) < 1e-9)], [0, 1, true], String(count));
+    assert.ok(R.enterAt(0, count).bottom - R.enterAt(0, count).top < 0.01);
+    assert.equal(R.leaveAtShape(R.OUT_MS, count).bottom, R.leaveAtShape(R.OUT_MS, count).top);
+  }
+  assert.ok(R.enterAt(250, 10).moved[0] > R.enterAt(250, 10).moved[9], 'a primeira linha é a que mais anda');
+  assert.deepEqual([R.titleRoll(0), R.titleRoll(R.SWAP_MS), R.titleRoll(55) < 0, R.titleRoll(150) > 0], [0, 0, true, true]);
 });
 
 test('Tabela do SporTV: ligada no overlay; placar espera; páginas pelo painel', () => {
