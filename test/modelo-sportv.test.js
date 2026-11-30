@@ -272,3 +272,29 @@ test('Autor do gol do SporTV (medido no vídeo): violeta → ciano → azul → 
   assert.deepEqual([at(1900).right, at(1900).top, at(1900).bottom, at(1900).textX, at(1900).crestPad], [571, 920, 1004, 0, 0]);
   assert.deepEqual([R.gcOut(0).alpha, R.gcOut(190).alpha, R.AUTHOR_END], [1, 0, 4125]);
 });
+
+test('escalação do SporTV: movimentos medidos no vídeo (entrada, troca de linha, virada para o campo e listas)', () => {
+  const R = loadLineup();
+  // Entrada: só a barra, depois o painel abre até o lugar e o cabeçalho encosta em y 117.
+  assert.equal(R.entryAt(200).panel.on, false);
+  const entry = R.entryAt(1200);
+  assert.deepEqual([entry.bar.alpha, entry.panel.top, entry.panel.height, entry.header.top, entry.header.height, entry.card, entry.world], [0, 258, 499, 117, 107, 1, 0]);
+  // Troca: o goleiro sai inteiro; das outras linhas as cartas encolhem e somem antes de as novas nascerem.
+  assert.deepEqual(plain(R.changeAt(120, 1, 4).out), { scale: 1, alpha: 1 });
+  assert.equal(R.changeAt(140, 2, 4).out.alpha, 0);
+  assert.equal(R.changeAt(140, 2, 4).in.alpha, 0);
+  for (let line = 1; line < 4; line += 1) {
+    const end = R.changeAt(2000, line, 4);
+    assert.deepEqual([end.y, end.in.scale, end.in.alpha], [R.worldAt(line, 4), 1, 1]);
+    assert.equal(R.changeAt(0, line, 4).y, R.worldAt(line - 1, 4));
+  }
+  // Virada: começa do tamanho do painel das linhas e para em 390,125 com a tarja em y 77.
+  const from = R.fieldAt(0);
+  assert.deepEqual([from.x, from.w, from.top, from.bottom], [166, 1588, 258, 757]);
+  const to = R.fieldAt(5000);
+  assert.deepEqual([to.x, to.w, to.top, to.bottom, to.stripTop, to.stripHeight], [390, 643, 125, 1011, 77, 39]);
+  // Lista: a última linha sai depois e todas param no lugar.
+  const delay = { skip: 3, step: 13 };
+  assert.ok(R.rowShift(60, 10, delay, 300) < R.rowShift(60, 1, delay, 300));
+  assert.equal(R.rowShift(2000, 10, delay, 853), 0);
+});
