@@ -132,3 +132,85 @@ test('GCs do SporTV: ligados no overlay, na mesma fila da estatística', () => {
   const css = fs.readFileSync(path.join(root, 'public/css/overlay-sportv.css'), 'utf8');
   (css.match(/fonts\/[\w.-]+/g) || []).forEach(font => assert.ok(fs.existsSync(path.join(root, 'public', font)), font));
 });
+
+function loadLineup() {
+  const window = {};
+  const context = vm.createContext({ window, Math, JSON, Number, String, Object, Array, Date, parseInt, parseFloat, RegExp, encodeURIComponent });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/common.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/sportv-lineup.js'), 'utf8'), context);
+  return window.PlacarSportvLineupRules;
+}
+const lineupGame = extra => ({ teams: { away: { name: 'Flamengo', abbr: 'FLA' } }, lineups: { away: { formation: '4-3-3', coach: 'Leonardo Jardim', starters: Array.from({ length: 11 }, (_, i) => ({ number: i + 1, name: i === 4 ? 'Maximiliano Nome Bem Comprido' : `Jogador ${i}`, position: i ? 'MF' : 'GK', captain: i === 3 })), bench: [{ number: 12, name: 'Reserva' }, { name: ' ' }], ...extra } } });
+
+test('Escalação do SporTV: retrato do time (linhas, capitão, nome curto só quando não cabe, reservas com nome)', () => {
+  const R = loadLineup();
+  const snap = plain(R.sportvLineupSnapshot(lineupGame(), 'away'));
+  assert.deepEqual([snap.name, snap.formation, snap.coach, snap.lines.map(line => line.length), snap.bench.length], ['FLAMENGO', '4-3-3', 'LEONARDO JARDIM', [1, 4, 3, 3], 1]);
+  assert.equal(snap.lines[1][2].captain, true);
+  assert.deepEqual([snap.lines[1][3].card, snap.lines[1][3].list, snap.lines[0][0].card], ['COMPRIDO', 'COMPRIDO', 'JOGADOR 0']);
+  assert.equal(R.sportvLineupSnapshot(lineupGame({ starters: [] }), 'away'), null);
+  assert.deepEqual([plain(R.sportvLineupSnapshot(lineupGame(), 'away', { showBench: false, showCoach: false })).bench, R.sportvLineupSnapshot(lineupGame(), 'away', { showCoach: false }).coach], [[], '']);
+});
+
+test('Escalação do SporTV: telas na ordem, com e sem linhas, sem reservas e dois times', () => {
+  const R = loadLineup();
+  const snap = R.sportvLineupSnapshot(lineupGame(), 'away');
+  assert.deepEqual(plain(R.lineupSteps([snap], 'sequence')).map(step => step.kind), ['line', 'line', 'line', 'line', 'field', 'lists']);
+  assert.deepEqual(plain(R.lineupSteps([snap, { ...snap, bench: [] }], 'board')), [{ team: 0, kind: 'field' }, { team: 0, kind: 'lists' }, { team: 1, kind: 'field' }]);
+});
+
+test('Escalação do SporTV: cartões, campo e listas cabem na tela em qualquer esquema', () => {
+  const R = loadLineup();
+  for (let count = 1; count <= 7; count += 1) {
+    const row = R.cardRow(count);
+    assert.equal(row.xs.length, count);
+    assert.ok(row.xs[0] - 154 * row.scale >= 166 && row.xs[count - 1] + 154 * row.scale <= 1754, `linha de ${count}`);
+    if (count > 1) assert.ok(row.xs[1] - row.xs[0] >= 308 * row.scale, `sem encostar: ${count}`);
+  }
+  assert.equal(R.cardRow(4).xs[0], 361.5, 'passo do ar: 399');
+  [[1, 4, 3, 3], [1, 5, 3, 2], [1, 4, 2, 3, 1], [1, 3, 1, 4, 2], [1, 4]].forEach(sizes => {
+    R.fieldSpots(sizes.map(size => Array(size).fill({}))).flat().forEach(spot => assert.ok(spot.x >= 0 && spot.x + 122 <= 643 && spot.y >= 0 && spot.y + 130 <= 886, sizes.join('-')));
+  });
+  assert.deepEqual(plain(R.listRow(11, 256)), { step: 69, height: 64 });
+  [12, 15, 23].forEach(count => { const row = R.listRow(count, 128); assert.ok(128 + count * row.step <= 1016.01, String(count)); });
+});
+
+test('Escalação do SporTV: ligada no módulo da cena; placar e GCs esperam', () => {
+  const page = fs.readFileSync(path.join(root, 'public/overlay.html'), 'utf8');
+  for (const piece of ['js/sportv-lineup.js', 'id="sportvLineupRoot"']) assert.ok(page.includes(piece), piece);
+  const overlay = fs.readFileSync(path.join(root, 'public/js/overlay.js'), 'utf8');
+  assert.match(overlay, /PlacarSportvLineup\.update\(module \|\| \{\}, game, Boolean\(scoreboardModule && scoreboardModule\.template === 'sportv'\)/);
+  assert.equal((overlay.match(/!sportvLineupBusy\(\)/g) || []).length, 2);
+});
+
+test('Abertura do SporTV (medida no vídeo): linha → ciano → bloco da cor → siglas e números → relógio', () => {
+  const R = load();
+  const at = t => plain(R.entryAt(t));
+  assert.equal(at(-1).line, null);
+  assert.ok(at(25).line && !at(25).cyan && !at(25).block, 'só a linha');
+  assert.ok(at(175).cyan.x1 === 157 && at(175).cyan.x0 === 33, 'ciano quase na linha toda');
+  assert.ok(at(259).block.x1 === at(259).cyan.x0, 'o bloco empurra o ciano');
+  assert.deepEqual([at(675).text, at(700).text, at(840).digit, at(842).digit], [false, true, false, true]);
+  assert.ok(Math.abs(at(960).block.x1 - 12) < 0.01 && at(960).navy === 1, 'bloco recolhido na faixa de cor');
+  assert.deepEqual([at(1100).clockAlpha, at(1200).clockAlpha, at(1200).sig, at(1600).sig, at(1600).clockX, at(1600).extras], [0, 1, 79, 91, 0, 1]);
+  assert.deepEqual([at(1600).line, at(1600).cyan, at(1600).stack], [null, null, 1]);
+  for (let t = 0; t <= 1600; t += 10) { const e = at(t); if (e.block) assert.ok(e.block.x1 >= e.block.x0 && e.half >= 0 && e.half <= 42.5, String(t)); }
+});
+
+test('Nomes e saída do SporTV: abre de 91 a 303 com fusão; a saída volta pela entrada, até no meio dela', () => {
+  const R = load();
+  assert.deepEqual(plain(R.openAt(0)), { width: 91, abbr: 1, name: 0 });
+  assert.deepEqual(plain(R.openAt(R.OPEN_MS)), { width: 303, abbr: 0, name: 1 });
+  assert.equal(R.leaveAt(0, 1600).entry, 1235);
+  assert.ok(!R.leaveAt(1000, 1600).done && R.leaveAt(1300, 1600).done);
+  assert.ok(R.leaveAt(700, 400).done, 'saiu antes de terminar de entrar: volta só do ponto em que estava');
+  assert.equal(R.blockColor(['#1a78c2', '#000000']), '#000000');
+  assert.equal(R.blockColor([]), '#130b44');
+});
+
+test('Gol do SporTV: as faixas ficam por cima das siglas (as linhas têm a própria pilha)', () => {
+  const css = fs.readFileSync(path.join(root, 'public/css/overlay-sportv.css'), 'utf8');
+  assert.match(css, /\.sptv-rows\{[^}]*isolation:isolate;z-index:1\}/);
+  assert.match(css, /\.sptv-goal-row\{[^}]*z-index:3\}/);
+  assert.match(css, /\.sptv-gol\{[^}]*z-index:3/);
+});

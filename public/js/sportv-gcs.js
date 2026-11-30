@@ -114,7 +114,9 @@
   }
   function squeeze(node, room) {
     node.style.transform = '';
-    if (node.scrollWidth > room) node.style.transform = `scaleX(${(room / node.scrollWidth).toFixed(3)})`;
+    node.style.transformOrigin = '';
+    // Texto maior que a caixa começa na esquerda dela: aperta a partir dali (senão escorre para o lado).
+    if (node.scrollWidth > room) { node.style.transformOrigin = '0 50%'; node.style.transform = `scaleX(${(room / node.scrollWidth).toFixed(3)})`; }
   }
   function label(parent, className, value, x, y, w, h, size) {
     const node = make(className, parent);
