@@ -392,6 +392,7 @@
     if (scoreboardModule.template !== 'soma' && window.PlacarSoma) window.PlacarSoma.hide();
     if (scoreboardModule.template !== 'soma' && window.PlacarSomaStrips) window.PlacarSomaStrips.clear();
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportv) window.PlacarSportv.hide();
+    if (scoreboardModule.template !== 'sportv' && window.PlacarSportvIntro) window.PlacarSportvIntro.update(visual.introShow || {}, {}, game, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvGcs) {
       window.PlacarSportvGcs.clear();
       window.PlacarSportvGcs.result(visual.lowScoreShow, game, list, { active: false });
@@ -500,7 +501,9 @@
       sportvGcs.setGame(game);
       const sportvReached = fresh.filter(event => event.type === 'period' && event.gameId === game.id).map(event => (event.data || {}).to).pop();
       sportvGcs.result(visual.lowScoreShow || {}, game, list, { active: true, autoPeriod: visual.lowScoreAuto !== false ? sportvReached : '', onChange: () => renderScoreboard() });
-      const sportvShown = shown && !sharedFullBusy() && !sportvGcs.resultBusy() && !sportvLineupBusy();
+      // Pré-jogo (botão Apresentação): o placar e os GCs esperam; escalação e placar embaixo têm a vez.
+      if (window.PlacarSportvIntro) window.PlacarSportvIntro.update(visual.introShow || {}, visual.sportvIntro || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy(), onChange: () => renderScoreboard() });
+      const sportvShown = shown && !sharedFullBusy() && !sportvGcs.resultBusy() && !sportvLineupBusy() && !sportvIntroBusy();
       sportv.mount($('#sportvRoot'));
       fresh.forEach(event => {
         const side = (event.data || {}).side;
@@ -635,6 +638,7 @@
   }
 
   // Modelo Geométrico: abrir/fechar pelo Nome no placar (ou campo open da cena); ao reabrir o OBS com ele aberto, aparece aberto, parado.
+  const sportvIntroBusy = () => Boolean(window.PlacarSportvIntro && window.PlacarSportvIntro.busy());
   const sportvLineupBusy = () => Boolean(window.PlacarSportvLineup && window.PlacarSportvLineup.busy());
   // Modelo SporTV: nomes inteiros pelo Nome no placar (ou campo open da cena).
   function renderSportv(game, module, shown) {
@@ -758,7 +762,7 @@
           const lowScoreBusy = Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy());
           renderGeo(game, scoreboardPlacement(module), shown && !introBusy && !tableBusy && !lowScoreBusy, false);
         } else if (game && module.template === 'sportv' && window.PlacarSportv) {
-          renderSportv(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy() && !(window.PlacarSportvGcs && window.PlacarSportvGcs.resultBusy()) && !sportvLineupBusy());
+          renderSportv(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy() && !(window.PlacarSportvGcs && window.PlacarSportvGcs.resultBusy()) && !sportvLineupBusy() && !sportvIntroBusy());
         } else if (game && module.template === 'soma' && window.PlacarSoma) {
           renderSoma(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy(), false);
         } else if (game && window.PlacarModel3) {

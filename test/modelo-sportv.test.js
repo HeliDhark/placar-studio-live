@@ -16,13 +16,14 @@ const plain = value => JSON.parse(JSON.stringify(value));
 
 test('Modelo SporTV: relógio como na transmissão ("1º 20:53"), prorrogação, palavras e pênaltis', () => {
   const R = load();
-  assert.deepEqual(plain(R.clockView({ text: '1T 20:53', added: '' })), { text: '1º  20:53', added: '', word: false });
-  assert.equal(R.clockView({ text: '2T 47:12', added: '+4' }).added, '+4');
-  assert.equal(R.clockView({ text: '1P 03:00' }).text, '1ºP  03:00');
-  assert.equal(R.clockView({ text: '92:00' }).text, '92:00', 'relógio corrido: só o tempo');
-  assert.deepEqual(plain(R.clockView({ text: 'INTERVALO' })), { text: 'INTERVALO', added: '', word: true });
-  assert.equal(R.clockView({ text: 'FINAL' }).text, 'FIM DE JOGO');
-  assert.equal(R.clockView({ text: 'PÊN. 4 × 3' }).text, 'PÊN 4 × 3');
+  const view = (clock, period) => plain(R.clockView(clock, period));
+  assert.deepEqual(view({ text: '1T 20:53', added: '' }, 'FIRST_HALF'), { text: '1º 20:53', phase: '1º', extra: '', time: '20:53', added: '', word: false });
+  assert.equal(view({ text: '2T 47:12', added: '+4' }, 'SECOND_HALF').added, '+4');
+  assert.equal(view({ text: '10:20' }, 'FIRST_HALF').text, '1º 10:20', 'relógio corrido também mostra a fase');
+  assert.equal(view({ text: '92:00', added: '+6' }, 'SECOND_HALF').text, '2º 92:00');
+  assert.deepEqual([view({ text: '1P 03:00' }, 'EXTRA_FIRST').text, view({ text: '112:30', added: '+1' }, 'EXTRA_SECOND').text], ['1ºP 03:00', '2ºP 112:30']);
+  assert.equal(view({ text: '112:30', added: '+1' }, 'EXTRA_SECOND').added, '+1');
+  assert.deepEqual([view({ text: 'INTERVALO' }, 'HALF_TIME').text, view({ text: 'INTERVALO' }).word, view({ text: 'FINAL' }).text, view({ text: 'PÊN. 4 × 3' }).text], ['INTERVALO', true, 'FIM DE JOGO', 'PÊN 4 × 3']);
   assert.equal(R.shootText({ penalties: { rounds: [{ home: [true, false, true], away: [true] }] } }), 'PÊN 2 × 1');
 });
 
@@ -226,4 +227,37 @@ test('Gol do SporTV (medido no vídeo): escudo, roxo, linha estica, azul sobe, o
   assert.deepEqual([R.waveAt(5, 5), R.waveAt(0, 8)], [1, 0]);
   assert.ok(at(150).spread < 0.7 && at(600).spread === 1, 'as letras nascem apertadas');
   for (let i = 0; i < 15; i += 1) assert.equal(R.waveAt(i, at(700).wave) < 0.1, true, 'a onda passou: ' + i);
+});
+
+function loadIntro() {
+  const window = {};
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/sportv-intro.js'), 'utf8'), vm.createContext({ window, Math, JSON, Number, String, Object, Array }));
+  return window.PlacarSportvIntroRules;
+}
+test('Pré-jogo do SporTV: título, times, linha de baixo e logos', () => {
+  const R = loadIntro();
+  const game = { match: { competition: 'Copa do Brasil', round: 'Semifinal (ida)' }, teams: { home: { name: 'Grêmio', crest: '/g.png' }, away: { abbr: 'CAM' } } };
+  const view = plain(R.introView(game, {}));
+  assert.deepEqual([view.title, view.home, view.away.name, view.line, view.logos], ['COPA DO BRASIL - SEMIFINAL (IDA)', { name: 'GRÊMIO', crest: '/g.png' }, 'CAM', 'AGORA', ['sportv', 'premiere']]);
+  assert.deepEqual([R.introView({}, { line: '', logos: 'none' }).line, plain(R.introView({}, { logos: 'none' }).logos), R.introView({}, {}).title], ['', [], '']);
+});
+test('Pré-jogo do SporTV: movimento medido (quadro → barra → nomes → AGORA → título; saída em 0,3 s)', () => {
+  const R = loadIntro();
+  assert.ok(R.introAt(100).cyan > R.introAt(100).violet && R.introAt(100).bar === 0);
+  assert.ok(R.introAt(1000).bar > 0 && R.introAt(1000).names === 0);
+  assert.deepEqual([R.introAt(R.ENTER_MS).bar, R.introAt(R.ENTER_MS).names, R.introAt(R.ENTER_MS).now, R.introAt(R.ENTER_MS).boxH], [451, 1, 0, 0]);
+  assert.deepEqual([R.outAt(0).alpha, R.outAt(R.OUT_MS).alpha, R.outAt(R.OUT_MS).done], [1, 0, true]);
+});
+test('Pré-jogo do SporTV: pedido antigo não toca, fixo volta, ocupado espera sem perder o pedido', () => {
+  const R = loadIntro();
+  assert.equal(R.introStep(null, { id: 5, action: 'show' }, false).action, '');
+  assert.deepEqual(plain(R.introStep(null, { id: 5, action: 'show', fixed: true }, false)), { memory: 5, action: 'show', still: true });
+  assert.deepEqual(plain(R.introStep(5, { id: 6, action: 'show' }, true)), { memory: 5, action: '', still: false });
+  assert.equal(R.introStep(5, { id: 6, action: 'show' }, false).action, 'show');
+  assert.equal(R.introStep(5, { id: 6, action: 'hide' }, true).action, 'hide');
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(server, /value\.visual\.sportvIntro = \{/);
+  const overlay = fs.readFileSync(path.join(root, 'public/js/overlay.js'), 'utf8');
+  assert.equal((overlay.match(/!sportvIntroBusy\(\)/g) || []).length, 2);
+  for (const file of ['assets/sportv-logo.png', 'assets/sportv-premiere.png']) assert.ok(fs.existsSync(path.join(root, 'public', file)), file);
 });

@@ -1417,6 +1417,12 @@ function migrateState(value) {
     seconds: introSeconds ? Math.max(1, Math.min(120, introSeconds)) : 8,
     fixed: Boolean(intro.fixed)
   };
+  // Pré-jogo do SporTV: texto da linha de baixo e quais logos aparecem.
+  const sportvIntro = safeObject(value.visual.sportvIntro) ? value.visual.sportvIntro : {};
+  value.visual.sportvIntro = {
+    line: sportvIntro.line === undefined ? 'AGORA' : cleanText(sportvIntro.line, 30),
+    logos: ['both', 'sportv', 'premiere', 'none'].includes(sportvIntro.logos) ? sportvIntro.logos : 'both'
+  };
   // Arbitragem (Modelo TV): mostrar (pelo tempo ou fixa) ou retirar.
   const officialsShow = safeObject(value.visual.officialsShow) ? value.visual.officialsShow : {};
   const officialsSeconds = Math.round(Number(officialsShow.seconds) || 0);

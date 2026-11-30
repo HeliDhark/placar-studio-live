@@ -25,14 +25,19 @@
   const hex = value => (/^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value).toLowerCase() : '');
   // Relógio: "1T 20:53" vira "1º 20:53" (prorrogação: "1ºP"); contexto em palavras (intervalo, fim, pênaltis…).
   const WORDS = { 'PRÉ-JOGO': 'PRÉ-JOGO', INTERVALO: 'INTERVALO', 'INT. PRORROGAÇÃO': 'INTERVALO', PÊNALTIS: 'PÊNALTIS', FINAL: 'FIM DE JOGO' };
-  function clockView(clock) {
+  // A fase aparece sempre, também no relógio corrido de 90 minutos ("2º 52:10"); prorrogação: "1ºP" e "2ºP".
+  const PHASES = { FIRST_HALF: ['1º', ''], SECOND_HALF: ['2º', ''], EXTRA_FIRST: ['1º', 'P'], EXTRA_SECOND: ['2º', 'P'] };
+  function clockView(clock, period = '') {
     const text = String((clock && clock.text) || '');
     const added = String((clock && clock.added) || '');
-    const period = /^([12])([TP]) (.+)$/.exec(text);
-    if (period) return { text: `${period[1]}º${period[2] === 'P' ? 'P' : ''}  ${period[3]}`, added, word: false };
-    if (/^\d+:\d\d$/.test(text)) return { text, added, word: false };
-    if (/^PÊN\./.test(text)) return { text: text.replace(/^PÊN\./, 'PÊN'), added: '', word: true };
-    return { text: WORDS[text] || text || 'PRÉ-JOGO', added: '', word: true };
+    const parts = /^([12])([TP]) (.+)$/.exec(text);
+    const time = parts ? parts[3] : text;
+    if (/^-?\d+:\d\d(\.\d+)?$/.test(time)) {
+      const [phase, extra] = PHASES[period] || (parts ? [`${parts[1]}º`, parts[2] === 'P' ? 'P' : ''] : ['', '']);
+      return { text: [phase + extra, time].filter(Boolean).join(' '), phase, extra, time, added, word: false };
+    }
+    const word = /^PÊN\./.test(text) ? text.replace(/^PÊN\./, 'PÊN') : WORDS[text] || text || 'PRÉ-JOGO';
+    return { text: word, phase: '', extra: '', time: '', added: '', word: true };
   }
   // Faixa de cor: até três cores empilhadas (pacote: metades ou terços), de cima para baixo.
   function stripPaint(colors) {
@@ -65,8 +70,8 @@
     const teams = (game && game.teams) || {};
     const P = window.Placar;
     ['home', 'away'].forEach(side => { base[side] = { ...base[side], colors: teamColors(teams[side], side) }; });
-    let clock = clockView(base.clock);
-    if (match.period === 'PENALTY_WAIT' || match.period === 'PENALTIES') clock = { text: shootText(game), added: '', word: true };
+    let clock = clockView(base.clock, match.period);
+    if (match.period === 'PENALTY_WAIT' || match.period === 'PENALTIES') clock = { text: shootText(game), phase: '', extra: '', time: '', added: '', word: true };
     const aggregate = match.aggregateEnabled && P.model3Aggregate ? P.model3Aggregate(game) : null;
     const empty = match.period === 'PRE_GAME' || match.period === 'WARMUP';
     return { ...base, clock, aggregate, empty };
@@ -228,6 +233,10 @@
     el.clockClip = make('sptv-clockclip', board);
     Object.assign(el.clockClip.style, { left: '0px', top: `${Y0 + 2 * ROW_H + GAP}px` });
     el.clock = make('sptv-clock', el.clockClip);
+    el.clockIn = make('sptv-clock-in', el.clock);
+    el.clockPhase = make('sptv-clock-phase', el.clockIn, 'span');
+    el.clockExtra = make('sptv-clock-extra', el.clockIn, 'span');
+    el.clockTime = make('sptv-clock-time', el.clockIn, 'span');
     Object.assign(el.clock.style, { left: `${X0}px`, top: `${GAP}px` });
     el.added = make('sptv-added', board);
     Object.assign(el.added.style, { left: `${X0 + 160}px`, top: `${Y0 + 2 * (ROW_H + GAP)}px` });
@@ -294,6 +303,15 @@
     const apply = () => { label.style.transform = ''; if (label.scrollWidth > room) label.style.transform = `scaleX(${(room / label.scrollWidth).toFixed(3)})`; };
     apply();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(apply);
+  }
+  // Relógio: "2º 112:30" ou "FIM DE JOGO" apertam para caber na caixa.
+  function fitClock() {
+    el.clockIn.style.transform = '';
+    const width = el.clockIn.offsetWidth;
+    // Palavra centralizada: aperta pelo meio; maior que a caixa, ela começa na esquerda.
+    const word = el.clock.classList.contains('is-word');
+    el.clockIn.style.transformOrigin = word && width <= 155 ? '50% 50%' : '0 50%';
+    if (width > 139) el.clockIn.style.transform = `${word && width > 155 ? 'translateX(8px) ' : ''}scaleX(${(139 / width).toFixed(3)})`;
   }
   // Abre e fecha cada linha no ritmo da transmissão (o visitante um pouco atrás).
   function advanceOpen(now, open) {
@@ -373,7 +391,16 @@
     });
     const clock = snap.clock || { text: '', added: '', word: true };
     el.clock.classList.toggle('is-word', Boolean(clock.word));
-    if (el.clock.textContent !== clock.text) el.clock.textContent = clock.text;
+    if (el.clock.dataset.text !== clock.text) {
+      el.clock.dataset.text = clock.text;
+      el.clockPhase.textContent = clock.phase || '';
+      el.clockExtra.textContent = clock.extra || '';
+      el.clockTime.textContent = clock.word ? clock.text : clock.time;
+      el.clock.classList.toggle('has-phase', Boolean(clock.phase));
+      el.clock.classList.toggle('has-extra', Boolean(clock.extra));
+      fitClock();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitClock);
+    }
     el.added.textContent = clock.added;
     el.added.style.display = clock.added ? '' : 'none';
     el.added.style.opacity = String(entry.extras);
