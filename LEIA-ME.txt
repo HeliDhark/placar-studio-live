@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.146
+PLACAR STUDIO LIVE 1.0.147
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Pré-jogo e relógio do SporTV (1.0.147): o botão Apresentação põe a faixa do pré-jogo no pé da tela (campeonato e fase,
+os dois times, a linha de baixo e as logos escolhidas no mesmo cartão), com o movimento da transmissão. O relógio do
+SporTV mostra sempre a fase (1º, 2º, prorrogação 1ºP e 2ºP), nos formatos de 45 e de 90 minutos, com o acréscimo ao
+lado. Confirme com o SporTV o uso das logos antes de ir ao ar.
 
 Escalação e animações do SporTV (1.0.146): a escalação sai no desenho do SporTV pelos botões que já existem (uma linha por
 vez com as fotos, o campo com o técnico e os titulares, depois titulares e reservas; "Quadro tático" começa no campo).
