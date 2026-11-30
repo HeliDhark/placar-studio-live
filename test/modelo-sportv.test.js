@@ -449,7 +449,7 @@ test('Vinhetas e transição do SporTV: textos, movimentos, painel e vídeos do 
   const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   for (const piece of ['js/sportv-vinheta.js', 'id="sportvVinhetaRoot"']) assert.ok(read('public/overlay.html').includes(piece), piece);
   for (const id of ['vinhetaShowButton', 'obsSceneRefresh', 'transitionGo', 'transitionBack']) { assert.ok(read('public/control.html').includes(`id="${id}"`), id); assert.ok(read('public/js/live.js').includes(`#${id}`), id); }
-  for (const name of ['ida', 'volta']) assert.ok(fs.statSync(path.join(root, `public/obs/sportv-transicao-${name}.webm`)).size > 10000, name);
+  for (const name of ['ida', 'volta']) assert.ok(fs.statSync(path.join(root, `public/obs/sportv-transicao-${name}-2.webm`)).size > 10000, name);
 });
 
 test('VAR do SporTV: checagem fica, decisão puxa o cartão; fim de jogo só leva pênaltis decididos', () => {

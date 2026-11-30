@@ -131,7 +131,7 @@ blocos quando estão longe na tabela; vale também para o Modelo 3.
 
 Modelo SporTV (1.0.151): VAR, pênaltis, copa (chave e confrontos com ida e volta), grupos, artilharia, confronto direto,
 contagem, letreiro, enquete, melhor em campo, próximos jogos e promo; clima e público separados; logos próprias; trilha nas
-vinhetas; tabelas em curva lisa. Os vídeos da transição mudaram: selecione-os de novo nas Stinger do OBS.
+vinhetas; tabelas em curva lisa. Transição: use nas Stinger do OBS os vídeos public/obs/sportv-transicao-ida-2.webm e -volta-2.webm.
 
 Modelo SporTV (1.0.150): tabela, jogos da rodada e som da troca (na cena com "Tocar trilhas nesta cena"), faixas e nomes,
 estatísticas, ranking, duas colunas, tela dividida, vinhetas e transição de cena do OBS (passo a passo no cartão
