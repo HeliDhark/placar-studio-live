@@ -50,7 +50,7 @@ test('Modelo SporTV: servidor aceita, painel tem a opção, overlay carrega plac
   assert.match(fs.readFileSync(path.join(root, 'public/control.html'), 'utf8'), /<option value="sportv">Modelo SporTV<\/option>/);
   const page = fs.readFileSync(path.join(root, 'public/overlay.html'), 'utf8');
   for (const piece of ['overlay-sportv.js', 'overlay-sportv.css', 'id="sportvRoot"']) assert.ok(page.includes(piece), piece);
-  for (const font of ['sportv-poppins-bold.otf', 'sportv-cronometro.ttf', 'sportv-galeana-condensed-bold.otf', 'sportv-galeana-condensed-blackit.otf']) assert.ok(fs.existsSync(path.join(root, 'public/fonts', font)), font);
+  for (const font of ['sportv-poppins-bold.otf', 'sportv-cronometro.ttf', 'sportv-galeana-condensed-blackit.otf']) assert.ok(fs.existsSync(path.join(root, 'public/fonts', font)), font);
   const overlay = fs.readFileSync(path.join(root, 'public/js/overlay.js'), 'utf8');
   assert.match(overlay, /scoreboardModule\.template === 'sportv' && window\.PlacarSportv/);
   assert.match(overlay, /template !== 'sportv' && window\.PlacarSportv\) window\.PlacarSportv\.hide\(\)/);
@@ -64,4 +64,71 @@ test('Modelo SporTV: cores da faixa — as do Banco (2 ou 3), senão principal +
   assert.deepEqual(plain(R.teamColors({ primary: '#c8102e', secondary: '' })), ['#c8102e']);
   assert.deepEqual(plain(R.teamColors({ primary: '#006437', secondary: '#006437' })), ['#006437'], 'secundária igual: uma cor');
   assert.deepEqual(plain(R.teamColors({}, 'away')), ['#1769d2']);
+});
+
+function loadGcs(Placar = {}) {
+  const window = { Placar };
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/sportv-gcs.js'), 'utf8'), vm.createContext({ window, Math, JSON, Number, String, Object, Array }));
+  return window.PlacarSportvGcRules;
+}
+const gcGame = { id: 'game_1', match: { competition: 'Copa do Brasil', period: 'HALF_TIME', scoreHome: 1, scoreAway: 1 }, teams: { home: { abbr: 'GRE', name: 'Grêmio' }, away: { abbr: 'CAM', name: 'Atlético-MG' } } };
+
+test('GCs do SporTV: autor, gol contra, cartões, técnico; gol sem autor não abre GC', () => {
+  const R = loadGcs();
+  const [goal] = plain(R.fromEvent({ type: 'goal', data: { side: 'away', scorer: { number: 95, name: 'Carlos Vinícius' } } }, gcGame));
+  assert.deepEqual([goal.kind, goal.key, goal.side, goal.name, goal.label], ['author', 'goal', 'away', '95 CARLOS VINÍCIUS', '']);
+  assert.equal(R.fromEvent({ type: 'scorer', data: { side: 'home', name: 'Lyanco', ownGoal: true } }, gcGame)[0].label, 'GOL CONTRA');
+  assert.deepEqual(plain(R.fromEvent({ type: 'goal', data: { side: 'home' } }, gcGame)), []);
+  assert.deepEqual(plain(R.fromEvent({ type: 'var', data: { phase: 'check' } }, gcGame)), [], 'VAR fica para depois');
+  const [yellow] = plain(R.fromEvent({ type: 'card', data: { side: 'home', type: 'secondYellow', number: '8', name: 'Noriega' } }, gcGame));
+  assert.deepEqual([yellow.card, yellow.label, yellow.name], ['secondYellow', 'SEGUNDO AMARELO', '8 NORIEGA']);
+  assert.equal(R.fromEvent({ type: 'card', data: { side: 'home', type: 'red', role: 'coach', number: '3', name: 'Renato' } }, gcGame)[0].name, 'RENATO');
+  assert.equal(R.fromEvent({ type: 'card', data: { side: 'home', type: 'yellow' } }, gcGame)[0].name, 'GRÊMIO');
+});
+
+test('GCs do SporTV: substituição junta até cinco trocas, entra e depois sai; seis viram dois GCs', () => {
+  const R = loadGcs();
+  const pairs = n => Array.from({ length: n }, (_, i) => ({ inName: `E${i}`, inNumber: i + 1, outName: `S${i}` }));
+  const [sub] = plain(R.fromEvent({ type: 'sub', data: { events: [{ side: 'away', pairs: pairs(2) }] } }, gcGame));
+  assert.deepEqual([sub.team, sub.ins, sub.outs, sub.hold], ['ATLÉTICO-MG', ['1 E0', '2 E1'], ['S0', 'S1'], 7200]);
+  assert.deepEqual(plain(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: pairs(6) }] } }, gcGame)).map(item => item.ins.length), [5, 1]);
+  assert.equal(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: [{ inName: 'A' }] }] } }, gcGame)[0].hold, 3600);
+});
+
+test('GCs do SporTV: placar do intervalo sem autores; fim com os gols (anulado sai, autor depois, SofaScore manda) e pênaltis', () => {
+  const R = loadGcs();
+  const events = [
+    { gameId: 'game_1', type: 'goal', minute: "10'", data: { side: 'home' } },
+    { gameId: 'game_1', type: 'scorer', data: { side: 'home', number: '95', name: 'Carlos' } },
+    { gameId: 'outro', type: 'goal', data: { side: 'home', scorer: { name: 'X' } } },
+    { gameId: 'game_1', type: 'goal', minute: '30', data: { side: 'away', scorer: { name: 'Anulado' } } },
+    { gameId: 'game_1', type: 'goalCancel', data: { side: 'away' } },
+    { gameId: 'game_1', type: 'goal', minute: '45+2', data: { side: 'away', scorer: { name: 'Lyanco', ownGoal: true } } }
+  ];
+  const half = plain(R.resultView(gcGame, events));
+  assert.deepEqual([half.title, half.rows, half.home.score], ['COPA DO BRASIL - INTERVALO', [], 1]);
+  const ended = { ...gcGame, match: { ...gcGame.match, period: 'FINISHED' } };
+  assert.deepEqual(plain(R.resultView(ended, events).rows), [["95 CARLOS 10'", "LYANCO (CONTRA) 45+2'"]]);
+  const feed = { ...ended, sofascore: { goalList: [{ side: 'away', number: '14', name: 'Vitor Hugo', minute: '51' }] } };
+  assert.deepEqual(plain(R.resultView(feed, events).rows), [['', "14 VITOR HUGO 51'"]]);
+  assert.equal(loadGcs({ shootoutOutcome: () => ({ home: 4, away: 3 }) }).resultView(ended, []).title, 'FIM DE JOGO - PÊNALTIS 4 X 3');
+});
+
+test('GCs do SporTV: pedido do placar embaixo — antigo não toca ao abrir, fixo volta, automático no intervalo e no fim', () => {
+  const R = loadGcs();
+  assert.equal(R.resultStep(null, { id: 5, action: 'show' }, '').action, '');
+  assert.equal(R.resultStep(null, { id: 5, action: 'show', fixed: true }, '').action, 'show');
+  assert.equal(R.resultStep(5, { id: 5, action: 'show' }, '').action, '');
+  assert.deepEqual([R.resultStep(5, { id: 6, action: 'show', seconds: 20 }, '').action, R.resultStep(5, { id: 6, action: 'hide' }, '').action], ['show', 'hide']);
+  assert.equal(R.resultStep(5, { id: 5 }, 'HALF_TIME').action, 'show');
+  assert.equal(R.resultStep(5, { id: 5 }, 'SECOND_HALF').action, '');
+});
+
+test('GCs do SporTV: ligados no overlay, na mesma fila da estatística', () => {
+  const page = fs.readFileSync(path.join(root, 'public/overlay.html'), 'utf8');
+  for (const piece of ['js/sportv-gcs.js', 'id="sportvGcRoot"']) assert.ok(page.includes(piece), piece);
+  const overlay = fs.readFileSync(path.join(root, 'public/js/overlay.js'), 'utf8');
+  for (const piece of ['sportvGcRules.fromEvent(event, game)', 'sportvGcs.stat(', 'sportvGcs.resultBusy()']) assert.ok(overlay.includes(piece), piece);
+  const css = fs.readFileSync(path.join(root, 'public/css/overlay-sportv.css'), 'utf8');
+  (css.match(/fonts\/[\w.-]+/g) || []).forEach(font => assert.ok(fs.existsSync(path.join(root, 'public', font)), font));
 });

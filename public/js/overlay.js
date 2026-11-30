@@ -392,6 +392,10 @@
     if (scoreboardModule.template !== 'soma' && window.PlacarSoma) window.PlacarSoma.hide();
     if (scoreboardModule.template !== 'soma' && window.PlacarSomaStrips) window.PlacarSomaStrips.clear();
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportv) window.PlacarSportv.hide();
+    if (scoreboardModule.template !== 'sportv' && window.PlacarSportvGcs) {
+      window.PlacarSportvGcs.clear();
+      window.PlacarSportvGcs.result(visual.lowScoreShow, game, list, { active: false });
+    }
     if (scoreboardModule.template === 'geometrico' && geo) {
       if (model3) model3.deactivate();
       leaveLinha(visual, game, templateChanged);
@@ -488,8 +492,15 @@
     leaveLinha(visual, game, templateChanged);
     if (scoreboardModule.template === 'sportv' && window.PlacarSportv) {
       if (model3) model3.deactivate();
-      const sportvShown = shown && !sharedFullBusy();
       const sportv = window.PlacarSportv;
+      const sportvGcs = window.PlacarSportvGcs;
+      const sportvGcRules = window.PlacarSportvGcRules;
+      // Placar embaixo (intervalo e fim de jogo no desenho do pacote): o placar de cima sai enquanto ele está no ar.
+      sportvGcs.mount($('#sportvGcRoot'));
+      sportvGcs.setGame(game);
+      const sportvReached = fresh.filter(event => event.type === 'period' && event.gameId === game.id).map(event => (event.data || {}).to).pop();
+      sportvGcs.result(visual.lowScoreShow || {}, game, list, { active: true, autoPeriod: visual.lowScoreAuto !== false ? sportvReached : '', onChange: () => renderScoreboard() });
+      const sportvShown = shown && !sharedFullBusy() && !sportvGcs.resultBusy();
       sportv.mount($('#sportvRoot'));
       fresh.forEach(event => {
         const side = (event.data || {}).side;
@@ -497,13 +508,19 @@
         else if ((event.type === 'goal' || event.type === 'goalTest') && sportvShown && (side === 'home' || side === 'away')) sportv.goal(side);
       });
       renderSportv(game, scoreboardPlacement(scoreboardModule), sportvShown);
-      // Estatística do Ao vivo: faixa no pé da tela (pacote: GC Estatísiticas v.2).
+      // GCs do pé: autor, cartão e substituição, em fila (esperam o gol do placar terminar).
+      fresh.forEach(event => {
+        if (event.type === 'goalCancel') { sportvGcs.drop('goal'); return; }
+        sportvGcRules.fromEvent(event, game).forEach(sportvGcs.play);
+      });
+      sportvGcs.setLive(sportvShown);
+      // Estatística do Ao vivo: faixa no pé da tela (pacote: GC Estatísiticas v.2), na mesma fila.
       const sportvStat = visual.statShow || {};
       if (lastSportvStatId === null) lastSportvStatId = sportvStat.id || 0;
       else if (sportvStat.id && sportvStat.id !== lastSportvStatId) {
         lastSportvStatId = sportvStat.id;
-        if (sportvStat.active) sportv.showStat(window.PlacarSportvRules.statView(window.Placar.model3StatSnapshot(game, sportvStat, state.catalog, 0)), sportvStat.seconds, sportvStat.fixed);
-        else sportv.hideStat();
+        if (sportvStat.active) sportvGcs.stat(window.PlacarSportvRules.statView(window.Placar.model3StatSnapshot(game, sportvStat, state.catalog, 0)), sportvStat.seconds, sportvStat.fixed);
+        else sportvGcs.stat(null);
       }
       return;
     }
@@ -738,7 +755,7 @@
           const lowScoreBusy = Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy());
           renderGeo(game, scoreboardPlacement(module), shown && !introBusy && !tableBusy && !lowScoreBusy, false);
         } else if (game && module.template === 'sportv' && window.PlacarSportv) {
-          renderSportv(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy());
+          renderSportv(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy() && !(window.PlacarSportvGcs && window.PlacarSportvGcs.resultBusy()));
         } else if (game && module.template === 'soma' && window.PlacarSoma) {
           renderSoma(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy(), false);
         } else if (game && window.PlacarModel3) {
