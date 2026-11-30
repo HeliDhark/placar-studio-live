@@ -56,12 +56,23 @@
     return { kind: 'groups', season, groups: view.groups.slice(0, 12).map(group => ({ name: group.name, rows: group.rows.slice(0, 6).map(row => ({ name: text(row.name).length > 17 && text(row.abbr) ? row.abbr : row.name, crest: text(row.crest), p: row.p, j: row.j, sg: row.sg, zone: row.zone, playing: Boolean(row.live) })) })) };
   }
   // Copa: a chave (fases da esquerda e da direita até a final) ou os confrontos de uma fase, até 8 por página.
+  // Linha de baixo de um confronto: a ida e a volta separadas (na ordem dos times da tela), a data do que falta e os
+  // pênaltis. Jogo único: só a data ou os pênaltis (o placar já está ao lado).
+  function legsNote(info, pair, whenText) {
+    const pens = pair.home && pair.away && pair.home.penalties !== '' && pair.away.penalties !== '' ? `PÊNALTIS ${pair.home.penalties} x ${pair.away.penalties}` : '';
+    const when = pair.winner ? '' : whenText(pair).replace(/^VOLTA · /, '');
+    if (!info || info.legs !== 2) return [pens, when].filter(Boolean).join('  |  ');
+    const leg = value => (value ? `${value.home} x ${value.away}` : '');
+    const first = leg(info.leg1) || (info.leg2 ? '' : when);
+    const second = leg(info.leg2) || (info.leg1 ? when || (pair.winner ? '' : 'A DEFINIR') : '');
+    return [first ? `IDA ${first}` : '', second ? `VOLTA ${second}` : '', pens].filter(Boolean).join('  |  ');
+  }
   // firstLeg: confrontos com a ida jogada e a volta por jogar (o número é o da ida, com a etiqueta).
-  function cupView(snapshot, season, scoreText, tieNote, whenText, firstLeg = new Set()) {
+  function cupView(snapshot, season, scoreText, whenText, firstLeg = new Set(), legs = new Map()) {
     if (!snapshot) return null;
-    const slot = item => (item ? { name: text(item.name).length > 15 && text(item.abbr) ? upper(item.abbr) : upper(item.name || item.abbr), crest: text(item.crest), score: scoreText(item) } : null);
+    const slot = (item, room = 15) => (item ? { name: text(item.name).length > room && text(item.abbr) ? upper(item.abbr) : upper(item.name || item.abbr), crest: text(item.crest), score: scoreText(item) } : null);
     if (snapshot.kind === 'phase') {
-      const pairs = [].concat(...snapshot.pages).map(pair => ({ home: slot(pair.home), away: slot(pair.away), winner: pair.winner || '', note: [firstLeg.has(pair.id) ? 'PLACAR DA IDA' : tieNote(pair), pair.winner ? '' : whenText(pair)].filter(Boolean).join(' · ') })).filter(pair => pair.home || pair.away);
+      const pairs = [].concat(...snapshot.pages).map(pair => ({ home: slot(pair.home, 30), away: slot(pair.away, 30), winner: pair.winner || '', ida: firstLeg.has(pair.id), note: legsNote(legs.get(pair.id), pair, whenText) })).filter(pair => pair.home || pair.away);
       const pages = [];
       for (let i = 0; i < pairs.length; i += 8) pages.push(pairs.slice(i, i + 8));
       return pages.length ? { kind: 'phase', season, title: snapshot.phaseTitle, pages } : null;
@@ -134,7 +145,7 @@
   const rowStart = i => 1300 + i * 35;
   const columnStart = (column, i) => 1730 - 530 + column * 340 + i * 45;
 
-  window.PlacarSportvScreenRules = { statsView, rankingView, columnsView, splitView, h2hView, scorersView, groupsView, cupView, bracketLayout, seasonName, track, M, OUT_MS, enterMs };
+  window.PlacarSportvScreenRules = { statsView, rankingView, columnsView, splitView, h2hView, scorersView, groupsView, cupView, legsNote, bracketLayout, seasonName, track, M, OUT_MS, enterMs };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -304,7 +315,7 @@
           const team = pair[side];
           crest(node, team ? team.crest : '', 18, 8 + k * 58, 50, 50);
           label(node, `sptv-sc-pop${pair.winner === side ? ' sptv-sc-team' : ''}`, team ? team.name : 'A DEFINIR', 86, 4 + k * 58, width - 260, 58, 34);
-          label(node, 'sptv-sc-pop is-right', team ? team.score : '', width - 170, 4 + k * 58, 146, 58, 36);
+          label(node, `sptv-sc-pop is-right${pair.ida ? ' is-ida' : ''}`, team ? team.score : '', width - 170, 4 + k * 58, 146, 58, 36);
         });
         label(node, 'sptv-sc-italic is-cyan', pair.note || (pair.winner ? 'CLASSIFICADO' : ''), 20, 124, width - 40, 38, 28);
         el.rows.push({ node, at: 1300 + i * 70 });
@@ -466,7 +477,8 @@
       if (!K || !R || !stored) return null;
       const competition = K.liveKnockout ? K.liveKnockout(stored, game) : stored;
       const snapshot = req.kind === 'phase' ? K.phaseSnapshot(competition, state.catalog, req.phase, req.tieIds || []) : R.geoBracketSnapshot(competition, state.catalog, req.from || '');
-      return cupView(snapshot, seasonOf(req, game, state), R.scoreText, R.tieNote, R.whenText, new Set(K.resolveKnockout(competition).phases.flatMap(phase => (phase.legs === 2 ? phase.ties.filter(tie => tie.leg1 && !tie.leg2 && !tie.result.winnerId).map(tie => tie.id) : []))));
+      const phases = K.resolveKnockout(competition).phases;
+      return cupView(snapshot, seasonOf(req, game, state), R.scoreText, R.whenText, new Set(phases.flatMap(phase => (phase.legs === 2 ? phase.ties.filter(tie => tie.leg1 && !tie.leg2 && !tie.result.winnerId).map(tie => tie.id) : []))), new Map(phases.flatMap(phase => phase.ties.map(tie => [tie.id, { legs: phase.legs, leg1: tie.leg1 || null, leg2: tie.leg2 || null }]))));
     }
   };
 

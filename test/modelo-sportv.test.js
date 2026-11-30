@@ -497,9 +497,17 @@ test('Telas novas do SporTV: chave da copa, fase, confronto direto, artilharia, 
     layout.spots.forEach(spot => assert.ok(spot.x >= 20 && spot.x + layout.width <= 1900 && spot.y >= 200 && spot.y + layout.height <= 1060, `${counts} ${JSON.stringify(spot)}`));
   }
   const slot = name => ({ name, crest: '', score: '1' });
-  const cup = plain(R.cupView({ kind: 'phase', phaseTitle: 'QUARTAS', pages: [Array.from({ length: 9 }, (_, i) => ({ home: slot(`t${i}`), away: null, winner: '' }))] }, 'Copa 2026', item => item.score, () => '', () => ''));
+  const cup = plain(R.cupView({ kind: 'phase', phaseTitle: 'QUARTAS', pages: [Array.from({ length: 9 }, (_, i) => ({ home: slot(`t${i}`), away: null, winner: '' }))] }, 'Copa 2026', item => item.score, () => ''));
   assert.deepEqual([cup.kind, cup.pages.map(list => list.length)], ['phase', [8, 1]]);
   assert.equal(R.cupView(null), null);
+  const pair = (winner, pens = ['', '']) => ({ winner, home: { penalties: pens[0] }, away: { penalties: pens[1] } });
+  const when = () => 'VOLTA · QUI · 03/12 · 21:30';
+  assert.equal(R.legsNote({ legs: 2, leg1: { home: 1, away: 1 }, leg2: { home: 0, away: 2 } }, pair('away'), when), 'IDA 1 x 1  |  VOLTA 0 x 2');
+  assert.equal(R.legsNote({ legs: 2, leg1: { home: 1, away: 1 }, leg2: { home: 1, away: 1 } }, pair('home', ['5', '4']), when), 'IDA 1 x 1  |  VOLTA 1 x 1  |  PÊNALTIS 5 x 4');
+  assert.equal(R.legsNote({ legs: 2, leg1: { home: 1, away: 0 }, leg2: null }, pair(''), when), 'IDA 1 x 0  |  VOLTA QUI · 03/12 · 21:30');
+  assert.equal(R.legsNote({ legs: 2, leg1: { home: 1, away: 0 }, leg2: null }, pair(''), () => ''), 'IDA 1 x 0  |  VOLTA A DEFINIR');
+  assert.equal(R.legsNote({ legs: 2, leg1: null, leg2: null }, pair(''), () => 'QUA · 02/12 · 19:00'), 'IDA QUA · 02/12 · 19:00');
+  assert.equal(R.legsNote({ legs: 1, leg1: { home: 1, away: 0 } }, pair('home'), () => ''), '');
   const h2h = plain(R.h2hView({ label: 'HISTÓRICO · 3 JOGOS', draws: 1, home: { name: 'A' }, away: { name: 'B' }, rows: [['VITÓRIAS', '2', '0'], ['GOLS MARCADOS', '5', '1']], games: [] }));
   assert.deepEqual([h2h.score, h2h.rows.map(row => row.label)], [['2', '0'], ['VITÓRIAS', 'EMPATES', 'GOLS MARCADOS']]);
   assert.equal(plain(R.scorersView({ kind: 'full', players: [{ name: 'PEDRO', goals: 21, position: 1 }] }, 'x')).rows[0].value, '21');
