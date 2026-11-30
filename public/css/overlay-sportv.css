@@ -63,10 +63,10 @@
 .sptv-gc,.sptv-res{position:absolute;inset:0}
 .sptv-gc div,.sptv-res div{position:absolute;box-sizing:border-box;white-space:nowrap}
 .sptv-gc span,.sptv-res span{display:inline-block;transform-origin:0 50%}
-.sptv-gc-bar{background:#08003e}
+.sptv-gc-bar{background:#040038}
 .sptv-gc.is-sub .sptv-gc-bar{background:#130b44}
-.sptv-gc-cyan{background:#2dfcff}
-.sptv-gc-violet{background:#4b2bf5}
+.sptv-gc-cyan{background:#1ee3ea}
+.sptv-gc-violet{background:#4032ec}
 .sptv-gc-crest{overflow:hidden}
 .sptv-gc-crest img{position:absolute;object-fit:contain}
 .sptv-gc-layer{inset:0}

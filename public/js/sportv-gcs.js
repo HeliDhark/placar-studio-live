@@ -93,7 +93,40 @@
     return { memory, action: '', fixed: false, seconds, still: false };
   }
 
-  window.PlacarSportvGcRules = { playerLine, fromEvent, scorerLists, resultView, resultStep };
+  // ---- Movimento do autor medido quadro a quadro (D:\\2026-11-01 18-10-29.mp4, 33:05,82 a 33:10,11; px de 1920): o violeta
+  // varre o quadrado, o ciano e o azul-marinho vêm atrás, o escudo desliza da esquerda; o quadro achata (bordas violeta),
+  // a barra estica e o nome é revelado da esquerda para a direita. Cartão e substituição usam a mesma entrada.
+  function track(points, t) {
+    if (t <= points[0][0]) return points[0][1];
+    for (let i = 1; i < points.length; i += 1) {
+      if (t <= points[i][0]) { const [a, va] = points[i - 1]; const [b, vb] = points[i]; return va + ((vb - va) * (t - a)) / (b - a); }
+    }
+    return points[points.length - 1][1];
+  }
+  const A = {
+    violet: [[0, 120], [8, 144], [25, 162], [42, 174], [58, 183], [75, 189], [92, 195], [108, 199], [125, 202], [142, 206], [175, 211], [208, 214], [242, 217], [292, 220], [342, 222], [375, 223], [600, 224]],
+    cyan: [[25, 95], [42, 102], [58, 112], [75, 125], [92, 140], [108, 155], [125, 167], [142, 176], [158, 183], [175, 189], [192, 194], [208, 198], [225, 201], [242, 204], [275, 206], [292, 209], [308, 212], [342, 214], [375, 217], [442, 220], [475, 222], [508, 223], [592, 224]],
+    navy: [[192, 95], [208, 101], [225, 110], [242, 121], [275, 133], [292, 147], [308, 168], [342, 177], [358, 184], [375, 194], [392, 197], [408, 200], [442, 202], [458, 207], [508, 211], [542, 215], [592, 217], [642, 219], [708, 221], [808, 223], [960, 224]],
+    crestX: [[160, 46], [175, 69], [192, 78], [208, 87], [225, 95], [242, 99], [275, 102], [292, 111], [308, 115], [358, 118], [375, 125], [392, 129], [442, 132], [475, 136], [525, 139], [575, 141], [608, 148], [675, 152], [758, 157], [925, 159], [1058, 160], [1075, 159], [1092, 152], [1108, 145], [1142, 138], [1192, 136], [1325, 133], [1900, 133]],
+    crestY: [[1000, 940], [1042, 941], [1075, 945], [1108, 950], [1192, 955], [1258, 958], [1358, 961], [1900, 962]],
+    crestSize: [[1042, 100], [1092, 104], [1900, 104]],
+    crestPad: [[1075, 14], [1142, 12], [1208, 8], [1258, 0]],
+    outTop: [[996, 876], [1008, 877], [1042, 878], [1058, 889], [1075, 906]],
+    outBottom: [[996, 1004], [1042, 1001], [1058, 991], [1075, 978]],
+    top: [[996, 876], [1008, 881], [1025, 888], [1042, 889], [1058, 906], [1225, 908], [1258, 911], [1292, 914], [1325, 916], [1358, 917], [1900, 920]],
+    bottom: [[996, 1004], [1008, 1000], [1025, 990], [1042, 990], [1058, 976], [1075, 978], [1108, 980], [1142, 984], [1192, 989], [1225, 993], [1258, 997], [1292, 999], [1325, 1001], [1358, 1002], [1500, 1003], [1900, 1004]],
+    right: [[1058, 224], [1075, 250], [1092, 296], [1108, 320], [1125, 345], [1142, 373], [1158, 391], [1192, 421], [1208, 432], [1225, 442], [1242, 453], [1258, 462], [1275, 473], [1292, 482], [1308, 490], [1325, 497], [1342, 504], [1358, 510], [1392, 521], [1425, 531], [1458, 539], [1492, 545], [1525, 551], [1650, 563], [1900, 571]],
+    textX: [[1225, -18], [1242, -16], [1292, -11], [1325, -9], [1408, -6], [1492, -2], [1650, 0]],
+    reveal: [[1212, 199], [1225, 220], [1242, 277], [1258, 319], [1275, 356], [1292, 389], [1308, 412], [1325, 437], [1342, 458], [1358, 477], [1392, 500], [1450, 545], [1520, 590]],
+    outY: [[0, 0], [17, 1], [33, 4], [50, 6], [83, 12], [100, 18], [117, 23], [150, 28], [167, 34], [190, 46]],
+    outA: [[135, 1], [167, 0.65], [190, 0]]
+  };
+  const AUTHOR_END = 4125;
+  const GC_OUT = 190;
+  function gcAt(t) { const out = {}; Object.keys(A).filter(key => !/^out[YA]/.test(key)).forEach(key => { out[key] = track(A[key], t); }); return out; }
+  function gcOut(t) { return { y: track(A.outY, t), alpha: track(A.outA, t) }; }
+
+  window.PlacarSportvGcRules = { gcAt, gcOut, AUTHOR_END, playerLine, fromEvent, scorerLists, resultView, resultStep };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -131,13 +164,9 @@
     return node;
   }
 
-  // Tempos da transmissão (ms): varre o quadrado, segura o escudo, estica a barra com o texto; some rápido.
-  const SQ_IN = 360;
-  const STRETCH = 900;
   const STRETCH_END = 1350;
-  const OUT_MS = 260;
-  const SQ = { x: 94, y: 887, w: 129, h: 119 };
-  const SHAPES = { author: { x: 96, y: 915, w: 477, h: 88, text: 218 }, card: { x: 93, y: 943, w: 415, h: 83, text: 234 } };
+  const BASE = { top: 920, bottom: 1004, right: 571, text: 217 };
+  const SHAPES = { author: { x: 95, y: 920, w: 476, h: 84, text: 217 }, card: { x: 93, y: 943, w: 415, h: 83, text: 234 } };
 
   let root = null;
   let game = null;
@@ -160,9 +189,9 @@
       ? { x: 94, y: 978 - 90 - 58 * Math.max(item.ins.length, item.outs.length) + 2, w: 478, h: 88, text: 219 }
       : SHAPES[item.kind];
     const el = { node, shape };
-    el.bar = make('sptv-gc-bar', node);
-    el.flashCyan = make('sptv-gc-cyan', node);
     el.flashViolet = make('sptv-gc-violet', node);
+    el.flashCyan = make('sptv-gc-cyan', node);
+    el.bar = make('sptv-gc-bar', node);
     el.crest = make('sptv-gc-crest', node);
     el.img = crestImg(el.crest, text(team.crest));
     el.text = make('sptv-gc-layer', node);
@@ -221,42 +250,54 @@
     el.rows.forEach((row, i) => wipe(row.row, span(t, from + i * 90, from + 380 + i * 90)));
   }
 
+  // Instante em que a peça começa a sair (o autor sai no tempo do ar; as outras, depois do tempo delas).
+  const leaveTime = item => (item.kind === 'author' ? AUTHOR_END : STRETCH_END + item.hold);
+  function finishGc(target) { if (current !== target) return; if (target.el) target.el.node.remove(); current = null; next(); }
+  let frozen = null;
   function frameGc(at) {
     if (!current || !current.el) return;
     const { item, el } = current;
     const s = el.shape;
-    const t = at - current.start;
-    const morph = span(t, STRETCH, STRETCH_END);
-    const mix = (a, b) => a + (b - a) * morph;
-    const geo = { x: mix(SQ.x, s.x), y: mix(s.y + s.h - SQ.h + 3, s.y), w: mix(SQ.w, s.w), h: mix(SQ.h, s.h) };
-    box(el.bar, geo.x, geo.y, geo.w, geo.h);
-    // Varredura do quadrado: a frente violeta, atrás o ciano, atrás o azul-marinho.
-    const front = span(t, 0, 200);
-    const body = span(t, 110, SQ_IN);
-    wipe(el.bar, t < SQ_IN ? body : 1);
-    [[el.flashCyan, body, front], [el.flashViolet, Math.max(body, front * 0.9), front]].forEach(([node, from, to]) => {
-      const show = t < SQ_IN && to > from;
-      node.style.display = show ? '' : 'none';
-      if (show) box(node, geo.x + geo.w * from, geo.y, geo.w * (to - from), geo.h);
-    });
-    // Escudo: no meio do quadrado (inteiro); depois vai para a ponta, maior e cortado pela barra.
-    const size = mix(86, s.h * 1.42);
-    box(el.crest, geo.x, geo.y, geo.w, geo.h);
-    const left = mix((SQ.w - 86) / 2, -s.h * 0.16);
-    const top = mix((SQ.h - 86) / 2, (s.h - s.h * 1.42) / 2);
-    Object.assign(el.img.style, { width: `${size}px`, height: `${size}px`, left: `${left}px`, top: `${top}px` });
-    wipe(el.crest, t < SQ_IN + 120 ? span(t, 160, SQ_IN + 120) : 1);
-    el.crest.style.setProperty('--x', '0');
-    el.text.style.opacity = String(span(t, STRETCH + 180, STRETCH_END));
-    el.text.style.transform = `translateX(${(-28 * (1 - span(t, STRETCH + 120, STRETCH_END + 60))).toFixed(1)}px)`;
+    const t = frozen === null ? at - current.start : frozen;
+    const a = gcAt(t);
+    // Peças de outra altura (cartão, substituição): mesma entrada, encaixada no lugar delas.
+    const shift = s.y + s.h - BASE.bottom;
+    const ramp = Math.max(0, Math.min(1, (t - 1075) / 285));
+    const left = s.x;
+    const top = a.top + shift + (s.y - BASE.top - shift) * ramp;
+    const bottom = a.bottom + shift;
+    const stretch = x => (x <= 224 ? x : 224 + ((x - 224) * (s.x + s.w - 224)) / (BASE.right - 224));
+    const square = t < 1070;
+    const edge = square ? a.navy : stretch(a.right);
+    const outTop = a.outTop + shift;
+    const outHeight = a.outBottom - a.outTop;
+    // Violeta por baixo, ciano e azul-marinho por cima (no achatar, sobra a borda violeta).
+    box(el.flashViolet, left, outTop, square ? Math.max(0, a.violet - 95) : 0, outHeight);
+    el.flashViolet.style.opacity = t < 25 ? '0.6' : '';
+    box(el.flashCyan, left, outTop, t < 1000 ? Math.max(0, a.cyan - 95) : 0, outHeight);
+    box(el.bar, left, top, Math.max(0, edge - 95), bottom - top);
+    // Escudo: desliza da esquerda dentro do quadrado; depois vai para a ponta e a barra corta.
+    const pad = t < 1058 ? 0 : a.crestPad;
+    const clipTop = t < 1058 ? outTop : top;
+    const clipBottom = t < 1058 ? a.outBottom + shift : bottom + pad;
+    const size = a.crestSize * (s.h > 86 && t > 1075 ? 1 + 0.04 * ramp : 1);
+    const cy = a.crestY + shift + ((s.y + s.h / 2) - (BASE.top + BASE.bottom) / 2 - shift) * ramp;
+    box(el.crest, left, clipTop, t < 160 ? 0 : square ? 129 : Math.max(129, edge - 95), clipBottom - clipTop);
+    Object.assign(el.img.style, { width: `${size}px`, height: `${size}px`, left: `${(a.crestX - size / 2 - 95).toFixed(2)}px`, top: `${(cy - size / 2 - clipTop).toFixed(2)}px` });
+    // Texto revelado da esquerda para a direita.
+    const reveal = 199 + (a.reveal - 199) * ((s.x + s.w - 199) / (BASE.right - 199));
+    el.text.style.visibility = t < 1212 ? 'hidden' : '';
+    el.text.style.clipPath = t >= 1520 ? '' : `inset(0 ${(1920 - reveal).toFixed(1)}px 0 0)`;
+    el.text.style.transform = a.textX ? `translateX(${a.textX.toFixed(2)}px)` : '';
     if (item.kind === 'sub') paintPage(el, item, t);
-    // Fora: a peça escorre para baixo, rápido.
-    if (current.leaveAt === undefined && t >= STRETCH_END + item.hold) current.leaveAt = at;
+    // Fora: desce um pouco e some, rápido.
+    if (current.leaveAt === undefined && frozen === null && t >= leaveTime(item)) current.leaveAt = at;
     if (current.leaveAt !== undefined) {
-      const k = span(at - current.leaveAt, 0, OUT_MS);
-      const height = 1006 - geo.y;
-      el.node.style.clipPath = `inset(${(geo.y + height * k).toFixed(1)}px 0 0 0)`;
-      if (k >= 1 || at - current.leaveAt >= OUT_MS) { el.node.remove(); current = null; next(); }
+      const out = at - current.leaveAt;
+      const o = gcOut(out);
+      el.node.style.transform = `translateY(${o.y.toFixed(2)}px)`;
+      el.node.style.opacity = o.alpha.toFixed(3);
+      if (out >= GC_OUT) finishGc(current);
     }
   }
 
@@ -322,12 +363,17 @@
     if (!live || result || !dbg || dbg.phase !== 'shown' || dbg.goal) { if (live) waitTimer = setTimeout(next, 200); return; }
     const item = queue.shift();
     if (item.kind === 'stat') { current = { item, el: null, start: now() }; sportv().showStat(item.view, item.seconds, item.fixed); }
-    else current = { item, el: build(item), start: now() };
+    else {
+      const target = { item, el: build(item), start: now() };
+      current = target;
+      // O fim vem também pelo tempo: o navegador pode atrasar o desenho e a fila não pode travar.
+      setTimeout(() => { if (frozen === null) finishGc(target); }, leaveTime(item) + GC_OUT + 400);
+    }
     loop();
   }
   function dismiss() {
     if (!current) return;
-    if (current.item.kind === 'stat') { if (sportv()) sportv().hideStat(); } else if (current.leaveAt === undefined) current.leaveAt = now();
+    if (current.item.kind === 'stat') { if (sportv()) sportv().hideStat(); } else if (current.leaveAt === undefined) { const target = current; target.leaveAt = now(); setTimeout(() => finishGc(target), GC_OUT + 300); }
     loop();
   }
 
@@ -391,6 +437,8 @@
       current = null;
       if (result) { result.el.node.remove(); result = null; }
     },
+    // Quadro fixo (testes e comparação com o vídeo).
+    freeze(t) { frozen = t; if (current) frameGc(now()); if (t === null) loop(); },
     debug: () => ({ showing: current ? current.item.key : null, queue: queue.length, live, result: Boolean(result) })
   };
 })();

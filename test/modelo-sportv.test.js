@@ -261,3 +261,14 @@ test('Pré-jogo do SporTV: pedido antigo não toca, fixo volta, ocupado espera s
   assert.equal((overlay.match(/!sportvIntroBusy\(\)/g) || []).length, 2);
   for (const file of ['assets/sportv-logo.png', 'assets/sportv-premiere.png']) assert.ok(fs.existsSync(path.join(root, 'public', file)), file);
 });
+
+test('Autor do gol do SporTV (medido no vídeo): violeta → ciano → azul → escudo → achata → estica → nome; sai em 0,2 s', () => {
+  const R = loadGcs();
+  const at = t => plain(R.gcAt(t));
+  assert.ok(at(50).violet > at(50).cyan && at(50).navy === 95, 'primeiro o violeta, depois o ciano');
+  assert.ok(at(300).navy < at(300).cyan && at(300).cyan < at(300).violet);
+  assert.deepEqual([at(960).violet, at(960).cyan, at(960).navy], [224, 224, 224]);
+  assert.ok(at(1060).bottom - at(1060).top < 75 && at(1060).right < 260, 'quadro achatado antes de esticar');
+  assert.deepEqual([at(1900).right, at(1900).top, at(1900).bottom, at(1900).textX, at(1900).crestPad], [571, 920, 1004, 0, 0]);
+  assert.deepEqual([R.gcOut(0).alpha, R.gcOut(190).alpha, R.AUTHOR_END], [1, 0, 4125]);
+});
