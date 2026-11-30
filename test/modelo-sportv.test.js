@@ -298,3 +298,36 @@ test('escalação do SporTV: movimentos medidos no vídeo (entrada, troca de lin
   assert.ok(R.rowShift(60, 10, delay, 300) < R.rowShift(60, 1, delay, 300));
   assert.equal(R.rowShift(2000, 10, delay, 853), 0);
 });
+
+test('Tabela do SporTV: telas de 10, título da rodada, cores da posição, times do jogo só ao vivo', () => {
+  const window = {};
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/sportv-table.js'), 'utf8'), vm.createContext({ window, Math, JSON, Number, String, Object, Array, Set, parseInt, RegExp }));
+  const R = window.PlacarSportvTableRules;
+  const zones = [['Libertadores', '#3217ba'], ['Pré-Libertadores', '#1cbd8f'], ['Sul-Americana', '#0c70b3'], ['Rebaixamento', '#b6001b'], ['Outra', '#000033']].map(([name, color]) => ({ name, color }));
+  assert.deepEqual(zones.slice(0, 4).map(zone => R.zoneColor(zone.color, zones)), ['#16f516', '#1fe9fa', '#fff500', '#f5183f']);
+  assert.equal(R.zoneColor('', zones), '#ffffff');
+  assert.notEqual(R.zoneColor('#000033', zones), '#000033', 'zona escura clareia');
+  const row = i => ({ position: i + 1, teamId: `t${i}`, name: `Time ${i}`, p: 30, j: 37 - (i % 2), w: 9, sg: -3, gf: 20, color: i ? '' : '#3217ba', delta: i === 1 ? -2 : 0 });
+  const base = { kind: 'full', title: 'BRASILEIRO', pageTitles: ['BRASILEIRO'], zones, pages: [Array.from({ length: 20 }, (_, i) => row(i))] };
+  const game = { teams: { home: { catalogTeamId: 't1' }, away: {} } };
+  const snap = plain(R.sportvTableSnapshot(base, game));
+  assert.deepEqual(snap.pages.map(page => [page.title, page.rows.length]), [['37ª RODADA', 10], ['37ª RODADA', 10]]);
+  assert.deepEqual([snap.pages[0].rows[1].playing, snap.pages[0].rows[1].delta, snap.pages[0].rows[1].stats], [false, 0, [36, 9, -3, 20]]);
+  const live = plain(R.sportvTableSnapshot(base, game, true));
+  assert.deepEqual([live.pages[0].title, live.pages[0].rows[1].playing, live.pages[0].rows[1].delta], ['AO VIVO', true, -1]);
+  assert.deepEqual([R.titleOf('COPA · GRUPO B · AO VIVO', 2, true), R.titleOf('COPA · GRUPO B', 2, false), R.titleOf('LIGA', 0, false)], ['GRUPO B · AO VIVO', 'GRUPO B', 'CLASSIFICAÇÃO']);
+  assert.deepEqual(plain(R.split(Array.from({ length: 18 }))).map(part => part.length), [9, 9]);
+  assert.equal(R.sportvTableSnapshot({ pages: [] }, game), null);
+  // Pedido: primeira leitura só anota (fixa volta parada); bloqueado é gasto; retirar sempre vale.
+  const ask = (id, action, fixed) => ({ id, action, fixed });
+  assert.deepEqual([R.tableStep(null, ask(5, 'show', false), false).action, R.tableStep(null, ask(5, 'show', true), false).action, R.tableStep(5, ask(6, 'show'), true).action, R.tableStep(5, ask(6, 'show'), false).action, R.tableStep(6, ask(7, 'hide'), true).action, R.tableStep(7, ask(7, 'show'), false).action], ['', 'still', '', 'show', 'hide', '']);
+  assert.deepEqual([R.openAt(0), R.openAt(9999), R.rowIn(0, 0), R.rowIn(R.ENTER_MS, 9), R.closeAt(R.OUT_MS), R.rowOut(0)], [0, 1, 0, 1, 0, 1]);
+});
+
+test('Tabela do SporTV: ligada no overlay; placar espera; páginas pelo painel', () => {
+  const page = fs.readFileSync(path.join(root, 'public/overlay.html'), 'utf8');
+  for (const piece of ['js/sportv-table.js', 'id="sportvTableRoot"']) assert.ok(page.includes(piece), piece);
+  const overlay = fs.readFileSync(path.join(root, 'public/js/overlay.js'), 'utf8');
+  assert.equal((overlay.match(/!sportvTableBusy\(\)/g) || []).length, 2);
+  assert.ok(overlay.includes('window.PlacarGeoTable, window.PlacarSportvTable].find('));
+});
