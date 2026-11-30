@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.144
+PLACAR STUDIO LIVE 1.0.145
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,11 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+GCs do SporTV (1.0.145): no pé da tela, autor do gol (entrada igual à da transmissão), gol contra, cartões (também do
+técnico), substituição (quem entra e depois quem sai, até cinco) e a estatística, uma peça por vez. O "Placar embaixo"
+sai no desenho do SporTV, pelo painel e sozinho no intervalo e no fim de jogo (no fim, com os autores dos gols).
+O VAR ainda não tem GC no SporTV.
 
 Modelo SporTV (1.0.144): placar vertical do pacote do SporTV (2022), no canto de cima à esquerda, com as fontes
 do pacote (Poppins Bold e Cronômetro SporTV). Animações iguais às da transmissão: a entrada abre de uma linha fina,
