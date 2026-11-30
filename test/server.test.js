@@ -497,7 +497,7 @@ test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pe
 
 test('tabelas: pedido da tela normalizado e vaga garantida guardada', async () => {
   const shown = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { tableShow: { id: 5, action: 'x', competitionId: 'liga', groupId: 'g1', kind: 'x', mode: 'x', page: 99, top: 0, teamIds: ['a', 'b'], seconds: 500, fixed: 1 } } }) });
-  assert.deepEqual(shown.visual.tableShow, { id: 5, action: 'hide', competitionId: 'liga', groupId: 'g1', kind: 'mini', mode: 'page', page: 10, top: 4, teamIds: ['a', 'b'], seconds: 120, fixed: true, live: false });
+  assert.deepEqual(shown.visual.tableShow, { id: 5, action: 'hide', competitionId: 'liga', groupId: 'g1', kind: 'mini', mode: 'page', page: 10, top: 4, teamIds: ['a', 'b'], seconds: 120, fixed: true, live: false, style: 'table' });
   const around = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { tableShow: { id: 6, action: 'show', mode: 'around' } } }) });
   assert.equal(around.visual.tableShow.mode, 'around', 'Ao redor do jogo');
   const logo = 'data:image/png;base64,iVBORw0KGgo=';
@@ -2490,8 +2490,8 @@ test('textos (Modelo TV): servidor normaliza o GC de nome e o lower third; paine
     nameShow: { id: 3, action: 'show', seconds: 500, fixed: 1, name: 'N'.repeat(90), line: 'L'.repeat(120) },
     textShow: { id: 4, action: 'x', seconds: 0, fixed: false, topic: 'T'.repeat(80), body: 'B'.repeat(300) }
   } });
-  assert.deepEqual(saved.visual.nameShow, { id: 3, action: 'show', seconds: 120, fixed: true, name: 'N'.repeat(60), line: 'L'.repeat(80), side: 'home', position: 'auto', people: [] });
-  assert.deepEqual(saved.visual.textShow, { id: 4, action: 'hide', seconds: 10, fixed: false, topic: 'T'.repeat(50), body: 'B'.repeat(160) });
+  assert.deepEqual(saved.visual.nameShow, { id: 3, action: 'show', seconds: 120, fixed: true, name: 'N'.repeat(60), line: 'L'.repeat(80), side: 'home', position: 'auto', people: [], style: 'reporter' });
+  assert.deepEqual(saved.visual.textShow, { id: 4, action: 'hide', seconds: 10, fixed: false, topic: 'T'.repeat(50), body: 'B'.repeat(160), top: '', side: '' });
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/data-live-section="texts"/, /id="nameShowName"/, /id="nameShowLine"/, /id="nameShowButton"/, /id="nameHideButton"/, /id="textShowTopic"/, /id="textShowBody"/, /id="textShowButton"/, /id="textHideButton"/]) assert.match(control, pattern);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());

@@ -394,6 +394,9 @@
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportv) window.PlacarSportv.hide();
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvIntro) window.PlacarSportvIntro.update(visual.introShow || {}, {}, game, { active: false });
     if (window.PlacarSportvSound) window.PlacarSportvSound.set(!isPreviewFrame && selectedVisual.playTracks === true, (Number(visual.trackVolume) || 0) / 100);
+    // Vinheta em tela cheia por cima de tudo.
+    if (window.PlacarSportvVinheta) window.PlacarSportvVinheta.update(visual.vinhetaShow || {}, { active: scoreboardModule.template === 'sportv' });
+    if (scoreboardModule.template !== 'sportv' && window.PlacarSportvScreens) window.PlacarSportvScreens.update(sportvScreenRequests(visual), null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvTexts) window.PlacarSportvTexts.update(sportvTextRequests(visual), null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvRound) window.PlacarSportvRound.update(visual.roundShow || {}, {}, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvTable) window.PlacarSportvTable.update(visual.tableShow || {}, {}, { active: false });
@@ -508,10 +511,12 @@
       // Pré-jogo (botão Apresentação): o placar e os GCs esperam; escalação e placar embaixo têm a vez.
       if (window.PlacarSportvIntro) window.PlacarSportvIntro.update(visual.introShow || {}, visual.sportvIntro || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy(), onChange: () => renderScoreboard() });
       // Tabela: completa no meio ou mini no canto do placar; o placar sai e volta depois.
-      if (window.PlacarSportvTable) window.PlacarSportvTable.update(visual.tableShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvRoundBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
+      if (window.PlacarSportvTable) window.PlacarSportvTable.update((visual.tableShow || {}).style === 'columns' && visual.tableShow.action === 'show' ? { ...visual.tableShow, action: 'hide' } : visual.tableShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvRoundBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
       // Jogos da rodada: um por vez, com o som na troca.
-      if (window.PlacarSportvRound) window.PlacarSportvRound.update(visual.roundShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvTableBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, logos: sportvLogos(visual.sportvIntro), onChange: () => renderScoreboard() });
-      const sportvShown = shown && !sharedFullBusy() && !sportvGcs.resultBusy() && !sportvLineupBusy() && !sportvIntroBusy() && !sportvTableBusy() && !sportvRoundBusy();
+      if (window.PlacarSportvRound) window.PlacarSportvRound.update(visual.roundShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvTableBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, logos: sportvLogos(visual.sportvIntro), onChange: () => renderScoreboard() });
+      // Telas cheias: estatísticas do jogo, ranking, duas colunas e tela dividida.
+      if (window.PlacarSportvScreens) window.PlacarSportvScreens.update(sportvScreenRequests(visual), game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvTableBusy() || sportvRoundBusy(), covered: shown, catalog: state.catalog || {}, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
+      const sportvShown = shown && !sharedFullBusy() && !sportvGcs.resultBusy() && !sportvLineupBusy() && !sportvIntroBusy() && !sportvTableBusy() && !sportvRoundBusy() && !sportvScreenBusy();
       sportv.mount($('#sportvRoot'));
       fresh.forEach(event => {
         const side = (event.data || {}).side;
@@ -525,7 +530,7 @@
         sportvGcRules.fromEvent(event, game).forEach(sportvGcs.play);
       });
       // Faixas e nomes no pé: uma de cada vez; as telas cheias têm a vez.
-      if (window.PlacarSportvTexts) window.PlacarSportvTexts.update(sportvTextRequests(visual), game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvRoundBusy(), catalog: state.catalog || {} });
+      if (window.PlacarSportvTexts) window.PlacarSportvTexts.update(sportvTextRequests(visual), game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvRoundBusy() || sportvScreenBusy(), catalog: state.catalog || {} });
       sportvGcs.setLive(sportvShown);
       // Estatística do Ao vivo: faixa no pé da tela (pacote: GC Estatísiticas v.2), na mesma fila.
       const sportvStat = visual.statShow || {};
@@ -650,6 +655,8 @@
   // Modelo Geométrico: abrir/fechar pelo Nome no placar (ou campo open da cena); ao reabrir o OBS com ele aberto, aparece aberto, parado.
   const sportvIntroBusy = () => Boolean(window.PlacarSportvIntro && window.PlacarSportvIntro.busy());
   const sportvTextRequests = visual => ({ name: visual.nameShow, interview: visual.interviewShow, text: visual.textShow, matchup: visual.matchupShow, result: visual.resultShow, venue: visual.venueShow, officials: visual.officialsShow, lineup: visual.lineupBarShow });
+  const sportvScreenBusy = () => Boolean(window.PlacarSportvScreens && window.PlacarSportvScreens.busy());
+  const sportvScreenRequests = visual => ({ stats: visual.halfStatsShow, ranking: visual.rankingShow, columns: (visual.tableShow || {}).style === 'columns' || (visual.tableShow || {}).action !== 'show' ? visual.tableShow : { ...(visual.tableShow || {}), action: 'hide' }, split: visual.splitShow });
   const sportvRoundBusy = () => Boolean(window.PlacarSportvRound && window.PlacarSportvRound.busy());
   // Logos da transmissão (as mesmas escolhidas no pré-jogo).
   const sportvLogos = intro => { const logos = (intro || {}).logos || 'both'; return [logos !== 'premiere' && logos !== 'none' ? 'assets/sportv-logo.png' : '', logos !== 'sportv' && logos !== 'none' ? 'assets/sportv-premiere.png' : ''].filter(Boolean); };
@@ -777,7 +784,7 @@
           const lowScoreBusy = Boolean(window.PlacarTvLowScore && window.PlacarTvLowScore.busy());
           renderGeo(game, scoreboardPlacement(module), shown && !introBusy && !tableBusy && !lowScoreBusy, false);
         } else if (game && module.template === 'sportv' && window.PlacarSportv) {
-          renderSportv(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy() && !(window.PlacarSportvGcs && window.PlacarSportvGcs.resultBusy()) && !sportvLineupBusy() && !sportvIntroBusy() && !sportvTableBusy() && !sportvRoundBusy());
+          renderSportv(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy() && !(window.PlacarSportvGcs && window.PlacarSportvGcs.resultBusy()) && !sportvLineupBusy() && !sportvIntroBusy() && !sportvTableBusy() && !sportvRoundBusy() && !sportvScreenBusy());
         } else if (game && module.template === 'soma' && window.PlacarSoma) {
           renderSoma(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy(), false);
         } else if (game && window.PlacarModel3) {

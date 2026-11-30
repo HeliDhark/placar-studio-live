@@ -191,6 +191,7 @@
               <label id="tableGroupField">Grupo<select id="tableGroup"></select></label>
               <div class="table-kind"><button class="chip is-current" data-table-kind="mini">Mini</button><button class="chip" data-table-kind="full">Completa</button></div>
               <label>Mostrar<select id="tableMode"><option value="around" selected>Ao redor do jogo</option><option value="page">Página</option><option value="top">Primeiros</option><option value="match">Times do jogo</option><option value="teams">Escolher times</option><option value="all">Todas em sequência</option></select></label>
+              <label>Desenho no SporTV<select id="tableStyle"><option value="table">Tabela</option><option value="columns">Duas colunas (tela cheia)</option></select></label>
               <label id="tablePageField">Página<input id="tablePage" type="number" min="1" max="10" value="1"></label>
               <label id="tableTopField">Quantos<input id="tableTop" type="number" min="1" max="20" value="4"></label>
               <label id="tableTeamsField">Times (Ctrl para vários)<select id="tableTeams" multiple size="5"></select></label>
@@ -442,6 +443,29 @@
             <div id="halfStatsList" class="hs-list"></div>
             <label>Título (opcional)<input id="halfStatsTitle" maxlength="60" placeholder="Ex.: Intervalo · Copa do Brasil (vazio = automático)"></label>
             <div class="stat-footer"><button id="halfStatsShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="halfStatsSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="halfStatsFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="halfStatsHideButton" class="button ghost">Retirar</button></div>
+          </article>
+          <article class="card live-ranking-card" data-live-section="stats">
+            <span class="eyebrow">MODELO SPORTV</span><h2>Ranking de uma estatística</h2>
+            <p class="hint">Tela cheia com até 6 times. Escreva uma linha por time: nome, ponto e vírgula, valor (ex.: Fluminense; 57%). O escudo vem do Banco.</p>
+            <div class="form-grid three"><label>Estatística<input id="rankingTitle" maxlength="40" placeholder="Ex.: Posse de bola"></label><label>Coluna<input id="rankingColumn" maxlength="16" value="Média"></label><label>Fonte (opcional)<input id="rankingSource" maxlength="30" placeholder="Ex.: SofaScore"></label></div>
+            <label>Times e valores<textarea id="rankingRows" rows="6" placeholder="Fluminense; 57%&#10;Flamengo; 54%"></textarea></label>
+            <div class="stat-footer"><button id="rankingShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="rankingSeconds" type="number" min="1" max="120" value="12"></label><label class="switch"><input id="rankingFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="rankingHideButton" class="button ghost">Retirar</button></div>
+          </article>
+          <article class="card live-vinheta-card" data-live-section="stats">
+            <span class="eyebrow">MODELO SPORTV</span><h2>Vinhetas e transição de cena</h2>
+            <p class="hint">A vinheta toca por cima de tudo (5 s). Com uma cena do OBS escolhida, o OBS troca para ela enquanto a vinheta cobre a tela; a fonte do placar precisa estar nas duas cenas.</p>
+            <div class="form-grid two"><label>Vinheta<select id="vinhetaKind"><option value="highlights">Melhores Momentos</option><option value="halftime">Intervalo Campeão</option><option value="custom">Texto livre</option></select></label><label>Texto livre<input id="vinhetaText" maxlength="40" placeholder="Ex.: Show do Intervalo"></label></div>
+            <div class="form-grid two"><label>Cena do OBS<select id="obsSceneTarget"><option value="">Não trocar de cena</option></select></label><div class="button-row"><button id="obsSceneRefresh" type="button" class="button ghost">Ler as cenas do OBS</button></div></div>
+            <div class="stat-footer"><button id="vinhetaShowButton" class="button success">Tocar vinheta</button><button id="vinhetaHideButton" class="button ghost">Retirar</button></div>
+            <p class="hint">Transição: a faixa diagonal (ciano na ida, roxa na volta). Uma vez só, crie no OBS duas transições do tipo Stinger com os nomes "SporTV ida" e "SporTV volta", nos arquivos <b>public/obs/sportv-transicao-ida.webm</b> e <b>sportv-transicao-volta.webm</b>, com a máscara (Track Matte) ligada em "mesmo arquivo, lado a lado" e o ponto de troca em 270 ms.</p>
+            <div class="stat-footer"><button id="transitionGo" class="button success">Trocar com a faixa ciano</button><button id="transitionBack" class="button">Trocar com a faixa roxa</button></div>
+          </article>
+          <article class="card live-split-card" data-live-section="stats">
+            <span class="eyebrow">MODELO SPORTV</span><h2>Tela dividida</h2>
+            <p class="hint">Moldura com duas janelas transparentes (900 × 504 em 46,288 e 976,288). Ponha as duas câmeras embaixo dela na cena do OBS.</p>
+            <div class="form-grid two"><label>Esquerda · lugar<input id="splitLeftPlace" maxlength="50" placeholder="Ex.: Maracanã - Rio de Janeiro"></label><label>Direita · lugar<input id="splitRightPlace" maxlength="50"></label></div>
+            <div class="form-grid two"><label>Esquerda · nome<input id="splitLeftName" maxlength="50" placeholder="Ex.: Flamengo x Cruzeiro"></label><label>Direita · nome<input id="splitRightName" maxlength="50"></label></div>
+            <div class="stat-footer"><button id="splitShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="splitSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="splitFixed" type="checkbox" checked><span></span>Fixa (até retirar)</label><button id="splitHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-motm-card" data-live-section="stats">
             <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Melhor em campo</h2>

@@ -336,7 +336,7 @@ test('Tabela do SporTV: ligada no overlay; placar espera; páginas pelo painel',
   const page = fs.readFileSync(path.join(root, 'public/overlay.html'), 'utf8');
   for (const piece of ['js/sportv-table.js', 'id="sportvTableRoot"']) assert.ok(page.includes(piece), piece);
   const overlay = fs.readFileSync(path.join(root, 'public/js/overlay.js'), 'utf8');
-  assert.equal((overlay.match(/!sportvTableBusy\(\)/g) || []).length, 2);
+  assert.equal((overlay.match(/!sportvTableBusy\(\) && !sportvRoundBusy\(\) && !sportvScreenBusy\(\)/g) || []).length, 2);
   assert.ok(overlay.includes('window.PlacarSportvTable, window.PlacarSportvRound].find('));
 });
 
@@ -414,4 +414,41 @@ test('Faixas do SporTV: ligadas no overlay, no painel e no servidor', () => {
   assert.equal((read('public/js/overlay.js').match(/sportvTextRequests\(visual\)/g) || []).length, 2);
   for (const id of ['nameShowStyle', 'textShowTop', 'textShowSide']) { assert.ok(read('public/control.html').includes(`id="${id}"`), id); assert.ok(read('public/js/live.js').includes(`#${id}`), id); }
   (read('public/css/overlay-sportv.css').match(/fonts\/[\w.-]+/g) || []).forEach(font => assert.ok(fs.existsSync(path.join(root, 'public', font)), font));
+});
+
+test('Telas cheias do SporTV: estatísticas, ranking, duas colunas e tela dividida', () => {
+  const window = {};
+  const context = vm.createContext({ window, Math, JSON, Number, String, Object, Array, Set, Date, parseInt, parseFloat, RegExp, encodeURIComponent });
+  for (const file of ['common', 'sportv-screens']) vm.runInContext(fs.readFileSync(path.join(root, `public/js/${file}.js`), 'utf8'), context);
+  const R = window.PlacarSportvScreenRules;
+  window.Placar.model3StatSnapshot = (game, { key }) => (key === 'posse' ? { label: 'Posse de bola', home: '55%', away: '45%' } : null);
+  const game = { teams: { home: { name: 'Flamengo', crest: 'f', catalogTeamId: 't0' }, away: { name: 'Cruzeiro', crest: 'c' } }, match: { competition: 'Campeonato Brasileiro', scoreHome: 2, scoreAway: 1 } };
+  assert.deepEqual(plain(R.statsView(game, ['posse', 'nada'])), { kind: 'stats', title: 'BRASILEIRÃO', home: { name: 'FLAMENGO', crest: 'f' }, away: { name: 'CRUZEIRO', crest: 'c' }, score: [2, 1], rows: [{ label: 'POSSE DE BOLA', home: '55%', away: '45%' }] });
+  assert.equal(R.statsView(game, ['nada']), null);
+  const ranking = plain(R.rankingView({ title: 'Posse de bola', rows: [{ name: 'fluminense', value: '57%' }, { name: 'Time livre', value: '50%' }, { name: ' ' }] }, game, { teams: [{ id: 'f', name: 'Fluminense', crest: 'x' }] }, 2026));
+  assert.deepEqual([ranking.season, ranking.column, ranking.rows], ['Brasileirão 2026', 'MÉDIA', [{ name: 'Fluminense', crest: 'x', value: '57%' }, { name: 'Time livre', crest: '', value: '50%' }]]);
+  assert.equal(R.rankingView({ title: '', rows: [{ name: 'a' }] }, game, {}, 2026), null);
+  const row = i => ({ position: i + 1, teamId: `t${i}`, name: `Time ${i}`, p: 1, j: 2, w: 3, d: 4, l: 5 });
+  const columns = plain(R.columnsView({ pages: [Array.from({ length: 20 }, (_, i) => row(i))], pageTitles: ['BRASILEIRO'] }, game, 'Campeonato Brasileiro', 2026));
+  assert.deepEqual([columns.title, columns.columns.map(list => list.length), columns.columns[0][0].playing, columns.columns[1][0].stats], ['Classificação', [10, 10], true, [1, 2, 3, 4, 5]]);
+  assert.deepEqual(plain(R.splitView({ leftPlace: 'a', rightName: 'b' })), { kind: 'split', left: { place: 'A', name: '' }, right: { place: '', name: 'B' } });
+  Object.entries(plain(R.M)).forEach(([key, points]) => points.forEach((point, i) => { if (i) assert.ok(point[0] > points[i - 1][0], `${key} ${point[0]}`); }));
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  for (const piece of ['js/sportv-screens.js', 'id="sportvScreenRoot"']) assert.ok(read('public/overlay.html').includes(piece), piece);
+  for (const id of ['tableStyle', 'rankingShowButton', 'rankingRows', 'splitShowButton']) { assert.ok(read('public/control.html').includes(`id="${id}"`), id); assert.ok(read('public/js/live.js').includes(`#${id}`), id); }
+});
+
+test('Vinhetas e transição do SporTV: textos, movimentos, painel e vídeos do OBS', () => {
+  const window = {};
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/sportv-vinheta.js'), 'utf8'), vm.createContext({ window, Math, Number, String, Object, Array, RegExp }));
+  const R = window.PlacarSportvVinhetaRules;
+  assert.deepEqual(plain(R.vinhetaView({ kind: 'halftime' }, 2026)), { lines: ['Intervalo', 'Campeão'], color: '#5a10c0', sport: 'Futebol 2026' });
+  assert.deepEqual(plain(R.vinhetaView({ kind: 'custom', text: 'Show do Intervalo' }, 2026)).lines, ['Show do', 'Intervalo']);
+  assert.equal(R.vinhetaView({ kind: 'custom', text: ' ' }, 2026), null);
+  Object.entries(plain(R.M)).forEach(([key, points]) => points.forEach((point, i) => { if (i) assert.ok(point[0] > points[i - 1][0], `${key} ${point[0]}`); }));
+  assert.equal(R.track(R.M.out, R.TOTAL_MS), 0);
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  for (const piece of ['js/sportv-vinheta.js', 'id="sportvVinhetaRoot"']) assert.ok(read('public/overlay.html').includes(piece), piece);
+  for (const id of ['vinhetaShowButton', 'obsSceneRefresh', 'transitionGo', 'transitionBack']) { assert.ok(read('public/control.html').includes(`id="${id}"`), id); assert.ok(read('public/js/live.js').includes(`#${id}`), id); }
+  for (const name of ['ida', 'volta']) assert.ok(fs.statSync(path.join(root, `public/obs/sportv-transicao-${name}.webm`)).size > 10000, name);
 });

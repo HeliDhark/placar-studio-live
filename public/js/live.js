@@ -550,7 +550,7 @@
     const request = {
       id: Date.now(), action: 'show', competitionId, groupId: $('#tableGroup').value || '', kind: tableKind, mode: $('#tableMode').value,
       page: Math.max(1, Math.min(10, Math.round(Number($('#tablePage').value) || 1))), top: Math.max(1, Math.min(20, Math.round(Number($('#tableTop').value) || 4))),
-      teamIds: [...$('#tableTeams').selectedOptions].map(option => option.value), seconds, fixed: $('#tableFixed').checked, live: $('#tableLive').checked
+      teamIds: [...$('#tableTeams').selectedOptions].map(option => option.value), seconds, fixed: $('#tableFixed').checked, live: $('#tableLive').checked, style: $('#tableStyle').value
     };
     if (!window.PlacarStandings.tableSnapshot(state().catalog, request, game(), state().visual.liveRounds || {})) return control.toast('Essa tabela está vazia (ou o recorte não tem times).', true);
     control.queuePatch({ visual: { tableShow: request } });
@@ -1512,6 +1512,56 @@
       if (!topic && !body) return control.toast('Escreva o assunto ou o texto.', true);
       control.queuePatch({ visual: { textShow: { id: Date.now(), action: 'show', seconds: textSeconds('#textShowSeconds'), fixed: $('#textShowFixed').checked, topic, body, top: $('#textShowTop').value.trim(), side: $('#textShowSide').value } } });
     });
+    // SporTV: ranking digitado e tela dividida.
+    $('#rankingShowButton').addEventListener('click', () => {
+      const teams = (state().catalog || {}).teams || [];
+      const plain = value => String(value || '').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const rows = $('#rankingRows').value.split('\n').map(line => { const [name, ...rest] = line.split(';'); const team = teams.find(item => plain(item.name) === plain(name)); return { name: (name || '').trim(), value: rest.join(';').trim(), teamId: team ? team.id : '' }; }).filter(row => row.name).slice(0, 6);
+      const title = $('#rankingTitle').value.trim();
+      if (!title || !rows.length) return control.toast('Escreva a estatística e ao menos um time com o valor.', true);
+      control.queuePatch({ visual: { rankingShow: { id: Date.now(), action: 'show', title, column: $('#rankingColumn').value.trim(), source: $('#rankingSource').value.trim(), rows, seconds: textSeconds('#rankingSeconds'), fixed: $('#rankingFixed').checked } } });
+    });
+    $('#rankingHideButton').addEventListener('click', () => control.queuePatch({ visual: { rankingShow: { id: Date.now(), action: 'hide' } } }));
+    // Vinhetas e transição de cena (OBS pela ligação da página Remover placar).
+    const obs = () => { const link = window.PlacarObsLink; if (!link || !link.connected()) { control.toast('Conecte o OBS na página Remover placar primeiro.', true); return null; } return link; };
+    $('#obsSceneRefresh').addEventListener('click', async () => {
+      const link = obs();
+      if (!link) return;
+      try {
+        const { scenes = [] } = await link.request('GetSceneList');
+        const select = $('#obsSceneTarget');
+        const keep = select.value;
+        select.replaceChildren(new Option('Não trocar de cena', ''), ...scenes.map(scene => new Option(scene.sceneName, scene.sceneName)).reverse());
+        select.value = scenes.some(scene => scene.sceneName === keep) ? keep : '';
+        control.toast(`${scenes.length} cenas lidas do OBS.`);
+      } catch (error) { control.toast(error.message, true); }
+    });
+    $('#vinhetaShowButton').addEventListener('click', () => {
+      const kind = $('#vinhetaKind').value;
+      const text = $('#vinhetaText').value.trim();
+      if (kind === 'custom' && !text) return control.toast('Escreva o texto da vinheta.', true);
+      const scene = $('#obsSceneTarget').value;
+      const link = scene ? obs() : null;
+      if (scene && !link) return;
+      control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'show', kind, text } } });
+      // A vinheta já cobre a tela inteira nesse instante (folga para o pedido chegar ao overlay).
+      if (link) setTimeout(() => link.request('SetCurrentSceneTransition', { transitionName: 'Cut' }).catch(() => {}).then(() => link.request('SetCurrentProgramScene', { sceneName: scene })).catch(error => control.toast(error.message, true)), 2600);
+    });
+    $('#vinhetaHideButton').addEventListener('click', () => control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'hide' } } }));
+    const wipe = async transitionName => {
+      const sceneName = $('#obsSceneTarget').value;
+      if (!sceneName) return control.toast('Leia as cenas e escolha para qual trocar.', true);
+      const link = obs();
+      if (!link) return;
+      try {
+        await link.request('SetCurrentSceneTransition', { transitionName });
+        await link.request('SetCurrentProgramScene', { sceneName });
+      } catch (error) { control.toast(`O OBS não trocou: ${error.message} Confira se a transição "${transitionName}" existe.`, true); }
+    };
+    $('#transitionGo').addEventListener('click', () => wipe('SporTV ida'));
+    $('#transitionBack').addEventListener('click', () => wipe('SporTV volta'));
+    $('#splitShowButton').addEventListener('click', () => control.queuePatch({ visual: { splitShow: { id: Date.now(), action: 'show', leftPlace: $('#splitLeftPlace').value.trim(), leftName: $('#splitLeftName').value.trim(), rightPlace: $('#splitRightPlace').value.trim(), rightName: $('#splitRightName').value.trim(), seconds: textSeconds('#splitSeconds'), fixed: $('#splitFixed').checked } } }));
+    $('#splitHideButton').addEventListener('click', () => control.queuePatch({ visual: { splitShow: { id: Date.now(), action: 'hide' } } }));
     $('#textHideButton').addEventListener('click', () => control.queuePatch({ visual: { textShow: { id: Date.now(), action: 'hide' } } }));
     // Placar embaixo (Modelo TV): pelo tempo ou fixa até Retirar.
     $('#lowScoreShow').addEventListener('click', () => {

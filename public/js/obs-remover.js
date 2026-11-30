@@ -132,6 +132,9 @@
     ws.onerror = () => {};
   }
 
+  // Outras partes do painel (vinhetas e transição) usam a mesma ligação com o OBS.
+  window.PlacarObsLink = { request, connected: () => Boolean(socket && socket.readyState === 1) };
+
   function setConnected(on) {
     $('#obsRemoverPage').classList.toggle('is-connected', on);
     $('#obsConnect').textContent = on ? 'Reconectar' : 'Conectar';

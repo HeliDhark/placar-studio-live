@@ -57,7 +57,8 @@ const mime = {
   '.webp': 'image/webp',
   '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
-  '.wav': 'audio/wav'
+  '.wav': 'audio/wav',
+  '.webm': 'video/webm'
 };
 
 // Carregado por um teste (require), o servidor não lê nem grava a pasta de dados: na pasta principal ela é o placar
@@ -1385,7 +1386,27 @@ function migrateState(value) {
     teamIds: uniqueIds(table.teamIds, 20),
     seconds: tableSeconds ? Math.max(1, Math.min(120, tableSeconds)) : 8,
     fixed: Boolean(table.fixed),
-    live: Boolean(table.live)
+    live: Boolean(table.live),
+    // SporTV: tabela normal ou classificação em duas colunas.
+    style: table.style === 'columns' ? 'columns' : 'table'
+  };
+  // SporTV: ranking de uma estatística (digitado) e tela dividida (duas câmeras do OBS).
+  const ranking = safeObject(value.visual.rankingShow) ? value.visual.rankingShow : {};
+  const rankingSeconds = Math.round(Number(ranking.seconds) || 0);
+  value.visual.rankingShow = {
+    id: Math.max(0, Math.floor(Number(ranking.id) || 0)), action: ranking.action === 'show' ? 'show' : 'hide',
+    title: cleanText(ranking.title, 40), column: cleanText(ranking.column, 16), source: cleanText(ranking.source, 30),
+    rows: (Array.isArray(ranking.rows) ? ranking.rows : []).filter(safeObject).slice(0, 6).map(row => ({ teamId: cleanId(row.teamId), name: cleanText(row.name, 30), value: cleanText(row.value, 10) })).filter(row => row.teamId || row.name),
+    seconds: rankingSeconds ? Math.max(1, Math.min(120, rankingSeconds)) : 12, fixed: Boolean(ranking.fixed)
+  };
+  const vinheta = safeObject(value.visual.vinhetaShow) ? value.visual.vinhetaShow : {};
+  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', kind: ['highlights', 'halftime', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40) };
+  const split = safeObject(value.visual.splitShow) ? value.visual.splitShow : {};
+  const splitSeconds = Math.round(Number(split.seconds) || 0);
+  value.visual.splitShow = {
+    id: Math.max(0, Math.floor(Number(split.id) || 0)), action: split.action === 'show' ? 'show' : 'hide',
+    ...Object.fromEntries(['leftPlace', 'leftName', 'rightPlace', 'rightName'].map(key => [key, cleanText(split[key], 50)])),
+    seconds: splitSeconds ? Math.max(1, Math.min(120, splitSeconds)) : 15, fixed: Boolean(split.fixed)
   };
   // Copa (Modelo 3): chave ou confrontos de uma fase (todos ou os escolhidos), tempo ou fixa.
   const cup = safeObject(value.visual.cupShow) ? value.visual.cupShow : {};
