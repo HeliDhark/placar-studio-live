@@ -28,8 +28,8 @@
     const R = window.PlacarTvTextsRules;
     const people = R.nameSnapshot(request).people;
     if (!people.length) return null;
-    if (request.style === 'narrator') return { kind: 'narrator', title: shortName(game && game.match && game.match.competition), name: people[0].name, line: people[0].line };
     const xs = slots(people.map(person => person.position));
+    if (request.style === 'narrator') return { kind: 'narrator', title: shortName(game && game.match && game.match.competition), people: people.map((person, i) => ({ name: person.name, line: person.line, x: xs[i] })) };
     return { kind: 'reporter', people: people.map((person, i) => ({ name: person.name, line: person.line, x: xs[i] })) };
   }
   function interviewView(request, game) {
@@ -59,13 +59,22 @@
     const names = request.mode === 'other' ? [request.homeId, request.awayId].map(id => ((catalog && catalog.teams) || []).find(team => team.id === id) || {}) : [teamOf(game, 'home'), teamOf(game, 'away')];
     return { kind: 'duel', title: [upper(request.title) || snap.title.replace(' · ', ' - ').replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), snap.body].filter(Boolean).slice(0, 2), home: { name: upper(names[0].name) || snap.home.abbr, crest: snap.home.crest }, away: { name: upper(names[1].name) || snap.away.abbr, crest: snap.away.crest }, score: [snap.home.score, snap.away.score], bottom: '' };
   }
-  function weatherView(game) {
-    const match = (game && game.match) || {};
+  // Temperatura: só o número ganha "°C" ou "°F"; com texto junto ("24 nublado"), o grau entra depois do número.
+  function weatherText(value, unit = 'C') {
+    const clean = upper(value).replace(/º/g, '°');
+    const match = clean.match(/^(-?\d+(?:[.,]\d+)?)\s*°?\s*([CF])?(?=\s|$)\s*(.*)$/);
+    return match ? [`${match[1]} °${match[2] || unit}`, match[3]].filter(Boolean).join(' ') : clean;
+  }
+  function weatherView(game, request = {}) {
+    const match = { ...((game && game.match) || {}) };
+    if (request.mode === 'crowd') match.weather = '';
+    if (request.mode === 'weather') match.attendance = '';
     if (!text(match.stadium) && !text(match.city)) return null;
-    const weather = upper(match.weather);
+    const weather = match.weather ? weatherText(match.weather, request.unit) : '';
     const attendance = String(match.attendance || '').replace(/\D/g, '');
-    const icon = !weather ? '' : /CHUV|GARO/.test(weather) ? 'rain' : /SOL|CALOR|ABERTO/.test(weather) ? 'sun' : /NUBL|NUVE|ENCOB/.test(weather) ? 'cloud' : 'moon';
-    return { kind: 'weather', title: text(match.city) || text(match.stadium), weather: weather || (attendance ? `PÚBLICO ${Number(attendance).toLocaleString('pt-BR')}` : ''), icon, line: text(match.city) ? upper(match.stadium) : '' };
+    const chosen = ['moon', 'sun', 'cloud', 'rain', 'none'].includes(request.icon) ? request.icon.replace('none', '') : null;
+    const icon = !weather ? '' : chosen !== null ? chosen : /CHUV|GARO/.test(weather) ? 'rain' : /SOL|CALOR|ABERTO/.test(weather) ? 'sun' : /NUBL|NUVE|ENCOB/.test(weather) ? 'cloud' : 'moon';
+    return { kind: 'weather', title: text(match.city) || text(match.stadium), weather: [weather, !weather && attendance ? `PÚBLICO ${Number(attendance).toLocaleString('pt-BR')}` : ''].filter(Boolean).join(''), icon, line: text(match.city) ? upper(match.stadium) : '' };
   }
   function officialsView(game) {
     const rows = window.PlacarTvOfficialsRules.officialsRows(game).slice(0, 6);
@@ -136,7 +145,7 @@
   const LINE_MS = 3200;
   const LINE_SWAP = 500;
 
-  window.PlacarSportvTextRules = { slots, nameView, interviewView, newsView, matchupView, resultView, weatherView, officialsView, lineupView, lineName, track, M, OUT_MS, enterMs };
+  window.PlacarSportvTextRules = { slots, nameView, interviewView, newsView, matchupView, resultView, weatherView, weatherText, officialsView, lineupView, lineName, track, M, OUT_MS, enterMs };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -221,12 +230,13 @@
       });
     },
     narrator() {
-      el.box = make('sptv-tx-rep is-bright', el.node);
-      el.low = make('sptv-tx-rep is-bright', el.node);
-      el.top = make('sptv-tx-navy is-deep', el.node);
-      label(el.top, 'sptv-tx-medium is-white', view.title, 34, 0, 430, 56, 36);
-      label(el.box, 'sptv-tx-it is-ink', view.name, 32, 24, 430, 54, 45);
-      label(el.low, 'sptv-tx-fine is-ink', view.line, 32, 8, 430, 40, 35);
+      el.parts = view.people.map(person => {
+        const part = { x: person.x, line: person.line, box: make('sptv-tx-rep is-bright', el.node), low: make('sptv-tx-rep is-bright', el.node), top: make('sptv-tx-navy is-deep', el.node) };
+        label(part.top, 'sptv-tx-medium is-white', view.title, 34, 0, 430, 56, 36);
+        label(part.box, 'sptv-tx-it is-ink', person.name, 32, 24, 430, 54, 45);
+        label(part.low, 'sptv-tx-fine is-ink', person.line, 32, 8, 430, 40, 35);
+        return part;
+      });
     },
     weather() {
       el.box = make('sptv-tx-rep is-bright', el.node);
@@ -414,14 +424,17 @@
     narrator(t) {
       const alpha = track(M.narBox, t);
       const move = track(M.narMove, t);
-      box(el.box, 720 + (1 - move) * 60, 863, 480 - (1 - move) * 60, 98);
-      el.box.style.opacity = alpha.toFixed(3);
       const low = track(M.narLow, t);
-      box(el.low, 720, 961, 480 * mix(0.8, 1, low), view.line ? 52 : 14);
-      el.low.style.opacity = low.toFixed(3);
       const top = view.title ? track(M.narTop, t) : 0;
-      box(el.top, 720 - (1 - top) * 20, 807, 480, 56);
-      el.top.style.opacity = top.toFixed(3);
+      el.parts.forEach(part => {
+        const x = 720 + part.x;
+        box(part.box, x + (1 - move) * 60, 863, 480 - (1 - move) * 60, 98);
+        part.box.style.opacity = alpha.toFixed(3);
+        box(part.low, x, 961, 480 * mix(0.8, 1, low), part.line ? 52 : 14);
+        part.low.style.opacity = low.toFixed(3);
+        box(part.top, x - (1 - top) * 20, 807, 480, 56);
+        part.top.style.opacity = top.toFixed(3);
+      });
     },
     weather(t) {
       box(el.box, 712, 863, t >= 0 ? 497 * track(M.wBox, t) : 0, 80);
@@ -616,7 +629,7 @@
     text: (request, game) => newsView(request, game),
     matchup: (request, game, state) => matchupView(request, game, state.catalog),
     result: (request, game, state) => resultView(request, game, state.catalog),
-    venue: (request, game) => weatherView(game),
+    venue: (request, game) => weatherView(game, request),
     officials: (request, game) => officialsView(game),
     lineup: (request, game) => lineupView((request.mode === 'both' ? ['home', 'away'] : [request.mode === 'away' ? 'away' : 'home']).map(side => window.Placar.model3LineupSnapshot(game, side)))
   };
@@ -639,6 +652,7 @@
       if (state.blocked) return;
       const fresh = READ[key](request, game, state);
       if (!fresh) return;
+      if (window.PlacarSportvMore && window.PlacarSportvMore.busy()) window.PlacarSportvMore.dismiss();
       const go = () => { source = key; currentGame = game.id; fixed = Boolean(request.fixed); hold = Math.max(1, Number(request.seconds) || 10) * 1000; begin(fresh, { still: first }); };
       if (el && !leaveAt) leave(go); else if (el) afterLeave = go; else go();
     });
@@ -647,6 +661,7 @@
   window.PlacarSportvTexts = {
     update,
     busy: () => Boolean(el),
+    dismiss: () => leave(null),
     freeze: (t, out = -1, swap = 99999) => { frozen = t === null ? null : { t, out, swap }; frame(); if (t === null) loop(); },
     debug: () => ({ kind: view ? view.kind : null, source, leaving: Boolean(leaveAt), line: line ? line.index : null, team: el && el.team !== undefined ? el.team : null })
   };

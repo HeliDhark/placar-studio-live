@@ -50,7 +50,7 @@
       title: [upper(match.competition), upper(match.round)].filter(Boolean).join(' - '),
       home: side('home', 'CASA'), away: side('away', 'VISITANTE'),
       line: value.line === undefined ? 'AGORA' : upper(value.line),
-      logos: LOGOS[value.logos] || LOGOS.both
+      logos: value.logos === 'custom' ? (Array.isArray(value.custom) ? value.custom.filter(Boolean).slice(0, 2) : []) : LOGOS[value.logos] || LOGOS.both
     };
   }
   function introAt(t) { const out = {}; Object.keys(M).filter(key => !/^out/.test(key)).forEach(key => { out[key] = track(M[key], t); }); return out; }
@@ -124,7 +124,7 @@
     el.strip = make('sptv-in-strip', node);
     el.stripIn = make('sptv-in-strip-in', el.strip);
     if (view.line) { const line = make('', el.stripIn, 'span'); line.textContent = view.line; }
-    el.logos = view.logos.map(name => { const img = make(`is-${name}`, el.stripIn, 'img'); img.alt = ''; img.src = name === 'sportv' ? 'assets/sportv-logo.png' : 'assets/sportv-premiere.png'; return img; });
+    el.logos = view.logos.map(name => { const own = name !== 'sportv' && name !== 'premiere'; const img = make(own ? 'is-custom' : `is-${name}`, el.stripIn, 'img'); img.alt = ''; img.src = own ? name : name === 'sportv' ? 'assets/sportv-logo.png' : 'assets/sportv-premiere.png'; return img; });
     el.title = make('sptv-in-title', node);
     el.titleText = make('', el.title, 'span');
     el.titleText.textContent = view.title;

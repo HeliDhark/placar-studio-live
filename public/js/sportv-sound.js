@@ -2,6 +2,7 @@
 // nesta cena" ligado, no volume das trilhas (o mesmo cuidado das trilhas de gol: um OBS com várias cenas não toca dobrado).
 (function () {
   let audio = null;
+  let track = null;
   let on = false;
   let volume = 0.8;
   let count = 0;
@@ -14,6 +15,15 @@
       audio.currentTime = 0;
       count += 1;
       audio.play().catch(() => {});
+      return true;
+    },
+    // Trilha da vinheta (tirada da transmissão): toca inteira, no mesmo cuidado.
+    vinheta(stop = false) {
+      if (track) { track.pause(); track.currentTime = 0; }
+      if (stop || !on) return false;
+      if (!track) { track = new Audio('assets/sportv-vinheta.wav'); track.preload = 'auto'; }
+      track.volume = volume;
+      track.play().catch(() => {});
       return true;
     },
     debug: () => ({ on, volume, count })

@@ -39,6 +39,24 @@
     }
     return list;
   }
+  // VAR: a checagem fica até a decisão (ou o Retirar); a decisão dura 5 s e puxa o GC do cartão, quando há.
+  function varItems(game, data) {
+    if (data.phase === 'clear') return [];
+    const P = (typeof window !== 'undefined' && window.Placar) || {};
+    const side = sideOf(data.side);
+    if (data.phase === 'check') {
+      const kinds = P.VAR_KINDS || { check: 'CHECAGEM DO VAR', monitor: 'REVISÃO NO MONITOR' };
+      const motive = upper(data.motive);
+      return [gc('var', side, { key: 'varCheck', label: data.kind === 'monitor' ? 'REVISÃO NO MONITOR' : 'EM CHECAGEM', name: motive || kinds[data.kind] || 'CHECAGEM DO VAR', tone: '#ffd400', hold: Infinity })];
+    }
+    const decisions = P.VAR_DECISIONS || {};
+    const name = upper(data.decisionText) || decisions[data.decision] || 'DECISÃO DO VAR';
+    const list = [gc('var', side, { key: 'varDecision', label: 'DECISÃO', name, tone: /ANULAD|CANCELAD|VERMELHO/.test(name) ? '#f81414' : '#16f516', hold: 5000 })];
+    const rules = typeof window !== 'undefined' && window.PlacarRules;
+    const chained = rules && rules.varChainedCard ? rules.varChainedCard({ decision: data.decision, cardType: data.cardType }) : null;
+    if (chained && (data.side === 'home' || data.side === 'away') && data.name) list.push(card(game, data.side, { type: chained, number: data.number, name: data.name }));
+    return list;
+  }
   function fromEvent(event, game) {
     const data = (event && event.data) || {};
     switch (event && event.type) {
@@ -46,6 +64,7 @@
       case 'scorer': return author(game, data.side, data);
       case 'card': return [card(game, data.side, data)];
       case 'sub': return (data.events || []).flatMap(item => subs(game, item));
+      case 'var': return varItems(game, data);
       default: return [];
     }
   }
@@ -72,8 +91,11 @@
   function resultView(game, events) {
     const match = (game && game.match) || {};
     const P = (typeof window !== 'undefined' && window.Placar) || {};
-    const shootout = P.shootoutOutcome ? P.shootoutOutcome(game) : null;
+    const M = typeof window !== 'undefined' && window.PlacarSportvMoreRules;
+    const played = M ? M.penaltiesView(game) : null;
     const done = match.period === 'FINISHED';
+    // "Fim de jogo" só leva os pênaltis quando a disputa já tem vencedor.
+    const shootout = P.shootoutOutcome && (!played || played.winner) ? P.shootoutOutcome(game) : null;
     const moment = shootout && done ? `FIM DE JOGO - PÊNALTIS ${shootout.home} X ${shootout.away}` : MOMENTS[match.period] || '';
     const goals = done ? scorerLists(game, events) : { home: [], away: [] };
     const rows = Array.from({ length: Math.min(11, Math.max(goals.home.length, goals.away.length)) }, (_, i) => [goals.home[i] || '', goals.away[i] || '']);
@@ -126,7 +148,7 @@
   function gcAt(t) { const out = {}; Object.keys(A).filter(key => !/^out[YA]/.test(key)).forEach(key => { out[key] = track(A[key], t); }); return out; }
   function gcOut(t) { return { y: track(A.outY, t), alpha: track(A.outA, t) }; }
 
-  window.PlacarSportvGcRules = { gcAt, gcOut, AUTHOR_END, playerLine, fromEvent, scorerLists, resultView, resultStep };
+  window.PlacarSportvGcRules = { gcAt, gcOut, AUTHOR_END, playerLine, fromEvent, varItems, scorerLists, resultView, resultStep };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -166,7 +188,7 @@
 
   const STRETCH_END = 1350;
   const BASE = { top: 920, bottom: 1004, right: 571, text: 217 };
-  const SHAPES = { author: { x: 95, y: 920, w: 476, h: 84, text: 217 }, card: { x: 93, y: 943, w: 415, h: 83, text: 234 } };
+  const SHAPES = { author: { x: 95, y: 920, w: 476, h: 84, text: 217 }, card: { x: 93, y: 943, w: 415, h: 83, text: 234 }, var: { x: 94, y: 888, w: 780, h: 112, text: 235 } };
 
   let root = null;
   let game = null;
@@ -193,7 +215,8 @@
     el.flashCyan = make('sptv-gc-cyan', node);
     el.bar = make('sptv-gc-bar', node);
     el.crest = make('sptv-gc-crest', node);
-    el.img = crestImg(el.crest, text(team.crest));
+    if (item.kind === 'var') { el.img = make('sptv-gc-var', el.crest); el.img.textContent = 'VAR'; el.crest.classList.add('is-var'); }
+    else el.img = crestImg(el.crest, text(team.crest));
     el.text = make('sptv-gc-layer', node);
     const right = shape.x + shape.w - 12;
     const room = right - shape.text;
@@ -202,6 +225,12 @@
         label(el.text, 'sptv-gc-name', item.name, shape.text, shape.y + 4, room, 52, 39);
         label(el.text, 'sptv-gc-label', item.label, shape.text, shape.y + 50, room, 32, 25);
       } else label(el.text, 'sptv-gc-name', item.name, shape.text, shape.y, room, shape.h, 40);
+    } else if (item.kind === 'var') {
+      label(el.text, 'sptv-gc-label is-cyan', item.label, shape.text + 6, shape.y + 6, room, 40, 30);
+      label(el.text, 'sptv-gc-name', item.name, shape.text + 6, shape.y + 46, room, 54, 46);
+      const tone = make('', el.text);
+      box(tone, 224, shape.y + shape.h - 8, shape.x + shape.w - 224, 8);
+      tone.style.background = item.tone;
     } else if (item.kind === 'card') {
       label(el.text, 'sptv-gc-name', item.name, shape.text, shape.y + 2, room, 46, 38);
       const square = make('sptv-gc-card', el.text);
@@ -282,8 +311,9 @@
     const clipBottom = t < 1058 ? a.outBottom + shift : bottom + pad;
     const size = a.crestSize * (s.h > 86 && t > 1075 ? 1 + 0.04 * ramp : 1);
     const cy = a.crestY + shift + ((s.y + s.h / 2) - (BASE.top + BASE.bottom) / 2 - shift) * ramp;
-    box(el.crest, left, clipTop, t < 160 ? 0 : square ? 129 : Math.max(129, edge - 95), clipBottom - clipTop);
+    box(el.crest, left, clipTop, t < 160 ? 0 : square || item.kind === 'var' ? 129 : Math.max(129, edge - 95), clipBottom - clipTop);
     Object.assign(el.img.style, { width: `${size}px`, height: `${size}px`, left: `${(a.crestX - size / 2 - 95).toFixed(2)}px`, top: `${(cy - size / 2 - clipTop).toFixed(2)}px` });
+    if (item.kind === 'var' && t > 900) el.img.style.left = `${((129 - size) / 2).toFixed(2)}px`;
     // Texto revelado da esquerda para a direita.
     const reveal = 199 + (a.reveal - 199) * ((s.x + s.w - 199) / (BASE.right - 199));
     el.text.style.visibility = t < 1212 ? 'hidden' : '';
@@ -367,7 +397,8 @@
       const target = { item, el: build(item), start: now() };
       current = target;
       // O fim vem também pelo tempo: o navegador pode atrasar o desenho e a fila não pode travar.
-      setTimeout(() => { if (frozen === null) finishGc(target); }, leaveTime(item) + GC_OUT + 400);
+      // A checagem do VAR não tem hora para sair.
+      if (Number.isFinite(leaveTime(item))) setTimeout(() => { if (frozen === null) finishGc(target); }, leaveTime(item) + GC_OUT + 400);
     }
     loop();
   }
@@ -388,6 +419,8 @@
     },
     play(item) {
       if (!item) return;
+      // A decisão (ou outra checagem) tira a checagem do ar.
+      if (item.kind === 'var') { queue = queue.filter(entry => entry.key !== 'varCheck'); if (current && current.item.key === 'varCheck') dismiss(); }
       // Um lance novo tira a estatística fixa do caminho.
       queue.push(item);
       if (current && current.item.kind === 'stat' && item.kind !== 'stat') dismiss();

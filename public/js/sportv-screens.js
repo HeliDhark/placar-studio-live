@@ -41,7 +41,54 @@
   // Confronto direto (o mesmo retrato do Modelo TV) na tela de estatísticas: vitórias, empates, gols e os últimos jogos.
   function h2hView(view) {
     if (!view) return null;
-    return { kind: 'stats', title: 'CONFRONTO DIRETO', home: { name: upper(view.home.name), crest: text(view.home.crest) }, away: { name: upper(view.away.name), crest: text(view.away.crest) }, score: [view.wins.home, view.wins.away], sub: upper(view.sub), rows: view.rows };
+    const rows = view.rows.map(([label, home, away]) => ({ label, home, away }));
+    rows.splice(1, 0, { label: 'EMPATES', home: String(view.draws), away: String(view.draws) });
+    const last = view.games[0];
+    if (last) rows.push({ label: `ÚLTIMO JOGO · ${last.date} · ${last.a} ${last.hs} x ${last.as} ${last.b}`, home: '', away: '' });
+    return { kind: 'stats', title: `CONFRONTO DIRETO · ${view.label}`, home: { name: view.home.name, crest: text(view.home.crest) }, away: { name: view.away.name, crest: text(view.away.crest) }, score: [view.rows[0][1], view.rows[0][2]], rows };
+  }
+  function scorersView(view, season) {
+    if (!view || view.kind === 'corner') return null;
+    return { kind: 'ranking', season, title: 'ARTILHARIA', column: 'GOLS', head: 'JOGADOR', source: '', rows: view.players.slice(0, 10).map(player => ({ name: player.name, crest: text(player.crest), value: String(player.goals), position: player.position })), crests: ['', ''] };
+  }
+  function groupsView(view, season) {
+    if (!view) return null;
+    return { kind: 'groups', season, groups: view.groups.slice(0, 12).map(group => ({ name: group.name, rows: group.rows.slice(0, 6).map(row => ({ name: text(row.name).length > 17 && text(row.abbr) ? row.abbr : row.name, crest: text(row.crest), p: row.p, j: row.j, sg: row.sg, zone: row.zone, playing: Boolean(row.live) })) })) };
+  }
+  // Copa: a chave (fases da esquerda e da direita até a final) ou os confrontos de uma fase, até 8 por página.
+  function cupView(snapshot, season, scoreText, tieNote, whenText) {
+    if (!snapshot) return null;
+    const slot = item => (item ? { name: text(item.name).length > 15 && text(item.abbr) ? upper(item.abbr) : upper(item.name || item.abbr), crest: text(item.crest), score: scoreText(item) } : null);
+    if (snapshot.kind === 'phase') {
+      const pairs = [].concat(...snapshot.pages).map(pair => ({ home: slot(pair.home), away: slot(pair.away), winner: pair.winner || '', note: [tieNote(pair), pair.winner ? '' : whenText(pair)].filter(Boolean).join(' · ') })).filter(pair => pair.home || pair.away);
+      const pages = [];
+      for (let i = 0; i < pairs.length; i += 8) pages.push(pairs.slice(i, i + 8));
+      return pages.length ? { kind: 'phase', season, title: snapshot.phaseTitle, pages } : null;
+    }
+    const rounds = snapshot.rounds.map(round => ({ label: round.label, pairs: round.pairs.map(pair => ({ home: slot(pair.home), away: slot(pair.away), winner: pair.winner || '' })) }));
+    return rounds.length ? { kind: 'bracket', season, rounds } : null;
+  }
+  // Lugar de cada confronto na chave: metade de cada lado, a final no meio.
+  function bracketLayout(counts) {
+    const n = counts.length;
+    const columns = (n - 1) * 2 + 1;
+    const gap = n >= 5 ? 14 : 26;
+    const width = Math.min(290, (1840 - gap * (columns - 1)) / columns);
+    const left = (1920 - (columns * width + (columns - 1) * gap)) / 2;
+    const perSide = Math.max(1, Math.ceil((counts[0] || 1) / 2));
+    const room = 760 / perSide;
+    const height = Math.max(44, Math.min(96, room - 14));
+    const centers = [Array.from({ length: perSide }, (_, i) => 270 + room * (i + 0.5))];
+    for (let r = 1; r < n - 1; r += 1) { const before = centers[r - 1]; centers.push(Array.from({ length: Math.max(1, Math.ceil(before.length / 2)) }, (_, i) => (before[i * 2] + (before[i * 2 + 1] === undefined ? before[i * 2] : before[i * 2 + 1])) / 2)); }
+    const x = (round, side) => left + (side ? columns - 1 - round : round) * (width + gap);
+    const spots = [];
+    for (let r = 0; r < n - 1; r += 1) {
+      const half = Math.ceil(counts[r] / 2);
+      for (let i = 0; i < counts[r]; i += 1) { const side = i >= half ? 1 : 0; const at = side ? i - half : i; spots.push({ round: r, index: i, side, x: x(r, side), y: centers[r][Math.min(at, centers[r].length - 1)] - height / 2 }); }
+    }
+    const middle = n > 1 ? (centers[n - 2][0] + centers[n - 2][centers[n - 2].length - 1]) / 2 : 620;
+    spots.push({ round: n - 1, index: 0, side: 0, x: 960 - width / 2, y: middle - height / 2 });
+    return { width, height, gap, spots };
   }
   function splitView(request) {
     const side = key => ({ place: upper(request[`${key}Place`]), name: upper(request[`${key}Name`]) });
@@ -82,11 +129,11 @@
     head: [[380, 0], [394.2, 0.152], [408.5, 0.281], [422.8, 0.391], [437, 0.484], [451.2, 0.563], [465.5, 0.629], [479.8, 0.686], [494, 0.734], [508.2, 0.775], [522.5, 0.809], [536.8, 0.838], [551, 0.863], [565.2, 0.884], [579.5, 0.902], [593.8, 0.917], [608, 0.93], [622.2, 0.941], [636.5, 0.95], [650.8, 0.958], [665, 0.964], [679.2, 0.97], [693.5, 0.975], [707.8, 0.979], [722, 0.982], [736.2, 0.985], [750.5, 0.988], [764.8, 0.99], [779, 0.991], [793.2, 0.993], [807.5, 0.994], [821.8, 0.995], [836, 0.996], [850.2, 0.997], [864.5, 0.998], [878.8, 0.998], [893, 0.999], [907.2, 0.999], [921.5, 0.999], [935.8, 1], [950, 1]]
   };
   const OUT_MS = 270;
-  const enterMs = view => ({ stats: 1000, ranking: 2100, columns: 2600, split: 500 }[view.kind] || 600);
+  const enterMs = view => ({ stats: 1000, ranking: 2100, columns: 2600, split: 500, groups: 2500, phase: 2500, bracket: 2700 }[view.kind] || 600);
   const rowStart = i => 1300 + i * 35;
   const columnStart = (column, i) => 1730 - 530 + column * 340 + i * 45;
 
-  window.PlacarSportvScreenRules = { statsView, rankingView, columnsView, splitView, h2hView, seasonName, track, M, OUT_MS, enterMs };
+  window.PlacarSportvScreenRules = { statsView, rankingView, columnsView, splitView, h2hView, scorersView, groupsView, cupView, bracketLayout, seasonName, track, M, OUT_MS, enterMs };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -103,6 +150,7 @@
   let next = 0;
   let frozen = null;
   let gameId = null;
+  let page = 0;
   let source = '';
   let memory = null;
   let request = {};
@@ -185,9 +233,11 @@
       el.rows = [];
       const add = (className, y, h, fill) => { const node = box(make(`sptv-sc-rank ${className}`, el.body), 572, y, 764, h); const inner = box(make('', node), 0, 0, 764, h); fill(inner, h); el.rows.push({ node, inner, y, h }); };
       add('is-title', 222, 68, (node, h) => label(node, 'sptv-sc-pop is-ink is-center', view.title, 20, 0, 724, h, 43));
-      add('is-head', 290, 66, (node, h) => { label(node, 'sptv-sc-pop', 'TIME', 34, 0, 300, h, 42); label(node, 'sptv-sc-pop is-right', view.column, 400, 0, 330, h, 42); });
-      view.rows.forEach((row, i) => add(i % 2 ? 'is-alt' : '', 358 + i * 93, 93, (node, h) => { crest(node, row.crest, 14, 14, 64, 64); label(node, 'sptv-sc-black', row.name, 114, 0, 400, h, 44); label(node, 'sptv-sc-pop is-right', row.value, 480, 0, 250, h, 50); }));
-      if (view.source) el.source = label(el.body, 'sptv-sc-medium is-center', `FONTE: ${view.source}`, 560, 358 + view.rows.length * 93 + 34, 790, 60, 28);
+      add('is-head', 290, 66, (node, h) => { label(node, 'sptv-sc-pop', view.head || 'TIME', 34, 0, 300, h, 42); label(node, 'sptv-sc-pop is-right', view.column, 400, 0, 330, h, 42); });
+      const step = Math.min(93, 620 / view.rows.length);
+      const k = step / 93;
+      view.rows.forEach((row, i) => add(i % 2 ? 'is-alt' : '', 358 + i * step, step + 0.5, (node, h) => { if (row.position) label(node, 'sptv-sc-reg is-center is-soft', `${row.position}º`, 8, 0, 64, h, 36 * k + 4); const x = row.position ? 78 : 14; crest(node, row.crest, x, 14 * k, 64 * k, 64 * k); label(node, 'sptv-sc-black', row.name, x + 100, 0, row.position ? 440 : 400, h, 44 * k + 2); label(node, 'sptv-sc-pop is-right', row.value, 480, 0, 250, h, 50 * k + 2); }));
+      if (view.source) el.source = label(el.body, 'sptv-sc-medium is-center', `FONTE: ${view.source}`, 560, 358 + view.rows.length * step + 34, 790, 60, 28);
     },
     columns() {
       buildIntro();
@@ -207,6 +257,98 @@
           row.stats.forEach((value, k) => label(node, k ? 'sptv-sc-medium is-center' : 'sptv-sc-pop sptv-sc-team is-center', String(value), k ? [0, 480, 552, 626, 700][k] : 396, 0, k ? 48 : 70, 61, k ? 26 : 29));
           el.rows.push({ node, at: columnStart(column, i + 1) });
         });
+      });
+    },
+    groups() {
+      buildIntro();
+      el.sub = label(el.body, 'sptv-sc-medium is-center', 'Fase de grupos', 560, 166, 800, 76, 50);
+      el.rows = [];
+      const count = view.groups.length;
+      const cols = count <= 2 ? count : count <= 4 ? 2 : count <= 6 ? 3 : 4;
+      const lines = Math.ceil(count / cols);
+      const most = Math.max(...view.groups.map(group => group.rows.length));
+      const width = Math.min(700, (1800 - 24 * (cols - 1)) / cols);
+      const left = (1920 - (cols * width + 24 * (cols - 1))) / 2;
+      const rowH = Math.min(75, (780 / lines - 80) / most);
+      const small = Math.min(1, rowH / 60);
+      view.groups.forEach((group, g) => {
+        const x = left + (g % cols) * (width + 24);
+        const y = 262 + Math.floor(g / cols) * (56 + most * rowH + 24);
+        const head = box(make('sptv-sc-ghead', el.body), x, y, width, 56);
+        label(head, 'sptv-sc-italic is-ink', group.name, 18, 0, width - 200, 56, 38);
+        ['P', 'J', 'SG'].forEach((name, k) => label(head, 'sptv-sc-bold is-ink is-center', name, width - 176 + k * 58, 0, 58, 56, 30));
+        el.rows.push({ node: head, at: 1250 + g * 60 });
+        group.rows.forEach((row, i) => {
+          const node = box(make(`sptv-sc-col${row.playing ? ' is-playing' : i % 2 ? '' : ' is-alt'}`, el.body), x, y + 56 + i * rowH, width, rowH + 0.5);
+          box(make('', node), 0, 0, 8, rowH + 0.5).style.background = row.zone || 'transparent';
+          crest(node, row.crest, 20, rowH * 0.15, rowH * 0.7, rowH * 0.7);
+          label(node, 'sptv-sc-medium', row.name, 28 + rowH * 0.75, 0, width - 214 - rowH * 0.75, rowH, 29 * small);
+          [row.p, row.j, row.sg].forEach((value, k) => label(node, `sptv-sc-pop is-center${k ? '' : ' sptv-sc-team'}`, String(value), width - 176 + k * 58, 0, 58, rowH, 28 * small));
+          el.rows.push({ node, at: 1300 + g * 60 + i * 45 });
+        });
+      });
+    },
+    phase() {
+      buildIntro();
+      const pairs = view.pages[page];
+      el.sub = label(el.body, 'sptv-sc-medium is-center', view.pages.length > 1 ? `${view.title} (${page + 1}/${view.pages.length})` : view.title, 460, 166, 1000, 76, 50);
+      el.rows = [];
+      const cols = pairs.length > 4 ? 2 : 1;
+      const width = cols === 2 ? 850 : 1200;
+      pairs.forEach((pair, i) => {
+        const x = (1920 - (cols * width + (cols - 1) * 30)) / 2 + (i % cols) * (width + 30);
+        const y = 280 + Math.floor(i / cols) * 184;
+        const node = box(make('sptv-sc-col is-alt', el.body), x, y, width, 166);
+        ['home', 'away'].forEach((side, k) => {
+          const team = pair[side];
+          crest(node, team ? team.crest : '', 18, 8 + k * 58, 50, 50);
+          label(node, `sptv-sc-pop${pair.winner === side ? ' sptv-sc-team' : ''}`, team ? team.name : 'A DEFINIR', 86, 4 + k * 58, width - 260, 58, 34);
+          label(node, 'sptv-sc-pop is-right', team ? team.score : '', width - 170, 4 + k * 58, 146, 58, 36);
+        });
+        label(node, 'sptv-sc-italic is-cyan', pair.note || (pair.winner ? 'CLASSIFICADO' : ''), 20, 124, width - 40, 38, 28);
+        el.rows.push({ node, at: 1300 + i * 70 });
+      });
+    },
+    bracket() {
+      buildIntro();
+      el.rows = [];
+      const counts = view.rounds.map(round => round.pairs.length);
+      const layout = bracketLayout(counts);
+      const spotOf = (round, index) => layout.spots.find(spot => spot.round === round && spot.index === index);
+      const line = (x, y, w, h, at) => { el.rows.push({ node: box(make('sptv-sc-line', el.body), x, y, Math.max(2, w), Math.max(2, h)), at }); };
+      view.rounds.forEach((round, r) => {
+        const half = Math.ceil(counts[r] / 2);
+        round.pairs.forEach((pair, i) => {
+          const spot = spotOf(r, i);
+          const at = 1280 + r * 160 + (i % Math.max(1, half)) * 40;
+          const node = box(make('sptv-sc-tie', el.body), spot.x, spot.y, layout.width, layout.height);
+          const h = layout.height / 2;
+          ['home', 'away'].forEach((side, k) => {
+            const team = pair[side];
+            const row = box(make(`sptv-sc-slot${k ? ' is-low' : ''}${pair.winner && pair.winner !== side ? ' is-out' : ''}`, node), 0, k * h, layout.width, h);
+            crest(row, team ? team.crest : '', 6, 3, h - 6, h - 6);
+            label(row, 'sptv-sc-italic', team ? team.name : 'A DEFINIR', h + 8, 0, layout.width - h - (team && team.score.length > 3 ? 100 : 58), h, h * 0.68);
+            label(row, 'sptv-sc-pop is-right is-cyan', team ? team.score : '', layout.width - 100, 0, 90, h, h * 0.56);
+          });
+          el.rows.push({ node, at });
+          // Linha até a próxima fase.
+          if (r < view.rounds.length - 1) {
+            const to = spotOf(r + 1, r === view.rounds.length - 2 ? 0 : Math.floor(i / 2));
+            if (to) {
+              const y1 = spot.y + layout.height / 2;
+              const y2 = to.y + layout.height / 2;
+              const right = !spot.side;
+              const x1 = right ? spot.x + layout.width : spot.x - layout.gap / 2;
+              const joint = right ? spot.x + layout.width + layout.gap / 2 : spot.x - layout.gap / 2;
+              line(x1, y1 - 1, layout.gap / 2, 2, at + 120);
+              line(joint - 1, Math.min(y1, y2) - 1, 2, Math.abs(y2 - y1) + 2, at + 160);
+              line(right ? joint : joint - layout.gap / 2, y2 - 1, layout.gap / 2, 2, at + 200);
+            }
+          }
+        });
+        const first = spotOf(r, 0);
+        const heads = r === view.rounds.length - 1 ? [first.x] : [first.x, spotOf(r, counts[r] - 1).x];
+        [...new Set(heads)].forEach(x => { const head = box(make('sptv-sc-ghead', el.body), x, 212, layout.width, 42); label(head, 'sptv-sc-italic is-ink is-center', round.label, 6, 0, layout.width - 12, 42, 30); el.rows.push({ node: head, at: 1260 + r * 160 }); });
       });
     },
     split() {
@@ -246,9 +388,12 @@
     },
     columns(t) {
       paintIntro(t);
-      el.sub.style.opacity = track([[1300, 0], [1450, 1]], t).toFixed(3);
+      if (el.sub) el.sub.style.opacity = track([[1300, 0], [1450, 1]], t).toFixed(3);
       el.rows.forEach(row => { const age = t - row.at; row.node.style.visibility = age > 0 ? '' : 'hidden'; row.node.style.clipPath = `inset(0 ${((1 - track(M.columnRow, age)) * 100).toFixed(1)}% 0 0)`; });
     },
+    groups(t) { PAINT.columns(t); },
+    phase(t) { PAINT.columns(t); },
+    bracket(t) { PAINT.columns(t); },
     split(t) { el.node.style.opacity = Math.min(1, t / 300).toFixed(3); }
   };
   function frame() {
@@ -298,6 +443,7 @@
     BUILD[view.kind]();
     return true;
   }
+  const seasonOf = (req, game, state) => { const id = req.competitionId || (game.match && game.match.catalogCompetitionId) || ''; const competition = ((state.catalog && state.catalog.competitions) || []).find(item => item.id === id); return seasonName(competition ? competition.name : (game.match && game.match.competition) || '', new Date().getFullYear()); };
   const READ = {
     stats: (req, game) => statsView(game, req.keys),
     ranking: (req, game, state) => rankingView(req, game, state.catalog, new Date().getFullYear()),
@@ -307,8 +453,37 @@
       const competition = ((state.catalog && state.catalog.competitions) || []).find(item => item.id === id);
       return columnsView(S ? S.tableSnapshot(state.catalog, { ...req, kind: 'full', mode: 'all', groupId: req.groupId === 'grid' ? '' : req.groupId }, game, state.liveRounds || {}, { detail: true }) : null, game, competition && competition.name, new Date().getFullYear(), { season: req.season, title: req.heading });
     },
-    split: req => splitView(req)
+    split: req => splitView(req),
+    h2h: (req, game) => (window.PlacarGeoH2hRules ? h2hView(window.PlacarGeoH2hRules.h2hView(game, req)) : null),
+    scorers: (req, game, state) => (window.PlacarGeoScorersRules ? scorersView(window.PlacarGeoScorersRules.scorersView(game, state.catalog, req), seasonOf(req, game, state)) : null),
+    groups: (req, game, state) => (req.groupId === 'grid' && window.PlacarGeoGroupsRules ? groupsView(window.PlacarGeoGroupsRules.groupsView(state.catalog, req, game, state.liveRounds), seasonOf(req, game, state)) : null),
+    cup: (req, game, state) => {
+      const K = window.PlacarKnockout;
+      const R = window.PlacarGeoCupRules;
+      const stored = ((state.catalog && state.catalog.competitions) || []).find(item => item.id === req.competitionId);
+      if (!K || !R || !stored) return null;
+      const competition = K.liveKnockout ? K.liveKnockout(stored, game) : stored;
+      const snapshot = req.kind === 'phase' ? K.phaseSnapshot(competition, state.catalog, req.phase, req.tieIds || []) : R.geoBracketSnapshot(competition, state.catalog, req.from || '');
+      return cupView(snapshot, seasonOf(req, game, state), R.scoreText, R.tieNote, R.whenText);
+    }
   };
+
+  // Cada página fica o tempo pedido; a última sai (ou fica, se fixa).
+  function schedule(wait) {
+    clearTimeout(next);
+    const last = !view.pages || page >= view.pages.length - 1;
+    if (last && request.fixed) return;
+    next = setTimeout(() => { if (last) hide(true); else go(page + 1); }, wait + Math.max(1, Number(request.seconds) || 10) * 1000);
+  }
+  function go(index) {
+    if (!el || leaveAt || !view.pages || index < 0 || index >= view.pages.length || index === page) return;
+    page = index;
+    build();
+    start = now() - 1250; // só as linhas entram de novo
+    schedule(1200);
+    frame();
+    loop();
+  }
 
   // requests: { stats, ranking, columns, split }. Os números mudando no ar, a tela redesenha parada.
   function update(requests, game, state) {
@@ -333,10 +508,11 @@
       source = key;
       gameId = game.id;
       leaveAt = 0;
+      page = 0;
       if (!build()) { view = null; return; }
       start = now() + (first ? -enterMs(view) - 200 : state.covered ? 450 : 0);
       clearTimeout(next);
-      if (!req.fixed) next = setTimeout(() => hide(true), enterMs(view) + Math.max(1, Number(req.seconds) || 10) * 1000);
+      schedule(enterMs(view));
       frame();
       loop();
       shown = true;
@@ -344,13 +520,14 @@
     if (shown) { if (onChange) onChange(); return; }
     if (el && !leaveAt && !moving()) {
       const fresh = READ[source](request, game, state);
-      if (fresh && JSON.stringify(fresh) !== JSON.stringify(view)) { view = fresh; build(); frame(); }
+      if (fresh && JSON.stringify(fresh) !== JSON.stringify(view)) { view = fresh; page = Math.min(page, view.pages ? view.pages.length - 1 : 0); build(); frame(); }
     }
   }
 
   window.PlacarSportvScreens = {
     update, hide,
     busy: () => Boolean(el),
+    page: step => go(page + (Number(step) < 0 ? -1 : 1)),
     freeze: (t, out = -1) => { frozen = t === null ? null : { t, out }; frame(); if (t === null) loop(); },
     debug: () => ({ kind: view ? view.kind : null, source, leaving: Boolean(leaveAt) })
   };

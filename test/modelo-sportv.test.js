@@ -80,7 +80,6 @@ test('GCs do SporTV: autor, gol contra, cartões, técnico; gol sem autor não a
   assert.deepEqual([goal.kind, goal.key, goal.side, goal.name, goal.label], ['author', 'goal', 'away', '95 CARLOS VINÍCIUS', '']);
   assert.equal(R.fromEvent({ type: 'scorer', data: { side: 'home', name: 'Lyanco', ownGoal: true } }, gcGame)[0].label, 'GOL CONTRA');
   assert.deepEqual(plain(R.fromEvent({ type: 'goal', data: { side: 'home' } }, gcGame)), []);
-  assert.deepEqual(plain(R.fromEvent({ type: 'var', data: { phase: 'check' } }, gcGame)), [], 'VAR fica para depois');
   const [yellow] = plain(R.fromEvent({ type: 'card', data: { side: 'home', type: 'secondYellow', number: '8', name: 'Noriega' } }, gcGame));
   assert.deepEqual([yellow.card, yellow.label, yellow.name], ['secondYellow', 'SEGUNDO AMARELO', '8 NORIEGA']);
   assert.equal(R.fromEvent({ type: 'card', data: { side: 'home', type: 'red', role: 'coach', number: '3', name: 'Renato' } }, gcGame)[0].name, 'RENATO');
@@ -337,7 +336,7 @@ test('Tabela do SporTV: ligada no overlay; placar espera; páginas pelo painel',
   for (const piece of ['js/sportv-table.js', 'id="sportvTableRoot"']) assert.ok(page.includes(piece), piece);
   const overlay = fs.readFileSync(path.join(root, 'public/js/overlay.js'), 'utf8');
   assert.equal((overlay.match(/!sportvTableBusy\(\) && !sportvRoundBusy\(\) && !sportvScreenBusy\(\)/g) || []).length, 2);
-  assert.ok(overlay.includes('window.PlacarSportvTable, window.PlacarSportvRound].find('));
+  assert.ok(overlay.includes('window.PlacarSportvTable, window.PlacarSportvRound, window.PlacarSportvScreens].find('));
 });
 
 test('Jogos da rodada do SporTV: ordem do dia, dia em palavras, placar só de quem começou, logos só no jogo da transmissão', () => {
@@ -386,7 +385,7 @@ test('Faixas e nomes do SporTV: cada pedido do painel vira a sua peça', () => {
   assert.deepEqual(plain(R.slots(['auto', 'auto'])), [-560, 560]);
   assert.deepEqual(plain(R.slots(['right', 'auto', 'auto'])), [560, -560, 0]);
   assert.deepEqual(plain(R.nameView({ name: 'Ricardo Lay', line: 'Rio' }, game)), { kind: 'reporter', people: [{ name: 'RICARDO LAY', line: 'RIO', x: 0 }] });
-  assert.deepEqual(plain(R.nameView({ name: 'Luiz', line: 'Beira-Rio', style: 'narrator' }, game)), { kind: 'narrator', title: 'BRASILEIRÃO', name: 'LUIZ', line: 'BEIRA-RIO' });
+  assert.deepEqual(plain(R.nameView({ name: 'Luiz', line: 'Beira-Rio', style: 'narrator' }, game)), { kind: 'narrator', title: 'BRASILEIRÃO', people: [{ name: 'LUIZ', line: 'BEIRA-RIO', x: 0 }] });
   assert.equal(R.nameView({ name: ' ' }, game), null);
   assert.deepEqual(plain(R.interviewView({ name: 'Abel', role: 'Técnico', side: 'home' }, game)).people[0], { name: 'ABEL', line: 'TÉCNICO', crest: 'f.png', x: 0 });
   assert.deepEqual(plain(R.newsView({ topic: 'Marcão', body: 'Tem 11 vitórias', top: 'Após saída', side: 'home' }, game)), { kind: 'news', topic: 'MARCÃO', body: 'TEM 11 VITÓRIAS', top: 'APÓS SAÍDA', crest: 'f.png' });
@@ -398,7 +397,7 @@ test('Faixas e nomes do SporTV: cada pedido do painel vira a sua peça', () => {
   assert.deepEqual([nowOne.kind, nowOne.home.abbr, nowOne.top, nowOne.body], ['now', 'PAL', 'BRASILEIRÃO - 37ª RODADA', 'MANCHETE']);
   const result = plain(R.resultView({ mode: 'game', body: 'Encerrado' }, game, catalog));
   assert.deepEqual([result.title, result.home.name, result.score], [['BRASILEIRÃO - 37ª RODADA', 'ENCERRADO'], 'FLUMINENSE', ['1', '2']]);
-  assert.deepEqual(plain(R.weatherView(game)), { kind: 'weather', title: 'Rio de Janeiro', weather: '19º CHUVA', icon: 'rain', line: 'MARACANÃ' });
+  assert.deepEqual(plain(R.weatherView(game)), { kind: 'weather', title: 'Rio de Janeiro', weather: '19 °C CHUVA', icon: 'rain', line: 'MARACANÃ' });
   assert.equal(R.weatherView({ match: {} }), null);
   assert.deepEqual(plain(R.officialsView(game)).rows.map(row => [row.name, row.strong]), [['JUIZ', true], ['UM', false], ['VÍDEO', true]]);
   assert.equal(R.officialsView({ match: {} }), null);
@@ -451,4 +450,61 @@ test('Vinhetas e transição do SporTV: textos, movimentos, painel e vídeos do 
   for (const piece of ['js/sportv-vinheta.js', 'id="sportvVinhetaRoot"']) assert.ok(read('public/overlay.html').includes(piece), piece);
   for (const id of ['vinhetaShowButton', 'obsSceneRefresh', 'transitionGo', 'transitionBack']) { assert.ok(read('public/control.html').includes(`id="${id}"`), id); assert.ok(read('public/js/live.js').includes(`#${id}`), id); }
   for (const name of ['ida', 'volta']) assert.ok(fs.statSync(path.join(root, `public/obs/sportv-transicao-${name}.webm`)).size > 10000, name);
+});
+
+test('VAR do SporTV: checagem fica, decisão puxa o cartão; fim de jogo só leva pênaltis decididos', () => {
+  const window = {};
+  const context = vm.createContext({ window, Math, JSON, Number, String, Object, Array, Set, Date, parseInt, parseFloat, RegExp, encodeURIComponent, Infinity });
+  for (const file of ['common', 'sportv-more', 'sportv-gcs']) vm.runInContext(fs.readFileSync(path.join(root, `public/js/${file}.js`), 'utf8'), context);
+  window.PlacarRules = { varChainedCard: ({ decision }) => (decision === 'redCard' ? 'red' : null) };
+  const R = window.PlacarSportvGcRules;
+  const [check] = R.fromEvent({ type: 'var', data: { phase: 'check', side: 'away', kind: 'monitor', motive: 'Possível pênalti' } }, {});
+  assert.deepEqual([check.key, check.label, check.name, check.hold], ['varCheck', 'REVISÃO NO MONITOR', 'POSSÍVEL PÊNALTI', Infinity]);
+  const decision = plain(R.fromEvent({ type: 'var', data: { phase: 'decision', side: 'away', decision: 'redCard', decisionText: 'Cartão vermelho', number: '6', name: 'Ayrton Lucas' } }, {}));
+  assert.deepEqual(decision.map(item => [item.kind, item.name]), [['var', 'CARTÃO VERMELHO'], ['card', '6 AYRTON LUCAS']]);
+  assert.deepEqual(plain(R.fromEvent({ type: 'var', data: { phase: 'clear' } }, {})), []);
+  const game = kicks => ({ match: { period: 'FINISHED', scoreHome: 2, scoreAway: 2 }, teams: {}, penalties: { rounds: [{ id: 'r', home: kicks[0], away: kicks[1] }], activeRoundId: 'r' } });
+  assert.equal(R.resultView(game([[true], []]), []).title, 'FIM DE JOGO');
+  assert.match(R.resultView(game([[true, true, true, true], [false, false, true]]), []).title, /PÊNALTIS 4 X 1/);
+});
+
+test('Peças novas do SporTV: pênaltis, público, próximos, contagem e aviso de posição', () => {
+  const window = {};
+  const context = vm.createContext({ window, Math, JSON, Number, String, Object, Array, Set, Map, Date, parseInt, parseFloat, RegExp, encodeURIComponent, Infinity });
+  for (const file of ['common', 'tv-texts', 'tv-next', 'tv-promo', 'geo-motm-venue', 'geo-scorers', 'geo-countdown', 'sportv-table', 'sportv-more']) vm.runInContext(fs.readFileSync(path.join(root, `public/js/${file}.js`), 'utf8'), context);
+  const R = window.PlacarSportvMoreRules;
+  const game = (period, rounds, activeRoundId = 'a') => ({ match: { period, scoreHome: 1, scoreAway: 1 }, teams: { home: { name: 'Casa' }, away: { name: 'Fora' } }, penalties: { rounds, activeRoundId } });
+  const open = plain(R.penaltiesView(game('PENALTIES', [{ id: 'a', home: [true, false], away: [true] }])));
+  assert.deepEqual([open.on, open.home.total, open.home.marks, open.away.marks.length, open.winner], [true, 1, [true, false, null, null, null], 5, '']);
+  assert.equal(R.penaltiesView(game('FINISHED', [])).on, false);
+  assert.equal(R.roundWinner({ home: [true], away: [false] }, true), 'home');
+  assert.deepEqual(plain(R.crowdPiece({ number: '64718' }, { match: { stadium: 'Maracanã' } })), { kind: 'crowd', title: 'PÚBLICO NO ESTÁDIO', number: '64.718', line: 'PRESENTES' });
+  assert.equal(R.nextPiece({ games: [] }, {}), null);
+  assert.equal(R.countdownPiece({}, { match: {} }, 1000), null);
+  assert.equal(plain(R.countdownPiece({ endsAt: 5000, pos: 'top' }, { match: {}, teams: {} }, 1000)).full, false);
+  assert.deepEqual(plain(R.positionPiece({ pages: [[{ position: 1, name: 'Fla', p: 9, delta: 2 }]], zones: [] })).rows, [{ position: 1, name: 'Fla', p: 9, delta: 1, color: '#ffffff' }]);
+  assert.deepEqual([R.glide(-5), R.glide(900), R.glide(100) > 0.4], [0, 1, true]);
+});
+
+test('Telas novas do SporTV: chave da copa, fase, confronto direto, artilharia, grupos e temperatura', () => {
+  const window = {};
+  const context = vm.createContext({ window, Math, JSON, Number, String, Object, Array, Set, Date, parseInt, parseFloat, RegExp, encodeURIComponent, Infinity });
+  for (const file of ['common', 'sportv-screens', 'sportv-texts']) vm.runInContext(fs.readFileSync(path.join(root, `public/js/${file}.js`), 'utf8'), context);
+  const R = window.PlacarSportvScreenRules;
+  for (const counts of [[1], [2, 1], [4, 2, 1], [8, 4, 2, 1], [16, 8, 4, 2, 1]]) {
+    const layout = R.bracketLayout(counts);
+    assert.equal(layout.spots.length, counts.reduce((sum, n) => sum + n, 0), String(counts));
+    layout.spots.forEach(spot => assert.ok(spot.x >= 20 && spot.x + layout.width <= 1900 && spot.y >= 200 && spot.y + layout.height <= 1060, `${counts} ${JSON.stringify(spot)}`));
+  }
+  const slot = name => ({ name, crest: '', score: '1' });
+  const cup = plain(R.cupView({ kind: 'phase', phaseTitle: 'QUARTAS', pages: [Array.from({ length: 9 }, (_, i) => ({ home: slot(`t${i}`), away: null, winner: '' }))] }, 'Copa 2026', item => item.score, () => '', () => ''));
+  assert.deepEqual([cup.kind, cup.pages.map(list => list.length)], ['phase', [8, 1]]);
+  assert.equal(R.cupView(null), null);
+  const h2h = plain(R.h2hView({ label: 'HISTÓRICO · 3 JOGOS', draws: 1, home: { name: 'A' }, away: { name: 'B' }, rows: [['VITÓRIAS', '2', '0'], ['GOLS MARCADOS', '5', '1']], games: [] }));
+  assert.deepEqual([h2h.score, h2h.rows.map(row => row.label)], [['2', '0'], ['VITÓRIAS', 'EMPATES', 'GOLS MARCADOS']]);
+  assert.equal(plain(R.scorersView({ kind: 'full', players: [{ name: 'PEDRO', goals: 21, position: 1 }] }, 'x')).rows[0].value, '21');
+  const T = window.PlacarSportvTextRules;
+  assert.deepEqual([T.weatherText('24'), T.weatherText('24º nublado'), T.weatherText('75', 'F'), T.weatherText('18°C'), T.weatherText('Chuva')], ['24 °C', '24 °C NUBLADO', '75 °F', '18 °C', 'CHUVA']);
+  assert.equal(T.weatherView({ match: { city: 'x', weather: '24', attendance: '1000' } }, { mode: 'crowd' }).weather, 'PÚBLICO 1.000');
+  assert.equal(T.weatherView({ match: { city: 'x', weather: '24' } }, { icon: 'sun', unit: 'F' }).icon, 'sun');
 });

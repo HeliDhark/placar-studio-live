@@ -212,14 +212,16 @@
           <article class="card live-intro-card" data-live-section="intro">
             <span class="eyebrow">MODELO 3</span><h2>Apresentação dos times</h2>
             <p class="hint">Quadro do pré-jogo em tela cheia: escudos, nomes, campeonato, rodada, estádio e cidade (Preparar jogo &gt; Competição). O placar sai e volta no fim. No Modelo SporTV é a faixa do pé da tela, com a linha de baixo e as logos escolhidas aqui.</p>
-            <div class="form-grid two"><label>SporTV · linha de baixo<input data-bind="visual.sportvIntro.line" maxlength="30" placeholder="Ex.: AGORA ou HOJE · 21:30"></label><label>SporTV · logos<select data-bind="visual.sportvIntro.logos"><option value="both">SporTV e Premiere</option><option value="sportv">SporTV</option><option value="premiere">Premiere</option><option value="none">Nenhuma</option></select></label></div>
+            <div class="form-grid two"><label>SporTV · linha de baixo<input data-bind="visual.sportvIntro.line" maxlength="30" placeholder="Ex.: AGORA ou HOJE · 21:30"></label><label>SporTV · logos<select data-bind="visual.sportvIntro.logos"><option value="both">SporTV e Premiere</option><option value="sportv">SporTV</option><option value="custom">Minhas logos (PNG)</option><option value="premiere">Premiere</option><option value="none">Nenhuma</option></select></label></div>
+            <div class="form-grid two"><label>SporTV · minhas logos (até 2 PNG)<input id="sportvLogoFiles" type="file" accept="image/png,image/webp,image/svg+xml" multiple></label><div class="button-row"><button id="sportvLogoClear" type="button" class="button ghost">Tirar minhas logos</button><span id="sportvLogoInfo" class="hint"></span></div></div>
             <div class="stat-footer"><button id="introShow" class="button success">Mostrar</button><label>Tempo (s)<input id="introSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="introFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="introHide" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-venue-card" data-live-section="intro">
-            <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Estádio e clima</h2>
+            <span class="eyebrow">TODOS OS MODELOS</span><h2>Estádio, clima e público</h2>
             <p class="hint">Canto de baixo, à esquerda: o estádio e, embaixo, cidade · público · clima. Estádio e cidade vêm do SofaScore (ou digite); público e clima são digitados.</p>
             <div class="form-grid two"><label>Estádio<input data-bind="match.stadium" maxlength="60" placeholder="Ex.: Maracanã"></label><label>Cidade<input data-bind="match.city" maxlength="60" placeholder="Ex.: Rio de Janeiro"></label></div>
             <div class="form-grid two"><label>Público<input data-bind="match.attendance" maxlength="12" inputmode="numeric" placeholder="Ex.: 62418"></label><label>Clima<input data-bind="match.weather" maxlength="40" placeholder="Ex.: 24° nublado"></label></div>
+            <div class="form-grid three"><label>O que mostrar<select id="venueMode"><option value="all">Clima e público</option><option value="weather">Só o clima</option><option value="crowd">Só o público</option></select></label><label>Graus<select id="venueUnit"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select></label><label>Ícone (SporTV)<select id="venueIcon"><option value="auto">Pelo texto</option><option value="sun">Sol</option><option value="moon">Lua (noite)</option><option value="cloud">Nublado</option><option value="rain">Chuva</option><option value="none">Sem ícone</option></select></label></div>
             <div class="stat-footer"><button id="venueShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="venueSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="venueFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="venueHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-countdown-card" data-live-section="intro">
@@ -303,7 +305,7 @@
             <label>Chamada ao lado do QR<input id="pollQrText" maxlength="30" value="Vote no site"></label>
             <div class="stat-footer"><button id="pollShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="pollSeconds" type="number" min="1" max="120" value="12"></label><label class="switch"><input id="pollFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="pollHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-crowd-card" data-live-section="texts">
+          <article class="card live-crowd-card" data-live-section="intro">
             <span class="eyebrow">MODELO 3</span><h2>Público</h2>
             <p class="hint">Caixa azul com o título e o ícone do estádio; embaixo a linha e o número (que conta até o total na entrada).</p>
             <div class="form-grid three"><label>Título<input id="crowdTitle" maxlength="40" value="Público no estádio"></label><label>Linha<input id="crowdLine" maxlength="30" value="Presentes"></label><label>Número<input id="crowdNumber" maxlength="12" inputmode="numeric" placeholder="Ex.: 40570"></label></div>
@@ -312,6 +314,7 @@
           <article class="card live-next-card" data-live-section="next">
             <span class="eyebrow">MODELO 3</span><h2>Próximo jogo no centro</h2>
             <p class="hint">Versão grande, embaixo e no centro: linha de cima, os dois times (escudo e cor do Banco) e a linha de baixo. Ocupa o lugar dos textos de baixo (um de cada vez).</p>
+            <label>Partida da rodada<select id="muRound"><option value="">Escolher das rodadas do Banco…</option></select></label>
             <div class="form-grid two"><label>Casa<input id="muHome" data-team-field placeholder="Buscar time"></label><label>Visitante<input id="muAway" data-team-field placeholder="Buscar time"></label></div>
             <div class="form-grid two"><label>Nome na barra (casa, opcional)<input id="muHomeName" maxlength="40" placeholder="Ex.: Atlético-MG"></label><label>Nome na barra (visitante, opcional)<input id="muAwayName" maxlength="40"></label></div>
             <label>Linha de cima<input id="muTop" maxlength="60" placeholder="Ex.: Copa do Brasil · Semifinal (volta)"></label>
@@ -457,6 +460,7 @@
             <p class="hint">A vinheta toca por cima de tudo (5 s). Com uma cena do OBS escolhida, o OBS troca para ela enquanto a vinheta cobre a tela; a fonte do placar precisa estar nas duas cenas.</p>
             <div class="form-grid two"><label>Vinheta<select id="vinhetaKind"><option value="highlights">Melhores Momentos</option><option value="halftime">Intervalo Campeão</option><option value="custom">Texto livre</option></select></label><label>Texto livre<input id="vinhetaText" maxlength="40" placeholder="Ex.: Show do Intervalo"></label></div>
             <div class="form-grid two"><label>Cena do OBS<select id="obsSceneTarget"><option value="">Não trocar de cena</option></select></label><div class="button-row"><button id="obsSceneRefresh" type="button" class="button ghost">Ler as cenas do OBS</button></div></div>
+            <label class="switch"><input id="vinhetaSound" type="checkbox" checked><span></span>Com a trilha (na cena com "Tocar trilhas nesta cena")</label>
             <div class="stat-footer"><button id="vinhetaShowButton" class="button success">Tocar vinheta</button><button id="vinhetaHideButton" class="button ghost">Retirar</button></div>
             <p class="hint">Transição: a faixa diagonal (ciano na ida, roxa na volta). Uma vez só, crie no OBS duas transições do tipo Stinger com os nomes "SporTV ida" e "SporTV volta", nos arquivos <b>public/obs/sportv-transicao-ida.webm</b> e <b>sportv-transicao-volta.webm</b>, com a máscara (Track Matte) ligada em "mesmo arquivo, lado a lado" e o ponto de troca em 270 ms.</p>
             <div class="stat-footer"><button id="transitionGo" class="button success">Trocar com a faixa ciano</button><button id="transitionBack" class="button">Trocar com a faixa roxa</button></div>

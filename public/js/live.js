@@ -1133,7 +1133,7 @@
     $('#motmHideButton').addEventListener('click', () => control.queuePatch({ visual: { motmShow: { id: Date.now(), action: 'hide' } } }));
     $('#venueShowButton').addEventListener('click', () => {
       if (!String(game().match.stadium || '').trim()) return control.toast('Preencha o estádio.', true);
-      control.queuePatch({ visual: { venueShow: { id: Date.now(), action: 'show', seconds: Math.max(1, Math.min(120, Math.round(Number($('#venueSeconds').value) || 10))), fixed: $('#venueFixed').checked } } });
+      control.queuePatch({ visual: { venueShow: { id: Date.now(), action: 'show', seconds: Math.max(1, Math.min(120, Math.round(Number($('#venueSeconds').value) || 10))), fixed: $('#venueFixed').checked, mode: $('#venueMode').value, unit: $('#venueUnit').value, icon: $('#venueIcon').value } } });
       control.toast('Estádio e clima no ar (Modelo Geométrico).');
     });
     $('#venueHideButton').addEventListener('click', () => control.queuePatch({ visual: { venueShow: { id: Date.now(), action: 'hide' } } }));
@@ -1439,6 +1439,43 @@
       if (!$('#muTop').value) $('#muTop').value = [match.competition, match.round].filter(Boolean).join(' · ');
       if (!$('#muWhen').value) $('#muWhen').value = [match.date, match.time].filter(Boolean).join(' · ');
     });
+    // Partida da rodada: os jogos que o painel conhece (SofaScore ou digitados), de todas as competições do Banco.
+    const muGames = () => {
+      const rounds = (state().visual || {}).liveRounds || {};
+      const teams = (state().catalog && state().catalog.teams) || [];
+      return ((state().catalog && state().catalog.competitions) || []).flatMap(competition => {
+        const live = rounds[competition.id] || {};
+        const games = live.feed && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed.games : live.games || [];
+        return games.map(item => ({ item, competition, round: live.feed && live.feed.round, home: teams.find(team => team.id === item.homeId), away: teams.find(team => team.id === item.awayId) })).filter(entry => entry.home && entry.away);
+      });
+    };
+    const muWhen = startAt => { if (!(Number(startAt) > 0)) return ''; const date = new Date(Number(startAt) * 1000); return `${date.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })} - ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
+    $('#muRound').addEventListener('focus', () => {
+      const groups = new Map();
+      muGames().forEach((entry, index) => { const key = `${entry.competition.name}${entry.round ? ` · rodada ${entry.round}` : ''}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push({ entry, index }); });
+      const select = $('#muRound');
+      select.replaceChildren(new Option('Escolher das rodadas do Banco…', ''), ...[...groups].map(([name, list]) => { const group = document.createElement('optgroup'); group.label = name; list.forEach(({ entry, index }) => group.append(new Option(`${entry.home.name} x ${entry.away.name}${entry.item.status === 'finished' ? ` (${entry.item.homeScore} x ${entry.item.awayScore})` : ''}`, String(index)))); return group; }));
+    });
+    $('#muRound').addEventListener('change', event => {
+      const entry = event.target.value === '' ? null : muGames()[Number(event.target.value)];
+      if (!entry) return;
+      $('#muHome').value = entry.home.name;
+      $('#muAway').value = entry.away.name;
+      $('#muTop').value = [entry.competition.name, entry.round ? `${entry.round}ª rodada` : ''].filter(Boolean).join(' - ');
+      $('#muWhen').value = entry.item.status === 'finished' ? `Encerrado: ${entry.item.homeScore} x ${entry.item.awayScore}` : muWhen(entry.item.startAt);
+      $('#muBottomMode').value = 'when';
+      $('#muBottomMode').dispatchEvent(new Event('change'));
+    });
+    // Logos próprias da apresentação do SporTV.
+    $('#sportvLogoFiles').addEventListener('change', async event => {
+      const files = [...event.target.files].slice(0, 2);
+      if (!files.length) return;
+      if (files.some(file => file.size > 500 * 1024)) return control.toast('Cada logo pode ter até 500 KB.', true);
+      const custom = await Promise.all(files.map(file => window.Placar.fileToDataUrl(file)));
+      control.queuePatch({ visual: { sportvIntro: { ...(state().visual.sportvIntro || {}), custom, logos: 'custom' } } });
+      $('#sportvLogoInfo').textContent = `${custom.length} logo(s) guardada(s).`;
+    });
+    $('#sportvLogoClear').addEventListener('click', () => { control.queuePatch({ visual: { sportvIntro: { ...(state().visual.sportvIntro || {}), custom: [], logos: 'both' } } }); $('#sportvLogoInfo').textContent = ''; });
     $('#muShowButton').addEventListener('click', () => {
       const teams = (state().catalog && state().catalog.teams) || [];
       const byName = value => { const wanted = String(value || '').trim().toLocaleLowerCase('pt-BR'); return wanted ? teams.find(team => team.name.toLocaleLowerCase('pt-BR') === wanted) : null; };
@@ -1543,7 +1580,7 @@
       const scene = $('#obsSceneTarget').value;
       const link = scene ? obs() : null;
       if (scene && !link) return;
-      control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'show', kind, text } } });
+      control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'show', kind, text, sound: $('#vinhetaSound').checked } } });
       // A vinheta já cobre a tela inteira nesse instante (folga para o pedido chegar ao overlay).
       if (link) setTimeout(() => link.request('SetCurrentSceneTransition', { transitionName: 'Cut' }).catch(() => {}).then(() => link.request('SetCurrentProgramScene', { sceneName: scene })).catch(error => control.toast(error.message, true)), 2600);
     });

@@ -159,6 +159,7 @@
     clearInterval(timer);
     cancelAnimationFrame(raf);
     const was = Boolean(el);
+    if (was && window.PlacarSportvSound) window.PlacarSportvSound.vinheta(true);
     if (el) el.node.remove();
     el = null;
     view = null;
@@ -177,6 +178,7 @@
     if (!fresh) return;
     view = fresh;
     if (!build()) { view = null; return; }
+    if (window.PlacarSportvSound && request.sound !== false) window.PlacarSportvSound.vinheta();
     start = now();
     frame();
     loop();

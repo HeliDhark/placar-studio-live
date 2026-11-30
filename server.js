@@ -1402,7 +1402,7 @@ function migrateState(value) {
     seconds: rankingSeconds ? Math.max(1, Math.min(120, rankingSeconds)) : 12, fixed: Boolean(ranking.fixed)
   };
   const vinheta = safeObject(value.visual.vinhetaShow) ? value.visual.vinhetaShow : {};
-  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', kind: ['highlights', 'halftime', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40) };
+  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', kind: ['highlights', 'halftime', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40), sound: vinheta.sound !== false };
   const split = safeObject(value.visual.splitShow) ? value.visual.splitShow : {};
   const splitSeconds = Math.round(Number(split.seconds) || 0);
   value.visual.splitShow = {
@@ -1445,7 +1445,9 @@ function migrateState(value) {
   const sportvIntro = safeObject(value.visual.sportvIntro) ? value.visual.sportvIntro : {};
   value.visual.sportvIntro = {
     line: sportvIntro.line === undefined ? 'AGORA' : cleanText(sportvIntro.line, 30),
-    logos: ['both', 'sportv', 'premiere', 'none'].includes(sportvIntro.logos) ? sportvIntro.logos : 'both'
+    logos: ['both', 'sportv', 'premiere', 'none', 'custom'].includes(sportvIntro.logos) ? sportvIntro.logos : 'both',
+    // Até duas logos próprias (imagem, até 700 KB cada).
+    custom: (Array.isArray(sportvIntro.custom) ? sportvIntro.custom : []).map(cleanImage).filter(image => image && image.length <= 700 * 1024).slice(0, 2)
   };
   // Arbitragem (Modelo TV): mostrar (pelo tempo ou fixa) ou retirar.
   const officialsShow = safeObject(value.visual.officialsShow) ? value.visual.officialsShow : {};
@@ -1486,9 +1488,13 @@ function migrateState(value) {
     value.visual[key] = {
       id: Math.max(0, Math.floor(Number(raw.id) || 0)), action: raw.action === 'show' ? 'show' : 'hide',
       seconds: seconds ? Math.max(1, Math.min(120, seconds)) : 10, fixed: Boolean(raw.fixed),
+      ...(key === 'venueShow' ? { mode: raw.mode, unit: raw.unit, icon: raw.icon } : {}),
       ...(key === 'motmShow' ? { side: raw.side === 'away' ? 'away' : raw.side === 'home' ? 'home' : '', externalId: cleanText(raw.externalId, 20), name: cleanText(raw.name, 80) } : {})
     };
   });
+  // Estádio, clima e público separados: o que mostrar, a unidade da temperatura e o ícone (SporTV).
+  const venueRaw = safeObject(value.visual.venueShow) ? value.visual.venueShow : {};
+  Object.assign(value.visual.venueShow, { mode: ['weather', 'crowd'].includes(venueRaw.mode) ? venueRaw.mode : 'all', unit: venueRaw.unit === 'F' ? 'F' : 'C', icon: ['moon', 'sun', 'cloud', 'rain', 'none'].includes(venueRaw.icon) ? venueRaw.icon : 'auto' });
   // Letreiro de outros jogos (Geométrico): ligado ou não, e de qual competição (vazio = a do jogo).
   const ticker = safeObject(value.visual.tickerShow) ? value.visual.tickerShow : {};
   value.visual.tickerShow = { enabled: ticker.enabled === true, competitionId: cleanId(ticker.competitionId) };
