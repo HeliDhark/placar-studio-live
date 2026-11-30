@@ -751,6 +751,10 @@
   function scoreboardPlacement(module) {
     const { visual } = selectedOutput();
     const fixed = visual && visual.modules && visual.modules.fixedLineup;
+    if (module.template === 'sportv') {
+      const R = window.PlacarSportvLiveRules;
+      return R && R.layoutOf((visual && visual.modules && visual.modules.liveScene) || {}) ? { ...module, ...R.boardPlacement() } : module;
+    }
     if (!fixed || !fixed.enabled || fixed.centerScoreboard === false || !window.PlacarFixedLineupRules) return module;
     if (module.template === 'geometrico' && window.PlacarFixedLineupRules.geoScoreboardCenterX) {
       return { ...module, x: window.PlacarFixedLineupRules.geoScoreboardCenterX(module), centered: true };
@@ -764,9 +768,15 @@
     const { visual, module } = selectedOutput();
     const template = (module && module.template) || 'tv';
     const fixed = (visual && visual.modules && visual.modules.fixedLineup) || {};
-    window.PlacarFixedLineup.update(fixed, visual ? resolveGame(state, fixed.gameId || module.gameId) : null, (state.events && state.events.items) || [], template);
+    const sportv = template === 'sportv';
+    const live = (visual && visual.modules && visual.modules.liveScene) || {};
+    const donation = (state.visual && state.visual.donationShow) || {};
+    const chatUrl = ((visual && visual.modules && visual.modules.background) || {}).chatUrl || '';
+    // Cena live do SporTV: escalação fixa, campo, QR, chat e alerta no desenho dele.
+    if (window.PlacarSportvLive) window.PlacarSportvLive.update({ on: Boolean(sportv && visual), live, fixed, game: visual ? resolveGame(state, fixed.gameId || module.gameId) : null, liveGame: visual ? resolveGame(state, module.gameId) : null, events: (state.events && state.events.items) || [], donation, chatUrl });
+    window.PlacarFixedLineup.update(sportv ? {} : fixed, visual ? resolveGame(state, fixed.gameId || module.gameId) : null, (state.events && state.events.items) || [], template);
     // Cena live: campo ao vivo, QR de doação e alerta (jogo do placar da cena).
-    if (window.PlacarLiveWidgets) window.PlacarLiveWidgets.update((visual && visual.modules && visual.modules.liveScene) || {}, visual ? resolveGame(state, module.gameId) : null, (state.visual && state.visual.donationShow) || {}, ((visual && visual.modules && visual.modules.background) || {}).chatUrl || '', template);
+    if (window.PlacarLiveWidgets) window.PlacarLiveWidgets.update(sportv ? {} : live, visual ? resolveGame(state, module.gameId) : null, donation, chatUrl, template);
   }
 
   // Escalação do Modelo 3: sai no visual do pacote (overlay-model3-lineup.js).

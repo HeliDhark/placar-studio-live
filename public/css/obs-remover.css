@@ -30,3 +30,10 @@
 .obs-handle.is-nw{left:-7px;top:-7px;cursor:nwse-resize}.obs-handle.is-ne{right:-7px;top:-7px;cursor:nesw-resize}
 .obs-handle.is-sw{left:-7px;bottom:-7px;cursor:nesw-resize}.obs-handle.is-se{right:-7px;bottom:-7px;cursor:nwse-resize}
 @media(max-width:1100px){.obs-remover-grid{grid-template-columns:1fr}}
+
+.obs-page-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start;margin-bottom:22px}
+.obs-section{margin:0 0 14px;font:600 20px/1.2 var(--panel-font)}
+.obs-checks{display:flex;flex-direction:column}
+.obs-check{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px}.obs-check i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--success)}.obs-check.is-no i{background:var(--danger)}.obs-check.is-wait i{background:#ffc53d}.obs-check span{margin-left:auto;color:var(--muted);text-align:right;font-size:13px}
+.obs-remover:not(.is-connected) .obs-need-conn:has(.obs-free){opacity:1;pointer-events:auto}
+@media(max-width:1100px){.obs-page-grid{grid-template-columns:1fr}}

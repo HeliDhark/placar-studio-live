@@ -519,3 +519,45 @@ test('Telas novas do SporTV: chave da copa, fase, confronto direto, artilharia, 
   assert.equal(T.weatherView({ match: { city: 'x', weather: '24', attendance: '1000' } }, { mode: 'crowd' }).weather, 'PÚBLICO 1.000');
   assert.equal(T.weatherView({ match: { city: 'x', weather: '24' } }, { icon: 'sun', unit: 'F' }).icon, 'sun');
 });
+
+test('Cena live do SporTV: montagens sem peças encavaladas, campo 16:9, janelas do fundo e lugar do placar', () => {
+  const window = { Placar: { model3StatSnapshot: (game, { key }) => (key === 'shots' ? null : { label: key === 'possession' ? 'POSSE DE BOLA' : 'ESCANTEIOS', home: '1', away: '2' }) } };
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/sportv-live.js'), 'utf8'), vm.createContext({ window, Math, JSON, Number, String, Object, Array }));
+  const R = window.PlacarSportvLiveRules;
+  for (const [name, layout] of Object.entries(R.LAYOUTS)) {
+    const pieces = ['camera', 'capture', 'field', 'qr', 'chat', 'stats'].map(key => layout[key]).filter(Boolean);
+    pieces.forEach((a, i) => {
+      assert.ok(a.x >= 20 && a.x + a.w <= 1900 && a.y >= 120 && a.y + a.h <= 1062, `${name} ${JSON.stringify(a)}`);
+      pieces.slice(i + 1).forEach(b => assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${name}: ${JSON.stringify(a)} em cima de ${JSON.stringify(b)}`));
+    });
+    assert.ok(Math.abs((layout.field.h - R.BAR - 5) - layout.field.w * 9 / 16) < 1, 'campo 16:9');
+    assert.equal(R.backdropPath(layout).split('M').length - 1, layout.capture ? 3 : 2, 'uma janela por fonte do OBS');
+  }
+  const board = R.boardPlacement();
+  assert.equal(Math.round(board.x + board.scale * (87 + 77.5)), 960);
+  assert.ok(board.y + board.scale * 182 <= 122 && board.y + board.scale * 54 >= 0, 'placar acima das janelas');
+  assert.deepEqual([R.layoutOf({ layout: 'C' }), R.layoutOf({ layout: 'A' }), R.layoutOf({ layout: 'toString' }), R.layoutOf()], ['C', '', '', '']);
+  assert.deepEqual(plain(R.places({ field: { x: 10, y: 20, width: 620 } }).field), { x: 10, y: 20, w: 620, h: 390 });
+  assert.ok(R.benchRows(20, 338).step * 20 <= 338.01);
+  assert.deepEqual(plain(R.statRows({})).map(row => row.label), ['POSSE', 'ESCANTEIOS']);
+});
+
+test('Página OBS: lugares das fontes, endereço do placar, modelos de recorte e CSS do LivePix', () => {
+  const window = {};
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/obs-scene.js'), 'utf8'), vm.createContext({ window, Math, JSON, Number, String, Object, Array, decodeURIComponent }));
+  const R = window.PlacarObsSceneRules;
+  const layout = { camera: { x: 376, y: 130, w: 577, h: 361 }, alert: [550, 300] };
+  const plan = plain(R.scenePlan(layout, { camera: 'Cam', capture: 'Jogo', board: 'Placar', alert: 'Pix' }, { w: 1280, h: 720 }));
+  assert.deepEqual(plan.map(item => item.role), ['camera', 'board', 'alert'], 'sem janela de captura, a captura fica de fora');
+  assert.equal(Math.round(plan[0].transform.positionX), 251);
+  assert.equal(plan[1].transform.boundsWidth, 1280);
+  assert.deepEqual(plain(R.scenePlan({ ...layout, capture: { x: 0, y: 0, w: 9, h: 9 } }, { capture: 'Jogo', board: 'Placar' })).map(item => item.role), ['capture', 'board']);
+  const board = 'http://127.0.0.1:4567/overlay.html?visual=visual_1';
+  assert.deepEqual(['http://localhost:4567/overlay.html?visual=visual_1', 'http://127.0.0.1:4567/overlay.html?visual=visual_2', 'https://widget.livepix.gg/embed/x', ''].map(url => R.isBoardUrl(url, board)), [true, false, false, false]);
+  const cut = { x: 100, y: 50, w: 200, h: 60, dx: 0, dy: 70, radius: 6, soft: 4, mode: 1 };
+  assert.deepEqual(plain(R.modelToCuts(R.cutsToModel([cut], { w: 1000, h: 500 }), { w: 2000, h: 1000 })), [{ x: 200, y: 100, w: 400, h: 120, dx: 0, dy: 140, radius: 6, soft: 4, mode: 1 }]);
+  const css = R.livepixCss({ home: '#111111', away: '#222222' });
+  assert.match(css, /#111111 50%,#222222 50%/);
+  assert.equal(css.includes('@font-face'), false);
+  assert.equal(css.split('{').length, css.split('}').length);
+});

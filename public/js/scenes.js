@@ -99,7 +99,9 @@
     });
     $('#visualFixedScaleOut').textContent = `${Math.round((Number(fixed.scale) || 1) * 100)}%`;
     const liveScene = visual.modules && visual.modules.liveScene ? visual.modules.liveScene : {};
-    ['field', 'qr', 'alert', 'chat'].forEach(part => { const box = document.querySelector(`[data-live-switch="${part}"]`); if (box) box.checked = Boolean((liveScene[part] || {}).enabled); });
+    $('#liveSceneLayout').value = liveScene.layout || '';
+    $('#liveSceneSportv').hidden = module.template !== 'sportv';
+    ['field', 'qr', 'alert', 'chat', 'stats'].forEach(part => { const box = document.querySelector(`[data-live-switch="${part}"]`); if (box) box.checked = part === 'stats' ? (liveScene.stats || {}).enabled !== false : Boolean((liveScene[part] || {}).enabled); });
     $$('[data-live-field]').forEach(input => {
       if (document.activeElement === input) return;
       const [part, key] = input.dataset.liveField.split('.');
@@ -254,7 +256,7 @@
     const patchLive = change => patchActiveVisual(visual => {
       if (!visual.modules) visual.modules = {};
       const current = visual.modules.liveScene || {};
-      visual.modules.liveScene = Object.fromEntries(Object.keys(LIVE_DEFAULTS).map(part => [part, { ...LIVE_DEFAULTS[part], ...(current[part] || {}) }]));
+      visual.modules.liveScene = { layout: current.layout || '', stats: { enabled: true, ...(current.stats || {}) }, ...Object.fromEntries(Object.keys(LIVE_DEFAULTS).map(part => [part, { ...LIVE_DEFAULTS[part], ...(current[part] || {}) }])) };
       change(visual.modules.liveScene, visual);
     });
     $$('[data-live-switch]').forEach(box => box.addEventListener('change', () => patchLive(live => { live[box.dataset.liveSwitch].enabled = box.checked; })));
@@ -262,7 +264,15 @@
       const [part, key] = input.dataset.liveField.split('.');
       live[part][key] = input.type === 'number' ? (Number.isFinite(Number(input.value)) ? Number(input.value) : 0) : input.value;
     })));
+    $('#liveSceneLayout').addEventListener('change', event => patchLive(live => { live.layout = event.target.value; }));
     $('#liveSceneBuild').addEventListener('click', () => patchLive((live, visual) => {
+      if (((visual.modules.scoreboard || {}).template) === 'sportv') {
+        live.layout = live.layout || 'C';
+        ['field', 'qr', 'chat', 'stats'].forEach(part => { live[part].enabled = true; });
+        visual.modules.fixedLineup = { x: 0, y: 0, scale: 1, ...(visual.modules.fixedLineup || {}), enabled: true, sides: 'both', centerScoreboard: true };
+        toast(`Cena live ${live.layout} montada.`);
+        return;
+      }
       Object.assign(live.field, { enabled: true, x: 594, y: 548, width: 500 });
       Object.assign(live.qr, { enabled: true, x: 1110, y: 548, size: 216 });
       Object.assign(live.alert, { enabled: true, x: 960, y: 300 });

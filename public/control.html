@@ -21,7 +21,7 @@
         <button class="nav-item" data-page-target="prepare"><span aria-hidden="true">✎</span>Preparar jogo</button>
         <button class="nav-item" data-page-target="scenes"><span aria-hidden="true">◫</span>Cenas do OBS</button>
         <button class="nav-item" data-page-target="library"><span aria-hidden="true">◆</span>Banco esportivo</button>
-        <button class="nav-item" data-page-target="obsremove"><span aria-hidden="true">✂</span>Remover placar</button>
+        <button class="nav-item" data-page-target="obsremove"><span aria-hidden="true">✂</span>OBS</button>
         <button class="nav-item" data-page-target="settings"><span aria-hidden="true">⚙</span>Ajustes</button>
       </nav>
       <div class="sidebar-foot"><i id="serverDot"></i><span id="serverText">Conectando…</span></div>
@@ -851,7 +851,7 @@
               </article>
             </div>
             <div class="scene-panel" data-scene-panel-content="live">
-              <article class="card"><span class="eyebrow">CENA LIVE</span><h2>Montagem pronta</h2><p class="hint">Escalação fixa no alto, placar no centro, campo ao vivo e QR embaixo da câmera, alerta de doação e o chat na faixa de baixo. Cada peça continua ligando e desligando sozinha.</p><div class="button-row"><button type="button" id="liveSceneBuild" class="button primary">Montar cena live</button></div></article>
+              <article class="card"><span class="eyebrow">CENA LIVE</span><h2>Montagem pronta</h2><p class="hint">Escalação fixa no alto, placar no centro, campo ao vivo e QR embaixo da câmera, alerta de doação e o chat na faixa de baixo. Cada peça continua ligando e desligando sozinha.</p><div id="liveSceneSportv" hidden><div class="form-grid two"><label>Montagem do SporTV<select id="liveSceneLayout"><option value="C">C · Câmera e campo lado a lado</option><option value="B">B · Câmera grande</option><option value="D">D · Captura do jogo</option><option value="">Sem montagem (posições soltas)</option></select></label><label class="switch summary-switch"><input data-live-switch="stats" type="checkbox"><span></span>Faixa de estatísticas (C)</label></div><p class="hint">Na montagem cada peça tem lugar fixo. A câmera e a captura ficam no OBS embaixo do placar e aparecem pelas janelas: a página OBS põe tudo no lugar.</p></div><div class="button-row"><button type="button" id="liveSceneBuild" class="button primary">Montar cena live</button></div></article>
               <article class="card"><span class="eyebrow">CAMPO AO VIVO</span><h2>Rastreador do lance</h2><p class="hint">Campo do SofaScore (Sportradar) com a bola e o lance, num quadro 16:9. Usa o link do jogo colado no Preparar. Nem todo jogo tem.</p>
                 <label class="switch summary-switch"><input data-live-switch="field" type="checkbox"><span></span>Mostrar o campo ao vivo</label>
                 <div class="form-grid two"><label>Posição X<input data-live-field="field.x" type="number" step="1"></label><label>Posição Y<input data-live-field="field.y" type="number" step="1"></label><label>Largura (px)<input data-live-field="field.width" type="number" min="320" max="1600" step="10"></label></div></article>
@@ -896,22 +896,48 @@
       </section>
 
       <section id="obsRemoverPage" class="page obs-remover" data-page="obsremove">
+        <div class="obs-page-grid">
+          <article class="card"><div class="card-head"><div><span class="eyebrow">1 · CONEXÃO</span><h2>Ligação com o OBS</h2></div></div>
+            <div class="form-grid two"><label>Endereço<input id="obsUrl" placeholder="ws://127.0.0.1:4455"></label><label>Senha do WebSocket<input id="obsPassword" type="password" autocomplete="off"></label></div>
+            <div class="button-row"><label class="switch"><input id="obsRemember" type="checkbox"><span></span>Lembrar a senha neste computador</label><label class="switch"><input id="obsAuto" type="checkbox"><span></span>Conectar sozinho ao abrir</label></div>
+            <div class="button-row"><button id="obsConnect" class="button primary" type="button">Conectar</button></div>
+            <p id="obsStatus" class="obs-status"></p>
+            <p class="hint">No OBS: Ferramentas → Configurações do WebSocket → Ativar servidor WebSocket.</p>
+          </article>
+          <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">2 · O QUE O OBS PRECISA</span><h2>Conferência</h2></div><button id="obsCheck" class="button ghost" type="button">Conferir de novo</button></div>
+            <div id="obsChecks" class="obs-checks"></div>
+            <p class="hint">Os vídeos das transições ficam em <b>public/obs</b>, na pasta do programa. O OBS não deixa criar Stinger por aqui: essa parte é feita nele, uma vez só.</p>
+          </article>
+          <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">3 · CENA DA LIVE</span><h2>Montar a cena no OBS</h2></div></div>
+            <p class="hint">Cria a cena e põe a câmera, a captura, o placar e o alerta no lugar e no tamanho certos. Nada do que você já tem é apagado.</p>
+            <p id="obsSceneWarning" class="obs-status" data-tone="bad" hidden>A cena escolhida em Cenas do OBS não usa o Modelo SporTV: a montagem só aparece nele.</p>
+            <div class="form-grid two"><label>Montagem<select id="obsLayout"><option value="C">C · Câmera e campo lado a lado</option><option value="B">B · Câmera grande</option><option value="D">D · Captura do jogo</option></select></label><label>Nome da cena no OBS<input id="obsSceneName" maxlength="80"></label><label>Minha câmera<select id="obsCamera"></select></label><label>Captura do jogo (só na D)<select id="obsCapture"></select></label></div>
+            <div class="button-row"><button id="obsBuild" class="button primary" type="button">Montar no OBS</button><button id="obsArrange" class="button" type="button">Só arrumar as posições</button><button id="obsBuildGo" class="button" type="button">Ir para esta cena com a faixa ciano</button></div>
+          </article>
+          <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">4 · LIVEPIX</span><h2>Alerta no visual do SporTV</h2></div></div>
+            <p class="hint">Muda o CSS e o tamanho (860 × 240) da fonte do navegador do LivePix, com as cores dos times do jogo de agora. A voz, o som e o tempo continuam os do LivePix. O visual anterior fica guardado.</p>
+            <label>Fonte do LivePix no OBS<select id="obsLivepix"></select></label>
+            <div class="button-row"><button id="livepixApply" class="button primary" type="button">Aplicar o visual SporTV</button><button id="livepixRestore" class="button ghost" type="button">Voltar ao anterior</button><button id="livepixCopy" class="button ghost obs-free" type="button">Copiar o CSS</button></div>
+          </article>
+          <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">5 · TROCA DE CENA</span><h2>Transições e vinhetas</h2></div></div>
+            <div class="form-grid two"><label>Cena de destino<select id="obsWipeScene"></select></label><label>Vinheta<select id="obsVinhetaKind"><option value="highlights">Melhores Momentos</option><option value="halftime">Intervalo Campeão</option></select></label></div>
+            <div class="button-row"><button id="obsWipeCyan" class="button primary" type="button">Faixa ciano</button><button id="obsWipePurple" class="button" type="button">Faixa roxa</button><button id="obsVinhetaGo" class="button" type="button">Vinheta e troca</button></div>
+          </article>
+          <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">6 · SHADERFILTER</span><h2>Modelos de recorte</h2></div></div>
+            <p class="hint">Guarde os recortes marcados na foto, aqui embaixo, para usar de novo em outra fonte ou outro dia.</p>
+            <div class="form-grid two"><label>Modelos salvos<select id="obsModels"></select></label><label>Nome do modelo<input id="obsModelName" maxlength="60" placeholder="Ex.: SporTV, canto esquerdo"></label></div>
+            <div class="button-row"><button id="obsModelApply" class="button primary" type="button">Aplicar na fonte</button><button id="obsModelSave" class="button" type="button">Salvar os de agora</button><button id="obsModelDelete" class="button danger ghost" type="button">Excluir</button></div>
+          </article>
+        </div>
+        <h2 class="obs-section">Cobrir o placar da emissora</h2>
         <div class="obs-remover-grid">
           <div class="obs-remover-side">
-            <article class="card"><div class="card-head"><div><span class="eyebrow">PASSO 1</span><h2>Conexão com o OBS</h2></div></div>
-              <label>Endereço<input id="obsUrl" placeholder="ws://127.0.0.1:4455"></label>
-              <label>Senha do WebSocket<input id="obsPassword" type="password" autocomplete="off"></label>
-              <label class="switch"><input id="obsRemember" type="checkbox"><span></span>Lembrar a senha neste computador</label>
-              <div class="button-row"><button id="obsConnect" class="button primary" type="button">Conectar</button></div>
-              <p id="obsStatus" class="obs-status"></p>
-              <p class="hint">No OBS: Ferramentas → Configurações do WebSocket → Ativar servidor WebSocket. Precisa do plugin Shader Filter.</p>
-            </article>
-            <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">PASSO 2</span><h2>Onde está a transmissão</h2></div></div>
+            <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">PASSO 1</span><h2>Onde está a transmissão</h2></div></div>
               <label>Fonte do OBS com o jogo<select id="obsSource"></select></label>
               <div class="button-row"><button id="obsShot" class="button" type="button">Tirar foto da fonte</button></div>
               <p class="hint">A foto serve só para marcar. Cada recorte vira um filtro "Remover placar N" nessa fonte, no OBS.</p>
             </article>
-            <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">PASSO 3</span><h2>Recortes</h2></div><button id="obsAllOff" class="button ghost" type="button">Desligar todos</button></div>
+            <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">PASSO 2</span><h2>Recortes</h2></div><button id="obsAllOff" class="button ghost" type="button">Desligar todos</button></div>
               <div id="obsCuts" class="obs-cuts"></div>
               <p class="hint">Arraste na foto em volta do placar da emissora (deixe 2–3 px de folga). O logo da emissora não precisa marcar. "Copiar de ao lado" cobre com outro pedaço da imagem; "Mostrar" pinta de vermelho para conferir.</p>
             </article>
@@ -1030,5 +1056,7 @@
   <script src="js/scenes.js?v=1.0.151"></script>
   <script src="js/settings.js?v=1.0.151"></script>
   <script src="js/obs-remover.js?v=1.0.151"></script>
+  <script src="js/sportv-live.js?v=1.0.151"></script>
+  <script src="js/obs-scene.js?v=1.0.151"></script>
 </body>
 </html>

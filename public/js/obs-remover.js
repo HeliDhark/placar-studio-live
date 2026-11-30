@@ -70,6 +70,7 @@
   const save = patch => { try { localStorage.setItem(STORE, JSON.stringify(Object.assign(saved, patch))); } catch {} };
 
   let socket = null;
+  let refused = false;
   let seq = 0;
   const pending = new Map();
   let shaderText = '';
@@ -109,7 +110,7 @@
         const auth = data.d.authentication;
         const identify = { rpcVersion: 1, eventSubscriptions: 0 };
         if (auth) {
-          if (!password) { status('O OBS pede senha: digite a senha do WebSocket.', 'bad'); ws.close(); return; }
+          if (!password) { status('O OBS pede senha: digite a senha do WebSocket.', 'bad'); refused = true; ws.close(); return; }
           identify.authentication = await authString(password, auth.salt, auth.challenge);
         }
         ws.send(JSON.stringify({ op: 1, d: identify }));
@@ -127,13 +128,14 @@
       if (socket !== ws) return;
       socket = null;
       setConnected(false);
+      if (event.code === 4009) refused = true;
       status(event.code === 4009 ? 'Senha errada.' : 'Desconectado do OBS. Confira se o OBS está aberto e o WebSocket ligado (Ferramentas → Configurações do WebSocket).', 'bad');
     };
     ws.onerror = () => {};
   }
 
   // Outras partes do painel (vinhetas e transição) usam a mesma ligação com o OBS.
-  window.PlacarObsLink = { request, connected: () => Boolean(socket && socket.readyState === 1) };
+  window.PlacarObsLink = { request, connected: () => Boolean(socket && socket.readyState === 1), cuts: () => ({ cuts, photo }), addCut: cut => createCut(cut, true) };
 
   function setConnected(on) {
     $('#obsRemoverPage').classList.toggle('is-connected', on);
@@ -152,6 +154,7 @@
     const inputs = (list.inputs || []).map(input => input.inputName).sort((a, b) => a.localeCompare(b, 'pt-BR'));
     select.innerHTML = '<option value="">Escolha a fonte com o jogo</option>' + inputs.map(name => `<option>${escapeHtml(name)}</option>`).join('');
     if (saved.source && inputs.includes(saved.source)) select.value = saved.source;
+    if (window.PlacarObsScene) window.PlacarObsScene.connected();
     await loadSource();
   }
 
@@ -235,9 +238,9 @@
     }, 80));
   }
 
-  async function createCut(rect) {
-    const offset = defaultOffset(rect, photo);
-    const cut = { name: nextName(cuts), enabled: true, ...rect, ...offset, radius: 6, soft: 6, mode: 0 };
+  // whole: recorte completo (de um modelo salvo); senão só o retângulo arrastado.
+  async function createCut(rect, whole = false) {
+    const cut = whole ? { ...rect, name: nextName(cuts), enabled: true } : { name: nextName(cuts), enabled: true, ...rect, ...defaultOffset(rect, photo), radius: 6, soft: 6, mode: 0 };
     cuts.push(cut);
     selected = cut.name;
     renderCuts();
@@ -336,8 +339,10 @@
   $('#obsUrl').value = saved.url || 'ws://127.0.0.1:4455';
   $('#obsPassword').value = saved.password || '';
   $('#obsRemember').checked = Boolean(saved.remember);
-  $('#obsConnect').addEventListener('click', connect);
-  $('#obsPassword').addEventListener('keydown', event => { if (event.key === 'Enter') connect(); });
+  $('#obsAuto').checked = Boolean(saved.auto);
+  $('#obsAuto').addEventListener('change', event => save({ auto: event.target.checked }));
+  $('#obsConnect').addEventListener('click', () => { refused = false; connect(); });
+  $('#obsPassword').addEventListener('keydown', event => { if (event.key === 'Enter') { refused = false; connect(); } });
   $('#obsSource').addEventListener('change', () => loadSource().catch(error => status(error.message, 'bad')));
   $('#obsShot').addEventListener('click', () => takePhoto().catch(error => status(error.message, 'bad')));
   $('#obsAllOff').addEventListener('click', () => {
@@ -349,4 +354,8 @@
   window.addEventListener('resize', drawStage);
   document.querySelectorAll('[data-page-target="obsremove"]').forEach(button => button.addEventListener('click', () => setTimeout(drawStage, 0)));
   status('Desconectado. Ligue o WebSocket no OBS (Ferramentas → Configurações do WebSocket) e clique em Conectar.');
+  // Conectar sozinho: ao abrir e, se o OBS ainda não estava aberto, de novo a cada 15 s (senha errada para as tentativas).
+  const autoConnect = () => { if (saved.auto && !socket && !refused) connect(); };
+  setTimeout(autoConnect, 0);
+  setInterval(autoConnect, 15000);
 })();

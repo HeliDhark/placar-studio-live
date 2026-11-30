@@ -1559,8 +1559,8 @@
       control.queuePatch({ visual: { rankingShow: { id: Date.now(), action: 'show', title, column: $('#rankingColumn').value.trim(), source: $('#rankingSource').value.trim(), rows, seconds: textSeconds('#rankingSeconds'), fixed: $('#rankingFixed').checked } } });
     });
     $('#rankingHideButton').addEventListener('click', () => control.queuePatch({ visual: { rankingShow: { id: Date.now(), action: 'hide' } } }));
-    // Vinhetas e transição de cena (OBS pela ligação da página Remover placar).
-    const obs = () => { const link = window.PlacarObsLink; if (!link || !link.connected()) { control.toast('Conecte o OBS na página Remover placar primeiro.', true); return null; } return link; };
+    // Vinhetas e transição de cena (OBS pela ligação da página OBS).
+    const obs = () => { const link = window.PlacarObsLink; if (!link || !link.connected()) { control.toast('Conecte o OBS na página OBS primeiro.', true); return null; } return link; };
     $('#obsSceneRefresh').addEventListener('click', async () => {
       const link = obs();
       if (!link) return;

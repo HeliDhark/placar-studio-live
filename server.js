@@ -1043,6 +1043,9 @@ function defaultLiveSceneModule(source = {}) {
   const alert = part('alert');
   const chat = part('chat');
   return {
+    // Montagem do Modelo SporTV (vazia = posições soltas) e a faixa de estatísticas dela.
+    layout: ['B', 'C', 'D'].includes(value.layout) ? value.layout : '',
+    stats: { enabled: part('stats').enabled !== false },
     field: { enabled: field.enabled === true, x: bounded(field.x, -1920, 1920, 566), y: bounded(field.y, -1080, 1080, 548), width: bounded(field.width, 320, 1600, 556) },
     qr: {
       enabled: qr.enabled === true, x: bounded(qr.x, -1920, 1920, 1138), y: bounded(qr.y, -1080, 1080, 548), size: bounded(qr.size, 140, 600, 216),

@@ -15,6 +15,83 @@
 @font-face{font-family:'SporTV Cab';src:url('../fonts/sportv-galeana-condensed-bold.otf') format('opentype');font-weight:700;font-display:block}
 @font-face{font-family:'SporTV Semi';src:url('../fonts/sportv-poppins-semibold.otf') format('opentype');font-weight:700;font-display:block}
 @font-face{font-family:'SporTV Fina';src:url('../fonts/sportv-galeana-condensed-light.otf') format('opentype');font-weight:700;font-display:block}
+/* Cena live (mockup sportv-cena-live-v3.png). Fica atrás do placar; a câmera e a captura aparecem pelas janelas do fundo. */
+#sportvLiveRoot{z-index:1}
+.sptv-lv-back{position:absolute;inset:0;background:linear-gradient(110deg,#0c0150 0 13%,#080038 13.1% 84%,#0c0150 84.1%)}
+.sptv-lv-under{position:absolute;background:#2dfcff}
+#sportvLiveRoot>div:not(.sptv-lv-back){transition:opacity .25s}
+#sportvLiveRoot.is-away>div:not(.sptv-lv-back):not(.sptv-lv-alert){opacity:0}
+.sptv-lv-text{display:inline-block;white-space:nowrap;transform-origin:0 50%}
+.sptv-lv-panel{position:absolute;top:24px;width:340px;animation:sptvLvIn .45s cubic-bezier(.2,.8,.2,1) both}
+.sptv-lv-panel.is-right{animation-name:sptvLvInR}
+.sptv-lv-panel.is-still,.sptv-lv-box.is-still{animation:none}
+@keyframes sptvLvIn{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes sptvLvInR{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0)}}
+.sptv-lv-panel>div{position:absolute;left:0;width:340px;box-sizing:border-box}
+.sptv-lv-head{top:0;height:66px;background:#dedde0;overflow:hidden;color:#100c34}
+.sptv-lv-crest{position:absolute;top:0;left:0;width:80px;height:66px;overflow:hidden}
+.sptv-lv-crest img{position:absolute;left:-14px;top:-8px;width:82px;height:82px;object-fit:contain}
+.is-right .sptv-lv-crest{left:auto;right:0}.is-right .sptv-lv-crest img{left:14px}
+.sptv-lv-team{position:absolute;left:84px;right:8px;top:0;height:66px;font:700 38px/68px 'SporTV Pop',Arial,sans-serif;white-space:nowrap}
+.is-right .sptv-lv-team{left:14px;right:86px;display:flex;justify-content:flex-end}.is-right .sptv-lv-team .sptv-lv-text{transform-origin:100% 50%;flex:none}
+.sptv-lv-cyan{top:66px;height:5px;background:#2dfcff}
+.sptv-lv-info{top:71px;height:37px;background:#130b44;display:flex;color:#fff;overflow:hidden}
+.sptv-lv-form{flex:none;width:84px;background:#3c32e6;color:#4fd8ff;display:flex;justify-content:center;font:700 20px/37px 'SporTV Larga',Arial,sans-serif}
+.sptv-lv-form .sptv-lv-text{flex:none;transform-origin:50% 50%}
+.sptv-lv-coach{padding-left:10px;font:700 27px/37px 'SporTV Italic',Arial,sans-serif}
+.sptv-lv-rows{top:112px}
+.sptv-lv-row{height:37px;margin-bottom:3px;background:#dedde0;color:#100c34;display:flex;align-items:center;font:700 27px/38px 'SporTV Galeana',Arial,sans-serif}
+.sptv-lv-row.is-sent{background:#a8a5b4}
+.sptv-lv-row .sptv-lv-num{flex:none;width:48px;height:37px;background:#3c32e6;color:#4fd8ff;text-align:center;font:700 28px/38px 'SporTV Cab',Arial,sans-serif}
+.sptv-lv-name{flex:1;min-width:0;margin-left:10px;overflow:hidden}
+.sptv-lv-marks{flex:none;display:flex;align-items:center;gap:5px;padding:0 8px 0 4px;line-height:1}
+.sptv-lv-marks .is-gk{color:#3c32e6;font:700 24px/1 'SporTV Italic',Arial,sans-serif}
+.sptv-lv-marks .is-cap{background:#4fd8ff;color:#100c34;font:700 20px/24px 'SporTV Pop',Arial,sans-serif;padding:0 6px}
+.sptv-lv-marks .is-yellow,.sptv-lv-marks .is-red{width:16px;height:23px;background:#ffd400}.sptv-lv-marks .is-red{background:#ff2448}
+.sptv-lv-marks .is-in{color:#0a9c2c;font:700 23px/1 'SporTV Italic',Arial,sans-serif}
+.sptv-lv-marks .is-out{color:#ff5a6e;font:700 22px/1 'SporTV Italic',Arial,sans-serif}
+.sptv-lv-marks .is-goal,.sptv-lv-marks .is-own{background:#6a00f4;color:#fff;font:700 19px/25px 'SporTV Pop',Arial,sans-serif;padding:0 7px;white-space:nowrap}.sptv-lv-marks .is-own{background:#ff2448}
+.sptv-lv-sub .sptv-lv-marks{zoom:.82}
+.sptv-lv-bar{height:36px;background:#2dfcff;color:#100c34;padding:0 12px;font:700 28px/37px 'SporTV Italic',Arial,sans-serif;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.sptv-lv-bar.is-bench{height:32px;font-size:26px;line-height:33px}
+.sptv-lv-bench{background:rgba(19,11,68,.95);overflow:hidden}
+.sptv-lv-sub{display:flex;align-items:center;color:#eceaf6;font-family:'SporTV Fino',Arial,sans-serif;font-weight:700}
+.sptv-lv-sub .sptv-lv-num{flex:none;width:40px;margin-left:10px;text-align:center;color:#4fd8ff;font-family:'SporTV Cab',Arial,sans-serif}
+.sptv-lv-sub .sptv-lv-name{margin-left:6px}
+.sptv-lv-box{position:absolute;animation:sptvLvIn .45s .12s cubic-bezier(.2,.8,.2,1) both}
+.sptv-lv-body{position:relative;overflow:hidden;background:rgba(19,11,68,.95)}
+.sptv-lv-box iframe{display:block;border:0;width:100%;height:100%;transform-origin:0 0}
+.sptv-lv-box.is-field .sptv-lv-bar{background:#130b44;color:#2dfcff}
+.sptv-lv-live{position:absolute;right:12px;top:8px;width:80px;height:20px;background:#ff2448;color:#fff;text-align:center;font:700 13px/21px 'SporTV Pop',Arial,sans-serif}
+.sptv-lv-teams{height:5px}
+.sptv-lv-box.is-qr .sptv-lv-bar,.sptv-lv-caption{display:flex;justify-content:center;padding:0}
+.sptv-lv-box.is-qr .sptv-lv-text{transform-origin:50% 50%;flex:none}
+.sptv-lv-box.is-qr .sptv-lv-body{background:#dedde0}
+.sptv-lv-code{position:absolute;top:12px;background:#fff}
+.sptv-lv-code svg{display:block}
+.sptv-lv-logo{position:absolute;left:39%;top:39%;width:22%;height:22%;object-fit:contain;background:#fff}
+.sptv-lv-caption{position:absolute;left:0;right:0;height:42px;color:#100c34;font:700 28px/44px 'SporTV Italic',Arial,sans-serif;white-space:nowrap}
+.sptv-lv-box.is-chat.is-strip{display:flex}
+.sptv-lv-box.is-strip .sptv-lv-bar{width:124px;height:100%;padding:0;text-align:center;font-size:44px;line-height:96px;flex:none}
+.sptv-lv-box.is-strip .sptv-lv-body{flex:1;height:100%}
+.sptv-lv-box.is-stats .sptv-lv-body{display:flex}
+.sptv-lv-stat{flex:1;display:flex;align-items:center;padding:0 22px;color:#fff}
+.sptv-lv-stat .is-value{font:700 34px/1 'SporTV Pop',Arial,sans-serif;min-width:70px}.sptv-lv-stat .is-value:last-child{text-align:right}
+.sptv-lv-stat .is-label{flex:1;text-align:center;color:#1de3c4;font:700 32px/1 'SporTV Italic',Arial,sans-serif;white-space:nowrap}
+.sptv-lv-empty{display:grid;place-items:center;height:100%;color:#b9b4dc;font:700 26px/1.2 'SporTV Fino',Arial,sans-serif;text-align:center;padding:0 12px;box-sizing:border-box}
+.sptv-lv-code .sptv-lv-empty{color:#100c34}
+.sptv-lv-alert{position:absolute;width:820px;height:198px;z-index:5;animation:sptvLvAlert 1s cubic-bezier(.3,.7,.2,1) both}
+.sptv-lv-alert.is-out{animation:sptvLvAlertOut .5s cubic-bezier(.6,0,.8,.3) both}
+@keyframes sptvLvAlert{0%{clip-path:inset(0 100% 0 0)}30%,42%{clip-path:inset(0 76.8% 0 0)}100%{clip-path:inset(0)}}
+@keyframes sptvLvAlertOut{from{clip-path:inset(0)}to{clip-path:inset(0 100% 0 0)}}
+.sptv-lv-pix{position:absolute;left:0;top:0;width:190px;height:190px;background:#2dfcff;color:#100c34;text-align:center;font:700 92px/194px 'SporTV Gol',Arial,sans-serif}
+.sptv-lv-donation{position:absolute;left:190px;top:0;width:630px;height:64px;background:#3c32e6;display:flex;justify-content:space-between;padding:0 24px;box-sizing:border-box}
+.sptv-lv-donation .is-title{color:#fff;font:700 42px/66px 'SporTV Italic',Arial,sans-serif}
+.sptv-lv-donation .is-amount{color:#2dfcff;font:700 40px/66px 'SporTV Pop',Arial,sans-serif}
+.sptv-lv-donor{position:absolute;left:190px;top:64px;width:630px;height:126px;background:#130b44;padding:4px 24px;box-sizing:border-box;overflow:hidden}
+.sptv-lv-donor .is-name{color:#fff;font:700 54px/58px 'SporTV Galeana',Arial,sans-serif}
+.sptv-lv-donor .is-message{color:#e9e6fa;font:700 30px/31px 'SporTV Fino',Arial,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sptv-lv-alert .sptv-lv-teams{position:absolute;left:0;bottom:0;width:820px;height:8px}
 .sportv-root{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;z-index:5}
 .sptv-board{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;font-family:'SporTV Pop',Arial,sans-serif;font-weight:700}
 .sptv-board>div{position:absolute;box-sizing:border-box}
