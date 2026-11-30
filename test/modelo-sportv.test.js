@@ -448,7 +448,7 @@ test('Vinhetas e transição do SporTV: textos, movimentos, painel e vídeos do 
     for (const key of ['color', 'band', 'outline', 'box', 'cyan', 'ground', 'grey', 'white', 'dark', 'red']) assert.match(kind[key], /^#[0-9a-f]{6}$/, key);
   }
   const source = file => fs.readFileSync(path.join(root, file), 'utf8');
-  assert.ok(source('public/js/sportv-sound.js').includes('assets/sportv-vinheta-2.wav') && fs.existsSync(path.join(root, 'public/assets/sportv-vinheta-2.wav')));
+  assert.ok(source('public/js/sportv-sound.js').includes('assets/sportv-vinheta.wav') && fs.existsSync(path.join(root, 'public/assets/sportv-vinheta.wav')));
   assert.match(source('server.js'), /\/api\/vinheta\/started/);
   assert.deepEqual(plain(R.vinhetaView({ kind: 'custom', text: 'Show do Intervalo' }, 2026)).lines, ['Show do', 'Intervalo']);
   assert.equal(R.vinhetaView({ kind: 'custom', text: ' ' }, 2026), null);

@@ -17,7 +17,7 @@
       audio.play().catch(() => {});
       return true;
     },
-    // Trilha da vinheta (tirada de videoplayback.mp4, sem narração por cima): toca inteira, no mesmo cuidado.
+    // Trilha da vinheta (tirada da transmissão): toca inteira, no mesmo cuidado.
     vinheta(stop = false) {
       if (track) { track.pause(); track.currentTime = 0; }
       if (stop || !on) return Promise.resolve(false);
@@ -28,7 +28,7 @@
     // Trilha já baixada antes da primeira vinheta (senão a primeira sai atrasada da imagem).
     prepare() {
       if (track || !on) return;
-      track = new Audio('assets/sportv-vinheta-2.wav');
+      track = new Audio('assets/sportv-vinheta.wav');
       track.preload = 'auto';
       track.load();
     },
