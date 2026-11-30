@@ -18,7 +18,7 @@
   const ROW_H = 41;
   const GAP = 3;
   const ENTER_MS = 1600;
-  const GOAL_MS = 4200;
+  const GOAL_MS = 2500;
   const STAT_IN = 420;
 
   // ---- Regras puras (testadas) ----
@@ -138,7 +138,28 @@
   // Cor do bloco da entrada: a de baixo da faixa; as outras descem por cima dela no fim.
   const blockColor = colors => { const list = (Array.isArray(colors) ? colors : []).map(hex).filter(Boolean).slice(0, 3); return list[list.length - 1] || '#130b44'; };
 
-  window.PlacarSportvRules = { entryAt, openAt, leaveAt, blockColor, ENTRY_END, OPEN_MS, OPEN_LAG, clockView, stripPaint, teamColors, shootText, sportvSnapshot, statView, SIZES: { X0, Y0, STRIP, SIG, SIG_OPEN, SIG_GOAL, NUM, ROW_H, GAP } };
+  // Gol, medido quadro a quadro (32:20,27): o escudo entra por cima da outra linha, o roxo aparece e cresce, a linha do
+  // time estica e o azul sobe da emenda com o nome; uma onda percorre o GOOOL; o número velho sai por cima e o novo
+  // entra por baixo; no fim tudo recolhe. x a partir da faixa de cor (X0).
+  const G = {
+    sig: [[110, 91], [125, 94], [142, 103], [158, 115], [175, 136], [192, 158], [208, 174], [225, 186], [242, 196], [258, 204], [275, 211], [292, 216], [308, 224], [358, 229], [375, 234], [400, 238], [425, 240], [442, 242], [508, 244], [2095, 244], [2125, 226], [2142, 205], [2158, 177], [2175, 165], [2192, 154], [2208, 130], [2242, 115], [2308, 103], [2342, 96], [2400, 91]],
+    purple: [[100, 103], [108, 103], [125, 106], [142, 116], [158, 135], [175, 162], [192, 183], [208, 210], [225, 227], [242, 241], [258, 253], [275, 261], [292, 268], [308, 279], [358, 287], [375, 293], [392, 297], [425, 300], [458, 304], [475, 306], [508, 308], [2085, 308], [2125, 273], [2142, 245], [2158, 200], [2175, 170], [2192, 141], [2208, 79], [2242, 49], [2300, 26], [2325, 12], [2340, 0]],
+    crest: [[0, 0], [25, 3], [58, 6], [92, 12], [108, 15], [125, 20], [142, 24], [158, 27.5], [175, 30], [192, 32], [225, 34], [258, 36], [358, 38], [2192, 38], [2208, 36], [2242, 34], [2308, 24], [2325, 19], [2342, 13], [2375, 9], [2425, 5], [2475, 0]],
+    blue: [[165, 0], [175, 4], [192, 12], [208, 17], [225, 23], [242, 27], [258, 29], [275, 31], [308, 33.5], [358, 35.5], [392, 37.5], [442, 39.5], [480, 41], [1960, 41], [2000, 40], [2042, 39], [2092, 37.5], [2142, 34], [2175, 31.5], [2192, 30], [2208, 25], [2242, 22], [2275, 17], [2308, 11], [2340, 0]],
+    front: [[100, 0.3], [108, 0.8], [125, 1.6], [142, 2.4], [158, 3.4], [175, 4.2], [192, 5.2], [208, 6.8], [225, 8], [242, 9.3], [258, 10], [275, 11], [292, 12.6], [308, 14.2], [350, 15.5]],
+    wave: [[100, -2.2], [108, -1.6], [125, -0.9], [142, -0.4], [158, 0], [192, 0.5], [208, 0.9], [225, 1.6], [242, 2.1], [258, 2.8], [275, 3.4], [292, 4], [308, 4.7], [358, 6], [375, 6.8], [392, 7.4], [425, 8.7], [442, 9.5], [458, 10.4], [475, 11.2], [508, 12.8], [525, 13.4], [558, 14.3], [592, 15.2], [650, 16.4], [680, 18]],
+    spread: [[100, 0.6], [142, 0.62], [175, 0.68], [208, 0.75], [258, 0.79], [292, 0.85], [308, 0.875], [358, 0.91], [392, 0.93], [425, 0.945], [458, 0.965], [508, 0.985], [592, 1]],
+    oldNum: [[460, 0], [475, -4], [492, -9], [505, -18], [520, -42]],
+    newNum: [[770, 38], [800, 28], [820, 16], [842, 6], [875, 0]]
+  };
+  function goalAt(t) {
+    const at = key => track(G[key], t);
+    return { sig: at('sig'), purple: t < 100 ? 0 : at('purple'), crest: at('crest'), blue: at('blue'), front: at('front'), wave: at('wave'), spread: at('spread'), oldNum: t < 520 ? at('oldNum') : null, newNum: t >= 770 ? at('newNum') : null };
+  }
+  // Altura da letra i na onda (0 no chão, 1 na crista): uns cinco caracteres de largura.
+  function waveAt(i, center) { const k = Math.max(0, Math.min(1, (2.8 - Math.abs(i - center)) / 1.9)); return k * k * (3 - 2 * k); }
+
+  window.PlacarSportvRules = { goalAt, waveAt, GOAL_MS, entryAt, openAt, leaveAt, blockColor, ENTRY_END, OPEN_MS, OPEN_LAG, clockView, stripPaint, teamColors, shootText, sportvSnapshot, statView, SIZES: { X0, Y0, STRIP, SIG, SIG_OPEN, SIG_GOAL, NUM, ROW_H, GAP } };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -173,6 +194,7 @@
   const rowOpen = { home: 0, away: 0 }; // ms já abertos (0 a OPEN_MS)
   const rowLag = { home: 0, away: 0 };
   let wasOpen = false;
+  let frozenGoal = null;
   let frozenOpen = null;
   let frozen = null; // quadro fixo da entrada (testes e comparação com o vídeo)
 
@@ -209,18 +231,18 @@
     Object.assign(el.clock.style, { left: `${X0}px`, top: `${GAP}px` });
     el.added = make('sptv-added', board);
     Object.assign(el.added.style, { left: `${X0 + 160}px`, top: `${Y0 + 2 * (ROW_H + GAP)}px` });
-    // Gol: faixa azul do time (nome + número) e faixa roxa (escudo + GOOOOL).
+    // Gol: o azul que sobe na linha do time (nome) e a faixa roxa na outra (escudo + GOOOL).
     el.goalRow = make('sptv-goal-row', board);
     el.goalName = make('sptv-goal-name', el.goalRow);
     el.goalNameText = make('', el.goalName, 'span');
-    el.goalNum = make('sptv-num is-goal', el.goalRow);
     el.gol = make('sptv-gol', board);
+    el.golPurple = make('sptv-gol-purple', el.gol);
+    el.golText = make('sptv-gol-text', el.golPurple);
+    el.golLetters = GOL_LETTERS.split('').map(letter => { const node = make('', el.golText, 'span'); node.textContent = letter; return node; });
     el.golCrest = make('sptv-gol-crest', el.gol);
     el.golImg = make('', el.golCrest, 'img');
     el.golImg.alt = '';
     el.golImg.referrerPolicy = 'no-referrer';
-    el.golText = make('sptv-gol-text', el.gol);
-    el.golLetters = GOL_LETTERS.split('').map(letter => { const node = make('', el.golText, 'span'); node.textContent = letter; return node; });
     [el.goalRow, el.gol].forEach(node => { node.style.left = `${X0}px`; node.style.display = 'none'; });
     el.stat = make('sptv-stat', root);
     el.stat.style.display = 'none';
@@ -250,6 +272,7 @@
 
   // Nomes inteiros: uns segundos depois da entrada (como na transmissão) ou pelo "Nome no placar" / campo open.
   function isOpen(now) {
+    if (goal) return false; // o gol ocupa as linhas; os nomes voltam depois
     if (forcedOpen) return true;
     if (phase !== 'shown') return false;
     const t = now - enteredAt;
@@ -292,8 +315,9 @@
     ['home', 'away'].forEach(side => {
       const team = snap[side];
       const open = openAt(rowOpen[side]);
-      const sig = rowOpen[side] > 0 ? open.width : entry.sig;
-      const num = rowOpen[side] > 0 ? NUM : STRIP + SIG + NUM - STRIP - entry.sig;
+      const goalWidth = goal && goal.side === side ? goalAt(goalTime(now)).sig : 0;
+      const sig = Math.max(rowOpen[side] > 0 ? open.width : entry.sig, goalWidth > SIG ? goalWidth : 0);
+      const num = rowOpen[side] > 0 || goalWidth > SIG ? NUM : STRIP + SIG + NUM - STRIP - entry.sig;
       const extra = sig - entry.sig; // nomes abertos: as peças da entrada/saída acompanham a largura
       el[`${side}Sig`].style.width = `${sig}px`;
       el[`${side}Num`].style.width = `${num}px`;
@@ -319,7 +343,7 @@
       // Sigla e nome: por cima do bloco, saindo da emenda.
       const text = el[`${side}Text`];
       const shift = (side === 'home' ? 1 : -1) * entry.textShift;
-      Object.assign(text.style, { left: `${STRIP}px`, width: `${sig}px`, top: `${side === 'home' ? 0 : ROW_H + GAP}px`, visibility: entry.text ? '' : 'hidden' });
+      Object.assign(text.style, { left: `${STRIP}px`, width: `${goalWidth > SIG ? Math.max(SIG, rowOpen[side] > 0 ? open.width : SIG) : sig}px`, top: `${side === 'home' ? 0 : ROW_H + GAP}px`, visibility: entry.text ? '' : 'hidden' });
       const abbr = el[`${side}Abbr`];
       const name = el[`${side}Name`];
       if (abbr.textContent !== team.abbr) { abbr.textContent = team.abbr; fitCenter(abbr, SIG - 12); }
@@ -406,37 +430,35 @@
     frameStat(now);
   }
 
+  const goalTime = now => (frozenGoal !== null ? frozenGoal : now - goal.start);
   function frameGoal(now, target) {
+    if (goal && frozenGoal === null && now - goal.start >= GOAL_MS) { displayed[goal.side] = target[goal.side]; goal = null; }
     if (!goal) { el.goalRow.style.display = 'none'; el.gol.style.display = 'none'; return; }
-    const gt = now - goal.start;
+    const g = goalAt(goalTime(now));
     const other = goal.side === 'home' ? 'away' : 'home';
+    const home = goal.side === 'home';
     const topOf = side => `${Y0 + (side === 'home' ? 0 : ROW_H + GAP)}px`;
-    el.goalRow.style.top = topOf(goal.side);
-    el.gol.style.top = topOf(other);
-    el.goalRow.style.display = '';
-    el.gol.style.display = '';
-    // Entram da esquerda (com um leve inclinado), seguram e recolhem para a esquerda.
-    const back = span(gt, GOAL_MS - 600, GOAL_MS - 150);
-    const inRow = span(gt, 0, 420) * (1 - back);
-    const inGol = span(gt, 120, 560) * (1 - span(gt, GOAL_MS - 700, GOAL_MS - 250));
-    wipe(el.goalRow, inRow);
-    wipe(el.gol, inGol);
-    el.goalRow.style.transform = `skewX(${(-10 * (1 - span(gt, 0, 420))).toFixed(2)}deg)`;
-    el.gol.style.transform = `skewX(${(-10 * (1 - span(gt, 120, 560))).toFixed(2)}deg)`;
-    if (el.goalNameText.textContent !== goal.name) { el.goalNameText.textContent = goal.name; fit(el.goalNameText, 256, 232); }
-    // Letras do GOOOOL entram girando, uma depois da outra.
+    // Azul: sempre da emenda para fora (na linha de cima sobe, na de baixo desce), com o nome junto.
+    const hiddenPart = ROW_H - g.blue;
+    Object.assign(el.goalRow.style, { display: g.blue > 0 ? '' : 'none', top: topOf(goal.side), width: `${STRIP + g.sig}px`, clipPath: home ? `inset(${hiddenPart.toFixed(2)}px 0 0 0)` : `inset(0 0 ${hiddenPart.toFixed(2)}px 0)` });
+    if (el.goalNameText.textContent !== goal.name) { el.goalNameText.textContent = goal.name; fitCenter(el.goalNameText, 238); }
+    el.goalName.style.transform = `translateY(${((home ? 1 : -1) * hiddenPart).toFixed(2)}px)`;
+    // Roxo: cresce para a direita; o escudo desliza por cima, vindo de trás da borda esquerda.
+    Object.assign(el.gol.style, { display: '', top: topOf(other) });
+    Object.assign(el.golPurple.style, { display: g.purple > 0 ? '' : 'none', width: `${g.purple.toFixed(2)}px` });
+    el.golCrest.style.transform = `translateX(${(g.crest - 54).toFixed(2)}px)`;
     el.golLetters.forEach((node, i) => {
-      const k = span(gt, 380 + i * 45, 640 + i * 45);
-      node.style.opacity = String(k);
-      node.style.transform = `rotate(${(-90 * (1 - k)).toFixed(1)}deg) translateY(${(-14 * (1 - k)).toFixed(1)}px)`;
+      node.style.opacity = Math.max(0, Math.min(1, g.front - i)).toFixed(3);
+      const up = waveAt(i, g.wave);
+      // Nascem apertadas e se espaçam enquanto a faixa cresce.
+      const left = g.spread < 1 ? -(1 - g.spread) * node.offsetLeft : 0;
+      node.style.transform = up > 0 || left ? `translate(${left.toFixed(2)}px, ${(-19 * up).toFixed(2)}px)` : '';
     });
-    // Número na faixa azul: vazio, depois o novo; a linha de baixo já fica com ele.
-    const showNew = gt >= 1300;
-    const pop = span(gt, 1300, 1550);
-    el.goalNum.innerHTML = showNew ? `<b style="top:0;transform:scale(${(0.6 + 0.4 * pop).toFixed(3)});opacity:${pop.toFixed(3)}">${target[goal.side]}</b>` : '';
-    if (showNew) displayed[goal.side] = target[goal.side];
-    setNumber(el[`${goal.side}Num`], displayed[goal.side], displayed[goal.side], 1);
-    if (gt >= GOAL_MS) { goal = null; el.goalRow.style.display = 'none'; el.gol.style.display = 'none'; }
+    // Número: o velho sai por cima, um instante vazio, o novo entra por baixo.
+    const node = el[`${goal.side}Num`];
+    node.dataset.key = '';
+    const old = displayed[goal.side] === null ? target[goal.side] : displayed[goal.side];
+    node.innerHTML = g.oldNum !== null ? `<b style="top:${g.oldNum.toFixed(2)}px">${old}</b>` : g.newNum !== null ? `<b style="top:${g.newNum.toFixed(2)}px">${target[goal.side]}</b>` : '';
   }
 
   function frameStat(now) {
@@ -504,7 +526,7 @@
       setCrest(el.golImg, snap[side].crest);
       loop();
     },
-    cancelGoal() { goal = null; frame(performance.now()); },
+    cancelGoal() { goal = null; displayed.home = null; displayed.away = null; frame(performance.now()); loop(); },
     // Faixa de estatística do Ao vivo (pé da tela): seconds no ar; fixed fica até retirar.
     showStat(view, seconds = 7, fixed = false) {
       if (!el || !view) return;
@@ -523,7 +545,7 @@
       loop();
     },
     // Quadro fixo da entrada, em ms, e dos nomes abrindo (null solta).
-    freeze(ms, openMs = null) { frozen = ms; frozenOpen = openMs; frame(performance.now()); },
+    freeze(ms, openMs = null, goalMs = null) { frozen = ms; frozenOpen = openMs; frozenGoal = goalMs; frame(performance.now()); },
     debug: () => ({ shown, phase, open: el ? isOpen(performance.now()) : false, goal: Boolean(goal), displayed: { ...displayed }, stat: Boolean(stat) })
   };
   window.PlacarSportv = api;

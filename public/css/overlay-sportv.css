@@ -36,15 +36,15 @@
 .sptv-agg{height:41px;width:50px;background:#2dfcff;color:#130b44;font-family:'SporTV Crono','SporTV Pop',Arial,sans-serif;font-size:30px;line-height:43px;text-align:center}
 .sptv-reds{height:41px;width:0}
 .sptv-card{position:absolute;top:10px;width:16px;height:21px;border-radius:2px;background:linear-gradient(90deg,#af0d17,#e40615 25%,#e40615 75%,#af0d17)}
-.sptv-goal-row{height:41px;width:308px;display:flex;transform-origin:0 50%;z-index:3}
-.sptv-goal-name{width:256px;height:41px;background:#1701f3;color:#fff;font-size:26px;line-height:43px;letter-spacing:.5px;text-align:center;overflow:hidden;white-space:nowrap}
-.sptv-goal-name>span{display:inline-block;transform-origin:center}
-.sptv-num.is-goal b{transform-origin:center}
-.sptv-gol{height:41px;width:308px;background:#6b01f4;color:#fff;transform-origin:0 50%;z-index:3;overflow:visible}
-.sptv-gol-crest{position:absolute;left:-4px;top:-3px;width:47px;height:47px;display:flex;align-items:center;justify-content:center}
-.sptv-gol-crest img{max-width:47px;max-height:47px;object-fit:contain}
-.sptv-gol-text{position:absolute;right:14px;top:0;height:41px;font-family:'SporTV Gol','SporTV Pop',Arial,sans-serif;font-size:36px;line-height:43px;letter-spacing:-.5px;white-space:nowrap}
-.sptv-gol-text span{display:inline-block;transform-origin:50% 70%}
+.sptv-goal-row{height:41px;background:#1701f3;overflow:hidden;z-index:3}
+.sptv-goal-name{position:absolute;left:0;top:0;width:256px;height:41px;color:#fff;font-size:29px;line-height:43px;letter-spacing:.5px;white-space:nowrap}
+.sptv-goal-name>span{position:absolute;left:50%;top:0;display:block;transform-origin:center;translate:-50% 0}
+.sptv-gol{height:41px;width:308px;overflow:hidden;z-index:3}
+.sptv-gol-purple{position:absolute;left:0;top:0;height:41px;background:#6b01f4;color:#fff;overflow:hidden}
+.sptv-gol-crest{position:absolute;left:0;top:-6.5px;width:54px;height:54px}
+.sptv-gol-crest img{width:54px;height:54px;object-fit:contain;display:block}
+.sptv-gol-text{position:absolute;left:51px;top:0;height:41px;font-family:'SporTV Gol','SporTV Pop',Arial,sans-serif;font-size:31.5px;line-height:42px;letter-spacing:1.7px;white-space:nowrap}
+.sptv-gol-text span{display:inline-block}
 /* Faixa de estatística no pé da tela (pacote: "GC Estatísiticas v.2", 555 × 83). */
 .sptv-stat{position:absolute;left:93px;top:943px;width:555px;height:83px;background:#08003e;display:flex;align-items:center;overflow:hidden;font-family:'SporTV Pop',Arial,sans-serif;font-weight:700}
 .sptv-stat-crest{width:86px;height:83px;flex:none;position:relative;overflow:hidden}

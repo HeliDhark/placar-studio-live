@@ -214,3 +214,16 @@ test('Gol do SporTV: as faixas ficam por cima das siglas (as linhas têm a próp
   assert.match(css, /\.sptv-goal-row\{[^}]*z-index:3\}/);
   assert.match(css, /\.sptv-gol\{[^}]*z-index:3/);
 });
+
+test('Gol do SporTV (medido no vídeo): escudo, roxo, linha estica, azul sobe, onda, número troca e tudo recolhe', () => {
+  const R = load();
+  const at = t => plain(R.goalAt(t));
+  assert.deepEqual([at(50).purple, at(50).blue, at(50).sig], [0, 0, 91], 'primeiro só o escudo');
+  assert.ok(at(50).crest > 0 && at(120).purple > 100 && at(120).blue === 0, 'depois o roxo');
+  assert.deepEqual([at(600).sig, at(600).purple, at(600).blue, at(600).crest], [244, 308, 41, 38]);
+  assert.deepEqual([at(400).oldNum, at(600).oldNum, at(600).newNum, at(900).newNum], [0, null, null, 0], 'sai, vazio, entra');
+  assert.deepEqual([at(R.GOAL_MS).sig, at(R.GOAL_MS).purple, at(R.GOAL_MS).blue, at(R.GOAL_MS).crest], [91, 0, 0, 0], 'volta inteiro');
+  assert.deepEqual([R.waveAt(5, 5), R.waveAt(0, 8)], [1, 0]);
+  assert.ok(at(150).spread < 0.7 && at(600).spread === 1, 'as letras nascem apertadas');
+  for (let i = 0; i < 15; i += 1) assert.equal(R.waveAt(i, at(700).wave) < 0.1, true, 'a onda passou: ' + i);
+});
