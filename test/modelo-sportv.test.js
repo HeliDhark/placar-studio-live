@@ -499,6 +499,9 @@ test('Telas novas do SporTV: chave da copa, fase, confronto direto, artilharia, 
   const slot = name => ({ name, crest: '', score: '1' });
   const cup = plain(R.cupView({ kind: 'phase', phaseTitle: 'QUARTAS', pages: [Array.from({ length: 9 }, (_, i) => ({ home: slot(`t${i}`), away: null, winner: '' }))] }, 'Copa 2026', item => item.score, () => ''));
   assert.deepEqual([cup.kind, cup.pages.map(list => list.length)], ['phase', [8, 1]]);
+  const decided = { kind: 'phase', phaseTitle: 'SEMI', pages: [[{ id: 's', home: { name: 'A', crest: '', aggregate: '2', penalties: '5' }, away: { name: 'B', crest: '', aggregate: '2', penalties: '4' }, winner: 'home' }]] };
+  const score = item => `${item.aggregate}${item.penalties ? ` (${item.penalties})` : ''}`;
+  assert.equal(R.cupView(decided, '', score, () => '').pages[0][0].home.score, '2', 'nas barras os pênaltis ficam só na linha de baixo');
   assert.equal(R.cupView(null), null);
   const pair = (winner, pens = ['', '']) => ({ winner, home: { penalties: pens[0] }, away: { penalties: pens[1] } });
   const when = () => 'VOLTA · QUI · 03/12 · 21:30';

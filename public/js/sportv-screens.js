@@ -70,9 +70,9 @@
   // firstLeg: confrontos com a ida jogada e a volta por jogar (o número é o da ida, com a etiqueta).
   function cupView(snapshot, season, scoreText, whenText, firstLeg = new Set(), legs = new Map()) {
     if (!snapshot) return null;
-    const slot = (item, room = 15) => (item ? { name: text(item.name).length > room && text(item.abbr) ? upper(item.abbr) : upper(item.name || item.abbr), crest: text(item.crest), score: scoreText(item) } : null);
+    const slot = (item, room = 15, plain = false) => (item ? { name: text(item.name).length > room && text(item.abbr) ? upper(item.abbr) : upper(item.name || item.abbr), crest: text(item.crest), score: scoreText(plain ? { ...item, penalties: '' } : item) } : null);
     if (snapshot.kind === 'phase') {
-      const pairs = [].concat(...snapshot.pages).map(pair => ({ home: slot(pair.home, 30), away: slot(pair.away, 30), winner: pair.winner || '', ida: firstLeg.has(pair.id), note: legsNote(legs.get(pair.id), pair, whenText) })).filter(pair => pair.home || pair.away);
+      const pairs = [].concat(...snapshot.pages).map(pair => ({ home: slot(pair.home, 30, true), away: slot(pair.away, 30, true), winner: pair.winner || '', ida: firstLeg.has(pair.id), note: legsNote(legs.get(pair.id), pair, whenText) })).filter(pair => pair.home || pair.away);
       const pages = [];
       for (let i = 0; i < pairs.length; i += 8) pages.push(pairs.slice(i, i + 8));
       return pages.length ? { kind: 'phase', season, title: snapshot.phaseTitle, pages } : null;
