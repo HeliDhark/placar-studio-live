@@ -337,5 +337,41 @@ test('Tabela do SporTV: ligada no overlay; placar espera; páginas pelo painel',
   for (const piece of ['js/sportv-table.js', 'id="sportvTableRoot"']) assert.ok(page.includes(piece), piece);
   const overlay = fs.readFileSync(path.join(root, 'public/js/overlay.js'), 'utf8');
   assert.equal((overlay.match(/!sportvTableBusy\(\)/g) || []).length, 2);
-  assert.ok(overlay.includes('window.PlacarGeoTable, window.PlacarSportvTable].find('));
+  assert.ok(overlay.includes('window.PlacarSportvTable, window.PlacarSportvRound].find('));
+});
+
+test('Jogos da rodada do SporTV: ordem do dia, dia em palavras, placar só de quem começou, logos só no jogo da transmissão', () => {
+  const window = {};
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/sportv-round.js'), 'utf8'), vm.createContext({ window, Math, JSON, Number, String, Object, Array, Date, RegExp, Infinity }));
+  const R = window.PlacarSportvRoundRules;
+  const now = new Date(2026, 10, 27, 12).getTime();
+  const at = (day, hour = 21) => Math.floor(new Date(2026, 10, day, hour).getTime() / 1000);
+  assert.deepEqual([26, 27, 28, 29, 24, 30].map(day => R.dayLabel(at(day), now)).concat(R.dayLabel(Math.floor(new Date(2026, 11, 20).getTime() / 1000), now), R.dayLabel(0, now)), ['ONTEM', 'HOJE', 'AMANHÃ', 'DOMINGO', 'TERÇA-FEIRA', 'SEGUNDA-FEIRA', '20/12', '']);
+  const catalog = { competitions: [{ id: 'c', name: 'Campeonato Brasileiro' }], teams: [{ id: 'f', name: 'Fluminense', city: 'Rio de Janeiro', crest: 'x' }, { id: 'z', name: 'Cruzeiro' }] };
+  const games = [{ homeId: 'f', awayId: 'z', status: 'pending', startAt: at(28) }, { homeName: 'Chapecoense', awayName: 'Palmeiras', status: 'finished', homeScore: 3, awayScore: 0, startAt: at(24) }, { homeName: 'A', awayName: 'B', status: 'live', homeScore: 1, startAt: at(27, 11) }, { homeName: 'C', awayName: 'D', status: 'pending' }];
+  const view = plain(R.sportvRoundView(catalog, { c: { feed: { round: 37, games } } }, 'c', { teams: { home: { catalogTeamId: 'f' }, away: { catalogTeamId: 'z' } }, match: { stadium: 'Maracanã' } }, now, ['s', 'p']));
+  assert.deepEqual([view.title, view.round, view.cards.map(card => card.home.name)], ['BRASILEIRÃO', '37ª RODADA', ['CHAPECOENSE', 'A', 'FLUMINENSE', 'C']]);
+  assert.deepEqual(view.cards.map(card => [card.when, card.hour, card.score, card.logos.length]), [['TERÇA-FEIRA', '', [3, 0], 0], ['AGORA', '', [1, 0], 0], ['AMANHÃ', '21:00', null, 2], ['', '', null, 0]]);
+  assert.deepEqual(view.cards[2].place, ['MARACANÃ', 'RIO DE JANEIRO']);
+  assert.equal(R.sportvRoundView(catalog, {}, 'c', null, now), null);
+  // Troca: começa e termina parada; o que estava à esquerda some e o próximo nasce à direita.
+  const slots = list => plain(list).map(card => [card.index, Math.round(card.slot * 1000) / 1000]).sort((a, b) => a[0] - b[0]);
+  assert.deepEqual(slots(R.changeAt(0, 1, 2, 5)), [[0, -1], [1, 0], [2, 1]].map(([i, s]) => [i, s === 0 ? -0 + 0 : s]));
+  assert.deepEqual(slots(R.changeAt(5000, 1, 2, 5)), slots(R.restAt(2, 5)));
+  assert.deepEqual(slots(R.changeAt(5000, 2, 1, 5)), slots(R.restAt(1, 5)));
+});
+
+test('Som da troca do SporTV: só na cena que toca trilhas; jogos da rodada e escalação chamam', () => {
+  const page = fs.readFileSync(path.join(root, 'public/overlay.html'), 'utf8');
+  for (const piece of ['js/sportv-sound.js', 'js/sportv-round.js', 'id="sportvRoundRoot"']) assert.ok(page.includes(piece), piece);
+  assert.ok(fs.existsSync(path.join(root, 'public/assets/sportv-troca.wav')));
+  const window = {};
+  const played = [];
+  class Audio { constructor(src) { this.src = src; } play() { played.push([this.src, this.volume]); return Promise.resolve(); } }
+  vm.runInContext(fs.readFileSync(path.join(root, 'public/js/sportv-sound.js'), 'utf8'), vm.createContext({ window, Audio, Number, Math, Boolean }));
+  assert.equal(window.PlacarSportvSound.play(), false);
+  window.PlacarSportvSound.set(true, 0.5);
+  window.PlacarSportvSound.play();
+  assert.deepEqual(played, [['assets/sportv-troca.wav', 0.5]]);
+  for (const file of ['sportv-round.js', 'sportv-lineup.js']) assert.ok(fs.readFileSync(path.join(root, 'public/js', file), 'utf8').includes('PlacarSportvSound.play('), file);
 });

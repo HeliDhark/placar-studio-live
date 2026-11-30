@@ -537,7 +537,7 @@
   function advance() {
     if (!el || closing) return;
     const next = steps[index + 1];
-    if (next && next.team === steps[index].team) { index += 1; stepStart = now(); return; }
+    if (next && next.team === steps[index].team) { index += 1; stepStart = now(); if (window.PlacarSportvSound) window.PlacarSportvSound.play(); return; }
     if (next) afterLeave = () => { index += 1; buildTeam(next.team); stepStart = now() + 250; };
     leave(steps[index].kind === 'line' ? 'fade' : 'sides');
   }

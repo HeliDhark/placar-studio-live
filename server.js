@@ -56,7 +56,8 @@ const mime = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.gif': 'image/gif',
-  '.svg': 'image/svg+xml'
+  '.svg': 'image/svg+xml',
+  '.wav': 'audio/wav'
 };
 
 // Carregado por um teste (require), o servidor não lê nem grava a pasta de dados: na pasta principal ela é o placar
