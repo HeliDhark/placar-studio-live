@@ -95,3 +95,39 @@ test('alimentador: lê rodada atual (com slug de copa) e tabela pela aba e manda
   assert.equal(sent.body.roundFeed.games[0].status, 'pending');
   assert.equal(sent.body.standingsFeed.rows[0].externalId, '38');
 });
+
+// Copa do Brasil (373) com um jogo da segunda divisão espanhola (54) ligado nela: ficou com a rodada e a temporada de lá,
+// e a chave era pedida com a temporada errada (cuptrees vazio) para sempre.
+test('servidor: dados de outro torneio não entram numa competição que tem o próprio número', () => {
+  const { applyRoundFeed, applyStandingsFeed } = require('../server');
+  const game = { id: 'g1', match: { catalogCompetitionId: 'pl' } };
+  const foreign = { tournamentId: '54', seasonId: '97280', round: 12, games: [{ eventId: '9', status: 'finished', homeName: 'Eibar', awayName: 'Almería' }] };
+  const state = sampleState({ pl: { games: [], closedGameId: '', closedEventIds: [], official: { enabled: true } } });
+  assert.equal(applyRoundFeed(game, { roundFeed: foreign }, state), false);
+  assert.equal(applyStandingsFeed(game, { standingsFeed: { tournamentId: '54', rows: [{ name: 'Eibar' }] } }, state), false);
+  assert.equal(state.visual.liveRounds.pl.feed, undefined);
+  // Sem número próprio, a competição ligada ao jogo continua aprendendo o dela.
+  const learn = sampleState({ sem: { games: [], closedGameId: '', closedEventIds: [] } });
+  assert.equal(applyRoundFeed({ id: 'g1', match: { catalogCompetitionId: 'sem' } }, { roundFeed: foreign }, learn), true);
+  assert.equal(learn.catalog.competitions.find(item => item.id === 'sem').externalIds.sofascore, '54');
+});
+
+test('servidor: rodada de outro torneio já guardada é esvaziada e a temporada dela não é usada', () => {
+  const { dropForeignFeeds, normalizeLiveRounds } = require('../server');
+  competitionRefreshAt.clear();
+  const live = { pl: { feed: { enabled: true, tournamentId: '54', seasonId: '97280', round: 12, games: [{ eventId: '9', homeName: 'Eibar', awayName: 'Almería', status: 'finished' }], unknownTeams: [{ name: 'Eibar' }] }, cup: { enabled: true } } };
+  assert.equal(competitionFeedTargets(sampleState(live))[0].seasonId, '');
+  const state = sampleState({});
+  const clean = dropForeignFeeds(normalizeLiveRounds(live), state.catalog.competitions);
+  assert.deepEqual([clean.pl.feed.enabled, clean.pl.feed.tournamentId, clean.pl.feed.seasonId, clean.pl.feed.games.length, clean.pl.feed.unknownTeams.length], [true, '', '', 0, 0]);
+  assert.equal(clean.pl.cup.enabled, true);
+  const right = dropForeignFeeds(normalizeLiveRounds({ pl: { feed: { enabled: true, tournamentId: '17', seasonId: '61627', games: [] } } }), state.catalog.competitions);
+  assert.equal(right.pl.feed.seasonId, '61627');
+});
+
+test('alimentador: temporada sem dados é trocada pela atual, uma pergunta a cada 10 min', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../windows-feeder/manager.js'), 'utf8');
+  assert.match(source, /freshSeason\(client, id, feed\.seasonId\)/);
+  assert.match(source, /freshSeason\(client, id, seasonId\)/);
+  assert.match(source, /< 600000\) return ''/);
+});

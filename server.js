@@ -459,6 +459,22 @@ function normalizeLiveRounds(source) {
     }));
 }
 
+// A rodada guardada é mesmo do torneio desta competição? (sem número de um dos lados, vale)
+function sameTournament(feed, competition) {
+  const known = competition && competition.externalIds ? String(competition.externalIds.sofascore || '') : '';
+  const read = cleanText(feed && feed.tournamentId, 20);
+  return !known || !read || known === read;
+}
+
+// Rodada de outro torneio (jogo ligado errado, ou número trocado no Banco): esvazia e a próxima leitura traz a certa.
+function dropForeignFeeds(rounds, competitions) {
+  (Array.isArray(competitions) ? competitions : []).filter(safeObject).forEach(competition => {
+    const live = rounds[cleanId(competition.id)];
+    if (live && live.feed && !sameTournament(live.feed, competition)) live.feed = normalizeRoundFeed({ enabled: live.feed.enabled });
+  });
+  return rounds;
+}
+
 // Jogos da rodada do SofaScore: vão para a competição do Banco com o ID do torneio (ou a ligada ao jogo, que passa a
 // guardar o ID); times reconhecidos pelo nome ganham o ID do SofaScore. Chave desligada: não substitui a lista.
 function findFeedCompetition(game, tournamentId, target) {
@@ -467,6 +483,10 @@ function findFeedCompetition(game, tournamentId, target) {
   const competition = competitions.find(item => tournamentId && item.externalIds && String(item.externalIds.sofascore || '') === tournamentId)
     || competitions.find(item => linkedId && item.id === linkedId);
   if (!competition) return null;
+  // Jogo ligado à mão a uma competição que tem outro número no SofaScore: os dados são de outro torneio e não entram
+  // (a Copa do Brasil ficou com a rodada e a temporada da segunda divisão espanhola).
+  const known = competition.externalIds ? String(competition.externalIds.sofascore || '') : '';
+  if (known && tournamentId && known !== tournamentId) return null;
   if (!safeObject(competition.externalIds)) competition.externalIds = { sofascore: '' };
   if (!competition.externalIds.sofascore && tournamentId) competition.externalIds.sofascore = tournamentId;
   if (!safeObject(target.visual)) target.visual = {};
@@ -578,7 +598,7 @@ function competitionFeedTargets(target = state, now = Date.now()) {
     const wantCup = Boolean(item.cup && item.cup.enabled === true);
     if (!wantRound && !wantStandings && !wantCup) return null;
     return {
-      competitionId: competition.id, tournamentId, seasonId: cleanText(item.feed && item.feed.seasonId, 20),
+      competitionId: competition.id, tournamentId, seasonId: item.feed && sameTournament(item.feed, competition) ? cleanText(item.feed.seasonId, 20) : '',
       wantRound, wantStandings, wantCup, refreshAt
     };
   }).filter(Boolean);
@@ -1482,7 +1502,7 @@ function migrateState(value) {
   };
   // Classificação ao vivo: jogos da rodada por competição (estado ao vivo, fora do Banco) e aviso automático.
   const rounds = safeObject(value.visual.liveRounds) ? value.visual.liveRounds : {};
-  value.visual.liveRounds = normalizeLiveRounds(rounds);
+  value.visual.liveRounds = dropForeignFeeds(normalizeLiveRounds(rounds), safeObject(value.catalog) ? value.catalog.competitions : []);
   const auto = safeObject(value.visual.tableAuto) ? value.visual.tableAuto : {};
   value.visual.tableAuto = {
     enabled: Boolean(auto.enabled), competitionId: cleanId(auto.competitionId), groupId: cleanId(auto.groupId),
@@ -4694,7 +4714,7 @@ if (require.main === module) {
 
 module.exports = {
   normalizePeriod, parseClock, parseClockReading, abbreviation, deepMerge,
-  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, applyCupFeed, competitionFeedTargets, applyCompetitionFeed, competitionRefreshAt, applyOfficials, cupTournamentForGame, normalizeLiveRounds,
+  sofascoreIdentity, sameSofaScoreMatch, detectFeederProvider, normalizeFeederMatchUrl, migrateState, newGame, defaultFeedSources, shouldFeedModule, normalizeLineups, normalizeCatalog, defaultCatalog, applyRoundFeed, applyStandingsFeed, applyCupFeed, competitionFeedTargets, applyCompetitionFeed, competitionRefreshAt, applyOfficials, cupTournamentForGame, normalizeLiveRounds, dropForeignFeeds,
   namesCompatible, findBestPlayerMatch, applyAutomaticCards, applyAutomaticStats, restoreGameStats, applyTeamIdentities,
   packageState, applySofaScore, resetSofaScoreMatch, linkGameToCatalog, buildPenaltyRounds, applyPenaltyShootout
 };

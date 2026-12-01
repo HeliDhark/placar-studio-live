@@ -409,6 +409,17 @@ async function cupSeason(client, id) {
   return seasons && Array.isArray(seasons.seasons) && seasons.seasons[0] ? String(seasons.seasons[0].id) : '';
 }
 
+// A temporada guardada não devolveu nada: pergunta a atual (no máximo a cada 10 min por torneio). '' = continua a mesma.
+const seasonAsked = new Map();
+async function freshSeason(client, id, known, now = Date.now()) {
+  if (now - (seasonAsked.get(id) || 0) < 600000) return '';
+  seasonAsked.set(id, now);
+  const fresh = await cupSeason(client, id);
+  if (!fresh || fresh === String(known)) return '';
+  feederLog(`torneio ${id}: temporada ${known} sem dados, trocada por ${fresh}`);
+  return fresh;
+}
+
 const slimEvent = event => ({
   id: event.id, startTimestamp: event.startTimestamp, status: { type: (event.status || {}).type },
   homeTeam: { id: (event.homeTeam || {}).id, country: (event.homeTeam || {}).country }, awayTeam: { id: (event.awayTeam || {}).id, country: (event.awayTeam || {}).country },
@@ -419,7 +430,11 @@ const slimEvent = event => ({
 async function readCupTree(client, id, feed, onProgress) {
   if (!feed.seasonId) feed.seasonId = await cupSeason(client, id);
   if (!feed.seasonId) { feederLog(`chave ${id}: o SofaScore não devolveu a temporada`); return null; }
-  const trees = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${feed.seasonId}/cuptrees`);
+  let trees = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${feed.seasonId}/cuptrees`);
+  if (!trees || !Array.isArray(trees.cupTrees)) {
+    const fresh = await freshSeason(client, id, feed.seasonId);
+    if (fresh) { feed.seasonId = fresh; trees = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${fresh}/cuptrees`); }
+  }
   if (!trees || !Array.isArray(trees.cupTrees)) { feederLog(`chave ${id}: cuptrees vazio (temporada ${feed.seasonId})`); return null; }
   const phases = SofaScoreImport.cupPhaseRounds(trees);
   if (!phases.length) feederLog(`chave ${id}: nenhuma fase reconhecida (${trees.cupTrees.map(tree => (tree.rounds || []).map(round => `${round.description}:${(round.blocks || []).length}`).join(',')).join(' | ')})`);
@@ -486,11 +501,15 @@ const competitionEvent = (tournamentId, seasonId, round) => ({ tournament: { uni
 
 async function readCompetition(client, item) {
   const id = item.tournamentId;
-  const seasonId = item.seasonId || (cupFeeds.get(id) || {}).seasonId || await cupSeason(client, id);
+  let seasonId = item.seasonId || (cupFeeds.get(id) || {}).seasonId || await cupSeason(client, id);
   if (!seasonId) return;
   const body = { tournamentId: id };
   if (item.wantRound) {
-    const rounds = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${seasonId}/rounds`);
+    let rounds = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${seasonId}/rounds`);
+    if (!rounds || !rounds.currentRound) {
+      const fresh = await freshSeason(client, id, seasonId);
+      if (fresh) { seasonId = fresh; rounds = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${fresh}/rounds`); }
+    }
     const current = rounds && rounds.currentRound;
     const round = current && Number(current.round);
     if (round) {
