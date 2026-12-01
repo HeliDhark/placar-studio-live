@@ -121,7 +121,7 @@
     if ($('#mesaClear').checked) clearArts();
     if ($('#mesaWithArt').checked) {
       const item = queue().find(entry => entry.ready);
-      if (item) setTimeout(() => air(item), 900);
+      if (item) airWhenSeen(item, to);
     }
   }
   function renderScenes() {
@@ -357,8 +357,21 @@
   }
   function air(item) {
     control.queuePatch(freshPatch(item.patch, Date.now()));
-    toast(`${item.label} no ar.`);
+    if (screens || !open()) toast(`${item.label} no ar.`);
+    else toast(`${item.label}: pedido feito, mas a cena no ar não tem o placar, então não aparece.`, true);
     if (item.ready) setMesa({ queue: queue().map(entry => (entry.id === item.id ? { ...entry, ready: false } : entry)) });
+  }
+  // A arte preparada espera a tela do placar aparecer na cena nova. Se a cena não tem o placar, continua preparada e avisa
+  // (antes o pedido se perdia: a arte "passava" sem ninguém ver).
+  async function airWhenSeen(item, scene) {
+    await pause(1200);
+    for (let tries = 0; tries < 10; tries += 1) {
+      if (obs.program !== scene || !queue().some(entry => entry.id === item.id && entry.ready)) return;
+      await readOnAir();
+      if (screens) { await pause(300); air(item); return; }
+      await pause(500);
+    }
+    toast(`${item.label} não entrou: a cena "${scene}" não tem o placar. Ela continua preparada.`, true);
   }
   function renderQueue() {
     const root = $('#mesaQueue');
