@@ -301,8 +301,13 @@
   let roundToken = '';
   function roundGames(competitionId) { return (((state().visual.liveRounds || {})[competitionId] || {}).games || []); }
   function patchRound(competitionId, games, extra = {}) {
-    const current = (state().visual.liveRounds || {})[competitionId] || {};
+    if (!state().visual.liveRounds) state().visual.liveRounds = {};
+    const current = state().visual.liveRounds[competitionId] || {};
+    const next = { ...current, games, closedGameId: current.closedGameId || '', ...extra };
+    state().visual.liveRounds[competitionId] = next;
+    roundToken = '';
     control.queuePatch({ visual: { liveRounds: { [competitionId]: { games, closedGameId: current.closedGameId || '', ...extra } } } });
+    renderRoundCard();
   }
   // Times que faltam no Banco: os dos jogos da rodada e os da tabela oficial (com as chaves ligadas), sem repetir.
   function missingTeams(live) {
@@ -445,7 +450,9 @@
 
   function renderRoundGames(competition, groupId) {
     const box = $('#tableRoundGames');
-    if (box.contains(document.activeElement)) return;
+    const focused = document.activeElement;
+    if (focused && box.contains(focused) && /^(INPUT|TEXTAREA)$/.test(focused.tagName)) return;
+    renderRoundBankPicker(competition, groupId);
     const teams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
     const tableTeams = competition ? roundTeams(competition, groupId).filter(id => teams.has(id)) : [];
     const games = competition ? roundGames(competition.id) : [];
@@ -567,6 +574,85 @@
       row.append(top, meta);
       box.appendChild(row);
     });
+  }
+
+  function renderRoundBankPicker(competition, groupId) {
+    const wrap = $('#roundBankPicker');
+    const select = $('#roundBankMatch');
+    if (!wrap || !select) return;
+    const allMatches = (competition && Array.isArray(competition.matches)) ? competition.matches : [];
+    const matches = allMatches.filter(m => groupId === '__all__' || (m.groupId || 'main') === groupId);
+    wrap.hidden = !matches.length;
+    if (!matches.length) return;
+    const teams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
+    const labelOf = id => (teams.get(id) || {}).abbr || (teams.get(id) || {}).name || '?';
+    const rounds = [...new Set(matches.map(m => Number(m.round) || 1))].sort((a, b) => a - b);
+    const token = JSON.stringify([competition.id, groupId, matches.map(m => [m.id, m.round, m.homeId, m.awayId, m.status, m.homeScore, m.awayScore])]);
+    if (select.dataset.token === token) return;
+    select.dataset.token = token;
+    const prev = select.value;
+    const opts = [];
+    const ogRounds = document.createElement('optgroup');
+    ogRounds.label = 'Carregar rodada inteira';
+    rounds.forEach(r => {
+      const count = matches.filter(m => (Number(m.round) || 1) === r).length;
+      ogRounds.appendChild(new Option(`Rodada ${r} (${count} ${count === 1 ? 'jogo' : 'jogos'})`, `round:${r}`));
+    });
+    opts.push(ogRounds);
+    const ogGames = document.createElement('optgroup');
+    ogGames.label = 'Jogo individual';
+    matches.slice().sort((a, b) => (a.round - b.round) || ((a.startAt || Infinity) - (b.startAt || Infinity))).forEach(m => {
+      const sc = m.status === 'finished' ? `${m.homeScore ?? 0}×${m.awayScore ?? 0}` : '×';
+      ogGames.appendChild(new Option(`R${m.round} · ${labelOf(m.homeId)} ${sc} ${labelOf(m.awayId)}`, `match:${m.id}`));
+    });
+    opts.push(ogGames);
+    select.replaceChildren(...opts);
+    if (prev && [...select.options].some(o => o.value === prev)) select.value = prev;
+  }
+
+  function addBankMatchesToRound() {
+    const id = roundCompetitionId();
+    const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
+    const select = $('#roundBankMatch');
+    if (!competition || !select || !select.value) return;
+    const groupId = roundGroupId(competition);
+    const allMatches = (competition.matches || []).filter(m => groupId === '__all__' || (m.groupId || 'main') === groupId);
+    let chosen = [];
+    if (select.value.startsWith('round:')) {
+      const r = Number(select.value.slice(6));
+      chosen = allMatches.filter(m => (Number(m.round) || 1) === r);
+    } else if (select.value.startsWith('match:')) {
+      const mid = select.value.slice(6);
+      chosen = allMatches.filter(m => m.id === mid);
+    }
+    if (!chosen.length) return;
+    const teams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
+    const existing = roundGames(competition.id);
+    const seen = new Set(existing.map(g => `${g.groupId || 'main'}|${g.homeId}|${g.awayId}`));
+    const added = [];
+    chosen.forEach((m, idx) => {
+      const key = `${m.groupId || 'main'}|${m.homeId}|${m.awayId}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const homeTeam = teams.get(m.homeId) || {};
+      added.push({
+        id: m.id || `jogo_${Date.now()}_${idx}`,
+        groupId: m.groupId || 'main',
+        round: m.round,
+        homeId: m.homeId,
+        awayId: m.awayId,
+        homeScore: m.status === 'finished' ? (Number(m.homeScore) || 0) : 0,
+        awayScore: m.status === 'finished' ? (Number(m.awayScore) || 0) : 0,
+        status: m.status === 'finished' ? 'finished' : 'pending',
+        ...(m.startAt ? { startAt: m.startAt } : {}),
+        ...(m.whenLabel ? { whenLabel: m.whenLabel } : {}),
+        ...(m.stadium || homeTeam.stadium ? { stadium: m.stadium || homeTeam.stadium } : {}),
+        ...(m.city || homeTeam.city ? { city: m.city || homeTeam.city } : {})
+      });
+    });
+    if (!added.length) return control.toast('Esses jogos já estão na lista da rodada.');
+    patchRound(competition.id, [...existing, ...added]);
+    control.toast(`${added.length} ${added.length === 1 ? 'jogo adicionado' : 'jogos adicionados'} à rodada.`);
   }
 
   function addRoundGame(id = roundCompetitionId(), selectedGroup) {
@@ -1357,6 +1443,7 @@
     ['#tableCompetition', '#tableGroup', '#tableMode'].forEach(selector => $(selector).addEventListener('change', renderTableCard));
     $('#tableShowButton').addEventListener('click', showTable);
     $('#tableAddGame').addEventListener('click', () => addRoundGame());
+    if ($('#roundBankAdd')) $('#roundBankAdd').addEventListener('click', () => addBankMatchesToRound());
     $('#tableEditGroup').addEventListener('change', renderTableCard);
     $('#tableGroupEditor').addEventListener('toggle', renderTableCard);
     $('#tableEditAdd').addEventListener('click', () => addRoundGame($('#tableCompetition').value || game().match.catalogCompetitionId, $('#tableEditGroup').value));
