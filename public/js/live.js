@@ -233,7 +233,8 @@
   function renderTableCard() {
     $$('[data-table-kind]').forEach(button => button.classList.toggle('is-current', button.dataset.tableKind === tableKind));
     const catalogData = state().catalog || {};
-    const competitions = (catalogData.competitions || []).filter(item => Object.values(item.standings || {}).some(rows => rows.length));
+    // As que têm tabela e as feitas à mão (com participantes), que ganham a tabela zerada ao serem escolhidas.
+    const competitions = (catalogData.competitions || []).filter(item => Object.values(item.standings || {}).some(rows => rows.length) || (!(item.knockout && item.knockout.enabled) && (item.participantIds || []).length > 1));
     const select = $('#tableCompetition');
     const token = JSON.stringify(competitions.map(item => [item.id, item.name, (item.format.groups || []).map(group => [group.id, group.name]), Object.values(item.standings || {}).flat().map(row => row.teamId)]));
     if (token !== tableToken && document.activeElement !== select) {
@@ -247,6 +248,9 @@
     const id = select.value || game().match.catalogCompetitionId || '';
     const competition = (catalogData.competitions || []).find(item => item.id === id);
     const groups = (competition && competition.format && competition.format.groups) || [];
+    const empty = competition && !Object.values(competition.standings || {}).some(rows => rows.length);
+    $('#tableEmptyHint').hidden = !empty;
+    if (empty) $('#tableEmptyHint').textContent = groups.length ? `${competition.name}: ponha os times nos grupos (Banco › competição › Formato da tabela).` : `${competition.name} ainda não tem tabela: ela nasce zerada com os participantes ao mostrar ou adicionar um jogo.`;
     const groupSelect = $('#tableGroup');
     if (document.activeElement !== groupSelect) {
       const previousGroup = groupSelect.value;
@@ -280,6 +284,14 @@
         teamsSelect.appendChild(option);
       });
     }
+  }
+
+  function createEmptyTable(competitionId) {
+    const catalogData = state().catalog || {};
+    const filled = window.PlacarStandings.emptyTable((catalogData.competitions || []).find(item => item.id === competitionId));
+    if (!filled) return false;
+    control.queuePatch({ catalog: { ...catalogData, competitions: catalogData.competitions.map(item => (item.id === competitionId ? filled : item)) } });
+    return true;
   }
 
   // Jogos da rodada da competição/grupo escolhidos (estado ao vivo); o da transmissão vem do placar.
@@ -372,6 +384,7 @@
 
   function addRoundGame() {
     const id = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    createEmptyTable(id);
     const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
     if (!competition) return control.toast('Escolha uma competição com tabela.', true);
     const groups = (competition.format && competition.format.groups) || [];
@@ -427,7 +440,7 @@
     const age = cup && cup.updatedAt ? Math.max(0, Math.round((Date.now() - cup.updatedAt) / 1000)) : 0;
     const missing = cup && cup.enabled ? (cup.unknownTeams || []).length : 0;
     $('#cupSofaScoreInfo').textContent = !competition ? 'Escolha a copa ou ligue o jogo a uma competição do Banco.'
-      : !sofascoreId ? `${competition.name} precisa do ID no SofaScore (Banco → competição → IDs nas plataformas).`
+      : !sofascoreId ? `${competition.name}: vale a chave montada no Banco. O SofaScore é opcional (pede o ID dela em Banco → competição).`
         : !(cup && cup.enabled) ? 'Desligada: a chave do Banco fica como está.'
           : !cup.updatedAt ? 'Ligada: a chave chega na próxima leitura (até 2 min), enquanto o alimentador lê um jogo desta copa.'
             : `Atualizada há ${age < 60 ? `${age} s` : `${Math.round(age / 60)} min`}${missing ? ` · ${missing} time(s) fora do Banco: use "Importar chave do SofaScore" no Banco` : ''}`;
@@ -479,7 +492,8 @@
     renderCupBroadcast();
     renderCupFeed();
     const catalogData = state().catalog || {};
-    const competitions = (catalogData.competitions || []).filter(item => item.knockout && item.knockout.enabled);
+    // As com mata-mata e as outras com participantes (dá para ligar o mata-mata daqui).
+    const competitions = (catalogData.competitions || []).filter(item => (item.knockout && item.knockout.enabled) || (item.participantIds || []).length > 1);
     const select = $('#cupCompetition');
     const kind = $('#cupKind').value;
     const competition = cupCompetition();
@@ -495,13 +509,13 @@
     const fromSelect = $('#cupFrom');
     const fromKey = fromPhases.some(phase => phase.key === fromSelect.value) ? fromSelect.value : (fromPhases[0] || {}).key || '';
     $('#cupTiesField').style.display = kind === 'phase' ? '' : 'none';
-    const token = JSON.stringify([competitions.map(item => [item.id, item.name]), select.value, kind, phases.map(phase => phase.key), phaseKey, fromKey, resolved && resolved.ties.map(tie => [tie.id, tie.homeId, tie.awayId])]);
+    const token = JSON.stringify([competitions.map(item => [item.id, item.name, Boolean(item.knockout && item.knockout.enabled)]), select.value, game().match.catalogCompetitionId, kind, phases.map(phase => phase.key), phaseKey, fromKey, resolved && resolved.ties.map(tie => [tie.id, tie.homeId, tie.awayId])]);
     if (token === cupToken || select.closest('.live-cup-card').contains(document.activeElement)) return;
     cupToken = token;
     const previous = select.value;
     select.textContent = '';
     select.appendChild(new Option('Do jogo (Preparar jogo)', ''));
-    competitions.forEach(item => select.appendChild(new Option(item.name, item.id)));
+    competitions.forEach(item => select.appendChild(new Option(item.knockout && item.knockout.enabled ? item.name : `${item.name} (sem mata-mata)`, item.id)));
     select.value = [...select.options].some(option => option.value === previous) ? previous : '';
     phaseSelect.textContent = '';
     phases.forEach(phase => phaseSelect.appendChild(new Option(phase.name, phase.key)));
@@ -511,7 +525,11 @@
     fromSelect.value = fromKey;
     const box = $('#cupTies');
     box.textContent = '';
-    if (!competition) box.appendChild(Object.assign(document.createElement('span'), { className: 'hint', textContent: 'Escolha uma competição com mata-mata (Banco esportivo > competição > Mata-mata).' }));
+    const plainCup = !competition && (catalogData.competitions || []).find(item => item.id === (select.value || game().match.catalogCompetitionId || ''));
+    $('#cupEnable').hidden = !plainCup;
+    if (plainCup) $('#cupEnable').textContent = `Ligar o mata-mata de ${plainCup.name}`;
+    $('#cupTiesField').style.display = kind === 'phase' || !competition ? '' : 'none';
+    if (!competition) box.appendChild(Object.assign(document.createElement('span'), { className: 'hint', textContent: plainCup ? `${plainCup.name} não tem mata-mata. Ligue aqui e monte os confrontos em Banco esportivo > competição > Mata-mata.` : 'Escolha uma competição com mata-mata (Banco esportivo > competição > Mata-mata).' }));
     (resolved ? resolved.ties : []).forEach((tie, index) => {
       const input = Object.assign(document.createElement('input'), { type: 'checkbox', checked: cupChecked.has(tie.id) });
       input.addEventListener('change', () => { if (input.checked) cupChecked.add(tie.id); else cupChecked.delete(tie.id); });
@@ -548,6 +566,7 @@
     const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 8)));
     const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
     if (!competitionId) return control.toast('Escolha a competição (ou ligue o jogo a uma competição em Preparar jogo).', true);
+    createEmptyTable(competitionId);
     const request = {
       id: Date.now(), action: 'show', competitionId, groupId: $('#tableGroup').value || '', kind: tableKind, mode: $('#tableMode').value,
       page: Math.max(1, Math.min(10, Math.round(Number($('#tablePage').value) || 1))), top: Math.max(1, Math.min(20, Math.round(Number($('#tableTop').value) || 4))),
@@ -1282,6 +1301,17 @@
       if (toggle.checked && !window.confirm(`Ligar a chave pelo SofaScore? O mata-mata de ${competition.name} no Banco passa a ser trocado pelo do SofaScore a cada 2 minutos (o que foi digitado à mão é substituído).`)) { toggle.checked = false; return; }
       control.queuePatch({ visual: { liveRounds: { [competition.id]: { cup: { enabled: toggle.checked } } } } });
       renderCupFeed();
+    });
+    $('#cupEnable').addEventListener('click', () => {
+      const catalogData = state().catalog || {};
+      const id = $('#cupCompetition').value || game().match.catalogCompetitionId || '';
+      const competition = (catalogData.competitions || []).find(item => item.id === id);
+      if (!competition) return;
+      const count = (competition.participantIds || []).length;
+      const startPhase = count > 32 ? 'r64' : count > 16 ? 'r32' : count > 8 ? 'r16' : 'qf';
+      control.queuePatch({ catalog: { ...catalogData, competitions: catalogData.competitions.map(item => (item.id === id ? { ...item, knockout: { ...(item.knockout || {}), enabled: true, startPhase } } : item)) } });
+      cupToken = '';
+      control.toast(`Mata-mata ligado em ${competition.name}. Monte os confrontos no Banco.`);
     });
     ['#cupCompetition', '#cupKind', '#cupPhase', '#cupFrom'].forEach(selector => $(selector).addEventListener('change', () => { cupToken = ''; renderCupCard(); }));
     $('#cupShowButton').addEventListener('click', showCup);

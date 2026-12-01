@@ -252,5 +252,14 @@
     return standingsTable(competition, catalog, groupId, round);
   }
 
-  window.PlacarStandings = { TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
+  // Competição feita à mão, sem tabela ainda: todos os participantes zerados (sem grupos; com grupos, os times são postos
+  // neles no Banco). null = já tem tabela ou não dá para montar sozinho.
+  function emptyTable(competition) {
+    if (!competition || ((competition.format || {}).groups || []).length || !(competition.participantIds || []).length) return null;
+    if (Object.values(competition.standings || {}).some(rows => rows.length)) return null;
+    return { ...competition, standings: { ...(competition.standings || {}), main: competition.participantIds.map(teamId => ({ teamId, w: 0, d: 0, l: 0, gf: 0, ga: 0 })) } };
+  }
+
+  window.PlacarStandings = {
+    emptyTable, TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
 })();

@@ -199,6 +199,7 @@
               <label id="tableTopField">Quantos<input id="tableTop" type="number" min="1" max="20" value="4"></label>
               <label id="tableTeamsField">Times (Ctrl para vários)<select id="tableTeams" multiple size="5"></select></label>
             </div>
+            <p id="tableEmptyHint" class="hint" hidden></p>
             <div class="table-live">
               <label class="switch"><input id="tableLive" type="checkbox"><span></span>Classificação ao vivo (tabela + jogos da rodada, com ▲▼)</label>
               <b class="table-live-title">Jogos da rodada</b>
@@ -352,7 +353,7 @@
             </div>
             <div class="table-feed"><label class="switch"><input id="cupSofaScoreToggle" type="checkbox"><span></span>Chave pelo SofaScore</label><span id="cupSofaScoreInfo" class="hint"></span><button id="cupRefreshNow" type="button" class="chip" title="O alimentador lê agora a chave desta copa no SofaScore, mesmo sem jogo dela ligado">⟳ Atualizar agora</button></div>
             <div class="cup-broadcast"><span id="cupBroadcastInfo" class="hint"></span><button id="cupRecordButton" class="button ghost">Gravar resultado</button></div>
-            <div id="cupTiesField" class="cup-ties"><b>Confrontos (nenhum marcado = todos)</b><div id="cupTies" class="cup-tie-list"></div></div>
+            <button id="cupEnable" type="button" class="button small" hidden>Ligar o mata-mata</button><div id="cupTiesField" class="cup-ties"><b>Confrontos (nenhum marcado = todos)</b><div id="cupTies" class="cup-tie-list"></div></div>
             <div class="stat-footer"><button id="cupShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="cupSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="cupFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="cupHideButton" class="button ghost">Retirar</button><span class="page-step"><button class="chip" data-page-step="-1" title="Página anterior da tela no ar">◀ Página</button><button class="chip" data-page-step="1" title="Página seguinte da tela no ar">Página ▶</button></span></div>
           </article>
           <article class="card live-events-card" data-live-section="events">

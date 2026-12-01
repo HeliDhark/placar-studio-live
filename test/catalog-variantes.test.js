@@ -13,7 +13,7 @@ const root = path.resolve(__dirname, '..');
 const plain = value => JSON.parse(JSON.stringify(value));
 const window = {};
 const context = vm.createContext({ window, Math, JSON, Number, String, Object, Array, Set, Map, Date, parseInt, parseFloat, RegExp, encodeURIComponent, Infinity, Intl });
-for (const file of ['common', 'control-rules', 'catalog-apply', 'round-feed']) vm.runInContext(fs.readFileSync(path.join(root, `public/js/${file}.js`), 'utf8'), context);
+for (const file of ['common', 'control-rules', 'catalog-apply', 'standings', 'round-feed']) vm.runInContext(fs.readFileSync(path.join(root, `public/js/${file}.js`), 'utf8'), context);
 const A = window.PlacarCatalogApply;
 const bank = () => ({
   places: [{ id: 'br', kind: 'country', name: 'Brasil', parentId: 'world' }], categories: [{ id: 'cat_gols', name: 'Copa do Gols' }, { id: 'cat_9', name: 'Sub-9' }],
@@ -125,4 +125,14 @@ test('escalação: nome digitado liga ao Banco, atualizar mantém a montada, tro
   const toEmpty = A.swapLineup({ starters: [{ name: '', position: 'DF' }], bench: [{ name: 'A', position: '' }, { name: 'B', position: '' }] }, { list: 'bench', index: 0 }, { list: 'starters', index: 0 });
   assert.deepEqual([toEmpty.starters[0].name, toEmpty.starters[0].position, toEmpty.bench.length], ['A', 'DF', 1]);
   assert.equal(A.swapLineup(lineup, { list: 'bench', index: 9 }, { list: 'starters', index: 0 }), null);
+});
+
+test('competição feita à mão: a tabela nasce zerada com os participantes', () => {
+  const S = window.PlacarStandings;
+  const copa = { id: 'x', participantIds: ['fla', 'cru'], format: { groups: [] }, standings: {} };
+  assert.deepEqual(plain(S.emptyTable(copa).standings.main).map(row => [row.teamId, row.w, row.ga]), [['fla', 0, 0], ['cru', 0, 0]]);
+  assert.equal(S.emptyTable({ ...copa, standings: { main: [{ teamId: 'fla' }] } }), null);
+  assert.equal(S.emptyTable({ ...copa, format: { groups: [{ id: 'a' }] } }), null);
+  assert.equal(S.emptyTable({ ...copa, participantIds: [] }), null);
+  assert.equal(S.emptyTable(null), null);
 });
