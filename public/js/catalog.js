@@ -96,8 +96,8 @@
     if (name === 'competitions') {
       renderCompetitionCandidates(snapshot.participants);
       if (snapshot.standings && standingsEditor) standingsEditor.restore(snapshot.standings);
-      if (snapshot.knockout && knockoutEditor) knockoutEditor.restore(snapshot.knockout);
       if (snapshot.matches && matchesEditor) matchesEditor.restore(snapshot.matches);
+      if (snapshot.knockout && knockoutEditor) knockoutEditor.restore(snapshot.knockout);
     }
     $$('.catalog-membership-row', editorRoot(name) || document.createElement('div')).forEach(row => {
       if (!snapshot.photos.has(row.dataset.teamId)) return;
@@ -405,7 +405,8 @@
   function formSeason() {
     const select = $('#catalogCompetitionSeason');
     if (!select.value || select.dataset.tournament !== formTournament()) return null;
-    return { tournamentId: select.dataset.tournament, id: select.value, name: select.selectedOptions[0].textContent, autoUpdate: $('#catalogCompetitionSeasonAuto').checked };
+    return { tournamentId: select.dataset.tournament, id: select.value, name: select.selectedOptions[0].textContent, autoUpdate: $('#catalogCompetitionSeasonAuto').checked,
+      ...($('#catalogCompetitionRecordMatches').checked ? { recordMatches: true } : {}) };
   }
 
   function invalidateSeasonRequests() {
@@ -427,6 +428,8 @@
     select.value = selection?.id || '';
     $('#catalogCompetitionSeasonAuto').disabled = !select.value;
     $('#catalogCompetitionSeasonAuto').checked = Boolean(selection?.autoUpdate);
+    $('#catalogCompetitionRecordMatches').disabled = !select.value;
+    $('#catalogCompetitionRecordMatches').checked = Boolean(selection?.recordMatches);
     return options.size;
   }
 
@@ -520,8 +523,8 @@
     renderCompetitionCandidates(competition.participantIds || []);
     fillCompetitionSource(competition, resetSource);
     if (standingsEditor) standingsEditor.load(competition);
-    if (knockoutEditor) knockoutEditor.load(competition);
     if (matchesEditor) matchesEditor.load(competition, resetSource);
+    if (knockoutEditor) knockoutEditor.load(competition);
     markLoaded('competitions');
   }
 
@@ -1104,6 +1107,7 @@
   }) : null;
   // Mata-mata da competição (editor próprio).
   const knockoutEditor = window.PlacarCatalogKnockout ? window.PlacarCatalogKnockout.create({
+    getGroupDraft: () => ({ ...standingsEditor?.value(), ...matchesEditor?.value() }),
     getCatalog: () => catalog(),
     getParticipants: () => checkedValues('#catalogCompetitionParticipants input')
   }) : null;
@@ -1317,7 +1321,7 @@
           participantType: $('#catalogCompetitionParticipantType').value, category: $('#catalogCompetitionCategory').value, playersPerSide: Number($('#catalogCompetitionPerSide').value),
           participantIds: checkedValues('#catalogCompetitionParticipants input'),
           sourceUrl: entity('competitions')?.sourceUrl || '',
-          ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor ? knockoutEditor.value() : {}),
+          ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor && !entity('competitions')?.sofaCupEnabled ? knockoutEditor.value() : {}),
           ...(matchesEditor ? matchesEditor.forSave(entity('competitions')) : {}),
           externalIds: { ...entity('competitions')?.externalIds, sofascore: formTournament() }, sofaSeason: formSeason()
         });
@@ -1510,6 +1514,8 @@
       const auto = $('#catalogCompetitionSeasonAuto');
       auto.disabled = !event.target.value;
       auto.checked = Boolean(event.target.value);
+      $('#catalogCompetitionRecordMatches').disabled = !event.target.value;
+      $('#catalogCompetitionRecordMatches').checked = false;
       $('#catalogCompetitionSeasonStatus').textContent = 'Clique em Salvar competição para confirmar a edição.';
     });
     $('#catalogCompetitionIdSofascore').addEventListener('input', event => setTournament(tournamentId(event.target.value)));
@@ -1617,7 +1623,7 @@
         if (!target.current()) return;
         const { catalog: next, created } = window.PlacarCatalogApply.addCupTeams(catalog(), target.competitionId, cup);
         const competition = next.competitions.find(item => item.id === target.competitionId);
-        competition.knockout = window.PlacarCupFeed.mergeCupTree(next, competition, cup).knockout;
+        competition.knockout = { ...window.PlacarCupFeed.mergeCupTree(next, competition, cup).knockout, seeding: 'manual' };
         competition.externalIds = { ...(competition.externalIds || {}), sofascore: id };
         const ties = cup.phases.reduce((sum, phase) => sum + phase.ties.filter(tie => tie.home && tie.away).length, 0);
         const names = { r64: '32 avos', r32: '16 avos', r16: 'oitavas', qf: 'quartas', sf: 'semifinal', final: 'final' };

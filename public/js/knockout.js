@@ -12,11 +12,11 @@
     { key: 'final', name: 'Final', title: 'FINAL', ties: 1 }
   ];
   const THIRD = { key: 'third', name: 'Disputa de 3º lugar', title: 'DISPUTA DE 3º LUGAR', ties: 1 };
-  const START_PHASES = ['r64', 'r32', 'r16', 'qf'];
+  const START_PHASES = ['r64', 'r32', 'r16', 'qf', 'sf'];
   const DEFAULT_LEGS = { r64: 1, r32: 1, r16: 2, qf: 2, sf: 2, final: 1, third: 1 };
 
   function defaultKnockout() {
-    return { enabled: false, startPhase: 'r16', legs: { ...DEFAULT_LEGS }, thirdPlace: false, ties: {} };
+    return { enabled: false, startPhase: 'r16', legs: { ...DEFAULT_LEGS }, thirdPlace: false, seeding: 'manual', groupsFinished: false, slots: {}, ties: {} };
   }
 
   // Da fase de início até a final; o 3º lugar (opcional) entra antes da final.
@@ -62,8 +62,47 @@
 
   const loserOf = tie => (tie.result.winnerId ? (tie.result.winnerId === tie.homeId ? tie.awayId : tie.homeId) : '');
 
-  // Preenche os times das fases seguintes (vencedores; perdedores das semis no 3º lugar) e calcula cada resultado.
-  function resolveKnockout(competition) {
+  function groupTemplate(groups, template) {
+    if (!['2', '4', '8', 'thirds'].includes(String(template))) return null;
+    const count = template === 'thirds' ? 6 : Number(template);
+    if (![2, 4, 6, 8].includes(count) || groups.length !== count) return null;
+    const place = (index, position) => ({ group: groups[index].id, position });
+    const slots = [];
+    if (template === 'thirds') {
+      // Seis líderes, seis vice-líderes e os quatro melhores terceiros.
+      for (let i = 0; i < 4; i++) slots.push({ home: place(i, 1), away: { thirdRank: i + 1 } });
+      slots.push({ home: place(4, 1), away: place(5, 2) }, { home: place(5, 1), away: place(4, 2) },
+        { home: place(0, 2), away: place(1, 2) }, { home: place(2, 2), away: place(3, 2) });
+    } else {
+      for (const reverse of [0, 1]) {
+        for (let i = 0; i < count; i += 2) slots.push({ home: place(i + reverse, 1), away: place(i + 1 - reverse, 2) });
+      }
+    }
+    return { phase: count === 2 ? 'sf' : count === 4 ? 'qf' : 'r16', slots };
+  }
+
+  function groupFeed(competition, catalog, phase) {
+    const k = competition?.knockout;
+    if (!k) return null;
+    const slots = k.slots?.[phase];
+    if (k.seeding !== 'groups' || competition.sofaCupEnabled || !slots) return null;
+    const groups = competition.format?.groups || [];
+    const tables = new Map();
+    const pending = new Set(competition.tableMode === 'matches' ? (competition.matches || []).filter(match => match.status === 'pending').map(match => match.groupId) : []);
+    if (k.groupsFinished && catalog) {
+      for (const group of groups) {
+        if (!pending.has(group.id)) tables.set(group.id, window.PlacarStandings.standingsTable(competition, catalog, group.id));
+      }
+    }
+    const thirds = groups.map(group => tables.get(group.id)?.[2]);
+    const ranked = thirds.length && thirds.every(Boolean)
+      ? window.PlacarStandings.order(thirds, competition, window.PlacarStandings.generalGroupId(groups)) : [];
+    const team = slot => slot?.thirdRank ? ranked[slot.thirdRank - 1]?.teamId || ''
+      : tables.get(slot?.group)?.[slot.position - 1]?.teamId || '';
+    return index => ['home', 'away'].map(side => team(slots[index]?.[side]));
+  }
+
+  function resolveKnockout(competition, catalog) {
     const knockout = (competition && competition.knockout) || defaultKnockout();
     const stored = knockout.ties || {};
     const resolved = {};
@@ -80,9 +119,10 @@
       });
       resolved[phase.key] = { key: phase.key, name: phase.name, title: phase.title, legs, ties };
     };
+    const seeds = groupFeed(competition, catalog, order[0].key);
     order.forEach((phase, at) => {
       const previous = at ? resolved[order[at - 1].key].ties : null;
-      build(phase, previous ? index => [previous[index * 2].result.winnerId, previous[index * 2 + 1].result.winnerId] : null);
+      build(phase, previous ? index => [previous[index * 2].result.winnerId, previous[index * 2 + 1].result.winnerId] : seeds);
     });
     if (resolved.sf && phases.some(phase => phase.key === 'third')) build(THIRD, () => resolved.sf.ties.map(loserOf));
     return { phases: phases.map(phase => resolved[phase.key]) };
@@ -117,11 +157,11 @@
   // Chave do pacote: quartas, semis e final; o título da direita é a fase mais adiantada que já tem time.
   function bracketSnapshot(competition, catalog) {
     if (!competition || !competition.knockout || !competition.knockout.enabled) return null;
-    const phases = resolveKnockout(competition).phases;
+    const phases = resolveKnockout(competition, catalog).phases;
     const ties = {};
-    ['qf', 'sf', 'final'].forEach(key => { ties[key] = pairsOf(phases.find(phase => phase.key === key), catalog); });
+    ['qf', 'sf', 'final'].forEach(key => { const phase = phases.find(item => item.key === key); ties[key] = phase ? pairsOf(phase, catalog) : []; });
     const any = key => ties[key].some(pair => pair.home || pair.away);
-    const phaseTitle = any('final') ? 'FINAL' : any('sf') ? 'SEMIFINAL' : 'QUARTAS DE FINAL';
+    const phaseTitle = any('final') ? 'FINAL' : any('sf') || competition.knockout.startPhase === 'sf' ? 'SEMIFINAL' : 'QUARTAS DE FINAL';
     return { kind: 'bracket', title: titleOf(competition), phaseTitle, ties };
   }
 
@@ -142,7 +182,7 @@
 
   function fullBracketSnapshot(competition, catalog) {
     if (!competition || !competition.knockout || !competition.knockout.enabled) return null;
-    const phases = resolveKnockout(competition).phases;
+    const phases = resolveKnockout(competition, catalog).phases;
     if (!phases.some(phase => phase.key === 'r16')) return null;
     const rounds = {};
     ['r16', 'qf', 'sf', 'final'].forEach(key => {
@@ -155,7 +195,7 @@
   // Lista de confrontos de uma fase (todos ou os escolhidos), em páginas de 16.
   function phaseSnapshot(competition, catalog, phaseKey, tieIds = []) {
     if (!competition || !competition.knockout || !competition.knockout.enabled) return null;
-    const phase = resolveKnockout(competition).phases.find(item => item.key === phaseKey);
+    const phase = resolveKnockout(competition, catalog).phases.find(item => item.key === phaseKey);
     if (!phase) return null;
     const wanted = (tieIds || []).length ? new Set(tieIds) : null;
     const pairs = pairsOf(phase, catalog).filter(pair => !wanted || wanted.has(pair.id));
@@ -168,13 +208,13 @@
   // Jogo da transmissão (Modelo 3): a competição do jogo é a copa e os dois times formam um confronto.
   // Mandante do jogo = mandante do confronto → ida (ou jogo único); invertido → volta (ou jogo único invertido).
   // Placar e pênaltis sempre na orientação do confronto; pênaltis só se houve disputa e só na perna que decide.
-  function broadcastTie(competition, game) {
+  function broadcastTie(competition, game, catalog) {
     if (!competition || !competition.knockout || !competition.knockout.enabled || !game || !game.match) return null;
     if (game.match.catalogCompetitionId !== competition.id) return null;
     const homeId = game.teams && game.teams.home && game.teams.home.catalogTeamId;
     const awayId = game.teams && game.teams.away && game.teams.away.catalogTeamId;
     if (!homeId || !awayId) return null;
-    const phases = resolveKnockout(competition).phases;
+    const phases = resolveKnockout(competition, catalog).phases;
     // Da última fase para a primeira (o 3º lugar vem antes da final na lista).
     for (let at = phases.length - 1; at >= 0; at -= 1) {
       const phase = phases[at];
@@ -219,22 +259,22 @@
     return copy;
   }
 
-  function liveKnockout(competition, game) {
-    const found = broadcastTie(competition, game);
+  function liveKnockout(competition, game, catalog) {
+    const found = broadcastTie(competition, game, catalog);
     return found && found.status !== 'pending' ? withBroadcast(competition, found) : competition;
   }
 
-  function recordBroadcast(competition, game) {
-    const found = broadcastTie(competition, game);
+  function recordBroadcast(competition, game, catalog) {
+    const found = broadcastTie(competition, game, catalog);
     return found && found.status !== 'pending' ? withBroadcast(competition, found) : null;
   }
 
   // Faixa "Confronto do jogo": linhas na orientação do placar (casa do jogo à esquerda).
-  function tieStripRows(competition, game) {
-    const found = broadcastTie(competition, game);
+  function tieStripRows(competition, game, catalog) {
+    const found = broadcastTie(competition, game, catalog);
     if (!found) return null;
-    const live = liveKnockout(competition, game);
-    const phase = resolveKnockout(live).phases.find(item => item.key === found.phaseKey);
+    const live = liveKnockout(competition, game, catalog);
+    const phase = resolveKnockout(live, catalog).phases.find(item => item.key === found.phaseKey);
     const tie = phase.ties[found.index];
     const side = score => (found.flipped ? [score.away, score.home] : [score.home, score.away]).map(String);
     const row = (label, score) => { const [home, away] = side(score); return { label, home, away }; };
@@ -250,13 +290,13 @@
   }
 
   // Volta com a ida gravada: base do agregado do placar (orientação do jogo).
-  function aggregateBase(competition, game) {
-    const found = broadcastTie(competition, game);
+  function aggregateBase(competition, game, catalog) {
+    const found = broadcastTie(competition, game, catalog);
     if (!found || found.leg !== 'leg2') return null;
     const tie = ((competition.knockout.ties || {})[found.phaseKey] || [])[found.index];
     if (!tie || !tie.leg1) return null;
     return { tieId: found.tieId, home: found.flipped ? tie.leg1.away : tie.leg1.home, away: found.flipped ? tie.leg1.home : tie.leg1.away };
   }
 
-  window.PlacarKnockout = { PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout, slotView, bracketSnapshot, fullBracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
+  window.PlacarKnockout = { PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, groupTemplate, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout, slotView, bracketSnapshot, fullBracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
 })();

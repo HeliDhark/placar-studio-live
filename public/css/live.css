@@ -269,13 +269,28 @@ body[data-active-page="live"] .page-heading p{display:none}
 .catalog-standings .standings-number{width:64px;min-height:32px;padding:4px 6px}
 .catalog-standings .standings-name{width:220px;min-height:32px;padding:4px 8px}
 .catalog-standings .standings-add{width:auto;min-height:32px}
-.standings-table{display:flex;flex-direction:column;gap:4px;margin-top:8px}
-.standings-row{display:grid;grid-template-columns:44px minmax(140px,1fr) repeat(5,70px) 40px 40px 44px 150px 110px;align-items:center;gap:6px}
+.standings-table{container-type:inline-size;min-width:0;display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.standings-row{display:grid;grid-template-columns:40px minmax(96px,1fr) repeat(5,52px) repeat(3,32px) repeat(2,58px) 138px 170px;align-items:center;gap:6px}
 .standings-guaranteed{min-height:32px;padding:4px 6px;font-size:12px}
 .standings-head{font-size:11px;font-weight:800;opacity:.8}
 .standings-pos{padding:6px 0 6px 10px;font-weight:800}
 .standings-team{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .standings-actions{display:flex;gap:4px}
+.catalog-standings .standings-cell{display:flex;min-width:0;flex-direction:column;gap:2px}
+.catalog-standings .standings-cell>span:first-child{display:none}
+.catalog-standings .standings-cell .standings-number{width:100%;box-sizing:border-box}
+.standings-handle{cursor:grab}
+.standings-restore{align-self:flex-start}
+.standings-row .standings-actions{flex-wrap:wrap}
+@container (max-width:1040px){
+  .standings-table .standings-head{display:none}
+  .standings-row{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px 0;border-bottom:1px solid currentColor}
+  .standings-row .standings-team{grid-column:span 4;font-weight:700}
+  .catalog-standings .standings-cell>span:first-child{display:block;font-size:11px}
+  .standings-row .standings-guaranteed{grid-column:span 2;min-width:0}
+  .standings-row .standings-actions{grid-column:span 3;justify-content:flex-end}
+  .standings-row .standings-actions button{min-width:32px;min-height:34px}
+}
 .catalog-standings .standings-line input[type=color]{width:52px;min-height:32px;padding:2px;flex:none}
 
 /* Tabelas (Ao vivo) */
@@ -300,6 +315,11 @@ body[data-active-page="live"] .page-heading p{display:none}
 .knockout-table.single-leg .knockout-row{grid-template-columns:28px minmax(150px,1fr) minmax(150px,1fr) 118px 118px 110px minmax(150px,1fr)}
 .knockout-head{font-size:12px;opacity:.75}
 .knockout-row select{min-width:0}
+.catalog-standings .standings-block[hidden]{display:none}
+.knockout-slot{display:flex;align-items:center;gap:3px;min-width:0}
+.knockout-slot select{flex:1}
+.knockout-slot button{cursor:grab}
+.knockout-slot button[aria-pressed=true]{outline:2px solid currentColor}
 .knockout-score{display:flex;align-items:center;gap:3px}
 .knockout-score .standings-number{width:50px;min-width:0}
 .knockout-number{text-align:center;font-weight:800}

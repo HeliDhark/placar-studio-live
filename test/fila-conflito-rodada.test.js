@@ -22,7 +22,7 @@ test('a fila adota o estado do conflito uma vez e envia as ações seguintes da 
   const document = {
     addEventListener() {}, querySelectorAll() { return []; }, createElement() { return {}; },
     querySelector(id) {
-      if (!elements.has(id)) elements.set(id, { appendChild() {}, classList: { add() {}, remove() {}, toggle() {} } });
+      if (!elements.has(id)) elements.set(id, { dataset: {}, replaceChildren() {}, appendChild() {}, classList: { add() {}, remove() {}, toggle() {} } });
       return elements.get(id);
     }
   };
@@ -31,7 +31,7 @@ test('a fila adota o estado do conflito uma vez e envia as ações seguintes da 
   const server = fresh();
   server.catalog.competitions[0].matches.push({ id: 'outra-aba' });
   const window = { PlacarRules: { missingOutput() {}, onAirScenes: () => [] }, Placar: {
-    gameItems: state => state.games.items, resolveGame: state => state.games.items[0],
+    visualItems: () => [], gameItems: state => state.games.items, resolveGame: state => state.games.items[0],
     api: { patch: async wire => {
       requested.push(wire);
       if (wire.competitionChanges) throw Object.assign(Error('Conflito'), { status: 409, currentState: structuredClone(server) });
@@ -39,7 +39,7 @@ test('a fila adota o estado do conflito uma vez e envia as ações seguintes da 
       return structuredClone(server);
     } }
   } };
-  const env = vm.createContext({ window, document, location: new URL('http://localhost/'), setTimeout, clearTimeout });
+  const env = vm.createContext({ window, document, Option: class {}, localStorage: { getItem: () => null }, location: new URL('http://localhost/'), setTimeout, clearTimeout });
   for (const name of ['patch-queue','control-core']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/js/' + name + '.js'), 'utf8'), env);
   const control = window.PlacarControl;
   control.replaceState(fresh());

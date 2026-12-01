@@ -79,3 +79,28 @@ test('o automático ao reabrir consulta somente as edições vencidas e habilita
   assert.deepEqual(due.map(target => [target.competitionId, target.tournamentId, target.seasonId, target.wantCalendar]),
     [['liga0', '325', '100', true]]);
 });
+
+test('registro automático persiste por edição e reconcilia calendário e rodada com exibição desligada', () => {
+  for (const enabled of [false, true]) {
+    const season = { ...binding('100'), ...(enabled ? {recordMatches: true} : {}) };
+    const s = make(season);
+    assert.deepEqual(s.catalog.competitions[0].sofaSeason, season);
+    s.catalog.teams = ['Azul','Vermelho'].map((name,i) => ({id:'t'+i, name, externalIds:{sofascore:String(11*(i+1))}}));
+    const competition = s.catalog.competitions[0];
+    competition.participantIds = ['t0','t1'];
+    const event = fixture('6','pending');
+    s.visual.liveRounds.liga0 = { feed:{ enabled:false } };
+    assert.ok(applyCompetitionFeed(payload('100','liga0',[event]),s));
+    assert.equal(competition.matches.length, enabled ? 1 : 0);
+    const feed = {competitionId:'liga0', roundFeed:{tournamentId:'325',seasonId:'100',round:3,games:[fixture('6','finished')]}};
+    applyCompetitionFeed(feed,s);
+    applyCompetitionFeed(feed,s);
+    assert.equal(s.visual.liveRounds.liga0.feed.enabled,false);
+    assert.equal(competition.matches.length,enabled ? 1 : 0);
+    if (enabled) {
+      assert.equal(competition.matches[0].status,'finished');
+      assert.equal(competition.matches[0].homeScore,0);
+      assert.equal(applyCompetitionFeed(payload('200'),s),false);
+    }
+  }
+});

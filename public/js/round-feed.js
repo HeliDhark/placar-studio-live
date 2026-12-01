@@ -101,7 +101,16 @@
   }
 
   // Tabela oficial do SofaScore: linhas dos times reconhecidos, na ordem do SofaScore; os outros vão para o cadastro.
-  function buildOfficialTable(catalog, feed) {
+  function preserveTablePoints(rows, previous) {
+    const saved = new Map((previous || []).map(row => [row.teamId, row]));
+    return rows.map(row => {
+      const prior = saved.get(row.teamId);
+      return { ...row, ...(prior?.pointsAdjust ? { pointsAdjust: prior.pointsAdjust } : {}),
+        ...(prior?.pointsFixed != null ? { pointsFixed: prior.pointsFixed } : {}) };
+    });
+  }
+
+  function buildOfficialTable(catalog, feed, previous) {
     const result = { rows: [], order: [], unknownTeams: [], learnedIds: [] };
     if (!feed || !Array.isArray(feed.rows)) return result;
     [...feed.rows].sort((a, b) => (a.position || 0) - (b.position || 0)).forEach(row => {
@@ -115,6 +124,7 @@
       result.order.push(match.teamId);
       result.rows.push({ teamId: match.teamId, w: row.wins || 0, d: row.draws || 0, l: row.losses || 0, gf: row.scoresFor || 0, ga: row.scoresAgainst || 0 });
     });
+    result.rows = preserveTablePoints(result.rows, previous);
     return result;
   }
 
@@ -147,7 +157,7 @@
     const { groups, ids } = officialGroups((competition && competition.format) || {}, feedGroups);
     const result = { groups, standings: {}, order: {}, unknownTeams: [], learnedIds: [] };
     feedGroups.forEach((group, index) => {
-      const built = buildOfficialTable(catalog, { rows: group.rows || [] });
+      const built = buildOfficialTable(catalog, { rows: group.rows || [] }, competition.standings?.[ids[index]]);
       result.standings[ids[index]] = built.rows;
       result.order[ids[index]] = built.order;
       result.unknownTeams.push(...built.unknownTeams);
@@ -156,7 +166,7 @@
     return result;
   }
 
-  const api = { matchFeedTeam, matchGroupResolver, buildRoundFeed, buildOfficialTable, officialGroups, buildOfficialGroups, nameKey };
+  const api = { preserveTablePoints, matchFeedTeam, matchGroupResolver, buildRoundFeed, buildOfficialTable, officialGroups, buildOfficialGroups, nameKey };
   if (typeof window !== 'undefined') window.PlacarRoundFeed = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

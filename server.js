@@ -11,6 +11,7 @@ const { exec, spawn } = require('child_process');
 const { RemotePanelTunnel } = require('./remote-panel-tunnel');
 const { createZipStream } = require('./zip-export');
 const RoundFeed = require('./public/js/round-feed');
+const { registerCalendar } = require('./public/js/catalog-matches');
 const CupFeed = require('./public/js/cup-feed');
 const EventCentral = require('./public/js/event-central');
 const YoutubeTracks = require('./youtube-tracks');
@@ -310,7 +311,7 @@ function uniqueIds(values, maximum = 500) {
 
 // Tabelas (classificação) e IDs nas plataformas no Banco esportivo.
 const STANDINGS_TEMPLATES = ['brasileirao', 'champions', 'libertadores', 'liga', 'blank'];
-const STANDINGS_TIEBREAKERS = ['wins', 'goalDiff', 'goalsFor', 'fewerAgainst', 'fewerLosses'];
+const STANDINGS_TIEBREAKERS = ['wins', 'goalDiff', 'goalsFor', 'fewerAgainst', 'fewerLosses', 'headToHead'];
 const EXTERNAL_PLATFORMS = ['sofascore'];
 function normalizeExternalIds(source, fallback = {}) {
   const value = safeObject(source) ? source : {};
@@ -336,13 +337,23 @@ function normalizeStandingsFormat(source) {
   });
   return { template: STANDINGS_TEMPLATES.includes(value.template) ? value.template : 'blank', points: { win: pointValue(points.win, 3), draw: pointValue(points.draw, 1) }, tiebreakers, zones, groups };
 }
+function optionalPoints(value, min, max) {
+  if ((typeof value !== 'number' && typeof value !== 'string') || String(value).trim() === '' || !Number.isFinite(Number(value))) return null;
+  return Math.max(min, Math.min(max, Math.trunc(Number(value))));
+}
 function normalizeStandingsTables(source, keys) {
   const value = safeObject(source) ? source : {};
   const tables = {};
   keys.forEach(key => {
     if (!Array.isArray(value[key])) return;
     const seen = new Set();
-    tables[key] = value[key].filter(safeObject).slice(0, 64).map(row => ({ teamId: cleanId(row.teamId), w: tableCount(row.w), d: tableCount(row.d), l: tableCount(row.l), gf: tableCount(row.gf), ga: tableCount(row.ga), ...(cleanText(row.guaranteed, 40) ? { guaranteed: cleanText(row.guaranteed, 40) } : {}) }))
+    tables[key] = value[key].filter(safeObject).slice(0, 64).map(row => {
+      const adjust = optionalPoints(row.pointsAdjust, -99, 99);
+      const fixed = optionalPoints(row.pointsFixed, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
+      return { teamId: cleanId(row.teamId), w: tableCount(row.w), d: tableCount(row.d), l: tableCount(row.l), gf: tableCount(row.gf), ga: tableCount(row.ga),
+        ...(adjust ? { pointsAdjust: adjust } : {}), ...(fixed !== null ? { pointsFixed: fixed } : {}),
+        ...(cleanText(row.guaranteed, 40) ? { guaranteed: cleanText(row.guaranteed, 40) } : {}) };
+    })
       .filter(row => row.teamId && !seen.has(row.teamId) && seen.add(row.teamId));
   });
   return tables;
@@ -424,7 +435,7 @@ function normalizeMatches(source, teamIds, groups) {
 }
 // Mata-mata da copa: fases da fase de início até a final (3º lugar opcional, antes da final) e confrontos.
 const KNOCKOUT_PHASES = [['r64', 32], ['r32', 16], ['r16', 8], ['qf', 4], ['sf', 2], ['final', 1]];
-const KNOCKOUT_START = ['r64', 'r32', 'r16', 'qf'];
+const KNOCKOUT_START = ['r64', 'r32', 'r16', 'qf', 'sf'];
 const KNOCKOUT_LEGS = { r64: 1, r32: 1, r16: 2, qf: 2, sf: 2, final: 1, third: 1 };
 function normalizeKnockout(source) {
   const value = safeObject(source) ? source : {};
@@ -434,8 +445,16 @@ function normalizeKnockout(source) {
   const knockout = {
     enabled: Boolean(value.enabled), startPhase,
     legs: Object.fromEntries(Object.entries(KNOCKOUT_LEGS).map(([key, fallback]) => [key, [1, 2].includes(Number(legs[key])) ? Number(legs[key]) : fallback])),
-    thirdPlace, ties: {}
+    thirdPlace, seeding: value.seeding === 'groups' ? 'groups' : 'manual', groupsFinished: value.groupsFinished === true, slots: {}, ties: {}
   };
+  const slot = raw => {
+    if (Number.isInteger(raw?.thirdRank) && raw.thirdRank >= 1 && raw.thirdRank <= 4) return { thirdRank: raw.thirdRank };
+    if (cleanId(raw?.group) && Number.isInteger(raw?.position) && raw.position >= 1 && raw.position <= 64) return { group: cleanId(raw.group), position: raw.position };
+    return null;
+  };
+  for (const [key, count] of KNOCKOUT_PHASES) {
+    if (Array.isArray(value.slots?.[key])) knockout.slots[key] = value.slots[key].slice(0, count).map(pair => ({ home: slot(pair?.home), away: slot(pair?.away) }));
+  }
   if (!knockout.enabled) return knockout;
   const phases = KNOCKOUT_PHASES.slice(KNOCKOUT_PHASES.findIndex(([key]) => key === startPhase));
   if (thirdPlace) phases.splice(phases.length - 1, 0, ['third', 1]);
@@ -520,7 +539,8 @@ function selectedSeason(competition) {
   const item = competition && competition.sofaSeason;
   const tournamentId = providerId(competition?.externalIds?.sofascore);
   if (!tournamentId || !safeObject(item) || providerId(item.tournamentId) !== tournamentId || !providerId(item.id)) return null;
-  return { tournamentId, id: String(item.id), name: cleanText(item.name, 100) || String(item.id), autoUpdate: item.autoUpdate !== false };
+  return { tournamentId, id: String(item.id), name: cleanText(item.name, 100) || String(item.id), autoUpdate: item.autoUpdate !== false,
+    ...(item.recordMatches === true ? { recordMatches: true } : {}) };
 }
 
 function sameEdition(value, season) {
@@ -633,7 +653,16 @@ function applyRoundFeed(game, payload, target = state) {
   const competition = findFeedCompetition(game, tournamentId, target, cleanText(feed.seasonId, 20));
   if (!competition) return false;
   const current = target.visual.liveRounds[competition.id] || { games: [], closedGameId: '', closedEventIds: [] };
-  if (current.feed && current.feed.enabled === false) return false;
+  const season = selectedSeason(competition);
+  const record = season?.recordMatches && sameEdition(feed, season);
+  if (record) {
+    const games = feed.games.filter(g => g && providerId(g.eventId) && ['pending','live','finished','postponed','cancelled'].includes(g.status))
+      .map(g => ({ ...g, eventId: String(g.eventId), startAt: Number(g.startAt) || 0, round: Number(g.round || feed.round) }));
+    autoRegisterMatches(target, competition, season, { ...feed, games });
+  }
+  if (current.feed && current.feed.enabled === false) return Boolean(record);
+  const ticker = target.visual.tickerShow;
+  if (record && game.targeted && !current.feed && !(ticker?.enabled && ticker.competitionId === competition.id)) return true;
   const built = RoundFeed.buildRoundFeed(target.catalog, competition, feed, current.feed ? current.feed.games : []);
   saveLearnedIds(target, built.learnedIds);
   target.visual.liveRounds[competition.id] = {
@@ -641,6 +670,13 @@ function applyRoundFeed(game, payload, target = state) {
     feed: { enabled: true, source: 'sofascore', tournamentId, seasonId: cleanText(feed.seasonId, 20), round: Number(feed.round) || 0, updatedAt: Date.now(), games: built.games, unknownTeams: built.unknownTeams }
   };
   return true;
+}
+
+function autoRegisterMatches(target, competition, season, calendar) {
+  if (!season?.recordMatches || !sameEdition(calendar, season)) return;
+  if ((competition.matches || []).some(m => m.seasonId && !sameEdition(m, season))) return;
+  const result = registerCalendar(competition.matches || [], calendar, season, target.catalog, competition, RoundFeed);
+  competition.matches = result.matches;
 }
 
 // Tabela oficial pelo SofaScore (chave ligada, tabela única): troca a tabela do Banco pela oficial, com a ordem do
@@ -665,7 +701,7 @@ function applyStandingsFeed(game, payload, target = state) {
     return true;
   }
   if (((competition.format || {}).groups || []).length) return false;
-  const built = RoundFeed.buildOfficialTable(target.catalog, feed);
+  const built = RoundFeed.buildOfficialTable(target.catalog, feed, competition.standings?.main);
   saveLearnedIds(target, built.learnedIds);
   if (built.rows.length) {
     competition.standings = { ...(safeObject(competition.standings) ? competition.standings : {}), main: built.rows };
@@ -690,6 +726,7 @@ function applyCupFeed(body, target = state) {
   if (!live || !live.cup || live.cup.enabled !== true) return false;
   const merged = CupFeed.mergeCupTree(target.catalog, competition, body.cup);
   competition.knockout = normalizeKnockout(merged.knockout);
+  competition.sofaCupEnabled = true;
   live.cup = { ...live.cup, enabled: true, updatedAt: Date.now(), unknownTeams: normalizeUnknownTeams(merged.unknownTeams) };
   return true;
 }
@@ -719,7 +756,7 @@ function competitionFeedTargets(target = state, now = Date.now()) {
     const season = selectedSeason(competition);
     // Letreiro ligado nesta competição (ex.: copa sem "Jogos da rodada" ligado): lê a rodada também.
     const ticker = target && safeObject(target.visual) && safeObject(target.visual.tickerShow) ? target.visual.tickerShow : {};
-    const wantRound = Boolean(item.feed && item.feed.enabled !== false) || (!season && forced) || (ticker.enabled === true && ticker.competitionId === competition.id);
+    const wantRound = Boolean((season?.recordMatches && (season.autoUpdate || forced)) || (item.feed && item.feed.enabled !== false)) || (!season && forced) || (ticker.enabled === true && ticker.competitionId === competition.id);
     const wantStandings = competition.tableMode !== 'matches' && Boolean(item.official && item.official.enabled === true);
     const wantCup = Boolean(item.cup && item.cup.enabled === true);
     const calendar = sameEdition(item.calendar, season) ? item.calendar : null;
@@ -752,6 +789,7 @@ function applyCompetitionFeed(body, target = state) {
         : { tournamentId: season.tournamentId, seasonId: season.id, games: [], updatedAt: 0, ...previous,
           attemptedAt: now, error: cleanText(result.message, 220) || 'Não foi possível ler o calendário desta edição.' };
       if (calendar) { rounds[competition.id] = { ...live, calendar }; applied = true; }
+      if (calendar && body.calendar) autoRegisterMatches(target, competition, season, calendar);
     }
   }
   if (safeObject(body.standingsFeed) && applyStandingsFeed(pseudoGame, { standingsFeed: body.standingsFeed }, target)) applied = true;
@@ -803,7 +841,7 @@ function normalizeCatalog(source) {
     ...(() => {
       const format = normalizeStandingsFormat(item.format);
       const keys = ['main', ...format.groups.map(group => group.id)];
-      return { format, standings: normalizeStandingsTables(item.standings, keys), manualOrder: normalizeManualOrder(item.manualOrder, keys), round: normalizeRound(item.round), knockout: normalizeKnockout(item.knockout) };
+      return { format, standings: normalizeStandingsTables(item.standings, keys), manualOrder: normalizeManualOrder(item.manualOrder, keys), fixedOrder: normalizeManualOrder(item.fixedOrder, keys), round: normalizeRound(item.round), knockout: normalizeKnockout(item.knockout) };
     })(),
     externalIds: normalizeExternalIds(item.externalIds),
     ...(selectedSeason(item) ? { sofaSeason: selectedSeason(item) } : {}),
@@ -887,6 +925,7 @@ function normalizeCatalog(source) {
     // Tabela: só times que existem no Banco.
     Object.keys(item.standings).forEach(key => { item.standings[key] = item.standings[key].filter(row => teamIds.has(row.teamId)); });
     Object.keys(item.manualOrder).forEach(key => { item.manualOrder[key] = item.manualOrder[key].filter(id => teamIds.has(id)); });
+    Object.keys(item.fixedOrder).forEach(key => { item.fixedOrder[key] = item.fixedOrder[key].filter(id => teamIds.has(id)); });
     item.round.games = item.round.games.filter(game => teamIds.has(game.homeId) && teamIds.has(game.awayId));
     Object.values(item.knockout.ties).forEach(list => list.forEach(tie => ['homeId', 'awayId', 'winnerId'].forEach(key => { if (!teamIds.has(tie[key])) tie[key] = ''; })));
   });
@@ -1668,7 +1707,7 @@ function migrateState(value) {
     competitionId: cleanId(cup.competitionId),
     kind: ['phase', 'full'].includes(cup.kind) ? cup.kind : 'bracket',
     phase: ['r64', 'r32', 'r16', 'qf', 'sf', 'final', 'third'].includes(cup.phase) ? cup.phase : '',
-    from: ['r64', 'r32', 'r16', 'qf'].includes(cup.from) ? cup.from : '',
+    from: KNOCKOUT_START.includes(cup.from) ? cup.from : '',
     tieIds: uniqueIds(cup.tieIds, 32),
     seconds: cupSeconds ? Math.max(1, Math.min(120, cupSeconds)) : 10,
     fixed: Boolean(cup.fixed)
@@ -1984,6 +2023,9 @@ function migrateState(value) {
   value.officialNames = officialNames;
   if (migrateOldCatalog(value)) changed = true;
   const normalizedCatalog = normalizeCatalog(value.catalog);
+  for (const comp of normalizedCatalog.competitions) {
+    if (value.visual.liveRounds?.[comp.id]?.cup?.enabled) comp.sofaCupEnabled = true;
+  }
   if (JSON.stringify(value.catalog || {}) !== JSON.stringify(normalizedCatalog)) changed = true;
   value.catalog = normalizedCatalog;
   if (!safeObject(value.settings)) {

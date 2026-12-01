@@ -165,3 +165,38 @@ test('fullBracketSnapshot: oitavas à final, ida e volta separadas, eliminados e
   assert.equal(K.fullBracketSnapshot({ name: 'X', knockout: { enabled: false, startPhase: 'r16' } }, cat), null);
   assert.equal(plain(K.fullBracketSnapshot(cup({}, { startPhase: 'r32' }), cat)).rounds.r16.length, 8, 'começando antes, mostra das oitavas');
 });
+
+test('modelos de copa usam as vagas dos grupos, sem gravar os times derivados', () => {
+  vm.runInContext(fs.readFileSync(path.join(projectRoot, 'public/js/standings.js'), 'utf8'), box);
+  for (const [size, start] of [[2,'sf'],[4,'qf'],[6,'r16'],[8,'r16']]) {
+    const groups = Array.from({ length:size }, (_, i) => ({ id:'g' + i, name:'Grupo ' + i }));
+    const standings = Object.fromEntries(groups.map((g,i) => [g.id, [30,20,1+i,0].map((w,j) => ({teamId:g.id+'t'+j,w,d:0,l:0,gf:0,ga:0}))]));
+    const catalog = {teams:Object.values(standings).flat().map(row => ({id:row.teamId, name:row.teamId}))};
+    const model = K.groupTemplate(groups, size === 6 ? 'thirds' : String(size));
+    assert.equal(model.phase,start);
+    const k = {enabled:true, startPhase:start, seeding:'groups', slots:{[start]:model.slots}, ties:{}};
+    const comp = {format:{groups}, standings, knockout:k};
+    const first = () => K.resolveKnockout(comp,catalog).phases[0].ties;
+    assert.ok(first().every(tie => !tie.homeId && !tie.awayId));
+    k.groupsFinished = true;
+    const ids = first().flatMap(tie => [tie.homeId,tie.awayId]);
+    assert.equal(new Set(ids).size, size === 6 ? 16 : size * 2);
+    assert.equal(ids[0],'g0t0');
+    if (size === 6) assert.deepEqual(plain(first().slice(0,4).map(t => t.awayId)), ['g5t2','g4t2','g3t2','g2t2']);
+    else assert.equal(ids[1],'g1t1');
+    assert.deepEqual(k.ties,{});
+    comp.tableMode = 'matches';
+    comp.matches = [{groupId:'g0',homeId:'g0t0',awayId:'g0t1',status:'pending'}];
+    assert.equal(first()[0].homeId,'');
+    if (size === 6) assert.equal(first()[0].awayId,'');
+    comp.tableMode = 'manual';
+    const snapshot = K.phaseSnapshot(comp,catalog,start);
+    assert.equal(snapshot.pages[0][0].home.teamId,ids[0]);
+    assert.ok(K.bracketSnapshot(comp,catalog));
+    k.ties[start] = [{homeId:'manual'}];
+    assert.equal(first()[0].homeId,'manual');
+    comp.sofaCupEnabled = true;
+    assert.equal(first()[0].awayId,'');
+    assert.equal(first()[0].homeId,'manual');
+  }
+});

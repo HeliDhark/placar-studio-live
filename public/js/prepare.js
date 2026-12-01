@@ -225,6 +225,32 @@
     }
   }
 
+  function renderTactics(team, count) {
+    const presets = ['2-2','1-2-1','2-2-1','3-2','2-3-1','3-2-1','2-3-2','3-3-1','3-3-2','3-4-1','4-3-2','3-4-2','4-3-3','4-4-2','4-2-3-1','3-5-2'];
+    const choices = presets.filter(text => text.split('-').reduce((sum, n) => sum + Number(n), 0) === count - 1);
+    const quick = $('#lineupQuickFormation');
+    quick.replaceChildren(new Option('Escolher formação', ''), ...choices.map(text => new Option(text, text)));
+    quick.value = choices.includes(team.formation) ? team.formation : '';
+    const starters = (team.starters || []).slice(0, count);
+    const lines = window.Placar.lineupLines({ ...team, starters });
+    const spots = window.Placar.lineupPitch(lines);
+    const buttons = lines.flat().map((player, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.draggable = true;
+      button.dataset.list = 'starters';
+      button.dataset.index = starters.indexOf(player);
+      button.dataset.lineupSwap = '';
+      button.className = 'tactics-player';
+      button.style.left = (50 + (spots[i].x + 10) / 5.5) + '%';
+      button.style.bottom = (7 - spots[i].y / 6.5) + '%';
+      button.title = player.name;
+      button.textContent = [player.number, window.Placar.shortPlayerName(player.name)].filter(Boolean).join(' ');
+      return button;
+    });
+    $('#lineupPitchBoard').replaceChildren(...buttons);
+  }
+
   function renderLineups(force = false) {
     if (!state()) return;
     renderLineupStatus();
@@ -252,6 +278,7 @@
     starters.textContent = '';
     const perSide = apply.playersPerSide(game.match.playersPerSide);
     $('#lineupPerSide').value = String(perSide);
+    renderTactics(team, perSide);
     (team.starters || []).slice(0, perSide).forEach((player, index) => starters.appendChild(lineupPlayerRow(player, index, 'starters')));
     const bench = $('#lineupBenchList');
     bench.textContent = '';
@@ -277,6 +304,7 @@
     // Só o SofaScore vira manual (para não ser trocado por cima); o time do Banco continua ligado ao Banco.
     if (wasAutomatic || lineupSource(lineups) !== 'catalog') lineups[lineupEditorSide].source = 'manual';
     queuePatch({ lineups }, delay);
+    renderTactics(lineups[lineupEditorSide], apply.playersPerSide(activeGame().match.playersPerSide));
     if (wasAutomatic) toast('Edição manual ativada para esta escalação.');
   }
 
@@ -465,6 +493,11 @@
       lastLineupRender = '';
       queuePatch({ match: { playersPerSide: count }, lineups });
     });
+    $('#lineupQuickFormation').addEventListener('change', event => {
+      if (!event.target.value) return;
+      patchLineup(lineups => { lineups[lineupEditorSide].formation = event.target.value; });
+      renderLineups(true);
+    });
     $('#lineupFormation').addEventListener('input', event => patchLineup(lineups => {
       lineups[lineupEditorSide].formation = String(event.target.value || '').slice(0, 20);
     }, 120));
@@ -552,7 +585,7 @@
     let picked = null;
     let pickedSide = '';
     const spotOf = row => (row ? { list: row.dataset.list, index: Number(row.dataset.index) } : null);
-    const clearPick = () => { picked = null; document.querySelectorAll('.lineup-player-row.is-picked,.lineup-player-row.is-over').forEach(row => row.classList.remove('is-picked', 'is-over')); };
+    const clearPick = () => { picked = null; document.querySelectorAll('.lineup-player-row.is-picked,.lineup-player-row.is-over,.tactics-player.is-picked,.tactics-player.is-over').forEach(row => row.classList.remove('is-picked', 'is-over')); };
     const swapSpots = (from, to) => {
       const lineups = editableLineups();
       const next = apply.swapLineup(lineups[lineupEditorSide], from, to);
@@ -562,10 +595,10 @@
       lastLineupRender = '';
       renderLineups(true);
     };
-    ['#lineupStarterList', '#lineupBenchList'].forEach(selector => {
+    ['#lineupStarterList', '#lineupBenchList', '#lineupPitchBoard'].forEach(selector => {
       const root = $(selector);
       root.addEventListener('dragstart', event => {
-        const row = event.target.closest && event.target.closest('.lineup-player-row');
+        const row = event.target.closest && event.target.closest('.lineup-player-row,.tactics-player');
         if (!row) return;
         clearPick();
         picked = spotOf(row);
@@ -575,14 +608,14 @@
         event.dataTransfer.setData('text/plain', row.dataset.index);
       });
       root.addEventListener('dragover', event => {
-        const row = event.target.closest('.lineup-player-row');
+        const row = event.target.closest('.lineup-player-row,.tactics-player');
         if (!picked || !row) return;
         event.preventDefault();
-        document.querySelectorAll('.lineup-player-row.is-over').forEach(item => { if (item !== row) item.classList.remove('is-over'); });
+        document.querySelectorAll('.lineup-player-row.is-over,.tactics-player.is-over').forEach(item => { if (item !== row) item.classList.remove('is-over'); });
         row.classList.add('is-over');
       });
       root.addEventListener('drop', event => {
-        const row = event.target.closest('.lineup-player-row');
+        const row = event.target.closest('.lineup-player-row,.tactics-player');
         if (!picked || !row || pickedSide !== lineupEditorSide) return;
         event.preventDefault();
         swapSpots(picked, spotOf(row));
@@ -591,7 +624,7 @@
       root.addEventListener('click', event => {
         const button = event.target.closest('[data-lineup-swap]');
         if (!button) return;
-        const row = button.closest('.lineup-player-row');
+        const row = button.closest('.lineup-player-row,.tactics-player');
         if (picked && pickedSide === lineupEditorSide) { swapSpots(picked, spotOf(row)); return; }
         picked = spotOf(row);
         pickedSide = lineupEditorSide;

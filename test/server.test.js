@@ -435,9 +435,9 @@ test('tabelas: servidor normaliza formato, classificação e IDs nas plataformas
     competitions: [
       { id: 'velha', name: 'Velha', logo, participantType: 'club', participantIds: ['time-a'] },
       { id: 'liga', name: 'Liga', logo, participantType: 'club', participantIds: ['time-a', 'time-b', 'time-c'], externalIds: { flashscore: 'bra1', sofascore: '325' },
-        format: { template: 'brasileirao', points: { win: 3, draw: 1 }, tiebreakers: ['wins', 'xx', 'wins', 'goalDiff'], zones: [{ name: 'Rebaixamento', from: 20, to: 17, color: 'vermelho' }], groups: [{ id: 'g1', name: 'Grupo A' }] },
-        standings: { main: [{ teamId: 'time-a', w: -2, d: 1500, l: 1, gf: 3, ga: 2 }, { teamId: 'fantasma', w: 1 }], g1: [{ teamId: 'time-b', w: 1, d: 0, l: 0, gf: 2, ga: 0 }], g9: [{ teamId: 'time-c', w: 1 }] },
-        manualOrder: { main: ['time-b', 'fantasma', 'time-a'] } }
+        format: { template: 'brasileirao', points: { win: 3, draw: 1 }, tiebreakers: ['wins', 'xx', 'wins', 'goalDiff', 'headToHead'], zones: [{ name: 'Rebaixamento', from: 20, to: 17, color: 'vermelho' }], groups: [{ id: 'g1', name: 'Grupo A' }] },
+        standings: { main: [{ teamId: 'time-a', pointsAdjust: -120, pointsFixed: '', w: -2, d: 1500, l: 1, gf: 3, ga: 2 }, { teamId: 'fantasma', w: 1 }], g1: [{ teamId: 'time-b', pointsFixed: 0, w: 1, d: 0, l: 0, gf: 2, ga: 0 }], g9: [{ teamId: 'time-c', w: 1 }] },
+        manualOrder: { main: ['time-b', 'fantasma', 'time-a'] }, fixedOrder: { g1: ['time-b','fantasma','time-b'] } }
     ]
   };
   const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog }) });
@@ -448,11 +448,12 @@ test('tabelas: servidor normaliza formato, classificação e IDs nas plataformas
   assert.deepEqual(old.round, { games: [] });
   assert.deepEqual(old.externalIds, { sofascore: '' });
   assert.equal(liga.format.template, 'brasileirao');
-  assert.deepEqual(liga.format.tiebreakers, ['wins', 'goalDiff']);
+  assert.deepEqual(liga.format.tiebreakers, ['wins', 'goalDiff', 'headToHead']);
   assert.deepEqual(liga.format.zones, [{ name: 'Rebaixamento', from: 17, to: 20, color: '#888888' }]);
   assert.deepEqual(liga.format.groups, [{ id: 'g1', name: 'Grupo A' }]);
-  assert.deepEqual(liga.standings.main, [{ teamId: 'time-a', w: 0, d: 999, l: 1, gf: 3, ga: 2 }]);
-  assert.deepEqual(liga.standings.g1, [{ teamId: 'time-b', w: 1, d: 0, l: 0, gf: 2, ga: 0 }]);
+  assert.deepEqual(liga.standings.main, [{ teamId: 'time-a', pointsAdjust: -99, w: 0, d: 999, l: 1, gf: 3, ga: 2 }]);
+  assert.deepEqual(liga.fixedOrder, {g1:['time-b']});
+  assert.deepEqual(liga.standings.g1, [{ teamId: 'time-b', pointsFixed: 0, w: 1, d: 0, l: 0, gf: 2, ga: 0 }]);
   assert.equal(liga.standings.g9, undefined, 'grupo removido sai');
   assert.deepEqual(liga.manualOrder.main, ['time-b', 'time-a']);
   assert.deepEqual(liga.externalIds, { sofascore: '325' }, 'IDs de outras plataformas saem');
@@ -466,7 +467,7 @@ test('copas: servidor normaliza o mata-mata da competição', async () => {
   const catalog = { version: 1, teams, competitions: [
     { id: 'velha', name: 'Velha', logo, participantType: 'club' },
     { id: 'copa', name: 'Copa', logo, participantType: 'club', knockout: {
-      enabled: true, startPhase: 'qf', thirdPlace: true, legs: { qf: 2, sf: 7, final: 1 },
+      enabled: true, startPhase: 'qf', seeding: 'groups', groupsFinished: true, slots: { qf: [{ home: { group: 'grupo_a', position: 1 }, away: { thirdRank: 3 } }] }, thirdPlace: true, legs: { qf: 2, sf: 7, final: 1 },
       ties: {
         r16: [{ homeId: 'time-a' }],
         qf: [{ id: 'x', homeId: 'time-a', awayId: 'fantasma', leg1: { home: 2, away: 150 }, leg2: { home: 1 }, penalties: { home: -1, away: 3 }, winnerId: 'time-a' }],
@@ -475,9 +476,19 @@ test('copas: servidor normaliza o mata-mata da competição', async () => {
   ] };
   const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog }) });
   const [velha, copa] = saved.catalog.competitions;
-  assert.deepEqual(velha.knockout, { enabled: false, startPhase: 'r16', legs: { r64: 1, r32: 1, r16: 2, qf: 2, sf: 2, final: 1, third: 1 }, thirdPlace: false, ties: {} });
+  assert.deepEqual(velha.knockout, { seeding: 'manual', groupsFinished: false, slots: {}, enabled: false, startPhase: 'r16', legs: { r64: 1, r32: 1, r16: 2, qf: 2, sf: 2, final: 1, third: 1 }, thirdPlace: false, ties: {} });
   const k = copa.knockout;
   assert.equal(k.startPhase, 'qf');
+  for (const enabled of [true, false]) {
+    const toggled = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visual: { liveRounds: { copa: { cup: { enabled } } } } }) });
+    const stored = toggled.catalog.competitions.find(item => item.id === 'copa');
+    assert.equal(Boolean(stored.sofaCupEnabled), enabled, 'a chave do SofaScore tem prioridade desde o acionamento');
+    assert.deepEqual(stored.knockout.slots, k.slots);
+  }
+  assert.equal(k.seeding, 'groups');
+  assert.equal(k.groupsFinished, true);
+  assert.deepEqual(k.slots, { qf: [{ home: { group: 'grupo_a', position: 1 }, away: { thirdRank: 3 } }] });
   assert.equal(k.legs.sf, 2, 'pernas inválidas voltam ao padrão');
   assert.deepEqual(Object.keys(k.ties).sort(), ['final', 'qf', 'sf', 'third'], 'fase fora da lista sai');
   assert.deepEqual(Object.values(k.ties).map(list => list.length).sort(), [1, 1, 2, 4]);
@@ -521,7 +532,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.170'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.171'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -2431,7 +2442,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.170'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.171'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });

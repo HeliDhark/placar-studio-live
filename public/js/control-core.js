@@ -218,6 +218,15 @@
       lastGameOptionsToken = token;
     }
     select.value = activeGame().id;
+    const follow = $('#gameFollowScene');
+    const scenes = visualItems(state);
+    const sceneToken = JSON.stringify(scenes.map(scene => [scene.id, scene.name]));
+    if (follow.dataset.options !== sceneToken) {
+      follow.replaceChildren(new Option('Nenhuma cena', ''), ...scenes.map(scene => new Option(scene.name, scene.id)));
+      follow.dataset.options = sceneToken;
+      follow.value = localStorage.getItem('placar.gameFollowScene') || '';
+      if (follow.selectedIndex < 0) follow.value = '';
+    }
   }
 
   function syncBoundControls() {
@@ -287,7 +296,18 @@
   }
 
   function selectGame(gameId) {
-    if (gameId !== activeGame().id) queuePatch({ games: { activeId: gameId } });
+    if (gameId === activeGame().id || !gameItems(state).some(item => item.id === gameId)) return;
+    const patch = { games: { activeId: gameId } };
+    const destination = $('#gameFollowScene').value;
+    if (destination) {
+      const items = cloneVisualItems();
+      const scene = items.find(item => item.id === destination);
+      if (scene?.modules?.scoreboard) {
+        scene.modules.scoreboard.gameId = gameId;
+        patch.visuals = { items };
+      }
+    }
+    queuePatch(patch);
   }
 
   async function poll() {
@@ -314,9 +334,10 @@
     $('#menuToggle').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
     $$('[data-page-target]').forEach(button => button.addEventListener('click', () => openPage(button.dataset.pageTarget)));
 
+    $('#gameFollowScene').addEventListener('change', event => localStorage.setItem('placar.gameFollowScene', event.target.value));
     $('#activeGameSelect').addEventListener('change', event => {
       if (PlacarControl.shared.resetLineups) PlacarControl.shared.resetLineups();
-      queuePatch({ games: { activeId: event.target.value } });
+      selectGame(event.target.value);
     });
     $$('[data-bind]').forEach(input => {
       const event = input.type === 'range' || input.type === 'color' ? 'input' : 'change';

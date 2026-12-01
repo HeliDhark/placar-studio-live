@@ -250,3 +250,39 @@ test('fechar rodada com o jogo da transmissão: depois ele não conta de novo', 
   const snap = plain(S.tableSnapshot(catalog, { kind: 'mini', mode: 'page', live: true }, finished, { liga: { games: [], closedGameId: 'game_1' } }));
   assert.deepEqual(snap.pages[0].map(item => item.delta), [0, 0, 0, 0]);
 });
+
+
+test('confronto direto usa mini-tabela após critérios anteriores e marca empates remanescentes', () => {
+  const ids = ['a','b','c','d'];
+  const rows = ids.map(id => row(id, 1, 0, 0, id === 'd' ? 0 : 6, 0));
+  const game = (homeId, awayId, homeScore, awayScore, extra = {}) => ({ homeId, awayId, homeScore, awayScore, status: 'finished', ...extra });
+  const c = competition(rows, { tiebreakers: ['goalsFor','headToHead'] }, { matches: [
+    game('a','b',1,0), game('b','c',3,0), game('c','a',2,0), game('d','a',0,9),
+    game('a','b',10,0,{status:'notPlayed'}), game('a','b',10,0,{groupId:'outro'})
+  ] });
+  const table = () => plain(S.standingsTable(c, catalogOf(ids))).map(r => [r.teamId, r.tied]);
+  assert.deepEqual(table(), [['b',false],['c',false],['a',false],['d',false]]);
+  c.matches = [game('a','b',1,0), game('b','c',1,0), game('c','a',1,0)];
+  assert.deepEqual(table(), [['a',true],['b',true],['c',true],['d',false]]);
+  c.matches = [];
+  c.format.tiebreakers.reverse();
+  assert.deepEqual(table(), [['a',true],['b',true],['c',true],['d',false]]);
+});
+
+test('ajustes, pontos fixos e ordem por grupo valem na tabela calculada, geral e ao vivo', () => {
+  const catalog = catalogOf(['a','b','c']);
+  const groups = [{id:'g',name:'Grupo A'}];
+  const game = {groupId:'g',homeId:'a',awayId:'b',status:'finished',homeScore:2,awayScore:0};
+  const c = competition([], {groups, points:{win:5,draw:2}}, {tableMode:'matches', matches:[game], standings:{
+    g:[{teamId:'a',pointsAdjust:-7},{teamId:'b',pointsAdjust:50,pointsFixed:0},{teamId:'c',pointsAdjust:4}]
+  }, fixedOrder:{g:['a','c','b']}});
+  const values = (group,round) => plain(S.standingsTable(c,catalog,group,round)).map(r=>[r.teamId,r.p]);
+  assert.deepEqual(values('g'), [['a',-2],['c',4],['b',0]]);
+  const live = {games:[{...game,homeId:'b',awayId:'a',status:'live'}]};
+  assert.deepEqual(values('general',live), [['c',4],['b',0],['a',-2]]);
+  delete c.fixedOrder.g;
+  assert.deepEqual(values('g'), [['c',4],['b',0],['a',-2]]);
+  c.tableMode = 'manual'; c.round = {games:[game]};
+  const closed = S.closeRound(c,'g');
+  assert.deepEqual([closed.standings.g[0].pointsAdjust,closed.standings.g[1].pointsFixed],[-7,0]);
+});

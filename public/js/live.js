@@ -610,16 +610,16 @@
     const K = window.PlacarKnockout;
     const competition = gameCup();
     const teams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
-    const found = competition ? K.broadcastTie(competition, game()) : null;
+    const found = competition ? K.broadcastTie(competition, game(), state().catalog) : null;
     let text;
     if (!competition) text = 'Jogo da transmissão: ligue o jogo a uma competição com mata-mata (Preparar jogo > Competição).';
     else if (!game().teams.home.catalogTeamId || !game().teams.away.catalogTeamId) text = 'Jogo da transmissão: os dois times precisam vir do Banco (Preparar jogo > Times).';
     else if (!found) text = 'Jogo da transmissão: os times do jogo não formam um confronto desta copa.';
     else {
-      const phase = K.resolveKnockout(competition).phases.find(item => item.key === found.phaseKey);
+      const phase = K.resolveKnockout(competition, state().catalog).phases.find(item => item.key === found.phaseKey);
       const leg = phase.legs === 2 ? (found.leg === 'leg2' ? 'VOLTA' : 'IDA') : 'JOGO ÚNICO';
       const abbr = id => (teams.get(id) || {}).abbr || '?';
-      const base = K.aggregateBase(competition, game());
+      const base = K.aggregateBase(competition, game(), state().catalog);
       text = `Jogo da transmissão: ${leg} · ${phase.name} · ${abbr(game().teams.home.catalogTeamId)} × ${abbr(game().teams.away.catalogTeamId)}`
         + (base ? ` (ida ${base.home} × ${base.away})` : '') + (found.status === 'pending' ? ' · ainda não começou' : '');
       // Volta com a ida gravada: o agregado do placar pega a ida sozinho (uma vez; depois vale o que o operador mudar).
@@ -638,7 +638,7 @@
     const K = window.PlacarKnockout;
     const catalogData = state().catalog || {};
     const competition = gameCup();
-    const updated = competition ? K.recordBroadcast(competition, game()) : null;
+    const updated = competition ? K.recordBroadcast(competition, game(), state().catalog) : null;
     if (!updated) return control.toast('O jogo ainda não começou (ou não é um confronto da copa).', true);
     control.queuePatch({ catalog: { ...catalogData, competitions: catalogData.competitions.map(item => item.id === competition.id ? updated : item) } });
     control.toast(`Resultado gravado no Banco (${competition.name}).`);
@@ -658,12 +658,12 @@
     const phases = competition ? K.phaseList(competition.knockout) : [];
     const phaseSelect = $('#cupPhase');
     const phaseKey = phases.some(phase => phase.key === phaseSelect.value) ? phaseSelect.value : (phases[0] || {}).key || '';
-    const resolved = competition ? K.resolveKnockout(competition).phases.find(phase => phase.key === phaseKey) : null;
+    const resolved = competition ? K.resolveKnockout(competition, state().catalog).phases.find(phase => phase.key === phaseKey) : null;
     const teams = new Map((catalogData.teams || []).map(team => [team.id, team]));
     const abbr = id => (teams.get(id) || {}).abbr || 'a definir';
     $('#cupPhaseField').style.display = kind === 'phase' ? '' : 'none';
     $('#cupFromField').style.display = kind === 'bracket' ? '' : 'none';
-    const fromPhases = phases.filter(phase => ['r64', 'r32', 'r16', 'qf'].includes(phase.key));
+    const fromPhases = phases.filter(phase => ['r64', 'r32', 'r16', 'qf', 'sf'].includes(phase.key));
     const fromSelect = $('#cupFrom');
     const fromKey = fromPhases.some(phase => phase.key === fromSelect.value) ? fromSelect.value : (fromPhases[0] || {}).key || '';
     $('#cupTiesField').style.display = kind === 'phase' ? '' : 'none';
@@ -711,7 +711,7 @@
     const kind = $('#cupKind').value === 'phase' ? 'phase' : 'bracket';
     const phase = kind === 'phase' ? $('#cupPhase').value : '';
     const from = kind === 'bracket' ? $('#cupFrom').value : '';
-    const valid = new Set(((K.resolveKnockout(competition).phases.find(item => item.key === phase)) || { ties: [] }).ties.map(tie => tie.id));
+    const valid = new Set(((K.resolveKnockout(competition, state().catalog).phases.find(item => item.key === phase)) || { ties: [] }).ties.map(tie => tie.id));
     const tieIds = [...cupChecked].filter(id => valid.has(id));
     const seconds = Math.max(1, Math.min(120, Math.round(Number($('#cupSeconds').value) || 10)));
     const snapshot = kind === 'phase' ? K.phaseSnapshot(competition, state().catalog, phase, tieIds) : K.bracketSnapshot(competition, state().catalog);

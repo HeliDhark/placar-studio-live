@@ -694,7 +694,7 @@
     const fill = (key, feedRows) => {
       const rows = [...feedRows].sort((a, b) => a.position - b.position).filter(row => bySofascore.has(String(row.externalId)))
         .map(row => ({ teamId: bySofascore.get(String(row.externalId)), w: row.wins || 0, d: row.draws || 0, l: row.losses || 0, gf: row.scoresFor || 0, ga: row.scoresAgainst || 0 }));
-      competition.standings = { ...(competition.standings || {}), [key]: rows };
+      competition.standings = { ...(competition.standings || {}), [key]: window.PlacarRoundFeed?.preserveTablePoints(rows, competition.standings?.[key]) || rows };
       competition.manualOrder = { ...(competition.manualOrder || {}), [key]: rows.map(row => row.teamId) };
     };
     if (!groups.length && (data.standings || []).length) fill('main', data.standings);

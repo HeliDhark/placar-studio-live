@@ -148,7 +148,7 @@
       });
       // Copa: o próximo jogo de cada confronto ainda aberto (na volta, o mando inverte).
       if (!season && K && competition.knockout && competition.knockout.enabled) {
-        K.resolveKnockout(competition).phases.forEach(phase => phase.ties.filter(tie => !(tie.result || {}).winnerId && tie.homeId && tie.awayId).forEach(tie => {
+        K.resolveKnockout(competition, catalog).phases.forEach(phase => phase.ties.filter(tie => !(tie.result || {}).winnerId && tie.homeId && tie.awayId).forEach(tie => {
           const back = Number(tie.nextLeg) === 2 && phase.legs === 2;
           const [homeId, awayId] = back ? [tie.awayId, tie.homeId] : [tie.homeId, tie.awayId];
           const key = preparedCompetition ? JSON.stringify([competition.id, phase.key, tie.id, back ? 2 : 1]) : `${competition.id}|${homeId}|${awayId}`;

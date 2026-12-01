@@ -19,7 +19,7 @@
       const K = window.PlacarKnockout;
       const stored = ((catalog && catalog.competitions) || []).find(item => item.id === request.competitionId);
       if (!K || !stored) return null;
-      const competition = K.liveKnockout(stored, game);
+      const competition = K.liveKnockout(stored, game, catalog);
       if (request.kind === 'full' || (request.kind === 'bracket' && ['r64', 'r32', 'r16'].includes(request.from))) return K.fullBracketSnapshot(competition, catalog) || K.bracketSnapshot(competition, catalog);
       return request.kind === 'phase' ? K.phaseSnapshot(competition, catalog, request.phase, request.tieIds || []) : K.bracketSnapshot(competition, catalog);
     }

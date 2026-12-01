@@ -85,9 +85,9 @@
     const S = window.PlacarSportvScreenRules;
     const stored = ((catalog && catalog.competitions) || []).find(item => item.id === request.competitionId);
     if (!K || !R || !stored) return null;
-    const competition = K.liveKnockout ? K.liveKnockout(stored, game) : stored;
+    const competition = K.liveKnockout ? K.liveKnockout(stored, game, catalog) : stored;
     const snapshot = request.kind === 'phase' ? K.phaseSnapshot(competition, catalog, request.phase, request.tieIds || []) : R.geoBracketSnapshot(competition, catalog, request.from || '');
-    const phases = K.resolveKnockout(competition).phases;
+    const phases = K.resolveKnockout(competition, catalog).phases;
     const legs = new Map(phases.flatMap(phase => phase.ties.map(tie => [tie.id, { legs: phase.legs, leg1: tie.leg1 || null, leg2: tie.leg2 || null }])));
     const first = new Set(phases.flatMap(phase => (phase.legs === 2 ? phase.ties.filter(tie => tie.leg1 && !tie.leg2 && !tie.result.winnerId).map(tie => tie.id) : [])));
     const base = S.cupView(snapshot, shortComp(stored.name), R.scoreText, R.whenText, first, legs);

@@ -75,7 +75,43 @@ async function exercise() {
   const duplicateGeneration = $('#catalogMatchFeedback').textContent;
   click(save);
   const schedule = state.catalog.competitions[0].matches;
-  return { legacy, outsider, form, beforeSave, mobile, saved, notPlayed, draftDeletion, deleted, schedule, duplicateGeneration,
+  click('[data-competition-tab="standings"]');
+  const row = id => document.querySelector('[data-standings-team="' + id + '"]');
+  const order = () => [...document.querySelectorAll('[data-standings-team]')].map(node => node.dataset.standingsTeam);
+  const point = (id, title, value) => {
+    const input = row(id).querySelector('input[aria-label^="' + title + '"]');
+    input.value = value;
+    input.dispatchEvent(new Event('change', {bubbles:true}));
+  };
+  point('1','Ajuste','-3');
+  point('2','P fixos','0');
+  const calculated = order();
+  const controls = ['padrao','sportv'].map(theme => {
+    document.documentElement.dataset.panelTheme = theme;
+    const button = row('1').querySelector('[title="Subir posição"]');
+    const rect = button.getBoundingClientRect();
+    button.click();
+    const moved = order();
+    document.querySelector('.standings-restore').click();
+    return { visible: rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth, moved, restored: order() };
+  });
+  const dragged = row('1');
+  const target = row('2');
+  const transfer = new DataTransfer();
+  const onlyHandle = !dragged.draggable;
+  dragged.querySelector('.standings-handle').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
+  dragged.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:transfer}));
+  target.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer}));
+  click(save);
+  click('#catalogCompetitionClose');
+  click(open);
+  click('[data-competition-tab="standings"]');
+  const reopened = order();
+  document.querySelector('.standings-restore').click();
+  click(save);
+  const standings = state.catalog.competitions[0];
+  const ranking = { calculated, controls, onlyHandle, reopened, restored: order(), fixedOrder: standings.fixedOrder, points: standings.standings.main };
+  return { ranking, legacy, outsider, form, beforeSave, mobile, saved, notPlayed, draftDeletion, deleted, schedule, duplicateGeneration,
     localEpoch: new Date('2026-11-29T16:00').getTime() / 1000 };
 }
 
@@ -100,6 +136,15 @@ test('Banco edita a liga em rascunho, preserva a ficha antiga e permite excluir 
   const match = output.match(/<body[^>]*>RESULT=(.*?)<\/body>/s);
   assert.ok(match, output.match(/<body[^>]*>ERROR=(.*?)<\/body>/s)?.[1] || 'O navegador não retornou os dados do editor');
   const result = JSON.parse(match[1]);
+  const r = result.ranking;
+  assert.deepEqual(r.calculated,['2','1']);
+  assert.deepEqual(r.controls, Array(2).fill({ visible:true, moved:['1','2'], restored:['2','1'] }));
+  assert.equal(r.onlyHandle,true);
+  assert.deepEqual(r.reopened,['1','2']);
+  assert.deepEqual(r.restored,['2','1']);
+  assert.deepEqual(r.fixedOrder,{});
+  assert.equal(r.points.find(row => row.teamId === '1').pointsAdjust,-3);
+  assert.equal(r.points.find(row => row.teamId === '2').pointsFixed,0);
   assert.equal(result.legacy, 'manual');
   assert.match(result.outsider, /participantes/);
   assert.deepEqual(result.form, [false, 'Alfa', '2', '2026-11-29T16:00']);

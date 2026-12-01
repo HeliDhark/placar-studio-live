@@ -48,7 +48,7 @@
   function geoBracketSnapshot(competition, catalog, from = '') {
     const K = window.PlacarKnockout;
     if (!K || !competition || !competition.knockout || !competition.knockout.enabled) return null;
-    const rounds = K.resolveKnockout(competition).phases.filter(phase => phase.key !== 'third').map(phase => ({
+    const rounds = K.resolveKnockout(competition, catalog).phases.filter(phase => phase.key !== 'third').map(phase => ({
       key: phase.key, label: ROUND_LABELS[phase.key] || upper(phase.title),
       pairs: phase.ties.map(tie => ({
         id: tie.id, home: K.slotView(tie, 'home', phase.legs, catalog), away: K.slotView(tie, 'away', phase.legs, catalog),
@@ -356,7 +356,7 @@
     const K = window.PlacarKnockout;
     const stored = ((catalog && catalog.competitions) || []).find(item => item.id === request.competitionId);
     if (!K || !stored) return null;
-    const competition = K.liveKnockout(stored, game);
+    const competition = K.liveKnockout(stored, game, catalog);
     return request.kind === 'phase' ? K.phaseSnapshot(competition, catalog, request.phase, request.tieIds || []) : geoBracketSnapshot(competition, catalog, request.from || '');
   }
   function update(request = {}, game = null, active = false, state = {}, onDone = null) {

@@ -95,7 +95,7 @@
     const id = $('#cupCompetition').value || game().match.catalogCompetitionId || '';
     const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
     const enabled = competition && competition.knockout && competition.knockout.enabled;
-    const phases = enabled ? K.resolveKnockout(competition).phases : [];
+    const phases = enabled ? K.resolveKnockout(competition, state().catalog).phases : [];
     const kind = $('#cupKind').value;
     const from = phases.findIndex(phase => phase.key === ($('#cupFrom').value || ''));
     const wanted = kind === 'phase' ? phases.filter(phase => phase.key === $('#cupPhase').value) : phases.slice(Math.max(0, from));

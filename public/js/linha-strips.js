@@ -116,7 +116,7 @@
     const K = window.PlacarKnockout;
     const id = game && game.match && game.match.catalogCompetitionId;
     const competition = K && id && ((catalog && catalog.competitions) || []).find(item => item.id === id);
-    const strip = competition ? K.tieStripRows(competition, game) : null;
+    const strip = competition ? K.tieStripRows(competition, game, catalog) : null;
     if (!strip) return null;
     const row = label => strip.rows.find(item => item.label === label);
     const total = row('AGREGADO');

@@ -4,6 +4,7 @@
   // Tabelas de classificação (regras puras, sem DOM): modelos de formato, ordenação com desempate, faixas,
   // recortes para a tela e a rodada ao vivo.
   const TIEBREAKERS = {
+    headToHead: 'Confronto direto',
     wins: 'Vitórias',
     goalDiff: 'Saldo de gols',
     goalsFor: 'Gols marcados',
@@ -40,8 +41,8 @@
       (competition.participantIds || []).forEach(id => teams.add(id));
     }
     games.forEach(game => { teams.add(game.homeId); teams.add(game.awayId); });
-    const guaranteed = new Map(registered.map(row => [row.teamId, row.guaranteed]));
-    const rows = [...teams].map(teamId => ({ teamId, w: 0, d: 0, l: 0, gf: 0, ga: 0, guaranteed: guaranteed.get(teamId) || '' }));
+    const stored = new Map(registered.map(row => [row.teamId, row]));
+    const rows = [...teams].map(teamId => ({ ...stored.get(teamId), teamId, w: 0, d: 0, l: 0, gf: 0, ga: 0, guaranteed: stored.get(teamId)?.guaranteed || '' }));
     return withRound(rows, { games: games.filter(game => game.status === 'finished') }, groupId);
   }
 
@@ -51,13 +52,20 @@
     return id;
   }
 
-  function tableRows(competition, groupId = 'main') {
+  function pointsOf(row, format) {
+    const points = format?.points || { win: 3, draw: 1 };
+    return row.pointsFixed ?? (number(row.w) * number(points.win) + number(row.d) * number(points.draw) + (row.pointsAdjust || 0));
+  }
+
+  function tableRows(competition, groupId = 'main', round = null) {
     if (groupId === generalGroupId(competition.format?.groups)) {
       const totals = new Map();
       for (const group of competition.format?.groups || []) {
-        for (const row of tableRows(competition, group.id)) {
+        const base = tableRows(competition, group.id);
+        for (const row of round ? withRound(base, round, group.id) : base) {
           const total = totals.get(row.teamId) || { teamId: row.teamId };
           for (const stat of ['w', 'd', 'l', 'gf', 'ga']) total[stat] = number(total[stat]) + number(row[stat]);
+          total.pointsFixed = (total.pointsFixed || 0) + pointsOf(row, competition.format);
           totals.set(row.teamId, total);
         }
       }
@@ -108,32 +116,69 @@
     return [...map.values()];
   }
 
-  // Ordena: pontos, critérios na ordem, ordem manual (empate total), nome.
-  function order(rows, competition, groupId) {
-    const format = competition.format || {};
-    const points = format.points || { win: 3, draw: 1 };
-    const keys = (format.tiebreakers || []).filter(key => TIEBREAKERS[key]);
-    const manual = ((competition.manualOrder || {})[groupId]) || [];
-    const value = (item, key) => key === 'wins' ? item.w : key === 'goalDiff' ? item.gf - item.ga : key === 'goalsFor' ? item.gf : key === 'fewerAgainst' ? -item.ga : -item.l;
-    const pointsOf = item => item.w * number(points.win) + item.d * number(points.draw);
-    const sameStats = (a, b) => pointsOf(a) === pointsOf(b) && keys.every(key => value(a, key) === value(b, key));
-    const manualIndex = item => { const index = manual.indexOf(item.teamId); return index < 0 ? Infinity : index; };
-    const sorted = rows.slice().sort((a, b) => {
-      if (pointsOf(b) !== pointsOf(a)) return pointsOf(b) - pointsOf(a);
-      for (const key of keys) if (value(b, key) !== value(a, key)) return value(b, key) - value(a, key);
-      const ma = manualIndex(a);
-      const mb = manualIndex(b);
-      if (ma !== mb) return ma === Infinity ? 1 : mb === Infinity ? -1 : ma - mb;
-      return String(a.name).localeCompare(String(b.name), 'pt-BR');
-    });
-    return sorted.map((item, index) => ({ ...item, position: index + 1, p: pointsOf(item), tied: sorted.some(other => other !== item && sameStats(other, item)) }));
+  // Cada critério subdivide somente os blocos que os anteriores deixaram empatados.
+  function splitBlock(block, score) {
+    const buckets = new Map();
+    for (const item of block) {
+      const value = score(item);
+      if (!buckets.has(value)) buckets.set(value, []);
+      buckets.get(value).push(item);
+    }
+    return [...buckets.keys()].sort((a, b) => b - a).map(key => buckets.get(key));
   }
 
-  function baseRows(competition, catalog, groupId) {
+  function order(rows, competition, groupId, round = null) {
+    const format = competition.format || {};
+    const rank = {
+      wins: r => r.w, goalDiff: r => r.gf - r.ga, goalsFor: r => r.gf,
+      fewerAgainst: r => -r.ga, fewerLosses: r => -r.l
+    };
+    const groups = format.groups || [];
+    const general = groupId === generalGroupId(groups);
+    const included = game => general ? groups.some(g => g.id === groupOf(game)) : groupOf(game) === groupId;
+    const games = (competition.matches || []).filter(game => game.status === 'finished' && included(game));
+    for (const game of round?.games || []) {
+      if (included(game) && ['finished', 'live'].includes(game.status) && findFixture(games, game) === undefined) games.push(game);
+    }
+    const headToHead = block => {
+      if (block.length < 2) return [block];
+      const mini = new Map(block.map(r => [r.teamId, { w: 0, d: 0, gf: 0, ga: 0 }]));
+      for (const game of games) {
+        const home = mini.get(game.homeId);
+        const away = mini.get(game.awayId);
+        if (!home || !away) continue;
+        const h = number(game.homeScore), a = number(game.awayScore);
+        home.gf += h; away.ga += h; away.gf += a; home.ga += a;
+        if (h > a) home.w++;
+        else if (a > h) away.w++;
+        else { home.d++; away.d++; }
+      }
+      let blocks = [block];
+      for (const score of [r => pointsOf(r, format), rank.goalDiff, rank.goalsFor]) {
+        blocks = blocks.flatMap(tied => splitBlock(tied, r => score(mini.get(r.teamId))));
+      }
+      return blocks;
+    };
+    let blocks = splitBlock(rows, r => pointsOf(r, format));
+    for (const key of format.tiebreakers || []) {
+      if (key === 'headToHead') blocks = blocks.flatMap(headToHead);
+      else if (Object.hasOwn(rank, key)) blocks = blocks.flatMap(block => splitBlock(block, rank[key]));
+    }
+    const indexes = ids => new Map((ids || []).map((id, i) => [id, i]));
+    const manual = indexes(competition.manualOrder?.[groupId]);
+    const fixed = indexes(competition.fixedOrder?.[groupId]);
+    const byIndex = (map, a, b) => (map.get(a.teamId) ?? map.size) - (map.get(b.teamId) ?? map.size);
+    const sorted = blocks.flatMap((block, tieGroup) => block.sort((a, b) => byIndex(manual, a, b) || a.name.localeCompare(b.name, 'pt-BR'))
+      .map(item => ({ ...item, tied: block.length > 1, tieGroup, p: pointsOf(item, format) })));
+    if (fixed.size) sorted.sort((a, b) => byIndex(fixed, a, b));
+    return sorted.map((item, index) => ({ ...item, position: index + 1 }));
+  }
+
+  function baseRows(competition, catalog, groupId, round = null) {
     const teams = new Map(((catalog && catalog.teams) || []).map(team => [team.id, team]));
-    return tableRows(competition, groupId).filter(item => teams.has(item.teamId)).map(item => {
+    return tableRows(competition, groupId, round).filter(item => teams.has(item.teamId)).map(item => {
       const team = teams.get(item.teamId);
-      return { teamId: item.teamId, name: team.name || '', abbr: team.abbr || '', crest: team.crest || '', w: number(item.w), d: number(item.d), l: number(item.l), gf: number(item.gf), ga: number(item.ga), guaranteedZone: item.guaranteed || '' };
+      return { pointsFixed: item.pointsFixed, pointsAdjust: item.pointsAdjust, teamId: item.teamId, name: team.name || '', abbr: team.abbr || '', crest: team.crest || '', w: number(item.w), d: number(item.d), l: number(item.l), gf: number(item.gf), ga: number(item.ga), guaranteedZone: item.guaranteed || '' };
     });
   }
 
@@ -144,12 +189,9 @@
     const official = order(base, competition, groupId);
     const officialPosition = new Map(official.map(item => [item.teamId, item.position]));
     const projection = round && competition.tableMode === 'matches' ? { games: projectedGames(competition, round.games || []) } : round;
-    let projected = projection;
-    if (projection && groupId === generalGroupId(competition.format?.groups)) {
-      const members = new Map(competition.format.groups.map(group => [group.id, new Set(tableRows(competition, group.id).map(row => row.teamId))]));
-      projected = { games: projection.games.filter(g => members.get(g.groupId)?.has(g.homeId) && members.get(g.groupId).has(g.awayId)).map(g => ({ ...g, groupId })) };
-    }
-    const rows = projected ? order(withRound(base, projected, groupId), competition, groupId) : official;
+    const projected = projection && (groupId === generalGroupId(competition.format?.groups)
+      ? baseRows(competition, catalog, groupId, projection) : withRound(base, projection, groupId));
+    const rows = projected ? order(projected, competition, groupId, projection) : official;
     return rows.map(item => {
       // Vaga garantida (ex.: campeão de outra competição): a cor da faixa escolhida, em qualquer posição.
       const guaranteed = item.guaranteedZone ? zones.find(entry => entry.name === item.guaranteedZone) || null : null;
@@ -227,7 +269,7 @@
       return next;
     }
     const rows = ((next.standings || {})[groupId]) || [];
-    const summed = withRound(rows.map(item => ({ teamId: item.teamId, w: number(item.w), d: number(item.d), l: number(item.l), gf: number(item.gf), ga: number(item.ga) })), { games: finished }, groupId);
+    const summed = withRound(rows.map(item => ({ ...item, w: number(item.w), d: number(item.d), l: number(item.l), gf: number(item.gf), ga: number(item.ga) })), { games: finished }, groupId);
     next.standings = { ...(next.standings || {}), [groupId]: summed };
     next.round = { ...(next.round || {}), games: games.filter(game => !finished.includes(game)) };
     return next;
@@ -406,5 +448,5 @@
   }
 
   window.PlacarStandings = {
-    emptyTable, rowsFromMatches, tableRows, generalGroupId, TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
+    emptyTable, rowsFromMatches, tableRows, generalGroupId, order, TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
 })();

@@ -475,9 +475,9 @@
       const R = window.PlacarGeoCupRules;
       const stored = ((state.catalog && state.catalog.competitions) || []).find(item => item.id === req.competitionId);
       if (!K || !R || !stored) return null;
-      const competition = K.liveKnockout ? K.liveKnockout(stored, game) : stored;
+      const competition = K.liveKnockout ? K.liveKnockout(stored, game, state.catalog) : stored;
       const snapshot = req.kind === 'phase' ? K.phaseSnapshot(competition, state.catalog, req.phase, req.tieIds || []) : R.geoBracketSnapshot(competition, state.catalog, req.from || '');
-      const phases = K.resolveKnockout(competition).phases;
+      const phases = K.resolveKnockout(competition, state.catalog).phases;
       return cupView(snapshot, seasonOf(req, game, state), R.scoreText, R.whenText, new Set(phases.flatMap(phase => (phase.legs === 2 ? phase.ties.filter(tie => tie.leg1 && !tie.leg2 && !tie.result.winnerId).map(tie => tie.id) : []))), new Map(phases.flatMap(phase => phase.ties.map(tie => [tie.id, { legs: phase.legs, leg1: tie.leg1 || null, leg2: tie.leg2 || null }]))));
     }
   };

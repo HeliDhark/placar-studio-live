@@ -1,5 +1,7 @@
-PLACAR STUDIO LIVE 1.0.170
+PLACAR STUDIO LIVE 1.0.171
 Edição enxuta baseada no design do Placar Studio 5.4.0
+
+Novidades da 1.0.171: registro automático por edição, regras da classificação, chaveamento por grupos, campo tático e escolha da cena que acompanha o jogo.
 
 Novidade da 1.0.170: registrar no Banco os jogos da edição do SofaScore e aproveitar resultados já cadastrados.
 

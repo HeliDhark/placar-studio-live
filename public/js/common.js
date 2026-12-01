@@ -660,7 +660,7 @@
       const K = window.PlacarKnockout;
       const competitionId = game && game.match && game.match.catalogCompetitionId;
       const competition = K && competitionId && ((catalog && catalog.competitions) || []).find(item => item.id === competitionId);
-      const strip = competition ? K.tieStripRows(competition, game) : null;
+      const strip = competition ? K.tieStripRows(competition, game, catalog) : null;
       if (!strip) return null;
       const row = strip.rows[Math.max(0, Math.floor(Number(rowIndex) || 0)) % strip.rows.length];
       return { key, label: row.label, home: row.home, away: row.away, percent: false, rows: strip.rows.length };

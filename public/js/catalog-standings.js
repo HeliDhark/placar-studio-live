@@ -19,14 +19,15 @@
 
   function create(options = {}) {
     let draft = null;
+    let draggedId = '';
     let groupId = 'main';
 
-    const blank = () => ({ format: S().applyTemplate({}, 'blank'), standings: {}, manualOrder: {}, round: { games: [] } });
+    const blank = () => ({ format: S().applyTemplate({}, 'blank'), standings: {}, manualOrder: {}, fixedOrder: {}, round: { games: [] } });
     const groups = () => draft.format.groups || [];
     const currentGroup = () => (groups().length ? (groups().some(group => group.id === groupId) ? groupId : groups()[0].id) : 'main');
 
     function load(competition) {
-      draft = competition && competition.format ? copy({ format: competition.format, standings: competition.standings || {}, manualOrder: competition.manualOrder || {}, round: competition.round || { games: [] } }) : blank();
+      draft = competition && competition.format ? copy({ format: competition.format, standings: competition.standings || {}, manualOrder: competition.manualOrder || {}, fixedOrder: competition.fixedOrder || {}, round: competition.round || { games: [] } }) : blank();
       groupId = 'main';
       render();
     }
@@ -35,7 +36,7 @@
 
     // Devolve um rascunho guardado (a tela do Banco se redesenhou sem a ficha ter mudado).
     function restore(saved) {
-      draft = copy(saved);
+      draft = { fixedOrder: {}, ...copy(saved) };
       render();
     }
 
@@ -75,7 +76,7 @@
       if (!groups().length) groupBox.appendChild(el('span', { class: 'hint', text: 'Sem grupos: tabela única.' }));
       groups().forEach((group, index) => groupBox.appendChild(el('div', { class: 'standings-line' }, [
         el('input', { type: 'text', maxlength: 40, value: group.name, class: 'standings-name', onchange: event => { group.name = event.target.value; render(); } }),
-        el('button', { class: 'chip small', text: '×', title: 'Tirar grupo (e os times dele)', onclick: () => { groups().splice(index, 1); delete draft.standings[group.id]; delete draft.manualOrder[group.id]; render(); } })
+        el('button', { class: 'chip small', text: '×', title: 'Tirar grupo (e os times dele)', onclick: () => { groups().splice(index, 1); delete draft.standings[group.id]; delete draft.manualOrder[group.id]; delete draft.fixedOrder[group.id]; render(); } })
       ])));
       groupBox.appendChild(el('button', { class: 'chip small', text: '+ grupo', onclick: () => {
         const used = new Set(groups().map(group => group.id));
@@ -103,10 +104,23 @@
       const box = $('#catalogStandings');
       box.textContent = '';
       if (derived) box.appendChild(el('p', { class: 'hint', text: 'Os números vêm dos jogos encerrados. Para corrigir um resultado, abra a aba Jogos.' }));
-      const head = el('div', { class: 'standings-row standings-head' }, ['Pos', 'Time', 'V', 'E', 'D', 'GP', 'GC', 'P', 'J', 'SG', 'Vaga garantida', ''].map(text => el('span', { text })));
+      const fixed = Boolean(draft.fixedOrder[groupId]?.length);
+      if (fixed) box.appendChild(el('button', { class: 'chip small standings-restore', text: 'Voltar à ordem calculada',
+        onclick: () => { delete draft.fixedOrder[groupId]; render(); } }));
+      const head = el('div', { class: 'standings-row standings-head' }, ['Pos', 'Time', 'V', 'E', 'D', 'GP', 'GC', 'P', 'J', 'SG', 'Ajuste', 'P fixos', 'Vaga garantida', 'Ordem'].map(text => el('span', { text })));
       box.appendChild(head);
       // Ordem atual (para as setas do desempate manual entre empatados).
       const ids = table.map(item => item.teamId);
+      const move = (teamId, target) => {
+        const origin = ids.indexOf(teamId);
+        if (origin < 0 || target < 0 || target >= ids.length || origin === target) return;
+        const order = ids.slice();
+        order.splice(origin, 1);
+        order.splice(target, 0, teamId);
+        draft.fixedOrder[groupId] = order;
+        draggedId = '';
+        render();
+      };
       const moveTied = (teamId, step) => {
         const index = ids.indexOf(teamId);
         const other = table[index + step];
@@ -118,16 +132,47 @@
       };
       table.forEach((item, index) => {
         const stored = rows.find(entry => entry.teamId === item.teamId) || { teamId: item.teamId, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
-        const set = key => value => { stored[key] = value; render(); };
-        const sameAbove = index > 0 && table[index - 1].tied && table[index - 1].p === item.p;
-        const sameBelow = index < table.length - 1 && table[index + 1].tied && table[index + 1].p === item.p;
+        const set = key => value => {
+          if (!rows.includes(stored)) rows.push(stored);
+          if (value == null) delete stored[key]; else stored[key] = value;
+          render();
+        };
+        const cell = (label, child) => el('label', { class: 'standings-cell' }, [el('span', { text: label }), child]);
+        const pointsInput = (key, label, min, max) => cell(label, el('input', { type: 'number', min, max, step: 1,
+          class: 'standings-number', 'aria-label': label + ' — ' + item.name, value: stored[key] ?? '', placeholder: key === 'pointsFixed' ? 'Auto' : '0',
+          onchange: event => {
+            const input = event.target;
+            if (input.validity.badInput) { input.reportValidity(); return; }
+            set(key)(input.value === '' ? null : Math.max(min, Math.min(max, Math.trunc(input.valueAsNumber))));
+          } }));
+        const sameAbove = index > 0 && table[index - 1].tieGroup === item.tieGroup;
+        const sameBelow = index < table.length - 1 && table[index + 1].tieGroup === item.tieGroup;
         const inFixture = derived && (matchDraft.matches || []).some(game => (game.groupId || 'main') === groupId && [game.homeId, game.awayId].includes(item.teamId));
         const canRemove = !derived || (!inFixture && (groups().length || !participants.includes(item.teamId)));
-        box.appendChild(el('div', { class: 'standings-row' }, [
+        const handle = el('button', { type: 'button', class: 'chip small standings-handle', text: '⠿', title: 'Arrastar ' + item.name,
+          'aria-label': 'Arrastar ' + item.name });
+        const row = el('div', { class: 'standings-row', 'data-standings-team': item.teamId,
+          ondragstart: event => {
+            if (!row.draggable) { event.preventDefault(); return; }
+            draggedId = item.teamId;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', draggedId);
+          },
+          ondragover: event => { if (draggedId) event.preventDefault(); },
+          ondrop: event => { if (draggedId) { event.preventDefault(); move(draggedId, index); } },
+          ondragend: () => { row.draggable = false; draggedId = ''; }
+        }, [
           el('span', { class: 'standings-pos', style: item.zone ? `box-shadow: inset 4px 0 0 ${item.zone.color}` : null, title: item.zone ? item.zone.name : '', text: `${item.position}${item.guaranteed ? '•' : ''}` }),
-          el('span', { class: 'standings-team', text: `${item.abbr} ${item.name}` }),
-          ...['w', 'd', 'l', 'gf', 'ga'].map(key => derived ? el('span', { text: String(item[key]) }) : numberInput(stored[key], set(key))),
-          el('b', { text: String(item.p) }), el('span', { text: String(item.j) }), el('span', { text: String(item.sg) }),
+          el('span', { class: 'standings-team', title: item.name }, [
+            el('span', { text: `${item.abbr} ${item.name}` }),
+            stored.pointsFixed != null ? el('small', { text: ' · P fixos' }) : stored.pointsAdjust
+              ? el('small', { text: ` · ${stored.pointsAdjust > 0 ? '+' : ''}${stored.pointsAdjust} P` }) : null
+          ]),
+          ...Object.entries({ w: 'V', d: 'E', l: 'D', gf: 'GP', ga: 'GC' }).map(([key, label]) =>
+            cell(label, derived ? el('b', { text: String(item[key]) }) : numberInput(stored[key], set(key)))),
+          cell('P', el('b', { text: String(item.p), title: stored.pointsFixed != null ? 'Pontuação fixa' : 'Pontos' })),
+          cell('J', el('span', { text: String(item.j) })), cell('SG', el('span', { text: String(item.sg) })),
+          pointsInput('pointsAdjust', 'Ajuste', -99, 99), pointsInput('pointsFixed', 'P fixos', Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
           // Vaga garantida (ex.: campeão de outra competição): a cor da faixa escolhida em qualquer posição.
           el('select', { class: 'standings-guaranteed', title: 'Vaga garantida', onchange: event => {
             if (event.target.value) { if (!rows.includes(stored)) rows.push(stored); stored.guaranteed = event.target.value; } else delete stored.guaranteed;
@@ -135,11 +180,19 @@
           } },
             [el('option', { value: '', text: 'Vaga garantida: —' }), ...draft.format.zones.filter(zone => zone.name).map(zone => el('option', { value: zone.name, text: zone.name, selected: stored.guaranteed === zone.name }))]),
           el('span', { class: 'standings-actions' }, [
-            item.tied && sameAbove ? el('button', { class: 'chip small', text: '↑', title: 'Empate total: passar à frente', onclick: () => moveTied(item.teamId, -1) }) : null,
-            item.tied && sameBelow ? el('button', { class: 'chip small', text: '↓', title: 'Empate total: passar para trás', onclick: () => moveTied(item.teamId, 1) }) : null,
-            canRemove && el('button', { class: 'chip small', text: '×', title: 'Tirar da tabela', onclick: () => { draft.standings[groupId] = rows.filter(entry => entry.teamId !== item.teamId); render(); } })
+            handle,
+            el('button', { class: 'chip small', text: '▲', title: 'Subir posição', disabled: !index, onclick: () => move(item.teamId, index - 1) }),
+            el('button', { class: 'chip small', text: '▼', title: 'Descer posição', disabled: index === ids.length - 1, onclick: () => move(item.teamId, index + 1) }),
+            !fixed && item.tied && sameAbove ? el('button', { class: 'chip small', text: '↑', title: 'Empate total: passar à frente', onclick: () => moveTied(item.teamId, -1) }) : null,
+            !fixed && item.tied && sameBelow ? el('button', { class: 'chip small', text: '↓', title: 'Empate total: passar para trás', onclick: () => moveTied(item.teamId, 1) }) : null,
+            canRemove && el('button', { class: 'chip small', text: '×', title: 'Tirar da tabela', onclick: () => { draft.standings[groupId] = rows.filter(entry => entry.teamId !== item.teamId);
+              if (fixed) draft.fixedOrder[groupId] = ids.filter(id => id !== item.teamId);
+              render(); } })
           ])
-        ]));
+        ]);
+        handle.addEventListener('pointerdown', () => { row.draggable = true; });
+        for (const type of ['pointerup', 'pointercancel']) handle.addEventListener(type, () => { row.draggable = false; });
+        box.appendChild(row);
       });
       // Adicionar times (participantes da competição que ainda não estão em nenhuma tabela dela).
       // Só as tabelas em uso contam: as dos grupos (com grupos) ou a única.
