@@ -168,6 +168,7 @@
       name = wish;
       for (let n = 2; taken.has(name); n += 1) name = `${wish} ${n}`;
       ({ sceneItemId } = await request('CreateInput', { sceneName, inputName: name, inputKind: 'browser_source', inputSettings: { url, width: 1920, height: 1080, fps: 60, fps_custom: true, reroute_audio: false, shutdown: false, restart_when_active: false }, sceneItemEnabled: true }));
+      if (link.sound) await window.PlacarObsScene.soundByObs(name);
     }
     const video = await request('GetVideoSettings').catch(() => ({}));
     await request('SetSceneItemTransform', { sceneName, sceneItemId, sceneItemTransform: { positionX: 0, positionY: 0, rotation: 0, alignment: 5, boundsType: 'OBS_BOUNDS_STRETCH', boundsAlignment: 0, boundsWidth: Number(video.baseWidth) || 1920, boundsHeight: Number(video.baseHeight) || 1080 } });

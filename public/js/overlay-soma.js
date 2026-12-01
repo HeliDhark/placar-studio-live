@@ -89,7 +89,7 @@
     return { tone: extra ? 'black' : 'blue', text: view.text || '', added: view.added || '', empty: false, shoot: null };
   }
 
-  window.PlacarSomaRules = { teamGradient, layout, goalLetters, somaSnapshot, somaState };
+  window.PlacarSomaRules = { kickoffText, teamGradient, layout, goalLetters, somaSnapshot, somaState };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----

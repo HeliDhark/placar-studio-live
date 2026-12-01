@@ -335,20 +335,22 @@
     if (lastPageStepId === null) lastPageStepId = pageStep.id || 0;
     else if (pageStep.id && pageStep.id !== lastPageStepId) {
       lastPageStepId = pageStep.id;
-      const screen = [window.PlacarGeoRound, window.PlacarTvRound, window.PlacarGeoCup, window.PlacarGeoTable, window.PlacarSportvTable, window.PlacarSportvRound, window.PlacarSportvScreens].find(item => item && item.busy && item.busy() && item.page);
+      const screen = [window.PlacarGeoRound, window.PlacarTvRound, window.PlacarGeoCup, window.PlacarGeoTable, window.PlacarSportvTable, window.PlacarSportvRound, window.PlacarSportvScreens, window.PlacarSomaArt].find(item => item && item.busy && item.busy() && item.page);
       if (screen) screen.page(pageStep.step);
     }
     // Aviso automático: um time do jogo mudou de posição na classificação ao vivo → mini "Times do jogo" ao vivo.
     const auto = visual.tableAuto || {};
     const autoGeo = scoreboardModule.template === 'geometrico' && window.PlacarGeoTable && window.PlacarGeoTable.show;
     const autoSportv = scoreboardModule.template === 'sportv' && window.PlacarSportvMore;
-    if (((model3TableLink && scoreboardModule.template === 'tv') || autoGeo || autoSportv) && auto.enabled && window.PlacarStandings) {
+    const autoSoma = scoreboardModule.template === 'soma' && window.PlacarSomaArt;
+    if (((model3TableLink && scoreboardModule.template === 'tv') || autoGeo || autoSportv || autoSoma) && auto.enabled && window.PlacarStandings) {
       const request = { id: 0, action: 'show', competitionId: auto.competitionId, groupId: auto.groupId, kind: 'mini', mode: 'match', page: 1, top: 4, teamIds: [], seconds: auto.seconds || 6, fixed: false, live: true };
       const snapshot = window.PlacarStandings.tableSnapshot(state.catalog, request, game, visual.liveRounds || {});
       const positions = snapshot ? Object.fromEntries(snapshot.pages[0].map(row => [row.abbr, row.position])) : null;
       const key = `${game.id}|${auto.competitionId}|${auto.groupId}`;
       if (positions && autoTableKey === key && window.PlacarStandings.positionsChanged(autoTablePositions, positions)) {
         if (autoSportv) window.PlacarSportvMore.position(window.PlacarStandings.tableSnapshot(state.catalog, request, game, visual.liveRounds || {}, { detail: true }), game, request.seconds);
+        else if (autoSoma) window.PlacarSomaArt.position(request);
         else if (autoGeo) window.PlacarGeoTable.show(request, game, { catalog: state.catalog, liveRounds: visual.liveRounds || {} }, () => renderScoreboard());
         else model3TableLink.show(request, game, tableState);
       }
@@ -446,6 +448,7 @@
     const geo = window.PlacarGeometrico;
     if (scoreboardModule.template !== 'soma' && window.PlacarSoma) window.PlacarSoma.hide();
     if (scoreboardModule.template !== 'soma' && window.PlacarSomaStrips) window.PlacarSomaStrips.clear();
+    if (scoreboardModule.template !== 'soma' && window.PlacarSomaArt) window.PlacarSomaArt.update(visual, { active: false, game });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportv) window.PlacarSportv.hide();
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvIntro) window.PlacarSportvIntro.update(visual.introShow || {}, {}, game, { active: false });
     if (window.PlacarSportvSound) window.PlacarSportvSound.set(!isPreviewFrame && selectedVisual.playTracks === true, (Number(visual.trackVolume) || 0) / 100);
@@ -607,7 +610,13 @@
     }
     if (scoreboardModule.template === 'soma' && window.PlacarSoma) {
       if (model3) model3.deactivate();
-      const somaShown = shown && !sharedFullBusy();
+      // Telas grandes, pé, cantos e letreiro: o placar sai nas telas grandes e no placar embaixo.
+      const somaArt = window.PlacarSomaArt;
+      if (somaArt) {
+        const reached = fresh.filter(event => event.type === 'period' && event.gameId === game.id).map(event => (event.data || {}).to).pop();
+        somaArt.update(visual, { active: true, game, catalog: state.catalog, liveRounds: visual.liveRounds || {}, events: list, venueGame, shown, autoPeriod: visual.lowScoreAuto !== false ? reached : '', barBusy: Boolean(window.PlacarTvLineupBar && window.PlacarTvLineupBar.busy()), onChange: () => renderScoreboard() });
+      }
+      const somaShown = shown && !somaCovered();
       window.PlacarSoma.mount($('#somaRoot'));
       fresh.forEach(event => {
         const side = (event.data || {}).side;
@@ -774,6 +783,7 @@
   }
 
   const linhaShootout = game => (window.PlacarLinhaShootoutRules ? window.PlacarLinhaShootoutRules.shootoutSnapshot(game) : null);
+  const somaCovered = () => sharedFullBusy() || Boolean(window.PlacarSomaArt && window.PlacarSomaArt.coversScoreboard());
   const sharedFullBusy = () => [window.PlacarTvRound, window.PlacarTvHalfStats, window.PlacarTvH2h, window.PlacarTvScorers, window.PlacarTvGroups, window.PlacarGeoCup, window.PlacarTvLowScore].some(item => item && item.busy && item.busy())
     || Boolean(window.PlacarTvCountdown && window.PlacarTvCountdown.coversScoreboard());
   const linhaBarShown = (game, shown) => shown && !sharedFullBusy() && !linhaShootout(game) && !(window.PlacarLinhaShootout && (window.PlacarLinhaShootout.debug().shown || window.PlacarLinhaShootout.busy())) && !(window.PlacarLinhaStage && window.PlacarLinhaStage.busy());
@@ -848,6 +858,8 @@
     if (window.PlacarLinhaLineup) window.PlacarLinhaLineup.update(module || {}, game, { events: (state.events && state.events.items) || [] }, Boolean(scoreboardModule && scoreboardModule.template === 'linha'));
     // Escalação do SporTV: o mesmo módulo; o placar e os GCs esperam ela sair.
     if (window.PlacarSportvLineup) window.PlacarSportvLineup.update(module || {}, game, Boolean(scoreboardModule && scoreboardModule.template === 'sportv'), () => renderScoreboard());
+    // Escalação do Soma: o mesmo módulo; o placar sai e volta.
+    if (window.PlacarSomaArt) window.PlacarSomaArt.lineup(module || {}, game, Boolean(scoreboardModule && scoreboardModule.template === 'soma'), () => renderScoreboard());
     // Escalação do Geométrico: o mesmo módulo; ao sair, o placar volta.
     if (window.PlacarGeoLineup) window.PlacarGeoLineup.update(module || {}, game, { events: (state.events && state.events.items) || [] }, Boolean(scoreboardModule && scoreboardModule.template === 'geometrico'), () => renderScoreboard());
   }
@@ -883,7 +895,7 @@
         } else if (game && module.template === 'sportv' && window.PlacarSportv) {
           renderSportv(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy() && !(window.PlacarSportvGcs && window.PlacarSportvGcs.resultBusy()) && !sportvLineupBusy() && !sportvIntroBusy() && !sportvTableBusy() && !sportvRoundBusy() && !sportvScreenBusy() && !(window.PlacarSportvMore && window.PlacarSportvMore.coversScoreboard()));
         } else if (game && module.template === 'soma' && window.PlacarSoma) {
-          renderSoma(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !sharedFullBusy(), false);
+          renderSoma(game, scoreboardPlacement(module), Boolean(state.visual && state.visual.scoreboardVisible) && module.enabled !== false && !somaCovered(), false);
         } else if (game && window.PlacarModel3) {
           window.PlacarModel3.render(model3Snapshot(game), scoreboardPlacement(module));
         }
@@ -897,7 +909,7 @@
   const isBusy = name => Boolean(window[name] && window[name].busy && window[name].busy());
   function fullBusy() {
     return model3LineupBusy() || sharedFullBusy() || Boolean(window.PlacarSportvGcs && window.PlacarSportvGcs.resultBusy())
-      || ['PlacarSportvLineup', 'PlacarSportvIntro', 'PlacarSportvTable', 'PlacarSportvRound', 'PlacarSportvScreens', 'PlacarSportvVinheta', 'PlacarGeoIntro', 'PlacarGeoLineup', 'PlacarGeoOfficials', 'PlacarGeoGroups', 'PlacarGeoRound', 'PlacarGeoHalfStats', 'PlacarGeoH2h', 'PlacarGeoScorers', 'PlacarLinhaStage'].some(isBusy)
+      || ['PlacarSportvLineup', 'PlacarSportvIntro', 'PlacarSportvTable', 'PlacarSportvRound', 'PlacarSportvScreens', 'PlacarSportvVinheta', 'PlacarGeoIntro', 'PlacarGeoLineup', 'PlacarGeoOfficials', 'PlacarGeoGroups', 'PlacarGeoRound', 'PlacarGeoHalfStats', 'PlacarGeoH2h', 'PlacarGeoScorers', 'PlacarLinhaStage', 'PlacarSomaArt'].some(isBusy)
       || (isBusy('PlacarGeoTable') && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
       || [window.PlacarSportvMore, window.PlacarGeoCountdown].some(item => Boolean(item && item.coversScoreboard && item.coversScoreboard()));
   }

@@ -336,7 +336,7 @@ test('Tabela do SporTV: ligada no overlay; placar espera; páginas pelo painel',
   for (const piece of ['js/sportv-table.js', 'id="sportvTableRoot"']) assert.ok(page.includes(piece), piece);
   const overlay = fs.readFileSync(path.join(root, 'public/js/overlay.js'), 'utf8');
   assert.equal((overlay.match(/!sportvTableBusy\(\) && !sportvRoundBusy\(\) && !sportvScreenBusy\(\)/g) || []).length, 2);
-  assert.ok(overlay.includes('window.PlacarSportvTable, window.PlacarSportvRound, window.PlacarSportvScreens].find('));
+  assert.ok(overlay.includes('window.PlacarSportvTable, window.PlacarSportvRound, window.PlacarSportvScreens, window.PlacarSomaArt].find('));
 });
 
 test('Jogos da rodada do SporTV: ordem do dia, dia em palavras, placar só de quem começou, logos só no jogo da transmissão', () => {

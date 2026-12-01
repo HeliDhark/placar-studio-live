@@ -186,6 +186,7 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
       boardName = 'Placar SporTV';
       for (let n = 2; taken.has(boardName); n += 1) boardName = `Placar SporTV ${n}`;
       await request('CreateInput', { sceneName: name, inputName: boardName, inputKind: 'browser_source', inputSettings: { url: control.activeOverlayUrl(), width: 1920, height: 1080, fps: 60, fps_custom: true, reroute_audio: false }, sceneItemEnabled: true });
+      await soundByObs(boardName);
     }
     const plan = scenePlan(layout, { ...choice, board: boardName }, canvas);
     let items = (await request('GetSceneItemList', { sceneName: name })).sceneItems || [];
@@ -241,6 +242,29 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
     try { await navigator.clipboard.writeText(await currentCss()); toast('CSS copiado. Cole no "CSS personalizado" da fonte do navegador (860 × 240).'); } catch (error) { toast(error.message, true); }
   });
 
+  // ---- Som das fontes do placar ----
+  // O som passa pelo OBS (senão não entra na gravação quando o áudio do computador não é capturado). Sem captura do áudio
+  // do computador, o OBS também toca nos fones, porque o som deixa de sair direto do navegador.
+  async function soundByObs(inputName) {
+    await request('SetInputSettings', { inputName, inputSettings: { reroute_audio: true }, overlay: true });
+    const { inputs: list = [] } = await request('GetInputList');
+    const desktop = list.filter(item => /^wasapi_output_capture/.test(item.unversionedInputKind || item.inputKind || ''));
+    let captured = false;
+    for (const item of desktop) if (!((await request('GetInputMute', { inputName: item.inputName }).catch(() => ({}))).inputMuted)) captured = true;
+    if (!captured) await request('SetInputAudioMonitorType', { inputName, monitorType: 'OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT' }).catch(() => {});
+  }
+
+  // ---- Vídeo da próxima cena parado até a vinheta acabar ----
+  // Vídeos (arquivo e VLC) ligados na cena de destino e que não estão na cena no ar: os da cena no ar não são mexidos.
+  async function heldMedia(sceneName) {
+    const current = await request('GetCurrentProgramScene');
+    const [target, shown] = await Promise.all([visibleSources(sceneName), visibleSources(text(current.currentProgramSceneName || current.sceneName))]);
+    const { inputs: list = [] } = await request('GetInputList');
+    const media = new Set(list.filter(item => /^(ffmpeg_source|vlc_source)/.test(item.unversionedInputKind || item.inputKind || '')).map(item => item.inputName));
+    return [...new Set(target)].filter(name => media.has(name) && !shown.includes(name));
+  }
+  const mediaAction = (names, action) => Promise.all(names.map(inputName => request('TriggerMediaInputAction', { inputName, mediaAction: `OBS_WEBSOCKET_MEDIA_INPUT_ACTION_${action}` }).catch(() => {})));
+
   // ---- Vinheta numa fonte própria ----
   // Cria "Vinheta SporTV" (uma vez) e põe por cima das cenas pedidas; nada do que já existe é mexido ou apagado.
   const VINHETA_NAME = 'Vinheta SporTV';
@@ -248,9 +272,10 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
     const url = `${new URL(control.activeOverlayUrl()).origin}/vinheta.html`;
     const { inputs: list = [] } = await request('GetInputList', { inputKind: 'browser_source' });
     let name = '';
+    let soundDone = false;
     for (const item of list) {
       const settings = (await request('GetInputSettings', { inputName: item.inputName })).inputSettings || {};
-      if (isVinhetaUrl(settings.url, url)) { name = item.inputName; break; }
+      if (isVinhetaUrl(settings.url, url)) { name = item.inputName; if (settings.reroute_audio !== true) await soundByObs(name); break; }
     }
     const video = await request('GetVideoSettings').catch(() => ({}));
     const transform = { positionX: 0, positionY: 0, rotation: 0, alignment: 5, boundsType: 'OBS_BOUNDS_STRETCH', boundsAlignment: 0, boundsWidth: Number(video.baseWidth) || 1920, boundsHeight: Number(video.baseHeight) || 1080 };
@@ -265,6 +290,7 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
           for (let n = 2; taken.has(name); n += 1) name = `${VINHETA_NAME} ${n}`;
           ({ sceneItemId } = await request('CreateInput', { sceneName, inputName: name, inputKind: 'browser_source', inputSettings: { url, width: 1920, height: 1080, fps: 60, fps_custom: true, reroute_audio: false, shutdown: false, restart_when_active: false }, sceneItemEnabled: true }));
         } else ({ sceneItemId } = await request('CreateSceneItem', { sceneName, sourceName: name, sceneItemEnabled: true }));
+        if (!items.some(entry => entry.sourceName === name) && !soundDone) { soundDone = true; await soundByObs(name); }
         await request('SetSceneItemTransform', { sceneName, sceneItemId, sceneItemTransform: transform });
         items = (await request('GetSceneItemList', { sceneName })).sceneItems || [];
         item = items.find(entry => entry.sceneItemId === sceneItemId) || { sceneItemId };
@@ -402,6 +428,9 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
   window.PlacarObsScene = {
     program: () => (link().connected() ? program : null),
     ensureVinheta,
+    soundByObs,
+    heldMedia,
+    mediaAction,
     changed: type => { if (['CurrentProgramSceneChanged', 'SceneItemEnableStateChanged', 'SceneItemCreated', 'SceneItemRemoved'].includes(type)) readProgram(); },
     connected: () => { readProgram(); return check().catch(error => toast(error.message, true)); }
   };

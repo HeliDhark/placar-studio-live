@@ -1605,7 +1605,6 @@
     });
     // Troca escondida embaixo da vinheta: retirar (ou pedir outra) cancela. O corte do OBS muda de nome com o idioma.
     const VINHETA_WAIT = 10000;
-    const VINHETA_COVER = 1300;
     let vinhetaCut = 0;
     const cutTo = async (link, sceneName) => {
       const { transitions = [] } = await link.request('GetSceneTransitionList');
@@ -1615,6 +1614,8 @@
       await link.request('SetCurrentProgramScene', { sceneName });
     };
     let vinhetaTurn = 0;
+    try { $('#vinhetaHold').checked = localStorage.getItem('placar.vinhetaHold') !== '0'; } catch {}
+    $('#vinhetaHold').addEventListener('change', event => { try { localStorage.setItem('placar.vinhetaHold', event.target.checked ? '1' : '0'); } catch {} });
     $('#vinhetaShowButton').addEventListener('click', async () => {
       const kind = $('#vinhetaKind').value;
       const text = $('#vinhetaText').value.trim();
@@ -1642,7 +1643,21 @@
       const watch = () => {
         if ((state().visual.vinhetaShow || {}).id !== id) return;
         if (state().visual.vinhetaStarted === id) {
-          if (link) vinhetaCut = setTimeout(() => cutTo(link, scene).catch(error => control.toast(error.message, true)), VINHETA_COVER);
+          if (!link) return;
+          const hold = $('#vinhetaHold').checked;
+          const times = rules.vinhetaTimes(kind, state().visual.vinhetaStartedAt, Date.now(), hold);
+          const seen = Date.now();
+          vinhetaCut = setTimeout(async () => {
+            try {
+              const media = hold && window.PlacarObsScene ? await window.PlacarObsScene.heldMedia(scene).catch(() => []) : [];
+              if (vinhetaTurn !== id) return;
+              await cutTo(link, scene);
+              if (!media.length) return;
+              await window.PlacarObsScene.mediaAction(media, 'PAUSE');
+              // Solta no fim mesmo se a vinheta for retirada antes: o vídeo nunca fica preso.
+              setTimeout(() => window.PlacarObsScene.mediaAction(media, 'RESTART'), Math.max(0, times.release - (Date.now() - seen)));
+            } catch (error) { control.toast(error.message, true); }
+          }, times.cut);
           return;
         }
         if (Date.now() > limit) {

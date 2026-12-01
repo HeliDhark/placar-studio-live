@@ -31,6 +31,7 @@
     if (gcs.result) add('Placar embaixo', 'lowScoreShow');
     if (gcs.showing) add(gcs.showing === 'stat' ? 'Estatística' : 'Faixa de lance', gcs.showing === 'stat' ? 'statShow' : '');
     ['PlacarLinhaStrips', 'PlacarSomaStrips', 'PlacarGeoStrips'].forEach(name => { const strip = read(name, 'debug') || {}; if (strip.showing) add(strip.showing === 'stat' ? 'Estatística' : 'Faixa de lance', strip.showing === 'stat' ? 'statShow' : ''); });
+    (read('PlacarSomaArt', 'onAir') || []).forEach(([label, key]) => add(label, key));
     Object.entries(BUSY).forEach(([name, [label, key]]) => {
       if (read(name, 'busy')) { add(label, key); return; }
       const info = read(name, 'debug') || {};

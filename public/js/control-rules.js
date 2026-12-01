@@ -211,7 +211,6 @@
 
   // Artes que nem todo modelo tem: um pedido sem nenhuma cena ligada com um modelo dela não aparece em lugar nenhum.
   const SPORTV_ONLY = ['rankingShow', 'splitShow', 'vinhetaShow'];
-  const NOT_SOMA = ['countdownShow', 'crowdShow', 'cupShow', 'h2hShow', 'halfStatsShow', 'interviewShow', 'introShow', 'lowScoreShow', 'matchupShow', 'motmShow', 'nameShow', 'nextShow', 'officialsShow', 'pollShow', 'promoShow', 'resultShow', 'roundShow', 'scorersShow', 'tableShow', 'textShow', 'venueShow'];
   const templatesOn = state => visualItems(state).map(visual => visual && visual.modules && visual.modules.scoreboard).filter(board => board && board.enabled !== false).map(board => board.template || 'tv');
   function missingOutput(state, patch) {
     const asked = Object.entries((patch && patch.visual) || {}).filter(([, value]) => value && value.action === 'show').map(([key]) => key);
@@ -221,8 +220,18 @@
     // Vinheta pela fonte própria do OBS não depende do modelo das cenas.
     if (asked.length === 1 && asked[0] === 'vinhetaShow' && patch.visual.vinhetaShow.via === 'fonte') return '';
     if (asked.some(key => SPORTV_ONLY.includes(key)) && !templates.includes('sportv')) return 'Essa arte só existe no Modelo SporTV, e nenhuma cena ligada usa ele.';
-    if (asked.some(key => NOT_SOMA.includes(key)) && !templates.some(template => template !== 'soma')) return 'O Modelo Soma não tem essa arte, e nenhuma cena ligada usa outro modelo.';
     return '';
+  }
+
+  // Vinheta com troca de cena: quando cortar e quando soltar o vídeo da próxima cena (ms depois de o painel saber que ela
+  // começou). startedAt: hora do aviso (só vale se o relógio for o deste computador). hold: vídeo parado até o fim.
+  const VINHETA = { EARLY: 1300, FADE: 4950, TOTAL: 5200, HOLD: { halftime: 1913 } };
+  function vinhetaTimes(kind, startedAt, now, hold) {
+    const lag = now - Number(startedAt || 0);
+    const late = lag >= 0 && lag < 2500 ? lag : 400;
+    const extra = VINHETA.HOLD[kind] || 0;
+    if (!hold) return { cut: VINHETA.EARLY, release: 0 };
+    return { cut: Math.max(0, VINHETA.FADE - 550 + extra - late), release: Math.max(0, VINHETA.TOTAL + extra - late) };
   }
 
   function clockStartPatch(clock, now) {
@@ -275,6 +284,6 @@
 
   window.PlacarRules = {
     PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, rearmFeedSubs, varDecisionEffect, varChainedCard, manualOverride, restoreAuto, syncBadge,
-    mainVisual, onAirScenes, airStatus, missingOutput, templatesOn, clockStartPatch, clockAdjustPatch, clockResetPatch, clockInputSeconds, normalizeName
+    mainVisual, onAirScenes, airStatus, missingOutput, templatesOn, vinhetaTimes, VINHETA, clockStartPatch, clockAdjustPatch, clockResetPatch, clockInputSeconds, normalizeName
   };
 })();

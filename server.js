@@ -4215,6 +4215,7 @@ const server = http.createServer(async (req, res) => {
       const id = Number(body && body.id) || 0;
       if (id && state.visual.vinhetaShow && id === state.visual.vinhetaShow.id && state.visual.vinhetaStarted !== id) {
         state.visual.vinhetaStarted = id;
+        state.visual.vinhetaStartedAt = Date.now();
         commit('painel');
       }
       return sendJson(res, 200, { ok: true });

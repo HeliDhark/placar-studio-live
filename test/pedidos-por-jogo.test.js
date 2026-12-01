@@ -101,7 +101,8 @@ test('selo do Ao vivo e aviso de arte sem saída', () => {
   assert.equal(text(state(['tv', 'soma']), 'a', ['v1']), 'NO AR · Cena 1');
   assert.deepEqual(plain(R.airStatus(state(['tv']), 'a', [])).text, 'FORA DO AR NO OBS');
   const ask = key => ({ visual: { [key]: { id: 1, action: 'show' } } });
-  assert.match(R.missingOutput(state(['soma']), ask('lowScoreShow')), /Soma/);
+  // Desde os lotes 2 e 3 (2026-12-01) o Soma tem todas essas artes.
+  assert.equal(R.missingOutput(state(['soma']), ask('lowScoreShow')), '');
   assert.equal(R.missingOutput(state(['soma', 'tv']), ask('lowScoreShow')), '');
   assert.match(R.missingOutput(state(['tv']), ask('vinhetaShow')), /SporTV/);
   assert.equal(R.missingOutput(state(['soma']), { visual: { lowScoreShow: { id: 1, action: 'hide' }, varShow: { id: 1, action: 'show' } } }), '');
