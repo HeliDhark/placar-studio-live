@@ -1709,6 +1709,8 @@ function migrateState(value) {
   // Trilhas de gol: volume do overlay (0–100) e pedido de tocar ou parar do painel.
   const trackVolume = value.visual.trackVolume === '' || value.visual.trackVolume === null ? NaN : Number(value.visual.trackVolume);
   value.visual.trackVolume = Number.isFinite(trackVolume) ? Math.min(100, Math.max(0, Math.round(trackVolume))) : 80;
+  // Trilha no gol: sozinha (padrão) ou só pelos botões.
+  value.visual.trackAuto = value.visual.trackAuto !== false;
   const trackRequest = safeObject(value.visual.trackShow) ? value.visual.trackShow : {};
   value.visual.trackShow = {
     id: Math.max(0, Math.floor(Number(trackRequest.id) || 0)),

@@ -125,6 +125,21 @@ test('gol anulado e ■ param; ▶ toca a do lado', { skip: !browserPath && 'sem
   assert.equal((await debug()).playing, false, '■ parou');
 });
 
+test('trilha só pelos botões: o gol não toca, o ▶ toca', { skip: !browserPath && 'sem Chrome/Edge', timeout: 60000 }, async () => {
+  await call('/api/patch', { visual: { trackAuto: false } });
+  await wait(600);
+  await addGoal('home', 1);
+  await wait(1200);
+  assert.equal((await debug()).playing, false, 'gol em silêncio');
+  await trackShow('play', 'home');
+  await wait(1200);
+  assert.ok((await debug()).playing && (await debug()).src.endsWith(homeFile), '▶ tocou');
+  await trackShow('stop', 'home');
+  await call('/api/patch', { visual: { trackAuto: true } });
+  await addGoal('home', -1);
+  await wait(1200);
+});
+
 test('cena sem a chave não toca', { skip: !browserPath && 'sem Chrome/Edge', timeout: 60000 }, async () => {
   await setScenePlay(false);
   await wait(800);

@@ -159,6 +159,9 @@ test('normaliza dados das trilhas', async () => {
   const second = await json('/api/state');
   assert.equal(second.catalog.defaultTrackId, 'trk_ab12');
   assert.equal(second.visual.trackVolume, 80);
+  assert.equal(second.visual.trackAuto, true, 'sozinha no gol é o padrão');
+  await patch({ visual: { trackAuto: false } });
+  assert.equal((await json('/api/state')).visual.trackAuto, false);
 });
 
 test('regra: qual trilha toca', () => {

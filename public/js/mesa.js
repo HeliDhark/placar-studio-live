@@ -478,6 +478,7 @@
     }));
     $('#mesaGoalHome').addEventListener('click', () => $('[data-score="home"][data-delta="1"]').click());
     $('#mesaGoalAway').addEventListener('click', () => $('[data-score="away"][data-delta="1"]').click());
+    document.querySelectorAll('[data-mesa-click]').forEach(node => node.addEventListener('click', () => $(node.dataset.mesaClick).click()));
     $('#mesaClockToggle').addEventListener('click', () => control.shared.toggleClock());
     $('#mesaBoard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: state().visual.scoreboardVisible === false } }));
     document.querySelectorAll('[data-mesa-live]').forEach(node => node.addEventListener('click', () => {

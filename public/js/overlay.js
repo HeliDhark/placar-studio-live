@@ -401,7 +401,7 @@
           const data = event.data || {};
           const side = data.side === 'away' ? 'away' : 'home';
           if (event.type === 'goalCancel' || (event.type === 'track' && data.action === 'stop')) window.PlacarTracks.stop();
-          else if (event.type === 'goal' || (event.type === 'track' && data.action === 'play')) {
+          else if ((event.type === 'goal' && visual.trackAuto !== false) || (event.type === 'track' && data.action === 'play')) {
             const track = window.Placar.resolveGoalTrack(game, side, state.catalog);
             if (track) window.PlacarTracks.play(track.url, (Number(visual.trackVolume) || 0) / 100);
           }

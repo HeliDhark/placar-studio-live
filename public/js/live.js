@@ -1778,7 +1778,7 @@
     fresh.forEach(event => {
       const data = event.data || {};
       if (event.type === 'goalCancel' || (event.type === 'track' && data.action === 'stop')) panel.stop();
-      else if (event.type === 'goal' || (event.type === 'track' && data.action === 'play')) {
+      else if ((event.type === 'goal' && state().visual.trackAuto !== false) || (event.type === 'track' && data.action === 'play')) {
         const track = window.Placar.resolveGoalTrack(current, data.side === 'away' ? 'away' : 'home', state().catalog);
         if (track) panel.play(track.url);
       }
