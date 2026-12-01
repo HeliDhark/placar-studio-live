@@ -103,7 +103,7 @@
     $('#artLinkColor').hidden = !draft.background;
     if (draft.background) $('#artLinkColor').value = draft.background;
     $('#artLinkSound').value = draft.sound ? '1' : '';
-    $('#artLinkUrl').textContent = draft.id ? A.url(location.origin, draft.id) : 'O link aparece ao salvar.';
+    $('#artLinkUrl').textContent = draft.id ? A.url(control.obsOrigin(), draft.id) : 'O link aparece ao salvar.';
     $('#artLinkSave').textContent = draft.id ? 'Salvar mudanças' : 'Salvar link';
     $('#artLinkTitle').textContent = draft.id ? 'Editar link' : 'Criar link';
     $('#artLinkNew').hidden = !draft.id;
@@ -141,7 +141,7 @@
   $('#artLinkTest').addEventListener('click', () => preview(true));
   $('#artLinkNew').addEventListener('click', () => { draft = empty(); renderDraft(); });
   async function copy(link) {
-    await navigator.clipboard.writeText(A.url(location.origin, link.id));
+    await navigator.clipboard.writeText(A.url(control.obsOrigin(), link.id));
     toast('Link copiado. No OBS: Fontes › + › Navegador, 1920 × 1080.');
   }
 
@@ -149,7 +149,7 @@
   // Mesma fonte já criada: só põe na cena. Nada do que existe é mexido ou apagado.
   async function createSource(link, sceneName) {
     const { request } = obs();
-    const url = A.url(location.origin, link.id);
+    const url = A.url(control.obsOrigin(), link.id);
     const address = value => window.PlacarObsSceneRules.linkAddress(value);
     const wanted = address(url);
     const { inputs = [] } = await request('GetInputList');

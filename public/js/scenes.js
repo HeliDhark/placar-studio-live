@@ -485,7 +485,7 @@
   }
 
   function overlayUrl(visualId) {
-    return `${location.origin}/overlay.html?visual=${encodeURIComponent(visualId)}`;
+    return `${control.obsOrigin()}/overlay.html?visual=${encodeURIComponent(visualId)}`;
   }
 
   function sceneCard(visual, index, main, active, onPage) {

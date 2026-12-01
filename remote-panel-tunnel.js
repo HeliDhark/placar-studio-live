@@ -55,7 +55,8 @@ function sameOriginRequest(request) {
   }
 }
 
-function createAuthenticatedGateway({ originPort, token }) {
+// onUpgrade: ponte do OBS (WebSocket /obs-bridge). Só com a chave do link e vindo do próprio link.
+function createAuthenticatedGateway({ originPort, token, onUpgrade = null, onClose = () => {} }) {
   if (!Number.isInteger(originPort) || originPort < 1 || originPort > 65535) throw new Error('Porta local inválida.');
   if (!token || String(token).length < 32) throw new Error('Chave de acesso inválida.');
 
@@ -124,6 +125,18 @@ function createAuthenticatedGateway({ originPort, token }) {
     request.pipe(upstream);
   });
 
+  const refuse = (socket, status) => { try { socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); } catch {} socket.destroy(); };
+  server.on('upgrade', (request, socket, head) => {
+    socket.on('error', () => {});
+    let pathname = '';
+    try { pathname = new URL(request.url, 'http://127.0.0.1').pathname; } catch {}
+    if (!safeEqual(cookieValue(request.headers.cookie, ACCESS_COOKIE), token)) return refuse(socket, '403 Forbidden');
+    // O navegador sempre manda a origem: sem ela, ou de outro site, não entra.
+    if (!request.headers.origin || !sameOriginRequest(request)) return refuse(socket, '403 Forbidden');
+    if (!onUpgrade || pathname !== '/obs-bridge') return refuse(socket, '404 Not Found');
+    onUpgrade(request, socket, head);
+  });
+
   server.requestTimeout = 35000;
   server.headersTimeout = 10000;
   return {
@@ -134,6 +147,7 @@ function createAuthenticatedGateway({ originPort, token }) {
       });
     },
     close() {
+      onClose();
       return new Promise(resolve => {
         if (!server.listening) return resolve();
         server.close(resolve);
@@ -167,7 +181,9 @@ function stopChild(child) {
 }
 
 class RemotePanelTunnel {
-  constructor({ rootDirectory, originPort, onState = () => {} }) {
+  constructor({ rootDirectory, originPort, onState = () => {}, onUpgrade = null, onClose = () => {} }) {
+    this.onUpgrade = onUpgrade;
+    this.onClose = onClose;
     this.binaryPath = path.join(rootDirectory, 'tools', 'cloudflared.exe');
     this.originPort = originPort;
     this.onState = onState;
@@ -212,7 +228,7 @@ class RemotePanelTunnel {
     this.emit('starting', 'Preparando um acesso protegido…', '');
     try {
       const token = crypto.randomBytes(32).toString('base64url');
-      this.gateway = createAuthenticatedGateway({ originPort: this.originPort, token });
+      this.gateway = createAuthenticatedGateway({ originPort: this.originPort, token, onUpgrade: this.onUpgrade, onClose: this.onClose });
       const gatewayPort = await this.gateway.listen();
       this.emit('tunnel', 'Criando o endereço temporário do Cloudflare…', '');
 

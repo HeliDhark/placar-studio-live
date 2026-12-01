@@ -159,10 +159,14 @@
     return resolveVisual(state, state && state.visuals && state.visuals.activeId);
   }
 
+  // Endereço do placar para o OBS: pelo link de fora, o do computador do placar (a porta vem do servidor).
+  let bridgeOrigin = 'http://127.0.0.1:4567';
+  const outside = location.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  if (outside) fetch('/api/obs-bridge', { cache: 'no-store' }).then(reply => reply.json()).then(data => { if (/^http:\/\/127\.0\.0\.1:\d+$/.test(data.origin)) bridgeOrigin = data.origin; }).catch(() => {});
+  const obsOrigin = () => (outside ? bridgeOrigin : location.origin);
   function activeOverlayUrl() {
     const visual = activeVisual();
-    const origin = location.hostname.endsWith('.trycloudflare.com') ? 'http://127.0.0.1:4567' : location.origin;
-    return `${origin}/overlay.html?visual=${encodeURIComponent(visual ? visual.id : 'visual_1')}`;
+    return `${obsOrigin()}/overlay.html?visual=${encodeURIComponent(visual ? visual.id : 'visual_1')}`;
   }
 
   function patchVisual(visualId, update, delay = 0) {
@@ -332,6 +336,7 @@
     replaceState,
     shared: {},
     activeOverlayUrl,
+    obsOrigin,
     patchActiveVisual,
     cloneVisualItems,
     inputValue,

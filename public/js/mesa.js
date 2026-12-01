@@ -152,7 +152,9 @@
   // Virtual do OBS, só no computador dele). Miniaturas: uma a cada 2 segundos.
   let thumbIndex = 0;
   let video = null;
-  const mode = () => (['light', 'normal', 'smooth'].includes(saved.preview) ? saved.preview : 'normal');
+  // Pelo link de fora a prévia começa leve (as fotos passam pela internet) e a lisa não existe.
+  const far = () => Boolean(window.PlacarObsRemote);
+  const mode = () => { const chosen = ['light', 'normal', 'smooth'].includes(saved.preview) ? saved.preview : far() ? 'light' : 'normal'; return far() && chosen === 'smooth' ? 'light' : chosen; };
   const visible = () => open() && !document.hidden && online();
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function previewLoop(image, sceneName, skip) {

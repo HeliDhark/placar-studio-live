@@ -39,3 +39,4 @@
 .art-grid em{font-style:normal}
 @media (max-width:1180px){.art-grid{grid-template-columns:1fr}}
 #buttonsCard{margin:18px 0}
+#obsBridgeBox{margin-top:12px}

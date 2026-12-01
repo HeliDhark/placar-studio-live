@@ -97,11 +97,13 @@
     });
   }
 
+  // Painel aberto pelo link de fora: a ponte do servidor fala com o OBS (a senha fica no computador do placar).
+  const viaBridge = location.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   function connect() {
-    if (socket) { try { socket.close(); } catch {} socket = null; }
-    const url = $('#obsUrl').value.trim() || 'ws://127.0.0.1:4455';
-    const password = $('#obsPassword').value;
-    save({ url, password: $('#obsRemember').checked ? password : '', remember: $('#obsRemember').checked });
+    if (socket) { const old = socket; socket = null; try { old.close(); } catch {} }
+    const url = viaBridge ? `wss://${location.host}/obs-bridge` : $('#obsUrl').value.trim() || 'ws://127.0.0.1:4455';
+    const password = viaBridge ? '' : $('#obsPassword').value;
+    if (!viaBridge) save({ url, password: $('#obsRemember').checked ? password : '', remember: $('#obsRemember').checked });
     status('Conectando...');
     let ws;
     try { ws = new WebSocket(url); } catch (error) { status(`Endereço inválido: ${error.message}`, 'bad'); return; }
@@ -137,11 +139,17 @@
       socket = null;
       setConnected(false);
       if (event.code === 4009) refused = true;
+      if (viaBridge) {
+        refused = event.code === 4102;
+        status({ 4100: 'A ponte do OBS está desligada. No computador do placar: página OBS › "Usar a Mesa e o OBS pelo link de fora".', 4102: 'Senha do OBS errada. No computador do placar, conecte de novo na página OBS.', 4103: 'Já há 4 painéis de fora usando o OBS.' }[event.code] || 'O OBS não respondeu. Confira se ele está aberto no computador do placar e com o WebSocket ligado.', 'bad');
+        return;
+      }
       status(event.code === 4009 ? 'Senha errada.' : 'Desconectado do OBS. Confira se o OBS está aberto e o WebSocket ligado (Ferramentas → Configurações do WebSocket).', 'bad');
     };
     ws.onerror = () => {};
   }
 
+  window.PlacarObsRemote = viaBridge;
   // Outras partes do painel (vinhetas e transição) usam a mesma ligação com o OBS.
   window.PlacarObsLink = { request, connected: () => Boolean(socket && socket.readyState === 1), cuts: () => ({ cuts, photo }), addCut: cut => createCut(cut, true), subscribe: extra => { if (socket && socket.readyState === 1) socket.send(JSON.stringify({ op: 3, d: { eventSubscriptions: EVENTS | extra } })); } };
 
@@ -152,6 +160,7 @@
 
   async function onConnected() {
     setConnected(true);
+    if (!viaBridge) rememberBridge().catch(() => {});
     const version = await request('GetVersion');
     const kinds = await request('GetSourceFilterKindList').catch(() => ({ sourceFilterKinds: [] }));
     const hasShader = (kinds.sourceFilterKinds || []).includes('shader_filter');
@@ -353,6 +362,31 @@
     if (cut && node) node.textContent = `x ${cut.x} · y ${cut.y} · ${cut.w} × ${cut.h}`;
   }
 
+  // ---- Ponte para o link de fora ----
+  async function bridge(body) {
+    const reply = await fetch('/api/obs-bridge', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+    const data = await reply.json();
+    if (!reply.ok) throw new Error(data.message || 'Não foi possível.');
+    return data;
+  }
+  // Conectou com a ponte ligada: guarda no servidor o endereço e a senha que funcionaram.
+  const rememberBridge = async () => { if ($('#obsBridge').checked) await bridge({ enabled: true, url: $('#obsUrl').value.trim() || 'ws://127.0.0.1:4455', password: $('#obsPassword').value }); };
+  if (viaBridge) {
+    $('#obsBridgeBox').hidden = true;
+    ['#obsUrl', '#obsPassword'].forEach(selector => { $(selector).closest('.form-grid').hidden = true; });
+    [$('#obsRemember'), $('#obsAuto')].forEach(node => { node.closest('label').hidden = true; });
+  } else {
+    bridge().then(data => { $('#obsBridge').checked = data.enabled; }).catch(() => {});
+    $('#obsBridge').addEventListener('change', async event => {
+      const on = event.target.checked;
+      try {
+        if (on && !(socket && socket.readyState === 1)) throw new Error('Conecte o OBS aqui primeiro; a ponte usa o endereço e a senha que funcionaram.');
+        if (on) await rememberBridge(); else await bridge({ enabled: false });
+        status(on ? 'Ponte ligada: a Mesa funciona pelo link de fora.' : 'Ponte desligada e senha apagada do servidor.', 'ok');
+      } catch (error) { event.target.checked = !on; status(error.message, 'bad'); }
+    });
+  }
+
   // ---- Ligações ----
   // No celular (rede da casa), o OBS é o do computador que serve o painel.
   const here = ['localhost', '127.0.0.1', ''].includes(location.hostname) || location.protocol === 'https:' ? '127.0.0.1' : location.hostname;
@@ -379,7 +413,7 @@
   document.querySelectorAll('[data-page-target="obsremove"]').forEach(button => button.addEventListener('click', () => setTimeout(drawStage, 0)));
   status('Desconectado. Ligue o WebSocket no OBS (Ferramentas → Configurações do WebSocket) e clique em Conectar.');
   // Conectar sozinho: ao abrir e, se o OBS ainda não estava aberto, de novo a cada 15 s (senha errada para as tentativas).
-  const autoConnect = () => { if (saved.auto && !socket && !refused) connect(); };
+  const autoConnect = () => { if ((saved.auto || viaBridge) && !socket && !refused) connect(); };
   setTimeout(autoConnect, 0);
   setInterval(autoConnect, 15000);
 })();

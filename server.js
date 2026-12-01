@@ -44,7 +44,9 @@ const defaultChatUrl = 'https://botrix.live/widgets/chat/?bid=SVP4I0OtKcIpXTtXgk
 let discoverySocket = null;
 let windowsFeederProcess = null;
 let windowsFeederRestartTimer = null;
-const remotePanelTunnel = new RemotePanelTunnel({ rootDirectory: root, originPort: port });
+// Ponte do OBS: o painel aberto pelo link de fora usa o OBS deste computador.
+const obsBridge = require('./obs-bridge').create({ folder: dataRoot, port, replays: () => ((state.mesa || {}).replays || []).map(item => String(item && item.path || '')) });
+const remotePanelTunnel = new RemotePanelTunnel({ rootDirectory: root, originPort: port, onUpgrade: obsBridge.handleUpgrade, onClose: obsBridge.closeAll });
 
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -1960,9 +1962,12 @@ function isLoopback(req) {
   return address === '::1' || address === '127.0.0.1' || address.startsWith('127.');
 }
 
+// Pedido que veio pelo link de fora (chega ao servidor como local).
+const fromTunnel = req => Boolean(req.headers['x-placar-remote-panel']);
+
 // Exportar pacote: programa + banco limpo para compartilhar. Só entra o que está nestas listas.
 const PACKAGE_ROOT = 'Placar-Studio-Live';
-const PACKAGE_FILES = ['server.js', 'zip-export.js', 'youtube-tracks.js', 'roblox-players.js', 'botoes.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
+const PACKAGE_FILES = ['server.js', 'zip-export.js', 'youtube-tracks.js', 'roblox-players.js', 'botoes.js', 'obs-bridge.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
   'LEIA-ME.txt', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'ANTON-OFL.txt', 'Placar Studio Live.exe', 'tools/cloudflared.exe'];
 const PACKAGE_FOLDERS = ['public', 'runtime', 'node_modules', 'windows-feeder', 'launcher', 'licenses'];
 
@@ -4157,7 +4162,7 @@ const server = http.createServer(async (req, res) => {
     // LivePix: status para o painel (sem o segredo); gravar as chaves só no próprio computador; testar o alerta.
     if (req.method === 'GET' && url.pathname === '/api/livepix') return sendJson(res, 200, livepixStatus());
     if (req.method === 'POST' && url.pathname === '/api/livepix') {
-      if (!isLoopback(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'As chaves do LivePix só podem ser gravadas no computador do placar.' });
+      if (!isLoopback(req) || fromTunnel(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'As chaves do LivePix só podem ser gravadas no computador do placar.' });
       const body = JSON.parse(await readBody(req, 16 * 1024) || '{}');
       const current = livepixConfig();
       const next = {
@@ -4195,13 +4200,21 @@ const server = http.createServer(async (req, res) => {
 
     // Botões (Stream Deck, Ampligame): comando por endereço, só deste computador e com a chave.
     if (url.pathname.startsWith('/botao/')) {
-      if (!isLoopback(req) || !localAccess(req, url.pathname) || !['GET', 'POST'].includes(req.method)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
+      if (!isLoopback(req) || fromTunnel(req) || !localAccess(req, url.pathname) || !['GET', 'POST'].includes(req.method)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
       if (!buttons.allowed(url.searchParams.get('chave'))) return sendJson(res, 403, { ok: false, message: 'Chave errada.' });
       const { status, ...result } = await buttons.run(cleanId(url.pathname.slice('/botao/'.length)));
       return sendJson(res, status, result);
     }
+    // Ponte do OBS: ligar, desligar e a senha, só no computador do placar; de fora, só saber se está ligada.
+    if (url.pathname === '/api/obs-bridge') {
+      if (req.method === 'GET') return sendJson(res, 200, obsBridge.status());
+      if (req.method !== 'POST' || !isLoopback(req) || fromTunnel(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
+      const body = JSON.parse(await readBody(req, 4096) || '{}');
+      try { return sendJson(res, 200, { ok: true, ...obsBridge.save({ enabled: body.enabled, url: body.url, password: body.password }) }); } catch (error) { return sendJson(res, 400, { ok: false, message: error.message }); }
+    }
+
     if (url.pathname === '/api/botoes' || url.pathname === '/api/botoes/fila') {
-      if (!isLoopback(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
+      if (!isLoopback(req) || fromTunnel(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
       if (url.pathname === '/api/botoes/fila') {
         if (req.method === 'GET') return buttons.wait(res, true);
         buttons.ack(JSON.parse(await readBody(req, 2048) || '{}'));
@@ -4338,6 +4351,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/patch') {
       const patch = JSON.parse(await readBody(req, 120 * 1024 * 1024) || '{}');
       delete patch.events;
+      if (fromTunnel(req) && safeObject(patch.mesa) && patch.mesa.replays !== undefined) patch.mesa.replays = obsBridge.filterReplays(patch.mesa.replays);
       const quietGameIds = [];
       const remoteWasEnabled = Boolean(state.remote && state.remote.enabled);
       const previousSofaUrls = new Map(gameItems().map(game => [game.id, {
@@ -4449,6 +4463,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/state') {
       const next = JSON.parse(await readBody(req, 160 * 1024 * 1024) || '{}');
       if (!safeObject(next) || !safeObject(next.match) || !safeObject(next.teams) || !safeObject(next.visual)) return send(res, 400, 'Backup inválido.');
+      if (fromTunnel(req) && safeObject(next.mesa)) next.mesa.replays = obsBridge.filterReplays(next.mesa.replays);
       const previousSeq = Number(state.events && state.events.seq) || 0;
       state = next;
       migrateState(state);
