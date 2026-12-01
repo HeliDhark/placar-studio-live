@@ -701,6 +701,84 @@
     control.queuePatch({ games: { items } });
   }
 
+  const fixtureCompetition = () => (state().catalog.competitions || []).find(c => c.id === $('#prepareFixtureCompetition').value);
+  function renderFixturePicker(reset = false) {
+    if (!state() || !window.PlacarRealGames) return;
+    const competitions = $('#prepareFixtureCompetition');
+    const matches = $('#prepareFixtureMatch');
+    const wantedCompetition = reset ? game().match.catalogCompetitionId : competitions.value;
+    const wantedMatch = reset ? game().match.preparedFixtureKey : matches.value;
+    const choices = (state().catalog.competitions || []).map(c => [
+      c.id, [c.name, c.sofaSeason?.name, c.externalIds?.sofascore ? 'SofaScore' : 'Manual'].filter(Boolean).join(' · ')
+    ]);
+    function fill(select, placeholder, options, wanted) {
+      const rows = [['', placeholder], ...options];
+      if (rows.length !== select.length || rows.some(([value, label], i) => select.options[i].value !== value || select.options[i].text !== label)) {
+        select.replaceChildren(...rows.map(([value, label]) => new Option(label, value)));
+      }
+      select.value = wanted || '';
+      if (select.selectedIndex < 0) select.selectedIndex = 0;
+    }
+    fill(competitions, 'Escolha a competição', choices, wantedCompetition);
+    const competition = fixtureCompetition();
+    const real = window.PlacarRealGames;
+    const fixtures = real.prepareFixtures(state(), competition);
+    const status = { finished: 'Encerrado', live: 'Ao vivo', postponed: 'Adiado', cancelled: 'Cancelado', notPlayed: 'Não realizado' };
+    fill(matches, 'Escolha o jogo', fixtures.map(f => [f.key,
+      [f.stage, f.home.name + ' × ' + f.away.name, real.whenShort(f.startAt) || 'Data a definir', status[f.status]].filter(Boolean).join(' · ')
+    ]), wantedMatch);
+    matches.disabled = !fixtures.length;
+    $('#prepareFixtureUse').disabled = !matches.value;
+    const hint = $('#prepareFixtureHint');
+    hint.textContent = !competition || fixtures.length ? '' : competition.externalIds?.sofascore
+      ? (competition.sofaSeason ? 'Sem jogos nesta edição. Use Atualizar agora na aba Jogos.' : 'Escolha a edição do SofaScore no Banco esportivo.')
+      : 'Cadastre os jogos na aba Jogos da competição no Banco esportivo.';
+    hint.hidden = !hint.textContent;
+  }
+
+  function useFixture() {
+    const competition = fixtureCompetition();
+    const key = $('#prepareFixtureMatch').value;
+    const entry = window.PlacarRealGames.prepareFixtures(state(), competition).find(f => f.key === key);
+    if (!entry) {
+      renderFixturePicker();
+      return toast('A lista de jogos mudou. Escolha o jogo novamente.', true);
+    }
+    const auto = Boolean(competition.sofaSeason);
+    const previous = game();
+    const sameEvent = auto && window.PlacarRealGames.broadcastEvent(previous, entry.eventId);
+    const url = !auto ? '' : sameEvent ? previous.sofascore.url : entry.eventPath
+      ? 'https://www.sofascore.com/pt/football/match/' + entry.eventPath + '#id:' + entry.eventId
+      : 'https://www.sofascore.com/event/' + entry.eventId + '#id:' + entry.eventId;
+    const sameMatch = sameEvent || (previous.match.preparedFixtureKey === key && url === previous.sofascore.url);
+    if (!sameMatch && (previous.match.scoreHome || previous.match.scoreAway || previous.match.clock?.seconds || previous.match.clock?.running || previous.match.period !== 'PRE_GAME')
+      && !confirm('Aplicar ' + entry.home.name + ' × ' + entry.away.name + ' neste jogo e reiniciar o placar e o relógio?')) return;
+    const date = entry.startAt ? new Date(entry.startAt * 1000) : null;
+    Object.keys(uiSource).forEach(part => { uiSource[part] = ''; });
+    withActiveGame(target => {
+      apply.applyCompetitionToGame(competition, target);
+      Object.assign(target.match, { preparedFixtureKey: key, round: !auto && entry.round ? entry.round + 'ª rodada' : entry.stage,
+        startAt: entry.startAt, kickoff: '', date: date ? date.toLocaleDateString('pt-BR') : '',
+        time: date ? date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '' });
+      target.sofascore.url = url;
+      target.sofascore.enabled = auto;
+      for (const side of ['home', 'away']) {
+        const team = entry[side];
+        if (sameMatch && (team.id ? target.teams[side].catalogTeamId === team.id : target.teams[side].name === team.name)) continue;
+        const bankTeam = team.id && state().catalog.teams.find(t => t.id === team.id);
+        if (bankTeam) apply.applyTeamToGame(state().catalog, bankTeam, side, target);
+        if (auto) {
+          if (!bankTeam) Object.assign(target.teams[side], { catalogTeamId: '', name: team.name, abbr: team.name.slice(0, 3).toUpperCase(),
+            primary: side === 'home' ? '#e33b2f' : '#1769d2', secondary: '#ffffff', textColor: '#ffffff', crest: '', city: '', stripColors: [] });
+          target.teams[side].source = 'sofascore';
+          target.sofascore.sync[side + 'Team'] = true;
+          target.lineups[side] = { ...blankLineupTeam(), source: 'sofascore' };
+        }
+      }
+    });
+    toast(entry.home.name + ' × ' + entry.away.name + ' disponível no Preparar jogo.');
+  }
+
   function chooseTeam(side, teamId) {
     const team = (catalog().teams || []).find(item => item.id === teamId);
     if (!team) return;
@@ -916,6 +994,7 @@
     const current = game();
     if (current.id !== lastGameId) {
       lastGameId = current.id;
+      renderFixturePicker(true);
       Object.keys(uiSource).forEach(key => { uiSource[key] = ''; });
       force = true;
     }
@@ -1093,7 +1172,14 @@
   control.registerArea('prepare', {
     render: () => { renderGameData(); render(false); renderStrip(); renderOfficials(); },
     tick: renderSofaScore,
-    bind: () => { bindGameData(); bind(); bindStrip(); bindOfficials(); },
-    onOpen: () => { renderLineups(true); render(true); }
+    bind: () => {
+      bindGameData(); bind(); bindStrip(); bindOfficials();
+      for (const id of ['#prepareFixtureCompetition', '#prepareFixtureMatch']) {
+        $(id).addEventListener('focus', () => renderFixturePicker());
+        $(id).addEventListener('change', () => renderFixturePicker());
+      }
+      $('#prepareFixtureUse').addEventListener('click', useFixture);
+    },
+    onOpen: () => { renderLineups(true); render(true); renderFixturePicker(); }
   });
 })();

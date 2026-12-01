@@ -46,7 +46,7 @@ function setup(t, routes) {
 test('calendário da edição traz passado e futuro paginados, placar sem pênaltis e um registro por evento', async t => {
   const { client, posts, paths } = setup(t, {
     [base + '/events/last/0']: page([event(2), event(3, 'canceled')], true),
-    [base + '/events/last/1']: page([event(1), event(2)]),
+    [base + '/events/last/1']: page([{ ...event(1), slug: 'azul-branco', customId: 'aBc' }, event(2)]),
     [base + '/events/next/0']: page([event(2), { ...event(4, 'inprogress'), homeScore: {current: 0}, awayScore: {current: 0} }], true),
     [base + '/events/next/1']: page([{ ...event(5, 'postponed'), startTimestamp:null }, { ...event(6, 'notstarted'), startTimestamp:0 }])
   });
@@ -57,7 +57,7 @@ test('calendário da edição traz passado e futuro paginados, placar sem pênal
   assert.equal(calendar.games.length, 6);
   assert.equal(pinnedSeason, true);
   const games = Object.fromEntries(calendar.games.map(game => [game.eventId, game]));
-  assert.deepEqual(games['1'], { eventId:'1', round:2, stage:'Semifinal', homeName:'Clube Azul', awayName:'Clube Branco',
+  assert.deepEqual(games['1'], { eventId:'1', eventPath:'azul-branco/aBc', round:2, stage:'Semifinal', homeName:'Clube Azul', awayName:'Clube Branco',
     homeExternalId:'11', awayExternalId:'22', homeScore:1, awayScore:0, status:'finished', startAt:1800000001 });
   assert.deepEqual([games['3'].status, games['4'].status, games['5'].status, games['6'].status, games['6'].homeScore], ['cancelled','live','postponed','pending',null]);
   assert.deepEqual([games['5'].startAt, games['6'].startAt], [0, 0]);

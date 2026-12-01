@@ -65,7 +65,9 @@ const COMPS = [
   { id: 'liberta', name: 'Libertadores', placeId: 'continent_america_sul', participantIds: ['t0', 't1'] }
 ];
 
-test('Preparar no navegador: árvore de times e de competições, escolhido marcado', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+let client;
+test.before(async () => {
+  if (!browserPath) return;
   server = spawn(process.execPath, ['server.js'], {
     cwd: path.resolve(__dirname, '..'),
     env: { ...process.env, PORT: String(port), NO_OPEN: '1', NO_WINDOWS_FEEDER: '1', PLACAR_DATA_ROOT: dataRoot, PLACAR_DISCOVERY_PORT: String(port + 1) },
@@ -83,9 +85,12 @@ test('Preparar no navegador: árvore de times e de competições, escolhido marc
     try { page = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()).find(item => item.type === 'page'); } catch {}
     await wait(100);
   }
-  const client = await connect(page.webSocketDebuggerUrl);
+  client = await connect(page.webSocketDebuggerUrl);
   await client.cdp('Page.navigate', { url: `${origin}/control.html` });
   await wait(2500);
+});
+
+test('Preparar no navegador: árvore de times e de competições, escolhido marcado', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
   const result = await client.run(`(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const $ = s => document.querySelector(s);
@@ -158,3 +163,73 @@ test('Preparar no navegador: árvore de times e de competições, escolhido marc
   })()`);
   assert.deepEqual(again, { chosen: ['t2'], more: false });
 });
+
+for (const theme of ['padrao', 'sportv']) {
+  test('Preparar jogo em ' + theme + ': escolher e aplicar uma partida manual e outra da edição', { skip: !browserPath }, async () => {
+    const state = await call('/api/state');
+    const manual = { ...COMPS[0], matches: [{ id: 'ida', round: 1, homeId: 't1', awayId: 't0', status: 'pending' },
+      { id: 'volta', round: 2, homeId: 't0', awayId: 't1', status: 'pending' }] };
+    const auto = { ...COMPS[1], externalIds: { sofascore: '15' }, sofaSeason: { id: '26', name: '2026', tournamentId: '15' } };
+    const event = { eventId: '12346', round: 3, homeName: 'Santos', awayName: 'Equipe visitante', homeExternalId: '11',
+      awayExternalId: '22', startAt: 1800000000, status: 'pending', eventPath: 'santos-visitante/aBcD' };
+    await call('/api/patch', { catalog: { ...state.catalog, teams: TEAMS, competitions: [manual, auto] },
+      visual: { liveRounds: { liberta: { calendar: { seasonId: '26', tournamentId: '15', games: [event] } } } } });
+    const current = async () => {
+      const { games } = await call('/api/state');
+      return games.items.find(g => g.id === games.activeId);
+    };
+    const open = async () => {
+      await client.cdp('Page.reload');
+      for (let i = 0; i < 100; i++) {
+        if (await client.run('Boolean(window.PlacarControl?.getState()?.catalog && document.querySelector("#prepareFixtureCompetition")?.length)')) break;
+        await wait(100);
+      }
+      await client.run('document.querySelector("[data-page-target=prepare]").click()');
+    };
+    await client.run(`localStorage.setItem('placar.theme', ${JSON.stringify(theme)})`);
+    await open();
+    assert.equal(await client.run("document.documentElement.dataset.panelTheme || 'padrao'"), theme);
+    for (const comp of [manual, auto]) {
+      const before = await current();
+      const labels = await client.run(`(() => {
+        const comp = document.querySelector('#prepareFixtureCompetition'), match = document.querySelector('#prepareFixtureMatch');
+        comp.value = ${JSON.stringify(comp.id)}; comp.dispatchEvent(new Event('change'));
+        match.selectedIndex = match.length - 1; match.dispatchEvent(new Event('change'));
+        return [...match.options].slice(1).map(o => o.text);
+      })()`);
+      if (comp === manual) {
+        assert.equal(labels.length, 2);
+        assert.match(labels[1], /2ª rodada · Flamengo × Palmeiras · Data a definir/);
+      } else {
+        assert.equal(labels.length, 1);
+        assert.match(labels[0], /3ª rodada · Santos × Equipe visitante/);
+      }
+      assert.equal((await current()).match.preparedFixtureKey, before.match.preparedFixtureKey);
+      if (process.env.PLACAR_PREPARE_SCREENSHOTS) {
+        const shot = await client.cdp('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(process.env.PLACAR_PREPARE_SCREENSHOTS, theme + '-' + comp.id + '.png'), Buffer.from(shot.data, 'base64'));
+      }
+      const key = await client.run("document.querySelector('#prepareFixtureUse').click(); document.querySelector('#prepareFixtureMatch').value");
+      assert.ok(key);
+      for (let i = 0; i < 60 && (await current()).match.preparedFixtureKey !== key; i++) await wait(100);
+      const saved = await current();
+      assert.equal(saved.match.preparedFixtureKey, key);
+      assert.equal(saved.match.catalogCompetitionId, comp.id);
+      assert.equal(saved.teams.home.catalogTeamId, comp === manual ? 't0' : 't7');
+      assert.equal(saved.teams.away.name, comp === manual ? 'Palmeiras' : 'Equipe visitante');
+      assert.equal(saved.teams.away.catalogTeamId, comp === manual ? 't1' : '');
+      assert.equal(saved.sofascore.url, comp === manual ? '' : 'https://www.sofascore.com/pt/football/match/santos-visitante/aBcD#id:12346');
+      assert.equal(saved.match.startAt, comp === manual ? 0 : event.startAt);
+      await open();
+      assert.equal(await client.run("document.querySelector('#prepareFixtureMatch').value"), key);
+      if (comp === manual) {
+        await call('/api/patch', { gamePatches: { [saved.id]: { match: { scoreHome: 2 } } } });
+        await open();
+        await client.run("document.querySelector('#prepareFixtureUse').click()");
+        assert.equal((await current()).match.scoreHome, 2, 'reaplicar a mesma partida conserva o placar');
+        await call('/api/patch', { gamePatches: { [saved.id]: { match: { scoreHome: 0 } } } });
+        await open();
+      }
+    }
+  });
+}

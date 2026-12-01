@@ -537,6 +537,7 @@ function normalizeSeasonCalendar(source) {
     const scored = row.status === 'finished' || row.status === 'live';
     games.set(eventId, {
       eventId, round: Math.max(0, Math.floor(Number(row.round) || 0)), stage: cleanText(row.stage, 100),
+      ...(/^[a-z0-9-]{1,180}\/[a-z0-9]{1,60}$/i.test(row.eventPath || '') ? { eventPath: row.eventPath } : {}),
       homeExternalId: providerId(row.homeExternalId), awayExternalId: providerId(row.awayExternalId),
       homeName: cleanText(row.homeName, 100), awayName: cleanText(row.awayName, 100),
       startAt: Math.max(0, Math.floor(Number(row.startAt) || 0)), status: row.status,
@@ -1024,6 +1025,7 @@ function normalizeMatchTimes(match) {
   match.stadium = cleanText(match.stadium, 60);
   // Contagem regressiva: início pelo SofaScore (segundos) e a hora digitada no painel ("16:00"), que tem a vez.
   match.startAt = Math.max(0, Math.floor(Number(match.startAt) || 0));
+  if (match.preparedFixtureKey !== undefined) match.preparedFixtureKey = cleanText(match.preparedFixtureKey, 500);
   match.h2h = normalizeH2h(match.h2h);
   match.kickoff = /^\d{1,2}:\d{2}$/.test(cleanText(match.kickoff, 5)) ? cleanText(match.kickoff, 5) : '';
   match.city = cleanText(match.city, 60);
@@ -3627,7 +3629,7 @@ function linkGameToCatalog(game, payload, catalog = state.catalog) {
   return changed;
 }
 
-function resetSofaScoreMatch(game, status = 'Aguardando o jogo selecionado') {
+function resetSofaScoreMatch(game, status = 'Aguardando o jogo selecionado', keepSelectedTeams = false) {
   if (!game || !safeObject(game.sofascore)) return;
   clearPendingGoalsForGame(game.id);
   if (safeObject(game.sofascore.sync)) {
@@ -3667,7 +3669,7 @@ function resetSofaScoreMatch(game, status = 'Aguardando o jogo selecionado') {
   game.sofascore.awayExternalId = '';
   game.sofascore.tournamentId = '';
   // Ligações automáticas ao Banco são do jogo anterior; as escolhidas à mão ficam.
-  for (const side of ['home', 'away']) if ((game.teams[side].source || 'sofascore') === 'sofascore') game.teams[side].catalogTeamId = '';
+  for (const side of ['home', 'away']) if (!keepSelectedTeams && (game.teams[side].source || 'sofascore') === 'sofascore') game.teams[side].catalogTeamId = '';
   if ((game.match.competitionSource || 'sofascore') === 'sofascore') game.match.catalogCompetitionId = '';
   const currentLineups = normalizeLineups(game.lineups);
   for (const side of ['home', 'away']) {
@@ -4566,6 +4568,7 @@ const server = http.createServer(async (req, res) => {
       const remoteWasEnabled = Boolean(state.remote && state.remote.enabled);
       const previousSofaUrls = new Map(gameItems().map(game => [game.id, {
         url: cleanText(game.sofascore && game.sofascore.url, 2000),
+        fixture: game.match.preparedFixtureKey,
         revision: Math.max(0, Number(game.sofascore && game.sofascore.urlRevision) || 0)
       }]));
       const patchGameItems = Array.isArray(patch.games) ? patch.games
@@ -4647,12 +4650,17 @@ const server = http.createServer(async (req, res) => {
         const previousSofa = previousSofaUrls.get(game.id);
         const previousSofaUrl = previousSofa && previousSofa.url || '';
         const nextSofaUrl = cleanText(game.sofascore && game.sofascore.url, 2000);
+        const selectedFixture = previousSofa && game.match.preparedFixtureKey && previousSofa.fixture !== game.match.preparedFixtureKey;
         if ((!previousSofa && nextSofaUrl) || (previousSofa && previousSofaUrl !== nextSofaUrl)) {
+          if (previousSofa?.fixture && !selectedFixture) delete game.match.preparedFixtureKey;
           game.sofascore.urlRevision = (previousSofa ? previousSofa.revision : 0) + 1;
           game.sofascore.urlUpdatedAt = Date.now();
           game.sofascore.urlUpdatedBy = 'panel';
           feederLeases.delete(game.id);
-          resetSofaScoreMatch(game, sofascoreIdentity(nextSofaUrl) ? 'Aguardando a página selecionada' : 'Selecione o link do jogo');
+          resetSofaScoreMatch(game, sofascoreIdentity(nextSofaUrl) ? 'Aguardando a página selecionada' : 'Selecione o link do jogo', selectedFixture);
+          quietGameIds.push(game.id);
+        } else if (selectedFixture && !nextSofaUrl) {
+          resetSofaScoreMatch(game, 'Partida do Banco selecionada');
           quietGameIds.push(game.id);
         }
       }

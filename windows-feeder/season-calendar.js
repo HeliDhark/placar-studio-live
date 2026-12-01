@@ -35,6 +35,8 @@ function calendarGame(event, tournamentId, seasonId) {
     throw new Error('O SofaScore devolveu um jogo incompleto no calendário da edição.');
   return {
     eventId: String(event.id), round, stage: clean(event.roundInfo?.name) || clean(event.tournament?.groupName),
+    ...(/^[a-z0-9-]+$/i.test(event.slug || '') && /^[a-z0-9]+$/i.test(event.customId || '')
+      ? { eventPath: `${event.slug}/${event.customId}` } : {}),
     homeName: clean(home.name), awayName: clean(away.name), homeExternalId: String(home.id), awayExternalId: String(away.id),
     homeScore: calendarScore(event.homeScore, status), awayScore: calendarScore(event.awayScore, status),
     status, startAt

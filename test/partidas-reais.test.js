@@ -69,6 +69,15 @@ test('data curta e comprida', () => {
   assert.equal(R.whenShort(0), '');
 });
 
+test('Preparar jogo também aceita rodadas de cadastros antigos do Banco e preserva o mando', () => {
+  const s = state();
+  const c = s.catalog.competitions[0];
+  c.round = { games: [{ id: 'antigo', round: 7, homeId: 'pal', awayId: 'fla', status: 'pending' }] };
+  const rows = R.prepareFixtures(s, c);
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].home.id, rows[0].away.id, rows[0].stage], ['pal', 'fla', '7ª rodada']);
+});
+
 test('partidas do Banco aparecem por rodada e grupo mesmo com a tabela no modo manual', () => {
   const data = state({ rounds: { br: {} } });
   const competition = data.catalog.competitions[0];

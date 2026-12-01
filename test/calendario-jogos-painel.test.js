@@ -24,6 +24,16 @@ const feed = { tournamentId: '17', seasonId: '111', enabled: true, round: 4, gam
 const calendar = { tournamentId: '17', seasonId: '111', games: [...games, games[0]], updatedAt: 10 };
 const state = (live = { calendar, feed }) => ({ catalog, visual: { liveRounds: { liga: live } } });
 
+test('Preparar jogo usa a edição selecionada, inclusive para clubes fora do Banco', () => {
+  const entries = R.prepareFixtures(state(), competition);
+  const row = entries.find(item => item.eventId === '94');
+  assert.equal(row.home.id, 'a');
+  assert.equal(row.away.name, 'Brancos');
+  assert.equal(entries.length, 4);
+  assert.equal(R.prepareFixtures(state({ calendar: { ...calendar, seasonId: '222' }, feed }), competition).length, 0);
+  assert.equal(R.prepareFixtures(state(), { ...competition, sofaSeason: null, externalIds: { sofascore: '17' } }).length, 0);
+});
+
 test('as artes consultam todos os eventos da edição apenas uma vez, mesmo com o mesmo mando e clube fora do Banco', () => {
   const list = R.list(state());
   assert.equal(list.length, 4);
