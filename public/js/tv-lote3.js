@@ -286,6 +286,8 @@
         return go(false);
       }
       if (request.id && request.id !== cornerLastId && corner) { cornerLastId = request.id; stopCorner(); }
+      cornerSeeded = true;
+      cornerLastId = request.id || 0;
       scorersScreen.update(request, game, active, () => (rules ? rules.scorersView(game, catalog, request) : null), onDone);
     },
     stop() { stopCorner(); scorersScreen.stop(false); },

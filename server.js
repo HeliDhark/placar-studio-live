@@ -806,6 +806,7 @@ function normalizeCatalog(source) {
     })(),
     externalIds: normalizeExternalIds(item.externalIds),
     ...(selectedSeason(item) ? { sofaSeason: selectedSeason(item) } : {}),
+    ...(Array.isArray(item.manualScorers) ? { manualScorers: normalizeScorers(item.manualScorers) } : {}),
     scorers: normalizeScorers(item.scorers), scorersUpdatedAt: Math.max(0, Math.floor(Number(item.scorersUpdatedAt) || 0))
   }));
   catalog.teams = normalizeList('teams', 3000, (item, id) => ({
@@ -1025,6 +1026,11 @@ function normalizeMatchTimes(match) {
   match.stadium = cleanText(match.stadium, 60);
   // Contagem regressiva: início pelo SofaScore (segundos) e a hora digitada no painel ("16:00"), que tem a vez.
   match.startAt = Math.max(0, Math.floor(Number(match.startAt) || 0));
+  for (const key of ['scorersMode', 'motmMode']) match[key] = match[key] === 'manual' ? 'manual' : 'sofascore';
+  match.motmSide = match.motmSide === 'away' ? 'away' : 'home';
+  match.motmName = cleanText(match.motmName, 80);
+  match.motmGrade = cleanText(match.motmGrade, 4);
+  if (match.manualScorers) match.manualScorers = normalizeScorers(match.manualScorers);
   if (match.preparedFixtureKey !== undefined) match.preparedFixtureKey = cleanText(match.preparedFixtureKey, 500);
   match.h2h = normalizeH2h(match.h2h);
   match.kickoff = /^\d{1,2}:\d{2}$/.test(cleanText(match.kickoff, 5)) ? cleanText(match.kickoff, 5) : '';
@@ -1723,6 +1729,7 @@ function migrateState(value) {
     cut: ['all', '10', '5', 'year', 'manual'].includes(String(h2hShow.cut)) ? String(h2hShow.cut) : 'all', year: Math.max(0, Math.min(2100, Math.floor(Number(h2hShow.year) || 0))),
     seconds: showSeconds(h2hShow.seconds), fixed: Boolean(h2hShow.fixed) };
   value.visual.scorersShow = { id: Math.max(0, Math.floor(Number(scorersShow.id) || 0)), action: scorersShow.action === 'show' ? 'show' : 'hide',
+    ...(scorersShow.manual === true ? { manual: true, rows: normalizeScorers(scorersShow.rows) } : {}),
     kind: scorersShow.kind === 'corner' ? 'corner' : 'full', competitionId: cleanId(scorersShow.competitionId), seconds: showSeconds(scorersShow.seconds), fixed: Boolean(scorersShow.fixed) };
   // Contagem regressiva (Geométrico): até a hora marcada (ms); no zero some sozinha.
   const countdown = safeObject(value.visual.countdownShow) ? value.visual.countdownShow : {};
@@ -1735,7 +1742,7 @@ function migrateState(value) {
       id: Math.max(0, Math.floor(Number(raw.id) || 0)), action: raw.action === 'show' ? 'show' : 'hide',
       seconds: seconds ? Math.max(1, Math.min(120, seconds)) : 10, fixed: Boolean(raw.fixed),
       ...(key === 'venueShow' ? { mode: raw.mode, unit: raw.unit, icon: raw.icon } : {}),
-      ...(key === 'motmShow' ? { side: raw.side === 'away' ? 'away' : raw.side === 'home' ? 'home' : '', externalId: cleanText(raw.externalId, 20), name: cleanText(raw.name, 80) } : {})
+      ...(key === 'motmShow' ? { ...(raw.manual === true ? { manual: true, grade: cleanText(raw.grade, 4) } : {}), side: raw.side === 'away' ? 'away' : raw.side === 'home' ? 'home' : '', externalId: cleanText(raw.externalId, 20), name: cleanText(raw.name, 80) } : {})
     };
   });
   // Estádio, clima e público separados: o que mostrar, a unidade da temperatura e o ícone (SporTV).

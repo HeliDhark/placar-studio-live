@@ -12,11 +12,11 @@
   // Jogador: o escolhido no painel (side + externalId ou nome) ou o de maior nota.
   function motmView(game, request = {}) {
     const ratings = (game && Array.isArray(game.ratings) ? game.ratings : []).filter(item => item && item.rating > 0);
-    if (!ratings.length) return null;
+    if (request.manual ? !request.name : !ratings.length) return null;
     const chosen = (request.externalId || request.name)
       ? ratings.find(item => (request.externalId && item.externalId === request.externalId) || (!request.externalId && item.name === request.name && (!request.side || item.side === request.side)))
       : null;
-    const best = chosen || ratings.slice().sort((a, b) => b.rating - a.rating)[0];
+    const best = request.manual ? { name: request.name, side: request.side } : chosen || ratings.slice().sort((a, b) => b.rating - a.rating)[0];
     const team = (game.teams || {})[best.side] || {};
     const lineup = ((game.lineups || {})[best.side]) || {};
     const fromLineup = [...(lineup.starters || []), ...(lineup.bench || [])].find(player => player && ((best.externalId && player.externalId === best.externalId) || upper(player.name) === upper(best.name)));
@@ -28,7 +28,7 @@
     ].filter(Boolean).join(' · ');
     const P = window.Placar;
     return {
-      name: upper(best.name), rating: best.rating.toFixed(1), side: best.side,
+      name: upper(best.name), rating: request.manual ? String(request.grade || '') : best.rating.toFixed(1), side: best.side,
       team: upper(team.name) || upper(team.abbr), crest: team.crest || '', position: POSITIONS[best.position] || '',
       photo: (fromLineup && fromLineup.photo) || best.photo || '', stats,
       stripColors: P && P.geoStripColors ? P.geoStripColors(team) : [team.primary || '#363636']

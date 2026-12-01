@@ -22,6 +22,13 @@ const ratings = [
   { side: 'home', externalId: '10', name: 'Arrascaeta', position: 'MF', rating: 8.7, goals: 1, assists: 1, shots: 2, passes: 40, accuratePasses: 36, photo: '/foto-sofa.png' },
   { side: 'away', externalId: '20', name: 'Estêvão', position: 'FW', rating: 7.4, goals: 0, assists: 0, shots: 0, passes: 0, accuratePasses: 0, photo: '' }
 ];
+
+test('escolha manual funciona sem notas e conserva a escolha mesmo quando há um favorito automático', () => {
+  for (const feed of [[], ratings]) {
+    const view = rules().motmView({ teams: { away: { name: 'Azul' } }, ratings: feed }, { manual: true, name: 'Lia', side: 'away' });
+    assert.deepEqual([view.name, view.team, view.rating], ['LIA', 'AZUL', '']);
+  }
+});
 const game = { id: 'g', match: { stadium: 'Maracanã', city: 'Rio de Janeiro', attendance: '62418', weather: '24° nublado' },
   teams: { home: { name: 'Flamengo', abbr: 'FLA', primary: '#c3281e', secondary: '#000000', crest: '/fla.png' }, away: { name: 'Palmeiras', abbr: 'PAL', primary: '#006437', secondary: '#ffffff' } },
   lineups: { home: { starters: [{ externalId: '10', name: 'Arrascaeta', photo: '/foto-banco.png' }], bench: [] }, away: { starters: [], bench: [] } },

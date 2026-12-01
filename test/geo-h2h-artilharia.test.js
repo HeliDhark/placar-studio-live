@@ -18,6 +18,11 @@ const H = window.PlacarGeoH2hRules;
 const S = window.PlacarGeoScorersRules;
 const plain = value => JSON.parse(JSON.stringify(value));
 
+test('artilharia manual ordena jogadores sem competição vinculada nem importação', () => {
+  const view = S.scorersView({ match: {} }, {}, { manual: true, rows: [{ name: 'Bia', goals: 2 }, { name: 'Lia', goals: 7 }] });
+  assert.deepEqual(plain(view.players.map(p => [p.name, p.goals])), [['LIA', 7], ['BIA', 2]]);
+});
+
 const VIT = { id: '1962', name: 'Vitória', code: 'VIT' };
 const FLU = { id: '1961', name: 'Fluminense', code: 'FLU' };
 const ts = (y, m = 6, d = 1) => Math.floor(new Date(y, m - 1, d, 16).getTime() / 1000);

@@ -12,13 +12,13 @@
     const competitions = (catalog && catalog.competitions) || [];
     const id = request.competitionId || (game && game.match && game.match.catalogCompetitionId) || '';
     const competition = competitions.find(item => item.id === id);
-    const list = ((competition && competition.scorers) || []).filter(item => item && item.name).slice().sort((a, b) => b.goals - a.goals);
+    const list = ((request.manual ? request.rows : competition?.scorers) || []).filter(item => item && item.name).slice().sort((a, b) => b.goals - a.goals);
     if (!list.length) return null;
     const teams = (catalog && catalog.teams) || [];
     const count = request.kind === 'corner' ? 5 : 10;
     return {
       kind: request.kind === 'corner' ? 'corner' : 'full',
-      title: `ARTILHARIA · ${upper(competition.name)}`,
+      title: ['ARTILHARIA', upper(competition?.name || game?.match?.competition)].filter(Boolean).join(' · '),
       players: list.slice(0, count).map((item, index) => {
         const team = teams.find(entry => entry.id === item.teamId) || null;
         // Posição: empatados em gols dividem a posição (1, 2, 2, 4…).

@@ -1,5 +1,7 @@
-PLACAR STUDIO LIVE 1.0.167
+PLACAR STUDIO LIVE 1.0.168
 Edição enxuta baseada no design do Placar Studio 5.4.0
+
+Novidades da 1.0.168: jogos do Banco nas artes do centro e do canto, artilharia e melhor em campo com fonte manual.
 
 Novidade da 1.0.167: escolha no primeiro passo de Preparar jogo uma partida do Banco ou da edição vinculada do SofaScore.
 

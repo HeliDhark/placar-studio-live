@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.167">
-  <link rel="stylesheet" href="css/live.css?v=1.0.167">
-  <link rel="stylesheet" href="css/live-board.css?v=1.0.167">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.167">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.167">
-  <link rel="stylesheet" href="css/obs-remover.css?v=1.0.167">
-  <link rel="stylesheet" href="css/mesa.css?v=1.0.167">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.167">
-  <link rel="stylesheet" href="css/panel-theme-sportv.css?v=1.0.167">
-  <script src="js/themes.js?v=1.0.167"></script>
-  <script src="js/sportv-institucional.js?v=1.0.167" defer></script>
-  <script src="js/theme-intro.js?v=1.0.167" defer></script>
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.168">
+  <link rel="stylesheet" href="css/live.css?v=1.0.168">
+  <link rel="stylesheet" href="css/live-board.css?v=1.0.168">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.168">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.168">
+  <link rel="stylesheet" href="css/obs-remover.css?v=1.0.168">
+  <link rel="stylesheet" href="css/mesa.css?v=1.0.168">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.168">
+  <link rel="stylesheet" href="css/panel-theme-sportv.css?v=1.0.168">
+  <script src="js/themes.js?v=1.0.168"></script>
+  <script src="js/sportv-institucional.js?v=1.0.168" defer></script>
+  <script src="js/theme-intro.js?v=1.0.168" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -277,6 +277,7 @@
           <article class="card live-scorers-card" data-live-art="scorers">
             <span class="eyebrow">Modelo Geométrico e Modelo TV</span><h2>Artilharia</h2>
             <p class="hint">Da competição do jogo (Preparar jogo &gt; Competição). Busque no SofaScore ou digite; dá para corrigir nome, time e gols. Fica guardada na competição do Banco.</p>
+            <label>Fonte da artilharia<select id="scorersMode" data-bind="match.scorersMode"><option value="sofascore">Tabela da competição / SofaScore</option><option value="manual">Manual</option></select></label>
             <div class="stat-footer"><button id="scorersFetch" class="button">Buscar no SofaScore</button><span id="scorersInfo" class="hint"></span></div>
             <div id="scorersList" class="scorers-edit"></div>
             <div class="stat-footer"><button id="scorersAdd" class="button ghost">+ Artilheiro</button><button id="scorersSave" class="button">Salvar artilharia</button></div>
@@ -364,7 +365,7 @@
           <article class="card live-next-card" data-live-art="matchup">
             <span class="eyebrow">Arte</span><h2>Próximo jogo no centro</h2>
             <p class="hint">Versão grande, embaixo e no centro: linha de cima, os dois times (escudo e cor do Banco) e a linha de baixo. Ocupa o lugar dos textos de baixo (um de cada vez).</p>
-            <label>Partida real<select id="muRound"><option value="">Escolher uma partida…</option></select></label>
+            <div class="form-grid two"><label>Competição do Banco<select id="muCompetition"><option value="">Todas as competições</option></select></label><label>Jogo da competição<select id="muRound"><option value="">Escolher uma partida…</option></select></label></div>
             <div class="form-grid two"><label>Casa<input id="muHome" data-team-field placeholder="Buscar time"></label><label>Visitante<input id="muAway" data-team-field placeholder="Buscar time"></label></div>
             <div class="form-grid two"><label>Nome na barra (casa, opcional)<input id="muHomeName" maxlength="40" placeholder="Ex.: Atlético-MG"></label><label>Nome na barra (visitante, opcional)<input id="muAwayName" maxlength="40"></label></div>
             <label>Linha de cima<input id="muTop" maxlength="60" placeholder="Ex.: Copa do Brasil · Semifinal (volta)"></label>
@@ -527,8 +528,10 @@
           </article>
           <article class="card live-motm-card" data-live-art="motm">
             <span class="eyebrow">Modelo Geométrico e Modelo TV</span><h2>Melhor em campo</h2>
-            <p class="hint">Canto de baixo (Geométrico à direita, TV à esquerda): foto, nome, time e a nota do SofaScore. Automático = a maior nota do jogo (as notas chegam com as escalações do SofaScore, a cada minuto).</p>
+            <p class="hint">Escolha pelas notas do SofaScore ou indique o jogador, o time e uma nota opcional no modo manual.</p>
             <label>Jogador<select id="motmPlayer"><option value="">Automático (maior nota)</option></select></label>
+            <label>Fonte do melhor em campo<select id="motmMode" data-bind="match.motmMode"><option value="sofascore">Notas do SofaScore</option><option value="manual">Manual</option></select></label>
+            <div id="motmManual" hidden><div class="form-grid three"><label>Time<select data-bind="match.motmSide"><option value="home">Casa</option><option value="away">Visitante</option></select></label><label>Nome do jogador<input data-bind="match.motmName" maxlength="80"></label><label>Nota (opcional)<input data-bind="match.motmGrade" maxlength="4" placeholder="Ex.: 8,5"></label></div></div>
             <div class="stat-footer"><button id="motmShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="motmSeconds" type="number" min="1" max="120" value="12"></label><label class="switch"><input id="motmFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="motmHideButton" class="button ghost">Retirar</button></div>
           </article>
         </div>
@@ -1164,45 +1167,45 @@
   </div>
   <div id="toast" class="toast"></div>
   <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
-  <script src="js/common.js?v=1.0.167"></script>
-  <script src="js/standings.js?v=1.0.167"></script>
-  <script src="js/round-feed.js?v=1.0.167"></script>
-  <script src="js/arts.js?v=1.0.167"></script>
-  <script src="js/control-rules.js?v=1.0.167"></script>
-  <script src="js/cup-feed.js?v=1.0.167"></script>
-  <script src="js/catalog-apply.js?v=1.0.167"></script>
-  <script src="js/catalog-standings.js?v=1.0.167"></script>
-  <script src="js/catalog-matches.js?v=1.0.167"></script>
-  <script src="js/knockout.js?v=1.0.167"></script>
-  <script src="js/catalog-knockout.js?v=1.0.167"></script>
-  <script src="js/sofascore-import.js?v=1.0.167"></script>
-  <script src="js/catalog-tree.js?v=1.0.167"></script>
-  <script src="js/tracks-player.js?v=1.0.167"></script>
-  <script src="js/tracks-panel.js?v=1.0.167"></script>
-  <script src="js/flag-shield.js?v=1.0.167"></script>
-  <script src="js/catalog-people-tree.js?v=1.0.167"></script>
-  <script src="js/catalog.js?v=1.0.167"></script>
-  <script src="js/patch-queue.js?v=1.0.167"></script>
-  <script src="js/control-core.js?v=1.0.167"></script>
-  <script src="js/team-field.js?v=1.0.167"></script>
-  <script src="js/geo-countdown.js?v=1.0.167"></script>
-  <script src="js/geo-h2h.js?v=1.0.167"></script>
-  <script src="js/live.js?v=1.0.167"></script>
-  <script src="js/prepare-tree.js?v=1.0.167"></script>
-  <script src="js/prepare.js?v=1.0.167"></script>
-  <script src="js/scenes.js?v=1.0.167"></script>
-  <script src="js/settings.js?v=1.0.167"></script>
-  <script src="js/obs-remover.js?v=1.0.167"></script>
-  <script src="js/sportv-live.js?v=1.0.167"></script>
-  <script src="js/obs-scene.js?v=1.0.167"></script>
-  <script src="js/real-games.js?v=1.0.167"></script>
-  <script src="js/scene-arts.js?v=1.0.167"></script>
-  <script src="js/live-tabs.js?v=1.0.167"></script>
-  <script src="js/live-arts.js?v=1.0.167"></script>
-  <script src="js/split-obs.js?v=1.0.167"></script>
-  <script src="js/buttons.js?v=1.0.167"></script>
-  <script src="js/mesa.js?v=1.0.167"></script>
-  <script src="js/mesa-scenes.js?v=1.0.167"></script>
-  <script src="js/mesa-institucional.js?v=1.0.167"></script>
+  <script src="js/common.js?v=1.0.168"></script>
+  <script src="js/standings.js?v=1.0.168"></script>
+  <script src="js/round-feed.js?v=1.0.168"></script>
+  <script src="js/arts.js?v=1.0.168"></script>
+  <script src="js/control-rules.js?v=1.0.168"></script>
+  <script src="js/cup-feed.js?v=1.0.168"></script>
+  <script src="js/catalog-apply.js?v=1.0.168"></script>
+  <script src="js/catalog-standings.js?v=1.0.168"></script>
+  <script src="js/catalog-matches.js?v=1.0.168"></script>
+  <script src="js/knockout.js?v=1.0.168"></script>
+  <script src="js/catalog-knockout.js?v=1.0.168"></script>
+  <script src="js/sofascore-import.js?v=1.0.168"></script>
+  <script src="js/catalog-tree.js?v=1.0.168"></script>
+  <script src="js/tracks-player.js?v=1.0.168"></script>
+  <script src="js/tracks-panel.js?v=1.0.168"></script>
+  <script src="js/flag-shield.js?v=1.0.168"></script>
+  <script src="js/catalog-people-tree.js?v=1.0.168"></script>
+  <script src="js/catalog.js?v=1.0.168"></script>
+  <script src="js/patch-queue.js?v=1.0.168"></script>
+  <script src="js/control-core.js?v=1.0.168"></script>
+  <script src="js/team-field.js?v=1.0.168"></script>
+  <script src="js/geo-countdown.js?v=1.0.168"></script>
+  <script src="js/geo-h2h.js?v=1.0.168"></script>
+  <script src="js/live.js?v=1.0.168"></script>
+  <script src="js/prepare-tree.js?v=1.0.168"></script>
+  <script src="js/prepare.js?v=1.0.168"></script>
+  <script src="js/scenes.js?v=1.0.168"></script>
+  <script src="js/settings.js?v=1.0.168"></script>
+  <script src="js/obs-remover.js?v=1.0.168"></script>
+  <script src="js/sportv-live.js?v=1.0.168"></script>
+  <script src="js/obs-scene.js?v=1.0.168"></script>
+  <script src="js/real-games.js?v=1.0.168"></script>
+  <script src="js/scene-arts.js?v=1.0.168"></script>
+  <script src="js/live-tabs.js?v=1.0.168"></script>
+  <script src="js/live-arts.js?v=1.0.168"></script>
+  <script src="js/split-obs.js?v=1.0.168"></script>
+  <script src="js/buttons.js?v=1.0.168"></script>
+  <script src="js/mesa.js?v=1.0.168"></script>
+  <script src="js/mesa-scenes.js?v=1.0.168"></script>
+  <script src="js/mesa-institucional.js?v=1.0.168"></script>
 </body>
 </html>

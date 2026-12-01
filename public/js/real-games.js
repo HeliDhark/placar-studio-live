@@ -188,9 +188,9 @@
     if (!groups.size) select.append(new Option('Nenhuma partida disponível para esta seleção', '', false, false));
   }
   const find = key => list(state()).find(entry => entry.key === key) || null;
-  const picker = (select, empty, keep, pick) => {
+  const picker = (select, empty, keep, pick, clear) => {
     ['focus', 'pointerdown'].forEach(type => select.addEventListener(type, () => { const value = select.value; fill(select, empty, keep); select.value = value; }));
-    select.addEventListener('change', () => { const entry = find(select.value); if (entry) pick(entry); });
+    select.addEventListener('change', () => { const entry = find(select.value); if (entry && keep(entry)) pick(entry); else if (clear) clear(); });
   };
   const put = (selector, value) => { const node = $(selector); node.value = value; node.dispatchEvent(new Event('change', { bubbles: true })); };
   function putTeam(selector, entry, side) {
@@ -205,39 +205,67 @@
   function setNext(index, entry) {
     putTeam(`#nextHome${index}`, entry, 'home');
     putTeam(`#nextAway${index}`, entry, 'away');
-    put(`#nextWhen${index}`, entry ? whenShort(entry.startAt) : '');
+    put(`#nextWhen${index}`, entry ? whenShort(entry.startAt) || 'Data a definir' : '');
     if (entry && !$('#nextTitle').value.trim()) $('#nextTitle').value = shortName(entry.competition);
   }
-  const activeFixture = entry => entry.status === 'pending' || entry.status === 'live';
-  document.querySelectorAll('[data-next-pick]').forEach(select => picker(select, 'Partida real…', activeFixture, entry => setNext(Number(select.dataset.nextPick), entry)));
+  const activeFixture = entry => entry.status === 'pending' || (!entry.matchId && entry.status === 'live');
+  const inCompetition = (entry, select) => !select.value || entry.competitionId === select.value;
+  const cornerFixture = entry => activeFixture(entry) && inCompetition(entry, $('#nextFill'));
+  document.querySelectorAll('[data-next-pick]').forEach(select => {
+    const index = Number(select.dataset.nextPick);
+    picker(select, 'Escolher jogo…', cornerFixture, entry => setNext(index, entry), () => setNext(index, null));
+  });
   function clearNext() {
     [1, 2, 3, 4].forEach(index => setNext(index, null));
     document.querySelectorAll('[data-next-pick]').forEach(select => { select.value = ''; });
     $('#nextTitle').value = '';
     $('#nextWhen').value = '';
   }
-  const fillOptions = () => {
-    const ids = [...new Set(list(state()).filter(entry => entry.status === 'pending').map(entry => entry.competitionId))];
-    const competitions = (state().catalog.competitions || []).filter(item => ids.includes(item.id));
-    $('#nextFill').replaceChildren(new Option(competitions.length ? 'Escolher…' : 'Nenhuma partida por jogar', ''), ...competitions.map(item => new Option(item.name, item.id)));
-  };
-  ['focus', 'pointerdown'].forEach(type => $('#nextFill').addEventListener(type, fillOptions));
+  const centerFixture = entry => activeFixture(entry) || (!entry.matchId && entry.status === 'finished');
+  function fillOptions(select, keep) {
+    const previous = select.value;
+    const ids = new Set(list(state()).filter(keep).map(entry => entry.competitionId));
+    const competitions = (state().catalog.competitions || []).filter(item => ids.has(item.id));
+    select.replaceChildren(new Option('Todas as competições', ''), ...competitions.map(item => new Option(item.name, item.id)));
+    select.value = ids.has(previous) ? previous : '';
+  }
+  for (const [select, keep] of [[$('#nextFill'), activeFixture], [$('#muCompetition'), centerFixture]]) {
+    ['focus', 'pointerdown'].forEach(type => select.addEventListener(type, () => fillOptions(select, keep)));
+  }
+  const centerFilter = entry => centerFixture(entry) && inCompetition(entry, $('#muCompetition'));
+  function clearCenter() {
+    putTeam('#muHome', null, 'home');
+    putTeam('#muAway', null, 'away');
+    for (const id of ['#muHomeName', '#muAwayName', '#muTop', '#muWhen']) put(id, '');
+  }
+  $('#muCompetition').addEventListener('change', () => {
+    fill($('#muRound'), 'Escolher uma partida…', centerFilter);
+    clearCenter();
+  });
   $('#nextFill').addEventListener('change', event => {
     const id = event.target.value;
-    if (!id) return;
+    if (!id) { clearNext(); return; }
     const games = upcoming(state(), id);
     clearNext();
-    games.forEach((entry, index) => setNext(index + 1, entry));
+    document.querySelectorAll('[data-next-pick]').forEach((select, index) => {
+      fill(select, 'Escolher jogo…', cornerFixture);
+      if (games[index]) {
+        select.value = games[index].key;
+        setNext(index + 1, games[index]);
+      }
+    });
     control.toast(`${games.length} ${games.length === 1 ? 'jogo preenchido' : 'jogos preenchidos'}. Confira e clique em Mostrar.`);
   });
-  $('#nextClear').addEventListener('click', clearNext);
-  picker($('#muRound'), 'Escolher uma partida…', entry => activeFixture(entry) || entry.status === 'finished', entry => {
+  $('#nextClear').addEventListener('click', () => { $('#nextFill').value = ''; clearNext(); });
+  picker($('#muRound'), 'Escolher uma partida…', centerFilter, entry => {
+    $('#muHomeName').value = '';
+    $('#muAwayName').value = '';
     putTeam('#muHome', entry, 'home');
     putTeam('#muAway', entry, 'away');
     $('#muTop').value = [entry.competition, entry.stage].filter(Boolean).join(' - ');
-    $('#muWhen').value = entry.status === 'finished' ? (entry.score.includes(null) ? 'Encerrado' : `Encerrado: ${entry.score[0]} x ${entry.score[1]}`) : whenLong(entry.startAt);
+    $('#muWhen').value = entry.status === 'finished' ? (entry.score.includes(null) ? 'Encerrado' : `Encerrado: ${entry.score[0]} x ${entry.score[1]}`) : whenLong(entry.startAt) || 'Data a definir';
     put('#muBottomMode', 'when');
-  });
+  }, clearCenter);
   picker($('#resultPick'), 'Escolher uma partida…', entry => entry.status === 'live' || entry.status === 'finished', entry => {
     put('#resultMode', 'other');
     putTeam('#resultHome', entry, 'home');
