@@ -7,7 +7,7 @@
   // ---- Regras puras (testadas) ----
   const THEMES = [
     { id: 'padrao', label: 'Padrão', colors: ['#171a20', '#4c8dff'] },
-    { id: 'sportv', label: 'SporTV', colors: ['#4fe3ec', '#5a10be', '#0a0430'] }
+    { id: 'sportv', label: 'SporTV', colors: ['#4fe3ec', '#5a10be', '#0a0430'], intro: true }
   ];
   const cleanTheme = id => (THEMES.some(theme => theme.id === id) ? id : 'padrao');
   // Mini placar da guia em pé.
@@ -40,13 +40,18 @@
       button.setAttribute('aria-expanded', String(on));
     }
     function pick(id) {
-      current = cleanTheme(id);
+      const next = cleanTheme(id);
+      const theme = THEMES.find(item => item.id === next);
+      const intro = next !== current && theme.intro && window.PlacarThemeIntro;
+      current = next;
       try { localStorage.setItem(STORE, current); } catch {}
-      put();
       render();
       open(false);
-      card();
-      control.resizePreview();
+      const apply = () => { put(); card(); control.resizePreview(); };
+      if (!intro) { if (window.PlacarThemeIntro) window.PlacarThemeIntro.stop(); apply(); return; }
+      // Tema com abertura: troca por baixo, com a tela coberta. O som segue o volume e o mudo das trilhas no painel.
+      const sound = window.PlacarTrackPanel;
+      intro.play({ covered: apply, volume: !sound || sound.isMuted() ? 0 : sound.getVolume() / 100 });
     }
     function render() {
       $('#themeName').textContent = `${THEMES.find(theme => theme.id === current).label} ▴`;

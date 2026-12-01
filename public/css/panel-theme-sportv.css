@@ -1,6 +1,7 @@
 /* Tema SporTV do painel (mockup aprovado em 2026-12-01: mockups-tema-sportv). Só muda o painel, nada do que vai ao ar.
    No computador a guia de cima vira uma faixa em pé à direita; no celular ela continua em cima. */
 @font-face{font-family:'PS Galeana';src:url('../fonts/sportv-galeana-condensed-boldit.otf');font-weight:700}
+@font-face{font-family:'PS Galeana Forte';src:url('../fonts/sportv-galeana-condensed-blackit.otf');font-weight:700}
 @font-face{font-family:'PS Galeana Reta';src:url('../fonts/sportv-galeana-condensed-bold.otf');font-weight:700}
 @font-face{font-family:'PS Pop';src:url('../fonts/sportv-poppins-medium.otf');font-weight:400 500}
 @font-face{font-family:'PS Pop';src:url('../fonts/sportv-poppins-semibold.otf');font-weight:600}

@@ -31,3 +31,18 @@ test('tema só no painel: toda regra presa ao atributo, e nenhuma tela do ar car
   const html = read('public/control.html');
   assert.ok(html.indexOf('id="themeButton"') < html.indexOf('class="sidebar-foot"'));
 });
+
+test('abertura do SporTV: partes na ordem do vídeo, letras uma a uma e só no painel', () => {
+  const own = {};
+  vm.runInNewContext(read('public/js/theme-intro.js'), { window: own });
+  const I = own.PlacarThemeIntroRules;
+  const starts = [...I.PARTS].map(part => part[1]);
+  assert.deepEqual(starts, [...starts].sort((a, b) => a - b));
+  assert.deepEqual([0, 23.9, 24, 50, 70, 115, 150, 185, 200, 241].map(I.partAt), ['mark', 'mark', 'name', 'cyan', 'giant', 'box', 'rowsBig', 'outline', 'logo', 'logo']);
+  assert.deepEqual([90, 94, 98, 102, 106, 109].map(I.lettersAt), [0, 1, 3, 4, 5, 6]);
+  assert.equal(I.track([[0, 0], [10, 100]], 5), 50);
+  assert.ok(I.END < I.TOTAL && I.TOTAL / I.FPS < 8.5);
+  assert.ok(fs.existsSync(path.resolve(__dirname, '..', 'public/assets/sportv-abertura.wav')));
+  assert.deepEqual([...T.THEMES].map(theme => Boolean(theme.intro)), [false, true]);
+  ['overlay.html', 'vinheta.html'].forEach(file => assert.doesNotMatch(read(`public/${file}`), /theme-intro/));
+});
