@@ -1,0 +1,97 @@
+/* Ao vivo: placar, lances e coluna da direita arrumados em grade (mockup de 2026-12-01: mockups-tema-sportv/fundo/a.png).
+   Vale nos dois temas; o tema muda só as cores e as letras. --ctl: altura dos botões, menor em tela baixa. */
+.card-shape{display:inline-block;flex:none;width:13px;height:18px;border-radius:2px;background:#ff2a3d;box-shadow:0 0 0 1.5px #fff}
+.red-label{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:600}
+.red-card-row .red-cards i{display:none}
+.red-cards b{margin:0;color:var(--text);font-size:18px}
+.team-bar{display:contents}
+.sync-badge{padding:5px 11px;border:0;border-radius:6px;background:var(--surface-3);color:var(--text);font:600 13px var(--panel-font);letter-spacing:0}
+.sync-badge[data-mode="manual"]{display:inline-flex;align-items:center;gap:10px;padding:0 0 0 11px;overflow:hidden;background:#ffd400;color:#14120a}
+.sync-badge[data-mode="manual"]:hover{background:#ffe14d}
+.sync-badge[data-mode="manual"][hidden]{display:none}
+.sync-badge u{padding:5px 11px;background:#14120a;color:#ffd400;text-decoration:none}
+.sub-pair .sub-mark{display:grid;place-items:center;font-size:12px;border-radius:6px;background:#f3f2fa}
+.sub-pair .sub-mark.out{color:#d6001c}.sub-pair .sub-mark.in{color:#00803a}
+.track-row .track-volume{font-size:13px}
+@media(min-width:760px){
+  .page[data-page="live"]{--ctl:34px;--gap:5px}
+  .live-score-grid{align-items:stretch}
+  .live-team{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:min-content;gap:var(--gap);align-content:start}
+  .live-team>*{grid-column:1;justify-self:stretch}
+  .live-team .team-bar{display:flex;align-items:center;gap:10px;height:calc(var(--ctl) + 8px);padding:0 12px;border-left:6px solid var(--team,var(--primary));border-radius:8px;background:var(--surface-2);min-width:0}
+  .live-team.away .team-bar{flex-direction:row-reverse;border-left:0;border-right:6px solid var(--team,var(--primary))}
+  .live-team .team-bar img{width:30px;height:30px;flex:none}
+  .live-team .team-name{flex:1;font-size:20px;text-align:left}.live-team.away .team-name{text-align:right}
+  .live-team .score-row{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:0;order:2;align-items:stretch}
+  .live-team .score-row .step{width:100%;height:calc(var(--ctl) * 2);font-size:26px}
+  .live-team .score-row b{display:grid;place-items:center;min-width:0;background:var(--surface-2);font-size:56px}
+  .live-team .red-card-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px 44px;gap:0;order:3;overflow:hidden;border-radius:8px;background:var(--surface-2)}
+  .live-team .red-card-row .step{width:100%;height:var(--ctl);border-radius:0}
+  .live-team .red-label{padding-left:12px;white-space:nowrap;overflow:hidden}
+  .live-team .red-cards{justify-content:center;min-width:0}
+  .live-team .save-live-team-chip{order:4;width:100%;max-width:none;white-space:nowrap;min-height:var(--ctl);font-size:13px}
+  .live-clock{display:grid;gap:var(--gap);align-content:start;align-items:stretch}
+  .live-clock .period-row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:0}
+  .live-clock .period-row .step{width:100%;height:calc(var(--ctl) + 8px)}
+  .live-clock .period-pick{justify-content:center;min-height:calc(var(--ctl) + 8px);border-radius:0}
+  .live-clock .period-row .period-pick span{min-width:0;font-size:15px}
+  .live-clock > b{display:grid;place-items:center;height:calc(var(--ctl) * 2);border-radius:8px;background:var(--surface-2);font-size:56px}
+  .clock-pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
+  .clock-pad>.clock-row:not(.set):not(.wo-row){display:contents}
+  .clock-pad :is(.button,.chip){min-height:var(--ctl);padding:0 2px;font-size:13px;font-weight:600;border-radius:8px}
+  .clock-pad #clockSetPrompt{display:inline-flex}
+  .clock-pad .wo-row:not([hidden]){display:flex;grid-column:1/-1}
+  .live-actions .added-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--gap);align-items:stretch}
+  .live-actions .added-row>*{grid-column:1/-1;min-width:0}
+  .live-actions .added-row>b{font-size:14px;letter-spacing:0;text-transform:none;color:var(--text)}
+  .live-actions .chip{min-height:var(--ctl);padding:0 3px;font-size:13px;font-weight:600;white-space:nowrap}
+  .live-actions .added-row .scorer-player{max-width:none;min-height:var(--ctl);font-size:14px}
+  .live-actions :is([data-scorer-side],#scorerOwn){grid-column:span 2}
+  .live-actions :is([data-card-side],[data-sub-side],#scorerShow,#scorerGoal){grid-column:span 3}
+  .live-actions :is([data-card-type],#subAddPair,#subShow,#subUndo){grid-column:span 2}
+  .live-actions .sub-row .sub-pair{grid-template-columns:var(--ctl) minmax(0,1fr) 28px;align-items:stretch;gap:var(--gap) 0}
+  .live-actions .sub-row .sub-pair button{margin-left:5px;min-height:0}
+  .live-actions .sub-pair .sub-mark{align-self:stretch;border-radius:8px 0 0 8px}
+  .live-actions .sub-pair .sub-mark{font-size:0}
+  .live-actions .sub-mark.out::before{content:'▼';font-size:15px}.live-actions .sub-mark.in::before{content:'▲';font-size:15px}
+  .live-side-card{display:grid;gap:10px}
+  .live-side-card .added-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--gap);margin:0;padding-top:10px}
+  .live-side-card .added-row>*{grid-column:1/-1}
+  .live-side-card .added-row>b{font-size:15px}
+  .live-side-card .chip{min-height:var(--ctl);padding:0 4px;font-size:13px;font-weight:600}
+  .live-side-card :is(#nameRevealShow,#nameRevealLock){grid-column:span 3}
+  .live-side-card :is(#trackPlayHome,#trackPlayAway,#trackStop){grid-column:span 2}
+  .live-side-card .added-row:first-child{grid-template-columns:52px 72px 52px minmax(0,1fr)}
+  .live-side-card .added-row:first-child>*{grid-column:auto}
+  .live-side-card .added-row:first-child>:is(b,.sync-badge){grid-column:1/-1;justify-self:start}
+  .live-side-card .added-row:first-child>.step{width:100%;height:calc(var(--ctl) * 2 + var(--gap));font-size:22px}
+  .live-side-card .added-input{width:100%;height:calc(var(--ctl) * 2 + var(--gap));font-size:30px}
+  .added-shortcuts .chip{padding:0!important}#addedClear{font-size:11.5px!important}
+  .added-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
+}
+@media(min-width:760px) and (min-height:940px){
+  .page[data-page="live"]{--ctl:40px;--gap:6px}
+  .live-team .score-row b,.live-clock > b{font-size:68px}
+  .live-team .team-name{font-size:24px}
+  .clock-pad :is(.button,.chip),.live-actions .chip,.live-side-card .chip,.live-team .save-live-team-chip,.red-label{font-size:14px}
+}
+@media(min-width:1751px){
+  .page.active[data-page="live"]{grid-template-columns:minmax(0,1fr) 470px}
+  .live-score-grid{grid-template-columns:minmax(0,1fr) minmax(360px,430px) minmax(0,1fr)}
+}
+@media(min-width:1101px) and (max-width:1750px){
+  .page.active[data-page="live"]{grid-template-columns:minmax(0,1fr) 390px}
+  .live-score-grid{grid-template-columns:minmax(0,1fr) minmax(270px,320px) minmax(0,1fr)}
+  .live-team .score-row{grid-template-columns:44px minmax(0,1fr) 44px}
+  .live-team .red-card-row{grid-template-columns:minmax(0,1fr) 38px 38px 38px}
+  .live-team .red-label{gap:0;font-size:0!important}
+  .clock-pad :is(.button,.chip),.live-actions .chip,.live-side-card .chip{font-size:12px!important}
+  .live-team .score-row b,.live-clock > b{font-size:50px}
+  .live-actions .card-chip{grid-column:span 3!important}.live-actions .card-second{grid-column:1/-1!important}
+}
+@media(min-width:1101px) and (max-width:1500px){
+  .page.active[data-page="live"]{grid-template-columns:minmax(0,1fr) 330px}
+  .live-side-card .added-row:first-child{grid-template-columns:42px 60px 42px minmax(0,1fr)}
+  .track-row .track-panel-line{flex-wrap:wrap}
+}
+@media(max-width:759px){.red-label{gap:0;font-size:0}.sync-badge u{padding:5px 7px}.sync-badge[data-mode="auto"]{display:none}.clock-pad{display:contents}}

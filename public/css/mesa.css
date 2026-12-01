@@ -51,7 +51,7 @@ body[data-active-page="mesa"] .page-heading p{display:none}
 .is-compact .mesa-grid{display:contents}
 .is-compact .mesa-monitor header{padding:4px 10px;font-size:12px}
 .is-compact .mesa-monitor header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.is-compact .mesa-scenes{order:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:0;max-height:206px;overflow:auto}
+.is-compact .mesa-scenes{order:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:0;max-height:236px;overflow:auto}
 .is-compact .mesa-scene{width:auto;min-width:0}.is-compact .mesa-scene img{width:100%}
 .is-compact .mesa-scene span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mesa.is-compact .mesa-cut{order:2;grid-column:auto;padding:0;border:0;background:none;gap:6px}
@@ -65,3 +65,21 @@ body[data-active-page="mesa"] .page-heading p{display:none}
   body[data-mesa-tab="arts"] .live-topbar,body[data-mesa-tab="arts"] .live-board{display:none}
 }
 @media(max-width:780px){.director-tools{margin-left:0;width:100%}.director-tools .button,.director-head select{flex:1;min-height:40px}.director-head .mesa-take{min-height:40px!important}.is-compact #mesaDirector{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.mesa.is-compact .mesa-cut{grid-column:1/-1}.is-compact .mesa-scenes{order:1}.is-compact .mesa-cut .button{min-height:40px}.page.mesa.is-compact{padding:10px 8px 0}}
+
+/* Para onde vai a arte (aba Artes), aviso da cena sem placar e o que cada cena mostra. */
+.mesa-dest,.mesa-warn[hidden]{display:none}
+body[data-mesa-tab="arts"] .mesa-dest{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:stretch;gap:6px;margin:0 0 10px;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.mesa-dest>b{display:grid;place-items:center;padding:0 14px;font-size:15px}
+.mesa-dest button{display:grid;gap:1px;padding:7px 16px;border:0;border-radius:8px;background:var(--surface-2);color:var(--muted);font:500 13px var(--panel-font);text-align:left;cursor:pointer}
+.mesa-dest button b{color:var(--text);font-size:14px}.mesa-dest button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mesa-dest button.active{background:var(--primary);color:#fff}.mesa-dest button.active b{color:#fff}
+.mesa-warn{display:grid;gap:9px;margin:0 0 10px;padding:11px 14px;border-radius:10px;background:#ffd400;color:#14120a}
+.mesa-warn p{margin:0;font-weight:600}.warn-arts,.warn-actions{display:flex;flex-wrap:wrap;gap:6px}
+.warn-art{min-height:32px;padding:0 12px;border:0;border-radius:7px;background:#e0b900;color:#14120a;font:600 13px var(--panel-font);cursor:pointer}.warn-art.active{background:#14120a;color:#ffd400}
+.mesa-warn .button{border:0;background:#14120a;color:#fff}
+.mesa-scene small{display:block;min-height:16px;overflow:hidden;font:500 12px var(--panel-font);color:var(--muted);text-overflow:ellipsis;white-space:nowrap}
+.mesa-scene small[data-kind="board"]{color:#4ad798}.mesa-scene small[data-kind="some"]{color:#ffd400}
+#liveQueueSlot:empty{display:none}
+body[data-mesa-tab="arts"] .live-side-card{display:none}
+#liveQueueSlot .mesa-row{flex-wrap:wrap}#liveQueueSlot .mesa-row b{flex-basis:100%}
+@media(max-width:780px){body[data-mesa-tab="arts"] .mesa-dest{grid-template-columns:1fr}.mesa-dest>b{justify-items:start;place-items:start;padding:4px 10px}}

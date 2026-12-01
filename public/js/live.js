@@ -6,7 +6,6 @@
   const { clockSeconds, formatClock, displayClockSeconds, matchDurations, showPeriodLabel, parseClock, periods, gameItems, visualItems } = window.Placar;
   const { $, $$ } = control;
   const FEED_FRESH_MS = 15000;
-  const badgeLabels = { auto: 'AUTO', manual: 'MANUAL · voltar ao automático' };
   let lastPenaltyRender = '';
   let lastSceneOptions = '';
   let lastOtherGames = '';
@@ -185,7 +184,8 @@
       badge.dataset.key = key;
       badge.hidden = mode === 'none';
       badge.dataset.mode = mode;
-      badge.textContent = mode === 'none' ? '' : phone.matches ? `${badge.dataset.label} ${mode === 'manual' ? 'MANUAL ↺' : 'AUTO'}` : `${badge.dataset.label} · ${badgeLabels[mode]}`;
+      badge.textContent = mode === 'none' ? '' : mode === 'auto' ? `✓ ${badge.dataset.label}` : `${badge.dataset.label} na mão`;
+      if (mode === 'manual') { const back = document.createElement('u'); back.textContent = phone.matches ? '↺ auto' : 'Voltar ao automático'; badge.appendChild(back); }
       badge.title = mode === 'manual' ? 'Clique para voltar a receber este valor do SofaScore' : 'Atualizado pelo SofaScore';
     });
   }
@@ -210,6 +210,7 @@
     const hasAnyFeed = hasSs && sofaConfig.feederMode !== 'off';
     pause.hidden = !hasAnyFeed;
     const isPaused = hasSs && sofaConfig.enabled === false;
+    pause.setAttribute('aria-pressed', String(!isPaused));
     pause.textContent = isPaused ? 'Retomar automático' : 'Pausar automático';
     const visible = state().visual && state().visual.scoreboardVisible !== false;
     $('#showScoreboard').classList.toggle('is-current', visible);
@@ -997,6 +998,14 @@
         chip.title = match ? `Atualizar "${match.name}" no Banco esportivo com a escalação deste jogo` : 'Salvar time e escalação no Banco esportivo';
       }
     });
+    // Os lados são as siglas do jogo (o nome inteiro aparece ao passar o mouse).
+    const abbr = { home: teams.home.abbr || 'Casa', away: teams.away.abbr || 'Visitante' };
+    $$('[data-scorer-side],[data-card-side],[data-sub-side],[data-var-side]').forEach(button => {
+      const side = button.dataset.scorerSide || button.dataset.cardSide || button.dataset.subSide || button.dataset.varSide;
+      if (abbr[side] && button.textContent !== abbr[side]) { button.textContent = abbr[side]; button.title = teams[side].name || ''; }
+    });
+    [['#trackPlayHome', 'home'], ['#trackPlayAway', 'away']].forEach(([id, side]) => { const label = `▶ ${abbr[side]}`; if ($(id).textContent !== label) $(id).textContent = label; });
+    ['home', 'away'].forEach(side => { const node = $(`.live-team.${side}`); const color = teams[side].primary || teams[side].color || ''; if (node.dataset.color !== color) { node.dataset.color = color; node.style.setProperty('--team', color || 'var(--primary)'); } });
     $('#liveHomeScore').textContent = Number(match.scoreHome) || 0;
     $('#liveAwayScore').textContent = Number(match.scoreAway) || 0;
     renderRedCards($('#liveHomeRedCards'), teams.home.redCards);

@@ -29,7 +29,7 @@
 .art-chips.is-small .art-chip{padding:6px 8px}
 .art-row{display:flex;align-items:center;gap:9px;padding:8px 0;border-top:1px solid var(--line)}
 .art-row span{margin-left:auto;color:var(--muted);font-size:12px;text-align:right}
-.art-row.is-editing b{color:var(--primary)}
+.art-row.is-editing b{color:var(--primary-ink,var(--primary))}
 .art-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#5b6473}
 .art-dot.is-on{background:var(--success)}
 .art-url{display:block;margin:10px 0;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#0c0e12;color:#9fd0ff;font-size:12px;overflow-wrap:anywhere}

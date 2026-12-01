@@ -6,7 +6,7 @@
 @font-face{font-family:'PS Pop';src:url('../fonts/sportv-poppins-medium.otf');font-weight:400 500}
 @font-face{font-family:'PS Pop';src:url('../fonts/sportv-poppins-semibold.otf');font-weight:600}
 @font-face{font-family:'PS Pop';src:url('../fonts/sportv-poppins-bold.otf');font-weight:700 900}
-:root[data-panel-theme=sportv]{--primary:#5a17d6;--secondary:#4fe3ec;--bg:#0a0430;--surface:#130b4a;--surface-2:#1e1270;--surface-3:#2a1a90;--text:#fff;--muted:#b4aee6;--line:#2f2190;--radius:0px;--panel-font:'PS Pop','Segoe UI',Arial,sans-serif;--cyan:#4fe3ec;--navy:#0a0430;--tile:#1e1270;--tile-line:#3a2aa8;--shadow:0 18px 60px rgba(0,0,0,.5);font-family:'PS Pop','Segoe UI',Arial,sans-serif}
+:root[data-panel-theme=sportv]{--primary:#5a17d6;--secondary:#4fe3ec;--bg:#0a0430;--surface:#130b4a;--surface-2:#1e1270;--surface-3:#2a1a90;--text:#fff;--muted:#b4aee6;--line:#2f2190;--radius:0px;--panel-font:'PS Pop','Segoe UI',Arial,sans-serif;--cyan:#4fe3ec;--navy:#0a0430;--primary-ink:#4fe3ec;--tile:#1e1270;--tile-line:#3a2aa8;--shadow:0 18px 60px rgba(0,0,0,.5);font-family:'PS Pop','Segoe UI',Arial,sans-serif}
 [data-panel-theme=sportv] body{font-size:13px;background:linear-gradient(112deg,#0a0430 0 30%,#0d0640 30.05% 62%,#0a0430 62.05%) fixed}
 [data-panel-theme=sportv] *{border-radius:0!important}
 [data-panel-theme=sportv] :is(.server-dot,.sidebar-foot i,.switch span,.switch span:after,.mesa-dot,.mesa-pill i,.feed-status i,.live-air-row i,.art-pick.is-air::before){border-radius:50px!important}
@@ -30,7 +30,7 @@
 /* cartões, títulos */
 [data-panel-theme=sportv] .card{border:0;border-top:3px solid #3110bd;background:#130b4acc}
 [data-panel-theme=sportv] .card :is(h2,h3),[data-panel-theme=sportv] .director-head>b:first-child{font:700 22px/1.1 'PS Galeana';color:#fff;text-transform:none;letter-spacing:.2px}
-[data-panel-theme=sportv] .eyebrow{white-space:nowrap;font:700 18px/1 'PS Galeana'!important;letter-spacing:.2px;color:var(--cyan)}
+[data-panel-theme=sportv] .eyebrow{white-space:nowrap;text-transform:none;font:700 18px/1 'PS Galeana'!important;letter-spacing:.2px;color:var(--cyan)}
 [data-panel-theme=sportv] .eyebrow::before{content:'';width:15px;height:14px;background:var(--cyan);clip-path:polygon(38% 0,100% 0,62% 100%,0 100%)}
 [data-panel-theme=sportv] .button{border-color:transparent;background:#2a1a90;font-weight:600}
 [data-panel-theme=sportv] .button.ghost{background:transparent;border-color:#4a39c0}
@@ -42,8 +42,6 @@
 [data-panel-theme=sportv] :is(.live-tabbar>button.active,.mesa-tabs button.active){background:var(--cyan)!important;color:#0a0430!important;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 [data-panel-theme=sportv] .art-pick{border:0;background:#1e1270;padding:0 20px;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
 [data-panel-theme=sportv] .art-pick.active{background:#5a17d6;color:#fff}
-[data-panel-theme=sportv] .team-name{font:700 30px/1 'PS Galeana'}
-[data-panel-theme=sportv] .live-clock>b,[data-panel-theme=sportv] .score-row b{font-family:'PS Galeana Reta';font-size:54px;font-weight:700}
 [data-panel-theme=sportv] .mesa-monitor{border:3px solid}[data-panel-theme=sportv] .mesa-monitor.is-next{border-color:var(--cyan)}[data-panel-theme=sportv] .mesa-monitor.is-next b{color:var(--cyan)}
 [data-panel-theme=sportv] .mesa-monitor header b{font:700 19px/1 'PS Galeana'}
 [data-panel-theme=sportv] .mesa-take{background:#e6233f!important;border-color:#e6233f!important;font:700 22px/1 'PS Galeana'!important}
@@ -96,3 +94,64 @@
 [data-panel-theme=sportv] *{scrollbar-color:#3a2aa8 transparent}
 [data-panel-theme=sportv] select option{background:#130b4a;color:#fff}
 @media(min-width:1101px) and (max-width:1500px){[data-panel-theme=sportv] .app-shell{grid-template-columns:196px minmax(0,1fr)}[data-panel-theme=sportv] .page[data-page="live"]{padding-inline:10px}[data-panel-theme=sportv] .live-board .button{padding-inline:8px;font-size:12px}[data-panel-theme=sportv] .step{min-width:36px;width:36px}}
+
+/* Ao vivo: faixas inclinadas, placar em blocos e botões iguais (mockup fundo/a.png). Letra nunca abaixo de 13 px. */
+[data-panel-theme=sportv] :is(.button,.chip){border:0;background:#2c1c94;color:#fff;font:600 14px 'PS Pop'}
+[data-panel-theme=sportv] .chip:hover,[data-panel-theme=sportv] .button:hover{filter:none;background:#3a27b8}
+[data-panel-theme=sportv] .button.ghost{background:none;box-shadow:inset 0 0 0 2px #4a39c0}
+[data-panel-theme=sportv] :is(.button.primary,.button.success){background:#4fe3ec;color:#0a0430}[data-panel-theme=sportv] :is(.button.primary,.button.success):hover{background:#8bf0f5}
+[data-panel-theme=sportv] .button.danger:not(.ghost){background:#e6233f;color:#fff}
+[data-panel-theme=sportv] :is(label,.hint,.switch,small){font-weight:500;color:#dcd8ff}
+[data-panel-theme=sportv] :is(input:not([type=range]):not([type=checkbox]),select,textarea){font:500 14px 'PS Pop'}
+[data-panel-theme=sportv] :is(.chip.is-current,.scorer-row .chip.is-current,.name-reveal-row #nameRevealLock.is-current,.stat-group-chip.active){background:#4fe3ec;color:#0a0430}
+[data-panel-theme=sportv] .sync-badge{background:#0a0430;color:#e9e6ff;font:500 14px 'PS Pop'}[data-panel-theme=sportv] .sync-badge[data-mode=manual]{background:#ffd400;color:#0a0430;font-weight:600}[data-panel-theme=sportv] .sync-badge u{background:#0a0430;color:#ffd400;box-shadow:inset 0 0 0 2px #ffd400}
+[data-panel-theme=sportv] .live-board .eyebrow,[data-panel-theme=sportv] .live-preview-card .eyebrow,[data-panel-theme=sportv] .live-onair-card .eyebrow{font-size:21px!important;color:#fff}
+[data-panel-theme=sportv] :is(.live-actions,.live-side-card) .added-row>b{display:flex;align-items:center;gap:10px;font:700 22px/1.1 'PS Galeana';color:#fff;letter-spacing:.2px}
+[data-panel-theme=sportv] :is(.live-actions,.live-side-card) .added-row>b::before{content:'';flex:none;width:16px;height:15px;background:#4fe3ec;clip-path:polygon(38% 0,100% 0,62% 100%,0 100%)}
+[data-panel-theme=sportv] .live-actions .added-row{border:0;background:#1e1270}
+@media(min-width:760px){
+[data-panel-theme=sportv] :is(.live-actions .chip,.live-side-card .chip,.clock-pad .button,.clock-pad .chip){background:#2c1c94}
+[data-panel-theme=sportv] :is(#clockStart,#scorerGoal,#subShow){background:#4fe3ec;color:#0a0430}
+[data-panel-theme=sportv] .live-actions .added-row :is([data-scorer-side],#scorerOwn,[data-card-side],[data-sub-side]){background:#0a0430;color:#cfc9ff}
+[data-panel-theme=sportv] .live-actions .added-row :is([data-scorer-side],#scorerOwn,[data-card-side],[data-sub-side]).is-current{background:#4fe3ec;color:#0a0430;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+[data-panel-theme=sportv] .card-chip::before{width:11px;height:15px;margin-right:7px;border-radius:2px!important;box-shadow:0 0 0 1.5px #fff;vertical-align:-2px}
+[data-panel-theme=sportv] .card-second::before{background:linear-gradient(115deg,#ffe600 48%,#e8141c 50%)}
+[data-panel-theme=sportv] .card-shape{border-radius:2px!important}
+[data-panel-theme=sportv] .live-team .team-bar{border-width:0 0 0 14px;background:#f3f2fa;color:#0a0430;height:calc(var(--ctl) + 18px)}[data-panel-theme=sportv] .live-team.away .team-bar{border-width:0 14px 0 0}
+[data-panel-theme=sportv] .live-team .team-name{font:700 31px/1.1 'PS Galeana'}
+[data-panel-theme=sportv] .live-team .score-row{margin-top:calc(var(--gap) * -1)}
+[data-panel-theme=sportv] .live-team .score-row .step{height:calc(var(--ctl) * 2 + 18px);border:0;background:#2c1c94;font-size:30px}[data-panel-theme=sportv] .live-team .score-row .step[data-delta="1"]{background:#4fe3ec;color:#0a0430}
+[data-panel-theme=sportv] .live-team .score-row b{background:#3110bd;font:700 76px/1 'PS Galeana Reta'}
+[data-panel-theme=sportv] .live-team .red-card-row{background:#0a0430}[data-panel-theme=sportv] .live-team .red-card-row .step{border:0;background:#2c1c94}
+[data-panel-theme=sportv] .red-cards b{font:700 24px/1 'PS Galeana Reta'}[data-panel-theme=sportv] .red-label{font:600 14px 'PS Pop';color:#fff}
+[data-panel-theme=sportv] .save-live-team-chip{background:none!important;box-shadow:inset 0 0 0 2px #4a39c0}
+[data-panel-theme=sportv] .live-clock .period-row .step{height:calc(var(--ctl) + 18px);border:0;background:#2c1c94}
+[data-panel-theme=sportv] .live-clock .period-pick{min-height:calc(var(--ctl) + 18px);border:0;background:#f3f2fa;color:#0a0430}[data-panel-theme=sportv] .live-clock .period-row .period-pick span{font:700 24px/1 'PS Galeana';letter-spacing:.2px}[data-panel-theme=sportv] .period-pick i{color:#3110bd}
+[data-panel-theme=sportv] .live-clock > b{height:calc(var(--ctl) * 2 + 18px);margin-top:calc(var(--gap) * -1);background:#4fe3ec;color:#0a0430;font:700 82px/1 'PS Galeana Reta'}
+[data-panel-theme=sportv] .live-side-card .step{border:0;background:#2c1c94}[data-panel-theme=sportv] .live-side-card [data-added-delta="1"]{background:#4fe3ec;color:#0a0430}
+[data-panel-theme=sportv] .live-side-card .added-row{border-top-color:#2f2190}
+[data-panel-theme=sportv] .live-side-card #liveAddedInput{border:0;background:#f3f2fa;color:#0a0430;font:700 46px/1 'PS Galeana Reta'}
+[data-panel-theme=sportv] #addedClear{background:none!important;box-shadow:inset 0 0 0 2px #4a39c0}
+[data-panel-theme=sportv] .page[data-page="live"] .live-topbar.card{flex-wrap:nowrap;align-items:stretch;gap:0;min-height:54px;padding:0;overflow:hidden;border:0;background:#150c52}
+[data-panel-theme=sportv] .live-topbar .live-status{align-items:stretch;gap:0}
+[data-panel-theme=sportv] .live-topbar .air-badge{display:flex;align-items:center;gap:11px;padding:0 40px 0 18px;background:#3a2f86;color:#fff;font:700 21px/1 'PS Galeana';letter-spacing:.3px;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%)}
+[data-panel-theme=sportv] .live-topbar .air-badge::before{content:'';width:12px;height:12px;border-radius:50%!important;background:#fff}
+[data-panel-theme=sportv] .live-topbar .air-badge.on{background:#e6233f;color:#fff}
+[data-panel-theme=sportv] .live-topbar .feed-status{gap:10px;margin-left:-22px;padding:0 38px 0 40px;background:#3110bd;color:#fff;font:600 14px 'PS Pop';clip-path:polygon(22px 0,100% 0,calc(100% - 22px) 100%,0 100%)}[data-panel-theme=sportv] .feed-status[data-state=ok] i{background:#5dffa0}
+[data-panel-theme=sportv] #livePauseAuto{align-self:center;display:flex;align-items:center;gap:11px;min-height:40px;margin-left:8px;background:none;box-shadow:none;font:500 14px 'PS Pop'}
+[data-panel-theme=sportv] #livePauseAuto[hidden]{display:none}
+[data-panel-theme=sportv] #livePauseAuto::before{content:'';width:42px;height:23px;border-radius:20px!important;background:radial-gradient(circle at 12px 11.5px,#fff 8px,transparent 8.5px),#3a2f86}
+[data-panel-theme=sportv] #livePauseAuto[aria-pressed=true]::before{background:radial-gradient(circle at 30px 11.5px,#0a0430 8px,transparent 8.5px),#4fe3ec}
+[data-panel-theme=sportv] .live-air-buttons{gap:0}
+[data-panel-theme=sportv] .live-air-buttons .button.big{min-height:54px;padding:0 42px;opacity:1;font:700 24px/1 'PS Galeana';text-transform:none;letter-spacing:.2px;clip-path:polygon(22px 0,100% 0,calc(100% - 22px) 100%,0 100%);box-shadow:none}
+[data-panel-theme=sportv] .live-air-buttons #hideScoreboard{margin-left:-16px;clip-path:polygon(22px 0,100% 0,100% 100%,0 100%)}
+[data-panel-theme=sportv] .live-air-buttons #showScoreboard:not(.is-current){background:#1f7f93;color:#fff}[data-panel-theme=sportv] .live-air-buttons #hideScoreboard:not(.is-current){background:#70183f;color:#fff}
+}
+@media(min-width:1101px) and (max-width:1500px){[data-panel-theme=sportv] .live-topbar .air-badge{font-size:18px;padding:0 32px 0 12px}[data-panel-theme=sportv] .live-topbar .feed-status{padding:0 30px 0 34px;font-size:13px}[data-panel-theme=sportv] .live-air-buttons .button.big{padding:0 28px;font-size:20px}[data-panel-theme=sportv] #livePauseAuto{font-size:13px}[data-panel-theme=sportv] .live-team .team-name{font-size:24px}[data-panel-theme=sportv] .live-team .score-row b,[data-panel-theme=sportv] .live-clock > b{font-size:60px}}
+@media(min-width:760px) and (max-height:939px){[data-panel-theme=sportv] .live-team .score-row b,[data-panel-theme=sportv] .live-clock > b{font-size:58px}[data-panel-theme=sportv] :is(.live-team .score-row .step,.live-clock > b){height:calc(var(--ctl) * 2)}[data-panel-theme=sportv] :is(.live-team .team-bar,.live-clock .period-row .step,.live-clock .period-pick){height:calc(var(--ctl) + 8px);min-height:0}}
+@media(min-width:760px){[data-panel-theme=sportv] #livePauseAuto{font-size:0!important}[data-panel-theme=sportv] #livePauseAuto::after{content:'Automático';font:500 14px 'PS Pop'}[data-panel-theme=sportv] .live-clock .period-row .period-pick span.muted{color:#4a3f8f}[data-panel-theme=sportv] .live-clock .period-row .period-pick span{text-transform:lowercase}[data-panel-theme=sportv] .live-clock .period-row .period-pick span::first-letter{text-transform:uppercase}}
+[data-panel-theme=sportv] .live-topbar :is(.air-badge,.feed-status,.button.big){white-space:nowrap}
+@media(min-width:760px) and (max-width:1750px){[data-panel-theme=sportv] #livePauseAuto::after{content:none}[data-panel-theme=sportv] #livePauseAuto{padding:0 4px}[data-panel-theme=sportv] .live-topbar .air-badge{padding:0 32px 0 12px;font-size:18px}[data-panel-theme=sportv] .live-topbar .feed-status{padding:0 30px 0 34px;font-size:13px}[data-panel-theme=sportv] .live-air-buttons .button.big{padding:0 26px;font-size:20px}[data-panel-theme=sportv] .live-team .team-name{font-size:25px}[data-panel-theme=sportv] .live-team .score-row b,[data-panel-theme=sportv] .live-clock > b{font-size:56px}[data-panel-theme=sportv] .live-tabbar{flex-wrap:nowrap}[data-panel-theme=sportv] .live-tabbar>button{flex:1 1 auto;padding:0 5px;font-size:18px}[data-panel-theme=sportv] .live-art-search{flex:0 0 100px}}
+[data-panel-theme=sportv] .mesa-dest{padding:0!important;gap:0!important;border:0!important;background:#1e1270!important}[data-panel-theme=sportv] .mesa-dest>b{padding:0 24px;font:700 22px 'PS Galeana'}[data-panel-theme=sportv] .mesa-dest button{padding:10px 24px;background:none}[data-panel-theme=sportv] .mesa-dest button.active{background:#4fe3ec;color:#0a0430;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}[data-panel-theme=sportv] .mesa-dest button.active b{color:#0a0430}
+[data-panel-theme=sportv] .mesa-warn{color:#0a0430}[data-panel-theme=sportv] .mesa-warn .button{background:#0a0430;color:#fff}[data-panel-theme=sportv] .warn-art.active{background:#0a0430;color:#ffd400}
+[data-panel-theme=sportv] .mesa-scene{color:#fff}[data-panel-theme=sportv] .mesa-scene small{color:#a9a3dc}[data-panel-theme=sportv] .mesa-scene small[data-kind=board]{color:#5dffa0}[data-panel-theme=sportv] .mesa-scene small[data-kind=some]{color:#ffd400}

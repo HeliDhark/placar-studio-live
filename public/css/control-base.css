@@ -51,13 +51,13 @@ label{display:flex;flex-direction:column;gap:7px;color:var(--muted);font-size:12
 .workflow-panel,.advanced-card{margin-top:18px;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .workflow-panel>summary,.advanced-card>summary{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px 22px;list-style:none;cursor:pointer;user-select:none}
 .workflow-panel>summary::-webkit-details-marker,.advanced-card>summary::-webkit-details-marker,.advanced-settings>summary::-webkit-details-marker{display:none}
-.workflow-panel>summary span{display:grid;gap:4px}.workflow-panel>summary b{font:600 24px/1.1 var(--panel-font)}.workflow-panel>summary small{color:var(--muted);font-size:12px}.workflow-panel>summary strong{color:var(--primary);font-size:12px}
+.workflow-panel>summary span{display:grid;gap:4px}.workflow-panel>summary b{font:600 24px/1.1 var(--panel-font)}.workflow-panel>summary small{color:var(--muted);font-size:12px}.workflow-panel>summary strong{color:var(--primary-ink,var(--primary));font-size:12px}
 .workflow-panel[open]>summary,.advanced-card[open]>summary{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface-2) 65%,transparent)}
 .workflow-panel[open]>summary strong{font-size:0}.workflow-panel[open]>summary strong:after{content:'Fechar';font-size:12px}
 .workflow-panel-body{display:grid;gap:18px;padding:18px}.workflow-panel-body>.card,.workflow-panel-body>.penalty-grid{margin-top:0}
 .advanced-settings{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .advanced-settings>summary{list-style:none;color:#c5ccd6;cursor:pointer;font-size:12px;font-weight:750}
-.advanced-settings>summary:after{content:' +';color:var(--primary)}.advanced-settings[open]>summary:after{content:' −'}
+.advanced-settings>summary:after{content:' +';color:var(--primary-ink,var(--primary))}.advanced-settings[open]>summary:after{content:' −'}
 .advanced-settings>*:not(summary){margin-top:14px}
 .advanced-card{padding:0}.advanced-card>summary{font:600 20px/1.1 var(--panel-font)}.advanced-card>.form-grid,.advanced-card>.switch{margin:18px 22px}.advanced-card>.form-grid{padding-bottom:4px}
 .match-source-card{margin-bottom:18px}

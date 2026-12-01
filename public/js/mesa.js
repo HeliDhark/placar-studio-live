@@ -87,6 +87,7 @@
     const [list, transitions, studio] = await Promise.all([request('GetSceneList'), request('GetSceneTransitionList'), request('GetStudioModeEnabled').catch(() => ({}))]);
     obs.scenes = (list.scenes || []).map(item => item.sceneName).reverse();
     obs.program = text(list.currentProgramSceneName);
+    if (window.PlacarMesaScenes) window.PlacarMesaScenes.scan();
     obs.transitions = transitions.transitions || [];
     obs.studio = Boolean(studio.studioModeEnabled);
     if (!obs.scenes.includes(next) || next === obs.program) next = obs.scenes.find(name => name !== obs.program) || '';
@@ -146,6 +147,7 @@
       card.addEventListener('click', () => setNext(name));
       root.appendChild(card);
     });
+    if (window.PlacarMesaScenes) window.PlacarMesaScenes.paint();
   }
   // A linha da direção recolhida.
   function renderMini() {
@@ -162,6 +164,8 @@
     $('#dirTake').value = lastTake;
   }
   const phone = window.matchMedia('(max-width:780px)');
+  const queueHome = document.createComment('fila');
+  $('#mesaQueueCard').before(queueHome);
   function foldDirector() {
     const opened = directorOpen(saved.director, phone.matches);
     $('#mesaPage').classList.toggle('is-mini', !opened);
@@ -173,6 +177,11 @@
     const tab = document.body.dataset.mesaTab;
     $('#mesaPage').classList.toggle('is-compact', Boolean(tab) && tab !== 'direction');
     document.querySelectorAll('[data-mesa-tab-pick]').forEach(node => node.classList.toggle('active', node.dataset.mesaTabPick === (tab || 'direction')));
+    // Na aba Artes, a fila fica à vista, ao lado das artes.
+    const queueCard = $('#mesaQueueCard');
+    const slot = $('#liveQueueSlot');
+    if (tab === 'arts') { if (queueCard.parentNode !== slot) slot.append(queueCard); }
+    else if (queueCard.parentNode === slot) queueHome.after(queueCard);
     const below = document.body.dataset.liveTab;
     if (tab === 'arts' && below !== 'lineup') $('[data-live-tab="lineup"]').click();
     if (tab === 'board' && below === 'lineup') $('[data-live-tab="score"]').click();
@@ -334,7 +343,7 @@
     const node = $(selector);
     return node ? control.capture(() => node.click()) : { patch: null, message: 'Botão não encontrado.' };
   }
-  function addArts(selectors, quiet = false) {
+  function addArts(selectors, quiet = false, prepare = false) {
     const items = [];
     let message = '';
     selectors.forEach(selector => {
@@ -343,10 +352,11 @@
       if (!art || !result.patch || !result.patch.visual) { message = result.message || message; return; }
       const missing = window.PlacarRules.missingOutput(state(), result.patch);
       if (missing) { message = missing; return; }
-      items.push({ id: `arte_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`, label: artLabel(art[1], result.patch), patch: { visual: result.patch.visual }, ready: false });
+      items.push({ id: `arte_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`, label: artLabel(art[1], result.patch), patch: { visual: result.patch.visual }, ready: prepare });
     });
-    if (items.length) setMesa({ queue: [...queue(), ...items].slice(-30) });
+    if (items.length) setMesa({ queue: [...queue().map(entry => (prepare ? { ...entry, ready: false } : entry)), ...items].slice(-30) });
     if (!items.length) toast(message || 'Preencha a arte no Ao vivo primeiro.', true);
+    else if (prepare) toast(`${items[0].label}: entra com a próxima cena (${next || '—'}).`);
     else if (!quiet) toast(`${items.length === 1 ? items[0].label : `${items.length} artes`} na fila da Mesa.${items.length < selectors.length ? ` Ficou de fora: ${message}` : ''}`);
   }
   function artLabel(name, patch) {
@@ -382,7 +392,7 @@
     if (root.dataset.token === token) return;
     root.dataset.token = token;
     root.textContent = '';
-    if (!list.length) root.appendChild(el('p', 'hint', 'A fila está vazia. Use "+ Adicionar" ou o botão "Pôr na Mesa" dos cartões do Ao vivo.'));
+    if (!list.length) root.appendChild(el('p', 'hint', 'A fila está vazia. Use "+ Adicionar" ou o botão "Na fila" dos cartões do Ao vivo.'));
     list.forEach((item, index) => {
       const row = el('div', `mesa-row${item.ready ? ' is-ready' : ''}`);
       const move = step => { const copy = [...queue()]; const at = copy.findIndex(entry => entry.id === item.id); const to = at + step; if (at < 0 || to < 0 || to >= copy.length) return; copy.splice(to, 0, copy.splice(at, 1)[0]); setMesa({ queue: copy }); };
@@ -594,11 +604,11 @@
     $('#mesaArtAdd').addEventListener('click', () => addArts([select.value]));
     document.querySelectorAll('[data-mesa-list]').forEach(node => node.addEventListener('click', () => addArts(LISTS[node.dataset.mesaList])));
     $('#mesaQueueClear').addEventListener('click', () => { if (queue().length && confirm('Esvaziar a fila de artes?')) setMesa({ queue: [] }); });
-    // "Pôr na Mesa" ao lado do mostrar de cada cartão do Ao vivo.
+    // "Na fila" ao lado do mostrar de cada cartão do Ao vivo.
     ARTS.forEach(([selector]) => {
       const node = $(selector);
       if (!node) return;
-      const copy = el('button', 'button ghost mesa-add', 'Pôr na Mesa');
+      const copy = el('button', 'button ghost mesa-add', 'Na fila');
       copy.type = 'button';
       copy.title = 'Guarda esta arte, como está preenchida, na fila da Mesa';
       copy.addEventListener('click', () => addArts([selector]));
@@ -654,6 +664,7 @@
   setInterval(() => { if (open() && online()) readStatus().catch(() => {}); else if (open()) renderStatus(); }, 2000);
   document.querySelectorAll('[data-page-target]').forEach(node => node.addEventListener('click', () => setTimeout(follow, 0)));
   foldDirector();
+  new MutationObserver(applyTab).observe(document.body, { attributes: true, attributeFilter: ['data-mesa-tab'] });
   phone.addEventListener('change', foldDirector);
   // Volta à aba em que a Mesa estava.
   if (cleanTab(saved.tab) !== 'direction') control.restoreMesaTab(saved.tab);
@@ -663,5 +674,8 @@
     // Botões do teclado: próxima cena e canal de áudio pelo número que a Mesa mostra.
     next: number => { const scene = obs.scenes[number - 1]; if (scene) setNext(scene); return Boolean(scene); },
     nextScene: () => next,
+    program: () => obs.program,
+    isArt: selector => ARTS.some(item => item[0] === selector),
+    queue: (selector, prepare) => { addArts([selector], false, prepare); if (prepare && !$('#mesaWithArt').checked) toast('Ligue "Levar também a arte preparada" para ela entrar no corte.', true); },
     channel: number => (obs.inputs[number - 1] || {}).name || '', connected, event: onEvent };
 })();
