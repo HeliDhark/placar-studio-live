@@ -84,10 +84,29 @@
         else if (event.type === 'scorer') { const open = [...list].reverse().find(goal => !goal.player); if (open) open.player = data; }
       });
     }
-    const line = goal => (playerLine(goal.player) ? `${playerLine(goal.player)}${goal.player.ownGoal ? ' (CONTRA)' : ''}${minuteText(goal.minute) ? ` ${minuteText(goal.minute)}` : ''}` : '');
-    return { home: sides.home.map(line).filter(Boolean), away: sides.away.map(line).filter(Boolean) };
+    // Agrupa gols do mesmo jogador na mesma linha (ex.: "23 BRANDON THOMAS-ASANTE 42', 88'") para caber goleadas sem cortar.
+    const compactSide = items => {
+      const grouped = [];
+      const byKey = new Map();
+      items.forEach(goal => {
+        const base = playerLine(goal.player);
+        if (!base) return;
+        const label = `${base}${goal.player.ownGoal ? ' (CONTRA)' : ''}`;
+        const min = minuteText(goal.minute);
+        const existing = byKey.get(label);
+        if (existing) {
+          if (min) existing.minutes.push(min);
+        } else {
+          const entry = { label, minutes: min ? [min] : [] };
+          byKey.set(label, entry);
+          grouped.push(entry);
+        }
+      });
+      return grouped.map(entry => (entry.minutes.length ? `${entry.label} ${entry.minutes.join(', ')}` : entry.label));
+    };
+    return { home: compactSide(sides.home), away: compactSide(sides.away) };
   }
-  const MOMENTS = { FIRST_HALF: '1º TEMPO', HALF_TIME: 'INTERVALO', SECOND_HALF: '2º TEMPO', EXTRA_FIRST: 'PRORROGAÇÃO', EXTRA_INTERVAL: 'INTERVALO DA PRORROGAÇÃO', EXTRA_SECOND: 'PRORROGAÇÃO', PENALTY_WAIT: 'PÊNALTIS', PENALTIES: 'PÊNALTIS', FINISHED: 'FIM DE JOGO' };
+  const MOMENTS = { FIRST_HALF: '1º TEMPO', HALF_TIME: 'INTERVALO', SECOND_HALF: '2º TEMPO', REG_END: 'FIM DO TEMPO REGULAMENTAR', EXTRA_FIRST: 'PRORROGAÇÃO', EXTRA_INTERVAL: 'INTERVALO DA PRORROGAÇÃO', EXTRA_SECOND: 'PRORROGAÇÃO', EXTRA_END: 'FIM DA PRORROGAÇÃO', PENALTY_WAIT: 'PÊNALTIS', PENALTIES: 'PÊNALTIS', FINISHED: 'FIM DE JOGO' };
   function resultView(game, events) {
     const match = (game && game.match) || {};
     const P = (typeof window !== 'undefined' && window.Placar) || {};
@@ -98,7 +117,7 @@
     const shootout = P.shootoutOutcome && (!played || played.winner) ? P.shootoutOutcome(game) : null;
     const moment = shootout && done ? `FIM DE JOGO - PÊNALTIS ${shootout.home} X ${shootout.away}` : MOMENTS[match.period] || '';
     const goals = done ? scorerLists(game, events) : { home: [], away: [] };
-    const rows = Array.from({ length: Math.min(11, Math.max(goals.home.length, goals.away.length)) }, (_, i) => [goals.home[i] || '', goals.away[i] || '']);
+    const rows = Array.from({ length: Math.min(16, Math.max(goals.home.length, goals.away.length)) }, (_, i) => [goals.home[i] || '', goals.away[i] || '']);
     const score = value => Math.max(0, Math.floor(Number(value) || 0));
     const side = key => ({ name: teamName(game, key), crest: text(teamOf(game, key).crest) });
     return { title: done ? moment : [upper(match.competition), moment].filter(Boolean).join(' - '), rows, home: { ...side('home'), score: score(match.scoreHome) }, away: { ...side('away'), score: score(match.scoreAway) } };
@@ -336,14 +355,17 @@
   function buildResult(view) {
     const node = make('sptv-res', root);
     const n = view.rows.length;
-    const titleTop = 830 - (n ? 1 + n * 51 : 0);
+    const rowH = n > 5 ? Math.max(28, Math.floor(270 / n) - 4) : 46;
+    const rowStep = rowH + (n > 5 ? 4 : 5);
+    const titleTop = 830 - (n ? 1 + n * rowStep : 0);
     const el = { node, title: label(node, 'sptv-res-title', view.title, 551, titleTop, 815, 57), rows: [] };
     view.rows.forEach((row, i) => {
       const line = make('sptv-res-row', node);
-      box(line, 551, titleTop + 62 + i * 51, 815, 46);
-      label(line, 'sptv-res-goal is-home', row[0], 12, 0, 360, 46);
-      label(line, 'sptv-res-goal is-away', row[1], 443, 0, 360, 46);
-      make('sptv-res-ball', line).innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#2dfcff" stroke-width="2"/><path d="M12 7l4.6 3.4-1.8 5.4H9.2L7.4 10.4z" fill="#2dfcff"/></svg>';
+      box(line, 551, titleTop + 62 + i * rowStep, 815, rowH);
+      if (n > 5) line.style.fontSize = `${Math.max(20, Math.round(rowH * 0.62))}px`;
+      label(line, 'sptv-res-goal is-home', row[0], 12, 0, 360, rowH);
+      label(line, 'sptv-res-goal is-away', row[1], 443, 0, 360, rowH);
+      make('sptv-res-ball', line).innerHTML = `<svg width="${Math.min(24, rowH - 8)}" height="${Math.min(24, rowH - 8)}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#2dfcff" stroke-width="2"/><path d="M12 7l4.6 3.4-1.8 5.4H9.2L7.4 10.4z" fill="#2dfcff"/></svg>`;
       el.rows.push(line);
     });
     el.main = make('sptv-res-main', node);

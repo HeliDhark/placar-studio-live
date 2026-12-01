@@ -24,7 +24,7 @@
   // ---- Regras puras (testadas) ----
   const hex = value => (/^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value).toLowerCase() : '');
   // Relógio: "1T 20:53" vira "1º 20:53" (prorrogação: "1ºP"); contexto em palavras (intervalo, fim, pênaltis…).
-  const WORDS = { 'PRÉ-JOGO': 'PRÉ-JOGO', INTERVALO: 'INTERVALO', 'INT. PRORROGAÇÃO': 'INTERVALO', PÊNALTIS: 'PÊNALTIS', FINAL: 'FIM DE JOGO' };
+  const WORDS = { 'PRÉ-JOGO': 'PRÉ-JOGO', INTERVALO: 'INTERVALO', 'FIM 2T': 'FIM 2ºT', 'FIM REGULAMENTAR': 'FIM 2ºT', 'INT PRORROGAÇÃO': 'INTERVALO', 'INT. PRORROGAÇÃO': 'INTERVALO', 'FIM PR': 'FIM PRORR.', 'FIM DA PRORROGAÇÃO': 'FIM PRORR.', PENALIDADES: 'PÊNALTIS', PÊNALTIS: 'PÊNALTIS', FINAL: 'FIM DE JOGO' };
   // A fase aparece sempre, também no relógio corrido de 90 minutos ("2º 52:10"); prorrogação: "1ºP" e "2ºP".
   const PHASES = { FIRST_HALF: ['1º', ''], SECOND_HALF: ['2º', ''], EXTRA_FIRST: ['1º', 'P'], EXTRA_SECOND: ['2º', 'P'] };
   function clockView(clock, period = '') {
@@ -401,9 +401,9 @@
       fitClock();
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitClock);
     }
-    el.added.textContent = clock.added;
-    el.added.style.display = clock.added ? '' : 'none';
-    el.added.style.opacity = String(entry.extras);
+    if (clock.added) el.added.textContent = clock.added;
+    el.added.classList.toggle('is-shown', Boolean(clock.added && entry.extras > 0.05));
+    el.added.style.opacity = clock.added ? String(entry.extras) : '0';
     const seam = ROW_H + GAP / 2;
     const extra = openAt(Math.max(rowOpen.home, rowOpen.away)).width - SIG;
     el.line.style.display = entry.line ? '' : 'none';

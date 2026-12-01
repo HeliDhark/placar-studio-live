@@ -8,14 +8,26 @@
     'PRE_GAME', 'WARMUP', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'EXTRA_FIRST',
     'EXTRA_INTERVAL', 'EXTRA_SECOND', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED'
   ];
+  const PERIOD_FLOWS = {
+    none: ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'FINISHED'],
+    penalties: ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'REG_END', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED'],
+    extra: ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'REG_END', 'EXTRA_FIRST', 'EXTRA_INTERVAL', 'EXTRA_SECOND', 'FINISHED'],
+    extra_penalties: ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'REG_END', 'EXTRA_FIRST', 'EXTRA_INTERVAL', 'EXTRA_SECOND', 'EXTRA_END', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED']
+  };
+  const ALL_PERIODS = [...new Set([...PERIOD_ORDER, 'REG_END', 'EXTRA_END'])];
+  function periodOrderFor(match) {
+    const mode = match && match.tiebreakMode;
+    return PERIOD_FLOWS[mode] || PERIOD_ORDER;
+  }
   const SYNC_GROUPS = ['score', 'redCards', 'clock', 'period', 'additionalTime', 'homeTeam', 'awayTeam', 'competition'];
   const sofascoreMatchUrl = /sofascore\.com/i;
 
-  function stepPeriod(period, direction) {
-    if (typeof direction === 'string' && PERIOD_ORDER.includes(direction)) return direction;
-    const index = Math.max(0, PERIOD_ORDER.indexOf(period));
-    const next = Math.min(PERIOD_ORDER.length - 1, Math.max(0, index + (direction < 0 ? -1 : 1)));
-    return PERIOD_ORDER[next];
+  function stepPeriod(period, direction, order = PERIOD_ORDER) {
+    if (typeof direction === 'string' && ALL_PERIODS.includes(direction)) return direction;
+    const list = Array.isArray(order) && order.length ? order : PERIOD_ORDER;
+    const index = Math.max(0, list.indexOf(period));
+    const next = Math.min(list.length - 1, Math.max(0, index + (direction < 0 ? -1 : 1)));
+    return list[next];
   }
 
   // Substituição: quem entra fica com a vaga (e a posição) de quem sai; quem sai vai para "Saíram".
@@ -129,7 +141,7 @@
   // Troca de período pelo painel: o acréscimo do tempo anterior não passa para o próximo.
   function periodStepPatch(match, direction, now = Date.now()) {
     const currentPeriod = match && match.period;
-    const period = stepPeriod(currentPeriod, direction);
+    const period = stepPeriod(currentPeriod, direction, periodOrderFor(match));
     if (period === currentPeriod) return { period };
     const patch = { period, additionalTime: 0 };
     const clock = match && match.clock;
@@ -139,12 +151,14 @@
         ? Math.max(0, Math.floor((now - Number(clock.startedAt)) / 1000))
         : 0;
       let totalSeconds = (Number(clock.seconds) || 0) + currentElapsed;
-      // Mínimos pela duração do jogo (45/15 por padrão): fim do 1º tempo, da 1ª prorrogação, do jogo.
+      // Mínimos pela duração do jogo (45/15 por padrão): fim do 1º tempo, regulamentar, 1ª prorrogação, prorrogação e jogo.
       const { ends } = periodBounds(matchDurations(match));
       if (period === 'HALF_TIME') totalSeconds = Math.max(totalSeconds, ends.FIRST_HALF);
+      else if (period === 'REG_END') totalSeconds = Math.max(totalSeconds, ends.SECOND_HALF);
       else if (period === 'EXTRA_INTERVAL') totalSeconds = Math.max(totalSeconds, ends.EXTRA_FIRST);
+      else if (period === 'EXTRA_END') totalSeconds = Math.max(totalSeconds, ends.EXTRA_SECOND);
       else if (period === 'FINISHED') {
-        const extraTime = currentPeriod === 'EXTRA_SECOND' || totalSeconds >= ends.EXTRA_FIRST;
+        const extraTime = currentPeriod === 'EXTRA_SECOND' || currentPeriod === 'EXTRA_END' || totalSeconds >= ends.EXTRA_FIRST;
         totalSeconds = Math.max(totalSeconds, extraTime ? ends.EXTRA_SECOND : ends.SECOND_HALF);
       }
       patch.clock = {
@@ -289,7 +303,7 @@
   }
 
   window.PlacarRules = {
-    PERIOD_ORDER, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, rearmFeedSubs, varDecisionEffect, varChainedCard, manualOverride, restoreAuto, syncBadge,
+    PERIOD_ORDER, PERIOD_FLOWS, periodOrderFor, SYNC_GROUPS, stepPeriod, periodStepPatch, addedTimeValue, cardRedCards, applySubstitutions, undoSubstitutions, rearmFeedSubs, varDecisionEffect, varChainedCard, manualOverride, restoreAuto, syncBadge,
     mainVisual, onAirScenes, airStatus, missingOutput, templatesOn, vinhetaTimes, VINHETA, clockStartPatch, clockAdjustPatch, clockResetPatch, clockInputSeconds, normalizeName
   };
 })();

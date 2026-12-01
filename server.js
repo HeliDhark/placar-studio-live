@@ -1074,6 +1074,7 @@ function normalizeMatchTimes(match) {
   match.playersPerSide = playersPerSide(match.playersPerSide);
   match.halfMinutes = durationMinutes(match.halfMinutes, 45);
   match.extraMinutes = durationMinutes(match.extraMinutes, 15);
+  match.tiebreakMode = ['none', 'penalties', 'extra_penalties', 'extra'].includes(match.tiebreakMode) ? match.tiebreakMode : '';
   // Apresentação dos times (Modelo 3): estádio, cidade e rodada/fase digitados por jogo.
   match.stadium = cleanText(match.stadium, 60);
   // Contagem regressiva: início pelo SofaScore (segundos) e a hora digitada no painel ("16:00"), que tem a vez.

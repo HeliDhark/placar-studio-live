@@ -1181,6 +1181,17 @@
     renderRedCards($('#liveAwayRedCards'), teams.away.redCards);
     const period = $('#livePeriod');
     period.textContent = periods[match.period] || match.period;
+    const periodSelect = $('#livePeriodSelect');
+    if (periodSelect && document.activeElement !== periodSelect) {
+      const order = rules.periodOrderFor ? rules.periodOrderFor(match) : rules.PERIOD_ORDER;
+      const list = order.includes(match.period) ? order : [...order, match.period].filter(Boolean);
+      const pToken = list.join('|');
+      if (periodSelect.dataset.order !== pToken) {
+        periodSelect.dataset.order = pToken;
+        periodSelect.replaceChildren(...list.map(key => new Option(periods[key] || key, key)));
+      }
+      periodSelect.value = match.period || 'PRE_GAME';
+    }
     period.classList.toggle('muted', !showPeriodLabel(match.period, match.clock));
     if (document.activeElement !== $('#livePeriodSelect')) $('#livePeriodSelect').value = match.period || 'PRE_GAME';
     $('#liveClock').textContent = formatClock(displayClockSeconds(match.period, match.clock, Date.now(), matchDurations(match)), match.clock);

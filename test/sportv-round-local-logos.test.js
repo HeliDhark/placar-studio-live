@@ -132,3 +132,54 @@ test('PlacarSportvMoreRules.nextPiece pagina Próximos jogos de 3 em 3 (até 16 
   assert.equal(p1.games[0].home.name, 'TIME 7');
   assert.equal(p2.games[0].home.name, 'TIME 13');
 });
+
+test('SporTV Fim de Jogo agrupa gols do mesmo jogador e não corta goleadas com 7+ gols', () => {
+  const window = {};
+  const ctx = vm.createContext({ window, Math, Date, Number, String, Object, Array, Set, Map, JSON });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'common.js'), 'utf8'), ctx, { filename: 'common.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'sportv-gcs.js'), 'utf8'), ctx, { filename: 'sportv-gcs.js' });
+
+  const game = {
+    id: 'g1',
+    teams: { home: { name: 'Coventry City' }, away: { name: 'Ipswich Town' } },
+    match: { period: 'FINISHED', scoreHome: 8, scoreAway: 0 },
+    sofascore: {
+      goalList: [
+        { side: 'home', number: '23', name: 'Brandon Thomas-Asante', minute: '12' },
+        { side: 'home', number: '23', name: 'Brandon Thomas-Asante', minute: '42' },
+        { side: 'home', number: '9', name: 'Jogador 2', minute: '50' },
+        { side: 'home', number: '10', name: 'Jogador 3', minute: '55' },
+        { side: 'home', number: '11', name: 'Jogador 4', minute: '60' },
+        { side: 'home', number: '7', name: 'Jogador 5', minute: '70' },
+        { side: 'home', number: '8', name: 'Jogador 6', minute: '80' },
+        { side: 'home', number: '14', name: 'Jogador 7', minute: '88' }
+      ]
+    }
+  };
+  const view = JSON.parse(JSON.stringify(window.PlacarSportvGcRules.resultView(game, [])));
+  assert.equal(view.rows.length, 7);
+  assert.equal(view.rows[0][0], "23 BRANDON THOMAS-ASANTE 12', 42'");
+  assert.equal(view.rows[6][0], "14 JOGADOR 7 88'");
+});
+
+test('Sequência de períodos respeita tiebreakMode (none, penalties, extra_penalties) e rótulos cabem no placar', () => {
+  const window = {};
+  const ctx = vm.createContext({ window, Math, Date, Number, String, Object, Array, Set, Map, JSON });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'common.js'), 'utf8'), ctx, { filename: 'common.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'control-rules.js'), 'utf8'), ctx, { filename: 'control-rules.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'overlay-sportv.js'), 'utf8'), ctx, { filename: 'overlay-sportv.js' });
+
+  const R = window.PlacarRules;
+  assert.equal(R.periodStepPatch({ period: 'SECOND_HALF', tiebreakMode: 'none' }, 1).period, 'FINISHED');
+  assert.equal(R.periodStepPatch({ period: 'SECOND_HALF', tiebreakMode: 'penalties' }, 1).period, 'REG_END');
+  assert.equal(R.periodStepPatch({ period: 'REG_END', tiebreakMode: 'penalties' }, 1).period, 'PENALTY_WAIT');
+  assert.equal(R.periodStepPatch({ period: 'SECOND_HALF', tiebreakMode: 'extra_penalties' }, 1).period, 'REG_END');
+  assert.equal(R.periodStepPatch({ period: 'REG_END', tiebreakMode: 'extra_penalties' }, 1).period, 'EXTRA_FIRST');
+  assert.equal(R.periodStepPatch({ period: 'EXTRA_SECOND', tiebreakMode: 'extra_penalties' }, 1).period, 'EXTRA_END');
+  assert.equal(R.periodStepPatch({ period: 'EXTRA_END', tiebreakMode: 'extra_penalties' }, 1).period, 'PENALTY_WAIT');
+
+  const regClock = window.PlacarSportvRules.clockView({ text: 'FIM 2T' });
+  const extClock = window.PlacarSportvRules.clockView({ text: 'FIM PR' });
+  assert.equal(regClock.text, 'FIM 2ºT');
+  assert.equal(extClock.text, 'FIM PRORR.');
+});

@@ -120,7 +120,8 @@
 .sptv-clock.has-extra .sptv-clock-time{margin-left:9px}
 .sptv-clock.is-word .sptv-clock-in{transform-origin:0 50%}
 .sptv-clock.is-word{font-family:'SporTV Pop',Arial,sans-serif;font-size:22px;padding-left:0;text-align:center;letter-spacing:.5px}
-.sptv-added{height:40px;width:50px;background:#130b44;color:#2dfcff;font-family:'SporTV Crono','SporTV Pop',Arial,sans-serif;font-size:27px;line-height:42px;text-align:center}
+.sptv-added{height:40px;width:50px;background:#130b44;color:#2dfcff;font-family:'SporTV Crono','SporTV Pop',Arial,sans-serif;font-size:27px;line-height:42px;text-align:center;opacity:0;transform:translateX(-14px);clip-path:inset(0 100% 0 0);transition:transform .32s cubic-bezier(.2,.85,.25,1),opacity .26s ease,clip-path .32s cubic-bezier(.2,.85,.25,1);pointer-events:none}
+.sptv-added.is-shown{opacity:1;transform:translateX(0);clip-path:inset(0 0 0 0)}
 .sptv-agg{height:41px;width:50px;background:#2dfcff;color:#130b44;font-family:'SporTV Crono','SporTV Pop',Arial,sans-serif;font-size:30px;line-height:43px;text-align:center}
 .sptv-reds{height:41px;width:0}
 .sptv-card{position:absolute;top:10px;width:16px;height:21px;border-radius:2px;background:linear-gradient(90deg,#af0d17,#e40615 25%,#e40615 75%,#af0d17)}
