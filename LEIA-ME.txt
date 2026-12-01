@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.155
+PLACAR STUDIO LIVE 1.0.156
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,8 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Jogador Roblox (1.0.156): criar só pelo nick, com a imagem do avatar; buscar "Roblox" lista todos.
 
 Escalação (1.0.155): arrastar reserva para titular, Atualizar do Banco, nome digitado liga ao jogador, capitão na hora e
 amarelos no SporTV. Vinheta numa fonte própria do OBS, posta nas cenas pelo painel. Trilha de gol só pelos botões. Tabelas e
