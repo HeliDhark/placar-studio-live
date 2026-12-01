@@ -164,3 +164,4 @@
 [data-panel-theme=sportv] .live-bottom .stat-footer .button{min-height:42px}
 @media(min-width:781px){[data-panel-theme=sportv] .main>.topbar .game-picker{font-size:0}}
 [data-panel-theme=sportv] .live-clock .period-row .period-pick span.muted{color:#4a3f8f!important}
+@media(min-width:760px){[data-panel-theme=sportv] .live-clock .period-pick,[data-panel-theme=sportv] .live-clock .period-pick span{color:#0a0430!important}}

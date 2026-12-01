@@ -122,3 +122,4 @@
 @media(max-width:759px){.table-formats{grid-template-columns:1fr 1fr}.rank-row{grid-template-columns:22px minmax(0,1fr) 80px 14px 40px}.h2h-game{grid-template-columns:80px minmax(0,1fr) 48px 48px}.tp-root.is-groups{grid-template-columns:1fr}.tp-row{grid-template-columns:30px minmax(0,1fr) repeat(4,32px)}.tp-row.tp-head{grid-template-columns:minmax(0,1fr) repeat(4,32px)}}
 .table-kind[hidden]{display:none!important}
 @media(min-width:760px){.live-team .save-live-team-chip{justify-self:stretch!important;min-width:100%}.live-actions .sub-pair .sub-mark{align-content:center;line-height:1}}
+@media(min-width:760px){.live-team.home,.live-team.away{grid-template-columns:minmax(0,1fr)}.live-team.away>*{grid-column:1/-1}}
