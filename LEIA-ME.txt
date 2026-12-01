@@ -1,5 +1,7 @@
-PLACAR STUDIO LIVE 1.0.171
+PLACAR STUDIO LIVE 1.0.172
 Edição enxuta baseada no design do Placar Studio 5.4.0
+
+Novidades da 1.0.172: modo Stream Deck em guia nova (/deck.html), plugin oficial Elgato (.sdPlugin), ícones PNG no tema SporTV para Fifine Ampligame D6 e comandos da Mesa pela ponte do OBS sem o painel aberto.
 
 Novidades da 1.0.171: registro automático por edição, regras da classificação, chaveamento por grupos, campo tático e escolha da cena que acompanha o jogo.
 
