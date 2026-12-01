@@ -29,14 +29,31 @@
     if (keep) select.value = keep;
     $('#buttonsFolder').textContent = data.hasFiles ? data.folder : 'A pasta ainda não foi criada.';
     $('#buttonsOpen').disabled = !data.hasFiles;
+    if ($('#buttonsPluginOpen')) $('#buttonsPluginOpen').disabled = !data.hasPlugin;
+    if ($('#buttonsPluginState')) $('#buttonsPluginState').textContent = data.hasPlugin ? `Pronto em: ${data.pluginFolder}` : 'Ainda não gerado.';
+    if ($('#buttonsIconsOpen')) $('#buttonsIconsOpen').disabled = !data.hasIcons;
+    if ($('#buttonsIconsState')) $('#buttonsIconsState').textContent = data.hasIcons ? `Pronto em: ${data.iconsFolder}` : (data.obsBridgeReady ? 'Ponte do OBS ligada: funciona também com o painel fechado.' : 'Ainda não gerado.');
   }
-  const run = (selector, work) => $(selector).addEventListener('click', async event => {
-    const node = event.currentTarget;
-    node.disabled = true;
-    try { await work(); } catch (error) { toast(error.message, true); } finally { node.disabled = false; await load().catch(() => {}); }
-  });
+  const run = (selector, work) => {
+    const target = $(selector);
+    if (!target) return;
+    target.addEventListener('click', async event => {
+      const node = event.currentTarget;
+      node.disabled = true;
+      try { await work(); } catch (error) { toast(error.message, true); } finally { node.disabled = false; await load().catch(() => {}); }
+    });
+  };
   run('#buttonsMake', async () => { const data = await ask({ action: 'files' }); toast(`${data.count} arquivos prontos. No teclado: ação "Abrir" e escolha o arquivo.`); });
   run('#buttonsOpen', () => ask({ action: 'open' }));
+  run('#buttonsPluginMake', async () => { const data = await ask({ action: 'plugin' }); toast(`Plugin do Stream Deck gerado em ${data.folder}.`); });
+  run('#buttonsPluginOpen', () => ask({ action: 'open-plugin' }));
+  run('#buttonsIconsMake', async () => { const data = await ask({ action: 'icons' }); toast(`${data.count} ícones PNG no tema SporTV gerados (inclui pasta Ampligame 6 teclas).`); });
+  run('#buttonsIconsOpen', () => ask({ action: 'open-icons' }));
+  run('#buttonsDeckCopy', async () => {
+    const link = `${window.location.origin}/deck.html`;
+    await navigator.clipboard.writeText(link);
+    toast('Link da tela Stream Deck copiado.');
+  });
   run('#buttonsCopy', async () => {
     const { address } = await ask({ action: 'address', id: $('#buttonsCommand').value });
     await navigator.clipboard.writeText(address);

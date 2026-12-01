@@ -183,13 +183,67 @@ function create({ folder, port, replays = () => [] }) {
       }
     });
   }
+  // Executa uma sequência curta de pedidos direto no OBS quando a ponte está ligada (útil para botões com o painel fechado).
+  function runSession(work) {
+    const now = read();
+    if (!now.enabled || !now.url) return Promise.reject(new Error('Ponte do OBS desligada.'));
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let seq = 0;
+      const pending = new Map();
+      const obs = new WebSocket(now.url, { maxPayload: 4 * 1024 * 1024, handshakeTimeout: 3500 });
+      const timer = setTimeout(() => finish(new Error('OBS não respondeu pela ponte.')), 5000);
+      const finish = (err, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        pending.forEach(item => item.reject(err || new Error('Conexão encerrada.')));
+        pending.clear();
+        try { obs.terminate(); } catch {}
+        if (err) reject(err);
+        else resolve(value);
+      };
+      const sendReq = (requestType, requestData = {}) => {
+        const reason = refusal(requestType, requestData, { port, replays: [...heard, ...replays()] });
+        if (reason) return Promise.reject(new Error(reason));
+        seq += 1;
+        const requestId = `br_${seq}`;
+        return new Promise((res, rej) => {
+          pending.set(requestId, { resolve: res, reject: rej });
+          obs.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }));
+        });
+      };
+      obs.on('error', () => finish(new Error('Não foi possível falar com o OBS pela ponte.')));
+      obs.on('close', code => finish(new Error(code === 4009 ? 'Senha da ponte do OBS incorreta.' : 'OBS fechado.')));
+      obs.on('message', raw => {
+        let data;
+        try { data = JSON.parse(raw); } catch { return; }
+        if (data.op === 0) {
+          const auth = (data.d || {}).authentication || null;
+          const identify = { rpcVersion: 1, eventSubscriptions: 0 };
+          if (auth) identify.authentication = authString(now.password, text(auth.salt), text(auth.challenge));
+          obs.send(JSON.stringify({ op: 1, d: identify }));
+        } else if (data.op === 2) {
+          Promise.resolve(work(sendReq)).then(value => finish(null, value), err => finish(err));
+        } else if (data.op === 7) {
+          const reply = data.d || {};
+          const slot = pending.get(reply.requestId);
+          if (!slot) return;
+          pending.delete(reply.requestId);
+          const ok = Boolean(reply.requestStatus && reply.requestStatus.result);
+          if (ok) slot.resolve(reply.responseData || {});
+          else slot.reject(new Error(text(reply.requestStatus && reply.requestStatus.comment) || `OBS erro ${reply.requestStatus && reply.requestStatus.code || ''}`.trim()));
+        }
+      });
+    });
+  }
   // Lista de replays que um painel de fora quer gravar: só entram os que já existiam ou que a ponte viu o OBS salvar (senão
   // bastaria pôr qualquer vídeo do computador na lista para abrir).
   function filterReplays(list) {
     const known = [...heard, ...replays()];
     return (Array.isArray(list) ? list : []).filter(item => isObject(item) && known.includes(text(item.path)));
   }
-  return { status, save, handleUpgrade, closeAll, filterReplays };
+  return { status, save, handleUpgrade, closeAll, filterReplays, runSession };
 }
 
 module.exports = { create, refusal, cleanReply, cleanUrl, authString, ownUrl, ALLOWED, CLOSE };

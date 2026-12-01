@@ -1503,16 +1503,34 @@ function migrateSourceFields(game, original) {
 
 const overlayOnAir = new Map();
 let vinhetaAlive = 0;
-// Mesa: fila de artes preparadas e replays salvos (arquivo do OBS ligado ao lance).
+function normalizeDeck(source) {
+  if (!safeObject(source)) return null;
+  const layout = ['3x2', '5x3', '8x4'].includes(source.layout) ? source.layout : '5x3';
+  const pages = (Array.isArray(source.pages) ? source.pages : []).filter(safeObject).slice(0, 8).map((page, index) => ({
+    id: cleanId(page.id) || `page_${index + 1}`,
+    name: cleanText(page.name, 28) || `Página ${index + 1}`,
+    keys: (Array.isArray(page.keys) ? page.keys : []).filter(safeObject).slice(0, 32).map((key, kIndex) => ({
+      id: cleanId(key.id) || `k_${index + 1}_${kIndex + 1}`,
+      command: cleanId(key.command),
+      label: cleanText(key.label, 32),
+      accent: /^#[0-9a-f]{6}$/i.test(String(key.accent || '').trim()) ? String(key.accent).trim() : ''
+    })).filter(key => key.command)
+  }));
+  return { layout, pages };
+}
+// Mesa: fila de artes preparadas, replays salvos e configuração opcional do modo Stream Deck.
 function normalizeMesa(source) {
   const value = safeObject(source) ? source : {};
-  return {
+  const deck = normalizeDeck(value.deck);
+  const out = {
     queue: (Array.isArray(value.queue) ? value.queue : []).filter(safeObject).slice(-30).map(item => {
       const visual = safeObject(item.patch) && safeObject(item.patch.visual) ? Object.fromEntries(Object.entries(item.patch.visual).filter(([key]) => /^[a-zA-Z]+Show$/.test(key))) : {};
       return { id: cleanId(item.id), label: cleanText(item.label, 60), ready: item.ready === true, patch: { visual } };
     }).filter(item => item.id && Object.keys(item.patch.visual).length && JSON.stringify(item.patch).length < 400000),
     replays: (Array.isArray(value.replays) ? value.replays : []).filter(safeObject).slice(-40).map(item => ({ eventId: Math.max(0, Math.floor(Number(item.eventId) || 0)), path: cleanText(item.path, 500), at: Math.max(0, Math.floor(Number(item.at) || 0)) })).filter(item => item.path)
   };
+  if (deck) out.deck = deck;
+  return out;
 }
 
 function migrateState(value) {
@@ -2190,7 +2208,7 @@ const fromTunnel = req => Boolean(req.headers['x-placar-remote-panel']);
 
 // Exportar pacote: programa + banco limpo para compartilhar. Só entra o que está nestas listas.
 const PACKAGE_ROOT = 'Placar-Studio-Live';
-const PACKAGE_FILES = ['server.js', 'zip-export.js', 'youtube-tracks.js', 'roblox-players.js', 'botoes.js', 'obs-bridge.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
+const PACKAGE_FILES = ['server.js', 'zip-export.js', 'youtube-tracks.js', 'roblox-players.js', 'botoes.js', 'deck-icons.js', 'stream-deck-plugin.js', 'obs-bridge.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
   'LEIA-ME.txt', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'ANTON-OFL.txt', 'Placar Studio Live.exe', 'tools/cloudflared.exe'];
 const PACKAGE_FOLDERS = ['public', 'runtime', 'node_modules', 'windows-feeder', 'launcher', 'licenses'];
 
@@ -4434,6 +4452,33 @@ const server = http.createServer(async (req, res) => {
       const { status, ...result } = await buttons.run(cleanId(url.pathname.slice('/botao/'.length)));
       return sendJson(res, status, result);
     }
+    // Estado e ícones dinâmicos para o plugin do Elgato Stream Deck (só deste computador, com chave).
+    if (url.pathname === '/api/botoes/estado' && req.method === 'GET') {
+      if (!isLoopback(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
+      if (!buttons.allowed(url.searchParams.get('chave'))) return sendJson(res, 403, { ok: false, message: 'Chave errada.' });
+      return sendJson(res, 200, buttons.snapshot());
+    }
+    if (url.pathname.startsWith('/api/botoes/icone/') && req.method === 'GET') {
+      if (!isLoopback(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
+      if (!buttons.allowed(url.searchParams.get('chave'))) return sendJson(res, 403, { ok: false, message: 'Chave errada.' });
+      const png = buttons.iconFor(cleanId(url.pathname.slice('/api/botoes/icone/'.length)));
+      if (!png) return sendJson(res, 404, { ok: false, message: 'Comando desconhecido.' });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+      return res.end(png);
+    }
+    // Tela Stream Deck (/deck.html): funciona localmente e pelo link do Cloudflare (já autenticado pelo portão do túnel).
+    if (url.pathname === '/api/deck/estado' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        ...buttons.snapshot(),
+        commands: buttons.COMMANDS.map(({ id, label, group, where, key }) => ({ id, label, group, where, key: key || '' })),
+        deck: (state.mesa && state.mesa.deck) || null
+      });
+    }
+    if (url.pathname === '/api/deck/run' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req, 2048) || '{}');
+      const { status, ...result } = await buttons.run(cleanId(body.id));
+      return sendJson(res, status, result);
+    }
     // Ponte do OBS: ligar, desligar e a senha, só no computador do placar; de fora, só saber se está ligada.
     if (url.pathname === '/api/obs-bridge') {
       if (req.method === 'GET') return sendJson(res, 200, obsBridge.status());
@@ -4452,17 +4497,43 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST') {
         const body = JSON.parse(await readBody(req, 2048) || '{}');
         if (body.action === 'files') return sendJson(res, 200, buttons.writeFiles());
+        if (body.action === 'icons') return sendJson(res, 200, buttons.writeIcons());
+        if (body.action === 'plugin') return sendJson(res, 200, buttons.writePlugin());
         if (body.action === 'address') return sendJson(res, 200, { address: buttons.address(cleanId(body.id)) });
-        if (body.action === 'key') { buttons.newKey(); if (buttons.hasFiles()) buttons.writeFiles(); return sendJson(res, 200, { ok: true }); }
+        if (body.action === 'key') {
+          buttons.newKey();
+          if (buttons.hasFiles()) buttons.writeFiles();
+          if (buttons.hasPlugin()) buttons.writePlugin();
+          return sendJson(res, 200, { ok: true });
+        }
         if (body.action === 'run') { const { status, ...result } = await buttons.run(cleanId(body.id)); return sendJson(res, 200, result); }
         if (body.action === 'open') {
           if (!buttons.hasFiles()) return sendJson(res, 409, { message: 'Crie a pasta primeiro.' });
           spawn('explorer.exe', [buttons.files], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
           return sendJson(res, 200, { ok: true });
         }
+        if (body.action === 'open-icons') {
+          if (!buttons.hasIcons()) return sendJson(res, 409, { message: 'Gere os ícones SporTV primeiro.' });
+          spawn('explorer.exe', [buttons.iconsFolder], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+          return sendJson(res, 200, { ok: true });
+        }
+        if (body.action === 'open-plugin') {
+          if (!buttons.hasPlugin()) return sendJson(res, 409, { message: 'Gere o plugin do Stream Deck primeiro.' });
+          spawn('explorer.exe', [buttons.pluginFolder], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+          return sendJson(res, 200, { ok: true });
+        }
         return sendJson(res, 400, { message: 'Pedido inválido.' });
       }
-      return sendJson(res, 200, { commands: buttons.COMMANDS.map(({ id, label, group, where }) => ({ id, label, group, where })), folder: buttons.files, hasFiles: buttons.hasFiles() });
+      return sendJson(res, 200, {
+        commands: buttons.COMMANDS.map(({ id, label, group, where }) => ({ id, label, group, where })),
+        folder: buttons.files,
+        hasFiles: buttons.hasFiles(),
+        iconsFolder: buttons.iconsFolder,
+        hasIcons: buttons.hasIcons(),
+        pluginFolder: buttons.pluginFolder,
+        hasPlugin: buttons.hasPlugin(),
+        obsBridgeReady: obsBridge.status().ready
+      });
     }
 
     // Fonte só da vinheta: o pedido, o volume e o sinal de vida (o painel espera ela carregar).
@@ -4847,6 +4918,7 @@ function syncWindowsFeederProcess(forceRestart = false) {
 // Botões: os comandos passam pelo mesmo /api/patch do painel.
 const buttons = require('./botoes').create({
   folder: dataRoot, root, port,
+  obsBridge,
   getState: () => state,
   onAir: () => [...overlayOnAir.values()].filter(entry => !entry.hidden && Date.now() - entry.at < 7000).flatMap(entry => entry.items.map(item => item.key)).filter(Boolean),
   send: async patch => {

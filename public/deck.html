@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Modo Stream Deck — Placar Studio Live</title>
+  <link rel="stylesheet" href="css/deck.css?v=1.0.171">
+  <script src="js/themes.js?v=1.0.171"></script>
+</head>
+<body>
+  <div class="dk-shell">
+    <header class="dk-top">
+      <div class="dk-match">
+        <span id="dkHomeAbbr">CAS</span>
+        <span class="dk-score" id="dkScore">0 × 0</span>
+        <span id="dkAwayAbbr">FOR</span>
+        <span class="dk-clock" id="dkClock">00:00</span>
+        <span class="dk-pill" id="dkObsPill"><i></i><span id="dkObsText">OBS</span></span>
+      </div>
+      <nav class="dk-tabs" id="dkTabs" aria-label="Páginas do Stream Deck"></nav>
+      <div class="dk-tools">
+        <select id="dkLayout" class="dk-select" aria-label="Grade de teclas">
+          <option value="5x3">5×3 (15 teclas)</option>
+          <option value="3x2">3×2 (6 teclas · Ampligame)</option>
+          <option value="8x4">8×4 (32 teclas · XL)</option>
+        </select>
+        <button type="button" id="dkEditBtn" class="dk-btn">Editar teclas</button>
+        <button type="button" id="dkThemeBtn" class="dk-btn">Tema</button>
+        <button type="button" id="dkFullBtn" class="dk-btn">Tela cheia</button>
+        <a href="control.html" class="dk-btn dk-link">Voltar ao painel</a>
+      </div>
+    </header>
+
+    <main id="dkGrid" class="dk-grid" data-layout="5x3" aria-label="Teclas do Stream Deck"></main>
+
+    <footer class="dk-foot">
+      <span id="dkStatus">Conectado ao Placar Studio Live · Sincronizado ao vivo</span>
+      <span>Toque duplo protegido · Funciona local e pelo Cloudflare</span>
+    </footer>
+  </div>
+
+  <div id="dkModal" class="dk-modal" hidden>
+    <div class="dk-dialog" role="dialog" aria-modal="true" aria-labelledby="dkModalTitle">
+      <h2 id="dkModalTitle">Editar tecla</h2>
+      <label>Comando
+        <select id="dkEditCommand"></select>
+      </label>
+      <label>Rótulo curto (opcional)
+        <input id="dkEditLabel" type="text" maxlength="32" placeholder="Padrão do comando">
+      </label>
+      <label>Cor de destaque (opcional)
+        <div class="dk-color-row">
+          <input id="dkEditAccent" type="color" value="#4fe3ec">
+          <button type="button" id="dkEditAccentClear" class="dk-btn">Cor automática</button>
+        </div>
+      </label>
+      <div class="dk-modal-actions">
+        <button type="button" id="dkEditReset" class="dk-btn dk-danger">Restaurar página padrão</button>
+        <div class="dk-modal-right">
+          <button type="button" id="dkEditCancel" class="dk-btn">Cancelar</button>
+          <button type="button" id="dkEditSave" class="dk-btn dk-primary">Salvar tecla</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dkToast" class="dk-toast" role="status" aria-live="polite" hidden></div>
+  <script src="js/deck.js?v=1.0.171" defer></script>
+</body>
+</html>

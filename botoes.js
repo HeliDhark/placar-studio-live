@@ -6,6 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const vm = require('vm');
+const deckIcons = require('./deck-icons');
+const streamDeckPlugin = require('./stream-deck-plugin');
 
 // where: 'server' faz aqui mesmo; 'panel' precisa do painel aberto (OBS); 'both' tenta o painel e, sem ele, faz aqui.
 const ARTS = [
@@ -46,7 +48,48 @@ function panelRules(root) {
   const window = {};
   const context = vm.createContext({ window, Date, Math, JSON, Number, String, Object, Array, Set, Map, URL });
   for (const file of ['common.js', 'control-rules.js', 'patch-queue.js']) vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', file), 'utf8'), context, { filename: file });
-  return { rules: window.PlacarRules, queue: window.PlacarPatchQueue, clockSeconds: window.Placar.clockSeconds };
+  return {
+    rules: window.PlacarRules,
+    queue: window.PlacarPatchQueue,
+    clockSeconds: window.Placar.clockSeconds,
+    placar: window.Placar
+  };
+}
+
+function liveSnapshot(state, onAir = [], loaded = null, now = Date.now()) {
+  const games = (state && state.games && Array.isArray(state.games.items)) ? state.games.items : [];
+  const game = games.find(item => item.id === (state && state.games && state.games.activeId)) || games[0] || {};
+  const match = game.match || {};
+  const teams = game.teams || {};
+  const home = teams.home || {};
+  const away = teams.away || {};
+  const clock = match.clock || {};
+  let clockText = '00:00';
+  let periodText = '';
+  if (loaded && loaded.placar) {
+    const secs = loaded.placar.displayClockSeconds(match.period, clock, now, loaded.placar.matchDurations(match));
+    clockText = loaded.placar.formatClock(secs, clock);
+    periodText = (loaded.placar.periods && loaded.placar.periods[match.period]) || '';
+  }
+  const visual = (state && state.visual) || {};
+  return {
+    game: {
+      id: String(game.id || ''),
+      homeName: String(home.name || 'Casa'),
+      awayName: String(away.name || 'Visitante'),
+      homeAbbr: String(home.abbr || 'CAS'),
+      awayAbbr: String(away.abbr || 'FOR'),
+      homeColor: String(home.primary || '#e6233f'),
+      awayColor: String(away.primary || '#16a34a'),
+      scoreHome: Number(match.scoreHome) || 0,
+      scoreAway: Number(match.scoreAway) || 0,
+      clock: clockText,
+      period: periodText,
+      running: clock.running === true
+    },
+    scoreboardVisible: visual.scoreboardVisible !== false,
+    onAir: Array.isArray(onAir) ? onAir : []
+  };
 }
 
 // Pedido de cada comando (como o painel mandaria). onAir: artes que as telas dizem estar desenhando.
@@ -102,9 +145,11 @@ function scriptFor(address) {
   return ['On Error Resume Next', 'Set pedido = CreateObject("MSXML2.ServerXMLHTTP.6.0")', 'pedido.setTimeouts 1000, 1000, 3000, 8000', `pedido.open "GET", "${address}", False`, 'pedido.send', ''].join('\r\n');
 }
 
-function create({ folder, root, port, getState, send, onAir }) {
+function create({ folder, root, port, getState, send, onAir, obsBridge = null }) {
   const keyFile = path.join(folder, 'botoes.json');
   const files = path.join(folder, 'botoes');
+  const iconsFolder = path.join(files, 'Icones-SporTV');
+  const pluginFolder = path.join(files, `${streamDeckPlugin.PLUGIN_UUID}.sdPlugin`);
   let key = '';
   function readKey() {
     if (key) return key;
@@ -132,7 +177,11 @@ function create({ folder, root, port, getState, send, onAir }) {
     }
     return { folder: files, count: COMMANDS.length };
   }
-  const hasFiles = () => fs.existsSync(files);
+  const hasFiles = () => fs.existsSync(files) && COMMANDS.some(c => fs.existsSync(path.join(files, c.group, `${c.label}.vbs`)));
+  const writeIcons = () => deckIcons.writeAmpligameIcons(files, COMMANDS);
+  const hasIcons = () => fs.existsSync(iconsFolder);
+  const writePlugin = () => streamDeckPlugin.writeStreamDeckPlugin({ folder: files, port, key: readKey(), commands: COMMANDS });
+  const hasPlugin = () => fs.existsSync(path.join(pluginFolder, 'manifest.json'));
 
   // Painéis esperando (um pedido aberto por painel): o mais novo com OBS faz o comando.
   let waiting = [];
@@ -168,6 +217,80 @@ function create({ folder, root, port, getState, send, onAir }) {
 
   let loaded = null;
   const last = new Map();
+  let bridgeNextScene = '';
+
+  async function runViaObsBridge(id) {
+    if (!obsBridge || !obsBridge.status().ready || typeof obsBridge.runSession !== 'function') return null;
+    try {
+      const message = await obsBridge.runSession(async req => {
+        if (id === 'replay') {
+          await req('SaveReplayBuffer');
+          return 'Replay salvo pela ponte do OBS.';
+        }
+        const sceneMatch = /^cena-(\d)$/.exec(id);
+        if (sceneMatch) {
+          const { scenes = [] } = await req('GetSceneList');
+          const ordered = [...scenes].reverse().map(item => item.sceneName);
+          const target = ordered[Number(sceneMatch[1]) - 1];
+          if (!target) throw new Error(`Não há cena ${sceneMatch[1]} no OBS.`);
+          bridgeNextScene = target;
+          const studio = await req('GetStudioModeEnabled').catch(() => ({ studioModeEnabled: false }));
+          if (studio && studio.studioModeEnabled) await req('SetCurrentPreviewScene', { sceneName: target });
+          else await req('SetCurrentProgramScene', { sceneName: target });
+          return studio && studio.studioModeEnabled ? `Próxima cena: ${target}.` : `Cena no ar: ${target}.`;
+        }
+        const muteMatch = /^mudo-(\d)$/.exec(id);
+        if (muteMatch) {
+          const { inputs = [] } = await req('GetInputList');
+          const target = inputs[Number(muteMatch[1]) - 1];
+          if (!target) throw new Error(`Não há canal ${muteMatch[1]} no OBS.`);
+          const out = await req('ToggleInputMute', { inputName: target.inputName });
+          return `${target.inputName}: ${out && out.inputMuted ? 'mudo' : 'aberto'}.`;
+        }
+        if (['ar', 'corte', 'fade'].includes(id)) {
+          if (id === 'corte' || id === 'fade') {
+            const { transitions = [] } = await req('GetSceneTransitionList').catch(() => ({ transitions: [] }));
+            const wanted = transitions.find(t => (id === 'corte' ? /cut|corte/i : /fade|esmaecer/i).test(t.transitionName || ''));
+            if (wanted) await req('SetCurrentSceneTransition', { transitionName: wanted.transitionName });
+          }
+          const studio = await req('GetStudioModeEnabled').catch(() => ({ studioModeEnabled: false }));
+          let target = bridgeNextScene;
+          if (studio && studio.studioModeEnabled) {
+            const prev = await req('GetCurrentPreviewScene').catch(() => ({}));
+            if (prev && prev.currentPreviewSceneName) target = prev.currentPreviewSceneName;
+          }
+          if (!target) {
+            const { scenes = [], currentProgramSceneName = '' } = await req('GetSceneList');
+            const ordered = [...scenes].reverse().map(item => item.sceneName);
+            target = ordered.find(name => name !== currentProgramSceneName) || currentProgramSceneName;
+          }
+          if (!target) throw new Error('Nenhuma cena encontrada no OBS.');
+          await req('SetCurrentProgramScene', { sceneName: target });
+          return `No ar: ${target}.`;
+        }
+        throw new Error('Abra o painel para usar este comando de transição.');
+      });
+      return { ok: true, message };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Erro na ponte do OBS.' };
+    }
+  }
+
+  function snapshot(now = Date.now()) {
+    loaded = loaded || panelRules(root);
+    return {
+      ...liveSnapshot(getState(), onAir(), loaded, now),
+      obsBridgeReady: Boolean(obsBridge && obsBridge.status().ready),
+      panelObsConnected: waiting.some(entry => entry.obs)
+    };
+  }
+
+  function iconFor(id) {
+    const command = COMMANDS.find(item => item.id === id);
+    if (!command) return null;
+    return deckIcons.renderIconForCommand(command, snapshot());
+  }
+
   async function run(id) {
     const command = COMMANDS.find(item => item.id === id);
     if (!command) return { status: 404, ok: false, message: 'Comando desconhecido.' };
@@ -178,7 +301,11 @@ function create({ folder, root, port, getState, send, onAir }) {
     if (command.where !== 'server') {
       const result = await toPanel(id);
       if (result) return { status: result.ok ? 200 : 409, ...result };
-      if (command.where === 'panel') return { status: 409, ok: false, message: 'Abra o painel e conecte o OBS (página OBS).' };
+      if (command.where === 'panel') {
+        const bridged = await runViaObsBridge(id);
+        if (bridged) return { status: bridged.ok ? 200 : 409, ...bridged };
+        return { status: 409, ok: false, message: 'Abra o painel com OBS conectado ou ligue a ponte do OBS.' };
+      }
     }
     loaded = loaded || panelRules(root);
     const result = patchFor(command, getState(), { ...loaded, onAir: onAir(), now });
@@ -186,7 +313,11 @@ function create({ folder, root, port, getState, send, onAir }) {
     await send(result.patch);
     return { status: 200, ok: true, message: result.message || `${command.label}: feito.` };
   }
-  return { COMMANDS, allowed, address, newKey, writeFiles, hasFiles, files, run, wait, ack };
+  return {
+    COMMANDS, allowed, address, newKey, writeFiles, hasFiles, files,
+    writeIcons, hasIcons, iconsFolder, writePlugin, hasPlugin, pluginFolder,
+    snapshot, iconFor, run, wait, ack
+  };
 }
 
-module.exports = { create, COMMANDS, ARTS, patchFor, scriptFor, panelRules };
+module.exports = { create, COMMANDS, ARTS, patchFor, scriptFor, panelRules, liveSnapshot };
