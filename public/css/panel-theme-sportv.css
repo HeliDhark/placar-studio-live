@@ -162,3 +162,5 @@
 [data-panel-theme=sportv] .stat-group-chip{border:0;background:#1e1270;color:#cfc9ff}
 [data-panel-theme=sportv] .live-bottom .stat-footer{align-items:end;padding-top:12px;border-top:1px solid #2f2190}
 [data-panel-theme=sportv] .live-bottom .stat-footer .button{min-height:42px}
+@media(min-width:781px){[data-panel-theme=sportv] .main>.topbar .game-picker{font-size:0}}
+[data-panel-theme=sportv] .live-clock .period-row .period-pick span.muted{color:#4a3f8f!important}
