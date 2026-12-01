@@ -44,7 +44,12 @@
     return [...items.values()].sort((a, b) => Number(b.key === 'scoreboard') - Number(a.key === 'scoreboard'));
   }
 
-  window.PlacarMesaRules = { faderToMul, mulToFader, meterLevel, duration, TAKES, transitionFor, freshPatch, hidePatch, replayEvents, wantsReplay, mergeOnAir };
+  // Direção compacta (abas Placar e Artes): aberta no computador e recolhida no celular, até a pessoa escolher.
+  const directorOpen = (choice, narrow) => (typeof choice === 'boolean' ? choice : !narrow);
+  const MESA_TABS = ['direction', 'board', 'arts'];
+  const cleanTab = tab => (MESA_TABS.includes(tab) ? tab : 'direction');
+
+  window.PlacarMesaRules = { directorOpen, cleanTab, faderToMul, mulToFader, meterLevel, duration, TAKES, transitionFor, freshPatch, hidePatch, replayEvents, wantsReplay, mergeOnAir };
   if (typeof document === 'undefined' || !document.getElementById('mesaPage')) return;
 
   // ---- Página ----
@@ -57,6 +62,9 @@
   const request = (type, data) => link().request(type, data);
   const toast = (message, bad) => control.toast(message, bad);
   const open = () => document.body.dataset.activePage === 'mesa';
+  const compact = () => open() && document.body.dataset.mesaTab !== 'direction';
+  // A direção está à vista (nas abas Placar e Artes, só sem estar recolhida).
+  const showing = () => open() && !(compact() && $('#mesaPage').classList.contains('is-mini'));
   const STORE = 'placar.mesa';
   const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; } })();
   const save = patch => { try { localStorage.setItem(STORE, JSON.stringify(Object.assign(saved, patch))); } catch {} };
@@ -123,6 +131,7 @@
     $('#mesaNextName').textContent = next || '—';
     $('#mesaTake').textContent = `LEVAR AO AR · ${TAKES[lastTake].label}`;
     document.querySelectorAll('[data-mesa-take]').forEach(node => node.classList.toggle('is-last', node.dataset.mesaTake === lastTake));
+    renderMini();
     if (root.dataset.token === token) return;
     root.dataset.token = token;
     root.textContent = '';
@@ -137,6 +146,41 @@
       card.addEventListener('click', () => setNext(name));
       root.appendChild(card);
     });
+  }
+  // A linha da direção recolhida.
+  function renderMini() {
+    $('#dirNextName').textContent = next || '—';
+    $('#dirProgramName').textContent = obs.program || '—';
+    const select = $('#dirNext');
+    const names = obs.scenes.filter(name => name !== obs.program);
+    const token = JSON.stringify(names);
+    if (select.dataset.token !== token) {
+      select.dataset.token = token;
+      select.replaceChildren(...names.map(name => new Option(name, name)));
+    }
+    select.value = next;
+    $('#dirTake').value = lastTake;
+  }
+  const phone = window.matchMedia('(max-width:780px)');
+  function foldDirector() {
+    const opened = directorOpen(saved.director, phone.matches);
+    $('#mesaPage').classList.toggle('is-mini', !opened);
+    $('#dirToggle').textContent = opened ? 'Recolher' : 'Abrir';
+    $('#dirToggle').setAttribute('aria-expanded', String(opened));
+  }
+  // A aba da Mesa: no celular, Placar e Artes usam também as abas de baixo do Ao vivo.
+  function applyTab() {
+    const tab = document.body.dataset.mesaTab;
+    $('#mesaPage').classList.toggle('is-compact', Boolean(tab) && tab !== 'direction');
+    document.querySelectorAll('[data-mesa-tab-pick]').forEach(node => node.classList.toggle('active', node.dataset.mesaTabPick === (tab || 'direction')));
+    const below = document.body.dataset.liveTab;
+    if (tab === 'arts' && below !== 'lineup') $('[data-live-tab="lineup"]').click();
+    if (tab === 'board' && below === 'lineup') $('[data-live-tab="score"]').click();
+  }
+  function pickTab(tab) {
+    save({ tab: cleanTab(tab) });
+    control.openMesaTab(saved.tab);
+    control.resizePreview();
   }
   // Foto de uma cena (a do ar e a próxima de 1 em 1 segundo; as miniaturas uma por vez).
   async function shoot(image, sceneName, width) {
@@ -155,7 +199,7 @@
   // Pelo link de fora a prévia começa leve (as fotos passam pela internet) e a lisa não existe.
   const far = () => Boolean(window.PlacarObsRemote);
   const mode = () => { const chosen = ['light', 'normal', 'smooth'].includes(saved.preview) ? saved.preview : far() ? 'light' : 'normal'; return far() && chosen === 'smooth' ? 'light' : chosen; };
-  const visible = () => open() && !document.hidden && online();
+  const visible = () => showing() && !document.hidden && online();
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function previewLoop(image, sceneName, skip) {
     for (;;) {
@@ -198,7 +242,7 @@
       toast(`Prévia lisa: ${error.message}. Fica a normal.`, true);
     }
   }
-  function applyPreview() { if (mode() === 'smooth' && open() && online()) startVideo(); else stopVideo(); }
+  function applyPreview() { if (mode() === 'smooth' && showing() && online()) startVideo(); else stopVideo(); }
 
   // ---- Estado do OBS ----
   async function readStatus() {
@@ -221,6 +265,8 @@
     buffer.textContent = !connected ? 'Conecte o OBS.' : ready ? 'Replay Buffer ligado.' : obs.replay ? 'Replay Buffer desligado.' : 'Ligue uma vez no OBS: Configurações › Saída › Replay Buffer.';
     $('#mesaReplayStart').hidden = !connected || ready || !obs.replay;
     $('#mesaReplaySave').disabled = !ready;
+    $('#dirReplay').disabled = !ready;
+    $('#dirReplay').title = buffer.textContent;
   }
 
   // ---- Jogo ----
@@ -525,8 +571,9 @@
     $('#mesaClockToggle').addEventListener('click', () => control.shared.toggleClock());
     $('#mesaBoard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: state().visual.scoreboardVisible === false } }));
     document.querySelectorAll('[data-mesa-live]').forEach(node => node.addEventListener('click', () => {
-      control.openPage('live');
-      if (node.dataset.mesaLive && control.shared.openArt) control.shared.openArt(node.dataset.mesaLive);
+      if (node.dataset.mesaLive === 'board') { pickTab('board'); return; }
+      pickTab('arts');
+      if (control.shared.openArt) control.shared.openArt(node.dataset.mesaLive);
     }));
     $('#mesaClearNow').addEventListener('click', clearArts);
     const select = $('#mesaArtPick');
@@ -545,6 +592,20 @@
       node.insertAdjacentElement('afterend', copy);
     });
     $('#mesaReplaySave').addEventListener('click', guard(() => saveReplay(0)));
+    document.querySelectorAll('[data-mesa-tab-pick]').forEach(node => node.addEventListener('click', () => { node.blur(); pickTab(node.dataset.mesaTabPick); }));
+    // No celular: "Artes" nas abas de baixo é a aba Artes da Mesa, e as outras são a do placar.
+    $('#liveMobileTabs').addEventListener('click', event => {
+      const tab = compact() && event.target.closest('[data-live-tab]');
+      if (!tab) return;
+      const wanted = tab.dataset.liveTab === 'lineup' ? 'arts' : 'board';
+      if (wanted !== document.body.dataset.mesaTab) pickTab(wanted);
+    });
+    $('#dirTake').replaceChildren(...Object.entries(TAKES).map(([value, item]) => new Option(item.label, value)));
+    $('#dirTake').addEventListener('change', event => { lastTake = event.target.value; save({ take: lastTake }); renderScenes(); event.target.blur(); });
+    $('#dirNext').addEventListener('change', event => { setNext(event.target.value); event.target.blur(); });
+    $('#dirTakeNow').addEventListener('click', guard(() => take(lastTake)));
+    $('#dirReplay').addEventListener('click', () => $('#mesaReplaySave').click());
+    $('#dirToggle').addEventListener('click', () => { save({ director: $('#mesaPage').classList.contains('is-mini') }); foldDirector(); follow(); });
     $('#mesaReplayStart').addEventListener('click', guard(() => request('StartReplayBuffer')));
     $('#mesaReplayAuto').checked = Boolean(saved.autoReplay);
     $('#mesaReplayAuto').addEventListener('change', event => save({ autoReplay: event.target.checked }));
@@ -556,6 +617,8 @@
     document.querySelectorAll('[data-mesa-jump]').forEach(node => node.addEventListener('click', () => $(node.dataset.mesaJump).scrollIntoView({ behavior: 'smooth', block: 'start' })));
     document.addEventListener('keydown', event => {
       if (!open() || ['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName) || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+      // Num botão escolhido pelo Tab, nos controles do placar ou das artes, o Enter é do botão.
+      if (event.key === 'Enter' && compact() && event.target.matches && event.target.matches('[data-page="live"] *:focus-visible')) return;
       if (event.key === 'Enter') { event.preventDefault(); $('#mesaTake').click(); }
       else if (/^[1-9]$/.test(event.key)) setNext(obs.scenes[Number(event.key) - 1]);
       else if (event.key.toLowerCase() === 'r' && !$('#mesaReplaySave').disabled) $('#mesaReplaySave').click();
@@ -570,15 +633,20 @@
     renderReplays();
     renderStatus();
   }
-  control.registerArea('mesa', { render, bind, onOpen: () => { follow(); render(); if (online()) connected(); readOnAir(); } });
+  control.registerArea('mesa', { render, bind, onOpen: () => { applyTab(); follow(); render(); if (online()) connected(); readOnAir(); } });
   previewLoop($('#mesaNextImage'), () => next, () => false);
   previewLoop($('#mesaProgramImage'), () => obs.program, () => Boolean(video));
   setInterval(tickThumbs, 2000);
   setInterval(() => { if (open()) { renderGame(); readOnAir(); } }, 1000);
   setInterval(() => { if (open() && online()) readStatus().catch(() => {}); else if (open()) renderStatus(); }, 2000);
   document.querySelectorAll('[data-page-target]').forEach(node => node.addEventListener('click', () => setTimeout(follow, 0)));
+  foldDirector();
+  phone.addEventListener('change', foldDirector);
+  // Volta à aba em que a Mesa estava.
+  if (cleanTab(saved.tab) !== 'direction') control.restoreMesaTab(saved.tab);
 
   window.PlacarMesa = {
+    tab: pickTab,
     // Botões do teclado: próxima cena e canal de áudio pelo número que a Mesa mostra.
     next: number => { const scene = obs.scenes[number - 1]; if (scene) setNext(scene); return Boolean(scene); },
     nextScene: () => next,

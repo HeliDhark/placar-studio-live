@@ -186,7 +186,7 @@ body[data-active-page="live"] .page-heading p{display:none}
   .inline-selects select{min-height:44px;max-width:150px}
   .penalty-workspace .penalty-grid{grid-template-columns:1fr}
   .live-mobile-tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(14px)}
-  body:not([data-active-page="live"]) .live-mobile-tabs{display:none}
+  body:not([data-active-page="live"]):not([data-mesa-tab="board"]):not([data-mesa-tab="arts"]) .live-mobile-tabs{display:none}
   .live-mobile-tabs button{flex:1;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:700}
   .live-mobile-tabs button.active{background:var(--primary);color:#fff}
 }

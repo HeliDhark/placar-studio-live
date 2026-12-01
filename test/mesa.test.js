@@ -67,3 +67,13 @@ test('servidor guarda a fila e os replays limpos e junta as telas', async () => 
     assert.deepEqual(clients.map(entry => [entry.hidden, entry.items.length]), [[false, 1], [true, 0]]);
   } finally { server.kill(); }
 });
+
+test('Mesa em 3 abas: direção compacta, controles do Ao vivo embaixo e sem cópia', () => {
+  assert.deepEqual([R.directorOpen(undefined, false), R.directorOpen(undefined, true), R.directorOpen(true, true), R.directorOpen(false, false)], [true, false, true, false]);
+  assert.deepEqual(['direction', 'board', 'arts', 'x', undefined].map(R.cleanTab), ['direction', 'board', 'arts', 'direction', 'direction']);
+  const html = fs.readFileSync(path.join(root, 'public/control.html'), 'utf8');
+  ['mesaDirector', 'mesaTake', 'mesaScenes', 'mesaTabs', 'dirTakeNow', 'liveTabbar'].forEach(id => assert.equal(html.split(`id="${id}"`).length, 2, id));
+  assert.equal(html.split('data-mesa-vinheta=').length, 3);
+  assert.ok(html.indexOf('id="mesaPage"') < html.indexOf('data-page="live"'));
+  assert.doesNotMatch(html.slice(html.indexOf('data-page="live"'), html.indexOf('data-page="prepare"')), /director-box|data-mesa-take/);
+});

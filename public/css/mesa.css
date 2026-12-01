@@ -29,3 +29,39 @@ body[data-active-page="mesa"] .page-heading p{display:none}
 .mesa-screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}.mesa-top select{width:auto;min-height:32px;padding:4px 10px}
 
 .mesa-split{margin-top:12px}.mesa-split .split-windows{max-width:900px}
+
+/* Mesa em 3 abas: Direção (a Mesa inteira), Placar e lances e Artes (a direção fica compacta em cima). */
+.mesa-tabs{display:flex;flex-direction:row;gap:6px;margin:0 0 12px;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.mesa-tabs button{flex:1;min-height:38px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--muted);font:700 14px var(--panel-font);cursor:pointer}
+.mesa-tabs button.active{background:var(--primary);color:#fff}
+.director-head{display:none;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px}
+.is-compact .director-head{display:flex}
+.is-compact .mesa-top,.is-compact .mesa-low,.is-compact .mesa-split,.mesa.is-compact .mesa-nav{display:none}
+.page.mesa.is-compact{padding-bottom:0}
+.page.mesa.is-compact + .page[data-page="live"]{padding-top:0}
+.is-compact .director-box{margin-bottom:10px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.director-tools{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.director-head select{width:auto;max-width:230px;min-height:32px;padding:4px 10px}
+.director-head .mesa-take{min-height:32px!important;font-size:13px!important}
+#dirNextName{color:#4ad798}#dirProgramName{color:#ff6b7c}
+.director-off{display:none;color:var(--muted)}
+.is-compact.is-offline .director-off{display:inline}
+.is-compact:not(.is-mini) .director-mini,.is-compact.is-mini #mesaDirector,.is-compact.is-offline #mesaDirector,.is-compact.is-offline .director-mini,.is-compact.is-offline .director-tools{display:none}
+.is-compact #mesaDirector{display:grid;grid-template-columns:300px 300px minmax(0,1fr) 310px;gap:12px;margin-top:10px;align-items:start}
+.is-compact .mesa-grid{display:contents}
+.is-compact .mesa-monitor header{padding:4px 10px;font-size:12px}
+.is-compact .mesa-monitor header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.is-compact .mesa-scenes{order:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:0;max-height:206px;overflow:auto}
+.is-compact .mesa-scene{width:auto;min-width:0}.is-compact .mesa-scene img{width:100%}
+.is-compact .mesa-scene span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mesa.is-compact .mesa-cut{order:2;grid-column:auto;padding:0;border:0;background:none;gap:6px}
+.is-compact .mesa-cut .button{min-height:30px;padding:3px 8px;font-size:12px}
+.is-compact .mesa-cut .mesa-take{min-height:42px!important;font-size:14px!important}
+.is-compact .mesa-vinhetas{grid-template-columns:1fr 1fr}.is-compact .mesa-two{gap:6px}.is-compact .mesa-cut .switch{font-size:12px}
+@media(max-width:1700px){.is-compact #mesaDirector{grid-template-columns:230px 230px minmax(0,1fr) 300px}}
+@media(max-width:1400px){.is-compact #mesaDirector{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 290px}.is-compact .mesa-scenes{order:3;grid-column:1/-1;display:flex;max-height:none;padding-bottom:8px}.is-compact .mesa-scene{flex:none;width:120px}}
+@media(min-width:760px){
+  body[data-mesa-tab="board"] .live-tabbar,body[data-mesa-tab="board"] .live-art-chips,body[data-mesa-tab="board"] .live-bottom,
+  body[data-mesa-tab="arts"] .live-topbar,body[data-mesa-tab="arts"] .live-board{display:none}
+}
+@media(max-width:780px){.director-tools{margin-left:0;width:100%}.director-tools .button,.director-head select{flex:1;min-height:40px}.director-head .mesa-take{min-height:40px!important}.is-compact #mesaDirector{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.mesa.is-compact .mesa-cut{grid-column:1/-1}.is-compact .mesa-scenes{order:1}.is-compact .mesa-cut .button{min-height:40px}.page.mesa.is-compact{padding:10px 8px 0}}

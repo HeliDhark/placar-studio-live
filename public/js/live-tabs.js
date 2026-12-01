@@ -95,7 +95,7 @@
 
   // ---- No ar agora ----
   async function readAir() {
-    if (document.body.dataset.activePage !== 'live' || document.hidden) return;
+    if (!control.liveShown() || document.hidden) return;
     let clients = [];
     try { clients = (await (await fetch('/api/overlay/on', { cache: 'no-store' })).json()).clients || []; } catch {}
     const rules = window.PlacarMesaRules;

@@ -884,7 +884,7 @@
   }
   // "OBS no ar": uma foto por segundo da cena que está no programa do OBS.
   async function previewObs() {
-    if (previewChoice === 'obs' && document.body.dataset.activePage === 'live' && !document.hidden && !$('.live-preview-card').hasAttribute('data-preview-off')) {
+    if (previewChoice === 'obs' && control.liveShown() && !document.hidden && !$('.live-preview-card').hasAttribute('data-preview-off')) {
       const link = window.PlacarObsLink;
       const image = $('#livePreviewObs');
       try {
@@ -926,7 +926,7 @@
     $('#livePreviewObs').hidden = Boolean(picked);
     // No celular a prévia só carrega quando pedida: cada prévia consulta o servidor 4 vezes por segundo pelo túnel.
     const card = $('.live-preview-card');
-    const off = document.body.dataset.activePage !== 'live' || (phone.matches && document.body.dataset.liveTab !== 'preview');
+    const off = !control.liveShown() || (phone.matches && document.body.dataset.liveTab !== 'preview');
     card.toggleAttribute('data-preview-off', off);
     if (off && frame.dataset.source) {
       frame.removeAttribute('src');

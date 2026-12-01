@@ -150,17 +150,17 @@
     busy = true;
     try { await arrange(); toast('Câmera trocada.'); } catch (error) { toast(error.message, true); } finally { busy = false; }
   }));
-  // O mesmo cartão aparece no Ao vivo e na Mesa: muda de lugar com a página (um só, com os mesmos campos).
+  // O mesmo cartão aparece no Ao vivo e na Mesa (aba Direção): muda de lugar com a página (um só, com os mesmos campos).
   const card = $('#splitObs').closest('[data-live-art]');
   const home = document.createComment('tela dividida');
   card.before(home);
   function place() {
-    const mesa = document.body.dataset.activePage === 'mesa';
+    const mesa = document.body.dataset.mesaTab === 'direction';
     const slot = $('#mesaSplit');
     if (mesa && card.parentNode !== slot) { slot.append(card); card.classList.remove('is-tab-hidden'); }
     if (!mesa && card.parentNode === slot) { home.after(card); card.classList.toggle('is-tab-hidden', !window.PlacarLiveTabs || window.PlacarLiveTabs.current() !== 'split'); }
   }
-  new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['data-active-page'] });
+  new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['data-active-page', 'data-mesa-tab'] });
   place();
 
   // Prévia de cada câmera, 1 foto a cada 1,5 s, só com o cartão à vista.

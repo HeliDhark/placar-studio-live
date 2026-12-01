@@ -232,13 +232,24 @@
     areas.forEach(area => { if (area.render) area.render(syncControls); });
   }
 
+  // A Mesa mostra, embaixo da direção, o placar ou as artes do Ao vivo (os mesmos controles, sem cópia).
+  let mesaTab = 'direction';
+  function openMesaTab(tab) {
+    mesaTab = ['board', 'arts'].includes(tab) ? tab : 'direction';
+    openPage('mesa');
+  }
+  // Os controles do Ao vivo estão à vista (na página dele ou na Mesa).
+  const liveShown = () => document.body.dataset.activePage === 'live' || ['board', 'arts'].includes(document.body.dataset.mesaTab);
+
   function openPage(name) {
-    $$('[data-page]').forEach(page => page.classList.toggle('active', page.dataset.page === name));
+    $$('[data-page]').forEach(page => page.classList.toggle('active', page.dataset.page === name || (page.dataset.page === 'live' && name === 'mesa' && mesaTab !== 'direction')));
     $$('[data-page-target]').forEach(button => button.classList.toggle('active', button.dataset.pageTarget === name));
     const meta = pageMeta[name] || pageMeta.live;
     $('#pageTitle').textContent = meta[0];
     $('#pageSubtitle').textContent = meta[1];
     document.body.dataset.activePage = name;
+    if (name === 'mesa') document.body.dataset.mesaTab = mesaTab;
+    else delete document.body.dataset.mesaTab;
     // Trocar de página carrega ou descarrega as prévias de cada área.
     if (state) {
       areas.forEach(area => { if (area.render) area.render(false); });
@@ -331,6 +342,9 @@
     toast,
     renderAll,
     openPage,
+    openMesaTab,
+    restoreMesaTab: tab => { mesaTab = tab; },
+    liveShown,
     registerArea,
     patchVisual,
     resizePreview,
