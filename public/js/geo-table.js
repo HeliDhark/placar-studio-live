@@ -45,7 +45,7 @@
   function geoTableSnapshot(snapshot, game) {
     if (!snapshot || !Array.isArray(snapshot.pages)) return null;
     const teams = (game && game.teams) || {};
-    const playing = new Set([
+    const playing = snapshot.highlightTeams === false ? new Set() : new Set([
       teams.home && (teams.home.catalogTeamId || teams.home.id),
       teams.away && (teams.away.catalogTeamId || teams.away.id)
     ].filter(Boolean));

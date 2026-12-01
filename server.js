@@ -1697,6 +1697,7 @@ function migrateState(value) {
     seconds: tableSeconds ? Math.max(1, Math.min(120, tableSeconds)) : 8,
     fixed: Boolean(table.fixed),
     live: Boolean(table.live),
+    ...(table.highlightTeams === false ? { highlightTeams: false } : {}),
     // SporTV: tabela normal ou classificação em duas colunas.
     style: table.style === 'columns' ? 'columns' : 'table',
     season: cleanText(table.season, 40),

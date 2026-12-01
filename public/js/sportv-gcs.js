@@ -84,27 +84,8 @@
         else if (event.type === 'scorer') { const open = [...list].reverse().find(goal => !goal.player); if (open) open.player = data; }
       });
     }
-    // Agrupa gols do mesmo jogador na mesma linha (ex.: "23 BRANDON THOMAS-ASANTE 42', 88'") para caber goleadas sem cortar.
-    const compactSide = items => {
-      const grouped = [];
-      const byKey = new Map();
-      items.forEach(goal => {
-        const base = playerLine(goal.player);
-        if (!base) return;
-        const label = `${base}${goal.player.ownGoal ? ' (CONTRA)' : ''}`;
-        const min = minuteText(goal.minute);
-        const existing = byKey.get(label);
-        if (existing) {
-          if (min) existing.minutes.push(min);
-        } else {
-          const entry = { label, minutes: min ? [min] : [] };
-          byKey.set(label, entry);
-          grouped.push(entry);
-        }
-      });
-      return grouped.map(entry => (entry.minutes.length ? `${entry.label} ${entry.minutes.join(', ')}` : entry.label));
-    };
-    return { home: compactSide(sides.home), away: compactSide(sides.away) };
+    const line = goal => (playerLine(goal.player) ? `${playerLine(goal.player)}${goal.player.ownGoal ? ' (CONTRA)' : ''}${minuteText(goal.minute) ? ` ${minuteText(goal.minute)}` : ''}` : '');
+    return { home: sides.home.map(line).filter(Boolean), away: sides.away.map(line).filter(Boolean) };
   }
   const MOMENTS = { FIRST_HALF: '1º TEMPO', HALF_TIME: 'INTERVALO', SECOND_HALF: '2º TEMPO', REG_END: 'FIM DO TEMPO REGULAMENTAR', EXTRA_FIRST: 'PRORROGAÇÃO', EXTRA_INTERVAL: 'INTERVALO DA PRORROGAÇÃO', EXTRA_SECOND: 'PRORROGAÇÃO', EXTRA_END: 'FIM DA PRORROGAÇÃO', PENALTY_WAIT: 'PÊNALTIS', PENALTIES: 'PÊNALTIS', FINISHED: 'FIM DE JOGO' };
   function resultView(game, events) {

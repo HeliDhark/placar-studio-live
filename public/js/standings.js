@@ -420,11 +420,13 @@
       const team = teamOf(item.teamId);
       return { teamId: item.teamId, d: item.d, l: item.l, crest: item.crest || team.crest || '', primary: hex(team.primary, '#e33b2f'), secondary: hex(team.secondary, '#111111'), textColor: hex(team.textColor, '#ffffff'), gap: Boolean(item.gap) };
     };
+    const highlightTeams = request.highlightTeams !== false;
     const snapshot = {
       kind: request.kind === 'full' ? 'full' : 'mini',
+      highlightTeams,
       title: pageTitles[0],
       pageTitles,
-      pages: pages.map(list => list.map(item => ({ position: item.position, abbr: item.abbr, name: item.name, p: item.p, j: item.j, w: item.w, sg: item.sg, gf: item.gf, color: item.zone ? item.zone.color : '', guaranteed: item.guaranteed, delta: item.delta, inGame: Boolean(item.teamId) && [teams('home'), teams('away')].includes(item.teamId), ...extra(item) })))
+      pages: pages.map(list => list.map(item => ({ position: item.position, abbr: item.abbr, name: item.name, p: item.p, j: item.j, w: item.w, sg: item.sg, gf: item.gf, color: item.zone ? item.zone.color : '', guaranteed: item.guaranteed, delta: item.delta, inGame: highlightTeams && Boolean(item.teamId) && [teams('home'), teams('away')].includes(item.teamId), ...extra(item) })))
     };
     if (options.detail) {
       snapshot.zones = (((competition.format || {}).zones) || []).map(zone => ({ name: zone.name, color: zone.color }));

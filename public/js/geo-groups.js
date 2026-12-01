@@ -20,7 +20,7 @@
     const snapshot = S.tableSnapshot(catalog, { ...request, groupId: 'all', kind: 'full', mode: 'all', live: true }, game, liveRounds || {}, { detail: true });
     if (!snapshot) return null;
     const teams = (game && game.teams) || {};
-    const playing = new Set([teams.home && teams.home.catalogTeamId, teams.away && teams.away.catalogTeamId].filter(Boolean));
+    const playing = request && request.highlightTeams === false ? new Set() : new Set([teams.home && teams.home.catalogTeamId, teams.away && teams.away.catalogTeamId].filter(Boolean));
     // Uma página por grupo (grupos com mais de 20 times viriam em várias páginas: juntam de novo).
     const groups = [];
     snapshot.pages.forEach((rows, index) => {

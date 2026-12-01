@@ -133,7 +133,7 @@ test('PlacarSportvMoreRules.nextPiece pagina Próximos jogos de 3 em 3 (até 16 
   assert.equal(p2.games[0].home.name, 'TIME 13');
 });
 
-test('SporTV Fim de Jogo agrupa gols do mesmo jogador e não corta goleadas com 7+ gols', () => {
+test('SporTV Fim de Jogo mantém um gol por linha (um em cima do outro) sem cortar goleadas com 8 gols', () => {
   const window = {};
   const ctx = vm.createContext({ window, Math, Date, Number, String, Object, Array, Set, Map, JSON });
   vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'common.js'), 'utf8'), ctx, { filename: 'common.js' });
@@ -157,9 +157,39 @@ test('SporTV Fim de Jogo agrupa gols do mesmo jogador e não corta goleadas com 
     }
   };
   const view = JSON.parse(JSON.stringify(window.PlacarSportvGcRules.resultView(game, [])));
-  assert.equal(view.rows.length, 7);
-  assert.equal(view.rows[0][0], "23 BRANDON THOMAS-ASANTE 12', 42'");
-  assert.equal(view.rows[6][0], "14 JOGADOR 7 88'");
+  assert.equal(view.rows.length, 8);
+  assert.equal(view.rows[0][0], "23 BRANDON THOMAS-ASANTE 12'");
+  assert.equal(view.rows[1][0], "23 BRANDON THOMAS-ASANTE 42'");
+  assert.equal(view.rows[7][0], "14 JOGADOR 7 88'");
+});
+
+test('Tabelas: highlightTeams=false desliga o destaque dos times do jogo no snapshot e nas colunas SporTV', () => {
+  const window = {};
+  const ctx = vm.createContext({ window, Math, Date, Number, String, Object, Array, Set, Map, JSON });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'common.js'), 'utf8'), ctx, { filename: 'common.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'standings.js'), 'utf8'), ctx, { filename: 'standings.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'sportv-screens.js'), 'utf8'), ctx, { filename: 'sportv-screens.js' });
+
+  const catalog = {
+    teams: [
+      { id: 't1', name: 'Flamengo', abbr: 'FLA' },
+      { id: 't2', name: 'Palmeiras', abbr: 'PAL' }
+    ],
+    competitions: [{
+      id: 'c1', name: 'Brasileirão', participantIds: ['t1', 't2'],
+      standings: { main: [{ teamId: 't1', w: 2, d: 0, l: 0, gf: 4, ga: 1 }, { teamId: 't2', w: 1, d: 0, l: 1, gf: 2, ga: 2 }] }
+    }]
+  };
+  const game = { match: { catalogCompetitionId: 'c1' }, teams: { home: { catalogTeamId: 't1' }, away: { catalogTeamId: 't2' } } };
+  const on = window.PlacarStandings.tableSnapshot(catalog, { competitionId: 'c1', kind: 'full', mode: 'all', highlightTeams: true }, game, {}, { detail: true });
+  const off = window.PlacarStandings.tableSnapshot(catalog, { competitionId: 'c1', kind: 'full', mode: 'all', highlightTeams: false }, game, {}, { detail: true });
+
+  assert.equal(on.pages[0][0].inGame, true);
+  assert.equal(off.pages[0][0].inGame, false);
+  const colsOn = window.PlacarSportvScreenRules.columnsView(on, game, 'Brasileirão', 2026);
+  const colsOff = window.PlacarSportvScreenRules.columnsView(off, game, 'Brasileirão', 2026);
+  assert.equal(colsOn.columns[0][0].playing, true);
+  assert.equal(colsOff.columns[0][0].playing, false);
 });
 
 test('Sequência de períodos respeita tiebreakMode (none, penalties, extra_penalties) e rótulos cabem no placar', () => {

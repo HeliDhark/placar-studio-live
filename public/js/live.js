@@ -779,7 +779,7 @@
     return {
       id: Date.now(), action: 'show', competitionId, groupId: $('#tableGroup').value || '', kind: tableKind, mode: $('#tableMode').value,
       page: Math.max(1, Math.min(10, Math.round(Number($('#tablePage').value) || 1))), top: Math.max(1, Math.min(20, Math.round(Number($('#tableTop').value) || 4))),
-      teamIds: [...$('#tableTeams').selectedOptions].map(option => option.value), seconds, fixed: $('#tableFixed').checked, live: $('#tableLive').checked, style: $('#tableStyle').value, season: $('#tableSeason').value.trim(), heading: $('#tableHeading').value.trim()
+      teamIds: [...$('#tableTeams').selectedOptions].map(option => option.value), seconds, fixed: $('#tableFixed').checked, live: $('#tableLive').checked, highlightTeams: !$('#tableHighlightTeams') || $('#tableHighlightTeams').checked, style: $('#tableStyle').value, season: $('#tableSeason').value.trim(), heading: $('#tableHeading').value.trim()
     };
   }
   control.shared.tableRequest = tableRequest;

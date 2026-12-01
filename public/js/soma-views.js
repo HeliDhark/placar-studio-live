@@ -37,7 +37,7 @@
     const wide = request.style === 'columns';
     const snapshot = S ? S.tableSnapshot(catalog, { ...request, ...(wide ? { kind: 'full', mode: 'all' } : {}), groupId: request.groupId === 'grid' ? '' : request.groupId }, game, liveRounds || {}, { detail: true }) : null;
     if (!snapshot || !snapshot.pages.length) return null;
-    const playing = new Set(['home', 'away'].map(key => teamOf(game, key).catalogTeamId).filter(Boolean));
+    const playing = snapshot.highlightTeams === false ? new Set() : new Set(['home', 'away'].map(key => teamOf(game, key).catalogTeamId).filter(Boolean));
     const split = window.PlacarSportvTableRules.split;
     const mini = snapshot.kind !== 'full';
     const pages = snapshot.pages.flatMap((rows, index) => (mini ? [rows] : split(rows)).map(part => {

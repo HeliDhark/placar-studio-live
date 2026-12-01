@@ -67,7 +67,7 @@
     root.classList.toggle('is-groups', format === 'groups');
     root.classList.toggle('is-columns', format === 'columns');
     if (!snapshot) { root.replaceChildren(el('p', 'hint', 'Escolha a competição (ou ligue o jogo a uma em Preparar jogo). Sem times neste recorte, nada entra.')); return; }
-    const mine = new Set(['home', 'away'].map(side => ((game().teams || {})[side] || {}).catalogTeamId).filter(Boolean));
+    const mine = snapshot.highlightTeams === false ? new Set() : new Set(['home', 'away'].map(side => ((game().teams || {})[side] || {}).catalogTeamId).filter(Boolean));
     const parts = (format === 'groups' ? snapshot.pages : snapshot.pages.slice(0, 1)).map((rows, index) => {
       const box = el('div', 'tp-table');
       const head = el('div', 'tp-row tp-head');
@@ -226,7 +226,7 @@
     renderCup();
     if (shown('h2h')) renderH2h();
   }
-  ['#cupCompetition', '#cupKind', '#cupFrom', '#cupPhase', '#tableCompetition', '#tableGroup', '#tableMode', '#tablePage', '#tableTop', '#tableTeams', '#tableLive'].forEach(selector => $(selector).addEventListener('change', () => setTimeout(render, 0)));
+  ['#cupCompetition', '#cupKind', '#cupFrom', '#cupPhase', '#tableCompetition', '#tableGroup', '#tableMode', '#tablePage', '#tableTop', '#tableTeams', '#tableLive', '#tableHighlightTeams'].forEach(selector => { const node = $(selector); if (node) node.addEventListener('change', () => setTimeout(render, 0)); });
   document.addEventListener('placar:live-art', () => setTimeout(render, 0));
   control.registerArea('liveArts', { render });
 })();

@@ -40,7 +40,7 @@
   function sportvTableSnapshot(snapshot, game, live = false) {
     if (!snapshot || !Array.isArray(snapshot.pages) || !snapshot.pages.length) return null;
     const teams = (game && game.teams) || {};
-    const playing = new Set([teams.home && teams.home.catalogTeamId, teams.away && teams.away.catalogTeamId].filter(Boolean));
+    const playing = snapshot.highlightTeams === false ? new Set() : new Set([teams.home && teams.home.catalogTeamId, teams.away && teams.away.catalogTeamId].filter(Boolean));
     const round = Math.max(0, ...snapshot.pages.flat().map(row => Number(row.j) || 0));
     const pages = snapshot.pages.flatMap((rows, i) => split(rows).map(part => ({
       title: titleOf((snapshot.pageTitles || [])[i] || snapshot.title, round, live),

@@ -32,7 +32,7 @@
   // Classificação em duas colunas: até 20 times (10 + 10); os do jogo em ciano.
   function columnsView(snapshot, game, competition, year, texts = {}) {
     if (!snapshot || !snapshot.pages || !snapshot.pages.length) return null;
-    const playing = new Set(['home', 'away'].map(side => teamOf(game, side).catalogTeamId).filter(Boolean));
+    const playing = snapshot.highlightTeams === false ? new Set() : new Set(['home', 'away'].map(side => teamOf(game, side).catalogTeamId).filter(Boolean));
     const all = snapshot.pages.flat().slice(0, 20).map(row => ({ position: row.position, name: text(row.name) || text(row.abbr), crest: text(row.crest), stats: [row.p, row.j, row.w, row.d, row.l].map(value => Math.round(Number(value) || 0)), playing: playing.has(row.teamId) }));
     const half = Math.min(10, Math.ceil(all.length / 2));
     const group = text((snapshot.pageTitles || [])[0]).split(' · ').filter(part => part !== 'AO VIVO').slice(1).join(' ');
