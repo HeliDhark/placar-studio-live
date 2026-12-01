@@ -830,7 +830,8 @@
     const visuals = visualItems(state());
     const main = rules.mainVisual(state());
     if (!visuals.some(visual => visual.id === lineupTargetId) || lineupTargetId === main.id) lineupTargetId = '';
-    const token = JSON.stringify([visuals.map(visual => [visual.id, visual.name]), main.id, lineupTargetId]);
+    const lineupOff = visual => Boolean(window.PlacarArts) && !window.PlacarArts.sceneHas(visual, 'escalacao');
+    const token = JSON.stringify([visuals.map(visual => [visual.id, visual.name, lineupOff(visual)]), main.id, lineupTargetId]);
     if (token !== lastSceneOptions) {
       lastSceneOptions = token;
       const select = $('#lineupTargetScene');
@@ -838,7 +839,7 @@
       visuals.forEach(visual => {
         const option = document.createElement('option');
         option.value = visual.id === main.id ? '' : visual.id;
-        option.textContent = `na ${visual.name}${visual.id === main.id ? ' (principal)' : ''}`;
+        option.textContent = `na ${visual.name}${visual.id === main.id ? ' (principal)' : ''}${lineupOff(visual) ? ' (escalação desligada na cena)' : ''}`;
         select.appendChild(option);
       });
       select.value = lineupTargetId;

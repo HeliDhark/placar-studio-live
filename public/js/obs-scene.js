@@ -29,8 +29,16 @@
   function boardAddress(value) {
     const match = text(value).match(/^https?:\/\/([^/]+)\/overlay\.html(?:\?([^#]*))?/i);
     if (!match) return null;
-    const visual = (match[2] || '').split('&').map(part => part.split('=')).find(([key]) => key === 'visual');
+    const params = (match[2] || '').split('&').map(part => part.split('='));
+    // Link de uma arte só não é a cena inteira.
+    if (params.some(([key]) => key === 'link')) return null;
+    const visual = params.find(([key]) => key === 'visual');
     return { place: match[1].toLowerCase().replace(/^(localhost|\[::1\])(?=:|$)/, '127.0.0.1'), visual: visual ? decodeURIComponent(visual[1] || '') : '' };
+  }
+  // Endereço de um link de arte: { place, link }.
+  function linkAddress(value) {
+    const match = text(value).match(/^https?:\/\/([^/]+)\/overlay\.html\?(?:[^#]*&)?link=([^&#]+)/i);
+    return match ? { place: match[1].toLowerCase().replace(/^(localhost|\[::1\])(?=:|$)/, '127.0.0.1'), link: decodeURIComponent(match[2]) } : null;
   }
   // A fonte de navegador é o placar desta cena, neste computador?
   function isBoardUrl(url, boardUrl) {
@@ -71,7 +79,7 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
     return Boolean(pick(value)) && pick(value) === pick(wanted);
   }
 
-  window.PlacarObsSceneRules = { isVinhetaUrl, transformFor, scenePlan, boardAddress, isBoardUrl, cutsToModel, modelToCuts, livepixCss, ALERT };
+  window.PlacarObsSceneRules = { linkAddress, isVinhetaUrl, transformFor, scenePlan, boardAddress, isBoardUrl, cutsToModel, modelToCuts, livepixCss, ALERT };
   if (typeof document === 'undefined' || !document.getElementById('obsRemoverPage')) return;
 
   // ---- Página ----
@@ -366,9 +374,22 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
       const { inputs: list = [] } = await request('GetInputList', { inputKind: 'browser_source' });
       const ids = [];
       for (const item of list.filter(entry => names.has(entry.inputName))) {
-        const address = boardAddress(((await request('GetInputSettings', { inputName: item.inputName })).inputSettings || {}).url);
+        const url = ((await request('GetInputSettings', { inputName: item.inputName })).inputSettings || {}).url;
+        const arts = window.PlacarArts;
+        const current = control.getState();
+        const asLink = linkAddress(url);
+        if (asLink && asLink.place === place) {
+          const found = (current.artLinks || []).find(entry => entry.id === asLink.link);
+          const base = found && found.so.includes('placar') ? arts.baseOf(current, found) : null;
+          if (base) ids.push(base.id);
+          continue;
+        }
+        const address = boardAddress(url);
         // Sem "visual" no endereço, o overlay usa a primeira cena.
-        if (address && address.place === place) ids.push(address.visual || (window.Placar.visualItems(control.getState())[0] || {}).id);
+        if (address && address.place === place) {
+          const shown = window.Placar.visualItems(current).find(entry => !address.visual || entry.id === address.visual);
+          if (shown && arts.sceneHas(shown, 'placar')) ids.push(shown.id);
+        }
       }
       program = ids;
     } catch { program = null; } finally {

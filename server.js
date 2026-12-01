@@ -1016,6 +1016,30 @@ function defaultVisualModule(source = {}) {
   return value;
 }
 
+// Artes por cena (public/js/arts.js): grupos desligados e se o placar sai com tela cheia de outra fonte.
+const ART_GROUPS = ['placar', 'lances', 'escalacao', 'apresentacao', 'tabelas', 'copa', 'estatisticas', 'textos', 'proximos', 'letreiro', 'vinhetas', 'publico'];
+function normalizeSceneArts(source) {
+  const value = safeObject(source) ? source : {};
+  return { off: ART_GROUPS.filter(id => Array.isArray(value.off) && value.off.includes(id)), cover: value.cover !== false };
+}
+
+// Links de uma arte só: overlay.html?link=<id>.
+function normalizeArtLinks(source, visuals, games) {
+  const seen = new Set();
+  return (Array.isArray(source) ? source : []).filter(safeObject).slice(0, 40).map(item => ({
+    id: cleanId(item.id).slice(0, 40),
+    name: cleanText(item.name, 60),
+    so: [...ART_GROUPS, 'cenario'].filter(id => Array.isArray(item.so) && item.so.includes(id)),
+    theme: SCOREBOARD_TEMPLATES.includes(item.theme) ? item.theme : '',
+    base: visuals.some(visual => visual.id === item.base) ? item.base : '',
+    game: games.some(game => game.id === item.game) ? item.game : '',
+    background: /^#[0-9a-f]{6}$/i.test(String(item.background || '')) ? String(item.background).toLowerCase() : '',
+    pos: ['full', 'tl', 'tr', 'bl', 'br', 'center'].includes(item.pos) ? item.pos : 'full',
+    scale: Math.round(Math.min(100, Math.max(20, Number(item.scale) || 100))),
+    sound: item.sound === true
+  })).filter(item => item.id && item.so.length && !seen.has(item.id) && seen.add(item.id));
+}
+
 // Só nomes-base de arquivos de fonte; qualquer caminho vira ''.
 function safeFontName(value) {
   const name = String(value || '');
@@ -1372,7 +1396,7 @@ function migrateState(value) {
     const playTracks = typeof visual.playTracks === 'boolean' ? visual.playTracks : index === 0;
     const normalizedFixed = defaultFixedLineupModule(modules.fixedLineup);
     if (normalizedFixed.gameId && !normalizedGames.some(game => game.id === normalizedFixed.gameId)) normalizedFixed.gameId = '';
-    return { ...visual, id, name, playTracks, modules: { ...modules, scoreboard: normalizedScoreboard, lineup: normalizedLineup, background: normalizedBackground, fixedLineup: normalizedFixed, liveScene: defaultLiveSceneModule(modules.liveScene) } };
+    return { ...visual, id, name, playTracks, arts: normalizeSceneArts(visual.arts), modules: { ...modules, scoreboard: normalizedScoreboard, lineup: normalizedLineup, background: normalizedBackground, fixedLineup: normalizedFixed, liveScene: defaultLiveSceneModule(modules.liveScene) } };
   });
   if (!value.visuals.items.some(visual => visual.id === value.visuals.activeId)) {
     value.visuals.activeId = value.visuals.items[0].id;
@@ -1382,6 +1406,7 @@ function migrateState(value) {
     value.visuals.mainId = value.visuals.activeId;
     changed = true;
   }
+  value.artLinks = normalizeArtLinks(value.artLinks, value.visuals.items, normalizedGames);
   if (!safeObject(value.visual)) value.visual = {};
   if (typeof value.visual.scoreboardVisible !== 'boolean') value.visual.scoreboardVisible = true;
   // Nome no placar: pedido do painel (id novo a cada toque) e por quantos segundos o nome fica.
@@ -4127,15 +4152,23 @@ const server = http.createServer(async (req, res) => {
       startLivepix();
       return sendJson(res, 200, { ok: true, ...livepixStatus() });
     }
+    // Fonte do placar separada das artes: outra fonte do mesmo jogo, à vista, está com tela cheia?
+    if (req.method === 'GET' && url.pathname === '/api/overlay/cover') {
+      const now = Date.now();
+      const client = cleanId(url.searchParams.get('client'));
+      const game = cleanId(url.searchParams.get('game'));
+      return sendJson(res, 200, { covered: [...overlayOnAir].some(([id, entry]) => id !== client && entry.partial && entry.full && !entry.hidden && entry.game === game && now - entry.at < 5000) });
+    }
+
     // Mesa: o que cada tela do placar está desenhando agora (some sozinho quando a tela para de avisar).
     if (url.pathname === '/api/overlay/on') {
       const now = Date.now();
       for (const [key, entry] of overlayOnAir) if (now - entry.at > 7000) overlayOnAir.delete(key);
-      if (req.method === 'GET') return sendJson(res, 200, { clients: [...overlayOnAir.values()].map(entry => ({ visual: entry.visual, hidden: entry.hidden, items: entry.items })) });
+      if (req.method === 'GET') return sendJson(res, 200, { clients: [...overlayOnAir.values()].map(entry => ({ visual: entry.visual, link: entry.link, hidden: entry.hidden, items: entry.items })) });
       if (req.method === 'POST') {
         const body = JSON.parse(await readBody(req, 8192) || '{}');
         const client = cleanId(body.client);
-        if (client && overlayOnAir.size < 40) overlayOnAir.set(client, { at: now, visual: cleanId(body.visual), hidden: body.hidden === true, items: (Array.isArray(body.items) ? body.items : []).filter(safeObject).slice(0, 20).map(item => ({ label: cleanText(item.label, 40), key: cleanText(item.key, 30) })) });
+        if (client && overlayOnAir.size < 40) overlayOnAir.set(client, { at: now, visual: cleanId(body.visual), link: cleanId(body.link), game: cleanId(body.game), partial: body.partial === true, full: body.full === true, hidden: body.hidden === true, items: (Array.isArray(body.items) ? body.items : []).filter(safeObject).slice(0, 20).map(item => ({ label: cleanText(item.label, 40), key: cleanText(item.key, 30) })) });
         return sendJson(res, 200, { ok: true });
       }
     }

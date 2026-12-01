@@ -189,7 +189,9 @@
   }
 
   function onAirScenes(state, gameId) {
-    return visualItems(state).filter(visual => {
+    // Cena com o placar desligado em "O que esta cena mostra" só conta se um link de placar a usa.
+    const arts = window.PlacarArts;
+    return (arts ? arts.boardScenes({ ...state, visuals: { ...(state || {}).visuals, items: visualItems(state) } }) : visualItems(state)).filter(visual => {
       const scoreboard = visual && visual.modules && visual.modules.scoreboard;
       return scoreboard && scoreboard.enabled !== false && scoreboard.gameId === gameId;
     });
@@ -215,6 +217,7 @@
     const asked = Object.entries((patch && patch.visual) || {}).filter(([, value]) => value && value.action === 'show').map(([key]) => key);
     if (!asked.length) return '';
     const templates = templatesOn(state);
+    if (window.PlacarArts && window.PlacarArts.blockedEverywhere(state, asked)) return 'Essa arte está desligada em todas as cenas (Cenas do OBS › O que esta cena mostra).';
     // Vinheta pela fonte própria do OBS não depende do modelo das cenas.
     if (asked.length === 1 && asked[0] === 'vinhetaShow' && patch.visual.vinhetaShow.via === 'fonte') return '';
     if (asked.some(key => SPORTV_ONLY.includes(key)) && !templates.includes('sportv')) return 'Essa arte só existe no Modelo SporTV, e nenhuma cena ligada usa ele.';

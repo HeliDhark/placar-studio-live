@@ -17,3 +17,24 @@
 }
 
 .scene-editor-head .scene-track-switch{grid-column:1/-1}
+
+/* Artes por cena e link de uma arte. */
+.art-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.art-col{display:grid;gap:14px;align-content:start;min-width:0}
+.art-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:8px 0 12px}
+.art-chips.is-small{grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:6px}
+.art-chip{padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2)}
+.art-chip b{display:block;color:var(--text);font-size:13px}
+.art-chip small{color:var(--muted);font-size:11px}
+.art-chips.is-small .art-chip{padding:6px 8px}
+.art-row{display:flex;align-items:center;gap:9px;padding:8px 0;border-top:1px solid var(--line)}
+.art-row span{margin-left:auto;color:var(--muted);font-size:12px;text-align:right}
+.art-row.is-editing b{color:var(--primary)}
+.art-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#5b6473}
+.art-dot.is-on{background:var(--success)}
+.art-url{display:block;margin:10px 0;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#0c0e12;color:#9fd0ff;font-size:12px;overflow-wrap:anywhere}
+.art-col .form-grid.two{align-items:end;margin-bottom:10px}
+.art-preview{margin-top:10px;background:repeating-conic-gradient(var(--surface-3) 0 25%,var(--surface) 0 50%) 0 0/24px 24px}
+.art-grid [hidden]{display:none}
+.art-grid em{font-style:normal}
+@media (max-width:1180px){.art-grid{grid-template-columns:1fr}}

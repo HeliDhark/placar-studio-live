@@ -831,6 +831,28 @@
           <label class="switch scene-track-switch"><input id="visualPlayTracks" type="checkbox"><span></span>Tocar trilhas nesta cena</label>
         </article>
 
+        <div class="art-grid">
+          <div class="art-col">
+            <article class="card"><span class="eyebrow">ARTES POR CENA</span><h2 id="sceneArtsName">O que esta cena mostra</h2><p class="hint">Desligado aqui, o pedido não aparece nesta cena, mesmo que apareça nas outras.</p>
+              <div id="sceneArtsPresets" class="button-row"></div><div id="sceneArts" class="art-chips"></div>
+              <label class="switch summary-switch"><input id="sceneArtsCover" type="checkbox"><span></span>Placar e letreiro saem quando entra uma tela cheia de outra fonte</label>
+              <p class="hint">O som desta cena é a chave "Tocar trilhas nesta cena". Nos modelos TV, Linha, Geométrico e Soma, a estatística e algumas faixas ficam presas ao placar e saem com ele.</p></article>
+            <article class="card"><span class="eyebrow">PACOTES PRONTOS</span><h2>Criar no OBS</h2><p class="hint">Cada um vira uma fonte separada, com o jogo e o modelo da cena em edição.</p><div id="artPacks"></div></article>
+            <article class="card"><span class="eyebrow">LINKS CRIADOS</span><h2>Seus links</h2><div id="artLinks"></div></article>
+          </div>
+          <div class="art-col">
+            <article class="card"><div class="card-head"><div><span class="eyebrow">LINK DE UMA ARTE SÓ</span><h2 id="artLinkTitle">Criar link</h2></div><button type="button" class="button small" id="artLinkNew" hidden>Novo link</button></div>
+              <div id="artLinkSo" class="art-chips is-small"></div>
+              <div class="form-grid two"><label>Tema<select id="artLinkTheme"></select></label><label>Jogo<select id="artLinkGame"></select></label><label>Fundo<select id="artLinkBackground"><option value="">Transparente</option><option value="color">Cor</option></select></label><label>Som<select id="artLinkSound"><option value="">Não tocar</option><option value="1">Tocar nesta fonte</option></select></label><label>Posição<select id="artLinkPos"></select></label><label id="artLinkScaleRow" hidden>Tamanho <output id="artLinkScaleOut"></output><input id="artLinkScale" type="range" min="20" max="100" step="5"></label></div>
+              <input id="artLinkColor" type="color" aria-label="Cor do fundo" hidden>
+              <code id="artLinkUrl" class="art-url"></code>
+              <div class="button-row"><button type="button" class="button" id="artLinkSave">Salvar link</button><button type="button" class="button" id="artLinkCopy">Copiar link</button><button type="button" class="button" id="artLinkTest">Testar agora</button></div>
+              <div class="form-grid two"><label>Cena do OBS<select id="artLinkObsScene"><option value="">A cena que está no ar</option></select></label><button type="button" class="button primary" id="artLinkObs">Criar fonte no OBS</button></div>
+              <label class="switch summary-switch"><input id="artLinkTake" type="checkbox" checked><span></span><em id="artLinkTakeText">Desligar na cena o que vai para esta fonte</em></label>
+              <div class="overlay-preview art-preview"><iframe id="artLinkPreview" title="Prévia do link" loading="lazy"></iframe></div><p class="hint">O teste sai só nesta prévia, com o último conteúdo usado.</p></article>
+          </div>
+        </div>
+
         <div class="scene-workspace">
           <div class="scene-inspector">
             <article class="card scene-modules-card">
@@ -1066,6 +1088,7 @@
   <script src="js/common.js?v=1.0.156"></script>
   <script src="js/standings.js?v=1.0.156"></script>
   <script src="js/round-feed.js?v=1.0.156"></script>
+  <script src="js/arts.js?v=1.0.156"></script>
   <script src="js/control-rules.js?v=1.0.156"></script>
   <script src="js/cup-feed.js?v=1.0.156"></script>
   <script src="js/catalog-apply.js?v=1.0.156"></script>
@@ -1092,6 +1115,7 @@
   <script src="js/obs-remover.js?v=1.0.156"></script>
   <script src="js/sportv-live.js?v=1.0.156"></script>
   <script src="js/obs-scene.js?v=1.0.156"></script>
+  <script src="js/scene-arts.js?v=1.0.156"></script>
   <script src="js/mesa.js?v=1.0.156"></script>
 </body>
 </html>

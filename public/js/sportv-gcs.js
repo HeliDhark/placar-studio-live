@@ -192,6 +192,7 @@
 
   let root = null;
   let game = null;
+  let alone = false;
   let live = false;
   let queue = [];
   let current = null; // { item, el, start, leaveAt }
@@ -390,7 +391,7 @@
     clearTimeout(waitTimer);
     if (current || !queue.length || !root) return;
     const dbg = sportv() ? sportv().debug() : null;
-    if (!live || result || !dbg || dbg.phase !== 'shown' || dbg.goal) { if (live) waitTimer = setTimeout(next, 200); return; }
+    if (!live || result || !dbg || (dbg.phase !== 'shown' && !alone) || dbg.goal) { if (live) waitTimer = setTimeout(next, 200); return; }
     const item = queue.shift();
     if (item.kind === 'stat') { current = { item, el: null, start: now() }; sportv().showStat(item.view, item.seconds, item.fixed); }
     else {
@@ -411,8 +412,10 @@
   window.PlacarSportvGcs = {
     mount(target) { if (target && root !== target) { root = target; root.textContent = ''; } },
     setGame(value) { game = value; },
-    setLive(value) {
+    // free: fonte só de artes, sem o placar para esperar.
+    setLive(value, free = false) {
       const was = live;
+      alone = Boolean(free);
       live = Boolean(value);
       if (!live && was) dismiss();
       if (live) next();

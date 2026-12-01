@@ -43,16 +43,21 @@
   if (typeof document === 'undefined' || typeof fetch === 'undefined') return;
   const params = new URLSearchParams(location.search);
   if (params.get('preview') === '1') return;
-  const client = Math.random().toString(36).slice(2, 10);
-  const visual = params.get('visual') || '';
   let last = '';
   let sent = 0;
-  setInterval(() => {
+  const info = () => (window.PlacarOverlayInfo ? window.PlacarOverlayInfo() : { client: 'x', visual: params.get('visual') || '' });
+  let lastFull = false;
+  function report() {
     const items = document.hidden ? [] : onAir(window);
-    const key = JSON.stringify([document.hidden, items]);
+    const who = info();
+    lastFull = Boolean(who.full);
+    const key = JSON.stringify([document.hidden, items, who]);
     if (key === last && Date.now() - sent < 3000) return;
     last = key;
     sent = Date.now();
-    fetch('/api/overlay/on', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client, visual, hidden: document.hidden, items }) }).catch(() => {});
-  }, 700);
+    fetch('/api/overlay/on', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...who, hidden: document.hidden, items }) }).catch(() => {});
+  }
+  setInterval(report, 700);
+  // Entrada e saída de tela cheia: a outra fonte (do placar) precisa saber logo.
+  setInterval(() => { if (Boolean(info().full) !== lastFull) report(); }, 80);
 })();

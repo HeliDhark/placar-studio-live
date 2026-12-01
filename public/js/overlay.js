@@ -4,8 +4,34 @@
   // Saída do OBS: fundo/chat da cena e o Modelo 3 (TV), desenhado pelo overlay-model3.js e suas telas.
   const { api, visualItems, resolveGame, nameRevealStep, model3Snapshot, scorerPhoto, model3StatSnapshot } = window.Placar;
   const $ = selector => document.querySelector(selector);
-  const requestedVisualId = new URLSearchParams(location.search).get('visual') || '';
-  const isPreviewFrame = new URLSearchParams(location.search).get('preview') === '1';
+  const urlParams = new URLSearchParams(location.search);
+  let requestedVisualId = urlParams.get('visual') || '';
+  const isPreviewFrame = urlParams.get('preview') === '1';
+  // Artes por cena e link de uma arte (arts.js): o que esta tela mostra. draft: link ainda não salvo, só na prévia.
+  const artLinkId = urlParams.get('link') || '';
+  const artDraft = (() => { try { return isPreviewFrame && urlParams.get('draft') ? JSON.parse(urlParams.get('draft')) : null; } catch { return null; } })();
+  const artMemory = new Map();
+  const overlayClient = Math.random().toString(36).slice(2, 10);
+  let artView = { partial: false, off: [], boardOff: false };
+  let covered = false;
+  // "Testar agora": a arte entra 1,5 s depois de abrir, só nesta prévia.
+  let artTest = 0;
+  if (artDraft && urlParams.get('test') === '1') setTimeout(() => { artTest = Date.now(); lastRevision = -1; }, 1500);
+  function applyArts(raw) {
+    const link = artDraft || (artLinkId ? (raw.artLinks || []).find(item => item.id === artLinkId) : null);
+    document.body.style.visibility = artLinkId && !link ? 'hidden' : '';
+    if (artLinkId && !link) return raw;
+    artView = window.PlacarArts.view(raw, { visualId: urlParams.get('visual') || '', link, covered, memory: artMemory, test: artTest });
+    if (link) {
+      requestedVisualId = artView.visualId;
+      const place = window.PlacarArts.placement(link);
+      document.body.style.background = link.background || 'transparent';
+      const root = $('#overlayRoot');
+      root.style.transformOrigin = '0 0';
+      root.style.transform = place.scale === 1 ? '' : `translate(${place.x}px,${place.y}px) scale(${place.scale})`;
+    }
+    return artView.state;
+  }
   let state;
   let lastRevision = -1;
   // Uma imagem de escudo de seleção ficou pronta: na próxima leitura tudo é desenhado de novo com ela.
@@ -568,7 +594,8 @@
       if (window.PlacarSportvTexts) window.PlacarSportvTexts.update(sportvTextRequests(visual), game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvRoundBusy() || sportvScreenBusy(), catalog: state.catalog || {} });
       // Melhor em campo, público, enquete, promo, próximos, artilharia no canto, contagem, pênaltis e letreiro.
       if (window.PlacarSportvMore) window.PlacarSportvMore.update(sportvMoreRequests(visual), game, { active: true, shown, covered: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvTableBusy() || sportvRoundBusy() || sportvScreenBusy(), textsBusy: Boolean(window.PlacarSportvTexts && window.PlacarSportvTexts.busy()) || Boolean(sportvGcs.debug().showing), catalog: state.catalog || {}, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
-      sportvGcs.setLive(sportvShown);
+      // Fonte só de artes (placar noutra fonte): as faixas do pé não esperam o placar, só as telas cheias.
+      sportvGcs.setLive(sportvShown || (artView.boardOff && !covered && !fullBusy()), artView.boardOff);
       // Estatística do Ao vivo: faixa no pé da tela (pacote: GC Estatísiticas v.2), na mesma fila.
       const sportvStat = visual.statShow || {};
       if (lastSportvStatId === null) lastSportvStatId = sportvStat.id || 0;
@@ -832,7 +859,7 @@
       const next = await api.state();
       if (!state || Number(next.revision) !== lastRevision) {
         // Escudo de seleção: troca o escudo dos times com a chave ligada pela bandeira no escudo padrão.
-        state = window.PlacarFlagShield ? window.PlacarFlagShield.apply(next) : next;
+        state = applyArts(window.PlacarFlagShield ? window.PlacarFlagShield.apply(next) : next);
         lastRevision = Number(next.revision) || 0;
         // Ajustes > Cores dos times: texto branco quando legível (vale para todos os modelos).
         if (window.Placar && window.Placar.setTeamTextRule) window.Placar.setTeamTextRule(!next.settings || next.settings.teamColorsBank !== false);
@@ -865,6 +892,34 @@
       console.error('[OVERLAY POLL ERROR]', err && (err.stack || err.message || String(err)));
     } finally { polling = false; }
   }
+
+  // Tela cheia no ar nesta fonte (a outra fonte, do placar, sai enquanto ela estiver).
+  const isBusy = name => Boolean(window[name] && window[name].busy && window[name].busy());
+  function fullBusy() {
+    return model3LineupBusy() || sharedFullBusy() || Boolean(window.PlacarSportvGcs && window.PlacarSportvGcs.resultBusy())
+      || ['PlacarSportvLineup', 'PlacarSportvIntro', 'PlacarSportvTable', 'PlacarSportvRound', 'PlacarSportvScreens', 'PlacarSportvVinheta', 'PlacarGeoIntro', 'PlacarGeoLineup', 'PlacarGeoOfficials', 'PlacarGeoGroups', 'PlacarGeoRound', 'PlacarGeoHalfStats', 'PlacarGeoH2h', 'PlacarGeoScorers', 'PlacarLinhaStage'].some(isBusy)
+      || (isBusy('PlacarGeoTable') && (!window.PlacarGeoTable.kind || window.PlacarGeoTable.kind() === 'full'))
+      || [window.PlacarSportvMore, window.PlacarGeoCountdown].some(item => Boolean(item && item.coversScoreboard && item.coversScoreboard()));
+  }
+  // Para o servidor (overlay-report.js): quem é esta tela e se há tela cheia nela.
+  window.PlacarOverlayInfo = () => {
+    const { game } = state ? selectedOutput() : {};
+    return { client: overlayClient, visual: artLinkId ? '' : urlParams.get('visual') || '', link: artLinkId, game: game ? game.id : '', partial: artView.partial, full: artView.partial && Boolean(state) && fullBusy() };
+  };
+  // Fonte do placar (ou do letreiro) separada: pergunta se outra fonte do mesmo jogo está com tela cheia.
+  let askingCover = false;
+  async function readCover() {
+    const { game, visual } = state && artView.partial && !isPreviewFrame ? selectedOutput() : {};
+    const wants = Boolean(game) && (!artView.off.includes('placar') || !artView.off.includes('letreiro')) && ((visual && visual.arts) || {}).cover !== false;
+    if (!wants) { if (covered) { covered = false; lastRevision = -1; } return; }
+    if (askingCover) return;
+    askingCover = true;
+    try {
+      const reply = await (await fetch(`/api/overlay/cover?client=${overlayClient}&game=${encodeURIComponent(game.id)}`, { cache: 'no-store' })).json();
+      if (reply.covered !== covered) { covered = reply.covered === true; lastRevision = -1; }
+    } catch {} finally { askingCover = false; }
+  }
+  setInterval(readCover, 200);
 
   poll();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderScoreboard);
