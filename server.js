@@ -4162,7 +4162,7 @@ const server = http.createServer(async (req, res) => {
     // LivePix: status para o painel (sem o segredo); gravar as chaves só no próprio computador; testar o alerta.
     if (req.method === 'GET' && url.pathname === '/api/livepix') return sendJson(res, 200, livepixStatus());
     if (req.method === 'POST' && url.pathname === '/api/livepix') {
-      if (!isLoopback(req) || fromTunnel(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'As chaves do LivePix só podem ser gravadas no computador do placar.' });
+      if (!isLoopback(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'As chaves do LivePix só podem ser gravadas no computador do placar.' });
       const body = JSON.parse(await readBody(req, 16 * 1024) || '{}');
       const current = livepixConfig();
       const next = {
@@ -4200,7 +4200,7 @@ const server = http.createServer(async (req, res) => {
 
     // Botões (Stream Deck, Ampligame): comando por endereço, só deste computador e com a chave.
     if (url.pathname.startsWith('/botao/')) {
-      if (!isLoopback(req) || fromTunnel(req) || !localAccess(req, url.pathname) || !['GET', 'POST'].includes(req.method)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
+      if (!isLoopback(req) || !localAccess(req, url.pathname) || !['GET', 'POST'].includes(req.method)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
       if (!buttons.allowed(url.searchParams.get('chave'))) return sendJson(res, 403, { ok: false, message: 'Chave errada.' });
       const { status, ...result } = await buttons.run(cleanId(url.pathname.slice('/botao/'.length)));
       return sendJson(res, status, result);
@@ -4214,7 +4214,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === '/api/botoes' || url.pathname === '/api/botoes/fila') {
-      if (!isLoopback(req) || fromTunnel(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
+      if (!isLoopback(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
       if (url.pathname === '/api/botoes/fila') {
         if (req.method === 'GET') return buttons.wait(res, true);
         buttons.ack(JSON.parse(await readBody(req, 2048) || '{}'));

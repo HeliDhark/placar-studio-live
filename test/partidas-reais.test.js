@@ -1,0 +1,79 @@
+'use strict';
+
+// Aba Jogos: partidas reais das competições (rodada do SofaScore, jogos digitados e copas) para preencher as artes.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const window = {};
+const context = vm.createContext({ window, Date, Math, JSON, Number, String, Object, Array, Set, Map, Infinity });
+['common.js', 'standings.js', 'knockout.js', 'real-games.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, 'public/js', file), 'utf8'), context, { filename: file }));
+const R = window.PlacarRealGames;
+const at = (day, hour) => new Date(2026, 11, day, hour).getTime() / 1000;
+const team = (id, name) => ({ id, name, abbr: name.slice(0, 3).toUpperCase() });
+const state = (extra = {}) => ({
+  catalog: { teams: [team('fla', 'Flamengo'), team('pal', 'Palmeiras'), team('cru', 'Cruzeiro'), team('gre', 'Grêmio')], competitions: [{ id: 'br', name: 'Campeonato Brasileiro', format: {} }, ...(extra.competitions || [])] },
+  visual: { liveRounds: { br: { games: [], feed: { round: 38, games: [
+    { homeId: 'fla', awayId: 'pal', status: 'finished', homeScore: 2, awayScore: 1, startAt: at(1, 16) },
+    { homeId: 'cru', awayId: 'gre', status: 'pending', startAt: at(3, 18) },
+    { homeId: 'pal', awayId: 'cru', status: 'pending', startAt: at(2, 16) },
+    { homeId: 'gre', awayId: 'fla', status: 'live', homeScore: 1, awayScore: 0, startAt: at(1, 20) },
+    { homeId: '', awayId: 'fla', homeName: 'Fora do Banco', status: 'pending' }
+  ] } }, ...(extra.rounds || {}) } }
+});
+
+test('lista: ao vivo, próximos por data e encerrados; time fora do Banco não entra', () => {
+  const list = R.list(state());
+  assert.deepEqual([...list].map(item => item.status), ['live', 'pending', 'pending', 'finished']);
+  assert.equal(list[1].home.name, 'Palmeiras');
+  assert.equal(list[1].stage, '38ª rodada');
+  assert.match(R.label(list[0]), /^Grêmio x Flamengo · 1 x 0, ao vivo$/);
+  assert.match(R.label(list[3]), /2 x 1, encerrado$/);
+});
+
+test('próximos: só os que ainda vão acontecer, no máximo quatro', () => {
+  assert.deepEqual([...R.upcoming(state(), 'br')].map(item => item.home.name), ['Palmeiras', 'Cruzeiro']);
+  assert.equal(R.upcoming(state(), 'br', 1).length, 1);
+  assert.equal(R.upcoming(state(), 'outra').length, 0);
+});
+
+test('jogos digitados valem quando não há rodada do SofaScore', () => {
+  const list = R.list(state({ competitions: [{ id: 'gols', name: 'Copa do Gols', format: {} }], rounds: { gols: { games: [{ homeId: 'fla', awayId: 'cru', status: 'pending' }] } } }));
+  const typed = [...list].filter(item => item.competitionId === 'gols');
+  assert.equal(typed.length, 1);
+  assert.match(R.label(typed[0]), /sem horário/);
+});
+
+test('copa: o próximo jogo do confronto aberto; na volta o mando inverte', () => {
+  const tie = (id, extra) => ({ id, homeId: 'gre', awayId: 'pal', leg1: null, leg2: null, penalties: null, winnerId: '', startAt: at(6, 16), nextLeg: 1, ...extra });
+  const cup = (legs, value) => state({ competitions: [{ id: 'cb', name: 'Copa do Brasil', format: {}, participantIds: ['gre', 'pal'], knockout: { enabled: true, startPhase: 'final', legs: { final: legs }, thirdPlace: false, ties: { final: [value] } } }] });
+  const pick = value => [...R.list(value)].filter(item => item.competitionId === 'cb');
+  const single = pick(cup(1, tie('f')));
+  assert.equal(single.length, 1);
+  assert.equal(single[0].home.name, 'Grêmio');
+  assert.equal(single[0].stage, 'Final');
+  const back = pick(cup(2, tie('f', { leg1: { home: 1, away: 0 }, nextLeg: 2 })));
+  assert.equal(back[0].home.name, 'Palmeiras');
+  assert.equal(back[0].stage, 'Final · volta');
+});
+
+test('data curta e comprida', () => {
+  assert.match(R.whenShort(at(6, 16)), /^Dom 06\/12 · 16:00$/);
+  assert.match(R.whenLong(at(6, 16)), /^Domingo, 06\/12 - 16:00$/);
+  assert.equal(R.whenShort(0), '');
+});
+
+test('painel: rodada na aba Jogos, prévia com escolha, e "Outro jogo" abre os campos', () => {
+  const html = fs.readFileSync(path.join(root, 'public/control.html'), 'utf8');
+  const card = html.slice(html.indexOf('live-round-card'), html.indexOf('Próximo jogo no centro'));
+  ['roundCompetition', 'tableRoundGames', 'roundShowButton', 'tickerToggle', 'tableCloseRound', 'tableFeedToggle'].forEach(id => assert.ok(card.includes(`id="${id}"`), id));
+  ['tableRoundGames', 'roundShowButton', 'tableAddGame'].forEach(id => assert.equal(html.split(`id="${id}"`).length, 2, id));
+  assert.match(html, /id="livePreviewScene"/);
+  assert.match(html, />Jogos<\/button>/);
+  assert.doesNotMatch(html, /<span class="eyebrow">MODELO 3<\/span>/);
+  const live = fs.readFileSync(path.join(root, 'public/js/live.js'), 'utf8');
+  assert.match(live, /\$\$\('\.result-other'\)\.forEach/);
+});

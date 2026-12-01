@@ -167,11 +167,12 @@ test('fechar o link derruba os painéis de fora', async () => {
   assert.equal(await Promise.race([closed, wait(2000).then(() => 'aberto')]) !== 'aberto', true);
 });
 
-test('servidor: ligar a ponte, os botões e as chaves só no computador do placar; o pacote leva o arquivo, sem a senha', () => {
+test('servidor: ligar a ponte só no computador do placar; o pacote leva o arquivo, sem a senha', () => {
   const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
   assert.match(server, /PACKAGE_FILES = \[[^\]]*'obs-bridge\.js'/);
   assert.match(server, /'POST' \|\| !isLoopback\(req\) \|\| fromTunnel\(req\) \|\| !localAccess\(req, url\.pathname\)\) return sendJson\(res, 403, \{ ok: false, message: 'Só no computador do placar/);
-  assert.equal((server.match(/fromTunnel\(req\)/g) || []).length >= 5, true);
+  // Pedido do usuário (2026-12-02): quem está no link usa os mesmos controles (botões e LivePix inclusive).
+  assert.doesNotMatch(server, /botoes[\s\S]{0,120}fromTunnel\(req\)/);
   assert.doesNotMatch(server, /addFile\([^)]*obs-bridge\.json/);
   assert.match(server, /if \(fromTunnel\(req\) && safeObject\(patch\.mesa\)/);
 });

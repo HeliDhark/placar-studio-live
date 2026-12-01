@@ -6,8 +6,6 @@
   if (!control || !document.getElementById('buttonsCard')) return;
   const $ = selector => document.querySelector(selector);
   const toast = (message, bad) => control.toast(message, bad);
-  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
-  if (!local) { $('#buttonsRemote').hidden = false; $('#buttonsLocal').hidden = true; return; }
   const ask = async (body) => {
     const reply = await fetch('/api/botoes', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
     const data = await reply.json();

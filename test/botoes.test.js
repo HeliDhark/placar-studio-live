@@ -107,7 +107,7 @@ test('servidor: só o computador do placar, com chave; o programa compartilhado 
   const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
   assert.match(server, /PACKAGE_FILES = \[[^\]]*'botoes\.js'/);
   const route = server.slice(server.indexOf("url.pathname.startsWith('/botao/')"), server.indexOf("url.pathname.startsWith('/botao/')") + 500);
-  assert.match(route, /isLoopback\(req\) \|\| fromTunnel\(req\) \|\| !localAccess/);
+  assert.match(route, /isLoopback\(req\) \|\| !localAccess/);
   assert.match(route, /buttons\.allowed/);
   assert.doesNotMatch(server, /addFolder\([^)]*botoes/);
 });

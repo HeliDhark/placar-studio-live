@@ -367,3 +367,45 @@ body[data-active-page="live"] .page-heading p{display:none}
 /* Campo de time: com o campo vazio, a árvore do Banco (como no Preparar jogo). */
 .team-field-results.is-tree{width:min(640px,90vw);max-height:420px;overflow:auto;padding:10px}
 .team-field-tree .prepare-tree-places{max-height:none}
+
+/* Topo: a barra do placar tem a largura do placar; a prévia sobe até ela e as abas ficam logo embaixo do placar. */
+.live-topbar{flex-wrap:wrap}
+.live-preview-pick{min-height:30px;max-width:230px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font-size:12px}
+.live-overlay-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.live-overlay-preview{position:relative}
+.period-pick{align-items:center;gap:8px;min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-3)}
+.period-pick:hover{border-color:var(--primary)}
+.period-pick i{font-style:normal;color:var(--muted)}
+.period-row .period-pick span{min-width:110px}
+.period-pick:hover span{text-decoration:none}
+.next-fill{display:flex;gap:10px;align-items:end;margin-bottom:10px}.next-fill label{flex:1}
+.next-row{grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));margin-bottom:8px}
+.live-round-card .table-feed,.live-round-card .table-round{margin-top:10px}
+@media(min-width:1101px){
+  .page.active[data-page="live"]{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto auto auto minmax(0,1fr);column-gap:10px;align-items:start}
+  .page[data-page="live"] .live-main{display:contents}
+  .page[data-page="live"] .live-topbar{grid-column:1;grid-row:1;align-self:stretch}
+  .page[data-page="live"] .live-board{grid-column:1;grid-row:2;margin-bottom:10px}
+  .page[data-page="live"] .live-right{grid-column:2;grid-row:1/5}
+  .page[data-page="live"] .live-tabbar{grid-column:1;grid-row:3;flex-wrap:wrap;overflow:visible}
+  .page[data-page="live"] .live-bottom{grid-column:1;grid-row:4;min-width:0}
+  .live-topbar .button.big{min-height:38px;padding:0 16px;font-size:13px}
+  .live-score-grid{grid-template-columns:minmax(0,1fr) minmax(280px,340px) minmax(0,1fr)}
+}
+@media(min-width:1101px) and (max-width:1500px){
+  .page.active[data-page="live"]{grid-template-columns:minmax(0,1fr) 330px}
+  .live-score-grid{grid-template-columns:minmax(0,1fr) minmax(240px,280px) minmax(0,1fr)}
+}
+@media(max-width:700px){.next-row{grid-template-columns:1fr}}
+.period-pick{flex-direction:row}
+.live-bottom > .card{margin-top:0}
+.live-bottom > .card:not(.is-tab-hidden) ~ .card{margin-top:10px}
+.live-round-card .table-round{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px}
+.live-round-card .table-round > .round-row{grid-column:1/-1}
+.live-round-card .round-feed,.live-round-card .round-broadcast{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:12px}
+@media(min-width:1101px) and (max-width:1500px){
+  .live-topbar,.live-status{gap:8px}
+  .live-topbar .button.big{min-height:34px;padding:0 10px;font-size:12px;letter-spacing:0}
+  .page[data-page="live"] .live-topbar.card{padding:9px 10px}
+  .air-badge{padding:4px 8px;letter-spacing:0}
+}

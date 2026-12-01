@@ -186,7 +186,9 @@
     const select = $('#activeGameSelect');
     const labels = games.map(game => {
       const scenes = window.PlacarRules.onAirScenes(state, game.id).map(visual => visual.name).join(', ');
-      return scenes ? `${game.name} · cena ${scenes}` : `${game.name} · sem cena`;
+      const abbr = side => ((game.teams || {})[side] || {}).abbr || (side === 'home' ? 'CAS' : 'VIS');
+      const name = `${game.name} · ${abbr('home')} x ${abbr('away')}`;
+      return scenes ? `${name} · em ${scenes}` : `${name} · sem cena`;
     });
     const token = games.map((game, index) => `${game.id}:${labels[index]}`).join('|');
     if (token !== lastGameOptionsToken) {

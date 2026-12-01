@@ -266,8 +266,8 @@
     $('#tablePageField').style.display = mode === 'page' ? '' : 'none';
     $('#tableTopField').style.display = mode === 'top' ? '' : 'none';
     $('#tableTeamsField').style.display = mode === 'teams' ? '' : 'none';
-    const roundGroup = groupSelect.value && !['all', 'grid'].includes(groupSelect.value) ? groupSelect.value : (groups[0] && groups[0].id);
-    renderRoundGames(competition, groups.length ? roundGroup : 'main');
+    renderOfficial(competition);
+    renderRoundCard();
     const auto = state().visual.tableAuto || {};
     if (document.activeElement !== $('#tableAuto')) $('#tableAuto').checked = Boolean(auto.enabled);
     const teamsSelect = $('#tableTeams');
@@ -309,11 +309,60 @@
     return lists.flat().filter(team => team && team.name && !seen.has(team.externalId || team.name) && seen.add(team.externalId || team.name));
   }
 
+  // Jogos da rodada (aba Jogos): competição e grupo próprios; entram também as copas e as que têm jogos guardados.
+  const roundCompetitionId = () => $('#roundCompetition').value || game().match.catalogCompetitionId || '';
+  function roundGroupId(competition) {
+    const groups = ((competition || {}).format || {}).groups || [];
+    const picked = $('#roundGroup').value;
+    return groups.length ? (groups.some(group => group.id === picked) ? picked : groups[0].id) : 'main';
+  }
+  const roundTeams = (competition, groupId) => {
+    const rows = (((competition || {}).standings || {})[groupId] || []).map(row => row.teamId);
+    return rows.length ? rows : (competition && competition.participantIds) || [];
+  };
+  let roundPickToken = '';
+  function renderRoundCard() {
+    const rounds = state().visual.liveRounds || {};
+    const competitions = ((state().catalog || {}).competitions || []).filter(item => (item.participantIds || []).length > 1 || Object.values(item.standings || {}).some(rows => rows.length) || rounds[item.id] || String((item.externalIds || {}).sofascore || ''));
+    const select = $('#roundCompetition');
+    const token = JSON.stringify(competitions.map(item => [item.id, item.name]));
+    if (token !== roundPickToken && document.activeElement !== select) {
+      roundPickToken = token;
+      const previous = select.value;
+      select.replaceChildren(new Option('Do jogo (Preparar jogo)', ''), ...competitions.map(item => new Option(item.name, item.id)));
+      select.value = competitions.some(item => item.id === previous) ? previous : '';
+    }
+    const competition = competitions.find(item => item.id === roundCompetitionId()) || null;
+    const groups = ((competition || {}).format || {}).groups || [];
+    const groupSelect = $('#roundGroup');
+    const groupToken = JSON.stringify([competition && competition.id, groups.map(group => [group.id, group.name])]);
+    if (groupSelect.dataset.token !== groupToken) {
+      groupSelect.dataset.token = groupToken;
+      groupSelect.replaceChildren(...groups.map(group => new Option(group.name, group.id)));
+    }
+    $('#roundGroupField').style.display = groups.length ? '' : 'none';
+    renderRoundGames(competition, roundGroupId(competition));
+  }
+
+  // Tabela oficial pelo SofaScore: ligada, troca a tabela do Banco a cada leitura (2 min); com grupos no SofaScore,
+  // cada grupo (casado pela letra, criado se faltar) recebe a sua.
+  function renderOfficial(competition) {
+    const live = competition ? (state().visual.liveRounds || {})[competition.id] || {} : {};
+    const official = live.official || null;
+    const grouped = Boolean(competition && ((competition.format || {}).groups || []).length);
+    if (document.activeElement !== $('#tableOfficialToggle')) $('#tableOfficialToggle').checked = Boolean(official && official.enabled);
+    $('#tableOfficialToggle').disabled = !competition;
+    const age = official && official.updatedAt ? Math.max(0, Math.round((Date.now() - official.updatedAt) / 1000)) : 0;
+    $('#tableOfficialInfo').textContent = !(official && official.enabled) ? 'Desligada: a tabela do Banco fica como está.'
+        : !official.updatedAt ? `Ligada: ${grouped ? 'as tabelas dos grupos chegam' : 'a tabela chega'} na próxima leitura do SofaScore (até 2 min).`
+          : `Atualizada há ${age < 60 ? `${age} s` : `${Math.round(age / 60)} min`}`;
+  }
+
   function renderRoundGames(competition, groupId) {
     const box = $('#tableRoundGames');
     if (box.contains(document.activeElement)) return;
     const teams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
-    const tableTeams = competition ? (((competition.standings || {})[groupId]) || []).map(row => row.teamId).filter(id => teams.has(id)) : [];
+    const tableTeams = competition ? roundTeams(competition, groupId).filter(id => teams.has(id)) : [];
     const games = competition ? roundGames(competition.id) : [];
     const live = competition ? (state().visual.liveRounds || {})[competition.id] || {} : {};
     const broadcast = competition && window.PlacarStandings.liveRound(competition, [], game(), live.closedGameId || '').games[0];
@@ -323,18 +372,8 @@
     $('#tableFeedToggle').disabled = !feed;
     $('#tableFeedInfo').textContent = feed
       ? `Rodada ${feed.round || '?'} · atualizado há ${Math.max(0, Math.round((Date.now() - (feed.updatedAt || 0)) / 1000))} s`
-      : 'Sem jogos do SofaScore: o jogo precisa ter link do SofaScore e estar ligado a esta competição.';
+      : 'Sem jogos do SofaScore: clique em Atualizar agora (a competição precisa do número do SofaScore no Banco).';
     $('#tableFeedRegister').hidden = !missingTeams(live).length;
-    // Tabela oficial pelo SofaScore: ligada, troca a tabela do Banco a cada leitura (2 min); com grupos no SofaScore,
-    // cada grupo (casado pela letra, criado se faltar) recebe a sua.
-    const official = live.official || null;
-    const grouped = Boolean(competition && ((competition.format || {}).groups || []).length);
-    if (document.activeElement !== $('#tableOfficialToggle')) $('#tableOfficialToggle').checked = Boolean(official && official.enabled);
-    $('#tableOfficialToggle').disabled = !competition;
-    const age = official && official.updatedAt ? Math.max(0, Math.round((Date.now() - official.updatedAt) / 1000)) : 0;
-    $('#tableOfficialInfo').textContent = !(official && official.enabled) ? 'Desligada: a tabela do Banco fica como está.'
-        : !official.updatedAt ? `Ligada: ${grouped ? 'as tabelas dos grupos chegam' : 'a tabela chega'} na próxima leitura do SofaScore (até 2 min).`
-          : `Atualizada há ${age < 60 ? `${age} s` : `${Math.round(age / 60)} min`}`;
     const broadcastPair = broadcast ? [broadcast.homeId, broadcast.awayId].sort().join('|') : '';
     const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => (item.unknown || (item.groupId || 'main') === groupId) && [item.homeId, item.awayId].sort().join('|') !== broadcastPair) : [];
     const closedEvents = new Set(live.closedEventIds || []);
@@ -343,7 +382,7 @@
     roundToken = token;
     box.textContent = '';
     const name = id => (teams.get(id) || {}).abbr || (teams.get(id) || {}).name || '?';
-    if (!competition) { box.appendChild(Object.assign(document.createElement('span'), { className: 'hint', textContent: 'Escolha uma competição com tabela.' })); return; }
+    if (!competition) { box.appendChild(Object.assign(document.createElement('span'), { className: 'hint', textContent: 'Escolha uma competição.' })); return; }
     if (broadcast && broadcast.groupId === groupId) {
       box.appendChild(Object.assign(document.createElement('div'), { className: 'round-broadcast', textContent: `Transmissão: ${name(broadcast.homeId)} ${broadcast.homeScore} × ${broadcast.awayScore} ${name(broadcast.awayId)} · ${STATUS_LABELS[broadcast.status]} (do placar)` }));
     } else if (game().match.catalogCompetitionId === competition.id) {
@@ -383,21 +422,19 @@
   }
 
   function addRoundGame() {
-    const id = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    const id = roundCompetitionId();
     createEmptyTable(id);
     const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
-    if (!competition) return control.toast('Escolha uma competição com tabela.', true);
-    const groups = (competition.format && competition.format.groups) || [];
-    const picked = $('#tableGroup').value;
-    const groupId = groups.length ? (picked && !['all', 'grid'].includes(picked) ? picked : groups[0].id) : 'main';
-    const teams = (((competition.standings || {})[groupId]) || []).map(row => row.teamId);
-    if (teams.length < 2) return control.toast('A tabela precisa de pelo menos dois times.', true);
+    if (!competition) return control.toast('Escolha uma competição.', true);
+    const groupId = roundGroupId(competition);
+    const teams = roundTeams(competition, groupId);
+    if (teams.length < 2) return control.toast('A competição precisa de pelo menos dois times.', true);
     patchRound(competition.id, [...roundGames(competition.id), { id: `jogo_${Date.now()}`, groupId, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live' }]);
   }
 
   // Fechar rodada: os jogos encerrados (inclusive o da transmissão) entram na tabela oficial do Banco.
   function closeRoundNow() {
-    const id = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    const id = roundCompetitionId();
     const catalogData = state().catalog || {};
     const original = (catalogData.competitions || []).find(item => item.id === id);
     if (!original) return control.toast('Escolha uma competição com tabela.', true);
@@ -826,6 +863,40 @@
     return { id: Number(value.id) || 0, sides: Array.isArray(value.sides) ? value.sides : [], locked: value.locked === true };
   }
 
+  let previewChoice = '';
+  try { previewChoice = localStorage.getItem('placar.livePreview') || ''; } catch {}
+  // Cena que mostra o jogo em operação: a principal, se for dela; senão a primeira que o mostra.
+  function previewFor(visuals, main) {
+    const shows = visual => (((visual || {}).modules || {}).scoreboard || {}).gameId === game().id;
+    return shows(main) ? main : visuals.find(shows) || main;
+  }
+  let lastPreviewPick = '';
+  function renderPreviewPick(visuals, main) {
+    const select = $('#livePreviewScene');
+    if (previewChoice && previewChoice !== 'obs' && !visuals.some(visual => visual.id === previewChoice)) previewChoice = '';
+    const auto = previewFor(visuals, main);
+    const token = JSON.stringify([visuals.map(visual => [visual.id, visual.name]), auto && auto.id]);
+    if (token !== lastPreviewPick) {
+      lastPreviewPick = token;
+      select.replaceChildren(new Option(`Cena do jogo (${auto ? auto.name : '—'})`, ''), ...visuals.map(visual => new Option(visual.name, visual.id)), new Option('OBS no ar', 'obs'));
+    }
+    if (document.activeElement !== select) select.value = previewChoice;
+  }
+  // "OBS no ar": uma foto por segundo da cena que está no programa do OBS.
+  async function previewObs() {
+    if (previewChoice === 'obs' && document.body.dataset.activePage === 'live' && !document.hidden && !$('.live-preview-card').hasAttribute('data-preview-off')) {
+      const link = window.PlacarObsLink;
+      const image = $('#livePreviewObs');
+      try {
+        if (!link || !link.connected()) throw new Error('sem OBS');
+        const current = await link.request('GetCurrentProgramScene');
+        const { imageData } = await link.request('GetSourceScreenshot', { sourceName: current.currentProgramSceneName || current.sceneName, imageFormat: 'jpg', imageWidth: 640, imageCompressionQuality: 60 });
+        image.src = imageData;
+        image.alt = 'OBS no ar';
+      } catch { image.removeAttribute('src'); image.alt = 'Conecte o OBS (página OBS)'; }
+    }
+    setTimeout(previewObs, 1000);
+  }
   function renderSceneOptions() {
     const visuals = visualItems(state());
     const main = rules.mainVisual(state());
@@ -846,9 +917,13 @@
     }
     const targetLineup = (lineupTarget().modules || {}).lineup || {};
     if (document.activeElement !== $('#lineupAuto')) $('#lineupAuto').checked = targetLineup.auto !== false;
-    $('#livePreviewName').textContent = main.name;
+    // Prévia: segue o jogo em operação (a cena que o mostra), uma cena escolhida ou o que o OBS tem no ar.
+    renderPreviewPick(visuals, main);
     const frame = $('#livePreviewFrame');
-    const source = `overlay.html?preview=1&visual=${encodeURIComponent(main.id)}`;
+    const picked = previewChoice === 'obs' ? null : visuals.find(visual => visual.id === previewChoice) || previewFor(visuals, main);
+    const source = picked ? `overlay.html?preview=1&visual=${encodeURIComponent(picked.id)}` : '';
+    frame.hidden = !picked;
+    $('#livePreviewObs').hidden = Boolean(picked);
     // No celular a prévia só carrega quando pedida: cada prévia consulta o servidor 4 vezes por segundo pelo túnel.
     const card = $('.live-preview-card');
     const off = document.body.dataset.activePage !== 'live' || (phone.matches && document.body.dataset.liveTab !== 'preview');
@@ -857,7 +932,8 @@
       frame.removeAttribute('src');
       frame.dataset.source = '';
     }
-    if (frame.dataset.source !== source && !off) {
+    if (!picked) { if (frame.dataset.source) { frame.removeAttribute('src'); frame.dataset.source = ''; } }
+    else if (frame.dataset.source !== source && !off) {
       frame.dataset.source = source;
       frame.src = source;
     }
@@ -1094,7 +1170,8 @@
     $('#tableAddGame').addEventListener('click', addRoundGame);
     $('#tableCloseRound').addEventListener('click', closeRoundNow);
     // Jogos da rodada pelo SofaScore: liga/desliga e cadastra os times que faltam.
-    const feedCompetitionId = () => $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    const feedCompetitionId = roundCompetitionId;
+    ['#roundCompetition', '#roundGroup'].forEach(selector => $(selector).addEventListener('change', event => { event.target.blur(); roundToken = ''; renderRoundCard(); }));
     $('#tableFeedToggle').addEventListener('change', () => {
       const id = feedCompetitionId();
       if (id) control.queuePatch({ visual: { liveRounds: { [id]: { feed: { enabled: $('#tableFeedToggle').checked } } } } });
@@ -1117,10 +1194,11 @@
         control.toast(result.feeder ? 'Buscando no SofaScore… (alguns segundos)' : 'Pedido feito, mas o alimentador do Windows está desligado.', !result.feeder);
       } catch { control.toast('Não deu para pedir a atualização.', true); }
     };
+    $('#roundRefreshNow').addEventListener('click', () => refreshCompetition(roundCompetitionId()));
     $('#tableRefreshNow').addEventListener('click', () => refreshCompetition($('#tableCompetition').value || game().match.catalogCompetitionId || ''));
     $('#cupRefreshNow').addEventListener('click', () => refreshCompetition($('#cupCompetition').value || game().match.catalogCompetitionId || ''));
     $('#tableOfficialToggle').addEventListener('change', () => {
-      const id = feedCompetitionId();
+      const id = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
       const toggle = $('#tableOfficialToggle');
       const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
       if (!id || !competition) { toggle.checked = false; return; }
@@ -1136,7 +1214,7 @@
     $('#tableHide').addEventListener('click', () => control.queuePatch({ visual: { tableShow: { id: Date.now(), action: 'hide', competitionId: '', groupId: '', kind: tableKind, mode: 'page', page: 1, top: 4, teamIds: [], seconds: 8, fixed: false } } }));
     // Jogos da rodada (Modelo Geométrico): a rodada do SofaScore ou os jogos digitados da competição escolhida.
     $('#roundShowButton').addEventListener('click', () => {
-      const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+      const competitionId = roundCompetitionId();
       if (!competitionId) return control.toast('Escolha a competição (ou ligue o jogo a uma competição em Preparar jogo).', true);
       const live = ((state().visual || {}).liveRounds || {})[competitionId] || {};
       const games = (live.feed && live.feed.games && live.feed.games.length) ? live.feed.games : (live.games || []);
@@ -1267,7 +1345,7 @@
     });
     $('#countdownHideButton').addEventListener('click', () => control.queuePatch({ visual: { countdownShow: { id: Date.now(), action: 'hide', endsAt: 0 } } }));
     $('#tickerToggle').addEventListener('change', event => {
-      const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+      const competitionId = roundCompetitionId();
       control.queuePatch({ visual: { tickerShow: { enabled: event.target.checked, competitionId } } });
       control.toast(event.target.checked ? 'Letreiro de outros jogos ligado (Modelo Geométrico).' : 'Letreiro desligado.');
     });
@@ -1445,7 +1523,7 @@
     });
     $('#interviewHideButton').addEventListener('click', () => control.queuePatch({ visual: { interviewShow: { id: Date.now(), action: 'hide' } } }));
     // Resultado (Modelo TV): jogo da cena ou outro jogo com times do Banco.
-    $('#resultMode').addEventListener('change', event => { $('.result-other').forEach(row => { row.hidden = event.target.value !== 'other'; }); });
+    $('#resultMode').addEventListener('change', event => { $$('.result-other').forEach(row => { row.hidden = event.target.value !== 'other'; }); });
     $('#resultShowButton').addEventListener('click', () => {
       const mode = $('#resultMode').value;
       const request = { id: Date.now(), action: 'show', seconds: textSeconds('#resultSeconds'), fixed: $('#resultFixed').checked, mode, body: $('#resultBody').value.trim(), title: $('#resultTitle').value.trim() };
@@ -1471,33 +1549,6 @@
       const match = (game() || {}).match || {};
       if (!$('#muTop').value) $('#muTop').value = [match.competition, match.round].filter(Boolean).join(' · ');
       if (!$('#muWhen').value) $('#muWhen').value = [match.date, match.time].filter(Boolean).join(' · ');
-    });
-    // Partida da rodada: os jogos que o painel conhece (SofaScore ou digitados), de todas as competições do Banco.
-    const muGames = () => {
-      const rounds = (state().visual || {}).liveRounds || {};
-      const teams = (state().catalog && state().catalog.teams) || [];
-      return ((state().catalog && state().catalog.competitions) || []).flatMap(competition => {
-        const live = rounds[competition.id] || {};
-        const games = live.feed && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed.games : live.games || [];
-        return games.map(item => ({ item, competition, round: live.feed && live.feed.round, home: teams.find(team => team.id === item.homeId), away: teams.find(team => team.id === item.awayId) })).filter(entry => entry.home && entry.away);
-      });
-    };
-    const muWhen = startAt => { if (!(Number(startAt) > 0)) return ''; const date = new Date(Number(startAt) * 1000); return `${date.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })} - ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
-    $('#muRound').addEventListener('focus', () => {
-      const groups = new Map();
-      muGames().forEach((entry, index) => { const key = `${entry.competition.name}${entry.round ? ` · rodada ${entry.round}` : ''}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push({ entry, index }); });
-      const select = $('#muRound');
-      select.replaceChildren(new Option('Escolher das rodadas do Banco…', ''), ...[...groups].map(([name, list]) => { const group = document.createElement('optgroup'); group.label = name; list.forEach(({ entry, index }) => group.append(new Option(`${entry.home.name} x ${entry.away.name}${entry.item.status === 'finished' ? ` (${entry.item.homeScore} x ${entry.item.awayScore})` : ''}`, String(index)))); return group; }));
-    });
-    $('#muRound').addEventListener('change', event => {
-      const entry = event.target.value === '' ? null : muGames()[Number(event.target.value)];
-      if (!entry) return;
-      $('#muHome').value = entry.home.name;
-      $('#muAway').value = entry.away.name;
-      $('#muTop').value = [entry.competition.name, entry.round ? `${entry.round}ª rodada` : ''].filter(Boolean).join(' - ');
-      $('#muWhen').value = entry.item.status === 'finished' ? `Encerrado: ${entry.item.homeScore} x ${entry.item.awayScore}` : muWhen(entry.item.startAt);
-      $('#muBottomMode').value = 'when';
-      $('#muBottomMode').dispatchEvent(new Event('change'));
     });
     // Logos próprias da apresentação do SporTV.
     $('#sportvLogoFiles').addEventListener('change', async event => {
@@ -1768,7 +1819,7 @@
     if (!toggle) return;
     const ticker = state().visual.tickerShow || {};
     if (document.activeElement !== toggle) toggle.checked = Boolean(ticker.enabled);
-    const id = ticker.competitionId || $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    const id = ticker.competitionId || roundCompetitionId();
     const live = (state().visual.liveRounds || {})[id] || {};
     $('#tickerInfo').textContent = !ticker.enabled ? '' : live.feed && live.feed.games && live.feed.games.length ? `${live.feed.games.length} jogos da rodada` : 'Sem jogos da rodada: ligue "Jogos da rodada pelo SofaScore" (ou Atualizar agora).';
   }
@@ -1975,6 +2026,13 @@
       }
     }));
     // Período por lista: o rótulo do período é uma lista (mesmo caminho das setas, com o período escolhido).
+    $('#livePreviewScene').addEventListener('change', event => {
+      previewChoice = event.target.value;
+      try { localStorage.setItem('placar.livePreview', previewChoice); } catch {}
+      event.target.blur();
+      renderSceneOptions();
+    });
+    previewObs();
     const periodSelect = $('#livePeriodSelect');
     rules.PERIOD_ORDER.forEach(key => periodSelect.appendChild(new Option(periods[key] || key, key)));
     periodSelect.addEventListener('change', () => stepPeriodTo(periodSelect.value));
