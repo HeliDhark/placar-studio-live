@@ -1,5 +1,7 @@
-PLACAR STUDIO LIVE 1.0.172
+PLACAR STUDIO LIVE 1.0.173
 Edição enxuta baseada no design do Placar Studio 5.4.0
+
+Novidades da 1.0.173: readequação imediata dos jogadores em campo, campo tático nos temas Padrão e SporTV, Jogos da rodada com Todos os grupos, dia/hora, estádio/cidade em todos os jogos e seletor de logos SporTV, Letreiro para competições manuais, Próximos jogos com até 16 partidas e paginação no SporTV, Fim de Jogo sem cortar goleadas, desempate configurável em Preparar jogo e animação no acréscimo do SporTV.
 
 Novidades da 1.0.172: modo Stream Deck em guia nova (/deck.html), plugin oficial Elgato (.sdPlugin), ícones PNG no tema SporTV para Fifine Ampligame D6 e comandos da Mesa pela ponte do OBS sem o painel aberto.
 
