@@ -154,7 +154,7 @@
   window.PlacarObsLink = { request, connected: () => Boolean(socket && socket.readyState === 1), cuts: () => ({ cuts, photo }), addCut: cut => createCut(cut, true), subscribe: extra => { if (socket && socket.readyState === 1) socket.send(JSON.stringify({ op: 3, d: { eventSubscriptions: EVENTS | extra } })); } };
 
   function setConnected(on) {
-    $('#obsRemoverPage').classList.toggle('is-connected', on);
+    document.querySelectorAll('#obsRemoverPage,.obs-linked').forEach(node => node.classList.toggle('is-connected', on));
     $('#obsConnect').textContent = on ? 'Reconectar' : 'Conectar';
   }
 

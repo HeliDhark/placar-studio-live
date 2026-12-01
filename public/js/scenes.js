@@ -84,7 +84,7 @@
     }
     select.value = visual.id;
     if (document.activeElement !== $('#visualName')) $('#visualName').value = visual.name || '';
-    $('#visualScoreboardEnabled').checked = module.enabled !== false;
+    $('#visualScoreboardEnabled').checked = module.enabled !== false && !((visual.arts || {}).off || []).includes('placar');
     $('#visualPlayTracks').checked = visual.playTracks === true;
     $('#visualLineupEnabled').checked = lineup.enabled === true;
     $('#visualBackgroundEnabled').checked = background.enabled === true;
@@ -205,17 +205,22 @@
     }
   }
 
-  function setScenePanel(name) {
+  // piece: dentro da Cena live, só a peça do lápis clicado (campo, chat, QR, alerta ou a montagem).
+  let activePiece = '';
+  function setScenePanel(name, asked = null) {
+    const piece = name !== 'live' ? '' : asked === null ? activePiece || 'field' : asked || 'field';
+    activePiece = piece;
     if (!['scoreboard', 'lineup', 'fixed', 'live', 'background'].includes(name)) name = 'scoreboard';
     activeScenePanel = name;
-    $$('[data-scene-panel]').forEach(button => button.classList.toggle('active', button.dataset.scenePanel === name));
+    $$('[data-scene-panel]').forEach(button => button.classList.toggle('active', button.dataset.scenePanel === name && (name !== 'live' || button.dataset.scenePiece === piece)));
+    $$('.scenes-right [data-piece]').forEach(card => { card.hidden = name === 'live' && card.dataset.piece !== piece; });
     $$('[data-scene-panel-content]').forEach(panel => panel.classList.toggle('active', panel.dataset.scenePanelContent === name));
     requestAnimationFrame(resizePreview);
   }
 
 
   function bindEditor() {
-    $$('[data-scene-panel]').forEach(button => button.addEventListener('click', () => setScenePanel(button.dataset.scenePanel)));
+    $$('[data-scene-panel]').forEach(button => button.addEventListener('click', () => setScenePanel(button.dataset.scenePanel, button.dataset.scenePiece || '')));
     $('#visualSelect').addEventListener('change', event => queuePatch({ visuals: { activeId: event.target.value } }));
     $('#visualName').addEventListener('input', event => patchActiveVisual(visual => {
       visual.name = String(event.target.value || '').slice(0, 60);
@@ -223,9 +228,11 @@
     $('#visualScoreboardEnabled').addEventListener('change', event => patchActiveVisual(visual => {
       if (!visual.modules) visual.modules = {};
       if (!visual.modules.scoreboard) visual.modules.scoreboard = {};
-      visual.modules.scoreboard.enabled = event.target.checked;
+      // Desligar tira só o placar da tela (as artes continuam); ligar vale também para a cena antiga com o módulo desligado.
+      const off = ((visual.arts || {}).off || []).filter(id => id !== 'placar');
+      visual.arts = { cover: true, ...(visual.arts || {}), off: event.target.checked ? off : [...off, 'placar'] };
+      if (event.target.checked) visual.modules.scoreboard.enabled = true;
     }));
-    $('#visualScoreboardEnabled').addEventListener('focus', () => setScenePanel('scoreboard'));
     // Trilhas de gol: só as cenas com a chave ligada tocam no OBS (duas cenas abertas não tocam em dobro).
     $('#visualPlayTracks').addEventListener('change', event => patchActiveVisual(visual => { visual.playTracks = event.target.checked; }));
     $('#visualLineupEnabled').addEventListener('change', event => patchActiveVisual(visual => {

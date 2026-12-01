@@ -368,11 +368,14 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
   $('#obsCamera').addEventListener('change', event => save({ camera: event.target.value }));
   $('#obsCapture').addEventListener('change', event => save({ capture: event.target.value }));
   $('#obsLivepix').addEventListener('change', event => save({ livepix: event.target.value }));
-  document.querySelectorAll('[data-page-target="obsremove"]').forEach(button => button.addEventListener('click', () => {
+  // A montagem no OBS fica em Cenas do OBS: segue a montagem da cena em edição.
+  const followScene = () => {
     const live = ((visual() || {}).modules || {}).liveScene || {};
     if (liveRules().layoutOf(live)) $('#obsLayout').value = live.layout;
     $('#obsSceneWarning').hidden = (((visual() || {}).modules || {}).scoreboard || {}).template === 'sportv';
-  }));
+  };
+  document.querySelectorAll('[data-page-target="scenes"]').forEach(button => button.addEventListener('click', followScene));
+  ['#liveSceneLayout', '#visualScoreboardTemplate'].forEach(selector => $(selector).addEventListener('change', () => setTimeout(followScene, 300)));
   renderModels('');
   $('#obsBoard').addEventListener('change', event => save({ board: event.target.value }));
 

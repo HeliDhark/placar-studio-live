@@ -10,7 +10,7 @@
     prepare: ['Preparar jogo', 'Fonte, times, competição e escalação, passo a passo.'],
     scenes: ['Cenas do OBS', 'Saídas do OBS e toda a aparência de cada cena.'],
     library: ['Banco esportivo', 'Cadastros reutilizáveis de competições, equipes e profissionais.'],
-    obsremove: ['OBS', 'Conexão, montagem da cena da live, alerta do LivePix, cobrir o placar da emissora e troca de cena.'],
+    obsremove: ['OBS', 'Conexão, conferência, uso pelo link de fora e cobrir o placar da emissora.'],
     settings: ['Ajustes', 'Controle remoto, alimentadores e backup.']
   };
 

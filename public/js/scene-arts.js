@@ -40,9 +40,9 @@
     const root = $('#sceneArts');
     if (root.dataset.token === token) return;
     root.dataset.token = token;
-    $('#sceneArtsName').textContent = `O que ${current.name} mostra`;
     $('#sceneArtsPresets').replaceChildren(...A.PRESETS.map(preset => button(preset.label, sameOff(preset.off, off) ? 'primary' : '', () => setOff(preset.off))));
-    root.replaceChildren(...A.GROUPS.map(group => chip(group, !off.includes(group.id), on => setOff(on ? A.offOf(visual()).filter(id => id !== group.id) : [...A.offOf(visual()), group.id]))));
+    // O placar é uma peça da cena (Peças que ficam na tela).
+    root.replaceChildren(...A.GROUPS.filter(group => group.id !== 'placar').map(group => chip(group, !off.includes(group.id), on => setOff(on ? A.offOf(visual()).filter(id => id !== group.id) : [...A.offOf(visual()), group.id]))));
     $('#sceneArtsCover').checked = cover;
   }
   $('#sceneArtsCover').addEventListener('change', event => {

@@ -30,6 +30,7 @@
         <button class="nav-item" data-page-target="obsremove"><span aria-hidden="true">✂</span>OBS</button>
         <button class="nav-item" data-page-target="settings"><span aria-hidden="true">⚙</span>Ajustes</button>
       </nav>
+      <button type="button" id="sideObs" class="side-obs" title="Ligação com o OBS"><i></i><span>OBS desconectado</span><u>Conectar</u></button>
       <div class="theme-box"><div id="themeList" class="theme-list" role="listbox" aria-label="Temas do painel" hidden></div><button type="button" id="themeButton" aria-haspopup="listbox" aria-expanded="false">Temas<i id="themeName"></i></button></div>
       <div class="sidebar-foot"><i id="serverDot"></i><span id="serverText">Conectando…</span></div>
     </aside>
@@ -249,7 +250,7 @@
             <div class="stat-footer"><button id="introShow" class="button success">Mostrar</button><label>Tempo (s)<input id="introSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="introFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="introHide" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-venue-card" data-live-art="venue">
-            <span class="eyebrow">TV, geométrico, linha e SporTV</span><h2>Estádio, clima e público</h2>
+            <span class="eyebrow">TV, Geométrico, Linha e SporTV</span><h2>Estádio, clima e público</h2>
             <p class="hint">Canto de baixo, à esquerda: o estádio e, embaixo, cidade · público · clima. Estádio e cidade vêm do SofaScore (ou digite); público e clima são digitados.</p>
             <div class="form-grid two"><label>Estádio<input data-bind="match.stadium" maxlength="60" placeholder="Ex.: Maracanã"></label><label>Cidade<input data-bind="match.city" maxlength="60" placeholder="Ex.: Rio de Janeiro"></label></div>
             <div class="form-grid two"><label>Público<input data-bind="match.attendance" maxlength="12" inputmode="numeric" placeholder="Ex.: 62418"></label><label>Clima<input data-bind="match.weather" maxlength="40" placeholder="Ex.: 24° nublado"></label></div>
@@ -257,14 +258,14 @@
             <div class="stat-footer"><button id="venueShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="venueSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="venueFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="venueHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-countdown-card" data-live-art="countdown">
-            <span class="eyebrow">Modelo geométrico e modelo TV</span><h2>Contagem regressiva</h2>
+            <span class="eyebrow">Modelo Geométrico e Modelo TV</span><h2>Contagem regressiva</h2>
             <p class="hint">"COMEÇA EM" no centro com os escudos, até a hora do início; no zero some sozinha. A hora vem do SofaScore (se o jogo tem link) ou digite aqui — a digitada tem a vez.</p>
             <div class="form-grid two"><label>Hora do início<input data-bind="match.kickoff" type="time" placeholder="16:00"></label><div><span class="hint" id="countdownInfo"></span></div></div>
             <div class="form-grid two"><label>Posição<select id="countdownPos"><option value="center">Centro</option><option value="top">Em cima, no meio</option><option value="topLeft">Em cima, à esquerda (no lugar do placar)</option><option value="bottomLeft">Embaixo, à esquerda</option></select></label><label>Tamanho<select id="countdownSize"><option value="large">Grande</option><option value="medium">Média</option><option value="small">Pequena</option></select></label></div>
             <div class="stat-footer"><button id="countdownShowButton" class="button success">Mostrar</button><button id="countdownHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-h2h-card" data-live-art="h2h">
-            <span class="eyebrow">Modelo geométrico e modelo TV</span><h2>Confronto direto</h2>
+            <span class="eyebrow">Modelo Geométrico e Modelo TV</span><h2>Confronto direto</h2>
             <p class="hint">Tela cheia: números do recorte (vitórias, empates, gols, maior goleada, vitórias em casa) e as últimas 6 partidas. Os jogos vêm do SofaScore pelo link do jogo (alimentador do Windows).</p>
             <div class="rank-units"><button type="button" class="chip is-current" data-h2h-mode="sofascore">Do SofaScore</button><button type="button" class="chip" data-h2h-mode="manual">Manual</button></div>
             <div id="h2hSofa"><div class="stat-footer"><button id="h2hFetch" class="button">Buscar no SofaScore</button><span id="h2hInfo" class="hint"></span></div>
@@ -273,7 +274,7 @@
             <div class="stat-footer"><button id="h2hShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="h2hSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="h2hFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="h2hHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-scorers-card" data-live-art="scorers">
-            <span class="eyebrow">Modelo geométrico e modelo TV</span><h2>Artilharia</h2>
+            <span class="eyebrow">Modelo Geométrico e Modelo TV</span><h2>Artilharia</h2>
             <p class="hint">Da competição do jogo (Preparar jogo &gt; Competição). Busque no SofaScore ou digite; dá para corrigir nome, time e gols. Fica guardada na competição do Banco.</p>
             <div class="stat-footer"><button id="scorersFetch" class="button">Buscar no SofaScore</button><span id="scorersInfo" class="hint"></span></div>
             <div id="scorersList" class="scorers-edit"></div>
@@ -490,7 +491,7 @@
             <div class="stat-footer"><label>Tempo (s)<input id="statSeconds" type="number" min="1" max="120" value="7"></label><label class="switch"><input id="statFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="statRestoreAll" class="chip" style="display:none;" title="Voltar todas as estatísticas para os números do SofaScore">↺ Restaurar SofaScore</button><button id="statHide" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-halfstats-card" data-live-art="halfstats">
-            <span class="eyebrow">Modelo geométrico e modelo TV</span><h2>Estatísticas do intervalo</h2>
+            <span class="eyebrow">Modelo Geométrico e Modelo TV</span><h2>Estatísticas do intervalo</h2>
             <p class="hint">Tela cheia com até 8 estatísticas (o placar sai e volta no fim). Marque na ordem em que devem aparecer; os números são os da lista de Estatísticas (SofaScore ou digitados).</p>
             <div class="chips hs-presets"><button type="button" class="chip" data-hs-preset="default">Padrão do intervalo</button><button type="button" class="chip" data-hs-preset="attack">Ataque</button><button type="button" class="chip" data-hs-preset="defense">Defesa</button><button type="button" class="chip" data-hs-preset="clear">Limpar</button></div>
             <div id="halfStatsList" class="hs-list"></div>
@@ -523,7 +524,7 @@
             <details class="advanced-settings"><summary>Só a moldura (sem mexer no OBS)</summary><div class="stat-footer"><button id="splitShowButton" class="button">Mostrar</button><label>Tempo (s)<input id="splitSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="splitFixed" type="checkbox" checked><span></span>Fixa (até retirar)</label><button id="splitHideButton" class="button ghost">Retirar</button></div></details>
           </article>
           <article class="card live-motm-card" data-live-art="motm">
-            <span class="eyebrow">Modelo geométrico e modelo TV</span><h2>Melhor em campo</h2>
+            <span class="eyebrow">Modelo Geométrico e Modelo TV</span><h2>Melhor em campo</h2>
             <p class="hint">Canto de baixo (Geométrico à direita, TV à esquerda): foto, nome, time e a nota do SofaScore. Automático = a maior nota do jogo (as notas chegam com as escalações do SofaScore, a cada minuto).</p>
             <label>Jogador<select id="motmPlayer"><option value="">Automático (maior nota)</option></select></label>
             <div class="stat-footer"><button id="motmShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="motmSeconds" type="number" min="1" max="120" value="12"></label><label class="switch"><input id="motmFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="motmHideButton" class="button ghost">Retirar</button></div>
@@ -838,7 +839,7 @@
           </aside>
           <div class="catalog-editor-grid people">
             <article class="card" id="robloxCard">
-              <div class="card-head"><div><span class="eyebrow">Jogador roblox</span><h2>Criar pelo nick</h2></div><button type="button" class="button ghost small" id="robloxRefresh">Atualizar as imagens</button></div>
+              <div class="card-head"><div><span class="eyebrow">Jogador Roblox</span><h2>Criar pelo nick</h2></div><button type="button" class="button ghost small" id="robloxRefresh">Atualizar as imagens</button></div>
               <p class="hint">Só o nick: o nome e a imagem do avatar (do tronco para cima) vêm do Roblox. Vários de uma vez, um por linha. <b id="robloxCount"></b></p>
               <label>Nick do Roblox<textarea id="robloxNicks" rows="2" maxlength="1200" placeholder="builderman"></textarea></label>
               <div class="form-grid two"><label>Pôr no time (opcional)<select id="robloxTeam"></select></label><label class="switch"><input id="robloxDisplay" type="checkbox"><span></span>Usar o nome de exibição no lugar do nick</label></div>
@@ -866,29 +867,27 @@
       </section>
 
       <section class="page" data-page="scenes">
-        <article class="card scene-list-card">
+        <div class="scenes-three">
+        <div class="scenes-left"><article class="card scene-list-card">
           <div class="card-head"><div><span class="eyebrow">Saídas do OBS</span><h2>Cenas</h2></div><div class="button-row no-margin"><button id="addVisual" class="button primary">Nova cena</button><button id="duplicateVisual" class="button">Duplicar</button><button id="deleteVisual" class="button danger ghost">Excluir</button></div></div>
           <div id="sceneList" class="scene-list"></div>
           <select id="visualSelect" hidden aria-hidden="true" tabindex="-1"></select>
-        </article>
-        <article class="card scene-editor-head">
-          <label>Nome da cena em edição<input id="visualName" maxlength="60"></label>
-          <div class="visual-url-box"><span>Link do OBS</span><code id="visualUrl"></code><button id="copyVisualUrl" class="button">Copiar link</button></div>
-          <button id="makeMainScene" class="button">Tornar principal</button>
-          <label class="switch scene-track-switch"><input id="visualPlayTracks" type="checkbox"><span></span>Tocar trilhas nesta cena</label>
-        </article>
-
-        <div class="art-grid">
-          <div class="art-col">
-            <article class="card"><span class="eyebrow">Artes por cena</span><h2 id="sceneArtsName">O que esta cena mostra</h2><p class="hint">Desligado aqui, o pedido não aparece nesta cena, mesmo que apareça nas outras.</p>
+        </article></div>
+        <div class="scenes-mid">
+          <article class="card scene-editor-head">
+            <div class="scene-head-fields"><label>Nome<input id="visualName" maxlength="60"></label><label>Modelo<select id="visualScoreboardTemplate"><option value="tv">Modelo 3 (TV)</option><option value="linha">Modelo Linha</option><option value="geometrico">Modelo Geométrico</option><option value="soma">Modelo Soma</option><option value="sportv">Modelo SporTV</option></select></label><label>Jogo<select id="visualGameSelect"></select></label></div>
+            <p id="sceneHeadHint" class="hint" hidden></p>
+            <div class="scene-head-row"><label class="switch scene-track-switch"><input id="visualPlayTracks" type="checkbox"><span></span>Tocar trilhas nesta cena</label><button id="makeMainScene" class="button">Tornar principal</button><span class="scene-put"><select id="scenePutTarget" aria-label="Cena do OBS que recebe"><option value="">A cena que está no ar</option></select><button type="button" id="scenePut" class="button primary">Pôr no OBS</button></span></div>
+            <div class="visual-url-box"><span>Link do OBS</span><code id="visualUrl"></code><button id="copyVisualUrl" class="button">Copiar link</button></div>
+          </article>
+          <article class="card scene-pieces"><h2>Peças que ficam na tela</h2><p class="hint">O lápis abre os ajustes da peça, ao lado, embaixo da prévia.</p><div class="piece-grid">
+            <div class="piece-row"><label class="switch"><input id="visualScoreboardEnabled" type="checkbox"><span></span>Placar</label><button type="button" class="piece-edit" data-scene-panel="scoreboard" data-scene-piece="scoreboard" aria-label="Ajustes: Placar" title="Ajustes">✎</button></div><div class="piece-row"><label class="switch"><input id="visualFixedEnabled" type="checkbox"><span></span>Escalação fixa</label><button type="button" class="piece-edit" data-scene-panel="fixed" data-scene-piece="fixed" aria-label="Ajustes: Escalação fixa" title="Ajustes">✎</button></div><div class="piece-row"><label class="switch"><input data-live-switch="field" type="checkbox"><span></span>Campo ao vivo</label><button type="button" class="piece-edit" data-scene-panel="live" data-scene-piece="field" aria-label="Ajustes: Campo ao vivo" title="Ajustes">✎</button></div><div class="piece-row"><label class="switch"><input data-live-switch="chat" type="checkbox"><span></span>Chat</label><button type="button" class="piece-edit" data-scene-panel="live" data-scene-piece="chat" aria-label="Ajustes: Chat" title="Ajustes">✎</button></div><div class="piece-row"><label class="switch"><input data-live-switch="qr" type="checkbox"><span></span>QR da doação</label><button type="button" class="piece-edit" data-scene-panel="live" data-scene-piece="qr" aria-label="Ajustes: QR da doação" title="Ajustes">✎</button></div><div class="piece-row"><label class="switch"><input data-live-switch="alert" type="checkbox"><span></span>Alerta de doação</label><button type="button" class="piece-edit" data-scene-panel="live" data-scene-piece="alert" aria-label="Ajustes: Alerta de doação" title="Ajustes">✎</button></div><div class="piece-row"><label class="switch"><input id="visualBackgroundEnabled" type="checkbox"><span></span>Fundo e faixas</label><button type="button" class="piece-edit" data-scene-panel="background" data-scene-piece="background" aria-label="Ajustes: Fundo e faixas" title="Ajustes">✎</button></div><div class="piece-row is-tool"><span>Montagem da live</span><button type="button" class="piece-edit" data-scene-panel="live" data-scene-piece="live" aria-label="Ajustes: Montagem da live" title="Ajustes">✎</button></div></div></article>
+          <article class="card"><h2 id="sceneArtsName">Artes que entram quando você pede</h2><p class="hint">Desligada aqui, a arte não aparece nesta cena, mesmo que apareça nas outras.</p>
               <div id="sceneArtsPresets" class="button-row"></div><div id="sceneArts" class="art-chips"></div>
               <label class="switch summary-switch"><input id="sceneArtsCover" type="checkbox"><span></span>Placar e letreiro saem quando entra uma tela cheia de outra fonte</label>
               <p class="hint">O som desta cena é a chave "Tocar trilhas nesta cena". Nos modelos TV, Linha, Geométrico e Soma, a estatística e algumas faixas ficam presas ao placar e saem com ele.</p></article>
-            <article class="card"><span class="eyebrow">Pacotes prontos</span><h2>Criar no OBS</h2><p class="hint">Cada um vira uma fonte separada, com o jogo e o modelo da cena em edição.</p><div id="artPacks"></div></article>
-            <article class="card"><span class="eyebrow">Links criados</span><h2>Seus links</h2><div id="artLinks"></div></article>
-          </div>
-          <div class="art-col">
-            <article class="card"><div class="card-head"><div><span class="eyebrow">Link de uma arte só</span><h2 id="artLinkTitle">Criar link</h2></div><button type="button" class="button small" id="artLinkNew" hidden>Novo link</button></div>
+          <details class="card scene-links"><summary>Links de uma arte só<span id="sceneLinksInfo"></span></summary><div class="art-grid"><div class="art-col"><article class="card"><span class="eyebrow">Pacotes prontos</span><h2>Criar no OBS</h2><p class="hint">Cada um vira uma fonte separada, com o jogo e o modelo da cena em edição.</p><div id="artPacks"></div></article>
+            <article class="card"><span class="eyebrow">Links criados</span><h2>Seus links</h2><div id="artLinks"></div></article></div><div class="art-col"><article class="card"><div class="card-head"><div><span class="eyebrow">Link de uma arte só</span><h2 id="artLinkTitle">Criar link</h2></div><button type="button" class="button small" id="artLinkNew" hidden>Novo link</button></div>
               <div id="artLinkSo" class="art-chips is-small"></div>
               <div class="form-grid two"><label>Tema<select id="artLinkTheme"></select></label><label>Jogo<select id="artLinkGame"></select></label><label>Fundo<select id="artLinkBackground"><option value="">Transparente</option><option value="color">Cor</option></select></label><label>Som<select id="artLinkSound"><option value="">Não tocar</option><option value="1">Tocar nesta fonte</option></select></label><label>Posição<select id="artLinkPos"></select></label><label id="artLinkScaleRow" hidden>Tamanho <output id="artLinkScaleOut"></output><input id="artLinkScale" type="range" min="20" max="100" step="5"></label></div>
               <input id="artLinkColor" type="color" aria-label="Cor do fundo" hidden>
@@ -896,20 +895,15 @@
               <div class="button-row"><button type="button" class="button" id="artLinkSave">Salvar link</button><button type="button" class="button" id="artLinkCopy">Copiar link</button><button type="button" class="button" id="artLinkTest">Testar agora</button></div>
               <div class="form-grid two"><label>Cena do OBS<select id="artLinkObsScene"><option value="">A cena que está no ar</option></select></label><button type="button" class="button primary" id="artLinkObs">Criar fonte no OBS</button></div>
               <label class="switch summary-switch"><input id="artLinkTake" type="checkbox" checked><span></span><em id="artLinkTakeText">Desligar na cena o que vai para esta fonte</em></label>
-              <div class="overlay-preview art-preview"><iframe id="artLinkPreview" title="Prévia do link" loading="lazy"></iframe></div><p class="hint">O teste sai só nesta prévia, com o último conteúdo usado.</p></article>
-          </div>
+              <div class="overlay-preview art-preview"><iframe id="artLinkPreview" title="Prévia do link" loading="lazy"></iframe></div><p class="hint">O teste sai só nesta prévia, com o último conteúdo usado.</p></article></div></div></details>
+          <div class="is-gone" aria-hidden="true"><label class="switch"><input id="visualLineupEnabled" type="checkbox"><span></span>Escalação</label><nav class="scene-module-tabs"><button type="button" data-scene-panel="lineup">Escalação</button></nav><div class="scene-panel" data-scene-panel-content="lineup">
+              <article class="card lineup-visual-card"><span class="eyebrow">Escalação</span><h2>Conteúdo desta cena</h2><div class="form-grid two"><label>Equipe<select id="visualLineupMode"><option value="home">Somente casa</option><option value="away">Somente visitante</option><option value="both">Os dois times</option></select></label><label>Apresentação<select id="visualLineupPresentation"><option value="sequence">Sequência completa</option><option value="board">Quadro tático</option></select></label><label>Jogo exibido<select id="visualLineupGameSelect"></select></label></div><div class="button-row"><button id="visualLineupReplay" class="button primary">Reproduzir</button></div><div class="button-row"><label class="switch"><input id="visualLineupShowBench" type="checkbox"><span></span>Mostrar banco</label><label class="switch"><input id="visualLineupShowCoach" type="checkbox"><span></span>Mostrar treinador</label></div></article>
+            </div></div>
         </div>
-
-        <div class="scene-workspace">
-          <div class="scene-inspector">
-            <article class="card scene-modules-card">
-              <span class="eyebrow">Conteúdo da cena</span><h2>Módulos</h2>
-              <div class="scene-module-switches"><label class="switch"><input id="visualScoreboardEnabled" type="checkbox"><span></span>Placar</label><label class="switch"><input id="visualBackgroundEnabled" type="checkbox"><span></span>Background e chat</label><label class="switch"><input id="visualLineupEnabled" type="checkbox"><span></span>Escalação</label><label class="switch"><input id="visualFixedEnabled" type="checkbox"><span></span>Escalação fixa</label></div>
-              <nav class="scene-module-tabs" aria-label="Módulo em edição"><button class="active" data-scene-panel="scoreboard">Placar</button><button data-scene-panel="lineup">Escalação</button><button data-scene-panel="fixed">Escalação fixa</button><button data-scene-panel="live">Cena live</button><button data-scene-panel="background">Background e chat</button></nav>
-            </article>
-
+        <div class="scenes-right">
+          <article class="card preview-card"><div class="card-head"><div><span class="eyebrow">Prévia 1920 × 1080</span><h2 id="previewVisualName">Cena do OBS</h2></div><span class="live-preview-badge">AO VIVO</span></div><div class="overlay-preview"><iframe id="visualPreviewFrame" src="overlay.html?preview=1&amp;visual=visual_1" title="Prévia da cena"></iframe></div><p class="hint">As alterações aparecem aqui automaticamente.</p></article>
             <div class="scene-panel active" data-scene-panel-content="scoreboard">
-              <article class="card"><span class="eyebrow">Placar</span><h2>Modelo e jogo</h2><div class="form-grid two"><label>Modelo<select id="visualScoreboardTemplate"><option value="tv">Modelo 3 (TV)</option><option value="linha">Modelo Linha</option><option value="geometrico">Modelo Geométrico</option><option value="soma">Modelo Soma</option><option value="sportv">Modelo SporTV</option></select></label><label>Jogo exibido<select id="visualGameSelect"></select></label></div><p id="visualTemplateHint" class="hint"></p><label class="switch summary-switch"><input data-bind="settings.supersampling" type="checkbox"><span></span>Anti-serrilhado em alta definição (Super-Sampling 2×)</label><div class="button-row"><button class="button" data-goal-test="home">Testar gol (casa)</button><button class="button" data-goal-test="away">Testar gol (visitante)</button><label>Nome no placar (segundos)<input data-bind="visual.nameRevealSeconds" type="number" min="2" max="30" step="1"></label></div><p class="hint">Toca a animação de gol nesta cena sem mudar o placar. Entrada e saída se testam com Exibir e Retirar.</p></article>
+              <article class="card"><span class="eyebrow">Placar</span><h2>Opções do placar</h2><p id="visualTemplateHint" class="hint"></p><label class="switch summary-switch"><input data-bind="settings.supersampling" type="checkbox"><span></span>Anti-serrilhado em alta definição (Super-Sampling 2×)</label><div class="button-row"><button class="button" data-goal-test="home">Testar gol (casa)</button><button class="button" data-goal-test="away">Testar gol (visitante)</button><label>Nome no placar (segundos)<input data-bind="visual.nameRevealSeconds" type="number" min="2" max="30" step="1"></label></div><p class="hint">Toca a animação de gol nesta cena sem mudar o placar. Entrada e saída se testam com Exibir e Retirar.</p></article>
               <article id="visualTvOptions" class="card"><span class="eyebrow">Modelo 3 (TV)</span><h2>Opções do modelo</h2><label class="switch summary-switch"><input id="visualTvOpenOnEnter" type="checkbox"><span></span>Entrar já aberto (nomes e campeonato, depois fecha)</label><div class="form-grid two"><label>Fonte dos textos<select id="visualTvTextFont"></select></label><label>Fonte dos números<select id="visualTvNumberFont"></select></label><label>Fonte do cronômetro<select id="visualTvClockFont"></select></label></div><p class="hint">Coloque arquivos .ttf ou .otf na pasta <b>data/fonts</b> do programa e escolha aqui. Sem fonte escolhida, usa Segoe UI (no cronômetro, em peso normal, como na transmissão).</p></article>
               <article class="card" id="visualGeoStrips" hidden><span class="eyebrow">Faixas</span><h2>Gol, cartão, substituição e VAR</h2><p class="hint">Coladas embaixo do placar. Desloque se precisar.</p><div class="form-grid two"><label>Deslocar X<input data-visual-field="stripX" type="number" min="-2000" max="2000"></label><label>Deslocar Y<input data-visual-field="stripY" type="number" min="-1000" max="1000"></label></div></article>
               <article class="card">
@@ -921,8 +915,6 @@
               </article>
               
             </div>
-
-
             <div class="scene-panel" data-scene-panel-content="fixed">
               <article class="card"><span class="eyebrow">Escalação fixa</span><h2>Modo persistente</h2><p class="hint">Painel da casa à esquerda e do visitante à direita, com titulares, reservas e técnico. Fica no ar até desligar e acompanha gols, cartões, expulsões e substituições.</p>
                 <div class="form-grid two"><label>Times<select id="visualFixedSides"><option value="both">Os dois</option><option value="home">Só a casa</option><option value="away">Só o visitante</option></select></label><label class="switch summary-switch"><input id="visualFixedCenter" type="checkbox"><span></span>Centralizar o placar enquanto estiver ligada</label></div>
@@ -930,18 +922,18 @@
               </article>
             </div>
             <div class="scene-panel" data-scene-panel-content="live">
-              <article class="card"><span class="eyebrow">Cena live</span><h2>Montagem pronta</h2><p class="hint">Escalação fixa no alto, placar no centro, campo ao vivo e QR embaixo da câmera, alerta de doação e o chat na faixa de baixo. Cada peça continua ligando e desligando sozinha.</p><div id="liveSceneSportv" hidden><div class="form-grid two"><label>Montagem do SporTV<select id="liveSceneLayout"><option value="C">C · Câmera e campo lado a lado</option><option value="B">B · Câmera grande</option><option value="D">D · Captura do jogo</option><option value="">Sem montagem (posições soltas)</option></select></label><label class="switch summary-switch"><input data-live-switch="stats" type="checkbox"><span></span>Faixa de estatísticas (C)</label></div><p class="hint">Na montagem cada peça tem lugar fixo. A câmera e a captura ficam no OBS embaixo do placar e aparecem pelas janelas: a página OBS põe tudo no lugar.</p></div><div class="button-row"><button type="button" id="liveSceneBuild" class="button primary">Montar cena live</button></div></article>
-              <article class="card"><span class="eyebrow">Campo ao vivo</span><h2>Rastreador do lance</h2><p class="hint">Campo do SofaScore (Sportradar) com a bola e o lance, num quadro 16:9. Usa o link do jogo colado no Preparar. Nem todo jogo tem.</p>
-                <label class="switch summary-switch"><input data-live-switch="field" type="checkbox"><span></span>Mostrar o campo ao vivo</label>
+              <article class="card" data-piece="live"><span class="eyebrow">Cena live</span><h2>Montagem pronta</h2><p class="hint">Escalação fixa no alto, placar no centro, campo ao vivo e QR embaixo da câmera, alerta de doação e o chat na faixa de baixo. Cada peça continua ligando e desligando sozinha.</p><div id="liveSceneSportv" hidden><div class="form-grid two"><label>Montagem do SporTV<select id="liveSceneLayout"><option value="C">C · Câmera e campo lado a lado</option><option value="B">B · Câmera grande</option><option value="D">D · Captura do jogo</option><option value="">Sem montagem (posições soltas)</option></select></label><label class="switch summary-switch"><input data-live-switch="stats" type="checkbox"><span></span>Faixa de estatísticas (C)</label></div><p class="hint">Na montagem cada peça tem lugar fixo. A câmera e a captura ficam no OBS embaixo do placar e aparecem pelas janelas: o botão Montar no OBS, abaixo, põe tudo no lugar.</p></div><div class="button-row"><button type="button" id="liveSceneBuild" class="button primary">Montar cena live</button></div></article>
+              <article class="card" data-piece="field"><span class="eyebrow">Campo ao vivo</span><h2>Rastreador do lance</h2><p class="hint">Campo do SofaScore (Sportradar) com a bola e o lance, num quadro 16:9. Usa o link do jogo colado no Preparar. Nem todo jogo tem.</p>
+                
                 <div class="form-grid two"><label>Posição X<input data-live-field="field.x" type="number" step="1"></label><label>Posição Y<input data-live-field="field.y" type="number" step="1"></label><label>Largura (px)<input data-live-field="field.width" type="number" min="320" max="1600" step="10"></label></div></article>
-              <article class="card"><span class="eyebrow">Doação</span><h2>QR code</h2><p class="hint">Gerado aqui a partir do link (ex.: livepix.gg/seu-nome).</p>
-                <label class="switch summary-switch"><input data-live-switch="qr" type="checkbox"><span></span>Mostrar o QR</label>
+              <article class="card" data-piece="qr"><span class="eyebrow">Doação</span><h2>QR code</h2><p class="hint">Gerado aqui a partir do link (ex.: livepix.gg/seu-nome).</p>
+                
                 <div class="form-grid two"><label class="span-all">Link da doação<input data-live-field="qr.link" type="text" maxlength="300" placeholder="https://livepix.gg/seu-nome"></label><label>Texto de cima<input data-live-field="qr.title" type="text" maxlength="30"></label><label>Destaque (verde)<input data-live-field="qr.accent" type="text" maxlength="20"></label><label>Legenda embaixo<input data-live-field="qr.caption" type="text" maxlength="80"></label><label>Tamanho (px)<input data-live-field="qr.size" type="number" min="140" max="600" step="4"></label><label>Cor dos quadradinhos<input data-live-field="qr.fg" type="color"></label><label>Cor do fundo<input data-live-field="qr.bg" type="color"></label><label>Logo no meio<select data-live-field="qr.logo"><option value="none">Nenhum</option><option value="home">Escudo da casa</option><option value="away">Escudo do visitante</option></select></label><label>Posição X<input data-live-field="qr.x" type="number" step="1"></label><label>Posição Y<input data-live-field="qr.y" type="number" step="1"></label></div></article>
-              <article class="card"><span class="eyebrow">Chat</span><h2>Chat da live</h2><p class="hint">O chat no estilo do placar. Sem link aqui, usa o link do chat do módulo "Background e chat".</p>
-                <label class="switch summary-switch"><input data-live-switch="chat" type="checkbox"><span></span>Mostrar o chat</label>
+              <article class="card" data-piece="chat"><span class="eyebrow">Chat</span><h2>Chat da live</h2><p class="hint">O chat no estilo do placar. Sem link aqui, usa o link do chat do módulo "Background e chat".</p>
+                
                 <div class="form-grid two"><label class="span-all">Link do chat (opcional)<input data-live-field="chat.url" type="text" maxlength="1000" placeholder="https://… (popout do chat)"></label><label>Posição X<input data-live-field="chat.x" type="number" step="1"></label><label>Posição Y<input data-live-field="chat.y" type="number" step="1"></label><label>Largura (px)<input data-live-field="chat.width" type="number" min="200" max="1920" step="10"></label><label>Altura (px)<input data-live-field="chat.height" type="number" min="80" max="1080" step="10"></label><label>Cor do fundo<input data-live-field="chat.surface" type="color"></label></div></article>
-              <article class="card"><span class="eyebrow">Doação</span><h2>Alerta de doação</h2><p class="hint">Nome, valor e mensagem no visual do placar, por 9 segundos. Vem do LivePix (se configurado) ou do botão de teste.</p>
-                <label class="switch summary-switch"><input data-live-switch="alert" type="checkbox"><span></span>Mostrar o alerta</label>
+              <article class="card" data-piece="alert"><span class="eyebrow">Doação</span><h2>Alerta de doação</h2><p class="hint">Nome, valor e mensagem no visual do placar, por 9 segundos. Vem do LivePix (se configurado) ou do botão de teste.</p>
+                
                 <div class="form-grid two"><label>Centro X<input data-live-field="alert.x" type="number" step="1"></label><label>Topo Y<input data-live-field="alert.y" type="number" step="1"></label></div>
                 <div class="button-row"><button type="button" id="liveAlertTest" class="button">Testar alerta</button></div>
                 <details class="advanced-settings"><summary>LivePix (chaves da sua conta)</summary>
@@ -950,6 +942,16 @@
                   <div class="button-row"><button type="button" id="livepixSave" class="button primary">Salvar</button></div>
                   <p id="livepixStatus" class="hint">Não configurado.</p>
                 </details></article>
+              <article class="card background-chat-settings" data-piece="chat">
+                <div class="card-head"><div><span class="eyebrow">Chat BotRix</span><h2>Chat da transmissão</h2></div><button id="testBackgroundChat" class="button">Testar link</button></div>
+                <div class="form-grid two"><label class="switch"><input id="backgroundShowChat" type="checkbox"><span></span>Mostrar chat</label><label class="switch"><input id="backgroundShowChatTitle" type="checkbox"><span></span>Mostrar título</label><label class="span-all">Link do widget<input id="backgroundChatUrl" maxlength="4000" placeholder="https://botrix.live/widgets/chat/..."></label><label>Título<input data-background-field="chatTitle" maxlength="40"></label></div>
+                <details class="advanced-settings"><summary>Posição e aparência do chat</summary><div class="form-grid two"><label>Posição X<input data-background-field="chatX" type="number" min="-1920" max="3840"></label><label>Posição Y<input data-background-field="chatY" type="number" min="-1080" max="2160"></label><label>Largura<input data-background-field="chatWidth" type="number" min="240" max="1920"></label><label>Altura<input data-background-field="chatHeight" type="number" min="160" max="1080"></label><label>Escala<input data-background-field="chatScale" type="range" min="0.5" max="2" step="0.05"><output></output></label><label>Opacidade<input data-background-field="chatOpacity" type="range" min="0.1" max="1" step="0.05"><output></output></label><label>Arredondamento<input data-background-field="chatRadius" type="range" min="0" max="80" step="1"><output></output></label><label>Margem interna<input data-background-field="chatPadding" type="range" min="0" max="50" step="1"><output></output></label><label>Cor da moldura<input data-background-field="chatFrameColor" type="color"></label><label>Cor interna<input data-background-field="chatSurfaceColor" type="color"></label><label>Cor do título<input data-background-field="chatTextColor" type="color"></label></div></details>
+              </article>
+              <div class="obs-linked" data-piece="alert"><article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">LivePix no OBS</span><h2>Alerta no visual do SporTV</h2></div></div>
+            <p class="hint">Muda o CSS e o tamanho (860 × 240) da fonte do navegador do LivePix, com as cores dos times do jogo de agora. A voz, o som e o tempo continuam os do LivePix. O visual anterior fica guardado.</p>
+            <label>Fonte do LivePix no OBS<select id="obsLivepix"></select></label>
+            <div class="button-row"><button id="livepixApply" class="button primary" type="button">Aplicar o visual SporTV</button><button id="livepixRestore" class="button ghost" type="button">Voltar ao anterior</button><button id="livepixCopy" class="button ghost obs-free" type="button">Copiar o CSS</button></div>
+          </article></div>
             </div>
             <div class="scene-panel" data-scene-panel-content="background">
               <article class="card background-visual-card">
@@ -958,19 +960,15 @@
                 <div class="button-row image-actions"><label class="button file-button">Escolher imagem<input id="backgroundImageUpload" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button id="backgroundImageDefault" class="button">Imagem padrão</button></div>
                 <details class="advanced-settings"><summary>Aparência das faixas</summary><div class="form-grid two"><label>Encaixe<select data-background-field="imageFit"><option value="cover">Preencher e cortar</option><option value="contain">Mostrar inteira</option><option value="stretch">Esticar para 1920 × 1080</option></select></label><label>Brilho<input data-background-field="brightness" type="range" min="0.25" max="2" step="0.05"><output></output></label><label>Altura das faixas<input data-background-field="barHeight" type="range" min="32" max="180" step="1"><output></output></label><label>Tamanho dos nomes<input data-background-field="barTextSize" type="range" min="18" max="96" step="1"><output></output></label><label>Espaço entre nomes<input data-background-field="barGap" type="range" min="10" max="180" step="1"><output></output></label><label>Cor dos nomes<input data-background-field="barTextColor" type="color"></label><div id="backgroundCustomColors" class="form-grid two span-all"><label>Superior — mandante<input data-background-field="homeColor" type="color"></label><label>Inferior — visitante<input data-background-field="awayColor" type="color"></label></div></div></details>
               </article>
-              <article class="card background-chat-settings">
-                <div class="card-head"><div><span class="eyebrow">Chat BotRix</span><h2>Chat da transmissão</h2></div><button id="testBackgroundChat" class="button">Testar link</button></div>
-                <div class="form-grid two"><label class="switch"><input id="backgroundShowChat" type="checkbox"><span></span>Mostrar chat</label><label class="switch"><input id="backgroundShowChatTitle" type="checkbox"><span></span>Mostrar título</label><label class="span-all">Link do widget<input id="backgroundChatUrl" maxlength="4000" placeholder="https://botrix.live/widgets/chat/..."></label><label>Título<input data-background-field="chatTitle" maxlength="40"></label></div>
-                <details class="advanced-settings"><summary>Posição e aparência do chat</summary><div class="form-grid two"><label>Posição X<input data-background-field="chatX" type="number" min="-1920" max="3840"></label><label>Posição Y<input data-background-field="chatY" type="number" min="-1080" max="2160"></label><label>Largura<input data-background-field="chatWidth" type="number" min="240" max="1920"></label><label>Altura<input data-background-field="chatHeight" type="number" min="160" max="1080"></label><label>Escala<input data-background-field="chatScale" type="range" min="0.5" max="2" step="0.05"><output></output></label><label>Opacidade<input data-background-field="chatOpacity" type="range" min="0.1" max="1" step="0.05"><output></output></label><label>Arredondamento<input data-background-field="chatRadius" type="range" min="0" max="80" step="1"><output></output></label><label>Margem interna<input data-background-field="chatPadding" type="range" min="0" max="50" step="1"><output></output></label><label>Cor da moldura<input data-background-field="chatFrameColor" type="color"></label><label>Cor interna<input data-background-field="chatSurfaceColor" type="color"></label><label>Cor do título<input data-background-field="chatTextColor" type="color"></label></div></details>
-              </article>
+              
             </div>
-
-            <div class="scene-panel" data-scene-panel-content="lineup">
-              <article class="card lineup-visual-card"><span class="eyebrow">Escalação</span><h2>Conteúdo desta cena</h2><div class="form-grid two"><label>Equipe<select id="visualLineupMode"><option value="home">Somente casa</option><option value="away">Somente visitante</option><option value="both">Os dois times</option></select></label><label>Apresentação<select id="visualLineupPresentation"><option value="sequence">Sequência completa</option><option value="board">Quadro tático</option></select></label><label>Jogo exibido<select id="visualLineupGameSelect"></select></label></div><div class="button-row"><button id="visualLineupReplay" class="button primary">Reproduzir</button></div><div class="button-row"><label class="switch"><input id="visualLineupShowBench" type="checkbox"><span></span>Mostrar banco</label><label class="switch"><input id="visualLineupShowCoach" type="checkbox"><span></span>Mostrar treinador</label></div></article>
-            </div>
-          </div>
-
-          <aside class="scene-preview-column"><article class="card preview-card"><div class="card-head"><div><span class="eyebrow">Prévia 1920 × 1080</span><h2 id="previewVisualName">Cena do OBS</h2></div><span class="live-preview-badge">AO VIVO</span></div><div class="overlay-preview"><iframe id="visualPreviewFrame" src="overlay.html?preview=1&amp;visual=visual_1" title="Prévia da cena"></iframe></div><p class="hint">As alterações aparecem aqui automaticamente.</p></article></aside>
+          <div class="obs-linked"><article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">Live</span><h2>Montar a live no OBS</h2></div></div>
+            <p class="hint">Cria a cena e põe a câmera, a captura, o placar e o alerta no lugar e no tamanho certos. Nada do que você já tem é apagado.</p>
+            <p id="obsSceneWarning" class="obs-status" data-tone="bad" hidden>A cena escolhida em Cenas do OBS não usa o Modelo SporTV: a montagem só aparece nele.</p>
+            <div class="form-grid two"><label>Montagem<select id="obsLayout"><option value="C">C · Câmera e campo lado a lado</option><option value="B">B · Câmera grande</option><option value="D">D · Captura do jogo</option></select></label><label>Nome da cena no OBS<input id="obsSceneName" maxlength="80"></label><label>Fonte do placar<select id="obsBoard"></select></label><label>Minha câmera<select id="obsCamera"></select></label><label>Captura do jogo (só na D)<select id="obsCapture"></select></label></div>
+            <div class="button-row"><button id="obsBuild" class="button primary" type="button">Montar no OBS</button><button id="obsArrange" class="button" type="button">Só arrumar as posições</button><button id="obsBuildGo" class="button" type="button">Ir para esta cena com a faixa ciano</button></div>
+          </article></div>
+        </div>
         </div>
       </section>
 
@@ -989,30 +987,23 @@
             <div id="obsChecks" class="obs-checks"></div>
             <p class="hint">Os vídeos das transições ficam em <b>public/obs</b>, na pasta do programa. O OBS não deixa criar Stinger por aqui: essa parte é feita nele, uma vez só.</p>
           </article>
-          <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">3 · Cena da live</span><h2>Montar a cena no OBS</h2></div></div>
-            <p class="hint">Cria a cena e põe a câmera, a captura, o placar e o alerta no lugar e no tamanho certos. Nada do que você já tem é apagado.</p>
-            <p id="obsSceneWarning" class="obs-status" data-tone="bad" hidden>A cena escolhida em Cenas do OBS não usa o Modelo SporTV: a montagem só aparece nele.</p>
-            <div class="form-grid two"><label>Montagem<select id="obsLayout"><option value="C">C · Câmera e campo lado a lado</option><option value="B">B · Câmera grande</option><option value="D">D · Captura do jogo</option></select></label><label>Nome da cena no OBS<input id="obsSceneName" maxlength="80"></label><label>Fonte do placar<select id="obsBoard"></select></label><label>Minha câmera<select id="obsCamera"></select></label><label>Captura do jogo (só na D)<select id="obsCapture"></select></label></div>
-            <div class="button-row"><button id="obsBuild" class="button primary" type="button">Montar no OBS</button><button id="obsArrange" class="button" type="button">Só arrumar as posições</button><button id="obsBuildGo" class="button" type="button">Ir para esta cena com a faixa ciano</button></div>
-          </article>
-          <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">4 · LivePix</span><h2>Alerta no visual do SporTV</h2></div></div>
-            <p class="hint">Muda o CSS e o tamanho (860 × 240) da fonte do navegador do LivePix, com as cores dos times do jogo de agora. A voz, o som e o tempo continuam os do LivePix. O visual anterior fica guardado.</p>
-            <label>Fonte do LivePix no OBS<select id="obsLivepix"></select></label>
-            <div class="button-row"><button id="livepixApply" class="button primary" type="button">Aplicar o visual SporTV</button><button id="livepixRestore" class="button ghost" type="button">Voltar ao anterior</button><button id="livepixCopy" class="button ghost obs-free" type="button">Copiar o CSS</button></div>
-          </article>
-          <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">5 · Troca de cena</span><h2>Transições e vinhetas</h2></div></div>
+          
+          
+          
+          
+        </div>
+        <div class="is-gone"><article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">5 · Troca de cena</span><h2>Transições e vinhetas</h2></div></div>
             <div class="form-grid two"><label>Cena de destino<select id="obsWipeScene"></select></label><label>Vinheta<select id="obsVinhetaKind"><option value="highlights">Melhores Momentos</option><option value="halftime">Intervalo Campeão</option></select></label></div>
             <div class="button-row"><button id="obsWipeCyan" class="button primary" type="button">Faixa ciano</button><button id="obsWipePurple" class="button" type="button">Faixa roxa</button><button id="obsVinhetaGo" class="button" type="button">Vinheta e troca</button></div>
-          </article>
-          <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">6 · ShaderFilter</span><h2>Modelos de recorte</h2></div></div>
+          </article></div>
+        <h2 class="obs-section">Cobrir o placar da emissora</h2>
+        <div class="obs-remover-grid">
+          <div class="obs-remover-side">
+            <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">ShaderFilter</span><h2>Modelos de recorte</h2></div></div>
             <p class="hint">Guarde os recortes marcados na foto, aqui embaixo, para usar de novo em outra fonte ou outro dia.</p>
             <div class="form-grid two"><label>Modelos salvos<select id="obsModels"></select></label><label>Nome do modelo<input id="obsModelName" maxlength="60" placeholder="Ex.: SporTV, canto esquerdo"></label></div>
             <div class="button-row"><button id="obsModelApply" class="button primary" type="button">Aplicar na fonte</button><button id="obsModelSave" class="button" type="button">Salvar os de agora</button><button id="obsModelDelete" class="button danger ghost" type="button">Excluir</button></div>
           </article>
-        </div>
-        <h2 class="obs-section">Cobrir o placar da emissora</h2>
-        <div class="obs-remover-grid">
-          <div class="obs-remover-side">
             <article class="card obs-need-conn"><div class="card-head"><div><span class="eyebrow">Passo 1</span><h2>Onde está a transmissão</h2></div></div>
               <label>Fonte do OBS com o jogo<select id="obsSource"></select></label>
               <div class="button-row"><button id="obsShot" class="button" type="button">Tirar foto da fonte</button></div>
@@ -1052,7 +1043,7 @@
         </article>
 
         <article id="buttonsCard" class="card">
-          <span class="eyebrow">Stream deck · ampligame · outros</span><h2>Botões</h2>
+          <span class="eyebrow">Stream Deck · Ampligame · outros</span><h2>Botões</h2>
           <div id="buttonsLocal">
             <p class="hint"><b>Arquivos prontos:</b> o programa cria uma pasta com um arquivo por comando. No programa do teclado, use a ação Abrir e escolha o arquivo.</p>
             <div class="button-row"><button type="button" class="button primary" id="buttonsMake">Criar a pasta dos botões</button><button type="button" class="button" id="buttonsOpen" disabled>Abrir a pasta</button></div>

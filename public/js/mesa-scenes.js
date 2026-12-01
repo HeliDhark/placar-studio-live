@@ -154,15 +154,15 @@
     const video = await request('GetVideoSettings').catch(() => ({}));
     await request('SetSceneItemTransform', { sceneName, sceneItemId, sceneItemTransform: { positionX: 0, positionY: 0, rotation: 0, alignment: 5, boundsType: 'OBS_BOUNDS_STRETCH', boundsAlignment: 0, boundsWidth: Number(video.baseWidth) || 1920, boundsHeight: Number(video.baseHeight) || 1080 } });
   }
-  async function putBoard(sceneName) {
-    let name = boardInput;
+  async function putBoard(sceneName, url = control.activeOverlayUrl(), input = boardInput) {
+    let name = input;
     let id;
     if (name) ({ sceneItemId: id } = await request('CreateSceneItem', { sceneName, sourceName: name, sceneItemEnabled: true }));
     else {
       name = 'Placar';
       const { inputs = [] } = await request('GetInputList');
       for (let n = 2; inputs.some(item => item.inputName === name); n += 1) name = `Placar ${n}`;
-      ({ sceneItemId: id } = await request('CreateInput', { sceneName, inputName: name, inputKind: 'browser_source', inputSettings: { url: control.activeOverlayUrl(), width: 1920, height: 1080, fps: 60, fps_custom: true }, sceneItemEnabled: true }));
+      ({ sceneItemId: id } = await request('CreateInput', { sceneName, inputName: name, inputKind: 'browser_source', inputSettings: { url, width: 1920, height: 1080, fps: 60, fps_custom: true }, sceneItemEnabled: true }));
     }
     await full(sceneName, id);
     return name;
@@ -181,6 +181,52 @@
   });
   act('#mesaWarnBoard', scene => putBoard(scene));
   act('#mesaWarnOnly', scene => putOnly(scene, A.LINK_IDS.filter(id => chosen.has(id))));
+
+  // Cenas do OBS › Pôr no OBS: a cena em edição numa cena do OBS (a mesma fonte, se já existir).
+  $('#scenePut').addEventListener('click', async event => {
+    const node = event.currentTarget;
+    if (!online()) { control.toast('Conecte o OBS primeiro (botão no menu).', true); return; }
+    node.disabled = true;
+    try {
+      const rules = window.PlacarObsSceneRules;
+      const current = await request('GetCurrentProgramScene');
+      const scene = $('#scenePutTarget').value || text(current.currentProgramSceneName || current.sceneName);
+      const visual = control.activeVisual();
+      const url = `${control.obsOrigin()}/overlay.html?visual=${encodeURIComponent(visual.id)}`;
+      const { inputs = [] } = await request('GetInputList');
+      let found = '';
+      for (const item of inputs.filter(entry => /^browser_source/.test(entry.unversionedInputKind || entry.inputKind || ''))) {
+        const address = ((await request('GetInputSettings', { inputName: item.inputName }).catch(() => ({}))).inputSettings || {}).url;
+        if (rules.isBoardUrl(address, url)) { found = item.inputName; break; }
+      }
+      const { sceneItems = [] } = await request('GetSceneItemList', { sceneName: scene });
+      if (found && sceneItems.some(item => item.sourceName === found)) control.toast(`"${found}" já está em "${scene}".`);
+      else { const name = await putBoard(scene, url, found); control.toast(`"${name}" posto em "${scene}", por cima do que já tem.`); }
+    } catch (error) { control.toast(error.message, true); } finally { node.disabled = false; }
+  });
+  document.querySelectorAll('[data-page-target="scenes"]').forEach(node => node.addEventListener('click', async () => {
+    if (!online()) return;
+    const { scenes = [] } = await request('GetSceneList').catch(() => ({}));
+    const select = $('#scenePutTarget');
+    const keep = select.value;
+    select.replaceChildren(new Option('A cena que está no ar', ''), ...scenes.map(item => item.sceneName).reverse().map(name => new Option(name, name)));
+    select.value = scenes.some(item => item.sceneName === keep) ? keep : '';
+  }));
+  // Menu: ligação com o OBS em qualquer página. Sem senha guardada, abre a página OBS.
+  const side = $('#sideObs');
+  function paintSide() {
+    const on = online();
+    side.classList.toggle('is-on', on);
+    const label = on ? 'OBS conectado' : 'OBS desconectado';
+    if (side.querySelector('span').textContent !== label) side.querySelector('span').textContent = label;
+  }
+  side.addEventListener('click', () => {
+    if (online()) { control.openPage('obsremove'); return; }
+    if (!$('#obsPassword').value && !window.PlacarObsRemote) control.openPage('obsremove');
+    $('#obsConnect').click();
+    setTimeout(paintSide, 1500);
+  });
+  setInterval(paintSide, 1000);
 
   // ---- Para onde vai a arte ----
   document.querySelectorAll('[data-mesa-dest]').forEach(node => node.addEventListener('click', () => {
