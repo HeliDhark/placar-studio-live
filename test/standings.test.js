@@ -21,6 +21,21 @@ function competition(rows, format = {}, extra = {}) {
 }
 const row = (teamId, w, d, l, gf, ga) => ({ teamId, w, d, l, gf, ga });
 
+test('geral: mini e completa usam ranking único e projetam jogos do outro grupo', () => {
+  const catalog = catalogOf(['a','b','c','d']);
+  const groups = [{id:'general',name:'Grupo A'}, {id:'B',name:'Grupo B'}];
+  const c = { ...competition([], {groups}), id:'cup', name:'Copa', standings:{
+    general:[row('a',1,0,0,1,0),row('b',0,0,1,0,1)], B:[row('c',0,1,0,0,0),row('d',0,1,0,0,0)] } };
+  catalog.competitions = [c];
+  const live = {cup:{games:[{groupId:'B',homeId:'d',awayId:'c',homeScore:1,awayScore:0,status:'live'}]}};
+  for (const kind of ['mini','full']) {
+    const snap = S.tableSnapshot(catalog,{competitionId:'cup',groupId:S.generalGroupId(groups),kind,mode:'all',live:true},null,live);
+    assert.deepEqual(plain(snap.pages[0].map(r=>[r.name,r.position,r.p])), [['D',1,4],['A',2,3],['C',3,1],['B',4,0]]);
+    assert.match(snap.title,/CLASSIFICAÇÃO GERAL/);
+    assert.equal(snap.pages[0][0].delta,2);
+  }
+});
+
 test('classificação: P, J e SG calculados; ordena por pontos', () => {
   const comp = competition([row('a', 1, 1, 1, 3, 3), row('b', 2, 0, 1, 4, 2)]);
   const table = plain(S.standingsTable(comp, catalogOf(['a', 'b'])));

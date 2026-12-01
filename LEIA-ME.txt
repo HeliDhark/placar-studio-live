@@ -1,5 +1,7 @@
-PLACAR STUDIO LIVE 1.0.168
+PLACAR STUDIO LIVE 1.0.169
 Edição enxuta baseada no design do Placar Studio 5.4.0
+
+Novidades da 1.0.169: classificação geral nas tabelas mini e completa e edição da rodada de outro grupo na aba Tabelas.
 
 Novidades da 1.0.168: jogos do Banco nas artes do centro e do canto, artilharia e melhor em campo com fonte manual.
 

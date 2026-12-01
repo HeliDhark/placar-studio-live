@@ -257,12 +257,13 @@
       const previousGroup = groupSelect.value;
       groupSelect.textContent = '';
       groups.forEach(group => groupSelect.appendChild(new Option(group.name, group.id)));
-      // Todos os grupos: uma página por grupo, um depois do outro.
-      if (groups.length > 1) groupSelect.appendChild(new Option('Todos os grupos', 'all'));
+      const general = window.PlacarStandings.generalGroupId(groups);
+      if (groups.length > 1) groupSelect.appendChild(new Option('Classificação geral', general));
       if (groups.length > 1) groupSelect.appendChild(new Option('Todos os grupos (numa tela, Geométrico e TV)', 'grid'));
-      if (groups.some(group => group.id === previousGroup) || (['all', 'grid'].includes(previousGroup) && groups.length > 1)) groupSelect.value = previousGroup;
+      if (groups.some(group => group.id === previousGroup) || ([general, 'grid'].includes(previousGroup) && groups.length > 1)) groupSelect.value = previousGroup;
     }
     $('#tableGroupField').style.display = groups.length ? '' : 'none';
+    renderGroupEditor(competition, groups, groupSelect.value);
     const mode = $('#tableMode').value;
     $('#tablePageField').style.display = mode === 'page' ? '' : 'none';
     $('#tableTopField').style.display = mode === 'top' ? '' : 'none';
@@ -319,7 +320,7 @@
   }
   const roundTeams = (competition, groupId) => {
     const rows = competition ? window.PlacarStandings.tableRows(competition, groupId).map(row => row.teamId) : [];
-    return rows.length ? rows : (competition && competition.participantIds) || [];
+    return rows.length || competition?.format?.groups?.length ? rows : (competition && competition.participantIds) || [];
   };
   let roundPickToken = '';
   // Consulta local do operador. Só o botão Mostrar envia a rodada escolhida para a arte.
@@ -473,6 +474,33 @@
         textContent: `${item.homeAbbr || item.homeName} ${item.homeScore} × ${item.awayScore} ${item.awayAbbr || item.awayName} · ${STATUS_LABELS[item.status]}${minute} · SofaScore${note}`
       }));
     });
+    appendRoundRows(box, competition, groupId, tableTeams, name);
+  }
+
+  function renderGroupEditor(competition, groups, displayed) {
+    const editor = $('#tableGroupEditor');
+    editor.hidden = !groups.length;
+    if (!groups.length) return;
+    const pick = $('#tableEditGroup');
+    const context = JSON.stringify([competition.id, displayed, groups]);
+    if (pick.dataset.context !== context) {
+      pick.replaceChildren(...groups.map(g => new Option(g.name, g.id)));
+      pick.value = groups.some(g => g.id === displayed) ? displayed : groups[0].id;
+      pick.dataset.context = context;
+    }
+    if (!editor.open) return;
+    const box = $('#tableEditGames');
+    const ids = roundTeams(competition, pick.value);
+    const names = new Map((state().catalog.teams || []).map(team => [team.id, team.name]));
+    const token = JSON.stringify([context, pick.value, ids.map(id => [id, names.get(id)]), roundGames(competition.id), competition.tableMode]);
+    if (box.dataset.token === token) return;
+    box.dataset.token = token;
+    box.replaceChildren();
+    appendRoundRows(box, competition, pick.value, ids, id => names.get(id) || '?');
+  }
+
+  function appendRoundRows(box, competition, groupId, tableTeams, name) {
+    const byMatches = competition.tableMode === 'matches';
     const all = roundGames(competition.id);
     all.forEach((item, index) => {
       if ((item.groupId || 'main') !== groupId) return;
@@ -505,20 +533,18 @@
     });
   }
 
-  function addRoundGame() {
-    const id = roundCompetitionId();
+  function addRoundGame(id = roundCompetitionId(), selectedGroup) {
     createEmptyTable(id);
     const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
     if (!competition) return control.toast('Escolha uma competição.', true);
-    const groupId = roundGroupId(competition);
+    const groupId = selectedGroup || roundGroupId(competition);
     const teams = roundTeams(competition, groupId);
     if (teams.length < 2) return control.toast('A competição precisa de pelo menos dois times.', true);
     patchRound(competition.id, [...roundGames(competition.id), { id: `jogo_${Date.now()}`, groupId, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live' }]);
   }
 
   // Fechar rodada: os jogos encerrados (inclusive o da transmissão) entram na tabela oficial do Banco.
-  function closeRoundNow() {
-    const id = roundCompetitionId();
+  function closeRoundNow(id = roundCompetitionId()) {
     const catalogData = state().catalog || {};
     const original = (catalogData.competitions || []).find(item => item.id === id);
     if (!original) return control.toast('Escolha uma competição com tabela.', true);
@@ -1276,8 +1302,12 @@
     $$('[data-table-kind]').forEach(button => button.addEventListener('click', () => { tableKind = button.dataset.tableKind === 'full' ? 'full' : 'mini'; renderTableCard(); }));
     ['#tableCompetition', '#tableGroup', '#tableMode'].forEach(selector => $(selector).addEventListener('change', renderTableCard));
     $('#tableShowButton').addEventListener('click', showTable);
-    $('#tableAddGame').addEventListener('click', addRoundGame);
-    $('#tableCloseRound').addEventListener('click', closeRoundNow);
+    $('#tableAddGame').addEventListener('click', () => addRoundGame());
+    $('#tableEditGroup').addEventListener('change', renderTableCard);
+    $('#tableGroupEditor').addEventListener('toggle', renderTableCard);
+    $('#tableEditAdd').addEventListener('click', () => addRoundGame($('#tableCompetition').value || game().match.catalogCompetitionId, $('#tableEditGroup').value));
+    $('#tableCloseRound').addEventListener('click', () => closeRoundNow());
+    $('#tableEditClose').addEventListener('click', () => closeRoundNow($('#tableCompetition').value || game().match.catalogCompetitionId));
     // Jogos da rodada pelo SofaScore: liga/desliga e cadastra os times que faltam.
     const feedCompetitionId = roundCompetitionId;
     ['#roundCompetition', '#roundGroup'].forEach(selector => $(selector).addEventListener('change', event => { event.target.blur(); roundToken = ''; renderRoundCard(); }));

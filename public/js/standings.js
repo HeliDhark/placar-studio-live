@@ -45,7 +45,24 @@
     return withRound(rows, { games: games.filter(game => game.status === 'finished') }, groupId);
   }
 
+  function generalGroupId(groups = []) {
+    let id = 'general';
+    while (groups.some(group => group.id === id)) id += '_';
+    return id;
+  }
+
   function tableRows(competition, groupId = 'main') {
+    if (groupId === generalGroupId(competition.format?.groups)) {
+      const totals = new Map();
+      for (const group of competition.format?.groups || []) {
+        for (const row of tableRows(competition, group.id)) {
+          const total = totals.get(row.teamId) || { teamId: row.teamId };
+          for (const stat of ['w', 'd', 'l', 'gf', 'ga']) total[stat] = number(total[stat]) + number(row[stat]);
+          totals.set(row.teamId, total);
+        }
+      }
+      return [...totals.values()];
+    }
     return competition.tableMode === 'matches' ? rowsFromMatches(competition, groupId) : (competition.standings || {})[groupId] || [];
   }
 
@@ -127,7 +144,12 @@
     const official = order(base, competition, groupId);
     const officialPosition = new Map(official.map(item => [item.teamId, item.position]));
     const projection = round && competition.tableMode === 'matches' ? { games: projectedGames(competition, round.games || []) } : round;
-    const rows = projection ? order(withRound(base, projection, groupId), competition, groupId) : official;
+    let projected = projection;
+    if (projection && groupId === generalGroupId(competition.format?.groups)) {
+      const members = new Map(competition.format.groups.map(group => [group.id, new Set(tableRows(competition, group.id).map(row => row.teamId))]));
+      projected = { games: projection.games.filter(g => members.get(g.groupId)?.has(g.homeId) && members.get(g.groupId).has(g.awayId)).map(g => ({ ...g, groupId })) };
+    }
+    const rows = projected ? order(withRound(base, projected, groupId), competition, groupId) : official;
     return rows.map(item => {
       // Vaga garantida (ex.: campeão de outra competição): a cor da faixa escolhida, em qualquer posição.
       const guaranteed = item.guaranteedZone ? zones.find(entry => entry.name === item.guaranteedZone) || null : null;
@@ -324,7 +346,7 @@
     const groups = ((competition.format || {}).groups) || [];
     // "Todos os grupos": uma página por grupo (cada uma com o seu título), com o mesmo recorte em cada grupo.
     const allGroups = request.groupId === 'all' && groups.length > 0;
-    const group = groups.find(item => item.id === request.groupId) || groups[0] || null;
+    const group = request.groupId === generalGroupId(groups) && groups.length ? { id: request.groupId, name: 'Classificação geral' } : groups.find(item => item.id === request.groupId) || groups[0] || null;
     const live = (liveRounds || {})[competition.id] || {};
     const round = request.live ? liveRound(competition, live.games || [], game, live.closedGameId || '', live.feed || null, live.closedEventIds || [], live.official || null) : null;
     const size = request.kind === 'full' ? 20 : 10;
@@ -384,5 +406,5 @@
   }
 
   window.PlacarStandings = {
-    emptyTable, rowsFromMatches, tableRows, TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
+    emptyTable, rowsFromMatches, tableRows, generalGroupId, TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
 })();
