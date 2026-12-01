@@ -577,5 +577,8 @@
   setInterval(() => { if (open() && online()) readStatus().catch(() => {}); else if (open()) renderStatus(); }, 2000);
   document.querySelectorAll('[data-page-target]').forEach(node => node.addEventListener('click', () => setTimeout(follow, 0)));
 
-  window.PlacarMesa = { connected, event: onEvent };
+  window.PlacarMesa = {
+    // Botões do teclado: próxima cena e canal de áudio pelo número que a Mesa mostra.
+    next: number => { const scene = obs.scenes[number - 1]; if (scene) setNext(scene); return Boolean(scene); },
+    channel: number => (obs.inputs[number - 1] || {}).name || '', connected, event: onEvent };
 })();

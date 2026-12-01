@@ -1942,7 +1942,7 @@ function isLoopback(req) {
 
 // Exportar pacote: programa + banco limpo para compartilhar. Só entra o que está nestas listas.
 const PACKAGE_ROOT = 'Placar-Studio-Live';
-const PACKAGE_FILES = ['server.js', 'zip-export.js', 'youtube-tracks.js', 'roblox-players.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
+const PACKAGE_FILES = ['server.js', 'zip-export.js', 'youtube-tracks.js', 'roblox-players.js', 'botoes.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
   'LEIA-ME.txt', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'ANTON-OFL.txt', 'Placar Studio Live.exe', 'tools/cloudflared.exe'];
 const PACKAGE_FOLDERS = ['public', 'runtime', 'node_modules', 'windows-feeder', 'launcher', 'licenses'];
 
@@ -4173,6 +4173,36 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // Botões (Stream Deck, Ampligame): comando por endereço, só deste computador e com a chave.
+    if (url.pathname.startsWith('/botao/')) {
+      if (!isLoopback(req) || !localAccess(req, url.pathname) || !['GET', 'POST'].includes(req.method)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
+      if (!buttons.allowed(url.searchParams.get('chave'))) return sendJson(res, 403, { ok: false, message: 'Chave errada.' });
+      const { status, ...result } = await buttons.run(cleanId(url.pathname.slice('/botao/'.length)));
+      return sendJson(res, status, result);
+    }
+    if (url.pathname === '/api/botoes' || url.pathname === '/api/botoes/fila') {
+      if (!isLoopback(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
+      if (url.pathname === '/api/botoes/fila') {
+        if (req.method === 'GET') return buttons.wait(res, true);
+        buttons.ack(JSON.parse(await readBody(req, 2048) || '{}'));
+        return sendJson(res, 200, { ok: true });
+      }
+      if (req.method === 'POST') {
+        const body = JSON.parse(await readBody(req, 2048) || '{}');
+        if (body.action === 'files') return sendJson(res, 200, buttons.writeFiles());
+        if (body.action === 'address') return sendJson(res, 200, { address: buttons.address(cleanId(body.id)) });
+        if (body.action === 'key') { buttons.newKey(); if (buttons.hasFiles()) buttons.writeFiles(); return sendJson(res, 200, { ok: true }); }
+        if (body.action === 'run') { const { status, ...result } = await buttons.run(cleanId(body.id)); return sendJson(res, 200, result); }
+        if (body.action === 'open') {
+          if (!buttons.hasFiles()) return sendJson(res, 409, { message: 'Crie a pasta primeiro.' });
+          spawn('explorer.exe', [buttons.files], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+          return sendJson(res, 200, { ok: true });
+        }
+        return sendJson(res, 400, { message: 'Pedido inválido.' });
+      }
+      return sendJson(res, 200, { commands: buttons.COMMANDS.map(({ id, label, group, where }) => ({ id, label, group, where })), folder: buttons.files, hasFiles: buttons.hasFiles() });
+    }
+
     // Fonte só da vinheta: o pedido, o volume e o sinal de vida (o painel espera ela carregar).
     if (url.pathname === '/api/vinheta') {
       if (req.method === 'POST') vinhetaAlive = Date.now();
@@ -4510,6 +4540,17 @@ function syncWindowsFeederProcess(forceRestart = false) {
 // LivePix (opcional): alerta de doação no visual do placar. As chaves ficam em livepix.json (fora do estado que vai
 // para o painel, o placar e o controle remoto). O servidor consulta as mensagens novas a cada poucos segundos; a
 // primeira leitura só marca as que já existiam. Mensagem marcada pela moderação (flagged) não aparece.
+// Botões: os comandos passam pelo mesmo /api/patch do painel.
+const buttons = require('./botoes').create({
+  folder: dataRoot, root, port,
+  getState: () => state,
+  onAir: () => [...overlayOnAir.values()].filter(entry => !entry.hidden && Date.now() - entry.at < 7000).flatMap(entry => entry.items.map(item => item.key)).filter(Boolean),
+  send: async patch => {
+    const reply = await fetch(`http://127.0.0.1:${port}/api/patch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+    if (!reply.ok) throw new Error(await reply.text());
+  }
+});
+
 const LIVEPIX_FILE = path.join(dataRoot, 'livepix.json');
 const LIVEPIX_OAUTH = process.env.LIVEPIX_OAUTH_URL || 'https://oauth.livepix.gg/oauth2/token';
 const LIVEPIX_API = process.env.LIVEPIX_API_URL || 'https://api.livepix.gg/v2';

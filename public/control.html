@@ -1025,6 +1025,18 @@
           
         </article>
 
+        <article id="buttonsCard" class="card">
+          <span class="eyebrow">STREAM DECK · AMPLIGAME · OUTROS</span><h2>Botões</h2>
+          <p id="buttonsRemote" class="hint" hidden>Disponível só no PC do placar.</p>
+          <div id="buttonsLocal">
+            <p class="hint"><b>Arquivos prontos:</b> o programa cria uma pasta com um arquivo por comando. No programa do teclado, use a ação Abrir e escolha o arquivo.</p>
+            <div class="button-row"><button type="button" class="button primary" id="buttonsMake">Criar a pasta dos botões</button><button type="button" class="button" id="buttonsOpen" disabled>Abrir a pasta</button></div>
+            <code id="buttonsFolder" class="art-url"></code>
+            <div class="form-grid two"><label>Comando<select id="buttonsCommand"></select></label><div class="button-row"><button type="button" class="button" id="buttonsTest">Testar</button><button type="button" class="button" id="buttonsCopy">Copiar endereço</button><button type="button" class="button danger ghost" id="buttonsKey">Trocar a chave</button></div></div>
+            <p class="hint">O endereço serve para teclados que mandam o pedido em segundo plano. Toque duplo conta um só. As artes repetem o último conteúdo usado; no ar, o mesmo botão retira. Os comandos da Mesa e do OBS precisam do painel aberto e do OBS conectado.</p>
+          </div>
+        </article>
+
         <article class="card backup-card"><span class="eyebrow">SEGURANÇA</span><h2>Backup completo</h2><p class="hint">Inclui jogos, cenas, configurações e todo o banco esportivo.</p><div class="button-row"><button id="exportState" class="button">Exportar backup</button><label class="button file-button">Importar backup<input id="importState" type="file" accept="application/json"></label></div></article>
 
         <details id="settingsAdvanced" class="workflow-panel settings-advanced">
@@ -1116,6 +1128,7 @@
   <script src="js/sportv-live.js?v=1.0.156"></script>
   <script src="js/obs-scene.js?v=1.0.156"></script>
   <script src="js/scene-arts.js?v=1.0.156"></script>
+  <script src="js/buttons.js?v=1.0.156"></script>
   <script src="js/mesa.js?v=1.0.156"></script>
 </body>
 </html>
