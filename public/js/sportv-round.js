@@ -20,10 +20,11 @@
     if (days === -1) return 'ONTEM';
     return Math.abs(days) <= 6 ? DAYS[start.getDay()] : `${two(start.getDate())}/${two(start.getMonth() + 1)}`;
   }
-  function sportvRoundView(catalog, liveRounds, competitionId, game, nowMs, logos = []) {
+  function sportvRoundView(catalog, liveRounds, competitionId, game, nowMs, logos = [], selection) {
     const competition = ((catalog && catalog.competitions) || []).find(item => item.id === competitionId);
     const live = (liveRounds || {})[competitionId] || {};
-    const feed = live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
+    const feed = selection ? window.PlacarRealGames.selectedRound(catalog, competition, live, selection)
+      : live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
     const list = feed ? feed.games : (Array.isArray(live.games) ? live.games : []);
     if (!competition || !list.length) return null;
     const teams = (catalog && catalog.teams) || [];
@@ -33,14 +34,14 @@
     const cards = list.map((item, order) => {
       const home = teamOf(item.homeId, item.homeName, item.homeAbbr);
       const away = teamOf(item.awayId, item.awayName, item.awayAbbr);
-      const mine = Boolean(item.homeId && item.homeId === side('home') && item.awayId === side('away'));
-      const status = item.status === 'live' || item.status === 'finished' ? item.status : 'pending';
+      const mine = Boolean(item.homeId && item.homeId === side('home') && item.awayId === side('away') && (!selection || window.PlacarRealGames.broadcastEvent(game, item.eventId)));
+      const status = item.status || 'pending';
       const start = Number(item.startAt) > 0 ? new Date(Number(item.startAt) * 1000) : null;
       const day = dayLabel(item.startAt, nowMs);
       return {
         order, startAt: Number(item.startAt) || 0, home, away,
-        score: status === 'pending' ? null : [Math.round(Number(item.homeScore) || 0), Math.round(Number(item.awayScore) || 0)],
-        when: status === 'live' ? 'AGORA' : status === 'finished' ? (day || 'ENCERRADO') : day,
+        score: (status === 'live' || status === 'finished') && (!selection || (item.homeScore != null && item.awayScore != null)) ? [Number(item.homeScore) || 0, Number(item.awayScore) || 0] : null,
+        when: status === 'postponed' ? 'ADIADO' : status === 'cancelled' ? 'CANCELADO' : status === 'live' ? 'AGORA' : status === 'finished' ? (day || 'ENCERRADO') : day,
         hour: status === 'pending' && start ? `${two(start.getHours())}:${two(start.getMinutes())}` : '',
         logos: mine && status !== 'finished' ? logos.slice(0, 2) : [],
         place: [mine ? upper(match.stadium) : '', (mine && upper(match.city)) || home.city].filter(Boolean)
@@ -48,7 +49,7 @@
     });
     // Ordem do dia e hora; sem horário fica no fim, na ordem em que veio.
     cards.sort((a, b) => (a.startAt || Infinity) - (b.startAt || Infinity) || a.order - b.order);
-    return { title: upper(competition.name).replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), round: feed && feed.round ? `${feed.round}ª RODADA` : '', cards };
+    return { title: upper(competition.name).replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), round: [feed && feed.round ? `${feed.round}ª RODADA` : '', upper(feed && feed.stage)].filter(Boolean).join(' · '), cards };
   }
 
   // ---- Movimentos (ms; medidos) ----
@@ -273,7 +274,7 @@
     if (window.PlacarSportvSound) window.PlacarSportvSound.play(0.35);
     loop();
   }
-  const read = (game, state) => sportvRoundView(state.catalog, state.liveRounds, request.competitionId || (game.match && game.match.catalogCompetitionId) || '', game, Date.now(), state.logos || []);
+  const read = (game, state) => sportvRoundView(state.catalog, state.liveRounds, request.competitionId || (game.match && game.match.catalogCompetitionId) || '', game, Date.now(), state.logos || [], request.calendarRound);
   function build() {
     const root = document.getElementById('sportvRoundRoot');
     if (!root) return false;

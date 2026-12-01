@@ -443,20 +443,58 @@ function normalizeOfficialFeed(source) {
 // Número opcional (pênaltis, agregado): vazio continua vazio (null), não vira 0.
 const optionalScore = value => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Math.max(0, Math.min(99, Math.floor(Number(value)))));
 
-function normalizeLiveRounds(source) {
+const providerId = value => /^[1-9]\d{0,11}$/.test(String(value ?? '')) ? String(value) : '';
+
+function selectedSeason(competition) {
+  const item = competition && competition.sofaSeason;
+  const tournamentId = providerId(competition?.externalIds?.sofascore);
+  if (!tournamentId || !safeObject(item) || providerId(item.tournamentId) !== tournamentId || !providerId(item.id)) return null;
+  return { tournamentId, id: String(item.id), name: cleanText(item.name, 100) || String(item.id), autoUpdate: item.autoUpdate !== false };
+}
+
+function sameEdition(value, season) {
+  return !!value && !!season && value.tournamentId === season.tournamentId && value.seasonId === season.id;
+}
+
+function normalizeSeasonCalendar(source) {
+  if (!safeObject(source) || !providerId(source.tournamentId) || !providerId(source.seasonId)
+    || !Array.isArray(source.games) || source.games.length > 10000) return null;
+  const games = new Map();
+  for (const row of source.games) {
+    if (!safeObject(row) || !providerId(row.eventId) || !row.homeName || !row.awayName
+      || !['pending','live','finished','postponed','cancelled'].includes(row.status)) return null;
+    const eventId = String(row.eventId);
+    const scored = row.status === 'finished' || row.status === 'live';
+    games.set(eventId, {
+      eventId, round: Math.max(0, Math.floor(Number(row.round) || 0)), stage: cleanText(row.stage, 100),
+      homeExternalId: providerId(row.homeExternalId), awayExternalId: providerId(row.awayExternalId),
+      homeName: cleanText(row.homeName, 100), awayName: cleanText(row.awayName, 100),
+      startAt: Math.max(0, Math.floor(Number(row.startAt) || 0)), status: row.status,
+      homeScore: scored ? optionalScore(row.homeScore) : null, awayScore: scored ? optionalScore(row.awayScore) : null
+    });
+  }
+  return { tournamentId: String(source.tournamentId), seasonId: String(source.seasonId), games: [...games.values()],
+    updatedAt: Math.max(0, Number(source.updatedAt) || 0), attemptedAt: Math.max(0, Number(source.attemptedAt) || 0),
+    error: cleanText(source.error, 220) };
+}
+
+function normalizeLiveRounds(source, competitions = []) {
   const rounds = safeObject(source) ? source : {};
-  return Object.fromEntries(Object.entries(rounds).filter(([id, round]) => cleanId(id) && safeObject(round)).slice(0, 30)
+  const pinnedIds = new Set(competitions.filter(selectedSeason).map(c => c.id));
+  return Object.fromEntries(Object.entries(rounds).filter(([id, round]) => cleanId(id) && safeObject(round))
+    .filter(([id], index) => index < 30 || pinnedIds.has(id))
     .map(([id, round]) => {
       const feed = normalizeRoundFeed(round.feed);
       const official = normalizeOfficialFeed(round.official);
       const cup = normalizeOfficialFeed(round.cup);
+      const calendar = normalizeSeasonCalendar(round.calendar);
       return [cleanId(id), {
         games: normalizeRound(round).games.map(({ fromBroadcast, ...game }) => game),
         closedGameId: cleanId(round.closedGameId),
         closedEventIds: [...new Set((Array.isArray(round.closedEventIds) ? round.closedEventIds : []).map(item => cleanText(item, 20)).filter(Boolean))].slice(-60),
         ...(feed ? { feed } : {}),
         ...(official ? { official } : {}),
-        ...(cup ? { cup } : {})
+        ...(cup ? { cup } : {}), ...(calendar ? { calendar } : {})
       }];
     }));
 }
@@ -472,19 +510,29 @@ function sameTournament(feed, competition) {
 function dropForeignFeeds(rounds, competitions) {
   (Array.isArray(competitions) ? competitions : []).filter(safeObject).forEach(competition => {
     const live = rounds[cleanId(competition.id)];
-    if (live && live.feed && !sameTournament(live.feed, competition)) live.feed = normalizeRoundFeed({ enabled: live.feed.enabled });
+    if (!live) return;
+    const season = selectedSeason(competition);
+    if (live.calendar && !sameEdition(live.calendar, season)) delete live.calendar;
+    if (live.feed && (!sameTournament(live.feed, competition) || (season && !sameEdition(live.feed, season)))) {
+      live.feed = normalizeRoundFeed({ enabled: live.feed.enabled });
+    }
   });
   return rounds;
 }
 
 // Jogos da rodada do SofaScore: vão para a competição do Banco com o ID do torneio (ou a ligada ao jogo, que passa a
 // guardar o ID); times reconhecidos pelo nome ganham o ID do SofaScore. Chave desligada: não substitui a lista.
-function findFeedCompetition(game, tournamentId, target) {
+function findFeedCompetition(game, tournamentId, target, seasonId) {
   const competitions = Array.isArray(target.catalog.competitions) ? target.catalog.competitions : [];
   const linkedId = game.match && game.match.catalogCompetitionId;
-  const competition = competitions.find(item => tournamentId && item.externalIds && String(item.externalIds.sofascore || '') === tournamentId)
-    || competitions.find(item => linkedId && item.id === linkedId);
+  const linked = competitions.find(item => linkedId && item.id === linkedId);
+  const matching = competitions.filter(item => tournamentId && String(item.externalIds?.sofascore || '') === tournamentId);
+  const competition = (game.targeted || selectedSeason(linked)) ? linked
+    : matching.find(item => item === linked) || matching.find(item => selectedSeason(item)?.id === seasonId)
+      || matching.find(item => !selectedSeason(item)) || linked;
   if (!competition) return null;
+  const season = selectedSeason(competition);
+  if (season && !sameEdition({ tournamentId, seasonId }, season)) return null;
   // Jogo ligado à mão a uma competição que tem outro número no SofaScore: os dados são de outro torneio e não entram
   // (a Copa do Brasil ficou com a rodada e a temporada da segunda divisão espanhola).
   const known = competition.externalIds ? String(competition.externalIds.sofascore || '') : '';
@@ -510,7 +558,7 @@ function applyRoundFeed(game, payload, target = state) {
   const feed = payload && payload.roundFeed;
   if (!game || !safeObject(feed) || !Array.isArray(feed.games) || !target || !safeObject(target.catalog)) return false;
   const tournamentId = cleanText(feed.tournamentId, 20);
-  const competition = findFeedCompetition(game, tournamentId, target);
+  const competition = findFeedCompetition(game, tournamentId, target, cleanText(feed.seasonId, 20));
   if (!competition) return false;
   const current = target.visual.liveRounds[competition.id] || { games: [], closedGameId: '', closedEventIds: [] };
   if (current.feed && current.feed.enabled === false) return false;
@@ -528,7 +576,7 @@ function applyRoundFeed(game, payload, target = state) {
 function applyStandingsFeed(game, payload, target = state) {
   const feed = payload && payload.standingsFeed;
   if (!game || !safeObject(feed) || !Array.isArray(feed.rows) || !target || !safeObject(target.catalog)) return false;
-  const competition = findFeedCompetition(game, cleanText(feed.tournamentId, 20), target);
+  const competition = findFeedCompetition(game, cleanText(feed.tournamentId, 20), target, cleanText(feed.seasonId, 20));
   if (!competition) return false;
   const current = target.visual.liveRounds[competition.id];
   if (!current || !current.official || current.official.enabled !== true) return false;
@@ -561,8 +609,11 @@ function applyStandingsFeed(game, payload, target = state) {
 function applyCupFeed(body, target = state) {
   if (!safeObject(body) || !safeObject(body.cup) || !Array.isArray(body.cup.phases) || !target || !safeObject(target.catalog)) return false;
   const tournamentId = cleanText(body.tournamentId, 20);
-  const competition = (Array.isArray(target.catalog.competitions) ? target.catalog.competitions : [])
-    .find(item => tournamentId && item.externalIds && String(item.externalIds.sofascore || '') === tournamentId);
+  const competition = (target.catalog.competitions || []).find(item => {
+    if (!tournamentId || String(item.externalIds?.sofascore || '') !== tournamentId || (body.competitionId && item.id !== body.competitionId)) return false;
+    const season = selectedSeason(item);
+    return (!body.pinnedSeason && !season) || sameEdition({ tournamentId, seasonId: cleanText(body.seasonId, 20) }, season);
+  });
   const live = competition && safeObject(target.visual) && safeObject(target.visual.liveRounds) && target.visual.liveRounds[competition.id];
   if (!live || !live.cup || live.cup.enabled !== true) return false;
   const merged = CupFeed.mergeCupTree(target.catalog, competition, body.cup);
@@ -577,7 +628,7 @@ function cupTournamentForGame(game, target = state) {
   const competition = id && target && safeObject(target.catalog) && (target.catalog.competitions || []).find(item => item.id === id);
   const live = competition && safeObject(target.visual) && safeObject(target.visual.liveRounds) && target.visual.liveRounds[competition.id];
   const tournamentId = competition && competition.externalIds ? String(competition.externalIds.sofascore || '') : '';
-  return live && live.cup && live.cup.enabled === true && /^\d+$/.test(tournamentId) ? tournamentId : '';
+  return !selectedSeason(competition) && live && live.cup && live.cup.enabled === true && /^\d+$/.test(tournamentId) ? tournamentId : '';
 }
 
 // Competições lidas pelo alimentador mesmo sem jogo ligado (a cada 2 min e na hora pelo "Atualizar agora"): jogos da
@@ -592,16 +643,20 @@ function competitionFeedTargets(target = state, now = Date.now()) {
     if (!/^\d+$/.test(tournamentId)) return null;
     const item = safeObject(live[competition.id]) ? live[competition.id] : {};
     const refreshAt = competitionRefreshAt.get(competition.id) || 0;
-    const forced = now - refreshAt < 60000;
+    const forced = refreshAt > 0 && now - refreshAt < 60000;
+    const season = selectedSeason(competition);
     // Letreiro ligado nesta competição (ex.: copa sem "Jogos da rodada" ligado): lê a rodada também.
     const ticker = target && safeObject(target.visual) && safeObject(target.visual.tickerShow) ? target.visual.tickerShow : {};
-    const wantRound = Boolean(item.feed && item.feed.enabled !== false) || forced || (ticker.enabled === true && ticker.competitionId === competition.id);
+    const wantRound = Boolean(item.feed && item.feed.enabled !== false) || (!season && forced) || (ticker.enabled === true && ticker.competitionId === competition.id);
     const wantStandings = Boolean(item.official && item.official.enabled === true);
     const wantCup = Boolean(item.cup && item.cup.enabled === true);
-    if (!wantRound && !wantStandings && !wantCup) return null;
+    const calendar = sameEdition(item.calendar, season) ? item.calendar : null;
+    const due = !calendar || now - (calendar.attemptedAt || calendar.updatedAt || 0) >= 15 * 60 * 1000;
+    const wantCalendar = Boolean(season && (forced || (season.autoUpdate && due)));
+    if (!wantRound && !wantStandings && !wantCup && !wantCalendar) return null;
     return {
       competitionId: competition.id, tournamentId, seasonId: item.feed && sameTournament(item.feed, competition) ? cleanText(item.feed.seasonId, 20) : '',
-      wantRound, wantStandings, wantCup, refreshAt
+      wantRound, wantStandings, wantCup, refreshAt, ...(season ? { pinnedSeason: true, seasonId: season.id, wantCalendar } : {})
     };
   }).filter(Boolean);
 }
@@ -609,8 +664,24 @@ function competitionFeedTargets(target = state, now = Date.now()) {
 // Leitura de uma competição sem jogo: os mesmos dados que a aba do jogo manda, aplicados pelo ID do torneio.
 function applyCompetitionFeed(body, target = state) {
   if (!safeObject(body)) return false;
-  const pseudoGame = { match: {} };
+  const competition = (target.catalog?.competitions || []).find(item => item.id === body.competitionId);
+  const season = selectedSeason(competition);
+  if (body.pinnedSeason && !sameEdition(body, season)) return false;
+  const pseudoGame = { match: { catalogCompetitionId: cleanId(body.competitionId) }, targeted: !!body.competitionId };
   let applied = false;
+  const result = body.calendar || body.calendarError;
+  if (safeObject(result)) {
+    if (sameEdition(result, season)) {
+      const now = Date.now();
+      const rounds = target.visual.liveRounds;
+      const live = rounds[competition.id] || { games: [], closedGameId: '', closedEventIds: [] };
+      const previous = sameEdition(live.calendar, season) ? live.calendar : null;
+      const calendar = body.calendar ? normalizeSeasonCalendar({ ...result, updatedAt: now, attemptedAt: now, error: '' })
+        : { tournamentId: season.tournamentId, seasonId: season.id, games: [], updatedAt: 0, ...previous,
+          attemptedAt: now, error: cleanText(result.message, 220) || 'Não foi possível ler o calendário desta edição.' };
+      if (calendar) { rounds[competition.id] = { ...live, calendar }; applied = true; }
+    }
+  }
   if (safeObject(body.standingsFeed) && applyStandingsFeed(pseudoGame, { standingsFeed: body.standingsFeed }, target)) applied = true;
   if (safeObject(body.roundFeed) && applyRoundFeed(pseudoGame, { roundFeed: body.roundFeed }, target)) applied = true;
   return applied;
@@ -662,6 +733,7 @@ function normalizeCatalog(source) {
       return { format, standings: normalizeStandingsTables(item.standings, keys), manualOrder: normalizeManualOrder(item.manualOrder, keys), round: normalizeRound(item.round), knockout: normalizeKnockout(item.knockout) };
     })(),
     externalIds: normalizeExternalIds(item.externalIds),
+    ...(selectedSeason(item) ? { sofaSeason: selectedSeason(item) } : {}),
     scorers: normalizeScorers(item.scorers), scorersUpdatedAt: Math.max(0, Math.floor(Number(item.scorersUpdatedAt) || 0))
   }));
   catalog.teams = normalizeList('teams', 3000, (item, id) => ({
@@ -1522,7 +1594,8 @@ function migrateState(value) {
   };
   // Classificação ao vivo: jogos da rodada por competição (estado ao vivo, fora do Banco) e aviso automático.
   const rounds = safeObject(value.visual.liveRounds) ? value.visual.liveRounds : {};
-  value.visual.liveRounds = dropForeignFeeds(normalizeLiveRounds(rounds), safeObject(value.catalog) ? value.catalog.competitions : []);
+  const calendarCompetitions = Array.isArray(value.catalog?.competitions) ? value.catalog.competitions : [];
+  value.visual.liveRounds = dropForeignFeeds(normalizeLiveRounds(rounds, calendarCompetitions), calendarCompetitions);
   const auto = safeObject(value.visual.tableAuto) ? value.visual.tableAuto : {};
   value.visual.tableAuto = {
     enabled: Boolean(auto.enabled), competitionId: cleanId(auto.competitionId), groupId: cleanId(auto.groupId),
@@ -1561,6 +1634,9 @@ function migrateState(value) {
     id: Math.max(0, Math.floor(Number(roundShow.id) || 0)),
     action: roundShow.action === 'show' ? 'show' : 'hide',
     competitionId: cleanId(roundShow.competitionId),
+    ...(safeObject(roundShow.calendarRound) && providerId(roundShow.calendarRound.tournamentId) && providerId(roundShow.calendarRound.seasonId)
+      ? { calendarRound: { tournamentId: providerId(roundShow.calendarRound.tournamentId), seasonId: providerId(roundShow.calendarRound.seasonId),
+        round: Math.max(0, Math.floor(Number(roundShow.calendarRound.round) || 0)), stage: cleanText(roundShow.calendarRound.stage, 100) } } : {}),
     seconds: roundSeconds ? Math.max(1, Math.min(120, roundSeconds)) : 10,
     fixed: Boolean(roundShow.fixed)
   };
@@ -1664,11 +1740,16 @@ function migrateState(value) {
   value.visual.crowdShow = textRequest(value.visual.crowdShow, { title: 40, line: 30, number: 12 });
   const resultRaw = safeObject(value.visual.resultShow) ? value.visual.resultShow : {};
   const resultScore = raw => (raw === '' || raw === null || raw === undefined || !Number.isFinite(Number(raw)) ? '' : Math.max(0, Math.min(99, Math.floor(Number(raw)))));
+  const teamNames = row => ({
+    ...(row.homeName ? { homeName: cleanText(row.homeName, 80) } : {}),
+    ...(row.awayName ? { awayName: cleanText(row.awayName, 80) } : {})
+  });
   value.visual.resultShow = {
     ...textRequest(resultRaw, { body: 160, title: 60 }),
     mode: resultRaw.mode === 'other' ? 'other' : 'game',
     homeId: cleanId(resultRaw.homeId),
     awayId: cleanId(resultRaw.awayId),
+    ...teamNames(resultRaw),
     homeScore: resultScore(resultRaw.homeScore),
     awayScore: resultScore(resultRaw.awayScore)
   };
@@ -1682,7 +1763,7 @@ function migrateState(value) {
     fixed: Boolean(nextShow.fixed),
     // Até 4 jogos (o Geométrico mostra 4 em escadinha; o Modelo TV usa os 2 primeiros), cada um com o seu dia e hora.
     games: (Array.isArray(nextShow.games) ? nextShow.games : []).filter(safeObject).slice(0, 4)
-      .map(game => ({ homeId: cleanId(game.homeId), awayId: cleanId(game.awayId), when: cleanText(game.when, 30) })),
+      .map(game => ({ homeId: cleanId(game.homeId), awayId: cleanId(game.awayId), ...teamNames(game), when: cleanText(game.when, 30) })),
     title: cleanText(nextShow.title, 40),
     when: cleanText(nextShow.when, 40)
   };
@@ -1952,13 +2033,13 @@ function normalizeEvents(source) {
   return { seq, items: items.slice(-EVENTS_LIMIT) };
 }
 
-function commit(origin = 'painel', gameId = '', quietGameIds = []) {
+function commit(origin = 'painel', gameId = '', quietGameIds = [], immediate = false) {
   syncLegacyPrimary(state);
   const seqBefore = Number(state.events && state.events.seq) || 0;
   recordEvents(origin, gameId, quietGameIds);
   const seqAfter = Number(state.events && state.events.seq) || 0;
   state.revision = Math.max(0, Number(state.revision) || 0) + 1;
-  if (origin === 'sofascore' && seqAfter === seqBefore) scheduleWrite(15000);
+  if (!immediate && origin === 'sofascore' && seqAfter === seqBefore) scheduleWrite(15000);
   else atomicWrite();
 }
 
@@ -4097,7 +4178,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/catalog/import') {
       const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
-      const kind = ['team', 'competition', 'cuptree', 'search', 'h2h', 'scorers'].includes(body.kind) ? body.kind : '';
+      const kind = ['team', 'competition', 'cuptree', 'search', 'h2h', 'scorers', 'seasons'].includes(body.kind) ? body.kind : '';
       const sofascoreId = /^\d{1,12}$/.test(String(body.id || '').trim()) ? String(body.id).trim() : '';
       // Busca por nome (competições do SofaScore): o texto vai no lugar do ID. Confronto direto: o código do jogo (fim do link).
       const query = kind === 'search' ? cleanText(body.query, 60) : kind === 'h2h' && /^[A-Za-z0-9]{3,20}$/.test(String(body.query || '')) ? String(body.query) : '';
@@ -4106,7 +4187,9 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 409, { ok: false, message: 'A importação usa o alimentador do Windows: ligue “Executar jogos em segundo plano” em Ajustes.' });
       }
       pruneImportJobs();
-      const job = { id: crypto.randomBytes(6).toString('hex'), kind, sofascoreId, query, status: 'pending', done: 0, total: 0, message: 'Aguardando o alimentador do Windows', result: null, createdAt: Date.now() };
+      const seasonId = providerId(body.seasonId);
+      if (body.seasonId && !seasonId) return sendJson(res, 400, { ok: false, message: 'Edição do SofaScore inválida.' });
+      const job = { id: crypto.randomBytes(6).toString('hex'), kind, sofascoreId, query, seasonId, status: 'pending', done: 0, total: 0, message: 'Aguardando o alimentador do Windows', result: null, createdAt: Date.now() };
       importJobs.set(job.id, job);
       return sendJson(res, 200, { ok: true, job: importJobView(job) });
     }
@@ -4120,7 +4203,8 @@ const server = http.createServer(async (req, res) => {
       pruneImportJobs();
       const jobs = [...importJobs.values()].filter(job => job.status === 'pending');
       jobs.forEach(job => { job.status = 'running'; job.message = 'Buscando no SofaScore'; });
-      return sendJson(res, 200, { ok: true, jobs: jobs.map(job => ({ id: job.id, kind: job.kind, sofascoreId: job.sofascoreId, query: job.query || '' })) });
+      return sendJson(res, 200, { ok: true, jobs: jobs.map(job => ({ id: job.id, kind: job.kind, sofascoreId: job.sofascoreId,
+        ...(job.seasonId ? { seasonId: job.seasonId } : {}), query: job.query || '' })) });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/windows-feeder/import-progress') {
@@ -4146,9 +4230,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/windows-feeder/competition-feed') {
-      const body = JSON.parse(await readBody(req, 2 * 1024 * 1024) || '{}');
+      const body = JSON.parse(await readBody(req, 8 * 1024 * 1024) || '{}');
       const applied = applyCompetitionFeed(body);
-      if (applied) commit('sofascore');
+      if (applied) commit('sofascore', '', [], Boolean(body.calendar || body.calendarError));
       return sendJson(res, 200, { ok: true, applied });
     }
 
@@ -4159,6 +4243,9 @@ const server = http.createServer(async (req, res) => {
       const competition = id && (state.catalog.competitions || []).find(item => item.id === id);
       const tournamentId = competition && competition.externalIds ? String(competition.externalIds.sofascore || '') : '';
       if (!/^\d+$/.test(tournamentId)) return sendJson(res, 200, { ok: false, reason: 'no_sofascore' });
+      if ((body.seasonId || body.tournamentId) && !sameEdition(body, selectedSeason(competition))) {
+        return sendJson(res, 409, { ok: false, reason: 'season_changed' });
+      }
       competitionRefreshAt.set(id, Date.now());
       return sendJson(res, 200, { ok: true, feeder: Boolean(state.windowsFeeder && state.windowsFeeder.enabled) });
     }

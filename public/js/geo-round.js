@@ -13,10 +13,11 @@
   const two = n => String(n).padStart(2, '0');
   const lift = color => (window.PlacarLinhaRules && window.PlacarLinhaRules.liftBlack ? window.PlacarLinhaRules.liftBlack(color) : color);
 
-  function geoRoundView(catalog, liveRounds, competitionId, game) {
+  function geoRoundView(catalog, liveRounds, competitionId, game, selection) {
     const competition = ((catalog && catalog.competitions) || []).find(item => item.id === competitionId);
     const live = (liveRounds || {})[competitionId] || {};
-    const feed = live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
+    const feed = selection ? window.PlacarRealGames.selectedRound(catalog, competition, live, selection)
+      : live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
     const list = feed ? feed.games : (Array.isArray(live.games) ? live.games : []);
     if (!competition || !list.length) return null;
     const teams = (catalog && catalog.teams) || [];
@@ -28,8 +29,9 @@
     const rows = list.map(item => {
       const home = teamOf(item.homeId, item.homeAbbr, item.homeName);
       const away = teamOf(item.awayId, item.awayAbbr, item.awayName);
-      const score = `${Number(item.homeScore) || 0} × ${Number(item.awayScore) || 0}`;
-      const isBroadcast = Boolean(item.homeId && item.homeId === broadcast('home') && item.awayId === broadcast('away'));
+      const hasScore = !selection || (item.homeScore != null && item.awayScore != null);
+      const score = hasScore ? `${Number(item.homeScore) || 0} × ${Number(item.awayScore) || 0}` : '×';
+      const isBroadcast = Boolean(item.homeId && item.homeId === broadcast('home') && item.awayId === broadcast('away') && (!selection || window.PlacarRealGames.broadcastEvent(game, item.eventId)));
       const row = { home, away, live: isBroadcast ? { home: lift(home.primary), away: lift(away.primary) } : null };
       const extra = [
         item.homeAgg !== null && item.homeAgg !== undefined && item.awayAgg !== null && item.awayAgg !== undefined ? `AGREGADO ${item.homeAgg} × ${item.awayAgg}` : '',
@@ -37,17 +39,18 @@
       ].filter(Boolean);
       if (item.status === 'live') return { ...row, center: score, centerWhite: false, note: [item.minute !== null && item.minute !== undefined ? `AO VIVO · ${item.minute}'` : 'AO VIVO', ...extra].join(' · '), lose: '' };
       if (item.status === 'finished') {
-        const byScore = item.homeScore > item.awayScore ? 'away' : item.awayScore > item.homeScore ? 'home' : '';
+        const byScore = !hasScore ? '' : item.homeScore > item.awayScore ? 'away' : item.awayScore > item.homeScore ? 'home' : '';
         const lose = item.winner === 'home' ? 'away' : item.winner === 'away' ? 'home' : (extra.length ? '' : byScore);
         return { ...row, center: score, centerWhite: false, note: extra.length ? extra.join(' · ') : 'ENCERRADO', lose };
       }
+      if (item.status === 'postponed' || item.status === 'cancelled') return { ...row, center: '×', centerWhite: true, note: item.status === 'postponed' ? 'ADIADO' : 'CANCELADO', lose: '' };
       const start = Number(item.startAt) > 0 ? new Date(Number(item.startAt) * 1000) : null;
       return { ...row, center: start ? `${two(start.getHours())}:${two(start.getMinutes())}` : '×', centerWhite: true, note: start ? `${DAYS[start.getDay()]} · ${two(start.getDate())}/${two(start.getMonth() + 1)}` : 'A JOGAR', lose: '' };
     });
     const pages = [];
     for (let index = 0; index < rows.length; index += PAGE) pages.push(rows.slice(index, index + PAGE));
     const round = feed && feed.round ? `RODADA ${feed.round}` : '';
-    return { head: [upper(competition.name), round].filter(Boolean).join(' · '), pages };
+    return { head: [upper(competition.name), round, upper(feed && feed.stage)].filter(Boolean).join(' · '), pages };
   }
 
   window.PlacarGeoRoundRules = { geoRoundView };
@@ -139,7 +142,7 @@
     const go = instant => {
       if (!game || !window.PlacarGeoCup) return;
       const competitionId = request.competitionId || (game.match && game.match.catalogCompetitionId) || '';
-      if (start(geoRoundView(state.catalog, state.liveRounds, competitionId, game), { seconds: request.seconds, fixed: Boolean(request.fixed), instant }, onDone)) gameId = game.id;
+      if (start(geoRoundView(state.catalog, state.liveRounds, competitionId, game, request.calendarRound), { seconds: request.seconds, fixed: Boolean(request.fixed), instant }, onDone)) gameId = game.id;
     };
     if (!seeded) {
       seeded = true;

@@ -11,6 +11,7 @@ const serverUrl = String(process.env.PLACAR_SERVER_URL || 'http://127.0.0.1:4567
 const sofascoreReaderSource = fs.readFileSync(path.join(__dirname, 'sofascore-reader.js'), 'utf8');
 const SofaScoreImport = require('../public/js/sofascore-import');
 const Reader = require('./sofascore-reader');
+const { belongsToSeason, positiveId, readSeasonCalendar } = require('./season-calendar');
 const profilePath = path.join(root, 'data', 'windows-feeder-profile');
 // Registro do alimentador (data/windows-feeder.log): passos da chave da copa e erros das leituras de competição. Passou
 // de 500 KB, o atual vira .old e começa outro.
@@ -338,15 +339,22 @@ async function readTab(tab) {
 // (os dados vêm dentro da página e ela passa mesmo quando a API do site está bloqueada pela verificação do
 // Cloudflare); a API fica de reserva. Time: dados e elenco. Competição: temporada atual, times (cada um com elenco,
 // um por vez) e classificação. Andamento e resultado voltam para o servidor.
-async function fetchInTab(client, apiPath) {
+async function fetchInTab(client, apiPath, reportHttpError = false) {
   const expression = `(async () => {
+    let httpStatus = 0;
     for (const base of ['', 'https://api.sofascore.com']) {
-      try { const response = await fetch(base + ${JSON.stringify(apiPath)}); if (response.ok) return await response.json(); } catch (error) {}
+      try {
+        const response = await fetch(base + ${JSON.stringify(apiPath)});
+        if (response.ok) return await response.json();
+        httpStatus ||= response.status;
+      } catch (error) {}
     }
-    return null;
+    return ${reportHttpError === true} && httpStatus ? { feederHttpError: httpStatus } : null;
   })()`;
   const result = await client.call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-  return (result.result && result.result.value) || null;
+  const value = result.result?.value;
+  if (reportHttpError && value?.feederHttpError) throw new Error(`O SofaScore respondeu com HTTP ${value.feederHttpError}. Tente atualizar novamente mais tarde.`);
+  return value || null;
 }
 
 // Dados de uma página do SofaScore (o nome no link não importa, só o número).
@@ -374,24 +382,37 @@ async function importTeam(client, id) {
 }
 
 // Competição pela página (temporadas e classificação; os times vêm das linhas da tabela) ou pela API.
-async function importCompetitionBase(client, id) {
-  const page = await pagePropsInTab(client, `/tournament/football/pais/torneio/${id}`);
+async function importCompetitionBase(client, id, pinnedSeasonId) {
+  const page = !pinnedSeasonId && await pagePropsInTab(client, `/tournament/football/pais/torneio/${id}`);
   if (page && page.uniqueTournament && Array.isArray(page.seasons) && page.seasons.length) {
     const tables = Array.isArray(page.standings) ? page.standings : [];
     const seen = new Set();
     const teams = tables.flatMap(table => (table.rows || []).map(row => row.team)).filter(team => team && team.id && !seen.has(team.id) && seen.add(team.id));
     let teamsJson = { teams };
     if (!teams.length) teamsJson = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${page.seasons[0].id}/teams`);
-    return SofaScoreImport.normalizeCompetition({ uniqueTournament: page.uniqueTournament }, { seasons: page.seasons }, teamsJson, { standings: tables });
+    return { competition: SofaScoreImport.normalizeCompetition({ uniqueTournament: page.uniqueTournament }, { seasons: page.seasons }, teamsJson, { standings: tables }), currentRoster: true };
   }
   const [tournament, seasons] = await Promise.all([fetchInTab(client, `/api/v1/unique-tournament/${id}`), fetchInTab(client, `/api/v1/unique-tournament/${id}/seasons`)]);
-  const season = seasons && Array.isArray(seasons.seasons) && seasons.seasons[0];
-  if (!tournament || !season) return null;
-  const [teams, standings] = await Promise.all([
+  const season = selectImportSeason(seasons, pinnedSeasonId);
+  if (!tournament || !season || (pinnedSeasonId && String(tournament.uniqueTournament?.id) !== String(id))) return null;
+  let [teams, standings] = await Promise.all([
     fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${season.id}/teams`),
     fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${season.id}/standings/total`)
   ]);
-  return SofaScoreImport.normalizeCompetition(tournament, seasons, teams, standings);
+  if (pinnedSeasonId && !teams?.teams?.length && Array.isArray(standings?.standings)) {
+    const byId = new Map();
+    for (const table of standings.standings) {
+      for (const row of table.rows || []) if (row.team?.id) byId.set(row.team.id, row.team);
+    }
+    teams = { teams: [...byId.values()] };
+  }
+  return { competition: SofaScoreImport.normalizeCompetition(tournament, { seasons: [season] }, teams, standings),
+    currentRoster: season === seasons.seasons[0] };
+}
+
+function selectImportSeason(payload, pinnedSeasonId) {
+  if (!Array.isArray(payload?.seasons)) return null;
+  return pinnedSeasonId ? payload.seasons.find(season => String(season?.id) === String(pinnedSeasonId)) : payload.seasons[0];
 }
 
 // Chave da copa: só a API tem a árvore (a página só diz que existe). Temporada pela página (ou API); detalhe de cada
@@ -428,10 +449,10 @@ const slimEvent = event => ({
 });
 
 async function readCupTree(client, id, feed, onProgress) {
-  if (!feed.seasonId) feed.seasonId = await cupSeason(client, id);
+  if (!feed.seasonId && !feed.pinnedSeason) feed.seasonId = await cupSeason(client, id);
   if (!feed.seasonId) { feederLog(`chave ${id}: o SofaScore não devolveu a temporada`); return null; }
   let trees = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${feed.seasonId}/cuptrees`);
-  if (!trees || !Array.isArray(trees.cupTrees)) {
+  if (!feed.pinnedSeason && (!trees || !Array.isArray(trees.cupTrees))) {
     const fresh = await freshSeason(client, id, feed.seasonId);
     if (fresh) { feed.seasonId = fresh; trees = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${fresh}/cuptrees`); }
   }
@@ -448,6 +469,8 @@ async function readCupTree(client, id, feed, onProgress) {
   for (const [index, eventId] of wanted.entries()) {
     if (onProgress) await onProgress(index, wanted.length);
     const data = await fetchInTab(client, `/api/v1/event/${eventId}`);
+    if (feed.pinnedSeason && (!belongsToSeason(data?.event, id, feed.seasonId) || String(data.event.id) !== String(eventId)))
+      throw new Error('O detalhe de um jogo da chave não corresponde à edição escolhida.');
     if (data && data.event) feed.events.set(eventId, slimEvent(data.event));
     else missing += 1;
     await wait(CUP_EVENT_PAUSE_MS);
@@ -501,12 +524,25 @@ const competitionEvent = (tournamentId, seasonId, round) => ({ tournament: { uni
 
 async function readCompetition(client, item) {
   const id = item.tournamentId;
+  if (item.pinnedSeason && (!positiveId(id) || !positiveId(item.seasonId))) return;
   let seasonId = item.seasonId || (cupFeeds.get(id) || {}).seasonId || await cupSeason(client, id);
   if (!seasonId) return;
-  const body = { tournamentId: id };
+  const address = { competitionId: item.competitionId, tournamentId: id, ...(item.pinnedSeason ? { pinnedSeason: true } : {}) };
+  const postFeed = body => jsonRequest(`${serverUrl}/api/windows-feeder/competition-feed`, { method: 'POST', body: JSON.stringify(body) });
+  if (item.pinnedSeason && item.wantCalendar) {
+    let report;
+    try {
+      const calendar = await readSeasonCalendar(path => fetchInTab(client, path, true), id, seasonId);
+      report = { calendar };
+    } catch (error) {
+      report = { calendarError: { tournamentId: id, seasonId, message: error.message } };
+    }
+    await postFeed({ ...address, seasonId, ...report });
+  }
+  const body = { ...address };
   if (item.wantRound) {
     let rounds = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${seasonId}/rounds`);
-    if (!rounds || !rounds.currentRound) {
+    if (!item.pinnedSeason && (!rounds || !rounds.currentRound)) {
       const fresh = await freshSeason(client, id, seasonId);
       if (fresh) { seasonId = fresh; rounds = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${fresh}/rounds`); }
     }
@@ -515,7 +551,8 @@ async function readCompetition(client, item) {
     if (round) {
       const slug = current.slug ? `/slug/${current.slug}` : '';
       const events = await fetchInTab(client, `/api/v1/unique-tournament/${id}/season/${seasonId}/events/round/${round}${slug}`);
-      body.roundFeed = Reader.extractRoundFeed(competitionEvent(id, seasonId, round), events);
+      if (!item.pinnedSeason || (Array.isArray(events?.events) && events.events.every(event => belongsToSeason(event, id, seasonId))))
+        body.roundFeed = Reader.extractRoundFeed(competitionEvent(id, seasonId, round), events);
     }
   }
   if (item.wantStandings) {
@@ -523,20 +560,21 @@ async function readCompetition(client, item) {
     body.standingsFeed = Reader.extractStandingsFeed(competitionEvent(id, seasonId, 0), standings);
   }
   if (body.roundFeed || body.standingsFeed) {
-    await jsonRequest(`${serverUrl}/api/windows-feeder/competition-feed`, { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
+    await postFeed({ ...body, seasonId }).catch(() => {});
   }
   // Chave da copa: só se nenhuma aba de jogo já lê essa copa (ou no botão).
   const tabReadsCup = [...tabs.values()].some(tab => tab.cupTournamentId === id);
-  if (item.wantCup && (!tabReadsCup || item.forced)) {
-    const feed = cupFeeds.get(id) || { at: 0, busy: false, seasonId: String(seasonId), events: new Map() };
-    cupFeeds.set(id, feed);
+  if (item.wantCup && (item.pinnedSeason || !tabReadsCup || item.forced)) {
+    const key = item.pinnedSeason ? `${id}:${seasonId}` : id;
+    const feed = cupFeeds.get(key) || { at: 0, busy: false, seasonId: String(seasonId), pinnedSeason: item.pinnedSeason === true, events: new Map() };
+    cupFeeds.set(key, feed);
     if (!feed.busy) {
       feed.busy = true;
       feed.at = Date.now();
       try {
         const cup = await readCupTree(client, id, feed);
         if (cup && cup.phases.length) {
-          const answer = await jsonRequest(`${serverUrl}/api/windows-feeder/cup-feed`, { method: 'POST', body: JSON.stringify({ tournamentId: id, cup }) }).catch(error => { feederLog(`chave ${id} (competição): ERRO ao enviar ${error.message}`); return null; });
+          const answer = await jsonRequest(`${serverUrl}/api/windows-feeder/cup-feed`, { method: 'POST', body: JSON.stringify({ ...address, seasonId: feed.seasonId, cup }) }).catch(error => { feederLog(`chave ${id} (competição): ERRO ao enviar ${error.message}`); return null; });
           if (answer) feederLog(`chave ${id} (competição): servidor ${answer.applied ? 'gravou' : 'NÃO gravou'}`);
         }
       } finally { feed.busy = false; }
@@ -544,27 +582,28 @@ async function readCompetition(client, item) {
   }
 }
 
+function dueCompetition(item, seen, now, interval) {
+  const forced = Number(item.refreshAt) > (seen?.refreshAt || 0);
+  const changed = !seen || seen.tournamentId !== item.tournamentId || seen.pinnedSeasonId !== (item.pinnedSeason ? item.seasonId : '');
+  return (forced || changed || now - seen.at >= interval) ? { ...item, forced } : null;
+}
+
 function checkCompetitionFeeds(now = Date.now()) {
   if (competitionBusy || stopping) return;
-  const due = competitionTargets.map(item => {
-    const seen = competitionSeen.get(item.competitionId) || { at: 0, refreshAt: 0 };
-    const forced = Number(item.refreshAt) > seen.refreshAt;
-    return (forced || now - seen.at >= competitionFeedMs) ? { ...item, forced } : null;
-  }).filter(Boolean);
+  const due = competitionTargets.map(item => dueCompetition(item, competitionSeen.get(item.competitionId), now, competitionFeedMs)).filter(Boolean);
   if (!due.length) return;
   competitionBusy = true;
   (async () => {
     const client = await competitionClient();
     for (const item of due) {
-      competitionSeen.set(item.competitionId, { at: Date.now(), refreshAt: Math.max(Number(item.refreshAt) || 0, (competitionSeen.get(item.competitionId) || {}).refreshAt || 0) });
+      competitionSeen.set(item.competitionId, { at: Date.now(), refreshAt: Number(item.refreshAt) || 0,
+        tournamentId: item.tournamentId, pinnedSeasonId: item.pinnedSeason ? item.seasonId : '' });
       try { await readCompetition(client, item); } catch (error) { feederLog(`competição ${item.tournamentId}: ERRO na leitura ${error && error.message}`); }
     }
   })().catch(error => { feederLog(`competições: ERRO ao abrir a aba ${error && error.message}`); competitionTab = null; }).finally(() => { competitionBusy = false; });
 }
 
-async function runImportJob(job) {
-  const progress = (done, total, message = '') => jsonRequest(`${serverUrl}/api/windows-feeder/import-progress`, { method: 'POST', body: JSON.stringify({ id: job.id, done, total, message }) }).catch(() => {});
-  const finish = body => jsonRequest(`${serverUrl}/api/windows-feeder/import-result`, { method: 'POST', body: JSON.stringify({ id: job.id, ...body }) }).catch(() => {});
+async function withImportTab(read) {
   let client = null;
   let targetId = '';
   try {
@@ -575,6 +614,32 @@ async function runImportJob(job) {
     await client.connect();
     await client.call('Runtime.enable');
     await wait(3000);
+    return await read(client);
+  } finally {
+    if (client) client.close();
+    if (targetId) { try { await jsonRequest(`http://127.0.0.1:${debugPort}/json/close/${targetId}`); } catch {} }
+  }
+}
+
+async function runImportJob(job, openTab = withImportTab) {
+  const progress = (done, total, message = '') => jsonRequest(`${serverUrl}/api/windows-feeder/import-progress`, { method: 'POST', body: JSON.stringify({ id: job.id, done, total, message }) }).catch(() => {});
+  const finish = body => jsonRequest(`${serverUrl}/api/windows-feeder/import-result`, { method: 'POST', body: JSON.stringify({ id: job.id, ...body }) }).catch(() => {});
+  async function read(client) {
+    if (job.kind === 'seasons') {
+      const id = job.sofascoreId;
+      let payload = await fetchInTab(client, `/api/v1/unique-tournament/${id}/seasons`);
+      if (!Array.isArray(payload?.seasons)) {
+        const page = await pagePropsInTab(client, `/tournament/football/pais/torneio/${id}`);
+        if (String(page?.uniqueTournament?.id) === String(id)) payload = page;
+      }
+      if (!Array.isArray(payload?.seasons)) return finish({ ok: false, message: 'O SofaScore não devolveu a lista de edições desta competição.' });
+      const byId = new Map();
+      for (const season of payload.seasons) {
+        const name = String(season?.name || season?.year || '').trim();
+        if (positiveId(season?.id) && name) byId.set(String(season.id), { id: String(season.id), name });
+      }
+      return finish({ ok: true, data: { seasons: [...byId.values()] } });
+    }
     if (job.kind === 'search') {
       const found = await fetchInTab(client, `/api/v1/search/unique-tournaments?q=${encodeURIComponent(job.query || '')}&page=0`);
       const results = (found && Array.isArray(found.results) ? found.results : []).map(item => item && item.entity).filter(entity => entity && entity.id && (!entity.category || !entity.category.sport || entity.category.sport.slug === 'football'))
@@ -596,9 +661,9 @@ async function runImportJob(job) {
       return finish({ ok: true, data: { homeId: current ? String(current.homeTeam.id) : '', awayId: current ? String(current.awayTeam.id) : '', games } });
     }
     if (job.kind === 'scorers') {
-      // Artilharia da temporada atual da competição.
+      // Com edição salva, só a artilharia dela serve.
       const seasons = await fetchInTab(client, `/api/v1/unique-tournament/${job.sofascoreId}/seasons`);
-      const season = seasons && Array.isArray(seasons.seasons) && seasons.seasons[0];
+      const season = selectImportSeason(seasons, job.seasonId);
       if (!season) return finish({ ok: false, message: 'O SofaScore não devolveu a temporada dessa competição.' });
       const top = await fetchInTab(client, `/api/v1/unique-tournament/${job.sofascoreId}/season/${season.id}/top-players/overall`);
       const goals = (top && top.topPlayers && Array.isArray(top.topPlayers.goals) ? top.topPlayers.goals : []).slice(0, 20).map(item => ({
@@ -607,7 +672,7 @@ async function runImportJob(job) {
         goals: Number(item.statistics && item.statistics.goals) || 0
       })).filter(item => item.name && item.goals > 0);
       if (!goals.length) return finish({ ok: false, message: 'O SofaScore ainda não tem artilharia dessa competição.' });
-      return finish({ ok: true, data: { season: String(season.year || season.name || ''), goals } });
+      return finish({ ok: true, data: { seasonId: String(season.id), season: String(season.year || season.name || ''), goals } });
     }
     if (job.kind === 'team') {
       const team = await importTeam(client, job.sofascoreId);
@@ -615,16 +680,20 @@ async function runImportJob(job) {
       return finish({ ok: true, data: team });
     }
     if (job.kind === 'cuptree') {
-      const cup = await readCupTree(client, job.sofascoreId, { seasonId: '', events: new Map() }, (done, total) => progress(done, total, 'Lendo os jogos da chave'));
+      const feed = { seasonId: job.seasonId || '', pinnedSeason: Boolean(job.seasonId), events: new Map() };
+      const cup = await readCupTree(client, job.sofascoreId, feed, (done, total) => progress(done, total, 'Lendo os jogos da chave'));
       if (!cup) return finish({ ok: false, message: 'O SofaScore não devolveu a chave dessa competição. Confira o ID e tente de novo em alguns minutos.' });
       if (!cup.phases.length) return finish({ ok: false, message: 'A chave do mata-mata dessa competição ainda não saiu no SofaScore.' });
-      return finish({ ok: true, data: cup });
+      return finish({ ok: true, data: { ...cup, seasonId: feed.seasonId } });
     }
     const id = job.sofascoreId;
-    const competition = await importCompetitionBase(client, id);
-    if (!competition || !competition.externalId) return finish({ ok: false, message: 'O SofaScore não devolveu essa competição. Confira o ID e tente de novo em alguns minutos.' });
+    const imported = await importCompetitionBase(client, id, job.seasonId);
+    const competition = imported?.competition;
+    if (!competition?.externalId) return finish({ ok: false, message: 'O SofaScore não devolveu essa competição. Confira o ID e tente de novo em alguns minutos.' });
     const total = competition.teams.length;
-    if (!total) return finish({ ok: false, message: 'A competição ainda não tem times na temporada atual.' });
+    if (!total) return finish({ ok: false, message: 'A competição ainda não tem times nesta edição.' });
+    // A página do clube só tem o elenco de hoje. Uma edição antiga fornece seus próprios participantes.
+    if (!imported.currentRoster) return finish({ ok: true, data: competition });
     const detailed = [];
     for (const [index, base] of competition.teams.entries()) {
       await progress(index, total, `Lendo ${base.name}`);
@@ -634,11 +703,11 @@ async function runImportJob(job) {
     }
     await progress(total, total, 'Pronto');
     return finish({ ok: true, data: { ...competition, teams: detailed } });
+  }
+  try {
+    return await openTab(read);
   } catch (error) {
     return finish({ ok: false, message: `Falha ao importar: ${error.message}` });
-  } finally {
-    if (client) client.close();
-    if (targetId) { try { await jsonRequest(`http://127.0.0.1:${debugPort}/json/close/${targetId}`); } catch {} }
   }
 }
 
@@ -709,5 +778,5 @@ if (require.main === module) {
 module.exports = {
   CdpClient, edgeCandidates, findEdgeExecutable, freePort, jsonRequest, wait,
   isSofaScore, assignmentKey, browserVersion, desktopUserAgent, recoverSofaScoreChallenge, closeTab, orphanEdgePids,
-  READ_INTERVAL_MS, SYNC_INTERVAL_MS, REPORT_INTERVAL_MS, readCompetition
+  READ_INTERVAL_MS, SYNC_INTERVAL_MS, REPORT_INTERVAL_MS, readCompetition, runImportJob, dueCompetition
 };

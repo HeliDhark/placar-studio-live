@@ -172,6 +172,12 @@
 .sofa-results .source-result.chosen{outline:1px solid var(--primary)}
 .sofa-checks{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0}
 .sofa-ids-hidden{display:none}
+.sofa-season{display:grid;gap:8px;margin:12px 0;padding:12px 0;border-block:1px solid var(--line)}
+.sofa-season .sofa-row{align-items:end}
+.sofa-season .sofa-row label{display:grid;gap:4px;flex:1 1 180px;min-width:0}
+.sofa-season select{width:100%;min-width:0}
+.sofa-season .hint{margin:0}
+.sofa-season .hint:empty{display:none}
 #catalogCompetitionImport{display:none}
 
 /* Trilha pelo link do YouTube. */

@@ -12,6 +12,10 @@
   let gameToken = '';
   let teamImportPreview = null;
   let teamImportBusy = false;
+  let competitionSourceKey = '';
+  let seasonContext = 0;
+  let sofaSearchRequest = 0;
+  let sofaChoice = null;
   const loaded = {};
   // Editor aberto a partir da árvore: em que lugar (país/continente/Mundo/Outros) e, no "+ time" da competição,
   // em qual competição o time novo entra.
@@ -63,7 +67,8 @@
     const root = editorRoot(name);
     // O editor da tabela da competição guarda o próprio rascunho (os campos dele são redesenhados a partir dele).
     return root ? $$('input, select, textarea', root).filter(element => element.type !== 'file' && !element.hasAttribute('data-catalog-select')
-      && !element.closest('#catalogStandings, #catalogCompetitionTiebreakers, #catalogCompetitionZones, #catalogCompetitionGroups, #catalogKnockout')) : [];
+      && !element.closest('#catalogStandings, #catalogCompetitionTiebreakers, #catalogCompetitionZones, #catalogCompetitionGroups, #catalogKnockout, .sofa-season')
+      && !['catalogCompetitionIdSofascore', 'catalogCompetitionSofaQuery'].includes(element.id)) : [];
   }
 
   function snapshotForm(name) {
@@ -254,8 +259,8 @@
   }
 
   // Importar pelo link: o painel pede, o alimentador do Windows busca no SofaScore e o painel acompanha até o fim.
-  async function runImport(kind, id, onProgress, query = '') {
-    const created = await fetch('/api/catalog/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id, query }) });
+  async function runImport(kind, id, onProgress, query = '', seasonId = '') {
+    const created = await fetch('/api/catalog/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id, query, ...(seasonId ? { seasonId } : {}) }) });
     const answer = await created.json().catch(() => ({}));
     if (!created.ok) { const error = new Error(answer.message || 'Não foi possível pedir a importação.'); error.status = created.status; throw error; }
     const started = Date.now();
@@ -263,7 +268,10 @@
       await new Promise(resolve => setTimeout(resolve, 1000));
       const job = (await (await fetch(`/api/catalog/import/${answer.job.id}`)).json()).job;
       if (!job) throw new Error('A importação se perdeu. Tente de novo.');
-      if (job.status === 'done') return job.result;
+      if (job.status === 'done') {
+        if (seasonId && String(job.result?.seasonId || '') !== seasonId) throw new Error('O alimentador não confirmou a edição solicitada. Os dados foram descartados.');
+        return job.result;
+      }
       if (job.status === 'error') throw new Error(job.message);
       if (onProgress) onProgress(job);
     }
@@ -390,7 +398,106 @@
     $$('#catalogCompetitionParticipants .catalog-check-row').forEach(row => { row.hidden = Boolean(term) && !normalized(row.textContent).includes(term); });
   }
 
-    function fillCompetition() {
+  function tournamentId(value) { return window.PlacarSofaScoreImport.tournamentIdFromLink(value); }
+  function formTournament() { return tournamentId($('#catalogCompetitionIdSofascore').value); }
+  function formSeason() {
+    const select = $('#catalogCompetitionSeason');
+    if (!select.value || select.dataset.tournament !== formTournament()) return null;
+    return { tournamentId: select.dataset.tournament, id: select.value, name: select.selectedOptions[0].textContent, autoUpdate: $('#catalogCompetitionSeasonAuto').checked };
+  }
+
+  function invalidateSeasonRequests() {
+    seasonContext += 1;
+    ['#catalogCompetitionSeasonSearch', '#catalogCompetitionImport', '#catalogCompetitionSofaImport', '#catalogKnockoutImport'].forEach(selector => { $(selector).disabled = false; });
+    ['#catalogCompetitionSeasonStatus', '#catalogCompetitionImportStatus', '#catalogKnockoutImportStatus'].forEach(selector => { $(selector).textContent = ''; });
+  }
+
+  function setSeasonOptions(items, selection) {
+    const select = $('#catalogCompetitionSeason');
+    const options = new Map();
+    for (const item of items || []) {
+      const id = String(item?.id ?? '');
+      if (/^[1-9]\d*$/.test(id)) options.set(id, clean(item.name) || id);
+    }
+    if (selection && !options.has(selection.id)) options.set(selection.id, selection.name);
+    select.replaceChildren(new Option('Sem edição vinculada', ''));
+    options.forEach((name, id) => select.add(new Option(name, id)));
+    select.value = selection?.id || '';
+    $('#catalogCompetitionSeasonAuto').disabled = !select.value;
+    $('#catalogCompetitionSeasonAuto').checked = Boolean(selection?.autoUpdate);
+    return options.size;
+  }
+
+  function setTournament(id, force = false) {
+    const select = $('#catalogCompetitionSeason');
+    $('#catalogCompetitionIdSofascore').value = id;
+    if (!force && select.dataset.tournament === id) return;
+    invalidateSeasonRequests();
+    select.dataset.tournament = id;
+    const saved = entity('competitions')?.sofaSeason;
+    setSeasonOptions([], saved && saved.tournamentId === id ? saved : null);
+  }
+
+  function fillCompetitionSource(competition, force = false) {
+    const id = tournamentId(competition.externalIds?.sofascore);
+    const key = JSON.stringify([competition.id || '', id, competition.sofaSeason || null]);
+    if (!force && key === competitionSourceKey) return;
+    competitionSourceKey = key;
+    sofaSearchRequest += 1;
+    sofaChoice = null;
+    $('#catalogCompetitionSofaQuery').value = id;
+    $('#catalogCompetitionSofaStatus').textContent = '';
+    $('#catalogCompetitionSofaResults').replaceChildren();
+    $('#catalogCompetitionSofaResults').hidden = true;
+    setTournament(id, true);
+  }
+
+  async function searchCompetitionSeasons() {
+    const id = formTournament();
+    const status = $('#catalogCompetitionSeasonStatus');
+    if (!id) { status.textContent = 'Cole o ID ou link da competição, ou escolha um resultado da busca.'; return; }
+    const context = seasonContext;
+    const savedTournament = tournamentId(entity('competitions')?.externalIds?.sofascore);
+    const button = $('#catalogCompetitionSeasonSearch');
+    button.disabled = true;
+    status.textContent = 'Buscando edições com o alimentador…';
+    try {
+      const data = await runImport('seasons', id);
+      if (context !== seasonContext || !editing.competition || id !== formTournament() || savedTournament !== tournamentId(entity('competitions')?.externalIds?.sofascore)) return;
+      const count = setSeasonOptions(data?.seasons, formSeason());
+      status.textContent = count ? 'Escolha a edição e clique em Salvar competição.' : 'Nenhuma edição encontrada.';
+    } catch (error) {
+      if (context === seasonContext) status.textContent = error.message;
+    } finally {
+      if (context === seasonContext) button.disabled = false;
+    }
+  }
+
+  function editionReadyForImport() {
+    const saved = entity('competitions')?.sofaSeason;
+    const draft = formSeason();
+    if ((saved?.id || '') === (draft?.id || '') && (saved?.tournamentId || '') === (draft?.tournamentId || '')
+      && Boolean(saved?.autoUpdate) === Boolean(draft?.autoUpdate)) return true;
+    const message = 'Clique em Salvar competição para confirmar a edição antes de importar.';
+    $('#catalogCompetitionSeasonStatus').textContent = message;
+    control.toast(message, true);
+    return false;
+  }
+
+  function competitionImportTarget() {
+    const context = seasonContext;
+    const id = formTournament();
+    const competitionId = selected.competitions;
+    const seasonId = formSeason()?.id || '';
+    const savedTournament = tournamentId(entity('competitions')?.externalIds?.sofascore);
+    return { competitionId, seasonId, current: () => {
+      const saved = entity('competitions');
+      return context === seasonContext && editing.competition && competitionId === selected.competitions && id === formTournament()
+        && saved && savedTournament === tournamentId(saved.externalIds?.sofascore) && (saved.sofaSeason?.id || '') === seasonId;
+    } };
+  }
+
+  function fillCompetition(resetSource) {
     const c = catalog();
     const competition = entity('competitions') || {};
     if (competition.placeId) editing.competitionPlace = competition.placeId;
@@ -409,7 +516,7 @@
     setPreview('#catalogCompetitionLogoPreview', images.competitionLogo);
     setOptions($('#catalogCompetitionCopyFrom'), window.PlacarCatalogApply.competitionsForPlace(c, editing.competitionPlace).filter(item => item.id !== competition.id), 'Escolha uma competição', '');
     renderCompetitionCandidates(competition.participantIds || []);
-    fillPlatformIds('catalogCompetitionId', competition.externalIds);
+    fillCompetitionSource(competition, resetSource);
     if (standingsEditor) standingsEditor.load(competition);
     if (knockoutEditor) knockoutEditor.load(competition);
     markLoaded('competitions');
@@ -799,7 +906,7 @@
       .map(name => [name, snapshotForm(name)]);
     renderSummary();
     if (tree) tree.render();
-    fillCompetition();
+    fillCompetition(reload.includes('competitions') || !editing.competition);
     fillTeam();
     renderTracks();
     fillPeople();
@@ -1184,12 +1291,14 @@
     try {
       if (name === 'competitions') {
         return saveCompetition({
+          ...entity('competitions'),
           id: currentFormId(name), name: requireValue($('#catalogCompetitionName').value, 'o nome da competição'), logo: images.competitionLogo || '',
           placeId: entity('competitions')?.placeId || editing.competitionPlace,
           participantType: $('#catalogCompetitionParticipantType').value, category: $('#catalogCompetitionCategory').value, playersPerSide: Number($('#catalogCompetitionPerSide').value),
           participantIds: checkedValues('#catalogCompetitionParticipants input'),
           sourceUrl: entity('competitions')?.sourceUrl || '',
-          ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor ? knockoutEditor.value() : {}), externalIds: platformIds('catalogCompetitionId')
+          ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor ? knockoutEditor.value() : {}),
+          externalIds: { ...entity('competitions')?.externalIds, sofascore: formTournament() }, sofaSeason: formSeason()
         });
       }
       if (name === 'teams') {
@@ -1346,33 +1455,56 @@
       const id = window.PlacarSofaScoreImport.tournamentIdFromLink($('#catalogCompetitionIdSofascore').value);
       if (!selected.competitions) return control.toast('Salve a competição antes de importar os times.', true);
       if (!id) return control.toast('Preencha o ID no SofaScore da competição (em "IDs nas plataformas") ou cole o link dela ali.', true);
+      if (!editionReadyForImport()) return;
+      const target = competitionImportTarget();
       button.disabled = true;
       status.textContent = 'Pedindo ao alimentador do Windows…';
       try {
         const data = await runImport('competition', id, job => {
-          status.textContent = job.total ? `Importando… ${job.done} de ${job.total}${job.message ? ` · ${job.message}` : ''}` : job.message || 'Buscando no SofaScore…';
-        });
-        const { catalog: next, summary } = window.PlacarCatalogApply.importCompetition(catalog(), selected.competitions, data);
+          if (target.current()) status.textContent = job.total ? `Importando… ${job.done} de ${job.total}${job.message ? ` · ${job.message}` : ''}` : job.message || 'Buscando no SofaScore…';
+        }, '', target.seasonId);
+        if (!target.current()) return;
+        const { catalog: next, summary } = window.PlacarCatalogApply.importCompetition(catalog(), target.competitionId, data);
         status.textContent = `${summary.teams} time(s) importado(s): ${summary.created} novo(s), ${summary.players} jogador(es).`;
         persist(next, `${data.name}: ${summary.teams} times importados.`);
       } catch (error) {
+        if (!target.current()) return;
         status.textContent = error.message;
         control.toast(error.message, true);
       } finally {
-        button.disabled = false;
+        if (target.current()) button.disabled = false;
       }
     });
     // Seção do SofaScore: link/ID direto ou busca pelo nome (pelo alimentador); importar salva a competição junto.
-    let sofaChoice = null;
     const sofaStatus = text => { $('#catalogCompetitionSofaStatus').textContent = text; };
     const chooseSofa = choice => {
       sofaChoice = choice;
-      $('#catalogCompetitionIdSofascore').value = choice.id;
-      $$('#catalogCompetitionSofaResults .source-result').forEach(button => button.classList.toggle('chosen', button.dataset.sofaId === choice.id));
-      sofaStatus(`Escolhida: ${choice.name}${choice.country ? ` (${choice.country})` : ''} · ID ${choice.id}`);
+      setTournament(String(choice.id));
+      $$('#catalogCompetitionSofaResults .source-result').forEach(button => button.classList.toggle('chosen', button.dataset.sofaId === String(choice.id)));
+      sofaStatus(choice.name ? `Escolhida: ${choice.name}${choice.country ? ` (${choice.country})` : ''} · ID ${choice.id}` : `Competição selecionada · ID ${choice.id}`);
     };
+    $('#catalogCompetitionSeasonSearch').addEventListener('click', searchCompetitionSeasons);
+    $('#catalogCompetitionSeason').addEventListener('change', event => {
+      invalidateSeasonRequests();
+      const auto = $('#catalogCompetitionSeasonAuto');
+      auto.disabled = !event.target.value;
+      auto.checked = Boolean(event.target.value);
+      $('#catalogCompetitionSeasonStatus').textContent = 'Clique em Salvar competição para confirmar a edição.';
+    });
+    $('#catalogCompetitionIdSofascore').addEventListener('input', event => setTournament(tournamentId(event.target.value)));
+    $('#catalogCompetitionSofaQuery').addEventListener('input', event => {
+      sofaSearchRequest += 1;
+      $('#catalogCompetitionSofaResults').hidden = true;
+      const id = tournamentId(event.target.value);
+      if (id || !event.target.value.trim()) {
+        sofaChoice = null;
+        setTournament(id);
+        sofaStatus(id ? `Competição selecionada · ID ${id}` : '');
+      }
+    });
     const sofaLogo = id => `https://img.sofascore.com/api/v1/unique-tournament/${id}/image`;
     $('#catalogCompetitionSofaSearch').addEventListener('click', async () => {
+      const request = ++sofaSearchRequest;
       const text = $('#catalogCompetitionSofaQuery').value.trim();
       const box = $('#catalogCompetitionSofaResults');
       const direct = window.PlacarSofaScoreImport.tournamentIdFromLink(text);
@@ -1381,6 +1513,7 @@
       sofaStatus('Buscando no SofaScore (alimentador do Windows)…');
       try {
         const data = await runImport('search', '', null, text);
+        if (request !== sofaSearchRequest || !editing.competition) return;
         const results = (data && data.results) || [];
         box.textContent = '';
         if (!results.length) { box.hidden = true; return sofaStatus('Nada encontrado no SofaScore com esse nome.'); }
@@ -1395,7 +1528,7 @@
         });
         box.hidden = false;
         sofaStatus('Escolha a competição na lista.');
-      } catch (error) { sofaStatus(error.message); control.toast(error.message, true); }
+      } catch (error) { if (request === sofaSearchRequest) { sofaStatus(error.message); control.toast(error.message, true); } }
     });
     $('#catalogCompetitionSofaQuery').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); $('#catalogCompetitionSofaSearch').click(); } });
     $('#catalogCompetitionSofaImport').addEventListener('click', async () => {
@@ -1405,36 +1538,45 @@
       const wantTeams = $('#catalogSofaTeams').checked;
       const wantCup = $('#catalogSofaCup').checked;
       if (!basics && !wantTeams && !wantCup) return control.toast('Marque o que trazer do SofaScore.', true);
+      setTournament(id);
+      if (!editionReadyForImport()) return;
       const button = $('#catalogCompetitionSofaImport');
-      button.disabled = true;
+      let target;
       try {
         // Sem salvar antes: usa o nome escolhido (ou um provisório) e salva já com o ID do SofaScore.
-        $('#catalogCompetitionIdSofascore').value = id;
         if (!$('#catalogCompetitionName').value.trim()) $('#catalogCompetitionName').value = (sofaChoice && sofaChoice.name) || `Competição ${id}`;
         if (basics && !images.competitionLogo) { images.competitionLogo = sofaLogo(id); setPreview('#catalogCompetitionLogoPreview', images.competitionLogo); }
-        if (!selected.competitions || basics) save('competitions');
+        if (!selected.competitions || basics) {
+          save('competitions');
+          fillCompetitionSource(entity('competitions') || {});
+        }
         if (!selected.competitions) throw new Error('Não deu para salvar a competição.');
+        target = competitionImportTarget();
+        button.disabled = true;
         const parts = [];
         if (wantTeams) {
           sofaStatus('Importando os times…');
-          const data = await runImport('competition', id, job => sofaStatus(job.total ? `Times: ${job.done} de ${job.total}${job.message ? ` · ${job.message}` : ''}` : job.message || 'Buscando no SofaScore…'));
-          const { catalog: next, summary } = window.PlacarCatalogApply.importCompetition(catalog(), selected.competitions, data);
-          const item = next.competitions.find(competition => competition.id === selected.competitions);
+          const data = await runImport('competition', id, job => {
+            if (target.current()) sofaStatus(job.total ? `Times: ${job.done} de ${job.total}${job.message ? ` · ${job.message}` : ''}` : job.message || 'Buscando no SofaScore…');
+          }, '', target.seasonId);
+          if (!target.current()) return;
+          const { catalog: next, summary } = window.PlacarCatalogApply.importCompetition(catalog(), target.competitionId, data);
+          const item = next.competitions.find(competition => competition.id === target.competitionId);
           if (item && basics) { item.name = data.name || item.name; item.logo = item.logo || sofaLogo(id); }
           persist(next, `${data.name}: ${summary.teams} times importados.`);
           parts.push(`${summary.teams} times (${summary.created} novos, ${summary.players} jogadores)`);
         }
         if (wantCup) {
           sofaStatus('Importando a chave…');
-          refreshForms(['competitions']);
+          refreshForms();
           $('#catalogKnockoutImport').click();
           parts.push('a chave (veja o andamento no Mata-mata)');
         }
         if (basics) parts.unshift('nome e logo');
         sofaStatus(`✓ Importado do SofaScore: ${parts.join(', ')}.`);
-        refreshForms(['competitions']);
-      } catch (error) { sofaStatus(error.message); control.toast(error.message, true); }
-      finally { button.disabled = false; }
+        refreshForms();
+      } catch (error) { if (!target || target.current()) { sofaStatus(error.message); control.toast(error.message, true); } }
+      finally { if (!target || target.current()) button.disabled = false; }
     });
     // Importar chave: fases e confrontos do SofaScore no mata-mata; os times que faltam nascem sem elenco.
     $('#catalogKnockoutImport').addEventListener('click', async () => {
@@ -1443,14 +1585,17 @@
       const id = window.PlacarSofaScoreImport.tournamentIdFromLink($('#catalogCompetitionIdSofascore').value);
       if (!selected.competitions) return control.toast('Salve a competição antes de importar a chave.', true);
       if (!id) return control.toast('Preencha o ID no SofaScore da competição (em "IDs nas plataformas") ou cole o link dela ali.', true);
+      if (!editionReadyForImport()) return;
+      const target = competitionImportTarget();
       button.disabled = true;
       status.textContent = 'Pedindo ao alimentador do Windows…';
       try {
         const cup = await runImport('cuptree', id, job => {
-          status.textContent = job.total ? `Lendo os jogos da chave… ${job.done} de ${job.total}` : job.message || 'Buscando no SofaScore…';
-        });
-        const { catalog: next, created } = window.PlacarCatalogApply.addCupTeams(catalog(), selected.competitions, cup);
-        const competition = next.competitions.find(item => item.id === selected.competitions);
+          if (target.current()) status.textContent = job.total ? `Lendo os jogos da chave… ${job.done} de ${job.total}` : job.message || 'Buscando no SofaScore…';
+        }, '', target.seasonId);
+        if (!target.current()) return;
+        const { catalog: next, created } = window.PlacarCatalogApply.addCupTeams(catalog(), target.competitionId, cup);
+        const competition = next.competitions.find(item => item.id === target.competitionId);
         competition.knockout = window.PlacarCupFeed.mergeCupTree(next, competition, cup).knockout;
         competition.externalIds = { ...(competition.externalIds || {}), sofascore: id };
         const ties = cup.phases.reduce((sum, phase) => sum + phase.ties.filter(tie => tie.home && tie.away).length, 0);
@@ -1459,10 +1604,11 @@
         if (knockoutEditor) knockoutEditor.load(competition);
         persist(next, `${competition.name}: chave importada do SofaScore.`);
       } catch (error) {
+        if (!target.current()) return;
         status.textContent = error.message;
         control.toast(error.message, true);
       } finally {
-        button.disabled = false;
+        if (target.current()) button.disabled = false;
       }
     });
     $('#catalogCompetitionNewTeam').addEventListener('click', () => {

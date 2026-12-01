@@ -322,9 +322,53 @@
     return rows.length ? rows : (competition && competition.participantIds) || [];
   };
   let roundPickToken = '';
+  // Consulta local do operador. Só o botão Mostrar envia a rodada escolhida para a arte.
+  const pickedCalendarRound = () => {
+    const option = $('#roundCalendarPick').selectedOptions[0];
+    return option && option.dataset.round !== undefined ? {
+      tournamentId: option.dataset.tournamentId, seasonId: option.dataset.seasonId,
+      round: Number(option.dataset.round), stage: option.dataset.stage
+    } : null;
+  };
+  function renderCalendarPicker(competition, live) {
+    const season = competition && competition.sofaSeason;
+    const select = $('#roundCalendarPick');
+    $('#roundCalendarFields').hidden = !season;
+    if (!season) { select.dataset.season = ''; return false; }
+    const R = window.PlacarRealGames;
+    const calendar = R.calendarOf(competition, live);
+    const options = R.calendarRounds(calendar);
+    const seasonKey = JSON.stringify([competition.id, season.tournamentId, season.id]);
+    const token = JSON.stringify(options);
+    if (select.dataset.season !== seasonKey || select.dataset.options !== token) {
+      const same = select.dataset.season === seasonKey;
+      const previous = same ? select.value : null;
+      const entries = options.map(item => {
+        const option = new Option(R.roundLabel(item), item.key);
+        Object.assign(option.dataset, { tournamentId: season.tournamentId, seasonId: season.id, round: item.round, stage: item.stage });
+        return option;
+      });
+      select.replaceChildren(...entries, new Option('Rodada atual e jogos digitados', 'manual'));
+      const events = (calendar && calendar.games) || [];
+      const current = options.find(item => R.sameSeason(season, live.feed) && item.round && item.round === Number(live.feed.round));
+      const near = events.find(item => item.status === 'live') || events.find(item => item.status === 'pending') || events.at(-1);
+      const initial = current || (near && options.find(item => item.round === Number(near.round || 0) && item.stage === (near.stage || '')));
+      if (same && (previous === 'manual' && select.dataset.pickedManual === 'yes' || options.some(item => item.key === previous))) select.value = previous;
+      else if (initial) select.value = initial.key;
+      if (!same) select.dataset.pickedManual = '';
+      select.dataset.season = seasonKey;
+      select.dataset.options = token;
+    }
+    const updated = calendar && calendar.updatedAt;
+    const when = updated ? new Date(updated).toLocaleString('pt-BR') : '';
+    const read = updated ? `Atualizado em ${when}` : 'Calendário ainda não carregado';
+    const error = calendar && calendar.error;
+    $('#roundSeasonInfo').textContent = [`Edição ${season.name || season.id}`, read, error ? `Falha na atualização: ${error}` : ''].filter(Boolean).join(' · ');
+    return Boolean(pickedCalendarRound());
+  }
   function renderRoundCard() {
     const rounds = state().visual.liveRounds || {};
-    const competitions = ((state().catalog || {}).competitions || []).filter(item => (item.participantIds || []).length > 1 || Object.values(item.standings || {}).some(rows => rows.length) || rounds[item.id] || String((item.externalIds || {}).sofascore || ''));
+    const competitions = ((state().catalog || {}).competitions || []).filter(item => item.sofaSeason || (item.participantIds || []).length > 1 || Object.values(item.standings || {}).some(rows => rows.length) || rounds[item.id] || String((item.externalIds || {}).sofascore || ''));
     const select = $('#roundCompetition');
     const token = JSON.stringify(competitions.map(item => [item.id, item.name]));
     if (token !== roundPickToken && document.activeElement !== select) {
@@ -341,7 +385,29 @@
       groupSelect.dataset.token = groupToken;
       groupSelect.replaceChildren(...groups.map(group => new Option(group.name, group.id)));
     }
-    $('#roundGroupField').style.display = groups.length ? '' : 'none';
+    const live = (competition && rounds[competition.id]) || {};
+    const browsing = renderCalendarPicker(competition, live);
+    $('#roundGroupField').style.display = groups.length && !browsing ? '' : 'none';
+    $('#roundFeedField').style.display = browsing ? 'none' : '';
+    $('#roundManualActions').style.display = browsing ? 'none' : '';
+    $('#roundShowButton').textContent = browsing ? 'Mostrar rodada selecionada' : 'Mostrar jogos da rodada';
+    if (browsing) {
+      const R = window.PlacarRealGames;
+      const selected = R.selectedRound(state().catalog, competition, live, pickedCalendarRound());
+      $('#tableFeedRegister').hidden = true;
+      $('#tableFeedInfo').textContent = '';
+      const gameToken = JSON.stringify([competition.id, selected]);
+      if (roundToken === gameToken) return;
+      roundToken = gameToken;
+      const status = { pending: 'A jogar', live: 'Ao vivo', finished: 'Encerrado', postponed: 'Adiado', cancelled: 'Cancelado' };
+      const rows = selected.games.map(item => {
+        const score = item.status === 'finished' || item.status === 'live' ? `${item.homeScore ?? '–'} × ${item.awayScore ?? '–'}` : '×';
+        const label = [`${item.homeName} ${score} ${item.awayName}`, status[item.status], R.whenShort(item.startAt) || 'Data a definir'].join(' · ');
+        return Object.assign(document.createElement('div'), { className: 'round-feed', textContent: label });
+      });
+      $('#tableRoundGames').replaceChildren(...rows);
+      return;
+    }
     renderRoundGames(competition, roundGroupId(competition));
   }
 
@@ -368,7 +434,7 @@
     const live = competition ? (state().visual.liveRounds || {})[competition.id] || {} : {};
     const broadcast = competition && window.PlacarStandings.liveRound(competition, [], game(), live.closedGameId || '').games[0];
     // Jogos da rodada pelo SofaScore: chave, rodada, quando atualizou e os times que faltam no Banco.
-    const feed = live.feed || null;
+    const feed = !competition || !competition.sofaSeason || window.PlacarRealGames.sameSeason(competition.sofaSeason, live.feed) ? live.feed || null : null;
     if (document.activeElement !== $('#tableFeedToggle')) $('#tableFeedToggle').checked = Boolean(feed && feed.enabled !== false);
     $('#tableFeedToggle').disabled = !feed;
     $('#tableFeedInfo').textContent = feed
@@ -1187,6 +1253,7 @@
     // Jogos da rodada pelo SofaScore: liga/desliga e cadastra os times que faltam.
     const feedCompetitionId = roundCompetitionId;
     ['#roundCompetition', '#roundGroup'].forEach(selector => $(selector).addEventListener('change', event => { event.target.blur(); roundToken = ''; renderRoundCard(); }));
+    $('#roundCalendarPick').addEventListener('change', event => { event.target.dataset.pickedManual = event.target.value === 'manual' ? 'yes' : ''; renderRoundCard(); });
     $('#tableFeedToggle').addEventListener('change', () => {
       const id = feedCompetitionId();
       if (id) control.queuePatch({ visual: { liveRounds: { [id]: { feed: { enabled: $('#tableFeedToggle').checked } } } } });
@@ -1203,8 +1270,12 @@
     const refreshCompetition = async id => {
       if (!id) return control.toast('Escolha a competição.', true);
       try {
-        const response = await fetch('/api/competition-refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ competitionId: id }) });
+        const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
+        const season = competition && competition.sofaSeason;
+        const body = { competitionId: id, ...(season ? { tournamentId: season.tournamentId, seasonId: season.id } : {}) };
+        const response = await fetch('/api/competition-refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const result = await response.json();
+        if (result.reason === 'season_changed') return control.toast('A edição foi alterada. Confira a edição selecionada e atualize novamente.', true);
         if (!result.ok) return control.toast('Essa competição não tem o número do SofaScore no Banco (importe ou ligue a um jogo dela uma vez).', true);
         control.toast(result.feeder ? 'Buscando no SofaScore… (alguns segundos)' : 'Pedido feito, mas o alimentador do Windows está desligado.', !result.feeder);
       } catch { control.toast('Não deu para pedir a atualização.', true); }
@@ -1232,10 +1303,13 @@
       const competitionId = roundCompetitionId();
       if (!competitionId) return control.toast('Escolha a competição (ou ligue o jogo a uma competição em Preparar jogo).', true);
       const live = ((state().visual || {}).liveRounds || {})[competitionId] || {};
-      const games = (live.feed && live.feed.games && live.feed.games.length) ? live.feed.games : (live.games || []);
+      const competition = ((state().catalog || {}).competitions || []).find(item => item.id === competitionId);
+      const calendarRound = competition && competition.sofaSeason ? pickedCalendarRound() : null;
+      const feed = live.feed && live.feed.enabled !== false && (!competition || !competition.sofaSeason || window.PlacarRealGames.sameSeason(competition.sofaSeason, live.feed)) ? live.feed : null;
+      const games = calendarRound ? window.PlacarRealGames.selectedRound(state().catalog, competition, live, calendarRound).games : feed && feed.games && feed.games.length ? feed.games : live.games || [];
       if (!games.length) return control.toast('Essa competição ainda não tem jogos da rodada (ligue "Jogos da rodada pelo SofaScore" ou digite os jogos).', true);
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 10)));
-      control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, seconds, fixed: $('#tableFixed').checked } } });
+      control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, calendarRound, seconds, fixed: $('#tableFixed').checked } } });
     });
     $('#roundHideButton').addEventListener('click', () => control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'hide' } } }));
     $('#motmShowButton').addEventListener('click', () => {
@@ -1252,8 +1326,8 @@
     });
     $('#venueHideButton').addEventListener('click', () => control.queuePatch({ visual: { venueShow: { id: Date.now(), action: 'hide' } } }));
     // Confronto direto e artilharia (Geométrico): pedidos ao alimentador como no Banco.
-    const importJob = async (kind, id, query = '') => {
-      const created = await fetch('/api/catalog/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id, query }) });
+    const importJob = async (kind, id, query = '', seasonId = '') => {
+      const created = await fetch('/api/catalog/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id, query, ...(seasonId ? { seasonId } : {}) }) });
       const answer = await created.json().catch(() => ({}));
       if (!created.ok) throw new Error(answer.message || 'Não foi possível pedir ao alimentador.');
       const started = Date.now();
@@ -1330,7 +1404,7 @@
       button.disabled = true;
       $('#scorersInfo').textContent = 'Buscando no SofaScore…';
       try {
-        const data = await importJob('scorers', id);
+        const data = await window.PlacarRealGames.fetchScorers(competition, scorersCompetition, importJob);
         const teams = (state().catalog && state().catalog.teams) || [];
         const list = (data.goals || []).map(item => {
           const team = teams.find(entry => entry.externalIds && String(entry.externalIds.sofascore || '') === item.teamId);
@@ -1543,12 +1617,10 @@
       const mode = $('#resultMode').value;
       const request = { id: Date.now(), action: 'show', seconds: textSeconds('#resultSeconds'), fixed: $('#resultFixed').checked, mode, body: $('#resultBody').value.trim(), title: $('#resultTitle').value.trim() };
       if (mode === 'other') {
-        const teams = (state().catalog && state().catalog.teams) || [];
-        const byName = value => window.PlacarCatalogApply.typedTeam({ ...(state().catalog || {}), teams }, value);
-        const home = byName($('#resultHome').value);
-        const away = byName($('#resultAway').value);
+        const home = window.PlacarRealGames.teamForField($('#resultHome'), 'home');
+        const away = window.PlacarRealGames.teamForField($('#resultAway'), 'away');
         if (!home || !away) return control.toast('Outro jogo: escolha os dois times da lista do Banco.', true);
-        Object.assign(request, { homeId: home.id, awayId: away.id, homeScore: $('#resultHomeScore').value, awayScore: $('#resultAwayScore').value });
+        Object.assign(request, { homeId: home.id, awayId: away.id, homeName: home.id ? '' : home.name, awayName: away.id ? '' : away.name, homeScore: $('#resultHomeScore').value, awayScore: $('#resultAwayScore').value });
       }
       control.queuePatch({ visual: { resultShow: request } });
     });
@@ -1576,12 +1648,10 @@
     });
     $('#sportvLogoClear').addEventListener('click', () => { control.queuePatch({ visual: { sportvIntro: { ...(state().visual.sportvIntro || {}), custom: [], logos: 'both' } } }); $('#sportvLogoInfo').textContent = ''; });
     $('#muShowButton').addEventListener('click', () => {
-      const teams = (state().catalog && state().catalog.teams) || [];
-      const byName = value => window.PlacarCatalogApply.typedTeam({ ...(state().catalog || {}), teams }, value);
-      const home = byName($('#muHome').value);
-      const away = byName($('#muAway').value);
+      const home = window.PlacarRealGames.teamForField($('#muHome'), 'home');
+      const away = window.PlacarRealGames.teamForField($('#muAway'), 'away');
       if (!home || !away) return control.toast('Escolha os dois times da lista do Banco.', true);
-      control.queuePatch({ visual: { matchupShow: { id: Date.now(), action: 'show', seconds: textSeconds('#muSeconds'), fixed: $('#muFixed').checked, homeId: home.id, awayId: away.id, homeName: $('#muHomeName').value.trim(), awayName: $('#muAwayName').value.trim(), top: $('#muTop').value.trim(), bottomMode: $('#muBottomMode').value, when: $('#muWhen').value.trim(), tag: $('#muTag').value.trim(), free: $('#muFree').value.trim() } } });
+      control.queuePatch({ visual: { matchupShow: { id: Date.now(), action: 'show', seconds: textSeconds('#muSeconds'), fixed: $('#muFixed').checked, homeId: home.id, awayId: away.id, homeName: $('#muHomeName').value.trim() || (home.id ? '' : home.name), awayName: $('#muAwayName').value.trim() || (away.id ? '' : away.name), top: $('#muTop').value.trim(), bottomMode: $('#muBottomMode').value, when: $('#muWhen').value.trim(), tag: $('#muTag').value.trim(), free: $('#muFree').value.trim() } } });
     });
     $('#muHideButton').addEventListener('click', () => control.queuePatch({ visual: { matchupShow: { id: Date.now(), action: 'hide' } } }));
     // Enquete (Modelo TV): resultado digitado; o QR code fica guardado neste navegador até trocar.
@@ -1614,17 +1684,15 @@
     $('#crowdHideButton').addEventListener('click', () => control.queuePatch({ visual: { crowdShow: { id: Date.now(), action: 'hide' } } }));
     // Próximos jogos (Modelo TV): times do Banco pelo nome (lista com busca), pelo tempo ou fixo até Retirar.
     $('#nextShowButton').addEventListener('click', () => {
-      const teams = (state().catalog && state().catalog.teams) || [];
-      const byName = value => window.PlacarCatalogApply.typedTeam({ ...(state().catalog || {}), teams }, value);
       const games = [];
       for (const index of [1, 2, 3, 4]) {
         const homeText = $('#nextHome' + index).value.trim();
         const awayText = $('#nextAway' + index).value.trim();
         if (!homeText && !awayText) continue;
-        const home = byName(homeText);
-        const away = byName(awayText);
+        const home = window.PlacarRealGames.teamForField($('#nextHome' + index), 'home');
+        const away = window.PlacarRealGames.teamForField($('#nextAway' + index), 'away');
         if (!home || !away) return control.toast('Jogo ' + index + ': escolha os dois times da lista do Banco.', true);
-        games.push({ homeId: home.id, awayId: away.id, when: $('#nextWhen' + index).value.trim() });
+        games.push({ homeId: home.id, awayId: away.id, homeName: home.id ? '' : home.name, awayName: away.id ? '' : away.name, when: $('#nextWhen' + index).value.trim() });
       }
       if (!games.length) return control.toast('Escolha os times de pelo menos um jogo.', true);
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#nextSeconds').value) || 10)));

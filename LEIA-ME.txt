@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.164
+PLACAR STUDIO LIVE 1.0.165
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,8 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Escolha a edição do SofaScore no Banco. Em Ao vivo > Jogos > Rodada, Atualizar agora traz os jogos anteriores e futuros dessa edição e os mantém ao reiniciar (1.0.165).
 
 Vinheta Institucional na Mesa, com imagens, nome, textos e cores editáveis (1.0.164).
 

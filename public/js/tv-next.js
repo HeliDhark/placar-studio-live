@@ -12,14 +12,14 @@
   // max: 2 no Modelo TV, 4 no Geométrico (escadinha). Cada jogo pode ter o seu dia e hora (when); vazio usa o geral.
   function nextSnapshot(request, catalog, max = 2) {
     const teams = (catalog && catalog.teams) || [];
-    const team = (id, fallback) => {
-      const found = teams.find(item => item.id === id);
+    const team = (id, name, fallback) => {
+      const found = teams.find(item => item.id === id) || (!id && text(name) ? { name } : null);
       if (!found) return null;
       const abbr = upper(found.abbr) || upper(found.name).slice(0, 3) || fallback;
       return { abbr, name: upper(found.name) || abbr, crest: text(found.crest), color: validHex(found.primary) || '#333333' };
     };
     const games = ((request && request.games) || []).slice(0, max)
-      .map(game => ({ home: team(game && game.homeId, 'CAS'), away: team(game && game.awayId, 'FOR'), when: upper(game && game.when) }))
+      .map(game => ({ home: team(game && game.homeId, game && game.homeName, 'CAS'), away: team(game && game.awayId, game && game.awayName, 'FOR'), when: upper(game && game.when) }))
       .filter(game => game.home && game.away);
     return { games, title: upper(request && request.title), when: upper(request && request.when) };
   }

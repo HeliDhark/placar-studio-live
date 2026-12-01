@@ -68,7 +68,7 @@
   }
   function roundView(request, game, catalog, liveRounds) {
     const id = request.competitionId || (game.match && game.match.catalogCompetitionId) || '';
-    const view = window.PlacarGeoRoundRules.geoRoundView(catalog, liveRounds, id, game);
+    const view = window.PlacarGeoRoundRules.geoRoundView(catalog, liveRounds, id, game, request.calendarRound);
     if (!view) return null;
     const rows = view.pages.flat().map(row => {
       const score = /^(\d+) × (\d+)$/.exec(row.center);
@@ -77,7 +77,7 @@
     });
     const pages = Array.from({ length: Math.ceil(rows.length / 8) }, (_, i) => rows.slice(i * 8, (i + 1) * 8));
     const head = view.head.split(' · ');
-    return { kind: 'ties', title: 'Jogos da rodada', sub: [shortComp(head[0]), head[1] || ''].filter(Boolean).join(' · '), pages };
+    return { kind: 'ties', title: 'Jogos da rodada', sub: [shortComp(head[0]), ...head.slice(1)].filter(Boolean).join(' · '), pages };
   }
   function cupView(request, game, catalog) {
     const K = window.PlacarKnockout;
@@ -166,7 +166,9 @@
   function resultView(request, game, catalog) {
     const snap = window.PlacarTvTextsRules.resultSnapshot(request, game, catalog);
     if (!snap) return null;
-    const names = request.mode === 'other' ? [request.homeId, request.awayId].map(id => ((catalog && catalog.teams) || []).find(team => team.id === id) || {}) : [teamOf(game, 'home'), teamOf(game, 'away')];
+    const names = ['home', 'away'].map(side => request.mode === 'other'
+      ? ((catalog && catalog.teams) || []).find(team => team.id === request[side + 'Id']) || { name: request[side + 'Name'] }
+      : teamOf(game, side));
     const team = (item, info) => ({ name: text(info.name) || item.abbr, crest: item.crest, color: hex(info.primary) });
     return { kind: 'duel', home: team(snap.home, names[0]), away: team(snap.away, names[1]), score: [snap.home.score, snap.away.score], top: snap.title, note: snap.body };
   }

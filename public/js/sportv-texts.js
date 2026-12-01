@@ -56,7 +56,9 @@
   function resultView(request, game, catalog) {
     const snap = window.PlacarTvTextsRules.resultSnapshot(request, game, catalog);
     if (!snap) return null;
-    const names = request.mode === 'other' ? [request.homeId, request.awayId].map(id => ((catalog && catalog.teams) || []).find(team => team.id === id) || {}) : [teamOf(game, 'home'), teamOf(game, 'away')];
+    const names = ['home', 'away'].map(side => request.mode === 'other'
+      ? ((catalog && catalog.teams) || []).find(team => team.id === request[side + 'Id']) || { name: request[side + 'Name'] }
+      : teamOf(game, side));
     return { kind: 'duel', title: [upper(request.title) || snap.title.replace(' · ', ' - ').replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), snap.body].filter(Boolean).slice(0, 2), home: { name: upper(names[0].name) || snap.home.abbr, crest: snap.home.crest }, away: { name: upper(names[1].name) || snap.away.abbr, crest: snap.away.crest }, score: [snap.home.score, snap.away.score], bottom: '' };
   }
   // Temperatura: só o número ganha "°C" ou "°F"; com texto junto ("24 nublado"), o grau entra depois do número.

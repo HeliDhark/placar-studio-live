@@ -14,10 +14,11 @@
   const two = n => String(n).padStart(2, '0');
   const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-  function tvRoundView(catalog, liveRounds, competitionId, game, now = Date.now()) {
+  function tvRoundView(catalog, liveRounds, competitionId, game, now = Date.now(), selection) {
     const competition = ((catalog && catalog.competitions) || []).find(item => item.id === competitionId);
     const live = (liveRounds || {})[competitionId] || {};
-    const feed = live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
+    const feed = selection ? window.PlacarRealGames.selectedRound(catalog, competition, live, selection)
+      : live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
     const list = feed ? feed.games : (Array.isArray(live.games) ? live.games : []);
     if (!competition || !list.length) return null;
     const teams = (catalog && catalog.teams) || [];
@@ -30,13 +31,16 @@
       const start = Number(item.startAt) > 0 ? new Date(Number(item.startAt) * 1000) : null;
       const day = start && !sameDay(start, today) ? `${DAYS[start.getDay()]} · ${two(start.getDate())}/${two(start.getMonth() + 1)}` : '';
       const row = { home: nameOf(item.homeId, item.homeName, item.homeAbbr), away: nameOf(item.awayId, item.awayName, item.awayAbbr), day };
-      if (item.status === 'live') return { ...row, state: 'live', homeScore: Number(item.homeScore) || 0, awayScore: Number(item.awayScore) || 0, tag: item.minute !== null && item.minute !== undefined && item.minute !== '' ? `${item.minute}'` : 'AO VIVO', day: '' };
-      if (item.status === 'finished') return { ...row, state: 'finished', homeScore: Number(item.homeScore) || 0, awayScore: Number(item.awayScore) || 0, tag: 'FIM' };
+      const scored = !selection || (item.homeScore != null && item.awayScore != null);
+      const score = { homeScore: scored ? Number(item.homeScore) || 0 : null, awayScore: scored ? Number(item.awayScore) || 0 : null };
+      if (item.status === 'live') return { ...row, ...score, state: 'live', tag: item.minute !== null && item.minute !== undefined && item.minute !== '' ? `${item.minute}'` : 'AO VIVO', day: '' };
+      if (item.status === 'finished') return { ...row, ...score, state: 'finished', tag: 'FIM' };
+      if (item.status === 'postponed' || item.status === 'cancelled') return { ...row, state: 'scheduled', day: '', homeScore: null, awayScore: null, tag: item.status === 'postponed' ? 'ADIADO' : 'CANCELADO' };
       return { ...row, state: 'scheduled', homeScore: null, awayScore: null, tag: start ? `${two(start.getHours())}:${two(start.getMinutes())}` : 'A DEFINIR' };
     });
     const pages = [];
     for (let index = 0; index < rows.length; index += PAGE) pages.push(rows.slice(index, index + PAGE));
-    return { title: upper(competition.name), round: feed && feed.round ? `RODADA ${feed.round}` : '', pages };
+    return { title: upper(competition.name), round: [feed && feed.round ? `RODADA ${feed.round}` : '', upper(feed && feed.stage)].filter(Boolean).join(' · '), pages };
   }
 
   window.PlacarTvRoundRules = { tvRoundView, PAGE };
@@ -174,7 +178,7 @@
     const go = instant => {
       if (!game) return;
       const competitionId = request.competitionId || (game.match && game.match.catalogCompetitionId) || '';
-      if (start(tvRoundView(state.catalog, state.liveRounds, competitionId, game), { seconds: request.seconds, fixed: Boolean(request.fixed), instant }, onDone)) gameId = game.id;
+      if (start(tvRoundView(state.catalog, state.liveRounds, competitionId, game, Date.now(), request.calendarRound), { seconds: request.seconds, fixed: Boolean(request.fixed), instant }, onDone)) gameId = game.id;
     };
     if (!seeded) {
       seeded = true;

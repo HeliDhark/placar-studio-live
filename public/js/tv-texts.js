@@ -72,8 +72,8 @@
     let title = upper(req.title);
     if (req.mode === 'other') {
       const teams = (catalog && catalog.teams) || [];
-      const h = teams.find(item => item.id === req.homeId);
-      const a = teams.find(item => item.id === req.awayId);
+      const h = teams.find(item => item.id === req.homeId) || (!req.homeId && text(req.homeName) ? { name: req.homeName } : null);
+      const a = teams.find(item => item.id === req.awayId) || (!req.awayId && text(req.awayName) ? { name: req.awayName } : null);
       if (!h || !a) return null;
       home = fromTeam(h, 'CAS');
       away = fromTeam(a, 'FOR');
@@ -104,7 +104,7 @@
     const req = request || {};
     const teams = (catalog && catalog.teams) || [];
     const side = (id, typed, fallback) => {
-      const team = teams.find(item => item.id === id);
+      const team = teams.find(item => item.id === id) || (!id && text(typed) ? { name: typed, abbr: upper(typed).slice(0, 3) } : null);
       if (!team) return null;
       const darkColor = color => { const c = validHex(color); if (!c) return true; const n = parseInt(c.slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l < 0.12 || l > 0.85; };
       return { name: upper(typed) || upper(team.name) || fallback, abbr: upper(team.abbr) || fallback, crest: text(team.crest), color: darkColor(team.primary) ? '' : validHex(team.primary), stripColors: window.Placar && window.Placar.geoStripColors ? window.Placar.geoStripColors(team) : null };

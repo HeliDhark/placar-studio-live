@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Placar Studio Live</title>
-  <link rel="stylesheet" href="css/control-base.css?v=1.0.164">
-  <link rel="stylesheet" href="css/live.css?v=1.0.164">
-  <link rel="stylesheet" href="css/live-board.css?v=1.0.164">
-  <link rel="stylesheet" href="css/prepare.css?v=1.0.164">
-  <link rel="stylesheet" href="css/scenes.css?v=1.0.164">
-  <link rel="stylesheet" href="css/obs-remover.css?v=1.0.164">
-  <link rel="stylesheet" href="css/mesa.css?v=1.0.164">
-  <link rel="stylesheet" href="css/catalog.css?v=1.0.164">
-  <link rel="stylesheet" href="css/panel-theme-sportv.css?v=1.0.164">
-  <script src="js/themes.js?v=1.0.164"></script>
-  <script src="js/sportv-institucional.js?v=1.0.164" defer></script>
-  <script src="js/theme-intro.js?v=1.0.164" defer></script>
+  <link rel="stylesheet" href="css/control-base.css?v=1.0.165">
+  <link rel="stylesheet" href="css/live.css?v=1.0.165">
+  <link rel="stylesheet" href="css/live-board.css?v=1.0.165">
+  <link rel="stylesheet" href="css/prepare.css?v=1.0.165">
+  <link rel="stylesheet" href="css/scenes.css?v=1.0.165">
+  <link rel="stylesheet" href="css/obs-remover.css?v=1.0.165">
+  <link rel="stylesheet" href="css/mesa.css?v=1.0.165">
+  <link rel="stylesheet" href="css/catalog.css?v=1.0.165">
+  <link rel="stylesheet" href="css/panel-theme-sportv.css?v=1.0.165">
+  <script src="js/themes.js?v=1.0.165"></script>
+  <script src="js/sportv-institucional.js?v=1.0.165" defer></script>
+  <script src="js/theme-intro.js?v=1.0.165" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -350,9 +350,10 @@
           <article class="card live-round-card" data-live-art="round">
             <span class="eyebrow">Arte</span><h2>Jogos da rodada</h2>
             <div class="form-grid two"><label>Competição<select id="roundCompetition"></select></label><label id="roundGroupField">Grupo<select id="roundGroup"></select></label></div>
-            <div class="table-feed"><label class="switch"><input id="tableFeedToggle" type="checkbox"><span></span>Jogos da rodada pelo SofaScore</label><span id="tableFeedInfo" class="hint"></span><button id="roundRefreshNow" type="button" class="chip" title="O alimentador lê agora a rodada desta competição no SofaScore">⟳ Atualizar agora</button><button id="tableFeedRegister" class="chip" hidden>Cadastrar os times que faltam</button></div>
+            <div id="roundCalendarFields" hidden><label>Rodada ou fase<select id="roundCalendarPick"></select></label><p id="roundSeasonInfo" class="hint" role="status"></p></div>
+            <div class="table-feed"><label id="roundFeedField" class="switch"><input id="tableFeedToggle" type="checkbox"><span></span>Jogos da rodada pelo SofaScore</label><span id="tableFeedInfo" class="hint"></span><button id="roundRefreshNow" type="button" class="chip" title="Buscar os jogos desta competição no SofaScore">⟳ Atualizar agora</button><button id="tableFeedRegister" class="chip" hidden>Cadastrar os times que faltam</button></div>
             <div id="tableRoundGames" class="table-round"></div>
-            <div class="table-live-actions"><button id="tableAddGame" class="chip">+ jogo</button><button id="tableCloseRound" class="button ghost">Fechar rodada</button></div>
+            <div id="roundManualActions" class="table-live-actions"><button id="tableAddGame" class="chip">+ jogo</button><button id="tableCloseRound" class="button ghost">Fechar rodada</button></div>
             <div class="stat-footer round-footer"><button id="roundShowButton" class="button success" title="Os jogos da rodada da competição (Modelo Geométrico e Modelo TV)">Mostrar jogos da rodada</button><button id="roundHideButton" class="button ghost">Retirar</button><span class="page-step"><button class="chip" data-page-step="-1" title="Página anterior da tela no ar">◀ Página</button><button class="chip" data-page-step="1" title="Página seguinte da tela no ar">Página ▶</button></span></div>
           </article>
           <article class="card live-ticker-card" data-live-art="ticker">
@@ -737,6 +738,11 @@
               <p class="hint">Cole o link da competição, o ID ou digite o nome e escolha na lista. Não precisa salvar antes: a competição é salva junto. (Tudo continua podendo ser feito à mão embaixo.)</p>
               <div class="sofa-row"><input id="catalogCompetitionSofaQuery" type="search" placeholder="Ex.: copa do brasil, 373 ou o link" autocomplete="off"><button type="button" class="button" id="catalogCompetitionSofaSearch">Buscar</button></div>
               <div id="catalogCompetitionSofaResults" class="sofa-results" hidden></div>
+              <div class="sofa-season">
+                <div class="sofa-row"><label for="catalogCompetitionSeason">Edição vinculada<select id="catalogCompetitionSeason"><option value="">Sem edição vinculada</option></select></label><button type="button" class="button" id="catalogCompetitionSeasonSearch">Buscar edições</button></div>
+                <label class="switch"><input id="catalogCompetitionSeasonAuto" type="checkbox" disabled><span></span>Atualizar automaticamente com o alimentador ligado</label>
+                <p id="catalogCompetitionSeasonStatus" class="hint" role="status"></p>
+              </div>
               <div class="sofa-checks"><label class="switch"><input id="catalogSofaBasics" type="checkbox" checked><span></span>Nome e logo</label><label class="switch"><input id="catalogSofaTeams" type="checkbox" checked><span></span>Times (com os elencos)</label><label class="switch"><input id="catalogSofaCup" type="checkbox"><span></span>Chave do mata-mata</label></div>
               <div class="sofa-row"><button type="button" class="button primary" id="catalogCompetitionSofaImport">Importar do SofaScore</button><span id="catalogCompetitionSofaStatus" class="hint"></span></div>
             </section>
@@ -1114,44 +1120,44 @@
   </div>
   <div id="toast" class="toast"></div>
   <button type="button" id="trackSoundNotice" class="button primary track-notice" hidden>Clique para ativar o som</button>
-  <script src="js/common.js?v=1.0.164"></script>
-  <script src="js/standings.js?v=1.0.164"></script>
-  <script src="js/round-feed.js?v=1.0.164"></script>
-  <script src="js/arts.js?v=1.0.164"></script>
-  <script src="js/control-rules.js?v=1.0.164"></script>
-  <script src="js/cup-feed.js?v=1.0.164"></script>
-  <script src="js/catalog-apply.js?v=1.0.164"></script>
-  <script src="js/catalog-standings.js?v=1.0.164"></script>
-  <script src="js/knockout.js?v=1.0.164"></script>
-  <script src="js/catalog-knockout.js?v=1.0.164"></script>
-  <script src="js/sofascore-import.js?v=1.0.164"></script>
-  <script src="js/catalog-tree.js?v=1.0.164"></script>
-  <script src="js/tracks-player.js?v=1.0.164"></script>
-  <script src="js/tracks-panel.js?v=1.0.164"></script>
-  <script src="js/flag-shield.js?v=1.0.164"></script>
-  <script src="js/catalog-people-tree.js?v=1.0.164"></script>
-  <script src="js/catalog.js?v=1.0.164"></script>
-  <script src="js/patch-queue.js?v=1.0.164"></script>
-  <script src="js/control-core.js?v=1.0.164"></script>
-  <script src="js/team-field.js?v=1.0.164"></script>
-  <script src="js/geo-countdown.js?v=1.0.164"></script>
-  <script src="js/geo-h2h.js?v=1.0.164"></script>
-  <script src="js/live.js?v=1.0.164"></script>
-  <script src="js/prepare-tree.js?v=1.0.164"></script>
-  <script src="js/prepare.js?v=1.0.164"></script>
-  <script src="js/scenes.js?v=1.0.164"></script>
-  <script src="js/settings.js?v=1.0.164"></script>
-  <script src="js/obs-remover.js?v=1.0.164"></script>
-  <script src="js/sportv-live.js?v=1.0.164"></script>
-  <script src="js/obs-scene.js?v=1.0.164"></script>
-  <script src="js/real-games.js?v=1.0.164"></script>
-  <script src="js/scene-arts.js?v=1.0.164"></script>
-  <script src="js/live-tabs.js?v=1.0.164"></script>
-  <script src="js/live-arts.js?v=1.0.164"></script>
-  <script src="js/split-obs.js?v=1.0.164"></script>
-  <script src="js/buttons.js?v=1.0.164"></script>
-  <script src="js/mesa.js?v=1.0.164"></script>
-  <script src="js/mesa-scenes.js?v=1.0.164"></script>
-  <script src="js/mesa-institucional.js?v=1.0.164"></script>
+  <script src="js/common.js?v=1.0.165"></script>
+  <script src="js/standings.js?v=1.0.165"></script>
+  <script src="js/round-feed.js?v=1.0.165"></script>
+  <script src="js/arts.js?v=1.0.165"></script>
+  <script src="js/control-rules.js?v=1.0.165"></script>
+  <script src="js/cup-feed.js?v=1.0.165"></script>
+  <script src="js/catalog-apply.js?v=1.0.165"></script>
+  <script src="js/catalog-standings.js?v=1.0.165"></script>
+  <script src="js/knockout.js?v=1.0.165"></script>
+  <script src="js/catalog-knockout.js?v=1.0.165"></script>
+  <script src="js/sofascore-import.js?v=1.0.165"></script>
+  <script src="js/catalog-tree.js?v=1.0.165"></script>
+  <script src="js/tracks-player.js?v=1.0.165"></script>
+  <script src="js/tracks-panel.js?v=1.0.165"></script>
+  <script src="js/flag-shield.js?v=1.0.165"></script>
+  <script src="js/catalog-people-tree.js?v=1.0.165"></script>
+  <script src="js/catalog.js?v=1.0.165"></script>
+  <script src="js/patch-queue.js?v=1.0.165"></script>
+  <script src="js/control-core.js?v=1.0.165"></script>
+  <script src="js/team-field.js?v=1.0.165"></script>
+  <script src="js/geo-countdown.js?v=1.0.165"></script>
+  <script src="js/geo-h2h.js?v=1.0.165"></script>
+  <script src="js/live.js?v=1.0.165"></script>
+  <script src="js/prepare-tree.js?v=1.0.165"></script>
+  <script src="js/prepare.js?v=1.0.165"></script>
+  <script src="js/scenes.js?v=1.0.165"></script>
+  <script src="js/settings.js?v=1.0.165"></script>
+  <script src="js/obs-remover.js?v=1.0.165"></script>
+  <script src="js/sportv-live.js?v=1.0.165"></script>
+  <script src="js/obs-scene.js?v=1.0.165"></script>
+  <script src="js/real-games.js?v=1.0.165"></script>
+  <script src="js/scene-arts.js?v=1.0.165"></script>
+  <script src="js/live-tabs.js?v=1.0.165"></script>
+  <script src="js/live-arts.js?v=1.0.165"></script>
+  <script src="js/split-obs.js?v=1.0.165"></script>
+  <script src="js/buttons.js?v=1.0.165"></script>
+  <script src="js/mesa.js?v=1.0.165"></script>
+  <script src="js/mesa-scenes.js?v=1.0.165"></script>
+  <script src="js/mesa-institucional.js?v=1.0.165"></script>
 </body>
 </html>

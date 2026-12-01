@@ -19,8 +19,65 @@
     const date = new Date(Number(startAt) * 1000);
     return `${day(date, 'long')}, ${two(date.getDate())}/${two(date.getMonth() + 1)} - ${two(date.getHours())}:${two(date.getMinutes())}`;
   }
-  const ORDER = { live: 0, pending: 1, scheduled: 1, finished: 2 };
-  const statusOf = item => (item.status === 'live' || item.status === 'finished' ? item.status : 'pending');
+  const ORDER = { live: 0, pending: 1, finished: 2, postponed: 3, cancelled: 4 };
+  const statusOf = item => Object.hasOwn(ORDER, item.status) ? item.status : 'pending';
+  const sameSeason = (season, source) => Boolean(season && season.id && season.tournamentId && source &&
+    text(season.id) === text(source.seasonId) && text(season.tournamentId) === text(source.tournamentId));
+  const calendarOf = (competition, live) => sameSeason(competition && competition.sofaSeason, live.calendar) ? live.calendar : null;
+  const roundKey = item => JSON.stringify([Number(item.round) || 0, text(item.stage)]);
+  const roundLabel = item => [item.round ? `${item.round}ª rodada` : '', text(item.stage)].filter(Boolean).join(' · ') || 'Sem rodada';
+  function calendarRounds(calendar) {
+    const rounds = new Map();
+    for (const item of (calendar && calendar.games) || []) {
+      const key = roundKey(item);
+      if (!rounds.has(key)) rounds.set(key, { key, round: Number(item.round) || 0, stage: text(item.stage) });
+    }
+    return [...rounds.values()].sort((a, b) => (a.round || Infinity) - (b.round || Infinity));
+  }
+  function calendarGames(catalog, calendar, selection) {
+    const seen = new Set();
+    const teams = new Map((catalog.teams || []).map(team => [team.id, team]));
+    const resolved = new Map();
+    function resolve(item, side) {
+      const data = { externalId: item[side + 'ExternalId'], name: text(item[side + 'Name']) };
+      const key = JSON.stringify([data.externalId, data.name]);
+      if (!resolved.has(key)) {
+        const match = window.PlacarRoundFeed.matchFeedTeam(catalog, data);
+        resolved.set(key, (match && teams.get(match.teamId)) || { id: '', name: data.name, abbr: text(item[side + 'Abbr']) });
+      }
+      return resolved.get(key);
+    }
+    return ((calendar && calendar.games) || []).flatMap(item => {
+      const eventId = text(item.eventId);
+      if (!eventId || seen.has(eventId) || (selection && roundKey(item) !== roundKey(selection))) return [];
+      seen.add(eventId);
+      const home = resolve(item, 'home');
+      const away = resolve(item, 'away');
+      return [{ ...item, eventId, homeId: home.id, awayId: away.id, homeName: home.name, awayName: away.name, homeAbbr: home.abbr, awayAbbr: away.abbr }];
+    });
+  }
+  function selectedRound(catalog, competition, live, selection) {
+    const calendar = calendarOf(competition, live);
+    if (!calendar || !sameSeason(competition.sofaSeason, selection)) return { games: [] };
+    return { ...selection, games: calendarGames(catalog, calendar, selection) };
+  }
+  function broadcastEvent(game, eventId) {
+    const url = text(game && game.sofascore && game.sofascore.url);
+    const match = url.match(/#id:(\d+)\b/i) || url.match(/[?&](?:id|eventId)=(\d+)\b/i) || url.match(/\/(\d+)\/?(?:[?#].*)?$/);
+    return Boolean(match && match[1] === text(eventId));
+  }
+  async function fetchScorers(competition, getCompetition, importJob) {
+    const id = competition.id;
+    const tournamentId = text(competition.externalIds && competition.externalIds.sofascore);
+    const seasonId = text(competition.sofaSeason && competition.sofaSeason.id);
+    const data = await importJob('scorers', tournamentId, '', seasonId);
+    const current = getCompetition();
+    if (!current || current.id !== id || text(current.externalIds && current.externalIds.sofascore) !== tournamentId ||
+        text(current.sofaSeason && current.sofaSeason.id) !== seasonId || (seasonId && text(data && data.seasonId) !== seasonId)) {
+      throw new Error('A competição ou a edição da artilharia mudou. Confira a seleção e busque novamente.');
+    }
+    return data;
+  }
 
   function list(state) {
     const catalog = (state && state.catalog) || {};
@@ -30,30 +87,40 @@
     const K = window.PlacarKnockout;
     return (catalog.competitions || []).flatMap(competition => {
       const live = rounds[competition.id] || {};
-      const feed = live.feed && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
+      const season = competition.sofaSeason;
+      const calendar = calendarOf(competition, live);
+      const feed = live.feed && live.feed.enabled !== false && (!season || sameSeason(season, live.feed)) && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
       const round = feed && Number(feed.round) ? `${feed.round}ª rodada` : '';
-      const entries = (feed ? feed.games : live.games || []).map(item => ({
-        key: `${competition.id}|${item.homeId}|${item.awayId}`, competitionId: competition.id, competition: text(competition.name), stage: round, home: team(item.homeId), away: team(item.awayId),
-        status: statusOf(item), startAt: Number(item.startAt) || 0, score: [Number(item.homeScore) || 0, Number(item.awayScore) || 0]
+      const source = calendar ? calendarGames(catalog, calendar) : feed ? feed.games : season ? [] : live.games || [];
+      const side = (item, key) => team(item[key + 'Id']) || (season && item[key + 'Name'] ? { id: '', name: item[key + 'Name'] } : null);
+      const entries = source.map((item, index) => ({
+        key: JSON.stringify([competition.id, season ? text(season.tournamentId) : '', season ? text(season.id) : '', text(item.eventId || item.id || index)]),
+        competitionId: competition.id, competition: text(competition.name), seasonName: text(season && (season.name || season.id)), stage: calendar ? roundLabel(item) : round, home: side(item, 'home'), away: side(item, 'away'),
+        status: statusOf(item), startAt: Number(item.startAt) || 0, score: calendar ? [item.homeScore ?? null, item.awayScore ?? null] : [Number(item.homeScore) || 0, Number(item.awayScore) || 0]
       }));
       // Copa: o próximo jogo de cada confronto ainda aberto (na volta, o mando inverte).
-      if (K && competition.knockout && competition.knockout.enabled) {
+      if (!season && K && competition.knockout && competition.knockout.enabled) {
         K.resolveKnockout(competition).phases.forEach(phase => phase.ties.filter(tie => !(tie.result || {}).winnerId && tie.homeId && tie.awayId).forEach(tie => {
           const back = Number(tie.nextLeg) === 2 && phase.legs === 2;
           const [homeId, awayId] = back ? [tie.awayId, tie.homeId] : [tie.homeId, tie.awayId];
           const key = `${competition.id}|${homeId}|${awayId}`;
-          if (entries.some(entry => entry.key === key)) return;
+          if (entries.some(entry => entry.home && entry.away && entry.home.id === homeId && entry.away.id === awayId)) return;
           entries.push({ key, competitionId: competition.id, competition: text(competition.name), stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: team(homeId), away: team(awayId), status: 'pending', startAt: Number(tie.startAt) || 0, score: [0, 0] });
         }));
       }
       return entries.filter(entry => entry.home && entry.away);
     }).sort((a, b) => (a.competition === b.competition ? ORDER[a.status] - ORDER[b.status] || (a.startAt || Infinity) - (b.startAt || Infinity) : 0));
   }
-  const label = entry => `${entry.home.name} x ${entry.away.name} · ${entry.status === 'finished' ? `${entry.score[0]} x ${entry.score[1]}, encerrado` : entry.status === 'live' ? `${entry.score[0]} x ${entry.score[1]}, ao vivo` : whenShort(entry.startAt) || 'sem horário'}`;
+  function label(entry) {
+    const status = { finished: 'encerrado', live: 'ao vivo', postponed: 'adiado', cancelled: 'cancelado' };
+    const score = entry.status === 'finished' || entry.status === 'live'
+      ? (entry.score.includes(null) ? 'placar indisponível, ' : `${entry.score[0]} x ${entry.score[1]}, `) : '';
+    return `${entry.home.name} x ${entry.away.name} · ${score}${status[entry.status] || whenShort(entry.startAt) || 'sem horário'}`;
+  }
   // Próximos de uma competição: ao vivo não entra; primeiro os de data mais perto.
   const upcoming = (state, competitionId, max = 4) => list(state).filter(entry => entry.competitionId === competitionId && entry.status === 'pending').slice(0, max);
 
-  window.PlacarRealGames = { list, label, upcoming, whenShort, whenLong };
+  window.PlacarRealGames = { list, label, upcoming, whenShort, whenLong, sameSeason, calendarOf, calendarRounds, selectedRound, roundLabel, broadcastEvent, fetchScorers };
   if (typeof document === 'undefined' || !document.getElementById('nextFill')) return;
 
   // ---- Painel (Ao vivo › Jogos e Textos › Resultado) ----
@@ -64,7 +131,7 @@
   // Lista agrupada por competição; keep: só os que servem (próximos, encerrados...).
   function fill(select, empty, keep = () => true) {
     const groups = new Map();
-    list(state()).filter(keep).forEach(entry => { const name = [entry.competition, entry.stage].filter(Boolean).join(' · '); if (!groups.has(name)) groups.set(name, []); groups.get(name).push(entry); });
+    list(state()).filter(keep).forEach(entry => { const name = [entry.competition, entry.seasonName, entry.stage].filter(Boolean).join(' · '); if (!groups.has(name)) groups.set(name, []); groups.get(name).push(entry); });
     select.replaceChildren(new Option(empty, ''), ...[...groups].map(([name, entries]) => { const group = document.createElement('optgroup'); group.label = name; entries.forEach(entry => group.append(new Option(label(entry), entry.key))); return group; }));
     if (!groups.size) select.append(new Option('Nenhuma partida: ligue os jogos da rodada pelo SofaScore', '', false, false));
   }
@@ -74,13 +141,23 @@
     select.addEventListener('change', () => { const entry = find(select.value); if (entry) pick(entry); });
   };
   const put = (selector, value) => { const node = $(selector); node.value = value; node.dispatchEvent(new Event('change', { bubbles: true })); };
+  function putTeam(selector, entry, side) {
+    $(selector).dataset.eventKey = entry ? entry.key : '';
+    put(selector, entry ? entry[side].name : '');
+  }
+  window.PlacarRealGames.teamForField = (input, side) => {
+    const entry = input.dataset.eventKey && find(input.dataset.eventKey);
+    if (entry && entry[side].name === input.value.trim()) return entry[side];
+    return window.PlacarCatalogApply.typedTeam(state().catalog, input.value);
+  };
   function setNext(index, entry) {
-    put(`#nextHome${index}`, entry ? entry.home.name : '');
-    put(`#nextAway${index}`, entry ? entry.away.name : '');
+    putTeam(`#nextHome${index}`, entry, 'home');
+    putTeam(`#nextAway${index}`, entry, 'away');
     put(`#nextWhen${index}`, entry ? whenShort(entry.startAt) : '');
     if (entry && !$('#nextTitle').value.trim()) $('#nextTitle').value = shortName(entry.competition);
   }
-  document.querySelectorAll('[data-next-pick]').forEach(select => picker(select, 'Partida real…', entry => entry.status !== 'finished', entry => setNext(Number(select.dataset.nextPick), entry)));
+  const activeFixture = entry => entry.status === 'pending' || entry.status === 'live';
+  document.querySelectorAll('[data-next-pick]').forEach(select => picker(select, 'Partida real…', activeFixture, entry => setNext(Number(select.dataset.nextPick), entry)));
   function clearNext() {
     [1, 2, 3, 4].forEach(index => setNext(index, null));
     document.querySelectorAll('[data-next-pick]').forEach(select => { select.value = ''; });
@@ -102,19 +179,19 @@
     control.toast(`${games.length} ${games.length === 1 ? 'jogo preenchido' : 'jogos preenchidos'}. Confira e clique em Mostrar.`);
   });
   $('#nextClear').addEventListener('click', clearNext);
-  picker($('#muRound'), 'Escolher uma partida…', () => true, entry => {
-    put('#muHome', entry.home.name);
-    put('#muAway', entry.away.name);
+  picker($('#muRound'), 'Escolher uma partida…', entry => activeFixture(entry) || entry.status === 'finished', entry => {
+    putTeam('#muHome', entry, 'home');
+    putTeam('#muAway', entry, 'away');
     $('#muTop').value = [entry.competition, entry.stage].filter(Boolean).join(' - ');
-    $('#muWhen').value = entry.status === 'finished' ? `Encerrado: ${entry.score[0]} x ${entry.score[1]}` : whenLong(entry.startAt);
+    $('#muWhen').value = entry.status === 'finished' ? (entry.score.includes(null) ? 'Encerrado' : `Encerrado: ${entry.score[0]} x ${entry.score[1]}`) : whenLong(entry.startAt);
     put('#muBottomMode', 'when');
   });
-  picker($('#resultPick'), 'Escolher uma partida…', entry => entry.status !== 'pending', entry => {
+  picker($('#resultPick'), 'Escolher uma partida…', entry => entry.status === 'live' || entry.status === 'finished', entry => {
     put('#resultMode', 'other');
-    put('#resultHome', entry.home.name);
-    put('#resultAway', entry.away.name);
-    put('#resultHomeScore', entry.score[0]);
-    put('#resultAwayScore', entry.score[1]);
+    putTeam('#resultHome', entry, 'home');
+    putTeam('#resultAway', entry, 'away');
+    put('#resultHomeScore', entry.score[0] ?? '');
+    put('#resultAwayScore', entry.score[1] ?? '');
     $('#resultTitle').value = [shortName(entry.competition), entry.stage].filter(Boolean).join(' · ');
   });
 
