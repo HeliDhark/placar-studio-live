@@ -526,8 +526,7 @@
     $('#mesaBoard').addEventListener('click', () => control.queuePatch({ visual: { scoreboardVisible: state().visual.scoreboardVisible === false } }));
     document.querySelectorAll('[data-mesa-live]').forEach(node => node.addEventListener('click', () => {
       control.openPage('live');
-      const tab = node.dataset.mesaLive && $(`.live-tabbar [data-live-section="${node.dataset.mesaLive}"]`);
-      if (tab) tab.click();
+      if (node.dataset.mesaLive && control.shared.openArt) control.shared.openArt(node.dataset.mesaLive);
     }));
     $('#mesaClearNow').addEventListener('click', clearArts);
     const select = $('#mesaArtPick');
@@ -582,5 +581,6 @@
   window.PlacarMesa = {
     // Botões do teclado: próxima cena e canal de áudio pelo número que a Mesa mostra.
     next: number => { const scene = obs.scenes[number - 1]; if (scene) setNext(scene); return Boolean(scene); },
+    nextScene: () => next,
     channel: number => (obs.inputs[number - 1] || {}).name || '', connected, event: onEvent };
 })();

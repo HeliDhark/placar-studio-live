@@ -128,12 +128,14 @@
                 <div class="track-panel-line"><label class="track-volume">Volume no painel<input id="trackVolumePanel" type="range" min="0" max="100" step="1"></label><button id="trackMute" class="chip" type="button" aria-pressed="false">Mudo no painel</button></div>
               </div>
             </article>
+            <article class="card live-onair-card"><span class="eyebrow">NO AR AGORA</span><div id="liveOnAir"></div><button type="button" class="button small" id="liveClearArts" hidden>Retirar tudo, menos o placar</button></article>
           </div>
         </div>
 
-        <div class="live-tabbar" role="tablist" aria-label="Mais do Ao vivo"><button type="button" data-live-section="var">VAR</button><button type="button" data-live-section="lineup">Escalação</button><button type="button" data-live-section="penalties">Pênaltis</button><button type="button" data-live-section="table">Tabelas</button><button type="button" data-live-section="intro">Apresentação</button><button type="button" data-live-section="officials">Arbitragem</button><button type="button" data-live-section="lowscore">Placar embaixo</button><button type="button" data-live-section="texts">Textos</button><button type="button" data-live-section="next">Jogos</button><button type="button" data-live-section="promo">Promo</button><button type="button" data-live-section="cup">Copa</button><button type="button" data-live-section="events">Acontecimentos</button><button type="button" data-live-section="stats">Estatísticas</button></div>
+        <div id="liveTabbar" class="live-tabbar" role="tablist" aria-label="Mais do Ao vivo"><label class="live-art-search"><input id="liveArtSearch" type="search" placeholder="Buscar arte" autocomplete="off" aria-label="Buscar arte"><span id="liveArtFound" hidden></span></label></div>
+        <div id="liveArtChips" class="live-art-chips" role="tablist" aria-label="Artes da aba"></div>
         <div class="live-bottom">
-          <article class="card live-var-card" data-live-section="var">
+          <article class="card live-var-card" data-live-art="var">
             <div class="live-board-head"><span class="eyebrow">VAR</span></div>
             <div id="varRow" class="added-row scorer-row var-row">
               <b>VAR</b>
@@ -154,7 +156,7 @@
               </div>
             </div>
           </article>
-          <article class="card live-lineup-card" data-live-section="lineup">
+          <article class="card live-lineup-card" data-live-art="lineup">
             <div class="live-board-head"><span class="eyebrow">ESCALAÇÃO</span>
               <span class="inline-selects"><select id="lineupQuickSide" aria-label="Equipe"><option value="home">Casa</option><option value="away">Visitante</option><option value="both">Casa e visitante</option></select><select id="lineupTargetScene" aria-label="Cena da escalação"></select></span>
             </div>
@@ -169,7 +171,7 @@
               <label class="switch"><input id="lineupAuto" type="checkbox" checked><span></span>Automático</label>
             </div>
           </article>
-          <article class="card live-penalty-card" data-live-section="penalties">
+          <article class="card live-penalty-card" data-live-art="penalties">
             <details id="livePenaltyPanel" class="live-penalty-panel">
               <summary><span class="eyebrow">PÊNALTIS</span><span id="penaltyLiveSummary" class="context-badge">Aguardando</span><strong class="button">Abrir disputa</strong></summary>
               <div id="penaltyWorkspace" class="penalty-workspace">
@@ -185,7 +187,7 @@
               </div>
             </details>
           </article>
-          <article class="card live-table-card" data-live-section="table">
+          <article class="card live-table-card" data-live-art="table">
             <span class="eyebrow">ARTE</span><h2>Tabelas</h2>
             <p class="hint">Classificação das competições do Banco esportivo. A mini entra com o placar no ar; a completa tira o placar e devolve no fim.</p>
             <div class="table-controls">
@@ -207,14 +209,14 @@
             </div>
             <div class="stat-footer"><button id="tableShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="tableSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="tableFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="tableHide" class="button ghost">Retirar</button><span class="page-step"><button class="chip" data-page-step="-1" title="Página anterior da tela no ar">◀ Página</button><button class="chip" data-page-step="1" title="Página seguinte da tela no ar">Página ▶</button></span></div>
           </article>
-          <article class="card live-intro-card" data-live-section="intro">
+          <article class="card live-intro-card" data-live-art="intro">
             <span class="eyebrow">ARTE</span><h2>Apresentação dos times</h2>
             <p class="hint">Quadro do pré-jogo em tela cheia: escudos, nomes, campeonato, rodada, estádio e cidade (Preparar jogo &gt; Competição). O placar sai e volta no fim. No Modelo SporTV é a faixa do pé da tela, com a linha de baixo e as logos escolhidas aqui.</p>
             <div class="form-grid two"><label>SporTV · linha de baixo<input data-bind="visual.sportvIntro.line" maxlength="30" placeholder="Ex.: AGORA ou HOJE · 21:30"></label><label>SporTV · logos<select data-bind="visual.sportvIntro.logos"><option value="both">SporTV e Premiere</option><option value="sportv">SporTV</option><option value="custom">Minhas logos (PNG)</option><option value="premiere">Premiere</option><option value="none">Nenhuma</option></select></label></div>
             <div class="form-grid two"><label>SporTV · minhas logos (até 2 PNG)<input id="sportvLogoFiles" type="file" accept="image/png,image/webp,image/svg+xml" multiple></label><div class="button-row"><button id="sportvLogoClear" type="button" class="button ghost">Tirar minhas logos</button><span id="sportvLogoInfo" class="hint"></span></div></div>
             <div class="stat-footer"><button id="introShow" class="button success">Mostrar</button><label>Tempo (s)<input id="introSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="introFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="introHide" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-venue-card" data-live-section="intro">
+          <article class="card live-venue-card" data-live-art="venue">
             <span class="eyebrow">TV, GEOMÉTRICO, LINHA E SPORTV</span><h2>Estádio, clima e público</h2>
             <p class="hint">Canto de baixo, à esquerda: o estádio e, embaixo, cidade · público · clima. Estádio e cidade vêm do SofaScore (ou digite); público e clima são digitados.</p>
             <div class="form-grid two"><label>Estádio<input data-bind="match.stadium" maxlength="60" placeholder="Ex.: Maracanã"></label><label>Cidade<input data-bind="match.city" maxlength="60" placeholder="Ex.: Rio de Janeiro"></label></div>
@@ -222,21 +224,21 @@
             <div class="form-grid three"><label>O que mostrar<select id="venueMode"><option value="all">Clima e público</option><option value="weather">Só o clima</option><option value="crowd">Só o público</option></select></label><label>Graus<select id="venueUnit"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select></label><label>Ícone (SporTV)<select id="venueIcon"><option value="auto">Pelo texto</option><option value="sun">Sol</option><option value="moon">Lua (noite)</option><option value="cloud">Nublado</option><option value="rain">Chuva</option><option value="none">Sem ícone</option></select></label></div>
             <div class="stat-footer"><button id="venueShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="venueSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="venueFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="venueHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-countdown-card" data-live-section="intro">
+          <article class="card live-countdown-card" data-live-art="countdown">
             <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Contagem regressiva</h2>
             <p class="hint">"COMEÇA EM" no centro com os escudos, até a hora do início; no zero some sozinha. A hora vem do SofaScore (se o jogo tem link) ou digite aqui — a digitada tem a vez.</p>
             <div class="form-grid two"><label>Hora do início<input data-bind="match.kickoff" type="time" placeholder="16:00"></label><div><span class="hint" id="countdownInfo"></span></div></div>
             <div class="form-grid two"><label>Posição<select id="countdownPos"><option value="center">Centro</option><option value="top">Em cima, no meio</option><option value="topLeft">Em cima, à esquerda (no lugar do placar)</option><option value="bottomLeft">Embaixo, à esquerda</option></select></label><label>Tamanho<select id="countdownSize"><option value="large">Grande</option><option value="medium">Média</option><option value="small">Pequena</option></select></label></div>
             <div class="stat-footer"><button id="countdownShowButton" class="button success">Mostrar</button><button id="countdownHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-h2h-card" data-live-section="intro">
+          <article class="card live-h2h-card" data-live-art="h2h">
             <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Confronto direto</h2>
             <p class="hint">Tela cheia: números do recorte (vitórias, empates, gols, maior goleada, vitórias em casa) e as últimas 6 partidas. Os jogos vêm do SofaScore pelo link do jogo (alimentador do Windows).</p>
             <div class="stat-footer"><button id="h2hFetch" class="button">Buscar no SofaScore</button><span id="h2hInfo" class="hint"></span></div>
             <div class="form-grid two"><label>Recorte<select id="h2hCut"><option value="all">Histórico todo</option><option value="10">Últimos 10</option><option value="5">Últimos 5</option><option value="year">Desde um ano</option></select></label><label>Desde o ano<input id="h2hYear" type="number" min="1900" max="2100" placeholder="Ex.: 2020"></label></div>
             <div class="stat-footer"><button id="h2hShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="h2hSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="h2hFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="h2hHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-scorers-card" data-live-section="intro">
+          <article class="card live-scorers-card" data-live-art="scorers">
             <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Artilharia</h2>
             <p class="hint">Da competição do jogo (Preparar jogo &gt; Competição). Busque no SofaScore ou digite; dá para corrigir nome, time e gols. Fica guardada na competição do Banco.</p>
             <div class="stat-footer"><button id="scorersFetch" class="button">Buscar no SofaScore</button><span id="scorersInfo" class="hint"></span></div>
@@ -244,19 +246,19 @@
             <div class="stat-footer"><button id="scorersAdd" class="button ghost">+ Artilheiro</button><button id="scorersSave" class="button">Salvar artilharia</button></div>
             <div class="stat-footer"><button id="scorersShowButton" class="button success">Mostrar</button><label>Tela<select id="scorersKind"><option value="full">Top 10 em tela cheia</option><option value="corner">Top 5 no canto</option></select></label><label>Tempo (s)<input id="scorersSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="scorersFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="scorersHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-officials-card" data-live-section="officials">
+          <article class="card live-officials-card" data-live-art="officials">
             <span class="eyebrow">ARTE</span><h2>Arbitragem</h2>
             <p class="hint">Canto inferior esquerdo: árbitro, assistentes, quarto árbitro, VAR e AVAR (Preparar jogo &gt; Arbitragem). Quem estiver vazio não aparece; para mostrar o estado, escreva no nome ("NOME - SP").</p>
             <p id="officialsEmpty" class="hint warning" hidden>Nenhum árbitro preenchido neste jogo.</p>
             <div class="stat-footer"><button id="officialsShow" class="button success">Mostrar</button><label>Tempo (s)<input id="officialsSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="officialsFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="officialsHide" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-lowscore-card" data-live-section="lowscore">
+          <article class="card live-lowscore-card" data-live-art="lowscore">
             <span class="eyebrow">ARTE</span><h2>Placar embaixo</h2>
             <p class="hint">No centro da parte de baixo: escudos, nomes inteiros, placar e "competição · fase · momento". O placar de cima sai enquanto ele está no ar.</p>
             <label class="switch"><input data-bind="visual.lowScoreAuto" type="checkbox"><span></span>Automático no intervalo e no fim de jogo</label>
             <div class="stat-footer"><button id="lowScoreShow" class="button success">Mostrar</button><label>Tempo (s)<input id="lowScoreSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="lowScoreFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="lowScoreHide" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-name-card" data-live-section="texts">
+          <article class="card live-name-card" data-live-art="name">
             <span class="eyebrow">ARTE</span><h2>GC de nome</h2>
             <p class="hint">Canto inferior esquerdo: nome e, embaixo, a função ou o local. Um texto por vez: se o lower third estiver no ar, ele sai.</p>
             <div class="form-grid two"><label>Nome<input id="nameShowName" maxlength="60" placeholder="Ex.: Ana Ribeiro"></label><label>Segunda linha<input id="nameShowLine" maxlength="80" placeholder="Ex.: Repórter · Allianz Parque"></label></div>
@@ -264,14 +266,14 @@
             <div class="gc-people-bar"><label>Posição<select id="nameShowPosition"><option value="auto">Automática</option><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></label><button type="button" id="nameAddPerson" class="button ghost small">+ pessoa</button><span class="hint">Até 3 ao mesmo tempo. Automática: 1 à esquerda; 2 esquerda e direita; 3 esquerda, centro e direita.</span></div><div id="nameExtraPeople" class="gc-extra-people"></div>
             <div class="stat-footer"><button id="nameShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="nameShowSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="nameShowFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="nameHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-text-card" data-live-section="texts">
+          <article class="card live-text-card" data-live-art="text">
             <span class="eyebrow">ARTE</span><h2>Lower third</h2>
             <p class="hint">Faixa de uso geral embaixo: o assunto na caixa azul e o texto (até duas linhas) ao lado.</p>
             <div class="form-grid two"><label>Assunto<input id="textShowTopic" maxlength="50" placeholder="Ex.: Copa do Brasil: semifinal"></label><label>Texto<textarea id="textShowBody" maxlength="160" rows="2" placeholder="Até duas linhas"></textarea></label></div>
             <div class="form-grid two"><label>Linha de cima (SporTV, opcional)<input id="textShowTop" maxlength="80" placeholder="Ex.: Após saída de Zubeldía"></label><label>Escudo (SporTV)<select id="textShowSide"><option value="">Sem escudo</option><option value="home">Casa</option><option value="away">Visitante</option></select></label></div>
             <div class="stat-footer"><button id="textShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="textShowSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="textShowFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="textHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-interview-card" data-live-section="texts">
+          <article class="card live-interview-card" data-live-art="interview">
             <span class="eyebrow">ARTE</span><h2>GC de entrevista</h2>
             <p class="hint">Escudo do time, nome e função. Escolha o jogador da escalação (a função vem da posição) ou escreva à mão.</p>
             <div class="form-grid two"><label>Time<select id="interviewSide"><option value="home">Casa</option><option value="away">Visitante</option></select></label><label>Jogador<select id="interviewPlayer"><option value="">Escolher da escalação…</option></select></label></div>
@@ -279,7 +281,7 @@
             <div class="gc-people-bar"><label>Posição<select id="interviewPosition"><option value="auto">Automática</option><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></label><button type="button" id="interviewAddPerson" class="button ghost small">+ pessoa</button><span class="hint">Até 3 ao mesmo tempo. Automática: 1 à esquerda; 2 esquerda e direita; 3 esquerda, centro e direita.</span></div><div id="interviewExtraPeople" class="gc-extra-people"></div>
             <div class="stat-footer"><button id="interviewShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="interviewSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="interviewFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="interviewHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-result-card" data-live-section="texts">
+          <article class="card live-result-card" data-live-art="result">
             <span class="eyebrow">ARTE</span><h2>Resultado</h2>
             <p class="hint">Escudos e placar com um texto em até duas linhas. "Jogo da cena" usa os times e o placar atuais; "Outro jogo" usa dois times do Banco e o placar digitado.</p>
             <div class="form-grid two"><label>Jogo<select id="resultMode"><option value="game">Jogo da cena</option><option value="other">Outro jogo</option></select></label><label>Partida real<select id="resultPick"><option value="">Escolher uma partida…</option></select></label></div>
@@ -289,7 +291,7 @@
             <label>Texto<textarea id="resultBody" maxlength="160" rows="2" placeholder="Ex.: Palmeiras vence jogo de ida e larga na frente na semifinal"></textarea></label>
             <div class="stat-footer"><button id="resultShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="resultSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="resultFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="resultHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-poll-card" data-live-section="texts">
+          <article class="card live-poll-card" data-live-art="poll">
             <span class="eyebrow">ARTE</span><h2>Enquete</h2>
             <p class="hint">Mostra o resultado de uma enquete feita em outra plataforma (YouTube, Instagram, X): digite as porcentagens. O QR code é opcional (envie a imagem; fica lembrada neste navegador).</p>
             <label>Pergunta<input id="pollQuestion" maxlength="80" placeholder="Ex.: Qual será a final da Copa do Brasil?"></label>
@@ -303,22 +305,26 @@
             <label>Chamada ao lado do QR<input id="pollQrText" maxlength="30" value="Vote no site"></label>
             <div class="stat-footer"><button id="pollShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="pollSeconds" type="number" min="1" max="120" value="12"></label><label class="switch"><input id="pollFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="pollHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-crowd-card" data-live-section="intro">
+          <article class="card live-crowd-card" data-live-art="crowd">
             <span class="eyebrow">ARTE</span><h2>Público</h2>
             <p class="hint">Caixa azul com o título e o ícone do estádio; embaixo a linha e o número (que conta até o total na entrada).</p>
             <div class="form-grid three"><label>Título<input id="crowdTitle" maxlength="40" value="Público no estádio"></label><label>Linha<input id="crowdLine" maxlength="30" value="Presentes"></label><label>Número<input id="crowdNumber" maxlength="12" inputmode="numeric" placeholder="Ex.: 40570"></label></div>
             <div class="stat-footer"><button id="crowdShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="crowdSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="crowdFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="crowdHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-round-card" data-live-section="next">
+          <article class="card live-round-card" data-live-art="round">
             <span class="eyebrow">ARTE</span><h2>Jogos da rodada</h2>
             <div class="form-grid two"><label>Competição<select id="roundCompetition"></select></label><label id="roundGroupField">Grupo<select id="roundGroup"></select></label></div>
             <div class="table-feed"><label class="switch"><input id="tableFeedToggle" type="checkbox"><span></span>Jogos da rodada pelo SofaScore</label><span id="tableFeedInfo" class="hint"></span><button id="roundRefreshNow" type="button" class="chip" title="O alimentador lê agora a rodada desta competição no SofaScore">⟳ Atualizar agora</button><button id="tableFeedRegister" class="chip" hidden>Cadastrar os times que faltam</button></div>
             <div id="tableRoundGames" class="table-round"></div>
             <div class="table-live-actions"><button id="tableAddGame" class="chip">+ jogo</button><button id="tableCloseRound" class="button ghost">Fechar rodada</button></div>
             <div class="stat-footer round-footer"><button id="roundShowButton" class="button success" title="Os jogos da rodada da competição (Modelo Geométrico e Modelo TV)">Mostrar jogos da rodada</button><button id="roundHideButton" class="button ghost">Retirar</button><span class="page-step"><button class="chip" data-page-step="-1" title="Página anterior da tela no ar">◀ Página</button><button class="chip" data-page-step="1" title="Página seguinte da tela no ar">Página ▶</button></span></div>
-            <div class="stat-footer ticker-footer"><label class="switch" title="Faixa no pé da tela com os outros jogos da rodada passando (Modelo Geométrico e Modelo TV); some durante as telas cheias e o placar embaixo"><input id="tickerToggle" type="checkbox"><span></span>Letreiro de outros jogos ao vivo</label><span id="tickerInfo" class="hint"></span></div>
           </article>
-          <article class="card live-next-card" data-live-section="next">
+          <article class="card live-ticker-card" data-live-art="ticker">
+            <span class="eyebrow">ARTE</span><h2>Letreiro</h2>
+            <p class="hint">Faixa no pé da tela com os outros jogos da competição escolhida em Rodada. Some durante as telas cheias.</p>
+  <div class="stat-footer ticker-footer"><label class="switch" title="Faixa no pé da tela com os outros jogos da rodada passando (Modelo Geométrico e Modelo TV); some durante as telas cheias e o placar embaixo"><input id="tickerToggle" type="checkbox"><span></span>Letreiro de outros jogos ao vivo</label><span id="tickerInfo" class="hint"></span></div>
+          </article>
+          <article class="card live-next-card" data-live-art="matchup">
             <span class="eyebrow">ARTE</span><h2>Próximo jogo no centro</h2>
             <p class="hint">Versão grande, embaixo e no centro: linha de cima, os dois times (escudo e cor do Banco) e a linha de baixo. Ocupa o lugar dos textos de baixo (um de cada vez).</p>
             <label>Partida real<select id="muRound"><option value="">Escolher uma partida…</option></select></label>
@@ -329,7 +335,7 @@
             <div class="form-grid two mu-free" hidden><label>Etiqueta (opcional)<input id="muTag" maxlength="20" placeholder="Ex.: Ao vivo, Hoje"></label><label>Texto<input id="muFree" maxlength="60" placeholder="Ex.: Depois do GP do Brasil"></label></div>
             <div class="stat-footer"><button id="muShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="muSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="muFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="muHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-next-card" data-live-section="next">
+          <article class="card live-next-card" data-live-art="next">
             <span class="eyebrow">ARTE</span><h2>Próximos jogos no canto</h2>
             <p class="hint">Escolha partidas reais ou digite os times. TV mostra até 2 jogos; os outros modelos, até 4.</p><div class="next-fill"><label>Preencher com uma competição<select id="nextFill"><option value="">Escolher…</option></select></label><button id="nextClear" type="button" class="chip">Limpar</button></div>
             <datalist id="nextTeamList"></datalist>
@@ -340,14 +346,14 @@
             <div class="form-grid two"><label>Campeonato<input id="nextTitle" maxlength="40" placeholder="Ex.: Brasileirão"></label><label>Dia e hora (geral)<input id="nextWhen" maxlength="40" placeholder="Ex.: Quarta 21:30"></label></div>
             <div class="stat-footer"><button id="nextShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="nextSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="nextFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="nextHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-promo-card" data-live-section="promo">
+          <article class="card live-promo-card" data-live-art="promo">
             <span class="eyebrow">ARTE</span><h2>Promo de evento</h2>
             <p class="hint">Canto superior direito: o logo do evento (PNG com fundo transparente fica melhor) e duas linhas. Divide o canto com os próximos jogos: o último que entrar fica.</p>
             <div class="form-grid two"><label>Logo<input id="promoLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><div class="promo-logo-preview"><img id="promoLogoPreview" alt="" hidden><button id="promoLogoClear" class="button ghost small" type="button">Sem logo</button></div></div>
             <div class="form-grid two"><label>Linha grande<input id="promoTitle" maxlength="40" placeholder="Ex.: GP do Brasil"></label><label>Linha pequena<input id="promoLine" maxlength="50" placeholder="Ex.: Próximo domingo · 13:00"></label></div>
             <div class="stat-footer"><button id="promoShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="promoSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="promoFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="promoHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-cup-card" data-live-section="cup">
+          <article class="card live-cup-card" data-live-art="cup">
             <span class="eyebrow">ARTE</span><h2>Copa</h2>
             <p class="hint">Mata-mata das competições do Banco: a chave (escolha em que fase ela começa) ou os confrontos de uma fase. O placar sai e volta no fim.</p>
             <div class="table-controls">
@@ -360,12 +366,12 @@
             <button id="cupEnable" type="button" class="button small" hidden>Ligar o mata-mata</button><div id="cupTiesField" class="cup-ties"><b>Confrontos (nenhum marcado = todos)</b><div id="cupTies" class="cup-tie-list"></div></div>
             <div class="stat-footer"><button id="cupShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="cupSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="cupFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="cupHideButton" class="button ghost">Retirar</button><span class="page-step"><button class="chip" data-page-step="-1" title="Página anterior da tela no ar">◀ Página</button><button class="chip" data-page-step="1" title="Página seguinte da tela no ar">Página ▶</button></span></div>
           </article>
-          <article class="card live-events-card" data-live-section="events">
+          <article class="card live-events-card" data-live-art="events">
             <div class="live-board-head"><span class="eyebrow">ACONTECIMENTOS</span><span id="eventsInfo" class="hint"></span></div>
             <div class="events-filters"><button type="button" class="chip is-on" data-event-filter="goals">Gols</button><button type="button" class="chip is-on" data-event-filter="cards">Cartões</button><button type="button" class="chip is-on" data-event-filter="subs">Substituições</button><button type="button" class="chip is-on" data-event-filter="var">VAR</button><button type="button" class="chip is-on" data-event-filter="screens">Telas</button><button type="button" class="chip is-on" data-event-filter="other">Outros</button></div>
             <ol id="eventsList" class="events-list"></ol>
           </article>
-          <article class="card live-stats-card" data-live-section="stats">
+          <article class="card live-stats-card" data-live-art="stats">
             <div class="live-board-head">
               <span class="eyebrow">ESTATÍSTICAS</span>
               <label class="switch"><input id="statSyncAuto" data-bind="sofascore.sync.stats" type="checkbox" checked><span></span>Automático</label>
@@ -447,7 +453,7 @@
             </div>
             <div class="stat-footer"><label>Tempo (s)<input id="statSeconds" type="number" min="1" max="120" value="7"></label><label class="switch"><input id="statFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="statRestoreAll" class="chip" style="display:none;" title="Voltar todas as estatísticas para os números do SofaScore">↺ Restaurar SofaScore</button><button id="statHide" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-halfstats-card" data-live-section="stats">
+          <article class="card live-halfstats-card" data-live-art="halfstats">
             <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Estatísticas do intervalo</h2>
             <p class="hint">Tela cheia com até 8 estatísticas (o placar sai e volta no fim). Marque na ordem em que devem aparecer; os números são os da lista de Estatísticas (SofaScore ou digitados).</p>
             <div class="chips hs-presets"><button type="button" class="chip" data-hs-preset="default">Padrão do intervalo</button><button type="button" class="chip" data-hs-preset="attack">Ataque</button><button type="button" class="chip" data-hs-preset="defense">Defesa</button><button type="button" class="chip" data-hs-preset="clear">Limpar</button></div>
@@ -455,14 +461,14 @@
             <label>Título (opcional)<input id="halfStatsTitle" maxlength="60" placeholder="Ex.: Intervalo · Copa do Brasil (vazio = automático)"></label>
             <div class="stat-footer"><button id="halfStatsShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="halfStatsSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="halfStatsFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="halfStatsHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-ranking-card" data-live-section="stats">
+          <article class="card live-ranking-card" data-live-art="ranking">
             <span class="eyebrow">MODELO SPORTV</span><h2>Ranking de uma estatística</h2>
             <p class="hint">Tela cheia com até 6 times. Escreva uma linha por time: nome, ponto e vírgula, valor (ex.: Fluminense; 57%). O escudo vem do Banco.</p>
             <div class="form-grid three"><label>Estatística<input id="rankingTitle" maxlength="40" placeholder="Ex.: Posse de bola"></label><label>Coluna<input id="rankingColumn" maxlength="16" value="Média"></label><label>Fonte (opcional)<input id="rankingSource" maxlength="30" placeholder="Ex.: SofaScore"></label></div>
             <label>Times e valores<textarea id="rankingRows" rows="6" placeholder="Fluminense; 57%&#10;Flamengo; 54%"></textarea></label>
             <div class="stat-footer"><button id="rankingShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="rankingSeconds" type="number" min="1" max="120" value="12"></label><label class="switch"><input id="rankingFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="rankingHideButton" class="button ghost">Retirar</button></div>
           </article>
-          <article class="card live-vinheta-card" data-live-section="stats">
+          <article class="card live-vinheta-card" data-live-art="vinheta">
             <span class="eyebrow">MODELO SPORTV</span><h2>Vinhetas e transição de cena</h2>
             <p class="hint">A vinheta toca por cima de tudo (5 s). Com uma cena do OBS escolhida, o OBS troca para ela enquanto a vinheta cobre a tela; a fonte do placar precisa estar nas duas cenas.</p>
             <div class="form-grid two"><label>Vinheta<select id="vinhetaKind"><option value="highlights">Melhores Momentos</option><option value="halftime">Intervalo Campeão</option><option value="custom">Texto livre</option></select></label><label>Texto livre<input id="vinhetaText" maxlength="40" placeholder="Ex.: Show do Intervalo"></label></div>
@@ -472,14 +478,15 @@
             <p class="hint">Transição: a faixa diagonal (ciano na ida, roxa na volta). Uma vez só, crie no OBS duas transições do tipo Stinger com os nomes "SporTV ida" e "SporTV volta", nos arquivos <b>public/obs/sportv-transicao-ida-2.webm</b> e <b>sportv-transicao-volta-2.webm</b>, com a máscara (Track Matte) ligada em "mesmo arquivo, lado a lado" e o ponto de troca em 270 ms.</p>
             <div class="stat-footer"><button id="transitionGo" class="button success">Trocar com a faixa ciano</button><button id="transitionBack" class="button">Trocar com a faixa roxa</button></div>
           </article>
-          <article class="card live-split-card" data-live-section="stats">
-            <span class="eyebrow">MODELO SPORTV</span><h2>Tela dividida</h2>
-            <p class="hint">Moldura com duas janelas transparentes (900 × 504 em 46,288 e 976,288). Ponha as duas câmeras embaixo dela na cena do OBS.</p>
+          <article class="card live-split-card" data-live-art="split">
+            <span class="eyebrow">ARTE E OBS</span><h2>Tela dividida</h2>
+            <div id="splitObs" class="split-obs"><div class="split-windows"><div><img id="splitLeftPhoto" alt=""><label>Câmera da esquerda<select id="splitLeftSource"><option value="">Conecte o OBS</option></select></label></div><button type="button" class="button" id="splitSwap" title="Trocar os lados">⇄</button><div><img id="splitRightPhoto" alt=""><label>Câmera da direita<select id="splitRightSource"><option value="">Conecte o OBS</option></select></label></div></div></div>
             <div class="form-grid two"><label>Esquerda · lugar<input id="splitLeftPlace" maxlength="50" placeholder="Ex.: Maracanã - Rio de Janeiro"></label><label>Direita · lugar<input id="splitRightPlace" maxlength="50"></label></div>
             <div class="form-grid two"><label>Esquerda · nome<input id="splitLeftName" maxlength="50" placeholder="Ex.: Flamengo x Cruzeiro"></label><label>Direita · nome<input id="splitRightName" maxlength="50"></label></div>
-            <div class="stat-footer"><button id="splitShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="splitSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="splitFixed" type="checkbox" checked><span></span>Fixa (até retirar)</label><button id="splitHideButton" class="button ghost">Retirar</button></div>
+            <div class="stat-footer"><span id="splitAir" class="air-badge">OBS desconectado</span><button type="button" id="splitTake" class="button success">Levar ao ar</button><button type="button" id="splitBack" class="button" disabled>Voltar para a cena de antes</button><button type="button" id="splitBuild" class="button ghost">Montar no OBS</button></div>
+            <details class="advanced-settings"><summary>Só a moldura (sem mexer no OBS)</summary><div class="stat-footer"><button id="splitShowButton" class="button">Mostrar</button><label>Tempo (s)<input id="splitSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="splitFixed" type="checkbox" checked><span></span>Fixa (até retirar)</label><button id="splitHideButton" class="button ghost">Retirar</button></div></details>
           </article>
-          <article class="card live-motm-card" data-live-section="stats">
+          <article class="card live-motm-card" data-live-art="motm">
             <span class="eyebrow">MODELO GEOMÉTRICO E MODELO TV</span><h2>Melhor em campo</h2>
             <p class="hint">Canto de baixo (Geométrico à direita, TV à esquerda): foto, nome, time e a nota do SofaScore. Automático = a maior nota do jogo (as notas chegam com as escalações do SofaScore, a cada minuto).</p>
             <label>Jogador<select id="motmPlayer"><option value="">Automático (maior nota)</option></select></label>
@@ -487,7 +494,7 @@
           </article>
         </div>
 
-        <div id="liveMobileTabs" class="live-mobile-tabs" role="tablist" aria-label="Seções do Ao vivo"><button class="active" data-live-tab="score">Placar</button><button data-live-tab="lineup">Escalação</button><button data-live-tab="penalties">Pênaltis</button><button id="livePreviewToggle" data-live-tab="preview">Prévia</button></div>
+        <div id="liveMobileTabs" class="live-mobile-tabs" role="tablist" aria-label="Seções do Ao vivo"><button class="active" data-live-tab="score">Placar</button><button data-live-tab="lineup">Artes</button><button data-live-tab="penalties">Pênaltis</button><button id="livePreviewToggle" data-live-tab="preview">Prévia</button></div>
       </section>
 
       <section class="page" data-page="prepare">
@@ -951,6 +958,7 @@
           <article class="card"><div class="card-head"><h2>Próximas artes</h2><button type="button" class="button small ghost" id="mesaQueueClear">Esvaziar</button></div><div id="mesaQueue"></div><div class="mesa-add-row"><select id="mesaArtPick" aria-label="Arte"></select><button type="button" class="button" id="mesaArtAdd">+ Adicionar</button></div><div class="button-row"><button type="button" class="button small" data-mesa-list="pre">Pré-jogo</button><button type="button" class="button small" data-mesa-list="half">Intervalo</button><button type="button" class="button small" data-mesa-list="post">Pós-jogo</button></div><p class="hint">A arte entra como está preenchida no Ao vivo na hora de adicionar.</p></article>
           <div class="mesa-col"><article class="card" id="mesaAudioCard"><div class="card-head"><h2>Áudio do OBS</h2></div><div id="mesaAudio"></div></article><article class="card mesa-keys"><p class="hint"><b>Enter</b> levar ao ar · <b>1 a 9</b> próxima cena · <b>Espaço</b> relógio · <b>R</b> salvar replay · <b>F12</b> esconder o placar</p></article></div>
         </div>
+        <div id="mesaSplit" class="mesa-split"></div>
         <nav class="mesa-nav"><button type="button" class="button" data-mesa-jump="#mesaDirection">Direção</button><button type="button" class="button" data-mesa-jump="#mesaArts">Artes</button><button type="button" class="button" data-mesa-jump="#mesaAudioCard">Áudio</button></nav>
       </section>
 
@@ -1133,6 +1141,8 @@
   <script src="js/obs-scene.js?v=1.0.160"></script>
   <script src="js/real-games.js?v=1.0.160"></script>
   <script src="js/scene-arts.js?v=1.0.160"></script>
+  <script src="js/live-tabs.js?v=1.0.160"></script>
+  <script src="js/split-obs.js?v=1.0.160"></script>
   <script src="js/buttons.js?v=1.0.160"></script>
   <script src="js/mesa.js?v=1.0.160"></script>
 </body>

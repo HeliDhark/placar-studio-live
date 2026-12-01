@@ -181,13 +181,6 @@ body[data-active-page="live"] .page-heading p{display:none}
   .live-board > .live-board-head{min-height:0;margin-bottom:0}
   .clock-row.set{display:none}
   #clockSetPrompt{display:inline-flex;align-items:center;justify-content:center}
-  .live-tabbar{display:none}
-  body[data-live-tab="score"] .live-bottom > :not(.live-var-card),
-  body[data-live-tab="lineup"] .live-var-card,body[data-live-tab="penalties"] .live-var-card,
-  body[data-live-tab="preview"] .live-bottom,
-  body:not([data-live-tab="preview"]) .live-preview-card{display:none}
-  body[data-live-tab="lineup"] .live-penalty-card,
-  body[data-live-tab="penalties"] .live-lineup-card{display:none}
   .live-lineup-card .live-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .live-lineup-card .live-action-grid .button{min-height:44px}
   .inline-selects select{min-height:44px;max-width:150px}
@@ -382,13 +375,14 @@ body[data-active-page="live"] .page-heading p{display:none}
 .next-row{grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));margin-bottom:8px}
 .live-round-card .table-feed,.live-round-card .table-round{margin-top:10px}
 @media(min-width:1101px){
-  .page.active[data-page="live"]{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto auto auto minmax(0,1fr);column-gap:10px;align-items:start}
+  .page.active[data-page="live"]{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto auto auto auto minmax(0,1fr);column-gap:10px;align-items:start}
   .page[data-page="live"] .live-main{display:contents}
   .page[data-page="live"] .live-topbar{grid-column:1;grid-row:1;align-self:stretch}
   .page[data-page="live"] .live-board{grid-column:1;grid-row:2;margin-bottom:10px}
-  .page[data-page="live"] .live-right{grid-column:2;grid-row:1/5}
+  .page[data-page="live"] .live-right{grid-column:2;grid-row:1/6}
   .page[data-page="live"] .live-tabbar{grid-column:1;grid-row:3;flex-wrap:wrap;overflow:visible}
-  .page[data-page="live"] .live-bottom{grid-column:1;grid-row:4;min-width:0}
+  .page[data-page="live"] .live-art-chips{grid-column:1;grid-row:4}
+  .page[data-page="live"] .live-bottom{grid-column:1;grid-row:5;min-width:0}
   .live-topbar .button.big{min-height:38px;padding:0 16px;font-size:13px}
   .live-score-grid{grid-template-columns:minmax(0,1fr) minmax(280px,340px) minmax(0,1fr)}
 }
@@ -408,4 +402,46 @@ body[data-active-page="live"] .page-heading p{display:none}
   .live-topbar .button.big{min-height:34px;padding:0 10px;font-size:12px;letter-spacing:0}
   .page[data-page="live"] .live-topbar.card{padding:9px 10px}
   .air-badge{padding:4px 8px;letter-spacing:0}
+}
+
+/* 7 abas: fileira de artes, busca e No ar agora. */
+.live-art-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.art-pick{flex:none;min-height:34px;padding:0 15px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--muted);font:600 13px var(--panel-font);cursor:pointer}
+.art-pick:hover{color:var(--text)}
+.art-pick.active{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 30%,var(--surface));color:#fff}
+.art-pick.is-air::before{content:'';display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#ff4d63}
+.live-art-search{position:relative;flex:0 0 150px}
+.live-art-search input{min-height:34px;padding:4px 10px;font-size:13px}
+#liveArtFound{position:absolute;right:0;top:100%;z-index:30;display:grid;min-width:230px;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+#liveArtFound[hidden]{display:none}
+#liveArtFound button{display:flex;justify-content:space-between;gap:12px;text-align:left}
+#liveArtFound small{color:var(--muted)}
+.live-air-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--line)}
+.live-air-row i{flex:none;width:9px;height:9px;border-radius:50%;background:#ff4d63}
+.live-air-row .button{margin-left:auto}
+.live-onair-card .hint{margin:6px 0}
+#liveClearArts{margin-top:8px}
+.split-windows{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;margin-bottom:12px}
+.split-windows img{display:block;width:100%;aspect-ratio:900/504;object-fit:cover;background:#0c0e12;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.split-windows img:not([src]){opacity:.5}
+.split-obs.is-offline{opacity:.6}
+
+/* Celular: a aba Artes tem as 7 abas e um cartão por vez; Placar mostra o VAR; Pênaltis, a disputa. */
+@media(max-width:759px){
+  .live-tabbar,.live-art-chips{display:none;max-width:100%;min-width:0}
+  body[data-live-tab="lineup"] .live-tabbar,body[data-live-tab="lineup"] .live-art-chips{display:flex;flex-wrap:nowrap;overflow-x:auto}
+  .live-tabbar button{min-height:44px;flex:0 0 auto}
+  .art-pick{min-height:44px}
+  .live-art-search{display:none}
+  .live-bottom{grid-template-columns:minmax(0,1fr)}
+  .live-bottom > .card{min-width:0;overflow-x:auto}
+  .split-windows{grid-template-columns:1fr}
+  body[data-live-tab="lineup"] .live-bottom > .is-tab-hidden,
+  body[data-live-tab="score"] .live-bottom > :not(.live-var-card),
+  body[data-live-tab="penalties"] .live-bottom > :not(.live-penalty-card),
+  body[data-live-tab="preview"] .live-bottom,
+  body:not([data-live-tab="preview"]) .live-preview-card,
+  body:not([data-live-tab="lineup"]) .live-onair-card,
+  body[data-live-tab="lineup"] .live-actions,
+  body[data-live-tab="lineup"] .live-side-card{display:none}
 }

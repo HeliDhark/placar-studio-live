@@ -1039,7 +1039,7 @@ function defaultVisualModule(source = {}) {
 }
 
 // Artes por cena (public/js/arts.js): grupos desligados e se o placar sai com tela cheia de outra fonte.
-const ART_GROUPS = ['placar', 'lances', 'escalacao', 'apresentacao', 'tabelas', 'copa', 'estatisticas', 'textos', 'proximos', 'letreiro', 'vinhetas', 'publico'];
+const ART_GROUPS = ['placar', 'lances', 'escalacao', 'apresentacao', 'tabelas', 'dividida', 'copa', 'estatisticas', 'textos', 'proximos', 'letreiro', 'vinhetas', 'publico'];
 function normalizeSceneArts(source) {
   const value = safeObject(source) ? source : {};
   return { off: ART_GROUPS.filter(id => Array.isArray(value.off) && value.off.includes(id)), cover: value.cover !== false };

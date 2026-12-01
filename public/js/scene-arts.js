@@ -180,6 +180,14 @@
     if (!base) return;
     control.patchVisual(base.id, item => { item.arts = { cover: true, ...(item.arts || {}), off: A.IDS.filter(id => A.offOf(item).includes(id) || link.so.includes(id)) }; });
   }
+  // Em todas as cenas (a tela dividida tem a própria fonte).
+  function takeEverywhere(group) {
+    const items = control.cloneVisualItems();
+    if (items.every(item => A.offOf(item).includes(group))) return;
+    items.forEach(item => { item.arts = { cover: true, ...(item.arts || {}), off: A.IDS.filter(id => A.offOf(item).includes(id) || id === group) }; });
+    control.queuePatch({ visuals: { items } });
+  }
+  window.PlacarSceneArts = { saveLink, createSource, takeEverywhere };
   async function toObs(link) {
     if (!obs() || !obs().connected()) throw new Error('Conecte o OBS primeiro (página OBS).');
     const sceneName = $('#artLinkObsScene').value || (await obs().request('GetCurrentProgramScene')).currentProgramSceneName;

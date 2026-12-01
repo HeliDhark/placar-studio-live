@@ -69,10 +69,9 @@ test('data curta e comprida', () => {
 test('painel: rodada na aba Jogos, prévia com escolha, e "Outro jogo" abre os campos', () => {
   const html = fs.readFileSync(path.join(root, 'public/control.html'), 'utf8');
   const card = html.slice(html.indexOf('live-round-card'), html.indexOf('Próximo jogo no centro'));
-  ['roundCompetition', 'tableRoundGames', 'roundShowButton', 'tickerToggle', 'tableCloseRound', 'tableFeedToggle'].forEach(id => assert.ok(card.includes(`id="${id}"`), id));
+  ['roundCompetition', 'tableRoundGames', 'roundShowButton', 'tableCloseRound', 'tableFeedToggle'].forEach(id => assert.ok(card.includes(`id="${id}"`), id));
   ['tableRoundGames', 'roundShowButton', 'tableAddGame'].forEach(id => assert.equal(html.split(`id="${id}"`).length, 2, id));
   assert.match(html, /id="livePreviewScene"/);
-  assert.match(html, />Jogos<\/button>/);
   assert.doesNotMatch(html, /<span class="eyebrow">MODELO 3<\/span>/);
   const live = fs.readFileSync(path.join(root, 'public/js/live.js'), 'utf8');
   assert.match(live, /\$\$\('\.result-other'\)\.forEach/);

@@ -2421,7 +2421,7 @@ test('arbitragem (Modelo TV): servidor normaliza o pedido e o painel tem a aba e
   const plain = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { officialsShow: { id: 6, action: 'show', seconds: 0, fixed: false } } }) });
   assert.deepEqual(plain.visual.officialsShow, { id: 6, action: 'show', seconds: 10, fixed: false });
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
-  for (const pattern of [/data-live-section="officials"/, /id="officialsShow"/, /id="officialsSeconds"/, /id="officialsFixed"/, /id="officialsHide"/, /id="officialsEmpty"/]) assert.match(control, pattern);
+  for (const pattern of [/data-live-art="officials"/, /id="officialsShow"/, /id="officialsSeconds"/, /id="officialsFixed"/, /id="officialsHide"/, /id="officialsEmpty"/]) assert.match(control, pattern);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.match(overlay, /tv-officials.js/);
 });
@@ -2479,7 +2479,7 @@ test('placar embaixo (Modelo TV): servidor normaliza o pedido e a chave do autom
   assert.deepEqual([off.visual.lowScoreAuto, off.visual.lowScoreShow.seconds], [false, 10]);
   await post({ visual: { lowScoreAuto: true } });
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
-  for (const pattern of [/data-live-section="lowscore"/, /id="lowScoreShow"/, /id="lowScoreSeconds"/, /id="lowScoreFixed"/, /id="lowScoreHide"/, /data-bind="visual.lowScoreAuto"/]) assert.match(control, pattern);
+  for (const pattern of [/data-live-art="lowscore"/, /id="lowScoreShow"/, /id="lowScoreSeconds"/, /id="lowScoreFixed"/, /id="lowScoreHide"/, /data-bind="visual.lowScoreAuto"/]) assert.match(control, pattern);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.match(overlay, /tv-lowscore.js/);
 });
@@ -2493,7 +2493,7 @@ test('textos (Modelo TV): servidor normaliza o GC de nome e o lower third; paine
   assert.deepEqual(saved.visual.nameShow, { id: 3, action: 'show', seconds: 120, fixed: true, name: 'N'.repeat(60), line: 'L'.repeat(80), side: 'home', position: 'auto', people: [], style: 'reporter' });
   assert.deepEqual(saved.visual.textShow, { id: 4, action: 'hide', seconds: 10, fixed: false, topic: 'T'.repeat(50), body: 'B'.repeat(160), top: '', side: '' });
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
-  for (const pattern of [/data-live-section="texts"/, /id="nameShowName"/, /id="nameShowLine"/, /id="nameShowButton"/, /id="nameHideButton"/, /id="textShowTopic"/, /id="textShowBody"/, /id="textShowButton"/, /id="textHideButton"/]) assert.match(control, pattern);
+  for (const pattern of [/data-live-art="name"/, /id="nameShowName"/, /id="nameShowLine"/, /id="nameShowButton"/, /id="nameHideButton"/, /id="textShowTopic"/, /id="textShowBody"/, /id="textShowButton"/, /id="textHideButton"/]) assert.match(control, pattern);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.match(overlay, /tv-texts.js/);
 });
@@ -2514,7 +2514,7 @@ test('próximos jogos (Modelo TV): servidor normaliza o pedido; painel tem a aba
   // Até 4 jogos (Geométrico), cada um com o seu dia e hora (até 30 letras).
   assert.deepEqual(saved.visual.nextShow, { id: 9, action: 'show', seconds: 10, fixed: true, games: [{ homeId: 'a', awayId: 'b', when: 'Sábado 16:00' }, { homeId: 'c', awayId: 'd', when: '' }, { homeId: 'e', awayId: 'f', when: 'D'.repeat(30) }, { homeId: 'g', awayId: 'h', when: '' }], title: 'T'.repeat(40), when: 'W'.repeat(40) });
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
-  for (const pattern of [/data-live-section="next"/, /id="nextTeamList"/, /id="nextHome1"/, /id="nextAway2"/, /id="nextTitle"/, /id="nextWhen"/, /id="nextShowButton"/, /id="nextHideButton"/]) assert.match(control, pattern);
+  for (const pattern of [/data-live-art="next"/, /id="nextTeamList"/, /id="nextHome1"/, /id="nextAway2"/, /id="nextTitle"/, /id="nextWhen"/, /id="nextShowButton"/, /id="nextHideButton"/]) assert.match(control, pattern);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.match(overlay, /tv-next.js/);
 });
@@ -2527,7 +2527,7 @@ test('promo de evento (Modelo TV): servidor normaliza o pedido; painel tem a aba
   const bad = await post({ visual: { promoShow: { id: 12, action: 'show', logo: 'javascript:alert(1)' } } });
   assert.equal(bad.visual.promoShow.logo, '', 'logo que não é imagem é descartado');
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
-  for (const pattern of [/data-live-section="promo"/, /id="promoLogoFile"/, /id="promoTitle"/, /id="promoLine"/, /id="promoShowButton"/, /id="promoHideButton"/]) assert.match(control, pattern);
+  for (const pattern of [/data-live-art="promo"/, /id="promoLogoFile"/, /id="promoTitle"/, /id="promoLine"/, /id="promoShowButton"/, /id="promoHideButton"/]) assert.match(control, pattern);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.match(overlay, /tv-promo.js/);
 });

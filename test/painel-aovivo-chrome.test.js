@@ -136,20 +136,20 @@ test('notebook: 1000 px sem rolagem horizontal', { skip: !browserPath && 'sem Ch
   await viewport(1600, 900);
 });
 
-const shownSections = () => page.run(`[...document.querySelectorAll('.live-bottom > [data-live-section]')].filter(el => el.offsetParent !== null).map(el => el.dataset.liveSection)`);
+const shownSections = () => page.run(`[...document.querySelectorAll('.live-bottom > [data-live-art]')].filter(el => el.offsetParent !== null).map(el => el.dataset.liveArt)`);
 
 test('abas: uma por vez, lembrada depois de recarregar', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
   await openPanel();
   await viewport(1600, 900);
-  await page.run(`(() => { try { localStorage.removeItem('placar.liveTab'); } catch {} })()`);
+  await page.run(`(() => { try { localStorage.removeItem('placar.liveTabs'); } catch {} })()`);
   await page.cdp('Page.reload');
   await wait(3000);
   await goLive();
   assert.deepEqual(await shownSections(), ['lineup'], 'começa na Escalação');
-  await page.run(`document.querySelector('.live-tabbar [data-live-section="var"]').click()`);
+  await page.run(`(() => { document.querySelector('[data-live-tabset="lances"]').click(); document.querySelector('.art-pick[data-live-art="var"]').click(); })()`);
   await wait(200);
   assert.deepEqual(await shownSections(), ['var']);
-  assert.ok(await page.run(`document.querySelector('.live-tabbar [data-live-section="var"]').classList.contains('active')`));
+  assert.ok(await page.run(`document.querySelector('.art-pick[data-live-art="var"]').classList.contains('active')`));
   await page.cdp('Page.reload');
   await wait(3000);
   await goLive();
@@ -160,7 +160,7 @@ test('abrir pênaltis seleciona a aba Pênaltis', { skip: !browserPath && 'sem C
   await openPanel();
   await viewport(1600, 900);
   await goLive();
-  await page.run(`document.querySelector('.live-tabbar [data-live-section="lineup"]').click()`);
+  await page.run(`document.querySelector('[data-live-tabset="times"]').click()`);
   await page.run(`(() => { const panel = document.querySelector('#livePenaltyPanel'); panel.open = true; panel.dispatchEvent(new Event('toggle')); })()`);
   await wait(300);
   assert.deepEqual(await shownSections(), ['penalties']);
@@ -171,14 +171,18 @@ test('celular: VAR na aba Placar, abas do computador escondidas', { skip: !brows
   await openPanel();
   await viewport(390, 844);
   await goLive();
-  assert.equal(await visible('.live-tabbar'), false, 'barra de abas escondida');
+  await page.run(`document.querySelector('#liveMobileTabs [data-live-tab="score"]').click()`);
+  await wait(200);
+  assert.equal(await visible('.live-tabbar'), false, 'barra de abas escondida na aba Placar');
   await page.run(`document.querySelector('#liveMobileTabs [data-live-tab="score"]').click()`);
   await wait(300);
   assert.ok(await visible('.live-var-card'), 'VAR na aba Placar');
   assert.equal(await visible('.live-lineup-card'), false);
   await page.run(`document.querySelector('#liveMobileTabs [data-live-tab="lineup"]').click()`);
+  await page.run(`window.PlacarLiveTabs.open('lineup')`);
   await wait(300);
-  assert.ok(await visible('.live-lineup-card'), 'escalação na aba Escalação');
+  assert.ok(await visible('.live-lineup-card'), 'escalação na aba Artes');
+  assert.ok(await visible('.live-tabbar'), 'as 7 abas na aba Artes');
   assert.equal(await visible('.live-var-card'), false);
   await viewport(1600, 900);
 });
@@ -188,7 +192,7 @@ test('770 px: abas funcionam (sem faixa morta entre celular e computador)', { sk
   await viewport(770, 800);
   await goLive();
   if (await visible('.live-tabbar')) {
-    await page.run(`document.querySelector('.live-tabbar [data-live-section="lineup"]').click()`);
+    await page.run(`document.querySelector('[data-live-tabset="times"]').click()`);
     await wait(200);
     assert.deepEqual(await shownSections(), ['lineup'], 'barra visível precisa esconder os outros cartões');
   } else {

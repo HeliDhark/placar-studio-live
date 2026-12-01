@@ -1545,7 +1545,7 @@
       $('.mu-free').hidden = mode !== 'free';
     };
     $('#muBottomMode').addEventListener('change', muBottom);
-    $('[data-live-section="next"]') && document.querySelector('.live-tabbar').addEventListener('click', () => {
+    document.addEventListener('placar:live-art', () => {
       const match = (game() || {}).match || {};
       if (!$('#muTop').value) $('#muTop').value = [match.competition, match.round].filter(Boolean).join(' · ');
       if (!$('#muWhen').value) $('#muWhen').value = [match.date, match.time].filter(Boolean).join(' · ');
@@ -2184,20 +2184,7 @@
       renderSceneOptions();
       requestAnimationFrame(control.resizePreview);
     });
-    // Abas do computador abaixo do placar (VAR, Escalação, Pênaltis…): uma por vez, lembrada neste navegador.
-    const selectLiveSection = name => {
-      $$('.live-bottom > [data-live-section]').forEach(card => card.classList.toggle('is-tab-hidden', card.dataset.liveSection !== name));
-      $$('.live-tabbar [data-live-section]').forEach(button => button.classList.toggle('active', button.dataset.liveSection === name));
-      try { localStorage.setItem('placar.liveTab', name); } catch {}
-    };
-    let savedSection = null;
-    try { savedSection = localStorage.getItem('placar.liveTab'); } catch {}
-    selectLiveSection($(`.live-tabbar [data-live-section="${savedSection}"]`) ? savedSection : 'lineup');
-    $('.live-tabbar').addEventListener('click', event => {
-      const button = event.target.closest('[data-live-section]');
-      if (button) selectLiveSection(button.dataset.liveSection);
-    });
-    $('#livePenaltyPanel').addEventListener('toggle', () => { if ($('#livePenaltyPanel').open) selectLiveSection('penalties'); });
+    // As 7 abas, a fileira de artes e o "No ar agora" ficam em live-tabs.js.
     $('#clockSetPrompt').addEventListener('click', () => {
       const value = prompt('Tempo exato: minutos (0, 20) ou MM:SS (20:30)', $('#liveClock').textContent);
       if (value == null) return;

@@ -219,7 +219,10 @@
     if (window.PlacarArts && window.PlacarArts.blockedEverywhere(state, asked)) return 'Essa arte está desligada em todas as cenas (Cenas do OBS › O que esta cena mostra).';
     // Vinheta pela fonte própria do OBS não depende do modelo das cenas.
     if (asked.length === 1 && asked[0] === 'vinhetaShow' && patch.visual.vinhetaShow.via === 'fonte') return '';
-    if (asked.some(key => SPORTV_ONLY.includes(key)) && !templates.includes('sportv')) return 'Essa arte só existe no Modelo SporTV, e nenhuma cena ligada usa ele.';
+    // Link de uma arte só no tema do SporTV (a moldura da tela dividida) também conta.
+    const arts = window.PlacarArts;
+    const byLink = key => Boolean(arts) && (state.artLinks || []).some(link => arts.templateOf(state, link) === 'sportv' && link.so.includes(arts.groupOf(key, 'sportv')));
+    if (asked.some(key => SPORTV_ONLY.includes(key) && !byLink(key)) && !templates.includes('sportv')) return 'Essa arte só existe no Modelo SporTV, e nenhuma cena ligada usa ele.';
     return '';
   }
 
