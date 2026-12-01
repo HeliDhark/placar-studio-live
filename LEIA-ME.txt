@@ -1,4 +1,4 @@
-PLACAR STUDIO LIVE 1.0.153
+PLACAR STUDIO LIVE 1.0.154
 Edição enxuta baseada no design do Placar Studio 5.4.0
 
 O QUE ESTÁ INCLUÍDO
@@ -128,6 +128,10 @@ sai e volta no fim; um gol nesse meio toca depois), com os 20 times numa coluna
 (P, J, V, E, D e SG) e a legenda das zonas. No painel, o "Mostrar" ganhou "Ao
 redor do jogo" (o padrão): as posições perto dos dois times em campo, em dois
 blocos quando estão longe na tabela; vale também para o Modelo 3.
+
+Mesa ao vivo (1.0.154): página Mesa com a próxima cena e a cena no ar do OBS, troca com faixa ou vinheta, artes no ar e na
+fila, áudio e replay. Banco: categorias suas e versões de um time (mesma identidade, outro elenco). Jogos com 5 a 11 em campo.
+Vinhetas: som e imagem juntos, só com a tela do placar à vista; Intervalo Campeão pelo vídeo completo.
 
 Painel (1.0.153): mexer num jogo não altera outro; quem alimenta vai para o jogo certo; retirar a vinheta cancela a troca de
 cena; selo do Ao vivo pelo OBS; aviso quando o modelo não tem a arte; copa com todas as linhas no Linha, Soma e SporTV;
