@@ -103,3 +103,26 @@ test('servidor guarda categorias, variantes e jogadores em campo', async () => {
     assert.deepEqual([state.catalog.competitions[0].category, state.catalog.competitions[0].playersPerSide, state.match.playersPerSide], ['cat_gols', 7, 7]);
   } finally { server.kill(); }
 });
+
+test('escalação: nome digitado liga ao Banco, atualizar mantém a montada, trocar titular com reserva', () => {
+  const c = bank();
+  c.players[0].photo = 'pedro.png';
+  const fla = c.teams[0];
+  const slot = { catalogPlayerId: 'x', number: '', name: 'Alguém', position: 'FW', photo: 'outra.png', captain: true, yellowCards: 1 };
+  const linked = A.linkLineupPlayer(c, fla, slot, 'pedro');
+  assert.deepEqual([linked.catalogPlayerId, linked.name, linked.photo, linked.number, linked.captain], ['p1', 'Pedro', 'pedro.png', '9', true]);
+  const loose = A.linkLineupPlayer(c, fla, linked, 'Fulano');
+  assert.deepEqual([loose.catalogPlayerId, loose.photo, loose.name], ['', '', 'Fulano'], 'sem a foto do anterior');
+  c.players.push({ id: 'p9', name: 'Novo', number: '30', position: 'MF', memberships: [{ teamId: 'fla' }] });
+  const lineup = { starters: [{ catalogPlayerId: 'p1', name: 'Pedro', number: '', photo: '', position: 'FW' }, { catalogPlayerId: '', name: 'Convidado', position: 'MF' }], bench: [{ catalogPlayerId: 'p2', name: 'Rossi', position: 'GK' }], subbedOff: [], benchMax: 1, rosterIds: ['p1', 'p2'] };
+  const r = A.refreshLineup(c, fla, lineup);
+  assert.equal(r.added, 1);
+  assert.deepEqual(plain(r.lineup.bench).map(player => player.name), ['Rossi', 'Novo']);
+  assert.deepEqual([r.lineup.starters[0].photo, r.lineup.starters[1].name, r.lineup.benchMax], ['pedro.png', 'Convidado', 2]);
+  const swapped = A.swapLineup(r.lineup, { list: 'bench', index: 1 }, { list: 'starters', index: 1 });
+  assert.deepEqual(plain(swapped.starters).map(player => [player.name, player.position]), [['Pedro', 'FW'], ['Novo', 'MF']]);
+  assert.deepEqual(plain(swapped.bench).map(player => player.name), ['Rossi', 'Convidado']);
+  const toEmpty = A.swapLineup({ starters: [{ name: '', position: 'DF' }], bench: [{ name: 'A', position: '' }, { name: 'B', position: '' }] }, { list: 'bench', index: 0 }, { list: 'starters', index: 0 });
+  assert.deepEqual([toEmpty.starters[0].name, toEmpty.starters[0].position, toEmpty.bench.length], ['A', 'DF', 1]);
+  assert.equal(A.swapLineup(lineup, { list: 'bench', index: 9 }, { list: 'starters', index: 0 }), null);
+});

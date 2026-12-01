@@ -292,7 +292,7 @@
     game.lineups.lastStatus = `Elenco carregado do banco esportivo · ${team.name}`;
     game.lineups[side] = {
       source: 'catalog', formation: sideFormation(team.formation || '4-3-3', perSide), coach: coach ? coach.name : '', coachId: coach ? coach.id : '', coachPhoto: coach ? coach.photo || '' : '',
-      catalogTeamId: team.id, starters, bench, benchMax
+      catalogTeamId: team.id, starters, bench, benchMax, rosterIds: roster.map(player => player.id)
     };
     if (game.sofascore && game.sofascore.sync) game.sofascore.sync[`${side}Team`] = false;
   }
@@ -747,6 +747,63 @@
   }
 
   // Reservas vindos do Banco: o elenco sem os titulares, por número (sem número no fim), até o máximo.
+  // Nome digitado na escalação → jogador do Banco: o do elenco do time; senão o único com esse nome no Banco.
+  function playerByName(catalog, team, name) {
+    const key = normalizeName(name);
+    if (!key) return null;
+    const inTeam = rosterForTeam(catalog, team).filter(player => normalizeName(player.name) === key);
+    if (inTeam.length === 1) return inTeam[0];
+    const all = list(catalog, 'players').filter(player => normalizeName(player.name) === key);
+    return !inTeam.length && all.length === 1 ? all[0] : null;
+  }
+  // Jogador da escalação com o nome mudado: ligado ao Banco (foto, número e setor dele) ou solto, sem a foto do anterior.
+  function linkLineupPlayer(catalog, team, player, name) {
+    const found = playerByName(catalog, team, name);
+    if (found && found.id === player.catalogPlayerId) return { ...player, name };
+    if (!found) return { ...player, name, catalogPlayerId: '', externalId: '', photo: '' };
+    const data = playerSnapshot(found, team || { id: '' });
+    return { ...player, name: found.name, catalogPlayerId: found.id, externalId: '', number: data.number || player.number || '', photo: data.photo || '' };
+  }
+  // Atualizar do Banco sem refazer a escalação: foto, nome e número de quem está ligado e o elenco novo nos reservas.
+  function refreshLineup(catalog, team, lineup) {
+    const roster = rosterForTeam(catalog, team);
+    const byId = new Map(roster.map(player => [player.id, player]));
+    const update = player => {
+      if (!player || !player.name) return player;
+      const found = byId.get(player.catalogPlayerId) || (!player.catalogPlayerId ? playerByName(catalog, team, player.name) : null);
+      if (!found) return player;
+      const data = playerSnapshot(found, team);
+      return { ...player, catalogPlayerId: found.id, name: found.name, number: data.number || player.number || '', photo: data.photo || player.photo || '' };
+    };
+    const starters = (lineup.starters || []).map(update);
+    const bench = (lineup.bench || []).map(update);
+    const used = new Set([...starters, ...bench, ...(lineup.subbedOff || [])].map(player => player && player.catalogPlayerId).filter(Boolean));
+    // Só entra quem chegou ao elenco depois que ele foi carregado (os que você deixou de fora continuam de fora). Escalação
+    // antiga, sem essa lista: os mais novos do Banco, até o máximo de reservas.
+    const known = Array.isArray(lineup.rosterIds) && lineup.rosterIds.length ? new Set(lineup.rosterIds) : null;
+    const unused = roster.filter(player => !used.has(player.id));
+    const added = (known ? unused.filter(player => !known.has(player.id)) : unused.slice().reverse().slice(0, Math.max(0, benchMaxOf(lineup.benchMax) - bench.length))).map(player => playerSnapshot(player, team));
+    const room = Math.max(0, 24 - bench.length);
+    const full = [...bench, ...added.slice(0, room)];
+    return { lineup: { ...lineup, starters, bench: full, benchMax: Math.max(benchMaxOf(lineup.benchMax), full.length), rosterIds: roster.map(player => player.id) }, added: Math.min(added.length, room), left: Math.max(0, added.length - room) };
+  }
+  // Troca dois lugares da escalação (titular com reserva, ou dois da mesma lista). No campo vale o setor do lugar.
+  function swapLineup(lineup, from, to) {
+    const next = JSON.parse(JSON.stringify(lineup));
+    const a = next[from.list] && next[from.list][from.index];
+    const b = next[to.list] && next[to.list][to.index];
+    if (!a || !b || (from.list === to.list && from.index === to.index)) return null;
+    const put = (slot, list, player, old) => {
+      const named = Boolean(player.name);
+      next[list][slot] = list === 'starters' ? { ...player, position: old.position || player.position || 'MF' } : { ...player, captain: false, position: player.position === 'GK' ? 'GK' : named ? player.position || '' : '' };
+    };
+    put(from.index, from.list, b, a);
+    put(to.index, to.list, a, b);
+    // Reserva que ficou sem ninguém sai da lista.
+    next.bench = next.bench.filter(player => player && player.name);
+    return next;
+  }
+
   function catalogBench(catalog, team, starterIds, max) {
     const starters = new Set(starterIds || []);
     const byId = new Map(rosterForTeam(catalog, team).map(player => [player.id, player]));
@@ -791,7 +848,7 @@
   }
 
   window.PlacarCatalogApply = {
-    sameSlot, BASE_CATEGORIES, categories, categoryName, isVariant, teamLabel, teamFamily, variantOf, createVariant, refreshVariant, typedTeam, useCategoryTeams, playersPerSide, sideFormation,
+    playerByName, linkLineupPlayer, refreshLineup, swapLineup, sameSlot, BASE_CATEGORIES, categories, categoryName, isVariant, teamLabel, teamFamily, variantOf, createVariant, refreshVariant, typedTeam, useCategoryTeams, playersPerSide, sideFormation,
     sofaPhoto, fillSofaPhotos, benchMaxOf, catalogBench,
     cleanRosterList, cleanRosterMarks, cleanRoster,
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,

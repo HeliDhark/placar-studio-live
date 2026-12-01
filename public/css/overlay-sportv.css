@@ -440,3 +440,4 @@
 .sptv-tk-strip b{font-family:'SporTV Pop',Arial,sans-serif;font-size:32px}
 .sptv-tk-strip b.is-goal{background:#fff;color:#100a3c;padding:2px 10px}
 .sptv-tk-sep{font-style:normal;color:#2dfcff;margin:0 26px}
+.sptv-lu-yellows{z-index:2}.sptv-lu-yellows div{background:#ffd400;border-radius:2px}

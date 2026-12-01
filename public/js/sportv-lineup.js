@@ -14,7 +14,7 @@
   const shortName = name => { const P = window.Placar || {}; return P.shortPlayerName ? P.shortPlayerName(name) : name; };
   // Nome inteiro quando cabe; senão o curto.
   const fitName = (name, limit) => upper(text(name).length <= limit ? name : shortName(name));
-  const person = player => ({ number: text(player.number), card: fitName(player.name, CARD_NAME), list: fitName(player.name, LIST_NAME), photo: text(player.photo), captain: Boolean(player.captain) });
+  const person = player => ({ number: text(player.number), card: fitName(player.name, CARD_NAME), list: fitName(player.name, LIST_NAME), photo: text(player.photo), captain: Boolean(player.captain), cards: Math.max(0, Math.min(3, parseInt(player.yellowCards, 10) || 0)) });
 
   function sportvLineupSnapshot(game, side, module = {}) {
     const base = window.Placar.model3LineupSnapshot(game, side, module);
@@ -197,6 +197,15 @@
     return node;
   }
 
+  // Amarelos da ficha do jogador (até 3), um ao lado do outro, a partir da direita.
+  function yellows(parent, count, right, y, height) {
+    if (!count) return null;
+    const width = Math.round(height * 0.68);
+    const node = box(make('sptv-lu-yellows', parent), right - count * (width + 4) + 4, y, count * (width + 4) - 4, height);
+    for (let i = 0; i < count; i += 1) box(make('', node), i * (width + 4), 0, width, height);
+    return node;
+  }
+
   let root = null;
   let el = null;
   let snaps = [];
@@ -223,6 +232,7 @@
     const bar = box(make('sptv-lu-bar', card), 0, 294, 308, 50);
     label(bar, 'sptv-lu-name', player.card, player.captain ? 46 : 8, 0, player.captain ? 216 : 292, 50, 32);
     if (player.captain) captain(card, 264, 302, 34, false);
+    yellows(card, player.cards, 298, 254, 34);
     return card;
   }
 
@@ -298,6 +308,7 @@
       const part = { token, photoBox: photo, bar, number, name, photo: true, dx: 0, dy: 0, k: 1 };
       image(photo, player.photo, () => { part.photo = false; big.style.display = ''; name.style.opacity = '1'; number.style.display = 'none'; });
       if (player.captain) captain(token, 108, 84, 24, false);
+      yellows(token, player.cards, 118, 6, 22);
       // A última linha começa exatamente em cima das cartas da tela anterior.
       if (i === last) {
         const place = cardRow(line.length, i > 0);
@@ -338,8 +349,9 @@
       box(make('sptv-lu-cellnum', back), 0, 0, 64, size.height);
       const line = box(make('sptv-lu-linetext', texts), 0, y, LIST_W, size.height);
       label(line, 'sptv-lu-number', player.number, 2, 0, 60, size.height, Math.round(35 * k));
-      label(line, 'sptv-lu-rowname', player.list, 82, 0, player.captain ? 270 : 390, size.height, Math.round(34 * k));
+      label(line, 'sptv-lu-rowname', player.list, 82, 0, 390 - (player.captain ? 120 : 0) - (player.cards ? player.cards * Math.round(27 * k) + 8 : 0), size.height, Math.round(34 * k));
       if (player.captain) captains.push(captain(line, LIST_W - 116, (size.height - 38 * k) / 2, Math.round(38 * k), true));
+      yellows(line, player.cards, LIST_W - (player.captain ? 126 : 16), (size.height - 34 * k) / 2, Math.round(34 * k));
       parts.push({ back, line, y, center: y + size.height / 2, height: size.height });
     });
     return { list, head, body, parts, team, captains, delay: snap ? { skip: 3, step: 13 } : { skip: 5, step: 12 }, fade: Boolean(snap) };

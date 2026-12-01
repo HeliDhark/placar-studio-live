@@ -71,6 +71,19 @@
   function lineupPlayerRow(player, index, list) {
     const row = document.createElement('div');
     row.className = `lineup-player-row${list === 'bench' ? ' bench' : ''}`;
+    row.dataset.list = list;
+    row.dataset.index = index;
+    // Só a alça arrasta (senão não dá para selecionar o texto dos campos).
+    const handle = document.createElement('span');
+    handle.setAttribute('role', 'button');
+    handle.tabIndex = 0;
+    handle.className = 'lineup-handle';
+    handle.textContent = '⇄';
+    handle.title = 'Arraste para trocar de lugar (ou clique aqui e depois no outro)';
+    handle.dataset.lineupSwap = '1';
+    handle.addEventListener('pointerdown', () => { row.draggable = true; });
+    ['pointerup', 'pointercancel'].forEach(type => handle.addEventListener(type, () => { row.draggable = false; }));
+    row.addEventListener('dragend', () => { row.draggable = false; });
     const number = document.createElement('input');
     number.value = player.number || '';
     number.maxLength = 4;
@@ -105,6 +118,7 @@
       name.maxLength = 80;
       name.placeholder = list === 'bench' ? 'Nome do reserva' : `Titular ${index + 1}`;
       name.dataset.lineupPlayerField = 'name';
+      name.setAttribute('list', 'lineupNames');
     }
     name.dataset.lineupList = list;
     name.dataset.lineupIndex = index;
@@ -143,7 +157,7 @@
       const slot = document.createElement('span');
       slot.className = 'starter-index';
       slot.textContent = String(index + 1);
-      row.append(number, name, position, capBtn, cardsBtn, slot);
+      row.append(handle, number, name, position, capBtn, cardsBtn, slot);
     } else {
       const position = document.createElement('select');
       [['', 'Linha'], ['GK', 'Goleiro']].forEach(([value, label]) => {
@@ -172,7 +186,7 @@
       remove.textContent = '×';
       remove.title = 'Remover reserva';
       remove.dataset.removeLineupBench = index;
-      row.append(number, name, position, cardsBtn, remove);
+      row.append(handle, number, name, position, cardsBtn, remove);
     }
     return row;
   }
@@ -221,6 +235,10 @@
     $('#lineupEditorTeamName').textContent = game.teams[lineupEditorSide].name || (lineupEditorSide === 'home' ? 'Time da casa' : 'Time visitante');
     $('#lineupFormation').value = team.formation || '';
     $('#lineupCoach').value = team.coach || '';
+    // Sugestões ao digitar: o elenco do time (no manual).
+    const rosterTeam = (catalog().teams || []).find(item => item.id === (team.catalogTeamId || game.teams[lineupEditorSide].catalogTeamId));
+    $('#lineupNames').replaceChildren(...(rosterTeam ? apply.rosterForTeam(catalog(), rosterTeam) : []).map(player => new Option(player.name, player.name)));
+    $('#refreshCatalogLineup').hidden = !rosterTeam;
     const starters = $('#lineupStarterList');
     starters.textContent = '';
     const perSide = apply.playersPerSide(game.match.playersPerSide);
@@ -247,7 +265,8 @@
     const lineups = editableLineups();
     const wasAutomatic = lineupSource(lineups) === 'sofascore';
     update(lineups);
-    lineups[lineupEditorSide].source = 'manual';
+    // Só o SofaScore vira manual (para não ser trocado por cima); o time do Banco continua ligado ao Banco.
+    if (wasAutomatic || lineupSource(lineups) !== 'catalog') lineups[lineupEditorSide].source = 'manual';
     queuePatch({ lineups }, delay);
     if (wasAutomatic) toast('Edição manual ativada para esta escalação.');
   }
@@ -454,6 +473,17 @@
         const player = (state().catalog && state().catalog.players || []).find(item => item.id === catalogSelect.value);
         const membership = player && (player.memberships || []).find(item => item.teamId === catalogTeamId) || {};
         const fallbackPosition = lineupTeam[list][index] && lineupTeam[list][index].position || '';
+        // Jogador que já está em outro lugar: os dois trocam (senão ele apareceria duas vezes).
+        const other = player && ['starters', 'bench'].map(name => ({ list: name, index: (lineupTeam[name] || []).findIndex(item => item && item.catalogPlayerId === player.id) })).find(spot => spot.index >= 0);
+        if (other && !(other.list === list && other.index === index)) {
+          const swapped = apply.swapLineup(lineupTeam, other, { list, index });
+          if (swapped) lineups[lineupEditorSide] = { ...swapped, source: 'catalog' };
+          lineups.lastStatus = 'Escalação escolhida no banco esportivo';
+          lastLineupRender = '';
+          queuePatch({ lineups });
+          renderLineups(true);
+          return;
+        }
         lineupTeam[list][index] = player ? {
           catalogPlayerId: player.id, number: membership.number || player.number || '', name: player.name,
           position: membership.position || player.position || fallbackPosition, photo: membership.photo || player.photo || '',
@@ -473,7 +503,14 @@
         const list = input.dataset.lineupList === 'bench' ? 'bench' : 'starters';
         const index = Number(input.dataset.lineupIndex);
         if (!team || !Array.isArray(team[list]) || !team[list][index]) return;
-        team[list][index][input.dataset.lineupPlayerField] = String(input.value || '').slice(0, 80);
+        const value = String(input.value || '').slice(0, 80);
+        team[list][index][input.dataset.lineupPlayerField] = value;
+        // Nome terminado de escrever: liga ao jogador do Banco (foto e número) ou solta do anterior.
+        if (input.dataset.lineupPlayerField === 'name' && event.type === 'change') {
+          const teamId = team.catalogTeamId || activeGame().teams[lineupEditorSide].catalogTeamId;
+          team[list][index] = apply.linkLineupPlayer(catalog(), (catalog().teams || []).find(item => item.id === teamId) || null, team[list][index], value);
+          lastLineupRender = '';
+        }
       }, event.type === 'input' ? 120 : 0);
     }
     function handleLineupBadgeClick(event) {
@@ -499,7 +536,74 @@
         }
         lastLineupRender = '';
       });
+      // O botão clicado segura o foco dentro do editor: redesenha mesmo assim.
+      renderLineups(true);
     }
+    // Arrastar (ou ⇄ e depois o outro lugar): troca titular com reserva, ou dois da mesma lista.
+    let picked = null;
+    let pickedSide = '';
+    const spotOf = row => (row ? { list: row.dataset.list, index: Number(row.dataset.index) } : null);
+    const clearPick = () => { picked = null; document.querySelectorAll('.lineup-player-row.is-picked,.lineup-player-row.is-over').forEach(row => row.classList.remove('is-picked', 'is-over')); };
+    const swapSpots = (from, to) => {
+      const lineups = editableLineups();
+      const next = apply.swapLineup(lineups[lineupEditorSide], from, to);
+      clearPick();
+      if (!next) return;
+      patchLineup(all => { all[lineupEditorSide] = next; });
+      lastLineupRender = '';
+      renderLineups(true);
+    };
+    ['#lineupStarterList', '#lineupBenchList'].forEach(selector => {
+      const root = $(selector);
+      root.addEventListener('dragstart', event => {
+        const row = event.target.closest && event.target.closest('.lineup-player-row');
+        if (!row) return;
+        clearPick();
+        picked = spotOf(row);
+        pickedSide = lineupEditorSide;
+        row.classList.add('is-picked');
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', row.dataset.index);
+      });
+      root.addEventListener('dragover', event => {
+        const row = event.target.closest('.lineup-player-row');
+        if (!picked || !row) return;
+        event.preventDefault();
+        document.querySelectorAll('.lineup-player-row.is-over').forEach(item => { if (item !== row) item.classList.remove('is-over'); });
+        row.classList.add('is-over');
+      });
+      root.addEventListener('drop', event => {
+        const row = event.target.closest('.lineup-player-row');
+        if (!picked || !row || pickedSide !== lineupEditorSide) return;
+        event.preventDefault();
+        swapSpots(picked, spotOf(row));
+      });
+      root.addEventListener('dragend', clearPick);
+      root.addEventListener('click', event => {
+        const button = event.target.closest('[data-lineup-swap]');
+        if (!button) return;
+        const row = button.closest('.lineup-player-row');
+        if (picked && pickedSide === lineupEditorSide) { swapSpots(picked, spotOf(row)); return; }
+        picked = spotOf(row);
+        pickedSide = lineupEditorSide;
+        row.classList.add('is-picked');
+        toast('Agora clique no ⇄ do lugar para trocar.');
+      });
+    });
+    // Elenco do Banco de novo, sem perder a escalação montada.
+    $('#refreshCatalogLineup').addEventListener('click', () => {
+      const lineups = editableLineups();
+      const lineup = lineups[lineupEditorSide];
+      const teamId = lineup.catalogTeamId || activeGame().teams[lineupEditorSide].catalogTeamId;
+      const team = (catalog().teams || []).find(item => item.id === teamId);
+      if (!team) { toast('Este lado ainda não tem um time do Banco.', true); return; }
+      const result = apply.refreshLineup(catalog(), team, lineup);
+      lineups[lineupEditorSide] = { ...result.lineup, catalogTeamId: team.id };
+      lastLineupRender = '';
+      queuePatch({ lineups });
+      renderLineups(true);
+      toast(`${apply.teamLabel(catalog(), team)}: elenco atualizado${result.added ? `, ${result.added} novo(s) nos reservas` : ', ninguém novo para entrar'}${result.left ? ` (${result.left} não couberam: o máximo é 24)` : ''}.`);
+    });
     $('#lineupStarterList').addEventListener('input', editLineupPlayer);
     $('#lineupStarterList').addEventListener('change', editLineupPlayer);
     $('#lineupStarterList').addEventListener('click', handleLineupBadgeClick);

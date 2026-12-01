@@ -216,6 +216,8 @@ function normalizeLineupTeam(source, fallbackSource = 'sofascore') {
     coachId: cleanId(value.coachId),
     coachPhoto: cleanImage(value.coachPhoto),
     catalogTeamId: cleanId(value.catalogTeamId),
+    // Elenco do Banco na hora em que foi carregado (para saber quem é novo).
+    rosterIds: uniqueIds(value.rosterIds, 200),
     starters,
     bench,
     // Substituição: quem saiu e as levas para o Desfazer.
