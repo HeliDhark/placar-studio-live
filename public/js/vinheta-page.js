@@ -11,7 +11,7 @@
       const data = await (await fetch('/api/vinheta', { method: 'POST', cache: 'no-store' })).json();
       window.PlacarSportvSound.set(true, (Number(data.volume) || 0) / 100);
       const show = data.show || {};
-      window.PlacarSportvVinheta.update(show.via === 'fonte' ? show : { id: show.id, action: 'hide' }, { active: true, onStart: id => {
+      window.PlacarSportvVinheta.update(show.via === 'fonte' ? show : { id: show.id, action: 'hide' }, { active: true, institutional: data.institutional, onStart: id => {
         fetch('/api/vinheta/started', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {});
       } });
     } catch {} finally { busy = false; }

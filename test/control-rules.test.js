@@ -246,6 +246,8 @@ test('vinheta com troca de cena: com o vídeo segurado, o corte fica no fim cobe
   // Relógio de outro computador: usa o atraso comum.
   assert.deepEqual(plain(rules.vinhetaTimes('highlights', 99999999, 1300, true)), { cut: 4000, release: 4800 });
   assert.deepEqual(plain(rules.vinhetaTimes('highlights', 1000, 1300, false)), { cut: 1300, release: 0 });
+  assert.deepEqual(plain(rules.vinhetaTimes('institutional', 1000, 1300, true)), { cut: 7200, release: 7767 });
+  assert.deepEqual(plain(rules.vinhetaTimes('institutional', 1000, 1300, false)), { cut: 700, release: 0 });
   const source = fs.readFileSync(path.join(projectRoot, 'public/js/sportv-vinheta.js'), 'utf8');
   assert.match(source, new RegExp(`TOTAL_MS = ${rules.VINHETA.TOTAL};`));
   assert.match(source, new RegExp(`hold: ${rules.VINHETA.HOLD.halftime},`));

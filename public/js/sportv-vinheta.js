@@ -21,8 +21,11 @@
       giant: { x: -3116, y: 642, cut: 107 }, strips: [[[0, 0], [174, 0], [4, 1080], [0, 1080]], [[1338, 0], [1920, 0], [1920, 1080], [1170, 1080]]]
     }
   };
+  // Institucional: 242 quadros a 30 por segundo; cobre a tela inteira até a faixa final (quadro 232).
+  const INSTITUTIONAL_MS = 8067;
   const GIANT = 8.28;
   function vinhetaView(request, year) {
+    if (request && request.kind === 'institutional') return { institutional: true, hold: 0, total: INSTITUTIONAL_MS };
     const preset = KINDS[request && request.kind];
     const words = text(request && request.text).split(/\s+/).filter(Boolean);
     const cut = Math.ceil(words.length / 2);
@@ -81,6 +84,7 @@
   const make = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; parent.appendChild(node); return node; };
   const box = (node, x, y, w, h) => { Object.assign(node.style, { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px`, width: `${Math.max(0, w).toFixed(1)}px`, height: `${Math.max(0, h).toFixed(1)}px` }); return node; };
   const now = () => performance.now();
+  const FONTS = { italic: "'SporTV Gol'", plain: "'SporTV Pop'" };
   let el = null;
   let view = null;
   let start = 0;
@@ -97,6 +101,12 @@
     if (!root) return false;
     if (el) el.node.remove();
     el = { node: make('sptv-vn', root) };
+    if (view.institutional) {
+      const canvas = make('', el.node, 'canvas');
+      Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '1920px', height: '1080px' });
+      el.paint = window.PlacarInstitucional.painter(canvas, { config: view.config, fonts: FONTS, size: { w: 1920, h: 1080 } });
+      return true;
+    }
     el.a = make('sptv-vn-scene', el.node);
     el.cyan = make('sptv-vn-scene is-cyan', el.a);
     el.cyan.style.background = view.ground;
@@ -151,6 +161,7 @@
     return true;
   }
   function paint(t) {
+    if (view.institutional) { el.paint.paint((t / 1000) * 30); return; }
     const at = key => track(M[key], t);
     el.a.style.display = t < 1070 ? '' : 'none';
     el.b.style.display = t >= 1070 && t < 1830 ? '' : 'none';
@@ -200,7 +211,7 @@
   function frame() {
     if (!el) return;
     const t = frozen === null ? now() - start : frozen;
-    if (frozen === null && t >= TOTAL_MS + view.hold) { end(); return; }
+    if (frozen === null && t >= (view.total || TOTAL_MS) + view.hold) { end(); return; }
     paint(Math.max(0, t));
   }
   function loop() {
@@ -233,6 +244,17 @@
     if (request.action !== 'show') { end(); return; }
     const fresh = vinhetaView(request, new Date().getFullYear());
     if (!fresh) return;
+    if (fresh.institutional) {
+      if (!window.PlacarInstitucional) return;
+      const asked = id;
+      window.PlacarInstitucional.prepare(state.institutional, FONTS).then(config => {
+        if (memory !== asked) return;
+        view = { ...fresh, config };
+        if (!build()) { view = null; return; }
+        begin(request, state.onStart);
+      });
+      return;
+    }
     view = fresh;
     if (!build()) { view = null; return; }
     begin(request, state.onStart);
@@ -259,13 +281,13 @@
     const go = async () => {
       if (mine !== turn || !el) return;
       const fonts = !document.fonts || document.fonts.check("700 278px 'SporTV Tabela'");
-      const ready = fonts && (!withSound || sound.vinhetaReady());
+      const ready = fonts && (!withSound || sound.vinhetaReady(view.institutional ? 'institutional' : ''));
       if (document.hidden || (!ready && now() - asked < LOAD_MS)) {
         if (now() - asked > WAIT_MS) { end(); return; }
         requestAnimationFrame(go);
         return;
       }
-      if (withSound) await Promise.race([sound.vinheta(), new Promise(resolve => setTimeout(resolve, SOUND_MS))]);
+      if (withSound) await Promise.race([sound.vinheta(false, view.institutional ? 'institutional' : ''), new Promise(resolve => setTimeout(resolve, SOUND_MS))]);
       if (mine !== turn || !el) return;
       start = now();
       el.node.style.visibility = '';

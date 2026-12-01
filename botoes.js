@@ -28,6 +28,7 @@ const COMMANDS = [
   { id: 'trilha-parar', label: 'Trilha parar', group: 'Som', where: 'server', hold: 0 },
   { id: 'vinheta-melhores', label: 'Vinheta Melhores Momentos', group: 'Artes', where: 'both', hold: 1000 },
   { id: 'vinheta-intervalo', label: 'Vinheta Intervalo', group: 'Artes', where: 'both', hold: 1000 },
+  { id: 'vinheta-institucional', label: 'Vinheta Institucional', group: 'Artes', where: 'both', hold: 1000 },
   { id: 'limpar-artes', label: 'Limpar artes', group: 'Artes', where: 'server', hold: 400 },
   ...ARTS.map(([key, label]) => ({ id: `arte-${key.replace(/Show$/, '').toLowerCase()}`, key, label: `Arte ${label}`, group: 'Artes', where: 'server', hold: 600 })),
   { id: 'ar', label: 'Mesa levar ao ar', group: 'Mesa e OBS', where: 'panel', hold: 600 },
@@ -78,7 +79,7 @@ function patchFor(command, state, { rules, queue, clockSeconds, onAir = [], now 
     }
     case 'trilha-casa': case 'trilha-fora': return { patch: { visual: { trackShow: { id: now, action: 'play', side: command.id === 'trilha-fora' ? 'away' : 'home' } } } };
     case 'trilha-parar': return { patch: { visual: { trackShow: { id: now, action: 'stop', side: 'home' } } } };
-    case 'vinheta-melhores': case 'vinheta-intervalo': return { patch: { visual: { vinhetaShow: { ...(visual.vinhetaShow || {}), id: now, action: 'show', kind: command.id === 'vinheta-intervalo' ? 'halftime' : 'highlights', text: '' } } } };
+    case 'vinheta-melhores': case 'vinheta-intervalo': case 'vinheta-institucional': return { patch: { visual: { vinhetaShow: { ...(visual.vinhetaShow || {}), id: now, action: 'show', kind: { 'vinheta-intervalo': 'halftime', 'vinheta-institucional': 'institutional' }[command.id] || 'highlights', text: '' } } } };
     case 'limpar-artes': {
       const keys = [...new Set([...onAir, ...ARTS.map(([key]) => key).filter(key => (visual[key] || {}).action === 'show')])].filter(key => key && key !== 'scoreboard');
       const out = {};

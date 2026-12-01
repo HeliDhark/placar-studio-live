@@ -53,7 +53,7 @@
   const connected = () => Boolean(window.PlacarObsLink && window.PlacarObsLink.connected());
   const CLICKS = {
     ar: '#mesaTake', corte: '[data-mesa-take="cut"]', fade: '[data-mesa-take="fade"]', 'faixa-ciano': '[data-mesa-take="cyan"]', 'faixa-roxa': '[data-mesa-take="purple"]',
-    replay: '#mesaReplaySave', 'vinheta-melhores': '#mesaVinhetaA', 'vinheta-intervalo': '#mesaVinhetaB'
+    replay: '#mesaReplaySave', 'vinheta-melhores': '#mesaVinhetaA', 'vinheta-intervalo': '#mesaVinhetaB', 'vinheta-institucional': '#mesaVinhetaC'
   };
   async function perform(id) {
     if (!connected()) throw new Error('OBS não conectado.');

@@ -1490,7 +1490,15 @@ function migrateState(value) {
   };
   const vinheta = safeObject(value.visual.vinhetaShow) ? value.visual.vinhetaShow : {};
   value.visual.vinhetaStarted = Math.max(0, Math.floor(Number(value.visual.vinhetaStarted) || 0));
-  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', via: vinheta.via === 'fonte' ? 'fonte' : '', kind: ['highlights', 'halftime', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40), sound: vinheta.sound !== false };
+  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', via: vinheta.via === 'fonte' ? 'fonte' : '', kind: ['highlights', 'halftime', 'institutional', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40), sound: vinheta.sound !== false };
+  // Vinheta Institucional: imagens, nome, textos e cores (vazio = padrão do SporTV).
+  const institutional = safeObject(value.visual.institutional) ? value.visual.institutional : {};
+  const institutionalColors = safeObject(institutional.colors) ? institutional.colors : {};
+  value.visual.institutional = {
+    startImage: cleanImage(institutional.startImage), endImage: cleanImage(institutional.endImage),
+    name: cleanText(institutional.name, 20), word: cleanText(institutional.word, 14), rows: cleanText(institutional.rows, 14), outline: cleanText(institutional.outline, 18),
+    colors: Object.fromEntries(['white', 'navy', 'cyan', 'red', 'blue', 'purple'].map(key => [key, /^#[0-9a-f]{6}$/i.test(institutionalColors[key]) ? institutionalColors[key] : '']))
+  };
   const split = safeObject(value.visual.splitShow) ? value.visual.splitShow : {};
   const splitSeconds = Math.round(Number(split.seconds) || 0);
   value.visual.splitShow = {
@@ -4249,7 +4257,7 @@ const server = http.createServer(async (req, res) => {
     // Fonte só da vinheta: o pedido, o volume e o sinal de vida (o painel espera ela carregar).
     if (url.pathname === '/api/vinheta') {
       if (req.method === 'POST') vinhetaAlive = Date.now();
-      return sendJson(res, 200, { show: state.visual.vinhetaShow, volume: state.visual.trackVolume, alive: Date.now() - vinhetaAlive < 1500 });
+      return sendJson(res, 200, { show: state.visual.vinhetaShow, institutional: (state.visual.vinhetaShow || {}).kind === 'institutional' ? state.visual.institutional : null, volume: state.visual.trackVolume, alive: Date.now() - vinhetaAlive < 1500 });
     }
 
     // A tela do placar avisa que a vinheta pedida começou a aparecer.

@@ -83,3 +83,8 @@ body[data-mesa-tab="arts"] .mesa-dest{display:grid;grid-template-columns:auto re
 body[data-mesa-tab="arts"] .live-side-card{display:none}
 #liveQueueSlot .mesa-row{flex-wrap:wrap}#liveQueueSlot .mesa-row b{flex-basis:100%}
 @media(max-width:780px){body[data-mesa-tab="arts"] .mesa-dest{grid-template-columns:1fr}.mesa-dest>b{justify-items:start;place-items:start;padding:4px 10px}}
+
+/* Vinheta Institucional: editor. */
+.inst-editor{margin-top:10px}.inst-editor>summary{cursor:pointer;font-weight:600}.inst-editor[open]>summary{margin-bottom:10px}
+.inst-images{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.inst-images img{height:48px;max-width:120px;object-fit:contain;background:repeating-conic-gradient(#555 0 25%,#333 0 50%) 0 0/12px 12px}.inst-images [hidden]{display:none}
+.inst-colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.inst-colors input{height:34px;min-height:34px}

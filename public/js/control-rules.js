@@ -229,9 +229,12 @@
   // Vinheta com troca de cena: quando cortar e quando soltar o vídeo da próxima cena (ms depois de o painel saber que ela
   // começou). startedAt: hora do aviso (só vale se o relógio for o deste computador). hold: vídeo parado até o fim.
   const VINHETA = { EARLY: 1300, FADE: 4950, TOTAL: 5200, HOLD: { halftime: 1913 } };
+  // Institucional: cobre até a faixa final (7,73 s) e acaba em 8,07 s.
+  const INSTITUTIONAL = { EARLY: 700, COVER: 7500, TOTAL: 8067 };
   function vinhetaTimes(kind, startedAt, now, hold) {
     const lag = now - Number(startedAt || 0);
     const late = lag >= 0 && lag < 2500 ? lag : 400;
+    if (kind === 'institutional') return hold ? { cut: Math.max(0, INSTITUTIONAL.COVER - late), release: Math.max(0, INSTITUTIONAL.TOTAL - late) } : { cut: INSTITUTIONAL.EARLY, release: 0 };
     const extra = VINHETA.HOLD[kind] || 0;
     if (!hold) return { cut: VINHETA.EARLY, release: 0 };
     return { cut: Math.max(0, VINHETA.FADE - 550 + extra - late), release: Math.max(0, VINHETA.TOTAL + extra - late) };

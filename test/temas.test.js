@@ -34,8 +34,8 @@ test('tema só no painel: toda regra presa ao atributo, e nenhuma tela do ar car
 
 test('abertura do SporTV: partes na ordem do vídeo, letras uma a uma e só no painel', () => {
   const own = {};
-  vm.runInNewContext(read('public/js/theme-intro.js'), { window: own });
-  const I = own.PlacarThemeIntroRules;
+  vm.runInNewContext(read('public/js/sportv-institucional.js'), { window: own });
+  const I = own.PlacarInstitucionalRules;
   const starts = [...I.PARTS].map(part => part[1]);
   assert.deepEqual(starts, [...starts].sort((a, b) => a - b));
   assert.deepEqual([0, 23.9, 24, 50, 70, 115, 150, 185, 200, 241].map(I.partAt), ['mark', 'mark', 'name', 'cyan', 'giant', 'box', 'rowsBig', 'outline', 'logo', 'logo']);
@@ -45,4 +45,22 @@ test('abertura do SporTV: partes na ordem do vídeo, letras uma a uma e só no p
   assert.ok(fs.existsSync(path.resolve(__dirname, '..', 'public/assets/sportv-abertura.wav')));
   assert.deepEqual([...T.THEMES].map(theme => Boolean(theme.intro)), [false, true]);
   ['overlay.html', 'vinheta.html'].forEach(file => assert.doesNotMatch(read(`public/${file}`), /theme-intro/));
+});
+
+test('vinheta Institucional: vazio volta ao padrão, cor só #rrggbb, textos curtos e degraus de qualquer palavra', () => {
+  const own = {};
+  vm.runInNewContext(read('public/js/sportv-institucional.js'), { window: own });
+  const I = own.PlacarInstitucionalRules;
+  const base = I.options(null);
+  assert.equal(base.word, 'sportv');
+  assert.equal(base.outline, 'Campeão');
+  assert.equal(base.colors.cyan, '#1cffee');
+  const mine = I.options({ name: '  Canal   do Hugo ', word: 'x'.repeat(40), outline: '', colors: { cyan: '#00ff00', navy: 'red' } });
+  assert.equal(mine.name, 'Canal do Hugo');
+  assert.equal(mine.word.length, 14);
+  assert.equal(mine.outline, 'Campeão');
+  assert.deepEqual([mine.colors.cyan, mine.colors.navy], ['#00ff00', '#0a003f']);
+  assert.deepEqual([...I.chunks('sportv')], ['sp', 'or', 't', 'v']);
+  assert.equal(I.chunks('Institucional').join(''), 'Institucional');
+  assert.ok(I.chunks('Institucional').length <= 4);
 });

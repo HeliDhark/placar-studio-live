@@ -2,7 +2,7 @@
 // nesta cena" ligado, no volume das trilhas (o mesmo cuidado das trilhas de gol: um OBS com várias cenas não toca dobrado).
 (function () {
   let audio = null;
-  let track = null;
+  const tracks = {};
   let on = false;
   let volume = 0.8;
   let count = 0;
@@ -17,22 +17,25 @@
       audio.play().catch(() => {});
       return true;
     },
-    // Trilha da vinheta (tirada da transmissão): toca inteira, no mesmo cuidado.
-    vinheta(stop = false) {
-      if (track) { track.pause(); track.currentTime = 0; }
+    // Trilha da vinheta (tirada da transmissão; a Institucional tem a dela): toca inteira, no mesmo cuidado.
+    vinheta(stop = false, kind = '') {
+      Object.values(tracks).forEach(item => { item.pause(); item.currentTime = 0; });
       if (stop || !on) return Promise.resolve(false);
       this.prepare();
-      track.volume = volume;
-      return track.play().then(() => true, () => false);
+      tracks[kind].volume = volume;
+      return tracks[kind].play().then(() => true, () => false);
     },
-    // Trilha já baixada antes da primeira vinheta (senão a primeira sai atrasada da imagem).
+    // Trilhas já baixadas antes da primeira vinheta (senão a primeira sai atrasada da imagem).
     prepare() {
-      if (track || !on) return;
-      track = new Audio('assets/sportv-vinheta.wav');
-      track.preload = 'auto';
-      track.load();
+      if (!on) return;
+      Object.entries({ '': 'assets/sportv-vinheta.wav', institutional: 'assets/sportv-abertura.wav' }).forEach(([kind, file]) => {
+        if (tracks[kind]) return;
+        tracks[kind] = new Audio(file);
+        tracks[kind].preload = 'auto';
+        tracks[kind].load();
+      });
     },
-    vinhetaReady: () => !on || Boolean(track && track.readyState >= 4),
+    vinhetaReady: (kind = '') => !on || Boolean(tracks[kind] && tracks[kind].readyState >= 4),
     debug: () => ({ on, volume, count })
   };
 })();
