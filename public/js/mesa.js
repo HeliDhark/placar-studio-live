@@ -504,16 +504,16 @@
   function bind() {
     document.querySelectorAll('[data-mesa-take]').forEach(node => node.addEventListener('click', guard(() => take(node.dataset.mesaTake))));
     $('#mesaTake').addEventListener('click', guard(() => take(lastTake)));
-    $('#mesaVinheta').addEventListener('click', guard(async () => {
+    document.querySelectorAll('[data-mesa-vinheta]').forEach(node => node.addEventListener('click', guard(async () => {
       if (!next) throw new Error('Escolha a próxima cena.');
       // O mesmo caminho da aba Estatísticas: a cena só troca quando a vinheta já está cobrindo a tela.
       const target = $('#obsSceneTarget');
       if (![...target.options].some(option => option.value === next)) target.add(new Option(next, next));
       target.value = next;
-      $('#vinhetaKind').value = $('#mesaVinhetaKind').value;
+      $('#vinhetaKind').value = node.dataset.mesaVinheta;
       $('#vinhetaShowButton').click();
       target.value = '';
-    }));
+    })));
     [['#mesaVinhetaA', 'highlights'], ['#mesaVinhetaB', 'halftime']].forEach(([selector, kind]) => $(selector).addEventListener('click', () => { $('#obsSceneTarget').value = ''; $('#vinhetaKind').value = kind; $('#vinhetaShowButton').click(); }));
     $('#mesaVinhetaHide').addEventListener('click', () => $('#vinhetaHideButton').click());
     $('#mesaRecord').addEventListener('click', guard(async () => {
