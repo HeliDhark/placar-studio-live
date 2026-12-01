@@ -838,6 +838,15 @@ function haltOf(value) {
 }
 
 // Confronto direto do SofaScore (jogos entre os dois times; ids do SofaScore para saber quem é quem).
+// Confronto direto digitado no painel: números e até 6 jogos (textos curtos).
+function h2hManual(value) {
+  const source = safeObject(value) ? value : {};
+  const fields = { homeWins: 4, draws: 4, awayWins: 4, homeGoals: 4, awayGoals: 4, homeBest: 20, awayBest: 20, homeHome: 20, awayHome: 20 };
+  return {
+    ...Object.fromEntries(Object.entries(fields).map(([key, size]) => [key, cleanText(source[key], size)])),
+    games: (Array.isArray(source.games) ? source.games : []).filter(safeObject).slice(0, 6).map(item => ({ date: cleanText(item.date, 8), comp: cleanText(item.comp, 24), hs: cleanText(item.hs, 2), as: cleanText(item.as, 2) }))
+  };
+}
 function normalizeH2h(value) {
   const source = safeObject(value) ? value : {};
   const side = item => ({ id: cleanText(item && item.id, 20), name: cleanText(item && item.name, 60), code: cleanText(item && item.code, 6) });
@@ -845,6 +854,7 @@ function normalizeH2h(value) {
   return {
     updatedAt: Math.max(0, Math.floor(Number(source.updatedAt) || 0)),
     homeId: cleanText(source.homeId, 20), awayId: cleanText(source.awayId, 20),
+    manual: h2hManual(source.manual),
     games: (Array.isArray(source.games) ? source.games : []).filter(safeObject).slice(0, 80).map(game => ({
       ts: Math.max(0, Math.floor(Number(game.ts) || 0)), home: side(game.home), away: side(game.away),
       hs: score(game.hs), as: score(game.as), comp: cleanText(game.comp, 60)
@@ -1552,7 +1562,7 @@ function migrateState(value) {
   const scorersShow = safeObject(value.visual.scorersShow) ? value.visual.scorersShow : {};
   const showSeconds = raw => { const seconds = Math.round(Number(raw) || 0); return seconds ? Math.max(1, Math.min(120, seconds)) : 12; };
   value.visual.h2hShow = { id: Math.max(0, Math.floor(Number(h2hShow.id) || 0)), action: h2hShow.action === 'show' ? 'show' : 'hide',
-    cut: ['all', '10', '5', 'year'].includes(String(h2hShow.cut)) ? String(h2hShow.cut) : 'all', year: Math.max(0, Math.min(2100, Math.floor(Number(h2hShow.year) || 0))),
+    cut: ['all', '10', '5', 'year', 'manual'].includes(String(h2hShow.cut)) ? String(h2hShow.cut) : 'all', year: Math.max(0, Math.min(2100, Math.floor(Number(h2hShow.year) || 0))),
     seconds: showSeconds(h2hShow.seconds), fixed: Boolean(h2hShow.fixed) };
   value.visual.scorersShow = { id: Math.max(0, Math.floor(Number(scorersShow.id) || 0)), action: scorersShow.action === 'show' ? 'show' : 'hide',
     kind: scorersShow.kind === 'corner' ? 'corner' : 'full', competitionId: cleanId(scorersShow.competitionId), seconds: showSeconds(scorersShow.seconds), fixed: Boolean(scorersShow.fixed) };

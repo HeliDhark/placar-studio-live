@@ -44,13 +44,28 @@
     return list;
   }
 
+  // Digitado no painel (match.h2h.manual): os mesmos quatro números e até 6 jogos.
+  function manualView(manual, home, away) {
+    const count = key => Math.max(0, Math.floor(Number(manual[key]) || 0));
+    const show = key => String(manual[key] === undefined ? '' : manual[key]).trim() || '—';
+    const total = count('homeWins') + count('draws') + count('awayWins');
+    const games = (Array.isArray(manual.games) ? manual.games : []).filter(item => item && String(item.hs).trim() !== '' && String(item.as).trim() !== '').slice(0, 6).map(item => {
+      const hs = Math.max(0, Math.floor(Number(item.hs) || 0));
+      const as = Math.max(0, Math.floor(Number(item.as) || 0));
+      return { date: upper(item.date), comp: shortComp(item.comp || ''), a: home.abbr, b: away.abbr, hs, as, winner: hs > as ? 'home' : as > hs ? 'away' : '', homeLoses: as > hs, awayLoses: hs > as };
+    });
+    return {
+      label: `HISTÓRICO · ${total} ${total === 1 ? 'JOGO' : 'JOGOS'}`, home, away, draws: count('draws'),
+      rows: [['VITÓRIAS', String(count('homeWins')), String(count('awayWins'))], ['GOLS MARCADOS', show('homeGoals'), show('awayGoals')], ['MAIOR GOLEADA', show('homeBest'), show('awayBest')], ['VITÓRIAS EM CASA', show('homeHome'), show('awayHome')]],
+      games
+    };
+  }
   function h2hView(game, request = {}) {
     const match = (game && game.match) || {};
-    const all = ((match.h2h || {}).games || []);
-    if (!all.length) return null;
-    const ids = sideIds(game);
+    const manual = request.cut === 'manual' ? (match.h2h || {}).manual || {} : null;
+    const all = manual ? [] : ((match.h2h || {}).games || []);
     const games = cutGames(all, request.cut, request.year);
-    if (!games.length) return null;
+    if (manual ? !['homeWins', 'draws', 'awayWins'].some(key => String(manual[key] === undefined ? '' : manual[key]).trim()) : !games.length) return null;
     const teams = (game && game.teams) || {};
     const P = window.Placar;
     const side = key => {
@@ -60,6 +75,8 @@
     };
     const home = side('home');
     const away = side('away');
+    if (manual) return manualView(manual, home, away);
+    const ids = sideIds(game);
     const forSide = id => (id === ids.home ? 'home' : id === ids.away ? 'away' : '');
     const stat = { home: { wins: 0, goals: 0, homeGames: 0, homeWins: 0, best: null }, away: { wins: 0, goals: 0, homeGames: 0, homeWins: 0, best: null } };
     let draws = 0;
@@ -160,7 +177,7 @@
     make('gh2-half', bar).style.background = paint(view.home.colors, false);
     make('gh2-half', bar).style.background = paint(view.away.colors, true);
     // Partidas.
-    at(make('gh2-head', stage, 'div', `ÚLTIMOS ${view.games.length} JOGOS`), 960, 270);
+    if (view.games.length) at(make('gh2-head', stage, 'div', `ÚLTIMOS ${view.games.length} JOGOS`), 960, 270);
     const list = at(make('gh2-list', stage), 960, 316, 800);
     view.games.forEach(item => {
       const row = make(`gh2-game${item.winner ? ` win-${item.winner}` : ''}`, list);

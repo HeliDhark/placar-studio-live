@@ -221,13 +221,13 @@
           <article class="card live-table-card" data-live-art="table">
             <span class="eyebrow">Arte</span><h2>Tabelas</h2>
             <p class="hint">Classificação das competições do Banco esportivo. A mini entra com o placar no ar; a completa tira o placar e devolve no fim.</p>
-            <div class="table-controls">
+            <div class="art-two"><div class="art-left"><div class="table-controls">
               <label>Competição<select id="tableCompetition"></select></label>
               <label id="tableGroupField">Grupo<select id="tableGroup"></select></label>
-              <div class="table-kind"><button class="chip is-current" data-table-kind="mini">Mini</button><button class="chip" data-table-kind="full">Completa</button></div>
+              <div class="table-formats" role="group" aria-label="Formato"><button type="button" data-table-format="mini"><i class="tf-mini"></i>Mini</button><button type="button" data-table-format="full"><i class="tf-full"></i>Completa</button><button type="button" data-table-format="columns" title="Só no SporTV"><i class="tf-columns"></i>Colunas</button><button type="button" data-table-format="groups" title="Competições com grupos"><i class="tf-groups"></i>Grupos</button></div><div class="table-kind" hidden><button class="chip is-current" data-table-kind="mini">Mini</button><button class="chip" data-table-kind="full">Completa</button></div>
               <label>Mostrar<select id="tableMode"><option value="around" selected>Ao redor do jogo</option><option value="page">Página</option><option value="top">Primeiros</option><option value="match">Times do jogo</option><option value="teams">Escolher times</option><option value="all">Todas em sequência</option></select></label>
-              <label>Desenho no SporTV<select id="tableStyle"><option value="table">Tabela</option><option value="columns">Duas colunas (tela cheia)</option></select></label>
-              <label>Título da dupla (SporTV, opcional)<input id="tableSeason" maxlength="40" placeholder="Vazio = Brasileirão 2026"></label><label>Linha de baixo da dupla<input id="tableHeading" maxlength="40" placeholder="Vazio = Classificação"></label>
+              <label class="is-gone">Desenho no SporTV<select id="tableStyle"><option value="table">Tabela</option><option value="columns">Duas colunas (tela cheia)</option></select></label>
+              <label>Título das colunas (SporTV)<input id="tableSeason" maxlength="40" placeholder="Vazio = Brasileirão 2026"></label><label>Linha de baixo (SporTV)<input id="tableHeading" maxlength="40" placeholder="Vazio = Classificação"></label>
               <label id="tablePageField">Página<input id="tablePage" type="number" min="1" max="10" value="1"></label>
               <label id="tableTopField">Quantos<input id="tableTop" type="number" min="1" max="20" value="4"></label>
               <label id="tableTeamsField">Times (Ctrl para vários)<select id="tableTeams" multiple size="5"></select></label>
@@ -239,6 +239,7 @@
               <div class="table-live-actions"><label class="switch"><input id="tableAuto" type="checkbox"><span></span>Mostrar quando um time do jogo mudar de posição</label><label class="table-auto-seconds">por<input id="tableAutoSeconds" type="number" min="1" max="60" value="6">s</label></div>
             </div>
             <div class="stat-footer"><button id="tableShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="tableSeconds" type="number" min="1" max="120" value="8"></label><label class="switch"><input id="tableFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="tableHide" class="button ghost">Retirar</button><span class="page-step"><button class="chip" data-page-step="-1" title="Página anterior da tela no ar">◀ Página</button><button class="chip" data-page-step="1" title="Página seguinte da tela no ar">Página ▶</button></span></div>
+            </div><div class="art-right"><b class="art-right-title">Como vai entrar</b><div id="tablePreview" class="tp-root"></div></div></div>
           </article>
           <article class="card live-intro-card" data-live-art="intro">
             <span class="eyebrow">Arte</span><h2>Apresentação dos times</h2>
@@ -265,8 +266,10 @@
           <article class="card live-h2h-card" data-live-art="h2h">
             <span class="eyebrow">Modelo geométrico e modelo TV</span><h2>Confronto direto</h2>
             <p class="hint">Tela cheia: números do recorte (vitórias, empates, gols, maior goleada, vitórias em casa) e as últimas 6 partidas. Os jogos vêm do SofaScore pelo link do jogo (alimentador do Windows).</p>
-            <div class="stat-footer"><button id="h2hFetch" class="button">Buscar no SofaScore</button><span id="h2hInfo" class="hint"></span></div>
-            <div class="form-grid two"><label>Recorte<select id="h2hCut"><option value="all">Histórico todo</option><option value="10">Últimos 10</option><option value="5">Últimos 5</option><option value="year">Desde um ano</option></select></label><label>Desde o ano<input id="h2hYear" type="number" min="1900" max="2100" placeholder="Ex.: 2020"></label></div>
+            <div class="rank-units"><button type="button" class="chip is-current" data-h2h-mode="sofascore">Do SofaScore</button><button type="button" class="chip" data-h2h-mode="manual">Manual</button></div>
+            <div id="h2hSofa"><div class="stat-footer"><button id="h2hFetch" class="button">Buscar no SofaScore</button><span id="h2hInfo" class="hint"></span></div>
+            <div class="form-grid two"><label>Recorte<select id="h2hCut"><option value="all">Histórico todo</option><option value="10">Últimos 10</option><option value="5">Últimos 5</option><option value="year">Desde um ano</option></select></label><label>Desde o ano<input id="h2hYear" type="number" min="1900" max="2100" placeholder="Ex.: 2020"></label></div></div>
+            <div id="h2hManual" hidden><div class="form-grid three"><label><span data-h2h-side="home" data-h2h-label="Vitórias">Vitórias</span><input data-h2h-field="homeWins" maxlength="4" inputmode="numeric"></label><label><span>Empates</span><input data-h2h-field="draws" maxlength="4" inputmode="numeric"></label><label><span data-h2h-side="away" data-h2h-label="Vitórias">Vitórias</span><input data-h2h-field="awayWins" maxlength="4" inputmode="numeric"></label></div><div class="form-grid two"><label><span data-h2h-side="home" data-h2h-label="Gols">Gols</span><input data-h2h-field="homeGoals" maxlength="4" inputmode="numeric"></label><label><span data-h2h-side="away" data-h2h-label="Gols">Gols</span><input data-h2h-field="awayGoals" maxlength="4" inputmode="numeric"></label><label><span data-h2h-side="home" data-h2h-label="Maior goleada">Maior goleada</span><input data-h2h-field="homeBest" maxlength="20"></label><label><span data-h2h-side="away" data-h2h-label="Maior goleada">Maior goleada</span><input data-h2h-field="awayBest" maxlength="20"></label><label><span data-h2h-side="home" data-h2h-label="Vitórias em casa">Vitórias em casa</span><input data-h2h-field="homeHome" maxlength="20"></label><label><span data-h2h-side="away" data-h2h-label="Vitórias em casa">Vitórias em casa</span><input data-h2h-field="awayHome" maxlength="20"></label></div><b class="art-right-title">Últimos jogos (opcional)</b><div id="h2hGames"></div></div>
             <div class="stat-footer"><button id="h2hShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="h2hSeconds" type="number" min="1" max="120" value="15"></label><label class="switch"><input id="h2hFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="h2hHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-scorers-card" data-live-art="scorers">
@@ -387,6 +390,7 @@
           <article class="card live-cup-card" data-live-art="cup">
             <span class="eyebrow">Arte</span><h2>Copa</h2>
             <p class="hint">Mata-mata das competições do Banco: a chave (escolha em que fase ela começa) ou os confrontos de uma fase. O placar sai e volta no fim.</p>
+            <div class="art-two"><div class="art-left">
             <div class="table-controls">
               <label>Competição<select id="cupCompetition"></select></label>
               <label>Tela<select id="cupKind"><option value="bracket">Chave</option><option value="phase">Confrontos da fase</option><option value="tie">Confronto do jogo</option></select></label>
@@ -396,6 +400,7 @@
             <div class="cup-broadcast"><span id="cupBroadcastInfo" class="hint"></span><button id="cupRecordButton" class="button ghost">Gravar resultado</button></div>
             <button id="cupEnable" type="button" class="button small" hidden>Ligar o mata-mata</button><div id="cupTiesField" class="cup-ties"><b>Confrontos (nenhum marcado = todos)</b><div id="cupTies" class="cup-tie-list"></div></div>
             <div class="stat-footer"><button id="cupShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="cupSeconds" type="number" min="1" max="120" value="10"></label><label class="switch"><input id="cupFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="cupHideButton" class="button ghost">Retirar</button><span class="page-step"><button class="chip" data-page-step="-1" title="Página anterior da tela no ar">◀ Página</button><button class="chip" data-page-step="1" title="Página seguinte da tela no ar">Página ▶</button></span></div>
+            </div><div class="art-right"><b class="art-right-title">Como vai entrar</b><div id="cupPreview" class="tp-root is-cup"></div></div></div>
           </article>
           <article class="card live-events-card" data-live-art="events">
             <div class="live-board-head"><span class="eyebrow">Acontecimentos</span><span id="eventsInfo" class="hint"></span></div>
@@ -494,9 +499,9 @@
           </article>
           <article class="card live-ranking-card" data-live-art="ranking">
             <span class="eyebrow">Modelo SporTV</span><h2>Ranking de uma estatística</h2>
-            <p class="hint">Tela cheia com até 6 times. Escreva uma linha por time: nome, ponto e vírgula, valor (ex.: Fluminense; 57%). O escudo vem do Banco.</p>
+            <p class="hint">Tela cheia com até 6 times. Escolha o time do Banco (ou digite o nome) e ponha só o valor; o escudo vem do Banco.</p>
             <div class="form-grid three"><label>Estatística<input id="rankingTitle" maxlength="40" placeholder="Ex.: Posse de bola"></label><label>Coluna<input id="rankingColumn" maxlength="16" value="Média"></label><label>Fonte (opcional)<input id="rankingSource" maxlength="30" placeholder="Ex.: SofaScore"></label></div>
-            <label>Times e valores<textarea id="rankingRows" rows="6" placeholder="Fluminense; 57%&#10;Flamengo; 54%"></textarea></label>
+            <textarea id="rankingRows" hidden></textarea><div class="rank-units"><b>Valor</b><button type="button" class="chip is-current" data-rank-unit="percent">%</button><button type="button" class="chip" data-rank-unit="number">Número</button><button type="button" class="chip" data-rank-unit="text">Texto</button></div><div id="rankingList" class="rank-list"></div><div class="button-row rank-actions"><button type="button" class="button" id="rankAdd">+ linha</button><button type="button" class="button" id="rankTeams">Times do jogo</button><button type="button" class="button" id="rankSort">Ordenar pelo valor</button></div>
             <div class="stat-footer"><button id="rankingShowButton" class="button success">Mostrar</button><label>Tempo (s)<input id="rankingSeconds" type="number" min="1" max="120" value="12"></label><label class="switch"><input id="rankingFixed" type="checkbox"><span></span>Fixa (até retirar)</label><button id="rankingHideButton" class="button ghost">Retirar</button></div>
           </article>
           <article class="card live-vinheta-card" data-live-art="vinheta">
@@ -1150,6 +1155,7 @@
   <script src="js/real-games.js?v=1.0.162"></script>
   <script src="js/scene-arts.js?v=1.0.162"></script>
   <script src="js/live-tabs.js?v=1.0.162"></script>
+  <script src="js/live-arts.js?v=1.0.162"></script>
   <script src="js/split-obs.js?v=1.0.162"></script>
   <script src="js/buttons.js?v=1.0.162"></script>
   <script src="js/mesa.js?v=1.0.162"></script>

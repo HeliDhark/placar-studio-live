@@ -601,19 +601,25 @@
   }
 
   function showTable() {
-    const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 8)));
     const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
     if (!competitionId) return control.toast('Escolha a competição (ou ligue o jogo a uma competição em Preparar jogo).', true);
     createEmptyTable(competitionId);
-    const request = {
-      id: Date.now(), action: 'show', competitionId, groupId: $('#tableGroup').value || '', kind: tableKind, mode: $('#tableMode').value,
-      page: Math.max(1, Math.min(10, Math.round(Number($('#tablePage').value) || 1))), top: Math.max(1, Math.min(20, Math.round(Number($('#tableTop').value) || 4))),
-      teamIds: [...$('#tableTeams').selectedOptions].map(option => option.value), seconds, fixed: $('#tableFixed').checked, live: $('#tableLive').checked, style: $('#tableStyle').value, season: $('#tableSeason').value.trim(), heading: $('#tableHeading').value.trim()
-    };
+    const request = tableRequest();
     if (!window.PlacarStandings.tableSnapshot(state().catalog, request, game(), state().visual.liveRounds || {})) return control.toast('Essa tabela está vazia (ou o recorte não tem times).', true);
     control.queuePatch({ visual: { tableShow: request } });
     control.toast(`Tabela ${tableKind === 'full' ? 'completa' : 'mini'} no ar.`);
   }
+  // O pedido da tabela como os campos estão (também usado no "Como vai entrar").
+  function tableRequest() {
+    const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 8)));
+    const competitionId = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
+    return {
+      id: Date.now(), action: 'show', competitionId, groupId: $('#tableGroup').value || '', kind: tableKind, mode: $('#tableMode').value,
+      page: Math.max(1, Math.min(10, Math.round(Number($('#tablePage').value) || 1))), top: Math.max(1, Math.min(20, Math.round(Number($('#tableTop').value) || 4))),
+      teamIds: [...$('#tableTeams').selectedOptions].map(option => option.value), seconds, fixed: $('#tableFixed').checked, live: $('#tableLive').checked, style: $('#tableStyle').value, season: $('#tableSeason').value.trim(), heading: $('#tableHeading').value.trim()
+    };
+  }
+  control.shared.tableRequest = tableRequest;
 
   // VAR (Modelo 3): time (ou sem time), jogador, checagem (fica no ar até a decisão) e decisão com efeito no placar.
   let varSide = 'none';
@@ -1281,12 +1287,12 @@
       finally { button.disabled = false; }
     });
     $('#h2hShowButton').addEventListener('click', () => {
-      const cut = $('#h2hCut').value;
+      const cut = control.shared.h2hManual && control.shared.h2hManual() ? 'manual' : $('#h2hCut').value;
       const year = Number($('#h2hYear').value) || 0;
       if (cut === 'year' && !year) return control.toast('Digite o ano do recorte.', true);
-      if (!window.PlacarGeoH2hRules.h2hView(game(), { cut, year })) return control.toast('Sem jogos para esse recorte (busque no SofaScore primeiro).', true);
+      if (!window.PlacarGeoH2hRules.h2hView(game(), { cut, year })) return control.toast(cut === 'manual' ? 'Preencha ao menos as vitórias ou os empates.' : 'Sem jogos para esse recorte (busque no SofaScore primeiro).', true);
       control.queuePatch({ visual: { h2hShow: { id: Date.now(), action: 'show', cut, year, seconds: Math.max(1, Math.min(120, Math.round(Number($('#h2hSeconds').value) || 15))), fixed: $('#h2hFixed').checked } } });
-      control.toast('Confronto direto no ar (Modelo Geométrico).');
+      control.toast('Confronto direto no ar.');
     });
     $('#h2hHideButton').addEventListener('click', () => control.queuePatch({ visual: { h2hShow: { id: Date.now(), action: 'hide' } } }));
 

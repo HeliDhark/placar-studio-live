@@ -162,7 +162,7 @@
       cellHtml(away, b, 30);
       play(row, [{ opacity: 0, transform: 'translateX(-30px)' }, { opacity: 1, transform: 'none' }], 400, 250 + i * 70);
     });
-    at(make('tvr-head tv3-head', stage, 'div', 'ÚLTIMAS PARTIDAS'), 880, 380, 900, 52);
+    if (view.games.length) at(make('tvr-head tv3-head', stage, 'div', 'ÚLTIMAS PARTIDAS'), 880, 380, 900, 52);
     const W = 900 - 170 - 8;
     const mid = W / 2;
     const nameOf = abbr => (abbr === low.home.abbr ? low.home.name : abbr === low.away.abbr ? low.away.name : abbr);
