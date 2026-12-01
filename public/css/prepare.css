@@ -92,7 +92,7 @@ nav.prepare-steps{display:flex;flex-direction:row;gap:6px;flex-wrap:wrap;padding
 .prepare-tree-items{overflow:auto}
 .prepare-tree-label{margin:4px 0 6px;color:var(--muted);font-size:12px;letter-spacing:.5px}
 .prepare-tree-group{margin-bottom:8px}.prepare-tree-group .catalog-chips{padding:8px 4px 0}
-.prepare-tree-head{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:7px;background:#161c26;color:#e8ecf2;font:inherit;text-align:left;cursor:pointer}
+.prepare-tree-head{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:7px;background:var(--tile,#161c26);color:#e8ecf2;font:inherit;text-align:left;cursor:pointer}
 .prepare-tree-head img{width:22px;height:22px;object-fit:contain}.prepare-tree-head span{margin-left:auto;color:var(--muted);font-size:12px}
 .prepare-tree .catalog-chip.chosen{border:2px solid #4ade80;background:rgba(74,222,128,.12);font-weight:700}
 .prepare-tree .catalog-chip.chosen::after{content:"✓";margin-left:4px;color:#4ade80}

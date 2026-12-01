@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="css/obs-remover.css?v=1.0.161">
   <link rel="stylesheet" href="css/mesa.css?v=1.0.161">
   <link rel="stylesheet" href="css/catalog.css?v=1.0.161">
+  <link rel="stylesheet" href="css/panel-theme-sportv.css?v=1.0.161">
+  <script src="js/themes.js?v=1.0.161"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -26,6 +28,7 @@
         <button class="nav-item" data-page-target="obsremove"><span aria-hidden="true">✂</span>OBS</button>
         <button class="nav-item" data-page-target="settings"><span aria-hidden="true">⚙</span>Ajustes</button>
       </nav>
+      <div class="theme-box"><div id="themeList" class="theme-list" role="listbox" aria-label="Temas do painel" hidden></div><button type="button" id="themeButton" aria-haspopup="listbox" aria-expanded="false">Temas<i id="themeName"></i></button></div>
       <div class="sidebar-foot"><i id="serverDot"></i><span id="serverText">Conectando…</span></div>
     </aside>
 
@@ -33,7 +36,7 @@
       <header class="topbar">
         <button id="menuToggle" class="icon-button" aria-label="Abrir menu">☰</button>
         <div class="page-heading"><h1 id="pageTitle">Operação ao vivo</h1><p id="pageSubtitle">Placar, cronômetro e informação essencial do jogo.</p></div>
-        <label class="game-picker">Jogo<select id="activeGameSelect" aria-label="Jogo em operação"></select></label>
+        <label class="game-picker">Jogo<select id="activeGameSelect" aria-label="Jogo em operação"></select><span class="vgame" id="themeGame" aria-hidden="true"><u></u><div><b></b><i></i></div><div><b></b><i></i></div><em></em><small></small></span></label>
         <div class="top-actions"><span id="saveState" class="save-state">Pronto</span><button id="copyOverlay" class="button ghost">Copiar URL atual</button></div>
       </header>
 

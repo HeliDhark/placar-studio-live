@@ -1,0 +1,97 @@
+/* Tema SporTV do painel (mockup aprovado em 2026-12-01: mockups-tema-sportv). Só muda o painel, nada do que vai ao ar.
+   No computador a guia de cima vira uma faixa em pé à direita; no celular ela continua em cima. */
+@font-face{font-family:'PS Galeana';src:url('../fonts/sportv-galeana-condensed-boldit.otf');font-weight:700}
+@font-face{font-family:'PS Galeana Reta';src:url('../fonts/sportv-galeana-condensed-bold.otf');font-weight:700}
+@font-face{font-family:'PS Pop';src:url('../fonts/sportv-poppins-medium.otf');font-weight:400 500}
+@font-face{font-family:'PS Pop';src:url('../fonts/sportv-poppins-semibold.otf');font-weight:600}
+@font-face{font-family:'PS Pop';src:url('../fonts/sportv-poppins-bold.otf');font-weight:700 900}
+:root[data-panel-theme=sportv]{--primary:#5a17d6;--secondary:#4fe3ec;--bg:#0a0430;--surface:#130b4a;--surface-2:#1e1270;--surface-3:#2a1a90;--text:#fff;--muted:#b4aee6;--line:#2f2190;--radius:0px;--panel-font:'PS Pop','Segoe UI',Arial,sans-serif;--cyan:#4fe3ec;--navy:#0a0430;--tile:#1e1270;--tile-line:#3a2aa8;--shadow:0 18px 60px rgba(0,0,0,.5);font-family:'PS Pop','Segoe UI',Arial,sans-serif}
+[data-panel-theme=sportv] body{font-size:13px;background:linear-gradient(112deg,#0a0430 0 30%,#0d0640 30.05% 62%,#0a0430 62.05%) fixed}
+[data-panel-theme=sportv] *{border-radius:0!important}
+[data-panel-theme=sportv] :is(.server-dot,.sidebar-foot i,.switch span,.switch span:after,.mesa-dot,.mesa-pill i,.feed-status i,.live-air-row i,.art-pick.is-air::before){border-radius:50px!important}
+[data-panel-theme=sportv] :is(input:not([type=range]),select,textarea){background:#080226;border-color:#3a2aa8}
+[data-panel-theme=sportv] :is(input,select,textarea):focus{border-color:var(--cyan);box-shadow:0 0 0 2px #4fe3ec44}
+[data-panel-theme=sportv] input[type=range]{accent-color:var(--cyan)}
+[data-panel-theme=sportv] .switch span{background:#3a2f86}[data-panel-theme=sportv] .switch input:checked+span{background:var(--cyan)}[data-panel-theme=sportv] .switch input:checked+span:after{background:var(--navy)}
+/* menu */
+[data-panel-theme=sportv] .sidebar{background:#080228;border-right:0;padding:0 0 14px}
+[data-panel-theme=sportv] .brand{position:relative;height:112px;padding:0 18px 12px;align-items:flex-end;border:0;overflow:hidden;background:linear-gradient(112deg,#4fe3ec 0 46%,#5a10be 46.2% 78%,#3110bd 78.2%)}
+[data-panel-theme=sportv] .brand-mark{display:none}
+[data-panel-theme=sportv] .brand strong{font:700 34px/.86 'PS Galeana';color:#0a0430;text-transform:none;white-space:normal;width:120px;font-size:0}
+[data-panel-theme=sportv] .brand strong::before{content:'Placar Studio';font-size:36px}
+[data-panel-theme=sportv] .brand small{display:none}
+[data-panel-theme=sportv] .sidebar nav{gap:0;padding:14px 0}
+[data-panel-theme=sportv] .nav-item{padding:11px 18px;font:700 22px/1 'PS Galeana';color:#cfc9ff;letter-spacing:.2px}
+[data-panel-theme=sportv] .nav-item span{width:22px;min-width:22px;height:22px;border:0;color:var(--cyan);font:600 14px Segoe UI}
+[data-panel-theme=sportv] .nav-item:hover{background:#1e1270}
+[data-panel-theme=sportv] .nav-item.active{position:relative;background:linear-gradient(112deg,#4fe3ec 0 calc(100% - 46px),#5a10be calc(100% - 45px));color:#0a0430;box-shadow:none}
+[data-panel-theme=sportv] .nav-item.active span{background:none;color:#0a0430}
+/* cartões, títulos */
+[data-panel-theme=sportv] .card{border:0;border-top:3px solid #3110bd;background:#130b4acc}
+[data-panel-theme=sportv] .card :is(h2,h3),[data-panel-theme=sportv] .director-head>b:first-child{font:700 22px/1.1 'PS Galeana';color:#fff;text-transform:none;letter-spacing:.2px}
+[data-panel-theme=sportv] .eyebrow{white-space:nowrap;font:700 18px/1 'PS Galeana'!important;letter-spacing:.2px;color:var(--cyan)}
+[data-panel-theme=sportv] .eyebrow::before{content:'';width:15px;height:14px;background:var(--cyan);clip-path:polygon(38% 0,100% 0,62% 100%,0 100%)}
+[data-panel-theme=sportv] .button{border-color:transparent;background:#2a1a90;font-weight:600}
+[data-panel-theme=sportv] .button.ghost{background:transparent;border-color:#4a39c0}
+[data-panel-theme=sportv] .button.primary{background:#5a17d6}
+[data-panel-theme=sportv] .button.success{background:var(--cyan);color:#0a0430}
+[data-panel-theme=sportv] .button.danger:not(.ghost){background:#e6233f}
+[data-panel-theme=sportv] :is(.live-tabbar,.mesa-tabs){padding:0;border:0;background:#1e1270}
+[data-panel-theme=sportv] :is(.live-tabbar>button,.mesa-tabs button){min-height:44px;font:700 20px/1 'PS Galeana';color:#cfc9ff}
+[data-panel-theme=sportv] :is(.live-tabbar>button.active,.mesa-tabs button.active){background:var(--cyan)!important;color:#0a0430!important;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+[data-panel-theme=sportv] .art-pick{border:0;background:#1e1270;padding:0 20px;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+[data-panel-theme=sportv] .art-pick.active{background:#5a17d6;color:#fff}
+[data-panel-theme=sportv] .team-name{font:700 30px/1 'PS Galeana'}
+[data-panel-theme=sportv] .live-clock>b,[data-panel-theme=sportv] .score-row b{font-family:'PS Galeana Reta';font-size:54px;font-weight:700}
+[data-panel-theme=sportv] .mesa-monitor{border:3px solid}[data-panel-theme=sportv] .mesa-monitor.is-next{border-color:var(--cyan)}[data-panel-theme=sportv] .mesa-monitor.is-next b{color:var(--cyan)}
+[data-panel-theme=sportv] .mesa-monitor header b{font:700 19px/1 'PS Galeana'}
+[data-panel-theme=sportv] .mesa-take{background:#e6233f!important;border-color:#e6233f!important;font:700 22px/1 'PS Galeana'!important}
+[data-panel-theme=sportv] .director-box{border:0!important;border-top:3px solid var(--cyan)!important}
+/* a guia em pé */
+@media(min-width:781px){
+[data-panel-theme=sportv] .main{display:grid;grid-template-columns:minmax(0,1fr) 92px;grid-auto-flow:row;align-content:start}
+[data-panel-theme=sportv] .main>*{grid-column:1;min-width:0}
+[data-panel-theme=sportv] .main>.page{width:100%}
+[data-panel-theme=sportv] .toast{right:117px;top:25px}
+[data-panel-theme=sportv] .scene-preview-column{top:20px}
+[data-panel-theme=sportv] .main>.topbar{grid-column:2;grid-row:1/99;flex-direction:column;align-items:stretch;gap:0;width:92px;height:100vh!important;padding:0;border:0;background:#4fe3ec;overflow:hidden}
+[data-panel-theme=sportv] .topbar::before{content:'';order:-1;flex:none;width:92px;height:112px;background:linear-gradient(#f3f2fa 0 33.3%,#5a10be 33.3% 66.6%,#0a0430 66.6%)}
+[data-panel-theme=sportv] .page-heading{order:2;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+[data-panel-theme=sportv] .page-heading h1{writing-mode:vertical-rl;transform:rotate(180deg);font:700 66px/1 'PS Galeana';color:#0a0430;white-space:nowrap}
+[data-panel-theme=sportv] .page-heading p{display:none}
+[data-panel-theme=sportv] .game-picker{position:relative;order:1;margin:0;gap:0;font-size:0;background:#0a0430}
+[data-panel-theme=sportv] .game-picker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+[data-panel-theme=sportv] .vgame{display:block;pointer-events:none;font-size:13px}
+[data-panel-theme=sportv] .vgame u{display:block;padding:7px 0 5px;text-align:center;text-decoration:none;font:700 17px/1 'PS Galeana';color:#4fe3ec}
+[data-panel-theme=sportv] .vgame div{display:grid;grid-template-columns:1fr 36px;align-items:center;background:#f3f2fa;color:#0a0430;height:34px;border-bottom:1px solid #cfcbea}
+[data-panel-theme=sportv] .vgame div b{padding-left:9px;font:700 17px 'PS Pop'}
+[data-panel-theme=sportv] .vgame div i{display:grid;place-items:center;height:100%;background:#3110bd;color:#fff;font:700 18px 'PS Pop';font-style:normal}
+[data-panel-theme=sportv] .vgame em{display:block;padding:6px 0;text-align:center;font:700 16px/1 'PS Pop';font-style:normal;color:#0a0430;background:#4fe3ec}
+[data-panel-theme=sportv] .vgame small{display:block;padding:5px 2px;text-align:center;background:#0a0430;color:#fff;font:600 10px 'PS Pop'}
+[data-panel-theme=sportv] .top-actions{order:3;flex-direction:column;gap:0;margin:0}
+[data-panel-theme=sportv] .top-actions .save-state{width:100%;padding:10px 2px;text-align:center;font:600 12px 'PS Pop';color:#0a0430}
+[data-panel-theme=sportv] .top-actions .save-state::before{content:'';display:inline-block;width:8px;height:8px;margin-right:6px;background:#0a0430;clip-path:polygon(38% 0,100% 0,62% 100%,0 100%)}
+[data-panel-theme=sportv] #copyOverlay{width:100%;min-height:70px;padding:6px;border:0;background:#0a0430;color:#fff;font:600 12px/1.25 'PS Pop'}
+}
+[data-panel-theme=sportv] .eyebrow::before{display:inline-block;margin-right:9px}
+[data-panel-theme=sportv] .mesa .button.is-cyan{background:#4fe3ec;color:#0a0430}[data-panel-theme=sportv] .mesa .button.is-purple{background:#8a2be8}
+[data-panel-theme=sportv] .mesa .mesa-monitor.is-program{border-color:#e6233f}
+[data-panel-theme=sportv] .live-art-search input{min-height:44px;border:0}
+[data-panel-theme=sportv] .period-pick,[data-panel-theme=sportv] .air-badge{border-radius:0}
+@media(min-width:781px){
+[data-panel-theme=sportv] .main>.topbar>*{width:92px;min-width:0;max-width:92px;box-sizing:border-box}
+[data-panel-theme=sportv] .page-heading h1{font-size:60px}
+[data-panel-theme=sportv] .game-picker select{min-width:0}
+[data-panel-theme=sportv] .vgame{width:92px}
+[data-panel-theme=sportv] .save-state{min-width:0}
+}
+[data-panel-theme=sportv] .track-row{background:none!important}
+@media(min-width:781px){[data-panel-theme=sportv] .page-heading{padding:0}[data-panel-theme=sportv] .topbar .page-heading h1{max-height:100%;overflow:hidden}}
+@media(min-width:781px) and (max-height:760px){[data-panel-theme=sportv] .topbar::before{height:56px}[data-panel-theme=sportv] .topbar .page-heading h1{font-size:46px}}
+@media(min-width:781px) and (max-width:1100px){[data-panel-theme=sportv] .brand{height:82px}[data-panel-theme=sportv] .brand strong::before{content:''}[data-panel-theme=sportv] .nav-item{font-size:0!important;padding:12px 0;gap:0;justify-content:center}[data-panel-theme=sportv] .nav-item.active{background:#4fe3ec}}
+@media(max-width:780px){[data-panel-theme=sportv] .topbar{background:#4fe3ec;border-color:#4fe3ec}[data-panel-theme=sportv] .topbar :is(h1,.save-state,.game-picker){color:#0a0430}[data-panel-theme=sportv] .topbar h1{font:700 28px/1 'PS Galeana'}[data-panel-theme=sportv] .topbar .icon-button{background:#0a0430;border-color:#0a0430}[data-panel-theme=sportv] .vgame{display:none}[data-panel-theme=sportv] .live-mobile-tabs{background:#080228}[data-panel-theme=sportv] .live-mobile-tabs button.active{background:#4fe3ec;color:#0a0430}}
+/* Barra de rolagem escura sem color-scheme: com ele, a prévia (iframe transparente) ganharia fundo branco. */
+:root[data-panel-theme=sportv]{scrollbar-color:#3a2aa8 #0a0430}
+[data-panel-theme=sportv] *{scrollbar-color:#3a2aa8 transparent}
+[data-panel-theme=sportv] select option{background:#130b4a;color:#fff}
+@media(min-width:1101px) and (max-width:1500px){[data-panel-theme=sportv] .app-shell{grid-template-columns:196px minmax(0,1fr)}[data-panel-theme=sportv] .page[data-page="live"]{padding-inline:10px}[data-panel-theme=sportv] .live-board .button{padding-inline:8px;font-size:12px}[data-panel-theme=sportv] .step{min-width:36px;width:36px}}
