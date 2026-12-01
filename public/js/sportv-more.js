@@ -51,9 +51,15 @@
   }
   const pollPiece = request => { const snap = window.PlacarTvTextsRules.pollSnapshot(request); return snap ? { kind: 'poll', ...snap } : null; };
   const promoPiece = request => { const snap = window.PlacarTvPromoRules.promoSnapshot(request); return snap.title || snap.logo ? { kind: 'promo', ...snap } : null; };
-  function nextPiece(request, catalog) {
-    const snap = window.PlacarTvNextRules.nextSnapshot(request, catalog, 4);
-    return snap.games.length ? { kind: 'next', title: snap.title, games: snap.games.map(item => ({ home: item.home, away: item.away, when: item.when || snap.when })) } : null;
+  function nextPiece(request, catalog, page = 0) {
+    const snap = window.PlacarTvNextRules.nextSnapshot(request, catalog, 16);
+    const allGames = snap.games.map(item => ({ home: item.home, away: item.away, when: item.when || snap.when }));
+    if (!allGames.length) return null;
+    const perPage = Number(request && request.perPage) === 3 ? 3 : Number(request && request.perPage) === 4 ? 4 : (allGames.length > 4 ? 3 : 4);
+    const pages = Math.max(1, Math.ceil(allGames.length / perPage));
+    const safePage = ((Math.floor(Number(page) || 0) % pages) + pages) % pages;
+    const games = allGames.slice(safePage * perPage, safePage * perPage + perPage);
+    return { kind: 'next', title: snap.title, games, allGames, perPage, page: safePage, pages };
   }
   function scorersPiece(request, game, catalog) {
     if (request.kind !== 'corner') return null;
@@ -150,7 +156,7 @@
     next(el, v) {
       box(make('sptv-mo-foot', block(el, '', 0, 822, 1920, 258, 0, 'bottom')), 0, 0, 1920, 258);
       const head = block(el, 'sptv-mo-white is-round', 120, 903, 308, 118, 160);
-      label(box(make('sptv-mo-blue', head), 0, 0, 308, 50), 'sptv-mo-it is-center', 'PRÓXIMOS JOGOS', 6, 0, 296, 50, 36);
+      label(box(make('sptv-mo-blue', head), 0, 0, 308, 50), 'sptv-mo-it is-center', v.pages > 1 ? `PRÓXIMOS JOGOS · ${v.page + 1}/${v.pages}` : 'PRÓXIMOS JOGOS', 6, 0, 296, 50, 34);
       label(head, 'sptv-mo-pop is-ink is-center', v.title, 10, 50, 288, 64, 28);
       const width = Math.min(418, (1800 - 324 - 14 * (v.games.length - 1)) / v.games.length);
       v.games.forEach((item, i) => {
@@ -418,8 +424,18 @@
     });
   }
 
+  function stepPage(delta) {
+    if (!current || current.view.kind !== 'next' || !(current.view.pages > 1)) return;
+    const { allGames, perPage, page, pages, title } = current.view;
+    const nextPage = ((page + (Number(delta) < 0 ? -1 : 1)) % pages + pages) % pages;
+    const games = allGames.slice(nextPage * perPage, nextPage * perPage + perPage);
+    const nextView = { kind: 'next', title, games, allGames, perPage, page: nextPage, pages };
+    show(nextView, { fixed: current.hold === Infinity, seconds: current.hold === Infinity ? 10 : Math.round(current.hold / 1000) }, 'next', { id: gameId }, false);
+  }
+
   window.PlacarSportvMore = {
     update,
+    page: stepPage,
     position: (snapshot, game, seconds) => { const view = positionPiece(snapshot); if (view && game) show(view, { seconds }, 'position', game, false); },
     dismiss: () => leave(null),
     busy: () => Boolean(current && !['promo', 'position'].includes(current.view.kind)),

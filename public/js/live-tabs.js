@@ -8,7 +8,7 @@
   const TABS = [
     { id: 'lances', label: 'Lances', arts: [['var', 'VAR', ['varShow']], ['penalties', 'Pênaltis', []], ['events', 'Acontecimentos', []]] },
     { id: 'times', label: 'Times', arts: [['lineup', 'Escalação', ['lineupBarShow']], ['intro', 'Apresentação', ['introShow']], ['officials', 'Arbitragem', ['officialsShow']]] },
-    { id: 'jogos', label: 'Jogos', arts: [['round', 'Rodada', ['roundShow']], ['matchup', 'Próximo no centro', ['matchupShow']], ['next', 'Próximos no canto', ['nextShow']], ['result', 'Resultado', ['resultShow']], ['lowscore', 'Placar embaixo', ['lowScoreShow']], ['ticker', 'Letreiro', ['tickerShow']]] },
+    { id: 'jogos', label: 'Jogos', arts: [['round', 'Rodada', ['roundShow']], ['matchup', 'Próximo no centro', ['matchupShow']], ['next', 'Próximos jogos', ['nextShow']], ['result', 'Resultado', ['resultShow']], ['lowscore', 'Placar embaixo', ['lowScoreShow']], ['ticker', 'Letreiro', ['tickerShow']]] },
     { id: 'tabelas', label: 'Tabelas e copa', arts: [['table', 'Classificação', ['tableShow']], ['cup', 'Copa', ['cupShow']], ['scorers', 'Artilharia', ['scorersShow']]] },
     { id: 'estatisticas', label: 'Estatísticas', arts: [['stats', 'Faixa', ['statShow']], ['halfstats', 'Tela do jogo', ['halfStatsShow']], ['ranking', 'Ranking', ['rankingShow']], ['h2h', 'Confronto direto', ['h2hShow']], ['motm', 'Melhor em campo', ['motmShow']]] },
     { id: 'textos', label: 'Textos', arts: [['name', 'Nome', ['nameShow']], ['text', 'Notícia', ['textShow']], ['interview', 'Entrevista', ['interviewShow']], ['poll', 'Enquete', ['pollShow']], ['venue', 'Estádio e clima', ['venueShow']], ['crowd', 'Público', ['crowdShow']]] },

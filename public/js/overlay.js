@@ -335,7 +335,7 @@
     if (lastPageStepId === null) lastPageStepId = pageStep.id || 0;
     else if (pageStep.id && pageStep.id !== lastPageStepId) {
       lastPageStepId = pageStep.id;
-      const screen = [window.PlacarGeoRound, window.PlacarTvRound, window.PlacarGeoCup, window.PlacarGeoTable, window.PlacarSportvTable, window.PlacarSportvRound, window.PlacarSportvScreens, window.PlacarSomaArt].find(item => item && item.busy && item.busy() && item.page);
+      const screen = [window.PlacarGeoRound, window.PlacarTvRound, window.PlacarGeoCup, window.PlacarGeoTable, window.PlacarSportvMore, window.PlacarSportvTable, window.PlacarSportvRound, window.PlacarSportvScreens, window.PlacarSomaArt].find(item => item && item.busy && item.busy() && item.page);
       if (screen) screen.page(pageStep.step);
     }
     // Aviso automático: um time do jogo mudou de posição na classificação ao vivo → mini "Times do jogo" ao vivo.

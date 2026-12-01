@@ -211,15 +211,40 @@
   const activeFixture = entry => entry.status === 'pending' || (!entry.matchId && entry.status === 'live');
   const inCompetition = (entry, select) => !select.value || entry.competitionId === select.value;
   const cornerFixture = entry => activeFixture(entry) && inCompetition(entry, $('#nextFill'));
-  document.querySelectorAll('[data-next-pick]').forEach(select => {
+  const bindNextPick = select => {
     const index = Number(select.dataset.nextPick);
     picker(select, 'Escolher jogo…', cornerFixture, entry => setNext(index, entry), () => setNext(index, null));
-  });
+  };
+  document.querySelectorAll('[data-next-pick]').forEach(bindNextPick);
+  function ensureNextRows(count) {
+    const extra = $('#nextExtraRows');
+    if (!extra) return;
+    const total = Math.max(4, Math.min(16, count));
+    for (let index = 5; index <= total; index += 1) {
+      if ($(`#nextHome${index}`)) continue;
+      const row = document.createElement('div');
+      row.className = 'form-grid next-row';
+      row.dataset.nextExtra = String(index);
+      row.innerHTML = `<label>Jogo ${index}<select data-next-pick="${index}" aria-label="Partida real do jogo ${index}"><option value="">Partida real…</option></select></label><label>Casa<input id="nextHome${index}" data-team-field placeholder="Buscar time"></label><label>Visitante<input id="nextAway${index}" data-team-field placeholder="Buscar time"></label><label>Dia e hora<input id="nextWhen${index}" maxlength="30" placeholder="Ex.: Domingo 16:00"></label>`;
+      extra.appendChild(row);
+      bindNextPick(row.querySelector('[data-next-pick]'));
+      if (window.PlacarTeamField && typeof window.PlacarTeamField.bindAll === 'function') window.PlacarTeamField.bindAll(row);
+    }
+  }
   function clearNext() {
+    const extra = $('#nextExtraRows');
+    if (extra) extra.textContent = '';
     [1, 2, 3, 4].forEach(index => setNext(index, null));
     document.querySelectorAll('[data-next-pick]').forEach(select => { select.value = ''; });
     $('#nextTitle').value = '';
     $('#nextWhen').value = '';
+  }
+  if ($('#nextAddRow')) {
+    $('#nextAddRow').addEventListener('click', () => {
+      const currentCount = document.querySelectorAll('[data-next-pick]').length;
+      if (currentCount >= 16) return control.toast('Máximo de 16 jogos.', true);
+      ensureNextRows(currentCount + 1);
+    });
   }
   const centerFixture = entry => activeFixture(entry) || (!entry.matchId && entry.status === 'finished');
   function fillOptions(select, keep) {
@@ -245,8 +270,9 @@
   $('#nextFill').addEventListener('change', event => {
     const id = event.target.value;
     if (!id) { clearNext(); return; }
-    const games = upcoming(state(), id);
+    const games = upcoming(state(), id, 16);
     clearNext();
+    ensureNextRows(games.length);
     document.querySelectorAll('[data-next-pick]').forEach((select, index) => {
       fill(select, 'Escolher jogo…', cornerFixture);
       if (games[index]) {

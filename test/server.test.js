@@ -2554,7 +2554,7 @@ test('próximos jogos (Modelo TV): servidor normaliza o pedido; painel tem a aba
   const post = body => json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const saved = await post({ visual: { nextShow: { id: 9, action: 'show', seconds: 0, fixed: 1, games: [{ homeId: 'a', awayId: 'b', when: 'Sábado 16:00' }, { homeId: 'c', awayId: 'd' }, 'x', { homeId: 'e', awayId: 'f', when: 'D'.repeat(40) }, { homeId: 'g', awayId: 'h' }, { homeId: 'i', awayId: 'j' }], title: 'T'.repeat(60), when: 'W'.repeat(60) } } });
   // Até 4 jogos (Geométrico), cada um com o seu dia e hora (até 30 letras).
-  assert.deepEqual(saved.visual.nextShow, { id: 9, action: 'show', seconds: 10, fixed: true, games: [{ homeId: 'a', awayId: 'b', when: 'Sábado 16:00' }, { homeId: 'c', awayId: 'd', when: '' }, { homeId: 'e', awayId: 'f', when: 'D'.repeat(30) }, { homeId: 'g', awayId: 'h', when: '' }], title: 'T'.repeat(40), when: 'W'.repeat(40) });
+  assert.deepEqual(saved.visual.nextShow, { id: 9, action: 'show', seconds: 10, fixed: true, games: [{ homeId: 'a', awayId: 'b', when: 'Sábado 16:00' }, { homeId: 'c', awayId: 'd', when: '' }, { homeId: 'e', awayId: 'f', when: 'D'.repeat(30) }, { homeId: 'g', awayId: 'h', when: '' }, { homeId: 'i', awayId: 'j', when: '' }], title: 'T'.repeat(40), when: 'W'.repeat(40) });
   const control = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const pattern of [/data-live-art="next"/, /id="nextTeamList"/, /id="nextHome1"/, /id="nextAway2"/, /id="nextTitle"/, /id="nextWhen"/, /id="nextShowButton"/, /id="nextHideButton"/]) assert.match(control, pattern);
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());

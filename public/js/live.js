@@ -1824,21 +1824,26 @@
       control.queuePatch({ visual: { crowdShow: { id: Date.now(), action: 'show', seconds: textSeconds('#crowdSeconds'), fixed: $('#crowdFixed').checked, title: $('#crowdTitle').value.trim(), line: $('#crowdLine').value.trim(), number } } });
     });
     $('#crowdHideButton').addEventListener('click', () => control.queuePatch({ visual: { crowdShow: { id: Date.now(), action: 'hide' } } }));
-    // Próximos jogos (Modelo TV): times do Banco pelo nome (lista com busca), pelo tempo ou fixo até Retirar.
+    // Próximos jogos: times do Banco pelo nome (até 16 jogos), com paginação no SporTV.
     $('#nextShowButton').addEventListener('click', () => {
       const games = [];
-      for (const index of [1, 2, 3, 4]) {
-        const homeText = $('#nextHome' + index).value.trim();
-        const awayText = $('#nextAway' + index).value.trim();
+      const total = $$('[data-next-pick]').length || 4;
+      for (let index = 1; index <= total; index += 1) {
+        const homeNode = $('#nextHome' + index);
+        const awayNode = $('#nextAway' + index);
+        if (!homeNode || !awayNode) continue;
+        const homeText = homeNode.value.trim();
+        const awayText = awayNode.value.trim();
         if (!homeText && !awayText) continue;
-        const home = window.PlacarRealGames.teamForField($('#nextHome' + index), 'home');
-        const away = window.PlacarRealGames.teamForField($('#nextAway' + index), 'away');
+        const home = window.PlacarRealGames.teamForField(homeNode, 'home');
+        const away = window.PlacarRealGames.teamForField(awayNode, 'away');
         if (!home || !away) return control.toast('Jogo ' + index + ': escolha os dois times da lista do Banco.', true);
-        games.push({ homeId: home.id, awayId: away.id, homeName: home.id ? '' : home.name, awayName: away.id ? '' : away.name, when: $('#nextWhen' + index).value.trim() });
+        games.push({ homeId: home.id, awayId: away.id, homeName: home.id ? '' : home.name, awayName: away.id ? '' : away.name, when: ($('#nextWhen' + index) && $('#nextWhen' + index).value.trim()) || '' });
       }
       if (!games.length) return control.toast('Escolha os times de pelo menos um jogo.', true);
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#nextSeconds').value) || 10)));
-      control.queuePatch({ visual: { nextShow: { id: Date.now(), action: 'show', seconds, fixed: $('#nextFixed').checked, games, title: $('#nextTitle').value.trim(), when: $('#nextWhen').value.trim() } } });
+      const perPage = Number($('#nextPerPage') && $('#nextPerPage').value) === 4 ? 4 : 3;
+      control.queuePatch({ visual: { nextShow: { id: Date.now(), action: 'show', seconds, fixed: $('#nextFixed').checked, games, perPage, title: $('#nextTitle').value.trim(), when: $('#nextWhen').value.trim() } } });
     });
     $('#nextHideButton').addEventListener('click', () => control.queuePatch({ visual: { nextShow: { id: Date.now(), action: 'hide' } } }));
     // Textos (Modelo TV): GC de nome e lower third, pelo tempo ou fixos até Retirar.

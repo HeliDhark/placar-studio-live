@@ -105,3 +105,30 @@ test('PlacarGeoTickerRules.tickerView aceita jogos manuais da rodada (sem SofaSc
   assert.equal(view.games[0].away.abbr, 'COR');
   assert.equal(view.games[0].tag, 'HOJE · 18:30');
 });
+
+test('PlacarSportvMoreRules.nextPiece pagina Próximos jogos de 3 em 3 (até 16 jogos)', () => {
+  const window = {};
+  const ctx = vm.createContext({ window, Math, Date, Number, String, Object, Array, Set, Map, JSON });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'common.js'), 'utf8'), ctx, { filename: 'common.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'tv-texts.js'), 'utf8'), ctx, { filename: 'tv-texts.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'tv-promo.js'), 'utf8'), ctx, { filename: 'tv-promo.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'tv-next.js'), 'utf8'), ctx, { filename: 'tv-next.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'sportv-more.js'), 'utf8'), ctx, { filename: 'sportv-more.js' });
+
+  const catalog = {
+    teams: Array.from({ length: 14 }, (_, i) => ({ id: `t${i + 1}`, name: `Time ${i + 1}`, abbr: `T${i + 1}` }))
+  };
+  const games = Array.from({ length: 7 }, (_, i) => ({ homeId: `t${i * 2 + 1}`, awayId: `t${i * 2 + 2}`, when: `Qua 1${i}:00` }));
+  const req = { title: 'Premier League', perPage: 3, games };
+
+  const p0 = JSON.parse(JSON.stringify(window.PlacarSportvMoreRules.nextPiece(req, catalog, 0)));
+  const p1 = JSON.parse(JSON.stringify(window.PlacarSportvMoreRules.nextPiece(req, catalog, 1)));
+  const p2 = JSON.parse(JSON.stringify(window.PlacarSportvMoreRules.nextPiece(req, catalog, 2)));
+
+  assert.equal(p0.pages, 3);
+  assert.equal(p0.games.length, 3);
+  assert.equal(p1.games.length, 3);
+  assert.equal(p2.games.length, 1);
+  assert.equal(p1.games[0].home.name, 'TIME 7');
+  assert.equal(p2.games[0].home.name, 'TIME 13');
+});

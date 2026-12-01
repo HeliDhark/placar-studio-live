@@ -1913,8 +1913,9 @@ function migrateState(value) {
     action: nextShow.action === 'show' ? 'show' : 'hide',
     seconds: nextSeconds ? Math.max(1, Math.min(120, nextSeconds)) : 10,
     fixed: Boolean(nextShow.fixed),
-    // Até 4 jogos (o Geométrico mostra 4 em escadinha; o Modelo TV usa os 2 primeiros), cada um com o seu dia e hora.
-    games: (Array.isArray(nextShow.games) ? nextShow.games : []).filter(safeObject).slice(0, 4)
+    ...(Number(nextShow.perPage) === 3 || Number(nextShow.perPage) === 4 ? { perPage: Number(nextShow.perPage) } : {}),
+    // Até 16 jogos (paginados de 3 em 3 ou 4 em 4 no SporTV; Geométrico usa 4; Modelo TV usa 2).
+    games: (Array.isArray(nextShow.games) ? nextShow.games : []).filter(safeObject).slice(0, 16)
       .map(game => ({ homeId: cleanId(game.homeId), awayId: cleanId(game.awayId), ...teamNames(game), when: cleanText(game.when, 30) })),
     title: cleanText(nextShow.title, 40),
     when: cleanText(nextShow.when, 40)
