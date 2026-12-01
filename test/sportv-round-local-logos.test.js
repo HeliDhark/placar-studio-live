@@ -1,0 +1,77 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const srv = require(path.join(root, 'server'));
+
+function loadSportvRoundRules() {
+  const window = {};
+  const ctx = vm.createContext({ window, Math, Date, Number, String, Object, Array, Set, Map, JSON });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'common.js'), 'utf8'), ctx, { filename: 'common.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'real-games.js'), 'utf8'), ctx, { filename: 'real-games.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'sportv-round.js'), 'utf8'), ctx, { filename: 'sportv-round.js' });
+  return window.PlacarSportvRoundRules;
+}
+
+test('sportvRoundView mostra estádio, cidade e dia/hora manual em TODOS os jogos da rodada (não só o jogo atual)', () => {
+  const { sportvRoundView } = loadSportvRoundRules();
+  const catalog = {
+    competitions: [{ id: 'c1', name: 'Copa Manual' }],
+    teams: [
+      { id: 't1', name: 'Flamengo', city: 'Rio de Janeiro', stadium: 'Maracanã' },
+      { id: 't2', name: 'Palmeiras', city: 'São Paulo' },
+      { id: 't3', name: 'São Paulo', city: 'São Paulo' },
+      { id: 't4', name: 'Corinthians', city: 'São Paulo' }
+    ]
+  };
+  const liveRounds = {
+    c1: {
+      games: [
+        { id: 'g1', homeId: 't1', awayId: 't2', homeScore: 2, awayScore: 1, status: 'live' },
+        { id: 'g2', homeId: 't3', awayId: 't4', homeScore: 0, awayScore: 0, status: 'pending', whenLabel: 'Hoje · 18:30', stadium: 'Morumbis', city: 'São Paulo' }
+      ]
+    }
+  };
+  const activeGame = {
+    teams: { home: { catalogTeamId: 't1' }, away: { catalogTeamId: 't2' } },
+    match: { stadium: 'Maracanã', city: 'Rio de Janeiro' }
+  };
+
+  const view = JSON.parse(JSON.stringify(sportvRoundView(catalog, liveRounds, 'c1', activeGame, Date.now(), ['assets/sportv-logo.png'])));
+  assert.equal(view.cards.length, 2);
+  // Jogo atual (mine)
+  assert.deepEqual(view.cards[0].place, ['MARACANÃ', 'RIO DE JANEIRO']);
+  assert.deepEqual(view.cards[0].logos, ['assets/sportv-logo.png']);
+  // Outro jogo da rodada (não é o jogo atual) também exibe estádio, cidade e horário manual
+  assert.deepEqual(view.cards[1].place, ['MORUMBIS', 'SÃO PAULO']);
+  assert.equal(view.cards[1].when, 'HOJE');
+  assert.equal(view.cards[1].hour, '18:30');
+  assert.deepEqual(view.cards[1].logos, []);
+});
+
+test('server normaliza estádio/cidade/whenLabel na rodada e logos em roundShow', () => {
+  const rounds = srv.normalizeLiveRounds({
+    c1: {
+      games: [
+        { id: 'g1', homeId: 't1', awayId: 't2', status: 'pending', stadium: 'Mineirão', city: 'Belo Horizonte', whenLabel: 'Domingo · 16:00' }
+      ]
+    }
+  });
+  assert.equal(rounds.c1.games[0].stadium, 'Mineirão');
+  assert.equal(rounds.c1.games[0].city, 'Belo Horizonte');
+  assert.equal(rounds.c1.games[0].whenLabel, 'Domingo · 16:00');
+
+  const st = { visual: { roundShow: { id: 10, action: 'show', competitionId: 'c1', logos: 'none', seconds: 12, fixed: false } } };
+  srv.migrateState(st);
+  assert.equal(st.visual.roundShow.logos, 'none');
+
+  // Estado antigo sem logos herda 'inherit'
+  const old = { visual: { roundShow: { id: 11, action: 'show', competitionId: 'c1' } } };
+  srv.migrateState(old);
+  assert.equal(old.visual.roundShow.logos, 'inherit');
+});

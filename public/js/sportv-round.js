@@ -28,23 +28,33 @@
     const list = feed ? feed.games : (Array.isArray(live.games) ? live.games : []);
     if (!competition || !list.length) return null;
     const teams = (catalog && catalog.teams) || [];
-    const teamOf = (id, name, abbr) => { const found = id && teams.find(team => team.id === id); return { name: upper((found && found.name) || name || abbr), crest: (found && found.crest) || '', city: upper(found && found.city) }; };
+    const teamOf = (id, name, abbr) => { const found = id && teams.find(team => team.id === id); return { name: upper((found && found.name) || name || abbr), crest: (found && found.crest) || '', city: upper(found && found.city), stadium: upper(found && found.stadium) }; };
     const side = key => (game && game.teams && game.teams[key] && game.teams[key].catalogTeamId) || '';
     const match = (game && game.match) || {};
+    const splitWhen = raw => {
+      const text = upper(raw);
+      if (!text) return { day: '', hour: '' };
+      const m = text.match(/^(.*?)(?:\s*[·,\-–]\s*|\s+)(\d{1,2}[:H]\d{2})$/);
+      if (m) return { day: m[1].trim(), hour: m[2].replace('H', ':') };
+      return { day: text, hour: '' };
+    };
     const cards = list.map((item, order) => {
       const home = teamOf(item.homeId, item.homeName, item.homeAbbr);
       const away = teamOf(item.awayId, item.awayName, item.awayAbbr);
       const mine = Boolean(item.homeId && item.homeId === side('home') && item.awayId === side('away') && (!selection || window.PlacarRealGames.broadcastEvent(game, item.eventId)));
       const status = item.status || 'pending';
       const start = Number(item.startAt) > 0 ? new Date(Number(item.startAt) * 1000) : null;
-      const day = dayLabel(item.startAt, nowMs);
+      const manualWhen = splitWhen(item.whenLabel);
+      const day = dayLabel(item.startAt, nowMs) || manualWhen.day;
+      const stadium = upper(item.stadium) || (mine ? upper(match.stadium) : '') || home.stadium;
+      const city = upper(item.city) || (mine ? upper(match.city) : '') || home.city;
       return {
         order, startAt: Number(item.startAt) || 0, home, away,
         score: (status === 'live' || status === 'finished') && (!selection || (item.homeScore != null && item.awayScore != null)) ? [Number(item.homeScore) || 0, Number(item.awayScore) || 0] : null,
         when: status === 'postponed' ? 'ADIADO' : status === 'cancelled' ? 'CANCELADO' : status === 'live' ? 'AGORA' : status === 'finished' ? (day || 'ENCERRADO') : day,
-        hour: status === 'pending' && start ? `${two(start.getHours())}:${two(start.getMinutes())}` : '',
+        hour: status === 'pending' ? (start ? `${two(start.getHours())}:${two(start.getMinutes())}` : manualWhen.hour) : '',
         logos: mine && status !== 'finished' ? logos.slice(0, 2) : [],
-        place: [mine ? upper(match.stadium) : '', (mine && upper(match.city)) || home.city].filter(Boolean)
+        place: [stadium, city].filter(Boolean)
       };
     });
     // Ordem do dia e hora; sem horário fica no fim, na ordem em que veio.

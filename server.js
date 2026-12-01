@@ -428,7 +428,11 @@ function normalizeMatches(source, teamIds, groups) {
     ids.add(id);
     if (eventId) events.add(eventId);
     const timestamp = Number(row.startAt);
+    const stadium = cleanText(row.stadium, 60);
+    const city = cleanText(row.city, 40);
+    const whenLabel = cleanText(row.whenLabel, 36);
     games.push({ id, round, groupId, homeId, awayId, ...(eventId && providerId(row.seasonId) && providerId(row.tournamentId) ? { seasonId: String(row.seasonId), tournamentId: String(row.tournamentId) } : {}), startAt: Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= 253402300799 ? timestamp : 0,
+      ...(stadium ? { stadium } : {}), ...(city ? { city } : {}), ...(whenLabel ? { whenLabel } : {}),
       status, homeScore, awayScore, source: row.source === 'sofascore' ? 'sofascore' : 'manual', eventId });
   }
   return games;
@@ -475,12 +479,20 @@ function normalizeKnockout(source) {
 function normalizeRound(source) {
   const value = safeObject(source) ? source : {};
   return {
-    games: (Array.isArray(value.games) ? value.games : []).filter(safeObject).slice(0, 40).map((game, index) => ({
-      id: cleanId(game.id) || `jogo_${index + 1}`, groupId: cleanId(game.groupId) || 'main', homeId: cleanId(game.homeId), awayId: cleanId(game.awayId),
-      ...(Number.isInteger(Number(game.round)) && Number(game.round) >= 1 && Number(game.round) <= 1000 ? { round: Number(game.round) } : {}),
-      homeScore: Math.max(0, Math.min(99, Math.floor(Number(game.homeScore) || 0))), awayScore: Math.max(0, Math.min(99, Math.floor(Number(game.awayScore) || 0))),
-      status: ['pending', 'live', 'finished'].includes(game.status) ? game.status : 'pending', fromBroadcast: game.fromBroadcast === true
-    })).filter(game => game.homeId && game.awayId && game.homeId !== game.awayId)
+    games: (Array.isArray(value.games) ? value.games : []).filter(safeObject).slice(0, 40).map((game, index) => {
+      const startAt = Number(game.startAt);
+      const stadium = cleanText(game.stadium, 60);
+      const city = cleanText(game.city, 40);
+      const whenLabel = cleanText(game.whenLabel, 36);
+      return {
+        id: cleanId(game.id) || `jogo_${index + 1}`, groupId: cleanId(game.groupId) || 'main', homeId: cleanId(game.homeId), awayId: cleanId(game.awayId),
+        ...(Number.isInteger(Number(game.round)) && Number(game.round) >= 1 && Number(game.round) <= 1000 ? { round: Number(game.round) } : {}),
+        ...(Number.isSafeInteger(startAt) && startAt > 0 && startAt <= 253402300799 ? { startAt } : {}),
+        ...(stadium ? { stadium } : {}), ...(city ? { city } : {}), ...(whenLabel ? { whenLabel } : {}),
+        homeScore: Math.max(0, Math.min(99, Math.floor(Number(game.homeScore) || 0))), awayScore: Math.max(0, Math.min(99, Math.floor(Number(game.awayScore) || 0))),
+        status: ['pending', 'live', 'finished'].includes(game.status) ? game.status : 'pending', fromBroadcast: game.fromBroadcast === true
+      };
+    }).filter(game => game.homeId && game.awayId && game.homeId !== game.awayId)
   };
 }
 
@@ -1775,6 +1787,7 @@ function migrateState(value) {
     ...(safeObject(roundShow.calendarRound) && providerId(roundShow.calendarRound.tournamentId) && providerId(roundShow.calendarRound.seasonId)
       ? { calendarRound: { tournamentId: providerId(roundShow.calendarRound.tournamentId), seasonId: providerId(roundShow.calendarRound.seasonId),
         round: Math.max(0, Math.floor(Number(roundShow.calendarRound.round) || 0)), stage: cleanText(roundShow.calendarRound.stage, 100) } } : {}),
+    logos: ['inherit', 'both', 'sportv', 'premiere', 'custom', 'none'].includes(roundShow.logos) ? roundShow.logos : 'inherit',
     seconds: roundSeconds ? Math.max(1, Math.min(120, roundSeconds)) : 10,
     fixed: Boolean(roundShow.fixed)
   };

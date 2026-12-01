@@ -165,3 +165,9 @@
 @media(min-width:781px){[data-panel-theme=sportv] .main>.topbar .game-picker{font-size:0}}
 [data-panel-theme=sportv] .live-clock .period-row .period-pick span.muted{color:#4a3f8f!important}
 @media(min-width:760px){[data-panel-theme=sportv] .live-clock .period-pick,[data-panel-theme=sportv] .live-clock .period-pick span{color:#0a0430!important}}
+[data-panel-theme=sportv] .tactics-tools{background:#130b4a;border:0;border-top:3px solid #4fe3ec}
+[data-panel-theme=sportv] #lineupPitchBoard{border:2px solid #4fe3ec;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 400'%3E%3Cg fill='none' stroke='rgba(79,227,236,0.42)' stroke-width='2'%3E%3Crect x='10' y='10' width='280' height='380'/%3E%3Cline x1='10' y1='200' x2='290' y2='200'/%3E%3Ccircle cx='150' cy='200' r='36'/%3E%3Ccircle cx='150' cy='200' r='3' fill='%234fe3ec'/%3E%3Crect x='75' y='10' width='150' height='58'/%3E%3Crect x='110' y='10' width='80' height='22'/%3E%3Crect x='75' y='332' width='150' height='58'/%3E%3Crect x='110' y='368' width='80' height='22'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat,repeating-linear-gradient(112deg,rgba(90,23,214,.14) 0 18%,transparent 18% 36%),linear-gradient(180deg,#0a0430 0%,#150c54 50%,#0a0430 100%)}
+[data-panel-theme=sportv] .tactics-player .tp-num{width:30px;height:24px;border:0;border-bottom:3px solid #4fe3ec;background:var(--tp-color,#3110bd);font:700 14px/1 'PS Galeana','PS Pop',sans-serif}
+[data-panel-theme=sportv] .tactics-player.is-gk .tp-num{background:#4fe3ec;color:#0a0430;border-bottom-color:#fff}
+[data-panel-theme=sportv] .tactics-player .tp-name{background:#0a0430e6;border:1px solid #3a2aa8;font:600 10.5px/1.15 'PS Pop',sans-serif;color:#fff}
+[data-panel-theme=sportv] .tactics-player:is(.is-picked,.is-over,:focus-visible) .tp-num{box-shadow:0 0 0 2px #4fe3ec}

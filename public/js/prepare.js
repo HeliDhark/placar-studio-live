@@ -234,6 +234,9 @@
     const starters = (team.starters || []).slice(0, count);
     const lines = window.Placar.lineupLines({ ...team, starters });
     const spots = window.Placar.lineupPitch(lines);
+    const board = $('#lineupPitchBoard');
+    const sideTeam = (activeGame() && activeGame().teams && activeGame().teams[lineupEditorSide]) || {};
+    board.style.setProperty('--tp-color', sideTeam.primary || '#2563eb');
     const buttons = lines.flat().map((player, i) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -241,14 +244,20 @@
       button.dataset.list = 'starters';
       button.dataset.index = starters.indexOf(player);
       button.dataset.lineupSwap = '';
-      button.className = 'tactics-player';
+      button.className = `tactics-player${i === 0 || player.position === 'GK' ? ' is-gk' : ''}`;
       button.style.left = (50 + (spots[i].x + 10) / 5.5) + '%';
       button.style.bottom = (7 - spots[i].y / 6.5) + '%';
-      button.title = player.name;
-      button.textContent = [player.number, window.Placar.shortPlayerName(player.name)].filter(Boolean).join(' ');
+      button.title = player.name || `Titular ${starters.indexOf(player) + 1}`;
+      const num = document.createElement('span');
+      num.className = 'tp-num';
+      num.textContent = player.number || String(starters.indexOf(player) + 1);
+      const name = document.createElement('span');
+      name.className = 'tp-name';
+      name.textContent = window.Placar.shortPlayerName(player.name) || '—';
+      button.append(num, name);
       return button;
     });
-    $('#lineupPitchBoard').replaceChildren(...buttons);
+    board.replaceChildren(...buttons);
   }
 
   function renderLineups(force = false) {

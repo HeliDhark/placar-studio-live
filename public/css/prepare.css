@@ -98,9 +98,13 @@ nav.prepare-steps{display:flex;flex-direction:row;gap:6px;flex-wrap:wrap;padding
 .prepare-tree .catalog-chip.chosen{border:2px solid #4ade80;background:rgba(74,222,128,.12);font-weight:700}
 .prepare-tree .catalog-chip.chosen::after{content:"✓";margin-left:4px;color:#4ade80}
 
-.tactics-layout { display:grid; grid-template-columns:minmax(180px, 1fr) minmax(0, 2fr); gap:16px; align-items:start }
-.tactics-tools { min-width:0 }
-#lineupPitchBoard { position:relative; margin-top:8px; aspect-ratio:3/4; background:linear-gradient(to top, transparent 49.6%, #ffffff80 50%, transparent 50.4%), #175940; border:2px solid #9ac9ac; border-radius:6px }
-.tactics-player { position:absolute; transform:translate(-50%,50%); max-width:24%; padding:3px; font-size:11px; background:#fff; color:#12392a; border-radius:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:grab }
-.tactics-player:is(.is-picked,.is-over,:focus-visible) { outline:3px solid #ffc34d; z-index:1 }
+.tactics-layout { display:grid; grid-template-columns:minmax(220px, 1fr) minmax(0, 2fr); gap:16px; align-items:start }
+.tactics-tools { min-width:0; background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius,12px); padding:12px }
+#lineupPitchBoard { position:relative; margin-top:10px; aspect-ratio:3/4; overflow:hidden; border-radius:12px; border:1.5px solid rgba(74,222,128,.38); background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 400'%3E%3Cg fill='none' stroke='rgba(255,255,255,0.28)' stroke-width='2'%3E%3Crect x='10' y='10' width='280' height='380' rx='6'/%3E%3Cline x1='10' y1='200' x2='290' y2='200'/%3E%3Ccircle cx='150' cy='200' r='36'/%3E%3Ccircle cx='150' cy='200' r='3' fill='rgba(255,255,255,0.4)'/%3E%3Crect x='75' y='10' width='150' height='58'/%3E%3Crect x='110' y='10' width='80' height='22'/%3E%3Crect x='75' y='332' width='150' height='58'/%3E%3Crect x='110' y='368' width='80' height='22'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat, repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 10%, transparent 10% 20%), linear-gradient(180deg, #0d3b2c 0%, #124d38 50%, #0d3b2c 100%); box-shadow:inset 0 0 36px rgba(0,0,0,.35) }
+.tactics-player { position:absolute; transform:translate(-50%,50%); max-width:28%; display:flex; flex-direction:column; align-items:center; gap:2px; padding:0; border:0; background:transparent; color:#fff; overflow:visible; cursor:grab }
+.tactics-player .tp-num { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; background:var(--tp-color,#2563eb); color:#fff; font:800 12px/1 var(--panel-font,Inter,sans-serif); border:2px solid rgba(255,255,255,.9); box-shadow:0 3px 10px rgba(0,0,0,.45) }
+.tactics-player.is-gk .tp-num { background:#f59e0b; color:#111827 }
+.tactics-player .tp-name { max-width:86px; padding:2px 6px; border-radius:6px; background:rgba(9,13,20,.88); border:1px solid rgba(255,255,255,.18); font:700 10.5px/1.15 var(--panel-font,Inter,sans-serif); color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.tactics-player:is(.is-picked,.is-over,:focus-visible) { outline:none; z-index:2 }
+.tactics-player:is(.is-picked,.is-over,:focus-visible) .tp-num { box-shadow:0 0 0 3px #fbbf24, 0 4px 12px rgba(0,0,0,.5) }
 @media(max-width:1100px) { .tactics-layout { grid-template-columns:1fr } .tactics-tools { width:min(100%,350px) } }

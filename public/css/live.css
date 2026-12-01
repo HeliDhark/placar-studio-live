@@ -414,8 +414,14 @@ body[data-active-page="live"] .page-heading p{display:none}
 .period-pick{flex-direction:row}
 .live-bottom > .card{margin-top:0}
 .live-bottom > .card:not(.is-tab-hidden) ~ .card{margin-top:10px}
-.live-round-card .table-round{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px}
-.live-round-card .table-round > .round-row{grid-column:1/-1}
+.live-round-card .table-round{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.live-round-card .table-round > .round-row{grid-column:1/-1;display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:var(--radius,10px);background:var(--tile,var(--surface-2))}
+.round-row-main{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.round-row-main select{width:auto;min-height:34px;padding:4px 8px;font-size:13px}
+.round-row-main b{min-width:22px;text-align:center}
+.round-row-meta{display:grid;grid-template-columns:minmax(130px,1fr) minmax(130px,1.2fr) minmax(120px,1fr);gap:8px}
+.round-row-meta input{min-height:34px;padding:5px 8px;font-size:12.5px}
+@media(max-width:720px){.round-row-meta{grid-template-columns:1fr}}
 .live-round-card .round-feed,.live-round-card .round-broadcast{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:12px}
 @media(min-width:1101px) and (max-width:1500px){
   .live-topbar,.live-status{gap:8px}

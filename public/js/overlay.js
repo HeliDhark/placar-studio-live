@@ -573,7 +573,11 @@
       // Tabela: completa no meio ou mini no canto do placar; o placar sai e volta depois.
       if (window.PlacarSportvTable) window.PlacarSportvTable.update(((visual.tableShow || {}).style === 'columns' || (visual.tableShow || {}).groupId === 'grid') && visual.tableShow.action === 'show' ? { ...visual.tableShow, action: 'hide' } : visual.tableShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy(), defer: sportvRoundBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
       // Jogos da rodada: um por vez, com o som na troca.
-      if (window.PlacarSportvRound) window.PlacarSportvRound.update(visual.roundShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy(), defer: sportvTableBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, logos: sportvLogos(visual.sportvIntro), onChange: () => renderScoreboard() });
+      const roundLogosMode = (visual.roundShow || {}).logos;
+      const roundLogos = roundLogosMode && roundLogosMode !== 'inherit'
+        ? sportvLogos({ ...(visual.sportvIntro || {}), logos: roundLogosMode })
+        : sportvLogos(visual.sportvIntro);
+      if (window.PlacarSportvRound) window.PlacarSportvRound.update(visual.roundShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy(), defer: sportvTableBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, logos: roundLogos, onChange: () => renderScoreboard() });
       // Telas cheias: estatísticas do jogo, ranking, duas colunas e tela dividida.
       if (window.PlacarSportvScreens) window.PlacarSportvScreens.update(sportvScreenRequests(visual), game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy(), defer: sportvTableBusy() || sportvRoundBusy(), covered: shown, catalog: state.catalog || {}, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
       const sportvShown = shown && !sharedFullBusy() && !sportvGcs.resultBusy() && !sportvLineupBusy() && !sportvIntroBusy() && !sportvTableBusy() && !sportvRoundBusy() && !sportvScreenBusy() && !(window.PlacarSportvMore && window.PlacarSportvMore.coversScoreboard());

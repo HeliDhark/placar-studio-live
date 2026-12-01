@@ -502,16 +502,27 @@
   function appendRoundRows(box, competition, groupId, tableTeams, name) {
     const byMatches = competition.tableMode === 'matches';
     const all = roundGames(competition.id);
+    const catalogTeams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
     all.forEach((item, index) => {
       if ((item.groupId || 'main') !== groupId) return;
       const update = changes => patchRound(competition.id, all.map((entry, at) => at === index ? { ...entry, ...changes } : entry));
       const row = document.createElement('div');
       row.className = 'round-row';
+      const top = document.createElement('div');
+      top.className = 'round-row-main';
       const teamSelect = (value, key) => {
         const select = document.createElement('select');
         tableTeams.forEach(id => select.appendChild(new Option(name(id), id)));
         select.value = value;
-        select.addEventListener('change', () => update({ [key]: select.value }));
+        select.addEventListener('change', () => {
+          const next = { [key]: select.value };
+          if (key === 'homeId') {
+            const homeTeam = catalogTeams.get(select.value) || {};
+            if (!item.city && homeTeam.city) next.city = homeTeam.city;
+            if (!item.stadium && homeTeam.stadium) next.stadium = homeTeam.stadium;
+          }
+          update(next);
+        });
         return select;
       };
       const step = (key, delta) => Object.assign(document.createElement('button'), { className: 'chip small', textContent: delta > 0 ? '+' : '−', onclick: () => update({ [key]: Math.max(0, Math.min(99, (Number(item[key]) || 0) + delta)) }) });
@@ -521,14 +532,28 @@
       status.value = item.status || 'pending';
       status.addEventListener('change', () => update({ status: status.value }));
       const remove = Object.assign(document.createElement('button'), { className: 'chip small', textContent: '×', title: 'Tirar jogo', onclick: () => patchRound(competition.id, all.filter((entry, at) => at !== index)) });
-      row.append(teamSelect(item.homeId, 'homeId'), step('homeScore', -1), score('homeScore'), step('homeScore', 1), document.createTextNode('×'), step('awayScore', -1), score('awayScore'), step('awayScore', 1), teamSelect(item.awayId, 'awayId'), status, remove);
+      top.append(teamSelect(item.homeId, 'homeId'), step('homeScore', -1), score('homeScore'), step('homeScore', 1), document.createTextNode('×'), step('awayScore', -1), score('awayScore'), step('awayScore', 1), teamSelect(item.awayId, 'awayId'), status, remove);
       if (byMatches) {
         const label = Object.assign(document.createElement('label'), { textContent: 'Rodada ' });
         const input = Object.assign(document.createElement('input'), { type: 'number', min: '1', max: '1000', step: '1', value: item.round || '', placeholder: 'Auto' });
         input.addEventListener('change', () => { if (input.reportValidity()) update({ round: Number(input.value) || undefined }); });
         label.appendChild(input);
-        row.appendChild(label);
+        top.appendChild(label);
       }
+      const meta = document.createElement('div');
+      meta.className = 'round-row-meta';
+      const homeTeam = catalogTeams.get(item.homeId) || {};
+      const field = (key, value, placeholder, maxLength) => {
+        const input = Object.assign(document.createElement('input'), { type: 'text', value: value || '', placeholder, maxLength });
+        input.addEventListener('change', () => update({ [key]: input.value.trim() }));
+        return input;
+      };
+      meta.append(
+        field('whenLabel', item.whenLabel, 'Dia e hora (ex.: Hoje · 16:00)', 36),
+        field('stadium', item.stadium, homeTeam.stadium ? `Estádio (${homeTeam.stadium})` : 'Estádio / Local', 60),
+        field('city', item.city, homeTeam.city ? `Cidade (${homeTeam.city})` : 'Cidade', 40)
+      );
+      row.append(top, meta);
       box.appendChild(row);
     });
   }
@@ -540,7 +565,12 @@
     const groupId = selectedGroup || roundGroupId(competition);
     const teams = roundTeams(competition, groupId);
     if (teams.length < 2) return control.toast('A competição precisa de pelo menos dois times.', true);
-    patchRound(competition.id, [...roundGames(competition.id), { id: `jogo_${Date.now()}`, groupId, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live' }]);
+    const homeTeam = ((state().catalog || {}).teams || []).find(team => team.id === teams[0]) || {};
+    patchRound(competition.id, [...roundGames(competition.id), {
+      id: `jogo_${Date.now()}`, groupId, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live',
+      ...(homeTeam.stadium ? { stadium: homeTeam.stadium } : {}),
+      ...(homeTeam.city ? { city: homeTeam.city } : {})
+    }]);
   }
 
   // Fechar rodada: os jogos encerrados (inclusive o da transmissão) entram na tabela oficial do Banco.
@@ -1367,7 +1397,8 @@
       const games = calendarRound ? window.PlacarRealGames.selectedRound(state().catalog, competition, live, calendarRound).games : feed && feed.games && feed.games.length ? feed.games : live.games || [];
       if (!games.length) return control.toast('Essa competição ainda não tem jogos da rodada (ligue "Jogos da rodada pelo SofaScore" ou digite os jogos).', true);
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 10)));
-      control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, calendarRound, seconds, fixed: $('#tableFixed').checked } } });
+      const logos = ($('#roundLogos') && $('#roundLogos').value) || 'inherit';
+      control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, calendarRound, logos, seconds, fixed: $('#tableFixed').checked } } });
     });
     $('#roundHideButton').addEventListener('click', () => control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'hide' } } }));
     $('#motmShowButton').addEventListener('click', () => {
