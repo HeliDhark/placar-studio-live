@@ -1832,6 +1832,8 @@
       default: return event.type;
     }
   }
+  control.shared.eventText = eventText;
+  control.shared.toggleClock = () => { if (game().match.clock.running) pauseClock(); else startClock(); };
   function renderEvents() {
     const current = game();
     const all = ((state().events || {}).items || []).filter(event => event.gameId === current.id);
@@ -2163,7 +2165,7 @@
       if (event.code === 'Space') {
         // Só na página Ao vivo; com um botão escolhido pelo teclado (Tab), o Espaço é do botão. Depois de um clique do
         // mouse continua sendo o relógio (senão repetiria o botão clicado, como um gol).
-        if (document.body.dataset.activePage !== 'live' || event.target.isContentEditable) return;
+        if (!['live', 'mesa'].includes(document.body.dataset.activePage) || event.target.isContentEditable) return;
         if (byTab && event.target.matches && event.target.matches('button,summary,a')) return;
         event.preventDefault();
         if (event.repeat) return;

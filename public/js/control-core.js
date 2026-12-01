@@ -5,6 +5,7 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const pageMeta = {
+    mesa: ['Mesa', 'Próxima cena, cena no ar, artes, áudio e replay numa tela só.'],
     live: ['Ao vivo', 'Tudo que você mexe durante a transmissão, numa tela só.'],
     prepare: ['Preparar jogo', 'Fonte, times, competição e escalação, passo a passo.'],
     scenes: ['Cenas do OBS', 'Saídas do OBS e toda a aparência de cada cena.'],
@@ -52,6 +53,7 @@
   }
 
   function toast(message, error = false) {
+    if (capturing) { if (error) capturing.message = message; return; }
     const element = $('#toast');
     element.textContent = message;
     element.classList.toggle('error', error);
@@ -66,8 +68,18 @@
     element.className = `save-state ${type}`.trim();
   }
 
+  // Captura: roda uma ação e devolve o pedido dela em vez de mandar (a Mesa guarda artes assim).
+  let capturing = null;
+  function capture(run) {
+    capturing = { patch: null, message: '' };
+    const box = capturing;
+    try { run(); } finally { capturing = null; }
+    return box;
+  }
+
   function queuePatch(patch, delay = 0) {
     if (!state) return;
+    if (capturing) { capturing.patch = deepMerge(capturing.patch || {}, clone(patch)); return; }
     // O aviso vem depois do "no ar" do botão, por cima dele.
     const warning = window.PlacarRules.missingOutput(state, patch);
     if (warning) setTimeout(() => toast(warning, true), 0);
@@ -309,6 +321,7 @@
     activeVisual,
     queuePatch,
     patchPath,
+    capture,
     toast,
     renderAll,
     openPage,

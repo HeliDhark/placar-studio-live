@@ -69,6 +69,8 @@
   const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; } })();
   const save = patch => { try { localStorage.setItem(STORE, JSON.stringify(Object.assign(saved, patch))); } catch {} };
 
+  // Avisos do OBS: cenas, fontes, transições, saídas, itens, mídia e modo estúdio.
+  const EVENTS = 4 | 8 | 16 | 64 | 128 | 256 | 1024;
   let socket = null;
   let refused = false;
   let seq = 0;
@@ -108,16 +110,20 @@
       const data = JSON.parse(message.data);
       if (data.op === 0) {
         const auth = data.d.authentication;
-        const identify = { rpcVersion: 1, eventSubscriptions: 4 | 128 };
+        const identify = { rpcVersion: 1, eventSubscriptions: EVENTS };
         if (auth) {
           if (!password) { status('O OBS pede senha: digite a senha do WebSocket.', 'bad'); refused = true; ws.close(); return; }
           identify.authentication = await authString(password, auth.salt, auth.challenge);
         }
         ws.send(JSON.stringify({ op: 1, d: identify }));
       } else if (data.op === 2) {
+        // O OBS repete este aviso quando mudamos o que queremos ouvir (medidores): só o primeiro é a conexão.
+        if (ws.identified) return;
+        ws.identified = true;
         onConnected().catch(error => status(error.message, 'bad'));
       } else if (data.op === 5) {
         if (window.PlacarObsScene) window.PlacarObsScene.changed(data.d.eventType);
+        if (window.PlacarMesa) window.PlacarMesa.event(data.d.eventType, data.d.eventData || {});
       } else if (data.op === 7) {
         const wait = pending.get(data.d.requestId);
         if (!wait) return;
@@ -137,7 +143,7 @@
   }
 
   // Outras partes do painel (vinhetas e transição) usam a mesma ligação com o OBS.
-  window.PlacarObsLink = { request, connected: () => Boolean(socket && socket.readyState === 1), cuts: () => ({ cuts, photo }), addCut: cut => createCut(cut, true) };
+  window.PlacarObsLink = { request, connected: () => Boolean(socket && socket.readyState === 1), cuts: () => ({ cuts, photo }), addCut: cut => createCut(cut, true), subscribe: extra => { if (socket && socket.readyState === 1) socket.send(JSON.stringify({ op: 3, d: { eventSubscriptions: EVENTS | extra } })); } };
 
   function setConnected(on) {
     $('#obsRemoverPage').classList.toggle('is-connected', on);
@@ -157,6 +163,7 @@
     select.innerHTML = '<option value="">Escolha a fonte com o jogo</option>' + inputs.map(name => `<option>${escapeHtml(name)}</option>`).join('');
     if (saved.source && inputs.includes(saved.source)) select.value = saved.source;
     if (window.PlacarObsScene) window.PlacarObsScene.connected();
+    if (window.PlacarMesa) window.PlacarMesa.connected();
     await loadSource();
   }
 
@@ -347,7 +354,9 @@
   }
 
   // ---- Ligações ----
-  $('#obsUrl').value = saved.url || 'ws://127.0.0.1:4455';
+  // No celular (rede da casa), o OBS é o do computador que serve o painel.
+  const here = ['localhost', '127.0.0.1', ''].includes(location.hostname) || location.protocol === 'https:' ? '127.0.0.1' : location.hostname;
+  $('#obsUrl').value = saved.url || `ws://${here}:4455`;
   $('#obsPassword').value = saved.password || '';
   $('#obsRemember').checked = Boolean(saved.remember);
   $('#obsAuto').checked = Boolean(saved.auto);

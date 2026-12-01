@@ -1360,8 +1360,8 @@ test('valor manual permanece mesmo com leitura logo depois do clique', async () 
 test('menu do painel tem as seis áreas na ordem e nomes únicos', async () => {
   const html = await (await fetch(`${origin}/control.html`)).text();
   const targets = [...html.matchAll(/data-page-target="([a-z]+)"/g)].map(match => match[1]);
-  assert.deepEqual(targets, ['live', 'prepare', 'scenes', 'library', 'obsremove', 'settings']);
-  for (const label of ['Ao vivo', 'Preparar jogo', 'Cenas do OBS', 'Banco esportivo', 'OBS', 'Ajustes']) assert.match(html, new RegExp(`>${label}<`));
+  assert.deepEqual(targets, ['live', 'mesa', 'prepare', 'scenes', 'library', 'obsremove', 'settings']);
+  for (const label of ['Ao vivo', 'Mesa', 'Preparar jogo', 'Cenas do OBS', 'Banco esportivo', 'OBS', 'Ajustes']) assert.match(html, new RegExp(`>${label}<`));
   assert.doesNotMatch(html, />Partidas</);
   assert.doesNotMatch(html, /Visual 1/);
   assert.match(html, /data-page="prepare"/);

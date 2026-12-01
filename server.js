@@ -1249,7 +1249,21 @@ function migrateSourceFields(game, original) {
     : game.match.catalogCompetitionId ? 'catalog' : sync.competition ? 'sofascore' : 'manual';
 }
 
+const overlayOnAir = new Map();
+// Mesa: fila de artes preparadas e replays salvos (arquivo do OBS ligado ao lance).
+function normalizeMesa(source) {
+  const value = safeObject(source) ? source : {};
+  return {
+    queue: (Array.isArray(value.queue) ? value.queue : []).filter(safeObject).slice(-30).map(item => {
+      const visual = safeObject(item.patch) && safeObject(item.patch.visual) ? Object.fromEntries(Object.entries(item.patch.visual).filter(([key]) => /^[a-zA-Z]+Show$/.test(key))) : {};
+      return { id: cleanId(item.id), label: cleanText(item.label, 60), ready: item.ready === true, patch: { visual } };
+    }).filter(item => item.id && Object.keys(item.patch.visual).length && JSON.stringify(item.patch).length < 400000),
+    replays: (Array.isArray(value.replays) ? value.replays : []).filter(safeObject).slice(-40).map(item => ({ eventId: Math.max(0, Math.floor(Number(item.eventId) || 0)), path: cleanText(item.path, 500), at: Math.max(0, Math.floor(Number(item.at) || 0)) })).filter(item => item.path)
+  };
+}
+
 function migrateState(value) {
+  value.mesa = normalizeMesa(value.mesa);
   if (!safeObject(value)) return false;
   let changed = false;
   if (Number(value.version) < 2) {
@@ -4094,6 +4108,19 @@ const server = http.createServer(async (req, res) => {
       startLivepix();
       return sendJson(res, 200, { ok: true, ...livepixStatus() });
     }
+    // Mesa: o que cada tela do placar está desenhando agora (some sozinho quando a tela para de avisar).
+    if (url.pathname === '/api/overlay/on') {
+      const now = Date.now();
+      for (const [key, entry] of overlayOnAir) if (now - entry.at > 7000) overlayOnAir.delete(key);
+      if (req.method === 'GET') return sendJson(res, 200, { clients: [...overlayOnAir.values()].map(entry => ({ visual: entry.visual, hidden: entry.hidden, items: entry.items })) });
+      if (req.method === 'POST') {
+        const body = JSON.parse(await readBody(req, 8192) || '{}');
+        const client = cleanId(body.client);
+        if (client && overlayOnAir.size < 40) overlayOnAir.set(client, { at: now, visual: cleanId(body.visual), hidden: body.hidden === true, items: (Array.isArray(body.items) ? body.items : []).filter(safeObject).slice(0, 20).map(item => ({ label: cleanText(item.label, 40), key: cleanText(item.key, 30) })) });
+        return sendJson(res, 200, { ok: true });
+      }
+    }
+
     // A tela do placar avisa que a vinheta pedida começou a aparecer.
     if (req.method === 'POST' && url.pathname === '/api/vinheta/started') {
       const body = JSON.parse(await readBody(req, 1024) || '{}');
