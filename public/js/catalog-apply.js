@@ -27,24 +27,24 @@
     return list(catalog, name).find(item => item.id === id) || null;
   }
 
+  // Um clube e uma seleção por categoria.
+  const sameSlot = (a, b) => ((a && a.type) === 'national') === ((b && b.type) === 'national') && ((a && a.category) || 'principal') === ((b && b.category) || 'principal');
   function setPlayerLink(catalog, teamId, playerId, on) {
     const team = findById(catalog, 'teams', teamId);
     const player = findById(catalog, 'players', playerId);
     if (!team || !player) return;
-    const isNational = team.type === 'national';
     const memberships = Array.isArray(player.memberships) ? player.memberships : [];
     const others = (team.playerIds || []).filter(id => id !== playerId);
 
     if (on) {
-      // Regra PES de Exclusividade:
+      // Regra PES de Exclusividade, dentro da mesma categoria (o time da Copa do Gols não tira o jogador do clube dele):
       // Se for clube (não national), desvincula de qualquer outro clube anterior.
       // Se for seleção (national), desvincula de qualquer outra seleção anterior.
       const teams = list(catalog, 'teams');
       const conflictMemberships = memberships.filter(m => {
         if (m.teamId === teamId) return false;
         const otherTeam = teams.find(t => t.id === m.teamId);
-        const otherIsNational = Boolean(otherTeam && otherTeam.type === 'national');
-        return isNational ? otherIsNational : !otherIsNational;
+        return sameSlot(team, otherTeam);
       });
 
       conflictMemberships.forEach(m => {
@@ -162,6 +162,91 @@
     return [...teams].sort(byName);
   }
 
+  // ---- Categorias (as seis fixas e as criadas no Banco) e variantes: outro time com a identidade de um time do Banco
+  // (Flamengo Sub-9, Flamengo da Copa do Gols), com elenco próprio. baseTeamId liga a variante ao time de origem.
+  const BASE_CATEGORIES = [
+    { id: 'principal', name: 'Principal' }, { id: 'feminino', name: 'Feminino' }, { id: 'sub-23', name: 'Sub-23' },
+    { id: 'sub-20', name: 'Sub-20' }, { id: 'sub-17', name: 'Sub-17' }, { id: 'sub-15', name: 'Sub-15' }
+  ];
+  const categories = catalog => [...BASE_CATEGORIES, ...list(catalog, 'categories')];
+  const categoryName = (catalog, id) => (categories(catalog).find(item => item.id === id) || BASE_CATEGORIES[0]).name;
+  const isVariant = team => Boolean(team && team.baseTeamId);
+  const teamLabel = (catalog, team) => (!team ? '' : (team.category || 'principal') === 'principal' ? team.name || '' : `${team.name} · ${categoryName(catalog, team.category)}`);
+  // Todas as versões de um time: a de origem primeiro, depois as variantes.
+  function teamFamily(catalog, team) {
+    const baseId = (team && (team.baseTeamId || team.id)) || '';
+    return list(catalog, 'teams').filter(item => item.id === baseId || item.baseTeamId === baseId).sort((a, b) => Number(isVariant(a)) - Number(isVariant(b)) || teamLabel(catalog, a).localeCompare(teamLabel(catalog, b), 'pt-BR'));
+  }
+  const variantOf = (catalog, team, categoryId) => teamFamily(catalog, team).find(item => (item.category || 'principal') === categoryId) || null;
+  // Cria (ou devolve) a versão do time numa categoria: mesma identidade; elenco vazio, ou o mesmo se pedir.
+  function createVariant(catalog, teamId, categoryId, { roster = false } = {}) {
+    const source = list(catalog, 'teams').find(item => item.id === teamId);
+    if (!source || !categories(catalog).some(item => item.id === categoryId)) return null;
+    const found = variantOf(catalog, source, categoryId);
+    if (found) return found;
+    const base = list(catalog, 'teams').find(item => item.id === source.baseTeamId) || source;
+    const variant = {
+      ...JSON.parse(JSON.stringify(base)), id: uniqueId(catalog, 'teams', `${base.id}_${categoryId}`), category: categoryId, baseTeamId: base.id,
+      externalIds: { sofascore: '' }, externalId: '', sourceProvider: '', sourceUrl: '', importedAt: 0, playerIds: [], defaultStarterIds: [], coachIds: []
+    };
+    catalog.teams.push(variant);
+    if (roster) {
+      rosterForTeam(catalog, base).forEach(player => {
+        const link = (player.memberships || []).find(item => item.teamId === base.id) || {};
+        setPlayerLink(catalog, variant.id, player.id, true);
+        const mine = (player.memberships || []).find(item => item.teamId === variant.id);
+        if (mine) Object.assign(mine, { number: link.number || '', position: link.position || player.position, photo: link.photo || '' });
+      });
+      variant.defaultStarterIds = [...(base.defaultStarterIds || [])];
+      coachesForTeam(catalog, base).forEach(coach => setCoachLink(catalog, variant.id, coach.id, true));
+    }
+    return variant;
+  }
+  // Identidade (nome, sigla, escudo, cores, trilha) de novo igual à do time de origem.
+  function refreshVariant(catalog, teamId) {
+    const team = list(catalog, 'teams').find(item => item.id === teamId);
+    const base = team && list(catalog, 'teams').find(item => item.id === team.baseTeamId);
+    if (!base) return null;
+    ['name', 'abbr', 'city', 'placeId', 'type', 'crest', 'primary', 'secondary', 'textColor', 'flagShield', 'flagPosition', 'flagPositionX', 'goalTrack'].forEach(key => { if (base[key] === undefined) delete team[key]; else team[key] = JSON.parse(JSON.stringify(base[key])); });
+    return team;
+  }
+  // Texto digitado (ou escolhido na lista) → time: "Flamengo · Sub-9" é a variante; "Flamengo" é o principal.
+  function typedTeam(catalog, value) {
+    const wanted = String(value || '').trim().toLocaleLowerCase('pt-BR');
+    if (!wanted) return null;
+    const teams = list(catalog, 'teams');
+    return teams.find(team => teamLabel(catalog, team).toLocaleLowerCase('pt-BR') === wanted)
+      || teams.find(team => !isVariant(team) && String(team.name || '').toLocaleLowerCase('pt-BR') === wanted)
+      || teams.find(team => String(team.name || '').toLocaleLowerCase('pt-BR') === wanted) || null;
+  }
+  // Competição de uma categoria: troca os participantes pela versão deles nessa categoria (cria as que faltam), também nos
+  // grupos, na tabela e no mata-mata já montados.
+  function useCategoryTeams(catalog, competition, categoryId) {
+    const map = new Map();
+    let created = 0;
+    (competition.participantIds || []).forEach(id => {
+      const team = list(catalog, 'teams').find(item => item.id === id);
+      if (!team || (team.category || 'principal') === categoryId) return;
+      const before = list(catalog, 'teams').length;
+      const variant = createVariant(catalog, id, categoryId);
+      if (!variant) return;
+      created += list(catalog, 'teams').length - before;
+      map.set(id, variant.id);
+    });
+    const swap = value => (typeof value === 'string' ? map.get(value) || value : Array.isArray(value) ? value.map(swap) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, swap(item)])) : value);
+    const next = swap(competition);
+    next.participantIds = [...new Set(next.participantIds || [])];
+    return { competition: next, created, changed: map.size };
+  }
+
+  // ---- Jogadores em campo (5 a 11) ----
+  const SIDE_FORMATIONS = { 5: '2-2', 6: '2-2-1', 7: '3-2-1', 8: '3-3-1', 9: '3-3-2', 10: '4-3-2', 11: '4-3-3' };
+  const playersPerSide = value => { const number = Math.round(Number(value)); return Number.isFinite(number) && number >= 5 && number <= 11 ? number : 11; };
+  function sideFormation(formation, count) {
+    const numbers = /^\d(-\d){1,4}$/.test(String(formation || '').trim()) ? String(formation).trim().split('-').map(Number) : [];
+    return numbers.reduce((sum, item) => sum + item, 0) === count - 1 ? String(formation).trim() : SIDE_FORMATIONS[count];
+  }
+
   function competitionsForPlace(catalog, placeId) {
     return list(catalog, 'competitions').filter(item => (item.placeId || 'other') === placeId).sort(byName);
   }
@@ -192,7 +277,8 @@
     const roster = rosterForTeam(catalog, team);
     const defaultIds = (team.defaultStarterIds || []).filter(id => roster.some(player => player.id === id));
     const orderedIds = [...defaultIds, ...roster.map(player => player.id).filter(id => !defaultIds.includes(id))];
-    const chosen = orderedIds.slice(0, 11).map(id => roster.find(player => player.id === id)).filter(Boolean);
+    const perSide = playersPerSide(game.match && game.match.playersPerSide);
+    const chosen = orderedIds.slice(0, perSide).map(id => roster.find(player => player.id === id)).filter(Boolean);
     chosen.sort((a, b) => (positionOrder[playerSnapshot(a, team).position] ?? 9) - (positionOrder[playerSnapshot(b, team).position] ?? 9));
     const starters = fallbackPositions.map((position, index) => chosen[index] ? playerSnapshot(chosen[index], team) : { catalogPlayerId: '', number: '', name: '', position, photo: '', captain: false, yellowCards: 0 });
     const benchMax = benchMaxOf(game.lineups[side] && game.lineups[side].benchMax);
@@ -205,7 +291,7 @@
     game.lineups.lastUpdate = Date.now();
     game.lineups.lastStatus = `Elenco carregado do banco esportivo · ${team.name}`;
     game.lineups[side] = {
-      source: 'catalog', formation: team.formation || '4-3-3', coach: coach ? coach.name : '', coachId: coach ? coach.id : '', coachPhoto: coach ? coach.photo || '' : '',
+      source: 'catalog', formation: sideFormation(team.formation || '4-3-3', perSide), coach: coach ? coach.name : '', coachId: coach ? coach.id : '', coachPhoto: coach ? coach.photo || '' : '',
       catalogTeamId: team.id, starters, bench, benchMax
     };
     if (game.sofascore && game.sofascore.sync) game.sofascore.sync[`${side}Team`] = false;
@@ -213,7 +299,7 @@
 
   function applyCompetitionToGame(competition, game) {
     Object.assign(game.match, {
-      competition: competition.name, competitionLogo: competition.logo, catalogCompetitionId: competition.id, competitionSource: 'catalog'
+      competition: competition.name, competitionLogo: competition.logo, catalogCompetitionId: competition.id, competitionSource: 'catalog', playersPerSide: playersPerSide(competition.playersPerSide)
     });
     if (game.sofascore && game.sofascore.sync) game.sofascore.sync.competition = false;
   }
@@ -223,7 +309,7 @@
     const teams = list(catalog, 'teams');
     if (!term) return teams.slice(0, limit);
     const rank = team => {
-      const name = normalizeName(team.name);
+      const name = normalizeName(teamLabel(catalog, team));
       const abbr = normalizeName(team.abbr);
       if (name.startsWith(term) || abbr.startsWith(term)) return 0;
       if (name.includes(term) || abbr.includes(term)) return 1;
@@ -240,7 +326,9 @@
   function findUniqueTeamByName(catalog, name) {
     const target = normalizeName(name);
     if (!target) return null;
-    const matches = list(catalog, 'teams').filter(team => normalizeName(team.name) === target);
+    // Variantes têm o mesmo nome: vale o time de origem.
+    const same = list(catalog, 'teams').filter(team => normalizeName(team.name) === target);
+    const matches = same.length > 1 ? same.filter(team => !isVariant(team)) : same;
     return matches.length === 1 ? matches[0] : null;
   }
 
@@ -515,7 +603,7 @@
     const key = normalizeName(data.name);
     const sofascore = item => String((item.externalIds || {}).sofascore || '');
     let team = catalog.teams.find(item => data.externalId && sofascore(item) === data.externalId)
-      || catalog.teams.find(item => item.placeId === placeId && normalizeName(item.name) === key && (!sofascore(item) || sofascore(item) === data.externalId));
+      || catalog.teams.find(item => !item.baseTeamId && item.placeId === placeId && normalizeName(item.name) === key && (!sofascore(item) || sofascore(item) === data.externalId));
     const hex = (value, fallback) => (/^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback);
     const crest = sofaPhoto('team', data.externalId);
     let created = false;
@@ -703,6 +791,7 @@
   }
 
   window.PlacarCatalogApply = {
+    sameSlot, BASE_CATEGORIES, categories, categoryName, isVariant, teamLabel, teamFamily, variantOf, createVariant, refreshVariant, typedTeam, useCategoryTeams, playersPerSide, sideFormation,
     sofaPhoto, fillSofaPhotos, benchMaxOf, catalogBench,
     cleanRosterList, cleanRosterMarks, cleanRoster,
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,

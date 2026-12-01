@@ -23,7 +23,7 @@
     let tree = null;
     box.addEventListener('mousedown', event => { if (event.target.closest('.team-field-tree')) event.preventDefault(); });
     const pick = team => {
-      input.value = team.name;
+      input.value = window.PlacarCatalogApply.teamLabel(getCatalog() || {}, team);
       box.hidden = true;
       input.dispatchEvent(new Event('change', { bubbles: true }));
     };
@@ -34,7 +34,7 @@
       const root = document.createElement('div');
       root.className = 'team-field-tree prepare-tree';
       box.appendChild(root);
-      tree = window.PlacarPrepareTree.create({ root, kind: 'team', getCatalog: () => getCatalog() || {}, getSelectedId: () => ((catalog.teams || []).find(team => team.name === input.value.trim()) || {}).id || '',
+      tree = window.PlacarPrepareTree.create({ root, kind: 'team', getCatalog: () => getCatalog() || {}, getSelectedId: () => (window.PlacarCatalogApply.typedTeam(catalog, input.value) || {}).id || '',
         onPick: id => { const team = ((getCatalog() || {}).teams || []).find(item => item.id === id); if (team) pick(team); } });
       tree.bind();
       tree.render();
@@ -60,7 +60,7 @@
         if (team.crest) img.src = team.crest;
         const text = document.createElement('span');
         const strong = document.createElement('b');
-        strong.textContent = team.name;
+        strong.textContent = apply.teamLabel(catalog, team);
         const small = document.createElement('small');
         small.textContent = [team.abbr, places.get(team.placeId)].filter(Boolean).join(' · ');
         text.append(strong, small);
@@ -68,7 +68,7 @@
         // mousedown: escolhe antes de o campo perder o foco (o blur fecha a lista).
         button.addEventListener('mousedown', event => {
           event.preventDefault();
-          input.value = team.name;
+          input.value = apply.teamLabel(catalog, team);
           box.hidden = true;
           input.dispatchEvent(new Event('change', { bubbles: true }));
         });

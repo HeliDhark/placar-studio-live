@@ -418,7 +418,7 @@
     return link && link.photo || player.photo || '';
   }
 
-  // Escalação do Modelo 3: linhas do gol ao ataque. Esquema "4-2-3-1" (somando 10); senão as posições dos jogadores
+  // Escalação do Modelo 3: linhas do gol ao ataque. Esquema "4-2-3-1" (somando 10, ou os jogadores de linha que há: 7 em campo = 3-2-1); senão as posições dos jogadores
   // (defesa, meio, ataque); senão 4-4-2. Linha com mais de 5 vira duas (o pacote vai até 5 por linha).
   function lineupLines(team) {
     const players = ((team && team.starters) || []).filter(player => player && String(player.name || '').trim());
@@ -428,7 +428,7 @@
     const rest = players.filter((player, index) => index !== keeperIndex);
     const formation = String(team.formation || '').trim();
     let counts = /^\d(-\d){1,4}$/.test(formation) ? formation.split('-').map(Number) : null;
-    if (counts && counts.reduce((sum, value) => sum + value, 0) !== 10) counts = null;
+    if (counts && counts.reduce((sum, value) => sum + value, 0) !== 10 && counts.reduce((sum, value) => sum + value, 0) !== rest.length) counts = null;
     if (!counts && rest.length && rest.every(player => ['DF', 'MF', 'FW'].includes(player.position))) {
       const ordered = ['DF', 'MF', 'FW'].flatMap(position => rest.filter(player => player.position === position));
       rest.splice(0, rest.length, ...ordered);

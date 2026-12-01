@@ -177,3 +177,7 @@
 /* Trilha pelo link do YouTube. */
 .catalog-track-youtube{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;margin:6px 0}
 .catalog-track-youtube input{flex:1;min-width:220px}
+
+.catalog-categories{margin:0 0 16px}.catalog-category-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:12px}
+.catalog-category{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2)}.catalog-category small{color:var(--muted);margin-right:auto}
+.catalog-chip.chosen{border-color:var(--primary)}

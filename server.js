@@ -127,7 +127,7 @@ function clone(value) {
 function defaultMatch() {
   return {
     competition: 'CAMPEONATO', competitionLogo: '', catalogCompetitionId: '', period: 'PRE_GAME', scoreHome: 0, scoreAway: 0,
-    aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0, halfMinutes: 45, extraMinutes: 15,
+    aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0, halfMinutes: 45, extraMinutes: 15, playersPerSide: 11,
     // Confronto da copa cuja ida já virou a base do agregado (o painel aplica uma vez só).
     aggregateCupTie: '',
     clock: { seconds: 0, running: false, startedAt: null, mode: 'countup', precision: 'seconds', displayMode: 'continuous' }
@@ -253,6 +253,7 @@ function normalizeLineups(source) {
 // Banco em árvore: Mundo (fixo) → continentes → países, mais Outros (fixo). Times e seleções moram no país;
 // competições, no lugar a que pertencem. O Banco novo nasce com os continentes.
 const PLACE_ROOTS = ['world', 'other'];
+const playersPerSide = value => { const number = Math.round(Number(value)); return Number.isFinite(number) && number >= 5 && number <= 11 ? number : 11; };
 const TEAM_CATEGORIES = ['principal', 'feminino', 'sub-23', 'sub-20', 'sub-17', 'sub-15'];
 const DEFAULT_CONTINENTS = [
   ['continent_africa', 'África'], ['continent_america_norte', 'América do Norte e Central'], ['continent_america_sul', 'América do Sul'],
@@ -619,12 +620,15 @@ function normalizeCatalog(source) {
   catalog.places.forEach(item => { item.parentId = item.kind === 'continent' ? 'world' : (continentIds.has(item.parentId) ? item.parentId : ''); });
   const countryIds = new Set(catalog.places.filter(item => item.kind === 'country').map(item => item.id));
   const placeIds = new Set(['world', 'other', ...catalog.places.map(item => item.id)]);
-  const category = value => (TEAM_CATEGORIES.includes(value) ? value : '');
+  // Categorias criadas no Banco (as seis fixas não entram na lista).
+  catalog.categories = normalizeList('categories', 100, (item, id) => ({ id, name: cleanText(item.name, 40) })).filter(item => item.name && !TEAM_CATEGORIES.includes(item.id));
+  const categoryIds = new Set([...TEAM_CATEGORIES, ...catalog.categories.map(item => item.id)]);
+  const category = value => (categoryIds.has(value) ? value : '');
   catalog.competitions = normalizeList('competitions', 1000, (item, id) => ({
     id, name: cleanText(item.name, 120), logo: cleanImage(item.logo),
     placeId: placeIds.has(cleanId(item.placeId)) ? cleanId(item.placeId) : 'other',
     participantType: ['club', 'national', 'both'].includes(item.participantType) ? item.participantType : 'club',
-    category: category(item.category),
+    category: category(item.category), playersPerSide: playersPerSide(item.playersPerSide),
     participantIds: uniqueIds(item.participantIds, 500),
     // Tabela: formato (modelo, pontos, desempate, faixas, grupos), classificação oficial, ordem manual e rodada.
     ...(() => {
@@ -638,7 +642,7 @@ function normalizeCatalog(source) {
   catalog.teams = normalizeList('teams', 3000, (item, id) => ({
     id, type: item.type === 'national' ? 'national' : 'club', name: cleanText(item.name, 120),
     abbr: cleanText(item.abbr, 8).toUpperCase(), city: cleanText(item.city, 60), placeId: countryIds.has(cleanId(item.placeId)) ? cleanId(item.placeId) : 'other',
-    category: category(item.category) || 'principal', crest: cleanImage(item.crest),
+    category: category(item.category) || 'principal', baseTeamId: cleanId(item.baseTeamId), crest: cleanImage(item.crest),
     sourceProvider: item.sourceProvider === 'sofascore' ? 'sofascore' : '', sourceUrl: cleanText(item.sourceUrl, 2000),
     externalId: cleanText(item.externalId, 100), importedAt: Math.max(0, Math.floor(Number(item.importedAt) || 0)),
     externalIds: normalizeExternalIds(item.externalIds),
@@ -695,6 +699,9 @@ function normalizeCatalog(source) {
     membershipRoster.get(link.teamId).push(player.id);
   }));
   catalog.teams.forEach(item => {
+    // Variante: a origem precisa existir e não ser outra variante.
+    const base = item.baseTeamId && item.baseTeamId !== item.id ? teamById.get(item.baseTeamId) : null;
+    if (!base || base.baseTeamId) item.baseTeamId = '';
     item.playerIds = item.playerIds.filter(id => playerIds.has(id));
     const rosterIds = new Set([...item.playerIds, ...(membershipRoster.get(item.id) || [])]);
     item.defaultStarterIds = item.defaultStarterIds.filter(id => rosterIds.has(id)).slice(0, 11);
@@ -830,6 +837,7 @@ function normalizeMatchTimes(match) {
   match.additionalTime = Math.max(0, Math.min(99, Math.floor(Number(match.additionalTime) || 0)));
   match.halt = HALTS.includes(match.halt) ? match.halt : '';
   match.haltSource = match.halt && ['feed', 'manual'].includes(match.haltSource) ? match.haltSource : '';
+  match.playersPerSide = playersPerSide(match.playersPerSide);
   match.halfMinutes = durationMinutes(match.halfMinutes, 45);
   match.extraMinutes = durationMinutes(match.extraMinutes, 15);
   // Apresentação dos times (Modelo 3): estádio, cidade e rodada/fase digitados por jogo.
@@ -2634,9 +2642,9 @@ function resolveCatalogTeam(game, side, payload = {}, sourceTeam = {}) {
   }
   const rawName = normalizeSearchName(currentTeamName);
   if (rawName && !['time da casa', 'time visitante'].includes(rawName)) {
-    const exact = teams.find(team => normalizeSearchName(team.name) === rawName);
+    const exact = teams.find(team => !team.baseTeamId && normalizeSearchName(team.name) === rawName);
     if (exact) return exact;
-    const partial = teams.filter(team => namesCompatible(rawName, team.name));
+    const partial = teams.filter(team => !team.baseTeamId && namesCompatible(rawName, team.name));
     if (partial.length === 1) return partial[0];
   }
   return null;
@@ -2731,7 +2739,7 @@ function replayPendingSubstitutions(target, pairs) {
   }
 }
 
-function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = null) {
+function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = null, perSide = 11) {
   if (!safeObject(target) || !safeObject(source)) return false;
   let changed = false;
   if (catalogTeam && target.catalogTeamId !== catalogTeam.id) {
@@ -2765,7 +2773,7 @@ function applyAutomaticLineupTeam(target, source, catalogTeam = null, catalog = 
   const starters = rawStarters
     .map((player, index) => enrichLineupPlayerWithCatalog(player, defaults[index], catalogTeam, catalog))
     .filter(player => player.name);
-  if (starters.length >= 7 && !hasActiveSubs) {
+  if (starters.length >= Math.min(7, playersPerSide(perSide)) && !hasActiveSubs) {
     target.starters = defaults.map((fallback, index) => {
       const existing = (Array.isArray(target.starters) && target.starters[index]) || {};
       const currentCards = Number(existing.yellowCards) || 0;
@@ -2812,8 +2820,8 @@ function applyAutomaticLineups(game, source, payload = {}) {
   const awayAllowed = allowsProvider('away');
   const homeCatalogTeam = homeAllowed ? resolveCatalogTeam(game, 'home', payload, source.home) : null;
   const awayCatalogTeam = awayAllowed ? resolveCatalogTeam(game, 'away', payload, source.away) : null;
-  const homeChanged = homeAllowed && applyAutomaticLineupTeam(game.lineups.home, source.home, homeCatalogTeam, catalog);
-  const awayChanged = awayAllowed && applyAutomaticLineupTeam(game.lineups.away, source.away, awayCatalogTeam, catalog);
+  const homeChanged = homeAllowed && applyAutomaticLineupTeam(game.lineups.home, source.home, homeCatalogTeam, catalog, game.match && game.match.playersPerSide);
+  const awayChanged = awayAllowed && applyAutomaticLineupTeam(game.lineups.away, source.away, awayCatalogTeam, catalog, game.match && game.match.playersPerSide);
   if (!homeChanged && !awayChanged) return false;
   game.lineups.lastUpdate = Date.now();
   const homeCount = game.lineups.home.starters.filter(player => player.name).length;

@@ -214,7 +214,7 @@
     $('#lineupSourceLabel').textContent = lineupEditorSide === 'away' ? 'Fonte do visitante' : 'Fonte da casa';
     $('#lineupCatalogLoader').classList.toggle('active', sourceMode === 'catalog');
     const team = lineups[lineupEditorSide] || blankLineupTeam();
-    const token = JSON.stringify([game.id, lineupEditorSide, team, sourceMode, state().catalog]);
+    const token = JSON.stringify([game.id, game.match.playersPerSide, lineupEditorSide, team, sourceMode, state().catalog]);
     if (!force && token === lastLineupRender) return;
     lastLineupRender = token;
     $('#lineupTeamSelect').value = lineupEditorSide;
@@ -223,7 +223,9 @@
     $('#lineupCoach').value = team.coach || '';
     const starters = $('#lineupStarterList');
     starters.textContent = '';
-    (team.starters || []).slice(0, 11).forEach((player, index) => starters.appendChild(lineupPlayerRow(player, index, 'starters')));
+    const perSide = apply.playersPerSide(game.match.playersPerSide);
+    $('#lineupPerSide').value = String(perSide);
+    (team.starters || []).slice(0, perSide).forEach((player, index) => starters.appendChild(lineupPlayerRow(player, index, 'starters')));
     const bench = $('#lineupBenchList');
     bench.textContent = '';
     (team.bench || []).forEach((player, index) => bench.appendChild(lineupPlayerRow(player, index, 'bench')));
@@ -305,7 +307,7 @@
       name: `Jogo ${index}`,
       match: {
         competition: 'CAMPEONATO', competitionLogo: '', catalogCompetitionId: '', period: 'PRE_GAME', scoreHome: 0, scoreAway: 0,
-        aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0, halfMinutes: 45, extraMinutes: 15,
+        aggregateEnabled: false, aggregateHomeBase: 0, aggregateAwayBase: 0, additionalTime: 0, halfMinutes: 45, extraMinutes: 15, playersPerSide: 11,
         clock: { seconds: 0, running: false, startedAt: null, mode: 'countup', precision: 'seconds', displayMode: 'continuous' }
       },
       teams: {
@@ -420,6 +422,20 @@
       lastLineupRender = '';
       queuePatch({ lineups });
       if (window.PlacarCatalog) window.PlacarCatalog.render(true);
+    });
+    // Jogadores em campo (os dois times): quem sobra vai para os reservas e a formação passa a somar certo.
+    $('#lineupPerSide').addEventListener('change', event => {
+      const count = apply.playersPerSide(event.target.value);
+      const lineups = editableLineups();
+      ['home', 'away'].forEach(side => {
+        const team = lineups[side];
+        const extra = (team.starters || []).slice(count).filter(player => player && player.name);
+        team.starters = (team.starters || []).map((player, index) => (index < count ? player : { number: '', name: '', position: player.position, captain: false, yellowCards: 0 }));
+        if (extra.length) { team.bench = [...extra, ...(team.bench || [])]; team.benchMax = Math.min(24, Math.max(apply.benchMaxOf(team.benchMax), team.bench.length)); }
+        team.formation = apply.sideFormation(team.formation, count);
+      });
+      lastLineupRender = '';
+      queuePatch({ match: { playersPerSide: count }, lineups });
     });
     $('#lineupFormation').addEventListener('input', event => patchLineup(lineups => {
       lineups[lineupEditorSide].formation = String(event.target.value || '').slice(0, 20);
@@ -666,7 +682,7 @@
     const chosenId = game().teams[side].catalogTeamId;
     const chosen = (data.teams || []).find(team => team.id === chosenId);
     const placeNames = new Map((data.places || []).map(place => [place.id, place.name]));
-    renderPickNow($(`#teamPickNow${capital(side)}`), chosen, chosen ? [chosen.abbr, placeNames.get(chosen.placeId), `${apply.rosterForTeam(data, chosen).length} jogadores`].filter(Boolean).join(' · ') : '');
+    renderPickNow($(`#teamPickNow${capital(side)}`), chosen, chosen ? [chosen.abbr, (chosen.category || 'principal') === 'principal' ? '' : apply.categoryName(data, chosen.category), placeNames.get(chosen.placeId), `${apply.rosterForTeam(data, chosen).length} jogadores`].filter(Boolean).join(' · ') : '');
     if (!showTreeOrResults(root, trees[side], query)) return;
     const countries = new Map((data.places || []).filter(place => place.kind === 'country').map(country => [country.id, country.name]));
     const teams = apply.searchTeams(data, query, 8);
@@ -682,7 +698,7 @@
     teams.forEach(team => root.appendChild(resultButton({
       id: team.id,
       image: team.crest,
-      name: team.name,
+      name: apply.teamLabel(data, team),
       meta: [team.abbr, countries.get(team.placeId), `${apply.rosterForTeam(data, team).length} jogadores`].filter(Boolean).join(' · '),
       attribute: `teamPick${capital(side)}`
     })));

@@ -54,7 +54,7 @@
 
     const chip = (item, chosen) => {
       const image = item.crest || item.logo;
-      return `<button type="button" class="catalog-chip${chosen ? ' chosen' : ''}" data-tree-pick="${esc(item.id)}">${image ? `<img src="${esc(image)}" alt="">` : ''}<span>${esc(item.name)}</span></button>`;
+      return `<button type="button" class="catalog-chip${chosen ? ' chosen' : ''}" data-tree-pick="${esc(item.id)}">${image ? `<img src="${esc(image)}" alt="">` : ''}<span>${esc(item.playerIds ? apply().teamLabel(options.getCatalog(), item) : item.name)}</span></button>`;
     };
 
     function render() {

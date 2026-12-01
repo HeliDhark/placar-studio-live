@@ -18,7 +18,7 @@
     const key = nameKey(side.name);
     if (!key) return null;
     // Time do Banco com outro ID do SofaScore é outro time (ex.: sub-20 com o mesmo nome).
-    const byName = teams.filter(team => nameKey(team.name) === key && (!sofascoreId(team) || sofascoreId(team) === externalId));
+    const byName = teams.filter(team => !team.baseTeamId && nameKey(team.name) === key && (!sofascoreId(team) || sofascoreId(team) === externalId));
     if (byName.length !== 1) return null;
     return { teamId: byName[0].id, learned: Boolean(externalId) && !sofascoreId(byName[0]) };
   }

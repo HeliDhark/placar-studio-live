@@ -1420,7 +1420,7 @@
       const request = { id: Date.now(), action: 'show', seconds: textSeconds('#resultSeconds'), fixed: $('#resultFixed').checked, mode, body: $('#resultBody').value.trim(), title: $('#resultTitle').value.trim() };
       if (mode === 'other') {
         const teams = (state().catalog && state().catalog.teams) || [];
-        const byName = value => { const wanted = String(value || '').trim().toLocaleLowerCase('pt-BR'); return wanted ? teams.find(team => team.name.toLocaleLowerCase('pt-BR') === wanted) : null; };
+        const byName = value => window.PlacarCatalogApply.typedTeam({ ...(state().catalog || {}), teams }, value);
         const home = byName($('#resultHome').value);
         const away = byName($('#resultAway').value);
         if (!home || !away) return control.toast('Outro jogo: escolha os dois times da lista do Banco.', true);
@@ -1480,7 +1480,7 @@
     $('#sportvLogoClear').addEventListener('click', () => { control.queuePatch({ visual: { sportvIntro: { ...(state().visual.sportvIntro || {}), custom: [], logos: 'both' } } }); $('#sportvLogoInfo').textContent = ''; });
     $('#muShowButton').addEventListener('click', () => {
       const teams = (state().catalog && state().catalog.teams) || [];
-      const byName = value => { const wanted = String(value || '').trim().toLocaleLowerCase('pt-BR'); return wanted ? teams.find(team => team.name.toLocaleLowerCase('pt-BR') === wanted) : null; };
+      const byName = value => window.PlacarCatalogApply.typedTeam({ ...(state().catalog || {}), teams }, value);
       const home = byName($('#muHome').value);
       const away = byName($('#muAway').value);
       if (!home || !away) return control.toast('Escolha os dois times da lista do Banco.', true);
@@ -1518,10 +1518,7 @@
     // Próximos jogos (Modelo TV): times do Banco pelo nome (lista com busca), pelo tempo ou fixo até Retirar.
     $('#nextShowButton').addEventListener('click', () => {
       const teams = (state().catalog && state().catalog.teams) || [];
-      const byName = value => {
-        const wanted = String(value || '').trim().toLocaleLowerCase('pt-BR');
-        return wanted ? teams.find(team => team.name.toLocaleLowerCase('pt-BR') === wanted) : null;
-      };
+      const byName = value => window.PlacarCatalogApply.typedTeam({ ...(state().catalog || {}), teams }, value);
       const games = [];
       for (const index of [1, 2, 3, 4]) {
         const homeText = $('#nextHome' + index).value.trim();

@@ -45,7 +45,7 @@
       if (!list.length) return `<span class="catalog-empty">${esc(empty)}</span>`;
       return list.map(item => {
         const image = item.crest || item.logo;
-        return `<button type="button" class="catalog-chip" ${attribute}="${esc(item.id)}">${image ? `<img src="${esc(image)}" alt="">` : ''}<span>${esc(item.name)}</span></button>`;
+        return `<button type="button" class="catalog-chip" ${attribute}="${esc(item.id)}">${image ? `<img src="${esc(image)}" alt="">` : ''}<span>${esc(item.playerIds ? apply().teamLabel(catalog(), item) : item.name)}</span></button>`;
       }).join('');
     }
 
