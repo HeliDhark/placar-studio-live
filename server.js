@@ -20,6 +20,7 @@ const publicRoot = path.join(root, 'public');
 const dataRoot = process.env.PLACAR_DATA_ROOT ? path.resolve(process.env.PLACAR_DATA_ROOT) : path.join(root, 'data');
 // Imagens baixadas pelo proxy (escudos, fotos dos jogadores): reaproveitadas sem internet e sem esperar.
 const IMAGE_CACHE_DIR = path.join(dataRoot, 'image-cache');
+const roblox = require('./roblox-players').create({ folder: path.join(dataRoot, 'roblox') });
 const statePath = path.join(dataRoot, 'state.json');
 const fontsRoot = path.join(dataRoot, 'fonts');
 const fontTypes = { '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2' };
@@ -668,7 +669,8 @@ function normalizeCatalog(source) {
   catalog.defaultTrackId = usedTrackIds.has(String(value.defaultTrackId || '')) ? String(value.defaultTrackId) : '';
   catalog.players = normalizeList('players', 12000, (item, id) => ({
     id, name: cleanText(item.name, 100), nationalityCountryId: cleanId(item.nationalityCountryId),
-    sourceProvider: item.sourceProvider === 'sofascore' ? 'sofascore' : '', sourceUrl: cleanText(item.sourceUrl, 2000),
+    sourceProvider: ['sofascore', 'roblox'].includes(item.sourceProvider) ? item.sourceProvider : '', sourceUrl: cleanText(item.sourceUrl, 2000),
+    ...(item.sourceProvider === 'roblox' ? { nick: cleanText(item.nick, 40) } : {}),
     externalId: cleanText(item.externalId, 100), importedAt: Math.max(0, Math.floor(Number(item.importedAt) || 0)),
     number: cleanText(item.number, 4), position: normalizePlayerPosition(item.position), photo: cleanImage(item.photo),
     memberships: (Array.isArray(item.memberships) ? item.memberships : []).slice(0, 32).filter(safeObject).map(membership => ({
@@ -1915,7 +1917,7 @@ function isLoopback(req) {
 
 // Exportar pacote: programa + banco limpo para compartilhar. Só entra o que está nestas listas.
 const PACKAGE_ROOT = 'Placar-Studio-Live';
-const PACKAGE_FILES = ['server.js', 'zip-export.js', 'youtube-tracks.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
+const PACKAGE_FILES = ['server.js', 'zip-export.js', 'youtube-tracks.js', 'roblox-players.js', 'remote-panel-tunnel.js', 'package.json', 'package-lock.json',
   'LEIA-ME.txt', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'ANTON-OFL.txt', 'Placar Studio Live.exe', 'tools/cloudflared.exe'];
 const PACKAGE_FOLDERS = ['public', 'runtime', 'node_modules', 'windows-feeder', 'launcher', 'licenses'];
 
@@ -3844,6 +3846,18 @@ const server = http.createServer(async (req, res) => {
       const assignment = assignmentFor(game.id, feederSource('device', device.id), false);
       touchDevice(device, req, { gameId: game.id, status: 'Link sincronizado' });
       return sendJson(res, 200, { ok: true, changed, revision: state.revision, games: gameDirectory(), assignment });
+    }
+
+    // Jogador Roblox: busca pelos nicks e imagem guardada.
+    if (req.method === 'POST' && url.pathname === '/api/roblox/players') {
+      const body = JSON.parse(await readBody(req, 16384) || '{}');
+      try { return sendJson(res, 200, { players: await roblox.find(body.nicks) }); } catch (error) { return sendJson(res, 200, { error: /fetch failed|timeout|aborted/i.test(error.message) ? 'Sem resposta do Roblox. Confira a internet.' : error.message }); }
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/api/roblox/photo/')) {
+      const image = await roblox.photo(url.pathname.slice('/api/roblox/photo/'.length));
+      if (!image) return send(res, 404, 'Imagem não encontrada.');
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': image.length, 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' });
+      return res.end(image);
     }
 
     if (req.method === 'GET' && url.pathname === '/api/image-proxy') {

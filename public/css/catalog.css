@@ -137,7 +137,7 @@
 .people-layout[data-kind="players"] [data-catalog-editor="coaches"],.people-layout[data-kind="coaches"] [data-catalog-editor="players"]{display:none}
 .people-layout label:has(> select[data-catalog-select]){display:none}
 .people-browser{position:sticky;top:12px}
-.people-filters{display:flex;gap:8px;margin:6px 0 10px}
+.people-filters{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;margin:6px 0 10px}
 .people-filters input{flex:1;min-width:0}
 .people-kinds{display:flex;gap:6px;align-items:center;margin-bottom:10px}
 .people-kinds #peopleNew{margin-left:auto}

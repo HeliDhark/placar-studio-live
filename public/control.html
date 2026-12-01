@@ -785,11 +785,18 @@
           <div class="people-layout" data-kind="players">
           <aside class="card people-browser">
             <span class="eyebrow">PROCURAR</span><h2>Jogadores e técnicos</h2>
-            <div class="people-filters"><input id="peopleSearch" type="search" placeholder="Buscar jogador pelo nome…" autocomplete="off"><select id="peopleNationality" aria-label="Nacionalidade"></select></div>
+            <div class="people-filters"><input id="peopleSearch" type="search" placeholder="Buscar pelo nome (ou Roblox)…" autocomplete="off"><select id="peopleNationality" aria-label="Nacionalidade"></select></div>
             <div class="people-kinds"><button type="button" class="chip active" data-people-kind="players">Jogadores</button><button type="button" class="chip" data-people-kind="coaches">Técnicos</button><button type="button" id="peopleNew" class="button small">+ Novo</button></div>
             <div id="peopleTree" class="people-tree"></div>
           </aside>
           <div class="catalog-editor-grid people">
+            <article class="card" id="robloxCard">
+              <div class="card-head"><div><span class="eyebrow">JOGADOR ROBLOX</span><h2>Criar pelo nick</h2></div><button type="button" class="button ghost small" id="robloxRefresh">Atualizar as imagens</button></div>
+              <p class="hint">Só o nick: o nome e a imagem do avatar (do tronco para cima) vêm do Roblox. Vários de uma vez, um por linha. <b id="robloxCount"></b></p>
+              <label>Nick do Roblox<textarea id="robloxNicks" rows="2" maxlength="1200" placeholder="builderman"></textarea></label>
+              <div class="form-grid two"><label>Pôr no time (opcional)<select id="robloxTeam"></select></label><label class="switch"><input id="robloxDisplay" type="checkbox"><span></span>Usar o nome de exibição no lugar do nick</label></div>
+              <div class="button-row"><button type="button" class="button primary" id="robloxPull">Puxar do Roblox</button><span id="robloxStatus" class="hint"></span></div>
+            </article>
             <article class="card catalog-editor" data-catalog-editor="players">
               <div class="card-head"><div><span class="eyebrow">ATLETAS</span><h2>Jogadores</h2></div><button class="button ghost" data-catalog-new="players">Novo</button></div>
               <label>Cadastro<select data-catalog-select="players"></select></label><label>Nome<input id="catalogPlayerName" maxlength="100"></label>

@@ -436,6 +436,11 @@
     const available = allPlayers.filter(p => !currentRosterIds.has(p.id));
 
     select.innerHTML = '<option value="">+ Selecionar atleta para adicionar ou transferir…</option>';
+    // Jogadores Roblox num grupo só deles, no começo da lista.
+    const apply = window.PlacarCatalogApply;
+    const robloxGroup = document.createElement('optgroup');
+    robloxGroup.label = 'Jogadores Roblox';
+    if (available.some(apply.isRoblox)) select.appendChild(robloxGroup);
     available.forEach(player => {
       const currentClub = (player.memberships || [])
         .map(m => catalog().teams.find(t => t.id === m.teamId && t.type !== 'national' && window.PlacarCatalogApply.sameSlot(t, entity('teams') || {})))
@@ -444,8 +449,8 @@
       opt.value = player.id;
       const status = currentClub ? currentClub.name : 'Sem clube';
       const pos = player.position || 'MF';
-      opt.textContent = `${player.name} (${status} · ${pos})`;
-      select.appendChild(opt);
+      opt.textContent = apply.isRoblox(player) ? `${player.name} (Roblox · ${status})` : `${player.name} (${status} · ${pos})`;
+      (apply.isRoblox(player) ? robloxGroup : select).appendChild(opt);
     });
   }
 
@@ -1004,6 +1009,53 @@
     return persist(next, `Competição salva: ${result.changed} times na categoria (${result.created} criados agora, com elenco vazio).`);
   }
 
+  // ---- Jogador Roblox: só o nick; nome, foto do avatar e, se quiser, o time ----
+  function renderRobloxTeams() {
+    const select = $('#robloxTeam');
+    if (!select) return;
+    const teams = catalog().teams.slice().sort((a, b) => optionLabel(a).localeCompare(optionLabel(b), 'pt-BR'));
+    const token = JSON.stringify(teams.map(team => [team.id, optionLabel(team)]));
+    if (select.dataset.token === token) return;
+    select.dataset.token = token;
+    setOptions(select, teams, 'Sem time por enquanto', select.value);
+    const count = catalog().players.filter(window.PlacarCatalogApply.isRoblox).length;
+    $('#robloxCount').textContent = count ? `${count} jogador(es) Roblox no Banco` : 'Nenhum jogador Roblox ainda';
+  }
+  function bindRoblox() {
+    const status = (text, bad) => { $('#robloxStatus').textContent = text; $('#robloxStatus').style.color = bad ? 'var(--danger)' : ''; };
+    const pull = async (nicks, options) => {
+      status('Buscando no Roblox…');
+      const reply = await (await fetch('/api/roblox/players', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nicks }) })).json();
+      if (reply.error) throw new Error(reply.error);
+      const next = clone(catalog());
+      const result = window.PlacarCatalogApply.upsertRoblox(next, reply.players, options);
+      const missing = reply.players.filter(item => !item.found).map(item => item.nick);
+      const noPhoto = reply.players.filter(item => item.found && !item.photo).map(item => item.nick);
+      const text = [result.created ? `${result.created} criado(s)` : '', result.updated ? `${result.updated} atualizado(s)` : '', missing.length ? `não achei: ${missing.join(', ')}` : '', noPhoto.length ? `sem imagem agora: ${noPhoto.join(', ')}` : ''].filter(Boolean).join(' · ');
+      status(text, Boolean(missing.length || noPhoto.length));
+      if (result.ids.length) {
+        if (result.ids.length === 1) selected.players = result.ids[0];
+        persist(next, `Roblox: ${text}.`);
+        $('#robloxTeam').dataset.token = '';
+      }
+      return result;
+    };
+    const run = button => async work => { button.disabled = true; try { await work(); } catch (error) { status(error.message, true); } finally { button.disabled = false; } };
+    $('#robloxPull').addEventListener('click', event => run(event.currentTarget)(async () => {
+      const nicks = clean($('#robloxNicks').value);
+      if (!nicks) throw new Error('Escreva o nick do Roblox.');
+      const result = await pull(nicks, { display: $('#robloxDisplay').checked, teamId: $('#robloxTeam').value });
+      if (result.ids.length) $('#robloxNicks').value = '';
+    }));
+    $('#robloxRefresh').addEventListener('click', event => run(event.currentTarget)(async () => {
+      const list = catalog().players.filter(player => window.PlacarCatalogApply.isRoblox(player) && player.nick);
+      if (!list.length) throw new Error('Nenhum jogador Roblox no Banco.');
+      let updated = 0;
+      for (let i = 0; i < list.length; i += 50) { updated += (await pull(list.slice(i, i + 50).map(player => player.nick).join(' '), {})).updated; await new Promise(resolve => setTimeout(resolve, 300)); }
+      status(`${updated} imagem(ns) atualizada(s).`);
+    }));
+  }
+
   // ---- Categorias e variantes ----
   function fillCategorySelects() {
     const list = window.PlacarCatalogApply.categories(catalog());
@@ -1154,7 +1206,8 @@
           number: clean($('#catalogPlayerNumber').value), position: $('#catalogPlayerPosition').value,
           photo: images.playerPhoto || '', memberships,
           sourceProvider: entity('players')?.sourceProvider || '', sourceUrl: entity('players')?.sourceUrl || '',
-          externalId: entity('players')?.externalId || '', importedAt: entity('players')?.importedAt || 0
+          externalId: entity('players')?.externalId || '', importedAt: entity('players')?.importedAt || 0,
+          ...(entity('players')?.nick ? { nick: entity('players').nick } : {})
         }, 'Jogador salvo.', (next, player) => {
           next.teams.forEach(team => window.PlacarCatalogApply.setPlayerLink(next, team.id, player.id, memberships.some(link => link.teamId === team.id)));
         });
@@ -1241,9 +1294,9 @@
         const list = String(query || '').trim()
           ? P.searchPeople(catalog(), 'players', query, '').filter(player => available.has(player.id))
           : catalog().players.filter(player => free.has(player.id) && available.has(player.id)).slice(0, 30);
-        return list.slice(0, 30).map(player => {
+        return list.slice(0, /^roblox$/i.test(String(query || '').trim()) ? 300 : 30).map(player => {
           const team = P.firstTeamOf(catalog(), 'players', player);
-          return { id: player.id, label: player.name, image: player.photo, meta: [team ? team.name : 'Sem clube', countryName(player.nationalityCountryId), player.position].filter(Boolean).join(' · ') };
+          return { id: player.id, label: player.name, image: player.photo, meta: [window.PlacarCatalogApply.isRoblox(player) ? 'Roblox' : '', team ? team.name : 'Sem clube', countryName(player.nationalityCountryId), player.position].filter(Boolean).join(' · ') };
         });
       },
       onPick: id => { const select = $('#catalogTeamAddPlayerSelect'); select.value = id; $('#catalogTeamAddPlayerBtn').click(); } });
@@ -1269,6 +1322,7 @@
       remove.closest('.catalog-membership-row, .catalog-check-row').remove();
     }));
     bindCategories();
+    bindRoblox();
     $('#catalogCompetitionClose').addEventListener('click', () => { editing.competition = false; refreshForms(['competitions']); });
     $('#catalogTeamClose').addEventListener('click', () => { editing.team = false; editing.addToCompetition = ''; refreshForms(['teams']); });
     $('#catalogCompetitionTeamSearch').addEventListener('input', filterCompetitionTeams);
@@ -1578,6 +1632,7 @@
   function render(force = false) {
     if (!initialized || !state()) return;
     renderCategories();
+    renderRobloxTeams();
     const nextCatalogToken = compactJson(catalog());
     const game = control.activeGame();
     const nextGameToken = JSON.stringify([game.id, game.name, game.match.catalogCompetitionId, game.teams.home.catalogTeamId, game.teams.away.catalogTeamId, game.lineups.home.source, game.lineups.away.source, game.lineups.home.catalogTeamId, game.lineups.away.catalogTeamId, lineupSide()]);

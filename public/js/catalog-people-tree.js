@@ -26,11 +26,11 @@
   }
   // Busca: nome (sem acento) e nacionalidade; até 60.
   function searchPeople(catalog, kind, query, nationality) {
-    const term = norm(query);
+    const matches = (window.PlacarCatalogApply && window.PlacarCatalogApply.matchesPerson) || (person => !norm(query) || norm(person.name).includes(norm(query)));
     return (((catalog && catalog[kind]) || []))
-      .filter(person => (!term || norm(person.name).includes(term)) && (!nationality || person.nationalityCountryId === nationality))
+      .filter(person => matches(person, query) && (!nationality || person.nationalityCountryId === nationality))
       .sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR'))
-      .slice(0, 60);
+      .slice(0, /^roblox$/i.test(String(query || '').trim()) ? 300 : 60);
   }
   // Primeiro time da pessoa (para abrir a árvore no lugar certo).
   function firstTeamOf(catalog, kind, person) {
@@ -143,7 +143,7 @@
       if (!list.length) return '<div class="catalog-empty">Ninguém encontrado.</div>';
       return list.map(person => {
         const team = firstTeamOf(catalog(), kind, person);
-        const meta = [team ? team.name : 'Sem time', placeName(person.nationalityCountryId)].filter(Boolean).join(' · ');
+        const meta = [apply().isRoblox(person) ? 'Roblox' : '', team ? team.name : 'Sem time', placeName(person.nationalityCountryId)].filter(Boolean).join(' · ');
         return `<button type="button" class="people-node is-person${person.id === options.getSelected(kind) ? ' active' : ''}" data-person="${esc(person.id)}" style="--depth:0">${person.photo ? `<img src="${esc(person.photo)}" alt="">` : '<i class="people-dot"></i>'}<span>${esc(person.name)}</span><small>${esc(meta)}</small></button>`;
       }).join('');
     }

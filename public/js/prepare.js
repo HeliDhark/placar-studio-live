@@ -111,6 +111,15 @@
         option.textContent = `${playerOption.number ? `${playerOption.number} · ` : ''}${playerOption.name}`;
         name.appendChild(option);
       });
+      // Jogadores Roblox de fora do elenco (e o escolhido, se for um deles).
+      const rosterIds = new Set(roster.map(item => item.id));
+      const others = (catalog().players || []).filter(item => !rosterIds.has(item.id) && (apply.isRoblox(item) || item.id === player.catalogPlayerId)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      if (others.length) {
+        const group = document.createElement('optgroup');
+        group.label = 'Jogadores Roblox';
+        others.forEach(item => group.appendChild(new Option(item.name, item.id)));
+        name.appendChild(group);
+      }
       name.value = player.catalogPlayerId || '';
     } else {
       name = document.createElement('input');
@@ -237,7 +246,7 @@
     $('#lineupCoach').value = team.coach || '';
     // Sugestões ao digitar: o elenco do time (no manual).
     const rosterTeam = (catalog().teams || []).find(item => item.id === (team.catalogTeamId || game.teams[lineupEditorSide].catalogTeamId));
-    $('#lineupNames').replaceChildren(...(rosterTeam ? apply.rosterForTeam(catalog(), rosterTeam) : []).map(player => new Option(player.name, player.name)));
+    $('#lineupNames').replaceChildren(...(rosterTeam ? apply.rosterForTeam(catalog(), rosterTeam) : []).map(player => new Option(player.name, player.name)), ...(catalog().players || []).filter(apply.isRoblox).map(player => { const option = document.createElement('option'); option.value = player.name; option.label = 'Roblox'; return option; }));
     $('#refreshCatalogLineup').hidden = !rosterTeam;
     const starters = $('#lineupStarterList');
     starters.textContent = '';

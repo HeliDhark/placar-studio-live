@@ -747,6 +747,39 @@
   }
 
   // Reservas vindos do Banco: o elenco sem os titulares, por número (sem número no fim), até o máximo.
+  // ---- Jogador Roblox (pelo nick; sem nacionalidade) ----
+  const isRoblox = player => Boolean(player && player.sourceProvider === 'roblox');
+  // Busca de pessoa: pelo nome, pelo nick, e "roblox" traz todos os do Roblox.
+  function matchesPerson(person, query) {
+    const term = normalizeName(query);
+    if (!term) return true;
+    if (normalizeName(person.name).includes(term)) return true;
+    return isRoblox(person) && (normalizeName(person.nick).includes(term) || 'roblox'.startsWith(term));
+  }
+  // Cria ou atualiza os encontrados: a foto nova entra; nome e número mexidos à mão ficam. teamId: põe no elenco.
+  function upsertRoblox(catalog, results, { display = false, teamId = '' } = {}) {
+    if (!Array.isArray(catalog.players)) catalog.players = [];
+    const out = { created: 0, updated: 0, ids: [] };
+    (results || []).filter(item => item && item.found && item.id).forEach(item => {
+      let player = catalog.players.find(entry => isRoblox(entry) && entry.externalId === String(item.id));
+      if (player) {
+        player.nick = item.nick;
+        if (item.photo) player.photo = item.photo;
+        out.updated += 1;
+      } else {
+        player = {
+          id: uniqueId(catalog, 'players', `player_roblox_${item.id}`), name: display ? item.displayName || item.nick : item.nick, nick: item.nick, nationalityCountryId: '', number: '', position: 'MF',
+          photo: item.photo || '', sourceProvider: 'roblox', externalId: String(item.id), sourceUrl: `https://www.roblox.com/users/${item.id}/profile`, importedAt: Date.now(), memberships: []
+        };
+        catalog.players.push(player);
+        out.created += 1;
+      }
+      if (teamId) setPlayerLink(catalog, teamId, player.id, true);
+      out.ids.push(player.id);
+    });
+    return out;
+  }
+
   // Nome digitado na escalação → jogador do Banco: o do elenco do time; senão o único com esse nome no Banco.
   function playerByName(catalog, team, name) {
     const key = normalizeName(name);
@@ -848,7 +881,7 @@
   }
 
   window.PlacarCatalogApply = {
-    playerByName, linkLineupPlayer, refreshLineup, swapLineup, sameSlot, BASE_CATEGORIES, categories, categoryName, isVariant, teamLabel, teamFamily, variantOf, createVariant, refreshVariant, typedTeam, useCategoryTeams, playersPerSide, sideFormation,
+    isRoblox, matchesPerson, upsertRoblox, playerByName, linkLineupPlayer, refreshLineup, swapLineup, sameSlot, BASE_CATEGORIES, categories, categoryName, isVariant, teamLabel, teamFamily, variantOf, createVariant, refreshVariant, typedTeam, useCategoryTeams, playersPerSide, sideFormation,
     sofaPhoto, fillSofaPhotos, benchMaxOf, catalogBench,
     cleanRosterList, cleanRosterMarks, cleanRoster,
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
