@@ -156,7 +156,7 @@
     return result;
   }
 
-  const api = { matchFeedTeam, buildRoundFeed, buildOfficialTable, officialGroups, buildOfficialGroups, nameKey };
+  const api = { matchFeedTeam, matchGroupResolver, buildRoundFeed, buildOfficialTable, officialGroups, buildOfficialGroups, nameKey };
   if (typeof window !== 'undefined') window.PlacarRoundFeed = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

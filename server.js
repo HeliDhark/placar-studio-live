@@ -387,6 +387,7 @@ function mergeCompetitionChanges(current, changes, teamIds) {
       if (next) matches.set(key, next); else matches.delete(key);
     }
     merged.matches = [...matches.values()];
+    if (merged.matches.some(m => m.seasonId && !sameEdition(m, selectedSeason(merged)))) return null;
     if (normalizeMatches(merged.matches, teamIds, merged.format?.groups || []).length !== merged.matches.length) return null;
     result.set(id, merged);
   }
@@ -416,7 +417,7 @@ function normalizeMatches(source, teamIds, groups) {
     ids.add(id);
     if (eventId) events.add(eventId);
     const timestamp = Number(row.startAt);
-    games.push({ id, round, groupId, homeId, awayId, startAt: Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= 253402300799 ? timestamp : 0,
+    games.push({ id, round, groupId, homeId, awayId, ...(eventId && providerId(row.seasonId) && providerId(row.tournamentId) ? { seasonId: String(row.seasonId), tournamentId: String(row.tournamentId) } : {}), startAt: Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= 253402300799 ? timestamp : 0,
       status, homeScore, awayScore, source: row.source === 'sofascore' ? 'sofascore' : 'manual', eventId });
   }
   return games;

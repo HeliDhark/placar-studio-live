@@ -1108,6 +1108,12 @@
     getParticipants: () => checkedValues('#catalogCompetitionParticipants input')
   }) : null;
   const matchesEditor = window.PlacarCatalogMatches ? window.PlacarCatalogMatches.create({
+    importContext: () => {
+      const competition = entity('competitions'), season = formSeason();
+      if (!season || !competition?.sofaSeason || !editionReadyForImport()) throw Error('Escolha e salve a edição do SofaScore antes de registrar os jogos.');
+      return { competition, season, calendar: state().visual?.liveRounds?.[competition.id]?.calendar };
+    },
+    getSeason: formSeason,
     getCatalog: catalog,
     getParticipants: () => checkedValues('#catalogCompetitionParticipants input'),
     getStandings: () => standingsEditor?.value(),

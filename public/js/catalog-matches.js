@@ -44,6 +44,68 @@
     return { matches: copy(competition.matches || []), tableMode: competition.tableMode === 'matches' ? 'matches' : 'manual' };
   }
 
+  function registerCalendar(existing, calendar, season, catalog, competition, feed) {
+    if (!season || !calendar || calendar.tournamentId !== season.tournamentId || calendar.seasonId !== season.id)
+      throw Error('Atualize o calendário da edição escolhida em Ao vivo → Jogos → Atualizar agora.');
+    if (existing.some(m => m.seasonId && (m.seasonId !== season.id || m.tournamentId !== season.tournamentId)))
+      throw Error('Este histórico já contém jogos registrados de outra edição. Use um cadastro separado para manter as classificações independentes.');
+    const edition = { seasonId: season.id, tournamentId: season.tournamentId };
+    const matches = copy(existing), participants = competition.participantIds;
+    const clubs = { teams: catalog.teams.filter(t => participants.includes(t.id)) };
+    const keys = (competition.format?.groups || []).map(g => g.id);
+    const groupFor = feed.matchGroupResolver({ matches }, keys, competition.standings || {});
+    const counts = { novos: 0, vinculados: 0, atualizados: 0, existentes: 0, preservados: 0 };
+    const issues = new Map();
+    const skip = reason => issues.set(reason, (issues.get(reason) || 0) + 1);
+    for (const event of calendar.games) {
+      const { eventId, round, startAt } = event;
+      const side = key => {
+        const externalId = event[key + 'ExternalId'];
+        if (externalId && clubs.teams.filter(t => String(t.externalIds?.sofascore) === String(externalId)).length > 1) return '';
+        return feed.matchFeedTeam(clubs, { externalId, name: event[key + 'Name'] })?.teamId;
+      };
+      const homeId = side('home'), awayId = side('away');
+      if (!homeId || !awayId) { skip('time sem vínculo entre os participantes'); continue; }
+      let row = matches.find(g => g.eventId === eventId);
+      if (row && (row.homeId !== homeId || row.awayId !== awayId)) { skip('mando divergente'); continue; }
+      if (!row) {
+        const candidates = matches.filter(g => !g.eventId && g.homeId === homeId && g.awayId === awayId &&
+          (g.round === round || (startAt && g.startAt && new Date(g.startAt * 1000).toDateString() === new Date(startAt * 1000).toDateString())));
+        if (candidates.length > 1) { skip('confronto ambíguo'); continue; }
+        row = candidates[0];
+      }
+      const groupId = row?.groupId || (keys.length ? groupFor(homeId, awayId, eventId, round) : 'main');
+      if (!groupId) { skip('grupo indefinido'); continue; }
+      const status = event.status === 'finished' ? 'finished' : ['cancelled','postponed'].includes(event.status) ? 'notPlayed' : 'pending';
+      if (status === 'finished' && ![event.homeScore,event.awayScore].every(n => integer(n,0,99))) { skip('placar incompleto'); continue; }
+      const score = { status, homeScore: status === 'finished' ? event.homeScore : null, awayScore: status === 'finished' ? event.awayScore : null };
+      if (row) {
+        const linked = !row.eventId;
+        Object.assign(row, edition, { eventId });
+        if (row.source !== 'sofascore' && row.status !== 'pending') {
+          counts[linked ? 'vinculados' : 'existentes']++;
+          if (row.status !== status || row.homeScore !== score.homeScore || row.awayScore !== score.awayScore) counts.preservados++;
+          continue;
+        }
+        const old = JSON.stringify(row);
+        if (row.source === 'sofascore' || status !== 'pending') {
+          Object.assign(row, score);
+          if (status === 'finished') row.source = 'sofascore';
+        }
+        if (row.source === 'sofascore' || !row.startAt) row.startAt = startAt;
+        counts[linked ? 'vinculados' : old === JSON.stringify(row) ? 'existentes' : 'atualizados']++;
+        continue;
+      }
+      const item = { id: 'sofa_' + eventId, source: 'sofascore', ...edition, eventId, groupId, round, homeId, awayId, startAt, ...score };
+      if (matches.length >= 1000 || matches.some(g => g.id === item.id)) { skip('limite ou identificador em uso'); continue; }
+      try { validateMatch(item, matches, participants, keys.length ? keys : ['main']); }
+      catch (error) { skip(error.message); continue; }
+      matches.push(item);
+      counts.novos++;
+    }
+    return { matches, counts, issues };
+  }
+
   function mergeMatchDraft(base, local, latest) {
     const byId = games => new Map(games.map(game => [game.id, game]));
     const original = byId(base.matches), draft = byId(local.matches), merged = byId(latest.matches);
@@ -189,6 +251,7 @@
       field('ListPane').hidden = editingId !== null;
       field('Form').hidden = editingId === null;
       field('New').hidden = editingId !== null;
+      field('Register').hidden = editingId !== null || !options.getSeason?.();
       field('Delete').hidden = !editingId;
       field('Heading').textContent = editingId ? 'Editar partida' : 'Adicionar partida';
       if (editingId === null && tab === 'matches') drawList(list);
@@ -228,7 +291,7 @@
       const game = { ...previous, id: previous?.id || options.makeId(), groupId: values.Group, round: Number(values.Round), homeId: resolve(values.Home), awayId: resolve(values.Away),
         startAt: field('Start').validity.badInput ? NaN : values.Start ? Math.floor(new Date(values.Start).getTime() / 1000) : 0, status: values.Status,
         homeScore: values.Status === 'finished' ? field('HomeScore').valueAsNumber : null, awayScore: values.Status === 'finished' ? field('AwayScore').valueAsNumber : null,
-        source: previous?.source || 'manual', eventId: previous?.eventId || '' };
+        source: 'manual', eventId: previous?.eventId || '' };
       validateMatch(game, matches, options.getParticipants(), groups().map(group => group.id));
       if (previous) matches[matches.indexOf(previous)] = game;
       else matches.push(game);
@@ -240,6 +303,9 @@
       try {
         if (editingId !== null) applyForm();
         const merged = mergeMatchDraft(baseline, value(), draftOf(latest || {}));
+        const selectedSeason = options.getSeason?.();
+        if (merged.matches.some(m => m.seasonId && (m.seasonId !== selectedSeason?.id || m.tournamentId !== selectedSeason?.tournamentId)))
+          throw Error('Os jogos registrados pertencem a outra edição. Mantenha a edição original ou crie outra competição.');
         if (merged.matches.length > 1000) throw Error('A competição comporta até 1.000 partidas.');
         matches = copy(merged.matches);
         tableMode = merged.tableMode;
@@ -286,6 +352,19 @@
     }
 
     function bind() {
+      field('Register').addEventListener('click', () => {
+        try {
+          if (editingId !== null) throw Error('Conclua a edição do jogo antes de registrar o calendário.');
+          const { competition, season, calendar } = options.importContext();
+          const result = registerCalendar(matches, calendar, season, options.getCatalog(),
+            { ...competition, ...options.getStandings(), participantIds: options.getParticipants() }, window.PlacarRoundFeed);
+          matches = result.matches;
+          render();
+          const report = Object.entries(result.counts).map(([key, n]) => key + ': ' + n).join(' · ');
+          const omitted = [...result.issues].map(([reason, n]) => n + ' × ' + reason).join(' · ');
+          feedback(season.name + ' — ' + report + (omitted ? '. Ignorados: ' + omitted : '') + '. Salve a competição para guardar.');
+        } catch (error) { feedback(error.message, true); }
+      });
       document.querySelectorAll('[data-competition-tab]').forEach(button => button.addEventListener('click', () => selectTab(button.dataset.competitionTab)));
       for (const side of ['Home', 'Away']) window.PlacarTeamField.attach(field(side), participantCatalog);
       $('catalogCompetitionTableMode').addEventListener('change', event => { tableMode = event.target.value; updateMode(); });
@@ -322,7 +401,7 @@
     return { load, value, forSave, snapshot, restore, hasDraftFor, render, selectTab, bind };
   }
 
-  const api = { create, validateMatch, generateSchedule, mergeMatchDraft };
+  const api = { create, validateMatch, generateSchedule, mergeMatchDraft, registerCalendar };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.PlacarCatalogMatches = api;
 })();

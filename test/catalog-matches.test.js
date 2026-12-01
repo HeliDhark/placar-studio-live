@@ -8,6 +8,25 @@ const ids = ['a', 'b', 'c', 'd', 'e'];
 const match = { id: 'm1', round: 1, groupId: 'main', homeId: 'a', awayId: 'b', status: 'finished', homeScore: 0, awayScore: 1, startAt: 0 };
 const validate = (changes, matches = []) => validateMatch({ ...match, ...changes }, matches, ids, ['main', 'g2']);
 
+test('registro por edição preserva resultado manual e atualiza um agendado sem repetir o jogo', () => {
+  const { registerCalendar } = require('../public/js/catalog-matches');
+  const feed = require('../public/js/round-feed');
+  const season = { id: '100', tournamentId: '20' };
+  const teams = ['a','b'].map(id => ({ id, name: id }));
+  const event = { eventId: '91', round: 1, homeName: 'a', awayName: 'b', status: 'finished', homeScore: 3, awayScore: 1, startAt: 0 };
+  const run = (matches, events = [event], seasonId = '100') => registerCalendar(matches, { games: events, tournamentId: '20', seasonId }, season, { teams }, { participantIds: ['a','b'] }, feed);
+  const first = run([{ ...match, source:'manual', eventId:'' }]);
+  assert.equal(first.matches[0].homeScore, 0);
+  assert.equal(first.matches[0].eventId, '91');
+  assert.deepEqual(run(first.matches).matches, first.matches);
+  const pending = run([{ ...match, status:'pending', source:'manual', homeScore:null, awayScore:null }]);
+  assert.equal(pending.matches[0].homeScore, 3);
+  assert.equal(run(pending.matches,[{...event,homeScore:4}]).matches[0].homeScore,4);
+  assert.equal(run([], [{...event, homeName:'Outro'}]).matches.length,0);
+  assert.throws(()=>run([], [event], '99'), /edição/);
+  assert.throws(()=>run([{...first.matches[0],seasonId:'99'}]), /outra edição/);
+});
+
 test('editor de jogos valida participantes, rodada, grupo, data e placar antes de aplicar', () => {
   assert.doesNotThrow(() => validate({}, [match]));
   assert.doesNotThrow(() => validate({ startAt: 253402300799 }));
