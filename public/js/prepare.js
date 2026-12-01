@@ -255,7 +255,9 @@
     if (!state()) return;
     renderLineupStatus();
     const editor = $('#lineupEditor');
-    if (!force && editor.contains(document.activeElement)) return;
+    const focused = document.activeElement;
+    const typingInEditor = Boolean(focused && editor.contains(focused) && /^(INPUT|TEXTAREA)$/.test(focused.tagName));
+    if (!force && typingInEditor) return;
     const game = activeGame();
     const lineups = game.lineups || { home: blankLineupTeam(), away: blankLineupTeam() };
     const sourceMode = lineupSource(lineups);
@@ -482,15 +484,15 @@
     // Jogadores em campo (os dois times): quem sobra vai para os reservas e a formação passa a somar certo.
     $('#lineupPerSide').addEventListener('change', event => {
       const count = apply.playersPerSide(event.target.value);
-      const lineups = editableLineups();
-      ['home', 'away'].forEach(side => {
-        const team = lineups[side];
-        const extra = (team.starters || []).slice(count).filter(player => player && player.name);
-        team.starters = (team.starters || []).map((player, index) => (index < count ? player : { number: '', name: '', position: player.position, captain: false, yellowCards: 0 }));
-        if (extra.length) { team.bench = [...extra, ...(team.bench || [])]; team.benchMax = Math.min(24, Math.max(apply.benchMaxOf(team.benchMax), team.bench.length)); }
-        team.formation = apply.sideFormation(team.formation, count);
-      });
+      const lineups = apply.resizeLineups(editableLineups(), count);
+      const current = activeGame();
+      if (current) {
+        current.match.playersPerSide = count;
+        current.lineups = lineups;
+      }
       lastLineupRender = '';
+      event.target.blur();
+      renderLineups(true);
       queuePatch({ match: { playersPerSide: count }, lineups });
     });
     $('#lineupQuickFormation').addEventListener('change', event => {

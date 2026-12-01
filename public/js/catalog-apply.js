@@ -297,10 +297,49 @@
     if (game.sofascore && game.sofascore.sync) game.sofascore.sync[`${side}Team`] = false;
   }
 
-  function applyCompetitionToGame(competition, game) {
-    Object.assign(game.match, {
-      competition: competition.name, competitionLogo: competition.logo, catalogCompetitionId: competition.id, competitionSource: 'catalog', playersPerSide: playersPerSide(competition.playersPerSide)
+  function resizeLineupTeam(team, count) {
+    if (!team || typeof team !== 'object') return team;
+    const perSide = playersPerSide(count);
+    const currentStarters = Array.isArray(team.starters) ? team.starters : [];
+    const currentBench = Array.isArray(team.bench) ? team.bench : [];
+    const extra = currentStarters
+      .slice(perSide)
+      .filter(player => player && String(player.name || '').trim())
+      .map(player => ({ ...player, captain: false }));
+    const starters = currentStarters.map((player, index) => (
+      index < perSide
+        ? player
+        : { catalogPlayerId: '', number: '', name: '', position: (player && player.position) || 'MF', photo: '', captain: false, yellowCards: 0 }
+    ));
+    const seenIds = new Set(extra.map(player => player.catalogPlayerId).filter(Boolean));
+    const keptBench = currentBench.filter(player => !player || !player.catalogPlayerId || !seenIds.has(player.catalogPlayerId));
+    const bench = extra.length ? [...extra, ...keptBench].slice(0, 24) : currentBench;
+    const benchMax = extra.length ? Math.min(24, Math.max(benchMaxOf(team.benchMax), bench.length)) : benchMaxOf(team.benchMax);
+    return {
+      ...team,
+      starters,
+      bench,
+      benchMax,
+      formation: sideFormation(team.formation, perSide)
+    };
+  }
+
+  function resizeLineups(lineups, count) {
+    if (!lineups || typeof lineups !== 'object') return lineups;
+    const perSide = playersPerSide(count);
+    const next = { ...lineups };
+    ['home', 'away'].forEach(side => {
+      if (next[side]) next[side] = resizeLineupTeam(next[side], perSide);
     });
+    return next;
+  }
+
+  function applyCompetitionToGame(competition, game) {
+    const perSide = playersPerSide(competition.playersPerSide);
+    Object.assign(game.match, {
+      competition: competition.name, competitionLogo: competition.logo, catalogCompetitionId: competition.id, competitionSource: 'catalog', playersPerSide: perSide
+    });
+    if (game.lineups) game.lineups = resizeLineups(game.lineups, perSide);
     if (game.sofascore && game.sofascore.sync) game.sofascore.sync.competition = false;
   }
 
@@ -881,7 +920,7 @@
   }
 
   window.PlacarCatalogApply = {
-    isRoblox, matchesPerson, upsertRoblox, playerByName, linkLineupPlayer, refreshLineup, swapLineup, sameSlot, BASE_CATEGORIES, categories, categoryName, isVariant, teamLabel, teamFamily, variantOf, createVariant, refreshVariant, typedTeam, useCategoryTeams, playersPerSide, sideFormation,
+    isRoblox, matchesPerson, upsertRoblox, playerByName, linkLineupPlayer, refreshLineup, swapLineup, sameSlot, BASE_CATEGORIES, categories, categoryName, isVariant, teamLabel, teamFamily, variantOf, createVariant, refreshVariant, typedTeam, useCategoryTeams, playersPerSide, sideFormation, resizeLineupTeam, resizeLineups,
     sofaPhoto, fillSofaPhotos, benchMaxOf, catalogBench,
     cleanRosterList, cleanRosterMarks, cleanRoster,
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
