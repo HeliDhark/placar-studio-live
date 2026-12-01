@@ -1583,17 +1583,30 @@
       await link.request('SetCurrentSceneTransition', { transitionName: cut.transitionName });
       await link.request('SetCurrentProgramScene', { sceneName });
     };
-    $('#vinhetaShowButton').addEventListener('click', () => {
+    let vinhetaTurn = 0;
+    $('#vinhetaShowButton').addEventListener('click', async () => {
       const kind = $('#vinhetaKind').value;
       const text = $('#vinhetaText').value.trim();
       if (kind === 'custom' && !text) return control.toast('Escreva o texto da vinheta.', true);
       const scene = $('#obsSceneTarget').value;
+      if (scene && !obs()) return;
       const link = scene ? obs() : null;
-      if (scene && !link) return;
+      const obsLink = window.PlacarObsLink;
       const id = Date.now();
-      control.queuePatch({ visual: { vinhetaShow: { id, action: 'show', kind, text, sound: $('#vinhetaSound').checked } } });
-      // A cena só troca depois que a tela do placar avisa que a vinheta começou (ela cobre tudo de 1,2 s a 4,9 s).
+      vinhetaTurn = id;
       clearTimeout(vinhetaCut);
+      let via = '';
+      // Com o OBS ligado, a vinheta sai por uma fonte só dela, por cima da cena no ar e da de destino.
+      if (obsLink && obsLink.connected() && window.PlacarObsScene) {
+        try {
+          const current = await obsLink.request('GetCurrentProgramScene');
+          await window.PlacarObsScene.ensureVinheta([current.currentProgramSceneName || current.sceneName, scene]);
+          via = 'fonte';
+        } catch (error) { control.toast(`${error.message} A vinheta vai pela tela do placar.`, true); }
+        if (vinhetaTurn !== id) return;
+      }
+      control.queuePatch({ visual: { vinhetaShow: { id, action: 'show', kind, text, via, sound: $('#vinhetaSound').checked } } });
+      // A cena só troca depois que a tela do placar avisa que a vinheta começou (ela cobre tudo de 1,2 s a 4,9 s).
       const limit = Date.now() + VINHETA_WAIT;
       const watch = () => {
         if ((state().visual.vinhetaShow || {}).id !== id) return;
@@ -1602,14 +1615,14 @@
           return;
         }
         if (Date.now() > limit) {
-          control.toast(`A vinheta não apareceu: nenhuma tela do placar no Modelo SporTV está à vista (aba escondida ou fonte fora da cena no ar).${link ? ' A cena do OBS não foi trocada.' : ''}`, true);
+          control.toast(`A vinheta não apareceu: nenhuma tela dela está à vista (OBS desconectado, aba escondida ou fonte fora da cena no ar).${link ? ' A cena do OBS não foi trocada.' : ''}`, true);
           return;
         }
         vinhetaCut = setTimeout(watch, 100);
       };
       vinhetaCut = setTimeout(watch, 100);
     });
-    $('#vinhetaHideButton').addEventListener('click', () => { clearTimeout(vinhetaCut); control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'hide' } } }); });
+    $('#vinhetaHideButton').addEventListener('click', () => { vinhetaTurn = 0; clearTimeout(vinhetaCut); control.queuePatch({ visual: { vinhetaShow: { id: Date.now(), action: 'hide' } } }); });
     const wipe = async transitionName => {
       const sceneName = $('#obsSceneTarget').value;
       if (!sceneName) return control.toast('Leia as cenas e escolha para qual trocar.', true);

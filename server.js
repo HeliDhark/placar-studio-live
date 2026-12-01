@@ -1252,6 +1252,7 @@ function migrateSourceFields(game, original) {
 }
 
 const overlayOnAir = new Map();
+let vinhetaAlive = 0;
 // Mesa: fila de artes preparadas e replays salvos (arquivo do OBS ligado ao lance).
 function normalizeMesa(source) {
   const value = safeObject(source) ? source : {};
@@ -1430,7 +1431,7 @@ function migrateState(value) {
   };
   const vinheta = safeObject(value.visual.vinhetaShow) ? value.visual.vinhetaShow : {};
   value.visual.vinhetaStarted = Math.max(0, Math.floor(Number(value.visual.vinhetaStarted) || 0));
-  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', kind: ['highlights', 'halftime', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40), sound: vinheta.sound !== false };
+  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', via: vinheta.via === 'fonte' ? 'fonte' : '', kind: ['highlights', 'halftime', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40), sound: vinheta.sound !== false };
   const split = safeObject(value.visual.splitShow) ? value.visual.splitShow : {};
   const splitSeconds = Math.round(Number(split.seconds) || 0);
   value.visual.splitShow = {
@@ -4123,6 +4124,12 @@ const server = http.createServer(async (req, res) => {
         if (client && overlayOnAir.size < 40) overlayOnAir.set(client, { at: now, visual: cleanId(body.visual), hidden: body.hidden === true, items: (Array.isArray(body.items) ? body.items : []).filter(safeObject).slice(0, 20).map(item => ({ label: cleanText(item.label, 40), key: cleanText(item.key, 30) })) });
         return sendJson(res, 200, { ok: true });
       }
+    }
+
+    // Fonte só da vinheta: o pedido, o volume e o sinal de vida (o painel espera ela carregar).
+    if (url.pathname === '/api/vinheta') {
+      if (req.method === 'POST') vinhetaAlive = Date.now();
+      return sendJson(res, 200, { show: state.visual.vinhetaShow, volume: state.visual.trackVolume, alive: Date.now() - vinhetaAlive < 1500 });
     }
 
     // A tela do placar avisa que a vinheta pedida começou a aparecer.

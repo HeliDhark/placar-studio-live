@@ -148,14 +148,55 @@
       thumbs.set(sceneName, imageData);
     } catch {} finally { delete image.dataset.busy; }
   }
+  // Prévia: leve (1 foto por segundo), normal (uma foto atrás da outra, sem acumular) ou lisa (NO AR é o vídeo da Câmera
+  // Virtual do OBS, só no computador dele). Miniaturas: uma a cada 2 segundos.
   let thumbIndex = 0;
-  function tickImages() {
-    if (!open() || document.hidden || !online()) return;
-    shoot($('#mesaProgramImage'), obs.program, 640);
-    shoot($('#mesaNextImage'), next, 640);
-    const images = [...document.querySelectorAll('#mesaScenes img')];
+  let video = null;
+  const mode = () => (['light', 'normal', 'smooth'].includes(saved.preview) ? saved.preview : 'normal');
+  const visible = () => open() && !document.hidden && online();
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function previewLoop(image, sceneName, skip) {
+    for (;;) {
+      if (visible() && !skip()) await shoot(image, sceneName(), mode() === 'light' ? 640 : 480);
+      await pause(!visible() ? 500 : mode() === 'light' ? 1000 : 60);
+    }
+  }
+  function tickThumbs() {
+    if (!visible()) return;
+    const images = [...document.querySelectorAll('#mesaScenes img')].filter(image => ![obs.program, next].includes(image.dataset.scene));
+    // A do ar e a próxima já têm foto nova.
+    document.querySelectorAll('#mesaScenes img').forEach(image => { if ([obs.program, next].includes(image.dataset.scene) && thumbs.has(image.dataset.scene)) image.src = thumbs.get(image.dataset.scene); });
     if (images.length) { const image = images[thumbIndex % images.length]; thumbIndex += 1; shoot(image, image.dataset.scene, 240); }
   }
+  function stopVideo() {
+    if (!video) return;
+    video.getTracks().forEach(track => track.stop());
+    video = null;
+    $('#mesaProgramVideo').srcObject = null;
+    $('#mesaProgramVideo').hidden = true;
+  }
+  async function startVideo() {
+    if (video) return;
+    try {
+      if (!navigator.mediaDevices) throw new Error('a câmera só funciona abrindo o painel em 127.0.0.1');
+      const status = await request('GetVirtualCamStatus');
+      if (!status.outputActive) await request('StartVirtualCam');
+      const ask = await navigator.mediaDevices.getUserMedia({ video: true });
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      ask.getTracks().forEach(track => track.stop());
+      const camera = devices.find(item => item.kind === 'videoinput' && /obs/i.test(item.label));
+      if (!camera) throw new Error('a Câmera Virtual do OBS não apareceu neste computador');
+      video = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: camera.deviceId }, width: { ideal: 1280 }, frameRate: { ideal: 30 } } });
+      $('#mesaProgramVideo').srcObject = video;
+      $('#mesaProgramVideo').hidden = false;
+    } catch (error) {
+      stopVideo();
+      save({ preview: 'normal' });
+      $('#mesaPreview').value = 'normal';
+      toast(`Prévia lisa: ${error.message}. Fica a normal.`, true);
+    }
+  }
+  function applyPreview() { if (mode() === 'smooth' && open() && online()) startVideo(); else stopVideo(); }
 
   // ---- Estado do OBS ----
   async function readStatus() {
@@ -449,7 +490,7 @@
   }
   // Medidores de áudio pesam: só com a Mesa aberta.
   const METERS = 65536;
-  function follow() { if (online()) link().subscribe(open() ? METERS : 0); }
+  function follow() { applyPreview(); if (online()) link().subscribe(open() ? METERS : 0); }
   function connected() {
     follow();
     readScenes().catch(error => toast(error.message, true));
@@ -508,6 +549,8 @@
     $('#mesaReplayAuto').addEventListener('change', event => save({ autoReplay: event.target.checked }));
     $('#mesaReplayBack').checked = saved.replayBack !== false;
     $('#mesaReplayBack').addEventListener('change', event => save({ replayBack: event.target.checked }));
+    $('#mesaPreview').value = mode();
+    $('#mesaPreview').addEventListener('change', event => { save({ preview: event.target.value }); applyPreview(); });
     ['#mesaWithArt', '#mesaClear'].forEach(selector => { const key = selector.slice(1); $(selector).checked = key in saved ? Boolean(saved[key]) : selector === '#mesaWithArt'; $(selector).addEventListener('change', event => save({ [key]: event.target.checked })); });
     document.querySelectorAll('[data-mesa-jump]').forEach(node => node.addEventListener('click', () => $(node.dataset.mesaJump).scrollIntoView({ behavior: 'smooth', block: 'start' })));
     document.addEventListener('keydown', event => {
@@ -527,7 +570,9 @@
     renderStatus();
   }
   control.registerArea('mesa', { render, bind, onOpen: () => { follow(); render(); if (online()) connected(); readOnAir(); } });
-  setInterval(tickImages, 1000);
+  previewLoop($('#mesaNextImage'), () => next, () => false);
+  previewLoop($('#mesaProgramImage'), () => obs.program, () => Boolean(video));
+  setInterval(tickThumbs, 2000);
   setInterval(() => { if (open()) { renderGame(); readOnAir(); } }, 1000);
   setInterval(() => { if (open() && online()) readStatus().catch(() => {}); else if (open()) renderStatus(); }, 2000);
   document.querySelectorAll('[data-page-target]').forEach(node => node.addEventListener('click', () => setTimeout(follow, 0)));

@@ -215,6 +215,8 @@
     const asked = Object.entries((patch && patch.visual) || {}).filter(([, value]) => value && value.action === 'show').map(([key]) => key);
     if (!asked.length) return '';
     const templates = templatesOn(state);
+    // Vinheta pela fonte própria do OBS não depende do modelo das cenas.
+    if (asked.length === 1 && asked[0] === 'vinhetaShow' && patch.visual.vinhetaShow.via === 'fonte') return '';
     if (asked.some(key => SPORTV_ONLY.includes(key)) && !templates.includes('sportv')) return 'Essa arte só existe no Modelo SporTV, e nenhuma cena ligada usa ele.';
     if (asked.some(key => NOT_SOMA.includes(key)) && !templates.some(template => template !== 'soma')) return 'O Modelo Soma não tem essa arte, e nenhuma cena ligada usa outro modelo.';
     return '';

@@ -65,7 +65,13 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
 `;
   }
 
-  window.PlacarObsSceneRules = { transformFor, scenePlan, boardAddress, isBoardUrl, cutsToModel, modelToCuts, livepixCss, ALERT };
+  // Fonte só da vinheta, deste painel (localhost = 127.0.0.1).
+  function isVinhetaUrl(value, wanted) {
+    const pick = url => { const match = text(url).match(/^https?:\/\/([^/]+)\/vinheta\.html/i); return match ? match[1].toLowerCase().replace(/^(localhost|\[::1\])(?=:|$)/, '127.0.0.1') : ''; };
+    return Boolean(pick(value)) && pick(value) === pick(wanted);
+  }
+
+  window.PlacarObsSceneRules = { isVinhetaUrl, transformFor, scenePlan, boardAddress, isBoardUrl, cutsToModel, modelToCuts, livepixCss, ALERT };
   if (typeof document === 'undefined' || !document.getElementById('obsRemoverPage')) return;
 
   // ---- Página ----
@@ -227,6 +233,45 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
     try { await navigator.clipboard.writeText(await currentCss()); toast('CSS copiado. Cole no "CSS personalizado" da fonte do navegador (860 × 240).'); } catch (error) { toast(error.message, true); }
   });
 
+  // ---- Vinheta numa fonte própria ----
+  // Cria "Vinheta SporTV" (uma vez) e põe por cima das cenas pedidas; nada do que já existe é mexido ou apagado.
+  const VINHETA_NAME = 'Vinheta SporTV';
+  async function ensureVinheta(scenes) {
+    const url = `${new URL(control.activeOverlayUrl()).origin}/vinheta.html`;
+    const { inputs: list = [] } = await request('GetInputList', { inputKind: 'browser_source' });
+    let name = '';
+    for (const item of list) {
+      const settings = (await request('GetInputSettings', { inputName: item.inputName })).inputSettings || {};
+      if (isVinhetaUrl(settings.url, url)) { name = item.inputName; break; }
+    }
+    const video = await request('GetVideoSettings').catch(() => ({}));
+    const transform = { positionX: 0, positionY: 0, rotation: 0, alignment: 5, boundsType: 'OBS_BOUNDS_STRETCH', boundsAlignment: 0, boundsWidth: Number(video.baseWidth) || 1920, boundsHeight: Number(video.baseHeight) || 1080 };
+    for (const sceneName of [...new Set(scenes.filter(Boolean))]) {
+      let items = (await request('GetSceneItemList', { sceneName })).sceneItems || [];
+      let item = name && items.find(entry => entry.sourceName === name);
+      if (!item) {
+        let sceneItemId;
+        if (!name) {
+          const taken = new Set((await request('GetInputList')).inputs.map(entry => entry.inputName));
+          name = VINHETA_NAME;
+          for (let n = 2; taken.has(name); n += 1) name = `${VINHETA_NAME} ${n}`;
+          ({ sceneItemId } = await request('CreateInput', { sceneName, inputName: name, inputKind: 'browser_source', inputSettings: { url, width: 1920, height: 1080, fps: 60, fps_custom: true, reroute_audio: false, shutdown: false, restart_when_active: false }, sceneItemEnabled: true }));
+        } else ({ sceneItemId } = await request('CreateSceneItem', { sceneName, sourceName: name, sceneItemEnabled: true }));
+        await request('SetSceneItemTransform', { sceneName, sceneItemId, sceneItemTransform: transform });
+        items = (await request('GetSceneItemList', { sceneName })).sceneItems || [];
+        item = items.find(entry => entry.sceneItemId === sceneItemId) || { sceneItemId };
+      } else if (item.sceneItemEnabled === false) await request('SetSceneItemEnabled', { sceneName, sceneItemId: item.sceneItemId, sceneItemEnabled: true });
+      if (items.length > 1 && items[items.length - 1] && items[items.length - 1].sceneItemId !== item.sceneItemId) await request('SetSceneItemIndex', { sceneName, sceneItemId: item.sceneItemId, sceneItemIndex: items.length - 1 });
+    }
+    // A fonte acabou de ser criada ou estava parada: espera ela dar sinal de vida.
+    for (let i = 0; i < 40; i += 1) {
+      const { alive } = await (await fetch('/api/vinheta', { cache: 'no-store' })).json();
+      if (alive) return name;
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    throw new Error(`A fonte "${name}" do OBS não abriu. Confira se ela aparece na cena.`);
+  }
+
   // ---- Modelos de recorte ----
   const models = () => saved.models || {};
   function renderModels(keep) {
@@ -335,6 +380,7 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
 
   window.PlacarObsScene = {
     program: () => (link().connected() ? program : null),
+    ensureVinheta,
     changed: type => { if (['CurrentProgramSceneChanged', 'SceneItemEnableStateChanged', 'SceneItemCreated', 'SceneItemRemoved'].includes(type)) readProgram(); },
     connected: () => { readProgram(); return check().catch(error => toast(error.message, true)); }
   };
