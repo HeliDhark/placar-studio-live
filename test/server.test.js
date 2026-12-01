@@ -50,6 +50,36 @@ test.beforeEach(async () => {
   await json('/api/reset', { method: 'POST' });
 });
 
+test('duas abas conciliam resultados independentes e um fechamento conflitante mantém a rodada aberta', async () => {
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(projectRoot, 'public/js/patch-queue.js'), 'utf8'), { window });
+  const guarded = window.PlacarPatchQueue.competitionRequest;
+  const post = body => fetch(origin + '/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const teams = ['a', 'b', 'c', 'd'].map(id => ({ id, name: id.toUpperCase() }));
+  const typed = { id: 'digitado', groupId: 'main', homeId: 'a', awayId: 'b', round: 1, homeScore: 2, awayScore: 1, status: 'finished' };
+  const initial = await (await post({ catalog: { teams, competitions: [{ id: 'liga', name: 'Liga', tableMode: 'matches', participantIds: teams.map(team => team.id) }] },
+    visual: { liveRounds: { liga: { games: [typed] } } } })).json();
+  const game = (id, homeId, awayId) => ({ ...typed, id, homeId, awayId, startAt: 0, source: 'manual', eventId: '' });
+  const saved = game('jogo', 'a', 'b');
+  const independent = game('outro', 'c', 'd');
+  const change = (base, matches, extra) => guarded(base, { catalog: { ...base.catalog, competitions: [{ ...base.catalog.competitions[0], matches }] }, ...extra });
+  const response = await Promise.all([post(change(initial, [saved])), post(change(initial, [independent]))]);
+  assert.deepEqual(response.map(item => item.status), [200, 200]);
+  const both = await json('/api/state');
+  assert.deepEqual(both.catalog.competitions[0].matches.map(item => item.id).sort(), ['jogo', 'outro']);
+  assert.equal((await post(change(initial, [{ ...saved, homeScore: 9 }], { visual: { liveRounds: { liga: { games: [], closedGameId: 'fechado' } } } }))).status, 409);
+  const conflict = await post(change(initial, [game('choque', 'a', 'd')]));
+  assert.equal(conflict.status, 409);
+  const latest = await conflict.json();
+  assert.equal(latest.code, 'competition_conflict');
+  assert.equal(latest.state.visual.liveRounds.liga.games.length, 1);
+  assert.equal(latest.state.visual.liveRounds.liga.closedGameId, '');
+  assert.equal(latest.state.catalog.competitions[0].matches.find(item => item.id === 'jogo').homeScore, 2);
+  const legacy = await (await post({ catalog: { competitions: [{ id: 'liga', name: 'Novo nome' }] } })).json();
+  assert.equal(legacy.catalog.competitions[0].matches.length, 2);
+  assert.equal(legacy.catalog.competitions[0].tableMode, 'matches');
+});
+
 test('serve painel, overlay e estado inicial', async () => {
   const [control, overlay, state, remotePanel] = await Promise.all([
     fetch(`${origin}/control.html`),
@@ -491,7 +521,7 @@ test('banco: editor de formato e classificação na competição e IDs nas plata
 test('banco em árvore: lista de lugares, cartão do lugar e editores abertos pelo lugar (v1.0.50)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['catalogTree', 'catalogPlaceCard', 'catalogPlaceAddChild', 'catalogPlaceNewCompetition', 'catalogPlaceNewClub', 'catalogPlaceNewNational', 'catalogCompetitionCopyFrom', 'catalogCompetitionOutside', 'catalogCompetitionNewTeam', 'catalogTeamClose', 'sofascoreBancoStatus', 'catalogCompetitionImport', 'catalogCompetitionImportStatus']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/catalog-tree.js?v=1.0.165'));
+  assert.ok(html.includes('js/catalog-tree.js?v=1.0.166'));
   assert.ok(!/data-catalog-panel="structure"|catalogTeamCountry|catalogCompetitionOrganizer|catalogCompetitionGuests/.test(html), 'sai a estrutura antiga');
 });
 
@@ -1357,12 +1387,13 @@ test('valor manual permanece mesmo com leitura logo depois do clique', async () 
   assert.equal((await json('/api/state')).match.scoreHome, 1);
 });
 
-test('menu do painel tem as seis áreas na ordem e nomes únicos', async () => {
+test('menu do painel tem as sete áreas na ordem e nomes únicos', async () => {
   const html = await (await fetch(`${origin}/control.html`)).text();
-  const targets = [...html.matchAll(/data-page-target="([a-z]+)"/g)].map(match => match[1]);
+  const menu = html.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)[0];
+  const targets = [...menu.matchAll(/data-page-target="([a-z]+)"/g)].map(match => match[1]);
   assert.deepEqual(targets, ['live', 'mesa', 'prepare', 'scenes', 'library', 'obsremove', 'settings']);
-  for (const label of ['Ao vivo', 'Mesa', 'Preparar jogo', 'Cenas do OBS', 'Banco esportivo', 'OBS', 'Ajustes']) assert.match(html, new RegExp(`>${label}<`));
-  assert.doesNotMatch(html, />Partidas</);
+  for (const label of ['Ao vivo', 'Mesa', 'Preparar jogo', 'Cenas do OBS', 'Banco esportivo', 'OBS', 'Ajustes']) assert.match(menu, new RegExp(`>${label}<`));
+  assert.doesNotMatch(menu, />Partidas</);
   assert.doesNotMatch(html, /Visual 1/);
   assert.match(html, /data-page="prepare"/);
 });
@@ -2400,7 +2431,7 @@ test('substituições retroativas e correção de minutos: suprime animações n
 test('alimentadores: cartão Tabelas com as chaves da rodada e da tabela oficial do SofaScore (v1.0.48)', async () => {
   const html = await fetch(`${origin}/control.html`).then(response => response.text());
   for (const id of ['tableFeedToggle', 'tableFeedInfo', 'tableFeedRegister', 'tableOfficialToggle', 'tableOfficialInfo']) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.ok(html.includes('js/round-feed.js?v=1.0.165'));
+  assert.ok(html.includes('js/round-feed.js?v=1.0.166'));
   const overlay = await fetch(`${origin}/overlay.html`).then(response => response.text());
   assert.ok(!html.includes('?v=1.0.51') && !overlay.includes('?v=1.0.51'));
 });

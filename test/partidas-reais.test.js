@@ -10,7 +10,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const window = {};
 const context = vm.createContext({ window, Date, Math, JSON, Number, String, Object, Array, Set, Map, Infinity });
-['common.js', 'standings.js', 'knockout.js', 'real-games.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, 'public/js', file), 'utf8'), context, { filename: file }));
+['common.js', 'standings.js', 'knockout.js', 'round-feed.js', 'real-games.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, 'public/js', file), 'utf8'), context, { filename: file }));
 const R = window.PlacarRealGames;
 const at = (day, hour) => new Date(2026, 11, day, hour).getTime() / 1000;
 const team = (id, name) => ({ id, name, abbr: name.slice(0, 3).toUpperCase() });
@@ -58,12 +58,62 @@ test('copa: o próximo jogo do confronto aberto; na volta o mando inverte', () =
   const back = pick(cup(2, tie('f', { leg1: { home: 1, away: 0 }, nextLeg: 2 })));
   assert.equal(back[0].home.name, 'Palmeiras');
   assert.equal(back[0].stage, 'Final · volta');
+  const mixed = cup(1, tie('f'));
+  mixed.catalog.competitions[1].matches = [{ id: 'liga', round: 1, homeId: 'gre', awayId: 'pal', startAt: at(1, 16), status: 'finished', homeScore: 0, awayScore: 0 }];
+  assert.deepEqual(pick(mixed).map(row => row.stage), ['Final', '1ª rodada']);
 });
 
 test('data curta e comprida', () => {
   assert.match(R.whenShort(at(6, 16)), /^Dom 06\/12 · 16:00$/);
   assert.match(R.whenLong(at(6, 16)), /^Domingo, 06\/12 - 16:00$/);
   assert.equal(R.whenShort(0), '');
+});
+
+test('partidas do Banco aparecem por rodada e grupo mesmo com a tabela no modo manual', () => {
+  const data = state({ rounds: { br: {} } });
+  const competition = data.catalog.competitions[0];
+  competition.format.groups = [{ id: 'g', name: 'Grupo A' }];
+  const match = { id: 'ida', groupId: 'g', round: 1, homeId: 'fla', awayId: 'pal', status: 'finished', homeScore: 0, awayScore: 2 };
+  competition.matches = [match, { ...match, id: 'volta', round: 2, homeId: 'pal', awayId: 'fla', status: 'pending', startAt: at(6, 16) },
+    { ...match, id: 'cancelado', round: 3, status: 'notPlayed' }];
+  const rows = R.list(data);
+  assert.equal(rows.length, 3);
+  assert.match(R.label(rows.find(row => row.status === 'finished')), /0 x 2, encerrado/);
+  assert.match(R.label(rows.find(row => row.status === 'notPlayed')), /não realizado/i);
+  assert.deepEqual([...R.upcoming(data, 'br')].map(row => [row.home.id, row.stage]), [['pal', '2ª rodada · Grupo A']]);
+  assert.equal(new Set(rows.map(row => row.key)).size, 3);
+});
+
+test('Banco e edição coexistem sem repetir evento, ida ou volta, e preservam eventos distintos', () => {
+  const data = state({ rounds: { br: {} } });
+  const competition = data.catalog.competitions[0];
+  competition.sofaSeason = { tournamentId: '123', id: '2026' };
+  const calendarGame = (eventId, round, homeName, awayName) => ({ eventId, round, homeName, awayName, status: 'pending', startAt: at(round, 16) });
+  data.visual.liveRounds.br.calendar = { tournamentId: '123', seasonId: '2026', games: [
+    calendarGame('e1', 1, 'Flamengo', 'Palmeiras'), calendarGame('e2', 2, 'Palmeiras', 'Flamengo'),
+    calendarGame('e3', 3, 'Flamengo', 'Palmeiras'), calendarGame('e4', 4, 'Cruzeiro', 'Grêmio')
+  ] };
+  const match = { round: 1, groupId: 'main', homeId: 'fla', awayId: 'pal', status: 'finished', homeScore: 2, awayScore: 0, source: 'manual' };
+  competition.matches = [
+    { ...match, id: 'vinculado', eventId: 'e1' },
+    { ...match, id: 'volta', round: 2, homeId: 'pal', awayId: 'fla', status: 'notPlayed' },
+    { ...match, id: 'outro', round: 3, eventId: 'e5' },
+    { ...match, id: 'novo', round: 5, status: 'pending' }
+  ];
+  const rows = R.list(data);
+  assert.equal(rows.length, 6);
+  assert.equal(new Set(rows.map(row => row.key)).size, rows.length);
+  assert.deepEqual([...R.upcoming(data, 'br')].map(row => row.stage), ['3ª rodada', '4ª rodada', '5ª rodada']);
+  assert.equal(rows.filter(row => row.status === 'finished').length, 2);
+});
+
+test('o placar ao vivo continua disponível quando o jogo cadastrado ainda está por jogar', () => {
+  const data = state();
+  data.catalog.competitions[0].matches = [{ id: 'm', round: 38, homeId: 'gre', awayId: 'fla', status: 'pending' }];
+  const rows = R.list(data);
+  assert.equal(rows.length, 4);
+  assert.match(R.label(rows.find(item => item.status === 'live')), /1 x 0, ao vivo/);
+  assert.equal(R.upcoming(data, 'br').length, 2);
 });
 
 test('painel: rodada na aba Jogos, prévia com escolha, e "Outro jogo" abre os campos', () => {

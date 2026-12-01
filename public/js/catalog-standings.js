@@ -96,9 +96,13 @@
       const catalog = options.getCatalog ? options.getCatalog() : { teams: [] };
       const teams = new Map((catalog.teams || []).map(team => [team.id, team]));
       const rows = draft.standings[groupId] || (draft.standings[groupId] = []);
-      const table = S().standingsTable({ format: draft.format, standings: draft.standings, manualOrder: draft.manualOrder }, catalog, groupId);
+      const matchDraft = options.getMatchDraft ? options.getMatchDraft() || {} : {};
+      const derived = matchDraft.tableMode === 'matches';
+      const participants = options.getParticipants ? options.getParticipants() : [];
+      const table = S().standingsTable({ ...draft, ...matchDraft, participantIds: participants }, catalog, groupId);
       const box = $('#catalogStandings');
       box.textContent = '';
+      if (derived) box.appendChild(el('p', { class: 'hint', text: 'Os números vêm dos jogos encerrados. Para corrigir um resultado, abra a aba Jogos.' }));
       const head = el('div', { class: 'standings-row standings-head' }, ['Pos', 'Time', 'V', 'E', 'D', 'GP', 'GC', 'P', 'J', 'SG', 'Vaga garantida', ''].map(text => el('span', { text })));
       box.appendChild(head);
       // Ordem atual (para as setas do desempate manual entre empatados).
@@ -113,30 +117,36 @@
         render();
       };
       table.forEach((item, index) => {
-        const stored = rows.find(entry => entry.teamId === item.teamId);
+        const stored = rows.find(entry => entry.teamId === item.teamId) || { teamId: item.teamId, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
         const set = key => value => { stored[key] = value; render(); };
         const sameAbove = index > 0 && table[index - 1].tied && table[index - 1].p === item.p;
         const sameBelow = index < table.length - 1 && table[index + 1].tied && table[index + 1].p === item.p;
+        const inFixture = derived && (matchDraft.matches || []).some(game => (game.groupId || 'main') === groupId && [game.homeId, game.awayId].includes(item.teamId));
+        const canRemove = !derived || (!inFixture && (groups().length || !participants.includes(item.teamId)));
         box.appendChild(el('div', { class: 'standings-row' }, [
           el('span', { class: 'standings-pos', style: item.zone ? `box-shadow: inset 4px 0 0 ${item.zone.color}` : null, title: item.zone ? item.zone.name : '', text: `${item.position}${item.guaranteed ? '•' : ''}` }),
           el('span', { class: 'standings-team', text: `${item.abbr} ${item.name}` }),
-          numberInput(stored.w, set('w')), numberInput(stored.d, set('d')), numberInput(stored.l, set('l')), numberInput(stored.gf, set('gf')), numberInput(stored.ga, set('ga')),
+          ...['w', 'd', 'l', 'gf', 'ga'].map(key => derived ? el('span', { text: String(item[key]) }) : numberInput(stored[key], set(key))),
           el('b', { text: String(item.p) }), el('span', { text: String(item.j) }), el('span', { text: String(item.sg) }),
           // Vaga garantida (ex.: campeão de outra competição): a cor da faixa escolhida em qualquer posição.
-          el('select', { class: 'standings-guaranteed', title: 'Vaga garantida', onchange: event => { if (event.target.value) stored.guaranteed = event.target.value; else delete stored.guaranteed; render(); } },
+          el('select', { class: 'standings-guaranteed', title: 'Vaga garantida', onchange: event => {
+            if (event.target.value) { if (!rows.includes(stored)) rows.push(stored); stored.guaranteed = event.target.value; } else delete stored.guaranteed;
+            render();
+          } },
             [el('option', { value: '', text: 'Vaga garantida: —' }), ...draft.format.zones.filter(zone => zone.name).map(zone => el('option', { value: zone.name, text: zone.name, selected: stored.guaranteed === zone.name }))]),
           el('span', { class: 'standings-actions' }, [
             item.tied && sameAbove ? el('button', { class: 'chip small', text: '↑', title: 'Empate total: passar à frente', onclick: () => moveTied(item.teamId, -1) }) : null,
             item.tied && sameBelow ? el('button', { class: 'chip small', text: '↓', title: 'Empate total: passar para trás', onclick: () => moveTied(item.teamId, 1) }) : null,
-            el('button', { class: 'chip small', text: '×', title: 'Tirar da tabela', onclick: () => { draft.standings[groupId] = rows.filter(entry => entry.teamId !== item.teamId); render(); } })
+            canRemove && el('button', { class: 'chip small', text: '×', title: 'Tirar da tabela', onclick: () => { draft.standings[groupId] = rows.filter(entry => entry.teamId !== item.teamId); render(); } })
           ])
         ]));
       });
       // Adicionar times (participantes da competição que ainda não estão em nenhuma tabela dela).
       // Só as tabelas em uso contam: as dos grupos (com grupos) ou a única.
       const activeKeys = groups().length ? groups().map(group => group.id) : ['main'];
-      const inAny = new Set(activeKeys.flatMap(key => draft.standings[key] || []).map(entry => entry.teamId));
-      const candidates = (options.getParticipants ? options.getParticipants() : []).filter(id => teams.has(id) && !inAny.has(id));
+      if (derived && !groups().length) return;
+      const inAny = new Set(activeKeys.flatMap(key => S().tableRows({ ...draft, ...matchDraft, participantIds: participants }, key)).map(entry => entry.teamId));
+      const candidates = participants.filter(id => teams.has(id) && !inAny.has(id));
       const add = el('select', { class: 'standings-add' }, [el('option', { value: '', text: candidates.length ? 'Escolha o time' : 'Todos os participantes já estão na tabela' }), ...candidates.map(id => el('option', { value: id, text: teams.get(id).name }))]);
       const blankRow = teamId => ({ teamId, w: 0, d: 0, l: 0, gf: 0, ga: 0 });
       box.appendChild(el('div', { class: 'standings-line' }, [

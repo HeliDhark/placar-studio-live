@@ -32,6 +32,49 @@
 
   const number = value => Math.max(0, Math.floor(Number(value) || 0));
 
+  function rowsFromMatches(competition, groupId = 'main') {
+    const games = (competition.matches || []).filter(item => (item.groupId || 'main') === groupId);
+    const registered = (competition.standings || {})[groupId] || [];
+    const teams = new Set(registered.map(row => row.teamId));
+    if (groupId === 'main' && !((competition.format || {}).groups || []).length) {
+      (competition.participantIds || []).forEach(id => teams.add(id));
+    }
+    games.forEach(game => { teams.add(game.homeId); teams.add(game.awayId); });
+    const guaranteed = new Map(registered.map(row => [row.teamId, row.guaranteed]));
+    const rows = [...teams].map(teamId => ({ teamId, w: 0, d: 0, l: 0, gf: 0, ga: 0, guaranteed: guaranteed.get(teamId) || '' }));
+    return withRound(rows, { games: games.filter(game => game.status === 'finished') }, groupId);
+  }
+
+  function tableRows(competition, groupId = 'main') {
+    return competition.tableMode === 'matches' ? rowsFromMatches(competition, groupId) : (competition.standings || {})[groupId] || [];
+  }
+
+  const groupOf = item => item.groupId || 'main';
+  const sameFixture = (a, b) => groupOf(a) === groupOf(b) && a.homeId === b.homeId && a.awayId === b.awayId;
+  const matchDay = seconds => new Date(seconds * 1000).toDateString();
+  // undefined = jogo novo. null = identificação conflitante ou mais de um candidato.
+  function findFixture(list, game) {
+    const identified = list.filter(item => (item.id && item.id === game.id) || (item.eventId && String(item.eventId) === String(game.eventId)));
+    if (identified.length) {
+      const item = identified[0];
+      return identified.length === 1 && sameFixture(item, game)
+        && !(item.eventId && game.eventId && String(item.eventId) !== String(game.eventId))
+        && !(item.round && game.round && Number(item.round) !== Number(game.round)) ? item : null;
+    }
+    const matches = list.filter(item => sameFixture(item, game) && !(item.eventId && game.eventId && String(item.eventId) !== String(game.eventId))
+      && !(item.round && game.round && Number(item.round) !== Number(game.round))
+      && !(item.startAt && game.startAt && matchDay(item.startAt) !== matchDay(game.startAt)));
+    return matches.length > 1 ? null : matches[0];
+  }
+
+  function projectedGames(competition, games) {
+    return games.filter((game, index) => {
+      if (games.some((other, at) => at !== index && findFixture([other], game) !== undefined)) return false;
+      const fixture = findFixture(competition.matches || [], game);
+      return fixture === undefined || (fixture && fixture.status === 'pending');
+    });
+  }
+
   // Soma à tabela os jogos da rodada que estão ao vivo ou encerrados (cópia; a oficial não muda).
   function withRound(rows, round, groupId) {
     const map = new Map(rows.map(item => [item.teamId, { ...item }]));
@@ -71,7 +114,7 @@
 
   function baseRows(competition, catalog, groupId) {
     const teams = new Map(((catalog && catalog.teams) || []).map(team => [team.id, team]));
-    return (((competition.standings || {})[groupId]) || []).filter(item => teams.has(item.teamId)).map(item => {
+    return tableRows(competition, groupId).filter(item => teams.has(item.teamId)).map(item => {
       const team = teams.get(item.teamId);
       return { teamId: item.teamId, name: team.name || '', abbr: team.abbr || '', crest: team.crest || '', w: number(item.w), d: number(item.d), l: number(item.l), gf: number(item.gf), ga: number(item.ga), guaranteedZone: item.guaranteed || '' };
     });
@@ -80,9 +123,11 @@
   function standingsTable(competition, catalog, groupId = 'main', round = null) {
     if (!competition) return [];
     const zones = ((competition.format || {}).zones) || [];
-    const official = order(baseRows(competition, catalog, groupId), competition, groupId);
+    const base = baseRows(competition, catalog, groupId);
+    const official = order(base, competition, groupId);
     const officialPosition = new Map(official.map(item => [item.teamId, item.position]));
-    const rows = round ? order(withRound(baseRows(competition, catalog, groupId), round, groupId), competition, groupId) : official;
+    const projection = round && competition.tableMode === 'matches' ? { games: projectedGames(competition, round.games || []) } : round;
+    const rows = projection ? order(withRound(base, projection, groupId), competition, groupId) : official;
     return rows.map(item => {
       // Vaga garantida (ex.: campeão de outra competição): a cor da faixa escolhida, em qualquer posição.
       const guaranteed = item.guaranteedZone ? zones.find(entry => entry.name === item.guaranteedZone) || null : null;
@@ -127,11 +172,53 @@
     const next = copy(competition);
     const games = (next.round && next.round.games) || [];
     const finished = games.filter(game => (game.groupId || 'main') === groupId && game.status === 'finished');
+    if (next.tableMode === 'matches') {
+      const matches = next.matches || (next.matches = []);
+      const lastRound = matches.reduce((max, item) => groupOf(item) === groupId ? Math.max(max, item.round) : max, 0);
+      const done = new Set();
+      for (const game of finished) {
+        if (games.some(other => other !== game && findFixture([other], game) !== undefined)) continue;
+        const fixture = findFixture(matches, game);
+        if (fixture === null || !game.homeId || !game.awayId || game.homeId === game.awayId) continue;
+        if (fixture) {
+          if (fixture.status === 'notPlayed') continue;
+          if (fixture.status === 'pending') Object.assign(fixture, { status: 'finished', homeScore: number(game.homeScore), awayScore: number(game.awayScore) });
+          if (!fixture.eventId && game.eventId) fixture.eventId = String(game.eventId);
+          if (!fixture.startAt && game.startAt) fixture.startAt = number(game.startAt);
+        } else {
+          if (matches.length >= 1000 || !game.id) continue;
+          const occupied = new Set(matches.filter(item =>
+            [item.homeId, item.awayId].some(id => id === game.homeId || id === game.awayId)).map(item => Number(item.round)));
+          let round = Number(game.round);
+          if (!round) {
+            round = lastRound < 1000 ? lastRound + 1 : 1;
+            while (round <= 1000 && occupied.has(round)) round++;
+          }
+          if (!Number.isInteger(round) || round < 1 || round > 1000 || occupied.has(round)) continue;
+          matches.push({ id: game.id, groupId, round, homeId: game.homeId, awayId: game.awayId, startAt: number(game.startAt),
+            status: 'finished', homeScore: number(game.homeScore), awayScore: number(game.awayScore),
+            source: game.fromFeed ? 'sofascore' : 'manual', eventId: String(game.eventId || '') });
+        }
+        done.add(game);
+      }
+      next.round = { ...(next.round || {}), games: games.filter(game => !done.has(game)) };
+      return next;
+    }
     const rows = ((next.standings || {})[groupId]) || [];
     const summed = withRound(rows.map(item => ({ teamId: item.teamId, w: number(item.w), d: number(item.d), l: number(item.l), gf: number(item.gf), ga: number(item.ga) })), { games: finished }, groupId);
     next.standings = { ...(next.standings || {}), [groupId]: summed };
     next.round = { ...(next.round || {}), games: games.filter(game => !finished.includes(game)) };
     return next;
+  }
+
+  // A vaga da transmissão (ex. game_1) pode ser usada em várias partidas. O ID histórico
+  // identifica o evento ou o confronto; o hash mantém os IDs dos times dentro do limite de 80 caracteres.
+  function broadcastFixtureId(fixture) {
+    if (fixture.eventId) return 'transmissao_sofa_' + fixture.eventId;
+    const key = JSON.stringify([groupOf(fixture), fixture.homeId, fixture.awayId, fixture.round || 0, fixture.startAt || 0]);
+    let hash = 14695981039346656037n;
+    for (let i = 0; i < key.length; i++) hash = BigInt.asUintN(64, (hash ^ BigInt(key.charCodeAt(i))) * 1099511628211n);
+    return 'transmissao_' + hash.toString(36);
   }
 
   // Jogo da transmissão na rodada: o jogo ativo, se for desta competição e os dois times forem do Banco e da tabela.
@@ -142,11 +229,23 @@
     if (!homeId || !awayId) return null;
     const groups = ((competition.format || {}).groups) || [];
     const keys = groups.length ? groups.map(group => group.id) : ['main'];
-    const has = (key, id) => (((competition.standings || {})[key]) || []).some(item => item.teamId === id);
-    const groupId = keys.find(key => has(key, homeId) && has(key, awayId));
+    const belongs = key => {
+      const rows = tableRows(competition, key);
+      return [homeId, awayId].every(id => rows.some(row => row.teamId === id));
+    };
+    const eligible = keys.filter(belongs);
+    const groupId = competition.tableMode === 'matches' && eligible.length !== 1 ? null : eligible[0];
     if (!groupId) return null;
     const period = game.match.period;
     const status = period === 'PRE_GAME' || period === 'WARMUP' ? 'pending' : period === 'FINISHED' ? 'finished' : 'live';
+    if (competition.tableMode === 'matches') {
+      const round = String(game.match.round || '').trim().match(/^(?:rodada\s+)?(\d+)(?:[ªºa.]?\s*rodada)?$/i);
+      const url = String((game.sofascore || {}).url || '');
+      const event = url.match(/#id:(\d+)\b/i) || url.match(/[?&](?:id|eventId)=(\d+)\b/i) || url.match(/\/(\d+)\/?(?:[?#].*)?$/);
+      const fixture = { groupId, homeId, awayId, homeScore: number(game.match.scoreHome), awayScore: number(game.match.scoreAway), status,
+        fromBroadcast: true, round: round ? Number(round[1]) : 0, startAt: number(game.match.startAt), eventId: event ? event[1] : '' };
+      return { ...fixture, id: broadcastFixtureId(fixture) };
+    }
     return { id: 'broadcast', groupId, homeId, awayId, homeScore: number(game.match.scoreHome), awayScore: number(game.match.scoreAway), status, fromBroadcast: true };
   }
 
@@ -156,11 +255,35 @@
   // Mesmo par: transmissão > alimentador > digitado.
   // Tabela oficial ligada (official.enabled): o jogo que a tabela já contou (passou da base, ou sem base) fica fora,
   // inclusive o da transmissão (pelas bases do mesmo jogo na lista do SofaScore).
-  function liveRound(competition, games, game, closedGameId = '', feed = null, closedEventIds = [], official = null) {
+  function liveRound(competition, games, game, closedGameId = '', feed = null, closedEventIds = [], official = null, forClosing = false) {
     const closed = closedGameId && game && game.id === closedGameId;
     const linked = broadcastGame(competition, game);
     const pair = item => [item.homeId, item.awayId].sort().join('|');
     const closedEvents = new Set((closedEventIds || []).map(String));
+    if (competition && competition.tableMode === 'matches') {
+      const fed = feed && feed.enabled !== false ? (feed.games || []).filter(item => !item.unknown && item.homeId && item.awayId)
+        .map(item => ({ ...item, round: number(item.round || feed.round), fromFeed: true })) : [];
+      const twin = linked && findFixture(fed, linked);
+      const broadcast = linked && { ...linked, round: linked.round || (twin && twin.round), startAt: linked.startAt || (twin && twin.startAt),
+        eventId: linked.eventId || (twin && twin.eventId) || '' };
+      if (broadcast) broadcast.id = broadcastFixtureId(broadcast);
+      const stored = broadcast && closed && findFixture(competition.matches || [], broadcast);
+      const alreadyClosed = broadcast && (closedGameId === broadcast.id || (stored && stored.status === 'finished'));
+      const activeFeed = fed.filter(item => item !== twin && !closedEvents.has(String(item.eventId)));
+      const sources = broadcast ? [...fed, ...(twin ? [] : [broadcast])] : fed;
+      const typed = (games || []).filter(item => findFixture(sources, item) === undefined);
+      const combined = [...typed, ...activeFeed, ...(broadcast && !alreadyClosed && twin !== null && !closedEvents.has(String(broadcast.eventId)) ? [broadcast] : [])];
+      if (forClosing) {
+        const ended = combined.filter(item => item.status === 'finished');
+        const closedTypedIds = (games || []).filter(item => {
+          const source = findFixture(sources, item);
+          return ended.includes(source === twin && twin ? broadcast : source || item);
+        }).map(item => item.id);
+        return { games: combined, closedTypedIds, ambiguous: (games || []).some(item => item.status === 'finished' && findFixture(sources, item) === null)
+          || Boolean(broadcast && !alreadyClosed && broadcast.status === 'finished' && twin === null) };
+      }
+      return { games: projectedGames(competition, combined) };
+    }
     const keys = (((competition || {}).format || {}).groups || []).map(group => group.id);
     const played = id => {
       const row = (keys.length ? keys : ['main']).map(key => (((competition || {}).standings || {})[key] || []).find(item => item.teamId === id)).find(Boolean);
@@ -255,11 +378,11 @@
   // Competição feita à mão, sem tabela ainda: todos os participantes zerados (sem grupos; com grupos, os times são postos
   // neles no Banco). null = já tem tabela ou não dá para montar sozinho.
   function emptyTable(competition) {
-    if (!competition || ((competition.format || {}).groups || []).length || !(competition.participantIds || []).length) return null;
+    if (!competition || competition.tableMode === 'matches' || ((competition.format || {}).groups || []).length || !(competition.participantIds || []).length) return null;
     if (Object.values(competition.standings || {}).some(rows => rows.length)) return null;
     return { ...competition, standings: { ...(competition.standings || {}), main: competition.participantIds.map(teamId => ({ teamId, w: 0, d: 0, l: 0, gf: 0, ga: 0 })) } };
   }
 
   window.PlacarStandings = {
-    emptyTable, TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
+    emptyTable, rowsFromMatches, tableRows, TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
 })();

@@ -6,6 +6,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const dgram = require('dgram');
+const { isDeepStrictEqual } = require('node:util');
 const { exec, spawn } = require('child_process');
 const { RemotePanelTunnel } = require('./remote-panel-tunnel');
 const { createZipStream } = require('./zip-export');
@@ -352,6 +353,74 @@ function normalizeManualOrder(source, keys) {
   keys.forEach(key => { if (Array.isArray(value[key])) order[key] = uniqueIds(value[key], 64); });
   return order;
 }
+
+// Une mudanças de abas diferentes. Cada resultado só pode trocar o valor que o
+// operador viu, ou repetir um valor já salvo (a resposta pode se perder na rede).
+function mergeCompetitionChanges(current, changes, teamIds) {
+  if (!Array.isArray(changes)) return null;
+  const result = new Map(current.map(item => [item.id, item]));
+  for (const edit of changes) {
+    if (!safeObject(edit) || !edit.id || (edit.before !== null && edit.before?.id !== edit.id) || (edit.after !== null && edit.after?.id !== edit.id)) return null;
+    const { id, before, after } = edit;
+    const stored = result.get(id) || null;
+    if (isDeepStrictEqual(stored, after)) continue;
+    if (!stored || !after || !before) {
+      if (!isDeepStrictEqual(stored, before)) return null;
+      if (after) result.set(id, after); else result.delete(id);
+      continue;
+    }
+    if (stored.tableMode !== before.tableMode && !isDeepStrictEqual(before.matches, after.matches)) return null;
+    const merged = { ...stored };
+    for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (['__proto__', 'prototype', 'constructor'].includes(key)) return null;
+      if (key === 'matches' || isDeepStrictEqual(before[key], after[key])) continue;
+      if (!isDeepStrictEqual(stored[key], before[key]) && !isDeepStrictEqual(stored[key], after[key])) return null;
+      if (Object.hasOwn(after, key)) merged[key] = after[key]; else delete merged[key];
+    }
+    const previous = new Map((before.matches || []).map(match => [match.id, match]));
+    const wanted = new Map((after.matches || []).map(match => [match.id, match]));
+    const matches = new Map((stored.matches || []).map(match => [match.id, match]));
+    for (const key of new Set([...previous.keys(), ...wanted.keys()])) {
+      const old = previous.get(key), next = wanted.get(key), actual = matches.get(key);
+      if (isDeepStrictEqual(old, next) || isDeepStrictEqual(actual, next)) continue;
+      if (!isDeepStrictEqual(actual, old)) return null;
+      if (next) matches.set(key, next); else matches.delete(key);
+    }
+    merged.matches = [...matches.values()];
+    if (normalizeMatches(merged.matches, teamIds, merged.format?.groups || []).length !== merged.matches.length) return null;
+    result.set(id, merged);
+  }
+  return [...result.values()];
+}
+
+function normalizeMatches(source, teamIds, groups) {
+  const games = [], ids = new Set(), events = new Set(), occupied = new Set();
+  const validGroups = new Set(['main', ...groups.map(group => group.id)]);
+  const score = raw => (typeof raw === 'number' || typeof raw === 'string') && /^\d{1,2}$/.test(String(raw)) ? Number(raw) : null;
+  for (const row of Array.isArray(source) ? source : []) {
+    if (games.length >= 1000) break;
+    if (!safeObject(row)) continue;
+    const id = cleanId(row.id), groupId = cleanId(row.groupId) || 'main', round = Number(row.round);
+    const homeId = cleanId(row.homeId), awayId = cleanId(row.awayId);
+    const status = row.status;
+    const homeScore = status === 'finished' ? score(row.homeScore) : null;
+    const awayScore = status === 'finished' ? score(row.awayScore) : null;
+    const eventId = providerId(row.eventId);
+    if (!id || ids.has(id) || (eventId && events.has(eventId)) || !validGroups.has(groupId) ||
+        !Number.isSafeInteger(round) || round < 1 || round > 1000 || !teamIds.has(homeId) || !teamIds.has(awayId) ||
+        homeId === awayId || !['pending','finished','notPlayed'].includes(status) ||
+        (status === 'finished' && (homeScore === null || awayScore === null))) continue;
+    const slots = [homeId, awayId].map(team => JSON.stringify([round, team]));
+    if (slots.some(slot => occupied.has(slot))) continue;
+    slots.forEach(slot => occupied.add(slot));
+    ids.add(id);
+    if (eventId) events.add(eventId);
+    const timestamp = Number(row.startAt);
+    games.push({ id, round, groupId, homeId, awayId, startAt: Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= 253402300799 ? timestamp : 0,
+      status, homeScore, awayScore, source: row.source === 'sofascore' ? 'sofascore' : 'manual', eventId });
+  }
+  return games;
+}
 // Mata-mata da copa: fases da fase de início até a final (3º lugar opcional, antes da final) e confrontos.
 const KNOCKOUT_PHASES = [['r64', 32], ['r32', 16], ['r16', 8], ['qf', 4], ['sf', 2], ['final', 1]];
 const KNOCKOUT_START = ['r64', 'r32', 'r16', 'qf'];
@@ -388,6 +457,7 @@ function normalizeRound(source) {
   return {
     games: (Array.isArray(value.games) ? value.games : []).filter(safeObject).slice(0, 40).map((game, index) => ({
       id: cleanId(game.id) || `jogo_${index + 1}`, groupId: cleanId(game.groupId) || 'main', homeId: cleanId(game.homeId), awayId: cleanId(game.awayId),
+      ...(Number.isInteger(Number(game.round)) && Number(game.round) >= 1 && Number(game.round) <= 1000 ? { round: Number(game.round) } : {}),
       homeScore: Math.max(0, Math.min(99, Math.floor(Number(game.homeScore) || 0))), awayScore: Math.max(0, Math.min(99, Math.floor(Number(game.awayScore) || 0))),
       status: ['pending', 'live', 'finished'].includes(game.status) ? game.status : 'pending', fromBroadcast: game.fromBroadcast === true
     })).filter(game => game.homeId && game.awayId && game.homeId !== game.awayId)
@@ -577,7 +647,7 @@ function applyStandingsFeed(game, payload, target = state) {
   const feed = payload && payload.standingsFeed;
   if (!game || !safeObject(feed) || !Array.isArray(feed.rows) || !target || !safeObject(target.catalog)) return false;
   const competition = findFeedCompetition(game, cleanText(feed.tournamentId, 20), target, cleanText(feed.seasonId, 20));
-  if (!competition) return false;
+  if (!competition || competition.tableMode === 'matches') return false;
   const current = target.visual.liveRounds[competition.id];
   if (!current || !current.official || current.official.enabled !== true) return false;
   // Vários grupos no SofaScore: cada grupo do Banco (casado pela letra; o que falta é criado) recebe a sua tabela.
@@ -648,7 +718,7 @@ function competitionFeedTargets(target = state, now = Date.now()) {
     // Letreiro ligado nesta competição (ex.: copa sem "Jogos da rodada" ligado): lê a rodada também.
     const ticker = target && safeObject(target.visual) && safeObject(target.visual.tickerShow) ? target.visual.tickerShow : {};
     const wantRound = Boolean(item.feed && item.feed.enabled !== false) || (!season && forced) || (ticker.enabled === true && ticker.competitionId === competition.id);
-    const wantStandings = Boolean(item.official && item.official.enabled === true);
+    const wantStandings = competition.tableMode !== 'matches' && Boolean(item.official && item.official.enabled === true);
     const wantCup = Boolean(item.cup && item.cup.enabled === true);
     const calendar = sameEdition(item.calendar, season) ? item.calendar : null;
     const due = !calendar || now - (calendar.attemptedAt || calendar.updatedAt || 0) >= 15 * 60 * 1000;
@@ -726,6 +796,7 @@ function normalizeCatalog(source) {
     participantType: ['club', 'national', 'both'].includes(item.participantType) ? item.participantType : 'club',
     category: category(item.category), playersPerSide: playersPerSide(item.playersPerSide),
     participantIds: uniqueIds(item.participantIds, 500),
+    tableMode: item.tableMode === 'matches' ? 'matches' : 'manual', matches: item.matches,
     // Tabela: formato (modelo, pontos, desempate, faixas, grupos), classificação oficial, ordem manual e rodada.
     ...(() => {
       const format = normalizeStandingsFormat(item.format);
@@ -809,6 +880,7 @@ function normalizeCatalog(source) {
     // Participantes podem vir de qualquer lugar ("times de outros lugares"); só o tipo (clube/seleção) é conferido.
     const accepts = team => team && (item.participantType === 'both' || team.type === item.participantType);
     item.participantIds = item.participantIds.filter(id => accepts(teamById.get(id)));
+    item.matches = normalizeMatches(item.matches, teamIds, item.format.groups);
     // Tabela: só times que existem no Banco.
     Object.keys(item.standings).forEach(key => { item.standings[key] = item.standings[key].filter(row => teamIds.has(row.teamId)); });
     Object.keys(item.manualOrder).forEach(key => { item.manualOrder[key] = item.manualOrder[key].filter(id => teamIds.has(id)); });
@@ -4455,6 +4527,39 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/patch') {
       const patch = JSON.parse(await readBody(req, 120 * 1024 * 1024) || '{}');
+      const conflict = () => sendJson(res, 409, { code: 'competition_conflict', message: 'Outra alteração foi salva no Banco ou na rodada. Confira os dados atualizados antes de salvar novamente.', state });
+      if (patch.roundGuard) {
+        for (const [id, guard] of Object.entries(patch.roundGuard)) {
+          const live = state.visual.liveRounds[id] || {};
+          const requested = patch.visual?.liveRounds?.[id] || {};
+          for (const key of ['games', 'closedGameId', 'closedEventIds']) {
+            const actual = live[key] || (key === 'closedGameId' ? '' : []);
+            if (!isDeepStrictEqual(actual, guard[key]) && !isDeepStrictEqual(actual, requested[key])) return conflict();
+          }
+        }
+        delete patch.roundGuard;
+      }
+      if (Object.hasOwn(patch, 'competitionChanges')) {
+        const teams = patch.catalog?.teams || state.catalog.teams;
+        const teamIds = new Set(teams.map(team => team.id));
+        if (patch.catalogTeamIds && !isDeepStrictEqual(patch.catalogTeamIds, state.catalog.teams.map(team => team.id))
+            && !isDeepStrictEqual([...teamIds], state.catalog.teams.map(team => team.id))) return conflict();
+        delete patch.catalogTeamIds;
+        const competitions = mergeCompetitionChanges(state.catalog.competitions, patch.competitionChanges, teamIds);
+        if (!competitions) return conflict();
+        if (patch.catalog?.teams && competitions.some(item => (item.matches || []).some(game => !teamIds.has(game.homeId) || !teamIds.has(game.awayId)))) return conflict();
+        patch.catalog = { ...(patch.catalog || {}), competitions };
+        delete patch.competitionChanges;
+      } else if (Array.isArray(patch.catalog?.competitions)) {
+        // Painéis anteriores ao histórico não conhecem esses dois campos.
+        const existing = new Map(state.catalog.competitions.map(item => [item.id, item]));
+        for (const item of patch.catalog.competitions) {
+          const saved = item && existing.get(item.id);
+          if (!saved) continue;
+          if (!Object.hasOwn(item, 'matches')) item.matches = saved.matches;
+          if (!Object.hasOwn(item, 'tableMode')) item.tableMode = saved.tableMode;
+        }
+      }
       delete patch.events;
       if (fromTunnel(req) && safeObject(patch.mesa) && patch.mesa.replays !== undefined) patch.mesa.replays = obsBridge.filterReplays(patch.mesa.replays);
       const quietGameIds = [];

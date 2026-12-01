@@ -98,5 +98,37 @@
     return deepMerge(out, clone(newer));
   }
 
-  window.PlacarPatchQueue = { GAME_KEYS, diff, routeGames, apply, combine, deepMerge };
+  // Em vez de substituir todas as competições do Banco, envia apenas as alteradas e
+  // a versão de onde cada edição partiu. O servidor pode conciliar partidas distintas.
+  function competitionRequest(state, patch) {
+    const rounds = patch.visual && patch.visual.liveRounds;
+    const guard = {};
+    for (const [id, part] of Object.entries(rounds || {})) {
+      if (!Array.isArray(part.games)) continue;
+      const live = ((state.visual || {}).liveRounds || {})[id] || {};
+      guard[id] = { games: live.games || [], closedGameId: live.closedGameId || '', closedEventIds: live.closedEventIds || [] };
+    }
+    if (!Array.isArray(patch.catalog && patch.catalog.competitions) && !Object.keys(guard).length) return patch;
+    const wire = { ...patch };
+    if (Object.keys(guard).length) wire.roundGuard = clone(guard);
+    if (Array.isArray(patch.catalog && patch.catalog.competitions)) {
+      const before = new Map((state.catalog.competitions || []).map(item => [item.id, item]));
+      const after = new Map(patch.catalog.competitions.map(item => [item.id, item]));
+      if (Array.isArray(patch.catalog.teams) && !same(state.catalog.teams, patch.catalog.teams)) {
+        wire.catalogTeamIds = (state.catalog.teams || []).map(team => team.id);
+        const newIds = new Set(patch.catalog.teams.map(team => team.id));
+        const removed = new Set(wire.catalogTeamIds.filter(id => !newIds.has(id)));
+        if (removed.size) for (const [id, item] of after) {
+          if (item.matches) after.set(id, { ...item, matches: item.matches.filter(game => !removed.has(game.homeId) && !removed.has(game.awayId)) });
+        }
+      }
+      wire.competitionChanges = [...new Set([...before.keys(), ...after.keys()])].filter(id => !same(before.get(id), after.get(id)))
+        .map(id => ({ id, before: before.get(id) || null, after: after.get(id) || null }));
+      wire.catalog = Object.fromEntries(Object.entries(patch.catalog).filter(([key, value]) => key !== 'competitions' && !same(state.catalog[key], value)));
+      if (!Object.keys(wire.catalog).length) delete wire.catalog;
+    }
+    return clone(wire);
+  }
+
+  window.PlacarPatchQueue = { GAME_KEYS, diff, routeGames, apply, combine, deepMerge, competitionRequest };
 })();

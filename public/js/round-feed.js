@@ -23,6 +23,27 @@
     return { teamId: byName[0].id, learned: Boolean(externalId) && !sofascoreId(byName[0]) };
   }
 
+  function matchGroupResolver(competition, keys, standings) {
+    const members = new Map(keys.map(key => [key, new Set((standings[key] || []).map(row => row.teamId))]));
+    const fixtures = (competition.matches || []).filter(game => members.has(game.groupId));
+    const byEvent = new Map();
+    for (const game of fixtures) {
+      const teams = members.get(game.groupId);
+      teams.add(game.homeId);
+      teams.add(game.awayId);
+      if (game.eventId) byEvent.set(String(game.eventId), game);
+    }
+    return (homeId, awayId, eventId, round) => {
+      const linked = byEvent.get(String(eventId));
+      if (linked) return linked.homeId === homeId && linked.awayId === awayId ? linked.groupId : '';
+      const scheduled = fixtures.filter(game => !game.eventId && Number(game.round) === Number(round)
+        && game.homeId === homeId && game.awayId === awayId);
+      if (scheduled.length === 1) return scheduled[0].groupId;
+      const possible = keys.filter(key => members.get(key).has(homeId) && members.get(key).has(awayId));
+      return possible.length === 1 ? possible[0] : '';
+    };
+  }
+
   // Inclui o jogo da transmissão: sem os times ligados em Preparar jogo, vale o placar do SofaScore (e os times
   // entram no cadastro); ligados, o placar da transmissão tem prioridade (liveRound).
   // Bases (jogos de cada time na tabela do Banco, para a tabela oficial não contar o jogo duas vezes): "Não começou"
@@ -34,6 +55,7 @@
     const keys = groups.length ? groups.map(group => group.id) : ['main'];
     const standings = (competition && competition.standings) || {};
     const inTable = (key, id) => (standings[key] || []).some(row => row.teamId === id);
+    const matchGroup = competition?.tableMode === 'matches' && keys.length > 1 ? matchGroupResolver(competition, keys, standings) : null;
     const played = id => {
       const row = id && keys.map(key => (standings[key] || []).find(item => item.teamId === id)).find(Boolean);
       return row ? (Number(row.w) || 0) + (Number(row.d) || 0) + (Number(row.l) || 0) : null;
@@ -64,13 +86,14 @@
         return match ? match.teamId : '';
       });
       const [homeId, awayId] = sides;
-      const groupId = homeId && awayId ? (keys.find(key => inTable(key, homeId) && inTable(key, awayId)) || keys[0]) : keys[0];
+      const groupId = matchGroup ? matchGroup(homeId, awayId, item.eventId, item.round || feed.round)
+        : (keys.find(key => inTable(key, homeId) && inTable(key, awayId)) || keys[0]);
       result.games.push({
         id: `sofa_${item.eventId}`, eventId: String(item.eventId), groupId, homeId, awayId,
         homeName: item.homeName || '', awayName: item.awayName || '', homeAbbr: item.homeAbbr || '', awayAbbr: item.awayAbbr || '',
         homeScore: item.homeScore || 0, awayScore: item.awayScore || 0, status: item.status, minute: item.minute ?? null, startAt: Number(item.startAt) || 0,
         homePen: item.homePen ?? null, awayPen: item.awayPen ?? null, homeAgg: item.homeAgg ?? null, awayAgg: item.awayAgg ?? null, winner: item.winner || '',
-        unknown: !(homeId && awayId),
+        unknown: !(homeId && awayId && groupId),
         homeBase: baseOf(item, 'home', homeId), awayBase: baseOf(item, 'away', awayId)
       });
     });

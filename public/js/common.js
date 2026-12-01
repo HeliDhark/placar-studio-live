@@ -10,7 +10,12 @@
     const response = await fetch(url, { ...options, headers, cache: 'no-store' });
     const type = response.headers.get('content-type') || '';
     const value = type.includes('application/json') ? await response.json() : await response.text();
-    if (!response.ok) throw new Error(typeof value === 'string' ? value : value.message || `HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(typeof value === 'string' ? value : value.message || `HTTP ${response.status}`);
+      error.status = response.status;
+      if (value && value.code === 'competition_conflict') error.currentState = value.state;
+      throw error;
+    }
     return value;
   }
 

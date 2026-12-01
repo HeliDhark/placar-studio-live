@@ -11,6 +11,26 @@
 .catalog-tabs { display: flex; flex-direction: row; gap: 8px; margin: 16px 0; padding: 5px; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--tile-line,#292f3a); border-radius: 10px; background: var(--tile,#121720); }
 .catalog-tabs button { flex: 1; min-height: 42px; border: 0; border-radius: 7px; color: #949cab; background: transparent; cursor: pointer; font: inherit; font-weight: 700; }
 .catalog-tabs button.active { color: #fff; background: var(--primary); }
+.competition-tabs { flex-wrap: wrap; }
+.competition-tabs button { flex: 1 1 90px; }
+[data-competition-pane][hidden], #catalogMatches [hidden] { display: none; }
+.catalog-match-head, .catalog-match-mode { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 14px 0; }
+.catalog-match-head h3, .catalog-match-head h4, .catalog-match-head p, .catalog-match-mode p { margin: 0; }
+.catalog-match-mode { justify-content: flex-start; padding: 10px 12px; border-inline-start: 3px solid var(--primary); background: var(--surface-2); }
+.catalog-match-round { border: 1px solid var(--line); margin: 8px 0; }
+.catalog-match-round h5 { margin: 0; padding: 8px 12px; background: var(--surface-2); font-size: 14px; }
+.catalog-match-row { display: grid; align-items: center; grid-template-columns: minmax(100px, 1fr) minmax(120px, 2fr) minmax(85px, 1fr) auto; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.catalog-match-row strong { overflow-wrap: anywhere; }
+#catalogMatches .form-grid > label { min-width: 0; }
+#catalogMatches .team-field-results.is-tree { width: 100%; }
+#catalogMatchFeedback.error { color: var(--danger); }
+@media (max-width: 680px) {
+  .catalog-match-row { grid-template-columns: 1fr auto; }
+  .catalog-match-row strong { grid-column: 1; grid-row: 1; }
+  .catalog-match-row .hint { grid-column: 1; grid-row: 2; }
+  .catalog-match-row > span:not(.hint) { grid-column: 2; grid-row: 1; }
+  #catalogMatchForm .form-grid { grid-template-columns: minmax(0,1fr); }
+}
 .catalog-panel { display: none; }
 .catalog-panel.active { display: block; }
 .catalog-guide { margin-bottom: 16px; color: #aab2bf; }

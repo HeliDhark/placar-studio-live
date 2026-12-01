@@ -235,7 +235,7 @@
     $$('[data-table-kind]').forEach(button => button.classList.toggle('is-current', button.dataset.tableKind === tableKind));
     const catalogData = state().catalog || {};
     // As que têm tabela e as feitas à mão (com participantes), que ganham a tabela zerada ao serem escolhidas.
-    const competitions = (catalogData.competitions || []).filter(item => Object.values(item.standings || {}).some(rows => rows.length) || (!(item.knockout && item.knockout.enabled) && (item.participantIds || []).length > 1));
+    const competitions = (catalogData.competitions || []).filter(item => (item.tableMode === 'matches' && (item.matches || []).length) || Object.values(item.standings || {}).some(rows => rows.length) || (!(item.knockout && item.knockout.enabled) && (item.participantIds || []).length > 1));
     const select = $('#tableCompetition');
     const token = JSON.stringify(competitions.map(item => [item.id, item.name, (item.format.groups || []).map(group => [group.id, group.name]), Object.values(item.standings || {}).flat().map(row => row.teamId)]));
     if (token !== tableToken && document.activeElement !== select) {
@@ -249,7 +249,7 @@
     const id = select.value || game().match.catalogCompetitionId || '';
     const competition = (catalogData.competitions || []).find(item => item.id === id);
     const groups = (competition && competition.format && competition.format.groups) || [];
-    const empty = competition && !Object.values(competition.standings || {}).some(rows => rows.length);
+    const empty = competition && !(groups.length ? groups.map(group => group.id) : ['main']).some(key => window.PlacarStandings.tableRows(competition, key).length);
     $('#tableEmptyHint').hidden = !empty;
     if (empty) $('#tableEmptyHint').textContent = groups.length ? `${competition.name}: ponha os times nos grupos (Banco › competição › Formato da tabela).` : `${competition.name} ainda não tem tabela: ela nasce zerada com os participantes ao mostrar ou adicionar um jogo.`;
     const groupSelect = $('#tableGroup');
@@ -277,7 +277,7 @@
       const key = groups.length ? (groupSelect.value || groups[0].id) : 'main';
       const teams = new Map((catalogData.teams || []).map(team => [team.id, team]));
       teamsSelect.textContent = '';
-      ((competition && competition.standings && competition.standings[key]) || []).forEach(row => {
+      (competition ? window.PlacarStandings.tableRows(competition, key) : []).forEach(row => {
         const team = teams.get(row.teamId);
         if (!team) return;
         const option = new Option(team.name, team.id);
@@ -318,7 +318,7 @@
     return groups.length ? (groups.some(group => group.id === picked) ? picked : groups[0].id) : 'main';
   }
   const roundTeams = (competition, groupId) => {
-    const rows = (((competition || {}).standings || {})[groupId] || []).map(row => row.teamId);
+    const rows = competition ? window.PlacarStandings.tableRows(competition, groupId).map(row => row.teamId) : [];
     return rows.length ? rows : (competition && competition.participantIds) || [];
   };
   let roundPickToken = '';
@@ -368,7 +368,7 @@
   }
   function renderRoundCard() {
     const rounds = state().visual.liveRounds || {};
-    const competitions = ((state().catalog || {}).competitions || []).filter(item => item.sofaSeason || (item.participantIds || []).length > 1 || Object.values(item.standings || {}).some(rows => rows.length) || rounds[item.id] || String((item.externalIds || {}).sofascore || ''));
+    const competitions = ((state().catalog || {}).competitions || []).filter(item => item.sofaSeason || (item.matches || []).length || (item.participantIds || []).length > 1 || Object.values(item.standings || {}).some(rows => rows.length) || rounds[item.id] || String((item.externalIds || {}).sofascore || ''));
     const select = $('#roundCompetition');
     const token = JSON.stringify(competitions.map(item => [item.id, item.name]));
     if (token !== roundPickToken && document.activeElement !== select) {
@@ -417,6 +417,12 @@
     const live = competition ? (state().visual.liveRounds || {})[competition.id] || {} : {};
     const official = live.official || null;
     const grouped = Boolean(competition && ((competition.format || {}).groups || []).length);
+    if (competition && competition.tableMode === 'matches') {
+      $('#tableOfficialToggle').checked = false;
+      $('#tableOfficialToggle').disabled = true;
+      $('#tableOfficialInfo').textContent = 'Classificação calculada pelos jogos encerrados no Banco.';
+      return;
+    }
     if (document.activeElement !== $('#tableOfficialToggle')) $('#tableOfficialToggle').checked = Boolean(official && official.enabled);
     $('#tableOfficialToggle').disabled = !competition;
     const age = official && official.updatedAt ? Math.max(0, Math.round((Date.now() - official.updatedAt) / 1000)) : 0;
@@ -432,9 +438,11 @@
     const tableTeams = competition ? roundTeams(competition, groupId).filter(id => teams.has(id)) : [];
     const games = competition ? roundGames(competition.id) : [];
     const live = competition ? (state().visual.liveRounds || {})[competition.id] || {} : {};
-    const broadcast = competition && window.PlacarStandings.liveRound(competition, [], game(), live.closedGameId || '').games[0];
     // Jogos da rodada pelo SofaScore: chave, rodada, quando atualizou e os times que faltam no Banco.
     const feed = !competition || !competition.sofaSeason || window.PlacarRealGames.sameSeason(competition.sofaSeason, live.feed) ? live.feed || null : null;
+    const byMatches = competition && competition.tableMode === 'matches';
+    const broadcast = competition && window.PlacarStandings.liveRound(competition, [], game(), live.closedGameId || '', byMatches ? feed : null,
+      live.closedEventIds || []).games.find(item => item.fromBroadcast);
     if (document.activeElement !== $('#tableFeedToggle')) $('#tableFeedToggle').checked = Boolean(feed && feed.enabled !== false);
     $('#tableFeedToggle').disabled = !feed;
     $('#tableFeedInfo').textContent = feed
@@ -442,9 +450,10 @@
       : 'Sem jogos do SofaScore: clique em Atualizar agora (a competição precisa do número do SofaScore no Banco).';
     $('#tableFeedRegister').hidden = !missingTeams(live).length;
     const broadcastPair = broadcast ? [broadcast.homeId, broadcast.awayId].sort().join('|') : '';
-    const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => (item.unknown || (item.groupId || 'main') === groupId) && [item.homeId, item.awayId].sort().join('|') !== broadcastPair) : [];
+    const sameBroadcast = item => byMatches ? Boolean(broadcast && broadcast.eventId && String(item.eventId) === broadcast.eventId) : [item.homeId, item.awayId].sort().join('|') === broadcastPair;
+    const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => (item.unknown || (item.groupId || 'main') === groupId) && !sameBroadcast(item)) : [];
     const closedEvents = new Set(live.closedEventIds || []);
-    const token = JSON.stringify([competition && competition.id, groupId, tableTeams, games, broadcast, feedGames, [...closedEvents]]);
+    const token = JSON.stringify([competition && competition.id, byMatches, groupId, tableTeams, games, broadcast, feedGames, [...closedEvents]]);
     if (token === roundToken) return;
     roundToken = token;
     box.textContent = '';
@@ -458,9 +467,10 @@
     feedGames.forEach(item => {
       const minute = item.status === 'live' && item.minute != null ? ` ${item.minute}'` : '';
       const closed = closedEvents.has(String(item.eventId)) ? ' · já na tabela' : '';
+      const note = !item.unknown ? closed : item.homeId && item.awayId ? ' · confira o grupo do jogo' : ' · time não está no Banco';
       box.appendChild(Object.assign(document.createElement('div'), {
         className: `round-feed${item.unknown ? ' is-unknown' : ''}`,
-        textContent: `${item.homeAbbr || item.homeName} ${item.homeScore} × ${item.awayScore} ${item.awayAbbr || item.awayName} · ${STATUS_LABELS[item.status]}${minute} · SofaScore${item.unknown ? ' · time não está no Banco' : closed}`
+        textContent: `${item.homeAbbr || item.homeName} ${item.homeScore} × ${item.awayScore} ${item.awayAbbr || item.awayName} · ${STATUS_LABELS[item.status]}${minute} · SofaScore${note}`
       }));
     });
     const all = roundGames(competition.id);
@@ -484,6 +494,13 @@
       status.addEventListener('change', () => update({ status: status.value }));
       const remove = Object.assign(document.createElement('button'), { className: 'chip small', textContent: '×', title: 'Tirar jogo', onclick: () => patchRound(competition.id, all.filter((entry, at) => at !== index)) });
       row.append(teamSelect(item.homeId, 'homeId'), step('homeScore', -1), score('homeScore'), step('homeScore', 1), document.createTextNode('×'), step('awayScore', -1), score('awayScore'), step('awayScore', 1), teamSelect(item.awayId, 'awayId'), status, remove);
+      if (byMatches) {
+        const label = Object.assign(document.createElement('label'), { textContent: 'Rodada ' });
+        const input = Object.assign(document.createElement('input'), { type: 'number', min: '1', max: '1000', step: '1', value: item.round || '', placeholder: 'Auto' });
+        input.addEventListener('change', () => { if (input.reportValidity()) update({ round: Number(input.value) || undefined }); });
+        label.appendChild(input);
+        row.appendChild(label);
+      }
       box.appendChild(row);
     });
   }
@@ -506,21 +523,32 @@
     const original = (catalogData.competitions || []).find(item => item.id === id);
     if (!original) return control.toast('Escolha uma competição com tabela.', true);
     const live = (state().visual.liveRounds || {})[id] || {};
-    const round = window.PlacarStandings.liveRound(original, live.games || [], game(), live.closedGameId || '', live.feed || null, live.closedEventIds || [], live.official || null);
+    const byMatches = original.tableMode === 'matches';
+    const round = window.PlacarStandings.liveRound(original, live.games || [], game(), live.closedGameId || '', live.feed || null, live.closedEventIds || [], live.official || null, true);
+    if (round.ambiguous) return control.toast('Há mais de um confronto possível. Confira a rodada dos jogos antes de fechar.', true);
     const finished = round.games.filter(item => item.status === 'finished');
     if (!finished.length) return control.toast('Nenhum jogo encerrado para fechar.', true);
-    if (!window.confirm(`Fechar a rodada? ${finished.length} jogo(s) encerrado(s) entram na tabela oficial de ${original.name}.`)) return;
+    if (byMatches) {
+      const teams = new Set((catalogData.teams || []).map(item => item.id));
+      if (finished.some(item => !teams.has(item.homeId) || !teams.has(item.awayId))) return control.toast('Cadastre no Banco os dois times de cada jogo antes de fechar.', true);
+    }
     const groups = (original.format && original.format.groups) || [];
     let competition = { ...JSON.parse(JSON.stringify(original)), round: { games: round.games } };
     (groups.length ? groups.map(group => group.id) : ['main']).forEach(key => { competition = window.PlacarStandings.closeRound(competition, key); });
-    const broadcastClosed = finished.some(item => item.fromBroadcast);
-    const remaining = competition.round.games.filter(item => !item.fromBroadcast);
+    if (byMatches && competition.round.games.some(item => item.status === 'finished')) {
+      return control.toast('Rodada aberta. Confira o número da rodada, os confrontos repetidos e o limite de 1.000 jogos no Banco.', true);
+    }
+    const destination = byMatches ? 'no histórico de jogos' : 'na tabela oficial';
+    if (!window.confirm(`Fechar a rodada? ${finished.length} jogo(s) encerrado(s) ${destination} de ${original.name}.`)) return;
+    const broadcastClosed = finished.find(item => item.fromBroadcast);
+    const remaining = byMatches ? (live.games || []).filter(item => !round.closedTypedIds.includes(item.id)) : competition.round.games.filter(item => !item.fromBroadcast);
     competition.round = { games: [] };
     const nextCatalog = { ...catalogData, competitions: catalogData.competitions.map(item => item.id === id ? competition : item) };
     // Jogos do SofaScore encerrados ficam marcados como fechados (não contam de novo nas próximas leituras).
-    const closedEventIds = [...(live.closedEventIds || []), ...finished.filter(item => item.fromFeed).map(item => String(item.eventId))].slice(-60);
-    control.queuePatch({ catalog: nextCatalog, visual: { liveRounds: { [id]: { games: remaining.filter(item => !item.fromFeed), closedGameId: broadcastClosed ? game().id : (live.closedGameId || ''), closedEventIds } } } });
-    control.toast(`Rodada fechada: ${finished.length} jogo(s) na tabela oficial.`);
+    const closedEventIds = [...new Set([...(live.closedEventIds || []), ...finished.filter(item => item.fromFeed || (byMatches && item.eventId)).map(item => String(item.eventId))])].slice(-60);
+    const closedGameId = broadcastClosed ? (byMatches ? broadcastClosed.id : game().id) : (live.closedGameId || '');
+    control.queuePatch({ catalog: nextCatalog, visual: { liveRounds: { [id]: { games: remaining.filter(item => !item.fromFeed), closedGameId, closedEventIds } } } });
+    control.toast(`Rodada fechada: ${finished.length} jogo(s) ${destination}.`);
   }
 
   // Copa (Modelo 3): competição com mata-mata (a do jogo ou outra), chave ou confrontos de uma fase.
@@ -1287,7 +1315,7 @@
       const id = $('#tableCompetition').value || game().match.catalogCompetitionId || '';
       const toggle = $('#tableOfficialToggle');
       const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
-      if (!id || !competition) { toggle.checked = false; return; }
+      if (!id || !competition || competition.tableMode === 'matches') { toggle.checked = false; return; }
       if (toggle.checked && !window.confirm(`Ligar a tabela oficial pelo SofaScore? A tabela de ${competition.name} no Banco passa a ser trocada pela do SofaScore a cada leitura.`)) { toggle.checked = false; return; }
       control.queuePatch({ visual: { liveRounds: { [id]: { official: { enabled: toggle.checked } } } } });
     });

@@ -1,8 +1,7 @@
 (function () {
   'use strict';
 
-  // Partidas reais que o painel conhece, de todas as competições do Banco: a rodada do SofaScore (ou os jogos digitados) e
-  // os próximos confrontos das copas. Servem para preencher Próximos jogos, Próximo jogo no centro e Resultado.
+  // Partidas do Banco, da edição do SofaScore, da rodada ao vivo e das copas usadas nas artes de jogos.
 
   const text = value => String(value === undefined || value === null ? '' : value).trim();
   const two = n => String(n).padStart(2, '0');
@@ -19,7 +18,7 @@
     const date = new Date(Number(startAt) * 1000);
     return `${day(date, 'long')}, ${two(date.getDate())}/${two(date.getMonth() + 1)} - ${two(date.getHours())}:${two(date.getMinutes())}`;
   }
-  const ORDER = { live: 0, pending: 1, finished: 2, postponed: 3, cancelled: 4 };
+  const ORDER = { live: 0, pending: 1, finished: 2, postponed: 3, cancelled: 4, notPlayed: 5 };
   const statusOf = item => Object.hasOwn(ORDER, item.status) ? item.status : 'pending';
   const sameSeason = (season, source) => Boolean(season && season.id && season.tournamentId && source &&
     text(season.id) === text(source.seasonId) && text(season.tournamentId) === text(source.tournamentId));
@@ -79,11 +78,49 @@
     return data;
   }
 
+  // Uma partida cadastrada pode estar também na rodada atual ou no calendário da edição.
+  // Sem identificador comum, exigimos o mesmo mando e uma rodada ou data que identifique o encontro.
+  function combineBankMatches(source, matches, feedRound) {
+    const byEvent = new Map();
+    const byId = new Map();
+    const byTeams = new Map();
+    const replaced = new Set();
+    const teamsKey = item => JSON.stringify([item.homeId, item.awayId]);
+    source.forEach(item => {
+      if (item.eventId) byEvent.set(text(item.eventId), item);
+      if (item.id) byId.set(text(item.id), item);
+      const key = teamsKey(item);
+      if (!byTeams.has(key)) byTeams.set(key, []);
+      byTeams.get(key).push(item);
+    });
+    const bank = matches.map(match => {
+      let previous = byEvent.get(text(match.eventId));
+      const sameId = byId.get(text(match.id));
+      if (!previous && sameId && !(sameId.eventId && match.eventId)) previous = sameId;
+      if (!previous) {
+        const candidates = (byTeams.get(teamsKey(match)) || []).filter(item => {
+          if ((item.eventId && match.eventId) || (item.groupId && match.groupId && item.groupId !== match.groupId)) return false;
+          const round = Number(item.round || feedRound);
+          if (round && Number(match.round)) return round === Number(match.round);
+          return Number(item.startAt) > 0 && Number(item.startAt) === Number(match.startAt);
+        });
+        if (candidates.length === 1) previous = candidates[0];
+      }
+      if (previous) replaced.add(previous);
+      // Um cadastro que ainda aguarda o jogo acompanha o andamento da edição no ar.
+      const useCurrent = previous && match.status === 'pending' && statusOf(previous) !== 'pending';
+      const item = { ...previous, ...match, startAt: match.startAt || (previous && previous.startAt) };
+      if (useCurrent) Object.assign(item, { status: previous.status, homeScore: previous.homeScore, awayScore: previous.awayScore });
+      return { item, bank: true };
+    });
+    return source.map((item, index) => ({ item, index })).filter(row => !replaced.has(row.item)).concat(bank);
+  }
+
   function list(state) {
     const catalog = (state && state.catalog) || {};
     const rounds = ((state && state.visual) || {}).liveRounds || {};
-    const teams = catalog.teams || [];
-    const team = id => (id ? teams.find(item => item.id === id) || null : null);
+    const teams = new Map((catalog.teams || []).map(team => [team.id, team]));
+    const team = id => teams.get(id) || null;
     const K = window.PlacarKnockout;
     return (catalog.competitions || []).flatMap(competition => {
       const live = rounds[competition.id] || {};
@@ -93,26 +130,36 @@
       const round = feed && Number(feed.round) ? `${feed.round}ª rodada` : '';
       const source = calendar ? calendarGames(catalog, calendar) : feed ? feed.games : season ? [] : live.games || [];
       const side = (item, key) => team(item[key + 'Id']) || (season && item[key + 'Name'] ? { id: '', name: item[key + 'Name'] } : null);
-      const entries = source.map((item, index) => ({
-        key: JSON.stringify([competition.id, season ? text(season.tournamentId) : '', season ? text(season.id) : '', text(item.eventId || item.id || index)]),
-        competitionId: competition.id, competition: text(competition.name), seasonName: text(season && (season.name || season.id)), stage: calendar ? roundLabel(item) : round, home: side(item, 'home'), away: side(item, 'away'),
-        status: statusOf(item), startAt: Number(item.startAt) || 0, score: calendar ? [item.homeScore ?? null, item.awayScore ?? null] : [Number(item.homeScore) || 0, Number(item.awayScore) || 0]
-      }));
+      const groups = new Map(((competition.format || {}).groups || []).map(group => [group.id, group.name]));
+      const matches = (competition.matches || []).filter(item => item && team(item.homeId) && team(item.awayId));
+      const rows = matches.length ? combineBankMatches(source, matches, !calendar && feed && feed.round) : source.map((item, index) => ({ item, index }));
+      const entries = rows.map(({ item, index, bank }) => {
+        const stage = bank ? roundLabel({ round: item.round, stage: groups.get(item.groupId) || item.stage }) : calendar ? roundLabel(item) : round;
+        return {
+          matchId: bank ? item.id : '',
+          key: bank ? JSON.stringify([competition.id, 'matches', item.id]) : JSON.stringify([competition.id, season ? text(season.tournamentId) : '', season ? text(season.id) : '', text(item.eventId || item.id || index)]),
+          competitionId: competition.id, competition: text(competition.name), seasonName: text(season && (season.name || season.id)), stage, home: side(item, 'home'), away: side(item, 'away'),
+          status: statusOf(item), startAt: Number(item.startAt) || 0, score: (calendar || bank) ? [item.homeScore ?? null, item.awayScore ?? null] : [Number(item.homeScore) || 0, Number(item.awayScore) || 0]
+        };
+      });
       // Copa: o próximo jogo de cada confronto ainda aberto (na volta, o mando inverte).
       if (!season && K && competition.knockout && competition.knockout.enabled) {
         K.resolveKnockout(competition).phases.forEach(phase => phase.ties.filter(tie => !(tie.result || {}).winnerId && tie.homeId && tie.awayId).forEach(tie => {
           const back = Number(tie.nextLeg) === 2 && phase.legs === 2;
           const [homeId, awayId] = back ? [tie.awayId, tie.homeId] : [tie.homeId, tie.awayId];
           const key = `${competition.id}|${homeId}|${awayId}`;
-          if (entries.some(entry => entry.home && entry.away && entry.home.id === homeId && entry.away.id === awayId)) return;
-          entries.push({ key, competitionId: competition.id, competition: text(competition.name), stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: team(homeId), away: team(awayId), status: 'pending', startAt: Number(tie.startAt) || 0, score: [0, 0] });
+          const startAt = Number(tie.startAt) || 0;
+          const alreadyListed = entries.some(entry => entry.home && entry.away && entry.home.id === homeId && entry.away.id === awayId &&
+            (!entry.matchId || (startAt && entry.startAt === startAt)));
+          if (alreadyListed) return;
+          entries.push({ key, competitionId: competition.id, competition: text(competition.name), stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: team(homeId), away: team(awayId), status: 'pending', startAt, score: [0, 0] });
         }));
       }
       return entries.filter(entry => entry.home && entry.away);
     }).sort((a, b) => (a.competition === b.competition ? ORDER[a.status] - ORDER[b.status] || (a.startAt || Infinity) - (b.startAt || Infinity) : 0));
   }
   function label(entry) {
-    const status = { finished: 'encerrado', live: 'ao vivo', postponed: 'adiado', cancelled: 'cancelado' };
+    const status = { finished: 'encerrado', live: 'ao vivo', postponed: 'adiado', cancelled: 'cancelado', notPlayed: 'não realizado' };
     const score = entry.status === 'finished' || entry.status === 'live'
       ? (entry.score.includes(null) ? 'placar indisponível, ' : `${entry.score[0]} x ${entry.score[1]}, `) : '';
     return `${entry.home.name} x ${entry.away.name} · ${score}${status[entry.status] || whenShort(entry.startAt) || 'sem horário'}`;
@@ -133,7 +180,7 @@
     const groups = new Map();
     list(state()).filter(keep).forEach(entry => { const name = [entry.competition, entry.seasonName, entry.stage].filter(Boolean).join(' · '); if (!groups.has(name)) groups.set(name, []); groups.get(name).push(entry); });
     select.replaceChildren(new Option(empty, ''), ...[...groups].map(([name, entries]) => { const group = document.createElement('optgroup'); group.label = name; entries.forEach(entry => group.append(new Option(label(entry), entry.key))); return group; }));
-    if (!groups.size) select.append(new Option('Nenhuma partida: ligue os jogos da rodada pelo SofaScore', '', false, false));
+    if (!groups.size) select.append(new Option('Nenhuma partida disponível para esta seleção', '', false, false));
   }
   const find = key => list(state()).find(entry => entry.key === key) || null;
   const picker = (select, empty, keep, pick) => {

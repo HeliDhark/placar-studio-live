@@ -67,7 +67,7 @@
     const root = editorRoot(name);
     // O editor da tabela da competição guarda o próprio rascunho (os campos dele são redesenhados a partir dele).
     return root ? $$('input, select, textarea', root).filter(element => element.type !== 'file' && !element.hasAttribute('data-catalog-select')
-      && !element.closest('#catalogStandings, #catalogCompetitionTiebreakers, #catalogCompetitionZones, #catalogCompetitionGroups, #catalogKnockout, .sofa-season')
+      && !element.closest('#catalogStandings, #catalogCompetitionTiebreakers, #catalogCompetitionZones, #catalogCompetitionGroups, #catalogKnockout, #catalogMatches, .sofa-season')
       && !['catalogCompetitionIdSofascore', 'catalogCompetitionSofaQuery'].includes(element.id)) : [];
   }
 
@@ -79,6 +79,7 @@
       images: (formImages[name] || []).map(([key, preview]) => [key, preview, images[key] || '']),
       participants: name === 'competitions' ? checkedValues('#catalogCompetitionParticipants input') : [],
       standings: name === 'competitions' && standingsEditor ? standingsEditor.value() : null,
+      matches: name === 'competitions' && matchesEditor ? matchesEditor.snapshot() : null,
       knockout: name === 'competitions' && knockoutEditor ? knockoutEditor.value() : null
     };
   }
@@ -96,6 +97,7 @@
       renderCompetitionCandidates(snapshot.participants);
       if (snapshot.standings && standingsEditor) standingsEditor.restore(snapshot.standings);
       if (snapshot.knockout && knockoutEditor) knockoutEditor.restore(snapshot.knockout);
+      if (snapshot.matches && matchesEditor) matchesEditor.restore(snapshot.matches);
     }
     $$('.catalog-membership-row', editorRoot(name) || document.createElement('div')).forEach(row => {
       if (!snapshot.photos.has(row.dataset.teamId)) return;
@@ -519,6 +521,7 @@
     fillCompetitionSource(competition, resetSource);
     if (standingsEditor) standingsEditor.load(competition);
     if (knockoutEditor) knockoutEditor.load(competition);
+    if (matchesEditor) matchesEditor.load(competition, resetSource);
     markLoaded('competitions');
   }
 
@@ -901,6 +904,8 @@
 
   // Atualiza todos os formulários; só os de `reload` e os cuja ficha mudou perdem o que foi digitado.
   function refreshForms(reload = []) {
+    const keepGames = !reload.includes('competitions') && editing.competition && loaded.competitions !== entityToken('competitions')
+      && matchesEditor?.hasDraftFor(selected.competitions) ? matchesEditor.snapshot() : null;
     const kept = collections
       .filter(name => !reload.includes(name) && loaded[name] !== undefined && loaded[name] === entityToken(name))
       .map(name => [name, snapshotForm(name)]);
@@ -911,6 +916,7 @@
     renderTracks();
     fillPeople();
     kept.forEach(([name, snapshot]) => restoreForm(name, snapshot));
+    if (keepGames) matchesEditor.restore(keepGames);
   }
 
   function renderSummary() {
@@ -1093,12 +1099,20 @@
   // Formato e classificação da competição (editor próprio) e IDs nas plataformas.
   const standingsEditor = window.PlacarCatalogStandings ? window.PlacarCatalogStandings.create({
     getCatalog: () => catalog(),
+    getMatchDraft: () => matchesEditor?.value(),
     getParticipants: () => checkedValues('#catalogCompetitionParticipants input')
   }) : null;
   // Mata-mata da competição (editor próprio).
   const knockoutEditor = window.PlacarCatalogKnockout ? window.PlacarCatalogKnockout.create({
     getCatalog: () => catalog(),
     getParticipants: () => checkedValues('#catalogCompetitionParticipants input')
+  }) : null;
+  const matchesEditor = window.PlacarCatalogMatches ? window.PlacarCatalogMatches.create({
+    getCatalog: catalog,
+    getParticipants: () => checkedValues('#catalogCompetitionParticipants input'),
+    getStandings: () => standingsEditor?.value(),
+    refreshStandings: () => standingsEditor?.render(),
+    makeId: () => 'match_' + [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('')
   }) : null;
   const platformIds = prefix => ({ sofascore: clean($(`#${prefix}Sofascore`).value) });
   const fillPlatformIds = (prefix, ids = {}) => { $(`#${prefix}Sofascore`).value = ids.sofascore || ''; };
@@ -1298,6 +1312,7 @@
           participantIds: checkedValues('#catalogCompetitionParticipants input'),
           sourceUrl: entity('competitions')?.sourceUrl || '',
           ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor ? knockoutEditor.value() : {}),
+          ...(matchesEditor ? matchesEditor.forSave(entity('competitions')) : {}),
           externalIds: { ...entity('competitions')?.externalIds, sofascore: formTournament() }, sofaSeason: formSeason()
         });
       }
@@ -1618,6 +1633,7 @@
     });
     $('#catalogCompetitionParticipants').addEventListener('change', updateCompetitionHint);
     $$('[data-catalog-save]').forEach(button => button.addEventListener('click', () => save(button.dataset.catalogSave)));
+    if (matchesEditor) matchesEditor.bind();
     if (standingsEditor) {
       standingsEditor.bind();
       // Participantes marcados mudam a lista de times que podem entrar na tabela.

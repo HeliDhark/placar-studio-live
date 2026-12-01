@@ -19,7 +19,7 @@
   let pollBusy = false;
   let saveBusy = false;
   let saveCount = 0;
-  let pendingPatch = {};
+  const pending = [];
   let pendingTimer = 0;
   let toastTimer = 0;
   let lastGameOptionsToken = '';
@@ -49,7 +49,7 @@
   function adoptState(next) {
     state = next;
     lastRevision = Number(state.revision) || 0;
-    if (Object.keys(pendingPatch).length) queue.apply(state, pendingPatch);
+    for (const entry of pending) queue.apply(state, entry.patch);
   }
 
   function toast(message, error = false) {
@@ -84,34 +84,50 @@
     const warning = window.PlacarRules.missingOutput(state, patch);
     if (warning) setTimeout(() => toast(warning, true), 0);
     patch = queue.routeGames(patch, gameItems(state), activeGame().id);
+    const wire = queue.competitionRequest(state, patch);
+    const guarded = wire !== patch;
+    const last = pending.at(-1);
+    if (!guarded && last && !last.guarded) {
+      last.patch = queue.combine(last.patch, patch);
+      last.wire = last.patch;
+    } else {
+      const local = clone(patch);
+      pending.push({ patch: local, wire: guarded ? wire : local, guarded });
+    }
     queue.apply(state, patch);
-    pendingPatch = queue.combine(pendingPatch, patch);
     renderAll(false);
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(flushPatch, delay);
   }
 
   async function flushPatch() {
-    if (saveBusy || !Object.keys(pendingPatch).length) return;
-    const patch = pendingPatch;
-    pendingPatch = {};
+    if (saveBusy || !pending.length) return;
+    const entry = pending.shift();
     saveBusy = true;
     saveCount += 1;
     let wait = 60;
     setSaveStatus('Salvando…', 'saving');
     try {
-      adoptState(await api.patch(patch));
+      adoptState(await api.patch(entry.wire));
       setSaveStatus('Salvo');
       renderAll();
     } catch (error) {
-      // O que foi pedido depois vale mais que o pedido que falhou; nova tentativa em 1 s.
-      pendingPatch = queue.combine(patch, pendingPatch);
-      wait = 1000;
+      if (error.status === 409 && error.currentState) {
+        adoptState(error.currentState);
+        renderAll();
+      } else {
+        const next = pending[0];
+        if (!entry.guarded && next && !next.guarded) {
+          next.patch = queue.combine(entry.patch, next.patch);
+          next.wire = next.patch;
+        } else pending.unshift(entry);
+        wait = 1000;
+      }
       setSaveStatus('Erro', 'error');
       toast(error.message, true);
     } finally {
       saveBusy = false;
-      if (Object.keys(pendingPatch).length) { clearTimeout(pendingTimer); pendingTimer = setTimeout(flushPatch, wait); }
+      if (pending.length) { clearTimeout(pendingTimer); pendingTimer = setTimeout(flushPatch, wait); }
     }
   }
 
