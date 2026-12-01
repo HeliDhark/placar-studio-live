@@ -75,3 +75,33 @@ test('server normaliza estádio/cidade/whenLabel na rodada e logos em roundShow'
   srv.migrateState(old);
   assert.equal(old.visual.roundShow.logos, 'inherit');
 });
+
+test('PlacarGeoTickerRules.tickerView aceita jogos manuais da rodada (sem SofaScore) e whenLabel', () => {
+  const window = {};
+  const ctx = vm.createContext({ window, Math, Date, Number, String, Object, Array, Set, Map, JSON });
+  vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', 'geo-ticker.js'), 'utf8'), ctx, { filename: 'geo-ticker.js' });
+  const catalog = {
+    competitions: [{ id: 'c1', name: 'Copa Manual' }],
+    teams: [
+      { id: 't1', abbr: 'FLA', name: 'Flamengo' },
+      { id: 't2', abbr: 'PAL', name: 'Palmeiras' },
+      { id: 't3', abbr: 'SAO', name: 'São Paulo' },
+      { id: 't4', abbr: 'COR', name: 'Corinthians' }
+    ]
+  };
+  const liveRounds = {
+    c1: {
+      games: [
+        { id: 'g1', homeId: 't1', awayId: 't2', homeScore: 2, awayScore: 1, status: 'live' },
+        { id: 'g2', homeId: 't3', awayId: 't4', homeScore: 0, awayScore: 0, status: 'pending', whenLabel: 'Hoje · 18:30' }
+      ]
+    }
+  };
+  const activeGame = { teams: { home: { catalogTeamId: 't1' }, away: { catalogTeamId: 't2' } } };
+  const view = JSON.parse(JSON.stringify(window.PlacarGeoTickerRules.tickerView(catalog, liveRounds, 'c1', activeGame)));
+  assert.equal(view.head, 'COPA MANUAL');
+  assert.equal(view.games.length, 1);
+  assert.equal(view.games[0].home.abbr, 'SAO');
+  assert.equal(view.games[0].away.abbr, 'COR');
+  assert.equal(view.games[0].tag, 'HOJE · 18:30');
+});

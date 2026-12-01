@@ -13,15 +13,16 @@
   function tickerView(catalog, liveRounds, competitionId, game) {
     const competition = ((catalog && catalog.competitions) || []).find(item => item.id === competitionId);
     const live = (liveRounds || {})[competitionId] || {};
-    const feed = live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) ? live.feed : null;
-    if (!competition || !feed) return null;
+    const feed = live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
+    const sourceGames = feed ? feed.games : (Array.isArray(live.games) ? live.games : []);
+    if (!competition || !sourceGames.length) return null;
     const teams = (catalog && catalog.teams) || [];
     const teamOf = (id, abbr, name) => {
       const found = id && teams.find(team => team.id === id);
       return { abbr: upper((found && found.abbr) || abbr || (found && found.name) || name).slice(0, 4), crest: (found && found.crest) || '', primary: (found && found.primary) || '' };
     };
     const broadcast = side => game && game.teams && game.teams[side] && game.teams[side].catalogTeamId;
-    const games = feed.games
+    const games = sourceGames
       .filter(item => !(item.homeId && item.homeId === broadcast('home') && item.awayId === broadcast('away')))
       .map(item => ({
         eventId: String(item.eventId || item.id || ''),
@@ -30,10 +31,14 @@
         homeScore: Number(item.homeScore) || 0,
         awayScore: Number(item.awayScore) || 0,
         status: item.status,
-        tag: item.status === 'live' ? (item.minute !== null && item.minute !== undefined ? `${item.minute}'` : 'AO VIVO') : item.status === 'finished' ? 'FIM' : startText(item.startAt)
+        tag: item.status === 'live'
+          ? (item.minute !== null && item.minute !== undefined ? `${item.minute}'` : 'AO VIVO')
+          : item.status === 'finished'
+            ? 'FIM'
+            : (startText(item.startAt) || upper(item.whenLabel))
       }));
     if (!games.length) return null;
-    const head = [upper(competition.name), feed.round ? `RODADA ${feed.round}` : ''].filter(Boolean).join(' · ');
+    const head = [upper(competition.name), feed && feed.round ? `RODADA ${feed.round}` : ''].filter(Boolean).join(' · ');
     return { head, games };
   }
   const two = value => String(value).padStart(2, '0');

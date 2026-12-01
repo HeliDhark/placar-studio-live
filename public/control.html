@@ -364,8 +364,10 @@
           </article>
           <article class="card live-ticker-card" data-live-art="ticker">
             <span class="eyebrow">Arte</span><h2>Letreiro</h2>
-            <p class="hint">Faixa no pé da tela com os outros jogos da competição escolhida em Rodada. Some durante as telas cheias.</p>
-  <div class="stat-footer ticker-footer"><label class="switch" title="Faixa no pé da tela com os outros jogos da rodada passando (Modelo Geométrico e Modelo TV); some durante as telas cheias e o placar embaixo"><input id="tickerToggle" type="checkbox"><span></span>Letreiro de outros jogos ao vivo</label><span id="tickerInfo" class="hint"></span></div>
+            <p class="hint">Faixa no pé da tela com os outros jogos (SofaScore ou manuais da competição). Some durante as telas cheias.</p>
+            <div class="form-grid two"><label>Competição<select id="tickerCompetition"><option value="">A mesma de Rodada</option></select></label><div class="button-row" style="align-self:end"><button type="button" id="tickerAddGame" class="chip">+ jogo manual</button><button type="button" id="tickerEditRound" class="chip">Editar em Rodada</button></div></div>
+            <div id="tickerPreview" class="table-round"></div>
+            <div class="stat-footer ticker-footer"><label class="switch" title="Faixa no pé da tela com os outros jogos da rodada passando; some durante as telas cheias e o placar embaixo"><input id="tickerToggle" type="checkbox"><span></span>Letreiro de outros jogos ao vivo</label><span id="tickerInfo" class="hint"></span></div>
           </article>
           <article class="card live-next-card" data-live-art="matchup">
             <span class="eyebrow">Arte</span><h2>Próximo jogo no centro</h2>

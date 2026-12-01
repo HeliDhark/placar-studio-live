@@ -315,11 +315,19 @@
   const roundCompetitionId = () => $('#roundCompetition').value || game().match.catalogCompetitionId || '';
   function roundGroupId(competition) {
     const groups = ((competition || {}).format || {}).groups || [];
+    if (!groups.length) return 'main';
     const picked = $('#roundGroup').value;
-    return groups.length ? (groups.some(group => group.id === picked) ? picked : groups[0].id) : 'main';
+    if (picked === '__all__') return '__all__';
+    return groups.some(group => group.id === picked) ? picked : '__all__';
   }
   const roundTeams = (competition, groupId) => {
-    const rows = competition ? window.PlacarStandings.tableRows(competition, groupId).map(row => row.teamId) : [];
+    if (!competition) return [];
+    if (groupId === '__all__') {
+      const groups = (competition.format && competition.format.groups) || [];
+      const fromGroups = groups.flatMap(g => window.PlacarStandings.tableRows(competition, g.id).map(row => row.teamId));
+      return [...new Set([...fromGroups, ...(competition.participantIds || [])])];
+    }
+    const rows = window.PlacarStandings.tableRows(competition, groupId).map(row => row.teamId);
     return rows.length || competition?.format?.groups?.length ? rows : (competition && competition.participantIds) || [];
   };
   let roundPickToken = '';
@@ -384,7 +392,10 @@
     const groupToken = JSON.stringify([competition && competition.id, groups.map(group => [group.id, group.name])]);
     if (groupSelect.dataset.token !== groupToken) {
       groupSelect.dataset.token = groupToken;
-      groupSelect.replaceChildren(...groups.map(group => new Option(group.name, group.id)));
+      groupSelect.replaceChildren(
+        ...(groups.length ? [new Option('Todos os grupos', '__all__')] : []),
+        ...groups.map(group => new Option(group.name, group.id))
+      );
     }
     const live = (competition && rounds[competition.id]) || {};
     const browsing = renderCalendarPicker(competition, live);
@@ -452,7 +463,7 @@
     $('#tableFeedRegister').hidden = !missingTeams(live).length;
     const broadcastPair = broadcast ? [broadcast.homeId, broadcast.awayId].sort().join('|') : '';
     const sameBroadcast = item => byMatches ? Boolean(broadcast && broadcast.eventId && String(item.eventId) === broadcast.eventId) : [item.homeId, item.awayId].sort().join('|') === broadcastPair;
-    const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => (item.unknown || (item.groupId || 'main') === groupId) && !sameBroadcast(item)) : [];
+    const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => (groupId === '__all__' || item.unknown || (item.groupId || 'main') === groupId) && !sameBroadcast(item)) : [];
     const closedEvents = new Set(live.closedEventIds || []);
     const token = JSON.stringify([competition && competition.id, byMatches, groupId, tableTeams, games, broadcast, feedGames, [...closedEvents]]);
     if (token === roundToken) return;
@@ -460,7 +471,7 @@
     box.textContent = '';
     const name = id => (teams.get(id) || {}).abbr || (teams.get(id) || {}).name || '?';
     if (!competition) { box.appendChild(Object.assign(document.createElement('span'), { className: 'hint', textContent: 'Escolha uma competição.' })); return; }
-    if (broadcast && broadcast.groupId === groupId) {
+    if (broadcast && (groupId === '__all__' || broadcast.groupId === groupId)) {
       box.appendChild(Object.assign(document.createElement('div'), { className: 'round-broadcast', textContent: `Transmissão: ${name(broadcast.homeId)} ${broadcast.homeScore} × ${broadcast.awayScore} ${name(broadcast.awayId)} · ${STATUS_LABELS[broadcast.status]} (do placar)` }));
     } else if (game().match.catalogCompetitionId === competition.id) {
       box.appendChild(Object.assign(document.createElement('div'), { className: 'hint', textContent: 'Jogo da transmissão: com os dois times do Banco em Preparar jogo > Times, vale o placar ao vivo; sem isso, vale o do SofaScore.' }));
@@ -504,7 +515,7 @@
     const all = roundGames(competition.id);
     const catalogTeams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
     all.forEach((item, index) => {
-      if ((item.groupId || 'main') !== groupId) return;
+      if (groupId !== '__all__' && (item.groupId || 'main') !== groupId) return;
       const update = changes => patchRound(competition.id, all.map((entry, at) => at === index ? { ...entry, ...changes } : entry));
       const row = document.createElement('div');
       row.className = 'round-row';
@@ -562,12 +573,14 @@
     createEmptyTable(id);
     const competition = ((state().catalog || {}).competitions || []).find(item => item.id === id);
     if (!competition) return control.toast('Escolha uma competição.', true);
-    const groupId = selectedGroup || roundGroupId(competition);
-    const teams = roundTeams(competition, groupId);
+    const rawGroup = selectedGroup || roundGroupId(competition);
+    const teams = roundTeams(competition, rawGroup);
     if (teams.length < 2) return control.toast('A competição precisa de pelo menos dois times.', true);
+    const groups = (competition.format && competition.format.groups) || [];
+    const saveGroup = rawGroup === '__all__' ? ((groups[0] && groups[0].id) || 'main') : rawGroup;
     const homeTeam = ((state().catalog || {}).teams || []).find(team => team.id === teams[0]) || {};
     patchRound(competition.id, [...roundGames(competition.id), {
-      id: `jogo_${Date.now()}`, groupId, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live',
+      id: `jogo_${Date.now()}`, groupId: saveGroup, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live',
       ...(homeTeam.stadium ? { stadium: homeTeam.stadium } : {}),
       ...(homeTeam.city ? { city: homeTeam.city } : {})
     }]);
@@ -1536,11 +1549,38 @@
       control.toast(`Contagem regressiva no ar: ${window.PlacarGeoCountdownRules.formatCountdown(endsAt - Date.now())} (Modelo Geométrico).`);
     });
     $('#countdownHideButton').addEventListener('click', () => control.queuePatch({ visual: { countdownShow: { id: Date.now(), action: 'hide', endsAt: 0 } } }));
+    const tickerCompetitionId = () => ($('#tickerCompetition') && $('#tickerCompetition').value) || roundCompetitionId();
     $('#tickerToggle').addEventListener('change', event => {
-      const competitionId = roundCompetitionId();
+      const competitionId = tickerCompetitionId();
       control.queuePatch({ visual: { tickerShow: { enabled: event.target.checked, competitionId } } });
-      control.toast(event.target.checked ? 'Letreiro de outros jogos ligado (Modelo Geométrico).' : 'Letreiro desligado.');
+      control.toast(event.target.checked ? 'Letreiro de outros jogos ligado.' : 'Letreiro desligado.');
     });
+    if ($('#tickerCompetition')) {
+      $('#tickerCompetition').addEventListener('change', () => {
+        const ticker = state().visual.tickerShow || {};
+        control.queuePatch({ visual: { tickerShow: { enabled: Boolean(ticker.enabled), competitionId: tickerCompetitionId() } } });
+      });
+    }
+    if ($('#tickerAddGame')) {
+      $('#tickerAddGame').addEventListener('click', () => {
+        const id = tickerCompetitionId();
+        if (!id) return control.toast('Escolha uma competição primeiro.', true);
+        $('#roundCompetition').value = id;
+        addRoundGame(id, '__all__');
+        const pick = [...document.querySelectorAll('.art-pick')].find(b => /rodada/i.test(b.textContent));
+        if (pick) pick.click();
+      });
+    }
+    if ($('#tickerEditRound')) {
+      $('#tickerEditRound').addEventListener('click', () => {
+        const id = tickerCompetitionId();
+        if (id) $('#roundCompetition').value = id;
+        roundToken = '';
+        renderRoundCard();
+        const pick = [...document.querySelectorAll('.art-pick')].find(b => /rodada/i.test(b.textContent));
+        if (pick) pick.click();
+      });
+    }
     // Estatísticas do intervalo: marcar põe no fim da ordem; desmarcar tira; até 8.
     $('#halfStatsList').addEventListener('change', event => {
       const item = event.target.dataset.hsKey;
@@ -2006,15 +2046,47 @@
     select.value = [...select.options].some(option => option.value === previous) ? previous : '';
   }
 
-  // Letreiro de outros jogos: chave ligada (da competição escolhida em Tabelas ou a do jogo).
+  // Letreiro de outros jogos: competição escolhida (SofaScore ou jogos manuais da rodada).
   function renderTicker() {
     const toggle = $('#tickerToggle');
     if (!toggle) return;
     const ticker = state().visual.tickerShow || {};
+    const competitions = (state().catalog || {}).competitions || [];
+    const select = $('#tickerCompetition');
+    if (select && document.activeElement !== select) {
+      const token = JSON.stringify([competitions.map(c => [c.id, c.name]), ticker.competitionId || '']);
+      if (select.dataset.token !== token) {
+        select.dataset.token = token;
+        select.replaceChildren(new Option('A mesma de Rodada', ''), ...competitions.map(c => new Option(c.name, c.id)));
+        select.value = competitions.some(c => c.id === ticker.competitionId) ? ticker.competitionId : '';
+      }
+    }
     if (document.activeElement !== toggle) toggle.checked = Boolean(ticker.enabled);
     const id = ticker.competitionId || roundCompetitionId();
     const live = (state().visual.liveRounds || {})[id] || {};
-    $('#tickerInfo').textContent = !ticker.enabled ? '' : live.feed && live.feed.games && live.feed.games.length ? `${live.feed.games.length} jogos da rodada` : 'Sem jogos da rodada: ligue "Jogos da rodada pelo SofaScore" (ou Atualizar agora).';
+    const feedGames = live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed.games : null;
+    const manualGames = Array.isArray(live.games) ? live.games : [];
+    const list = feedGames || manualGames;
+    const sourceLabel = feedGames ? 'SofaScore' : 'manuais';
+    $('#tickerInfo').textContent = !id
+      ? 'Escolha uma competição.'
+      : list.length
+        ? `${list.length} jogos no letreiro (${sourceLabel})`
+        : 'Sem jogos ainda: clique em "+ jogo manual" ou ative o SofaScore em Rodada.';
+    const preview = $('#tickerPreview');
+    if (preview) {
+      const teams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
+      const pToken = JSON.stringify([id, list.map(g => [g.homeId, g.awayId, g.homeScore, g.awayScore, g.status, g.whenLabel])]);
+      if (preview.dataset.token !== pToken) {
+        preview.dataset.token = pToken;
+        preview.replaceChildren(...list.slice(0, 8).map(item => {
+          const h = (teams.get(item.homeId) || {}).abbr || item.homeAbbr || item.homeName || '?';
+          const a = (teams.get(item.awayId) || {}).abbr || item.awayAbbr || item.awayName || '?';
+          const sc = item.status === 'pending' ? (item.whenLabel || '×') : `${item.homeScore ?? 0} × ${item.awayScore ?? 0}`;
+          return Object.assign(document.createElement('div'), { className: 'round-feed', textContent: `${h} ${sc} ${a} · ${STATUS_LABELS[item.status] || item.status}` });
+        }));
+      }
+    }
   }
 
   // Estatísticas do intervalo (Geométrico): a ordem é a da marcação (até 8); cada item mostra os números atuais.
