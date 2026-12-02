@@ -138,11 +138,13 @@
       const rows = matches.length ? combineBankMatches(source, matches, !preparedCompetition && !calendar && feed && feed.round) : source.map((item, index) => ({ item, index }));
       const entries = rows.map(({ item, index, bank }) => {
         const stage = bank || (preparedCompetition && !calendar) ? roundLabel({ round: item.round, stage: groups.get(item.groupId) || item.stage }) : calendar ? roundLabel(item) : round;
+        const homeSide = side(item, 'home');
         return {
           matchId: bank ? item.id : '',
           eventId: text(item.eventId), eventPath: item.eventPath || '', round: Number(item.round) || 0,
           key: bank ? JSON.stringify([competition.id, 'matches', item.id]) : JSON.stringify([competition.id, season ? text(season.tournamentId) : '', season ? text(season.id) : '', text(item.eventId || item.id || index)]),
-          competitionId: competition.id, competition: text(competition.name), seasonName: text(season && (season.name || season.id)), stage, home: side(item, 'home'), away: side(item, 'away'),
+          competitionId: competition.id, competition: text(competition.name), seasonName: text(season && (season.name || season.id)), stage, home: homeSide, away: side(item, 'away'),
+          stadium: text(item.stadium || (homeSide && homeSide.stadium)), city: text(item.city || (homeSide && homeSide.city)),
           status: statusOf(item), startAt: Number(item.startAt) || 0, score: (calendar || bank) ? [item.homeScore ?? null, item.awayScore ?? null] : [Number(item.homeScore) || 0, Number(item.awayScore) || 0]
         };
       });
@@ -156,7 +158,8 @@
           const alreadyListed = entries.some(entry => entry.home && entry.away && entry.home.id === homeId && entry.away.id === awayId &&
             (!entry.matchId || (startAt && entry.startAt === startAt)));
           if (alreadyListed) return;
-          entries.push({ key, competitionId: competition.id, competition: text(competition.name), stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: team(homeId), away: team(awayId), status: 'pending', startAt, score: [0, 0] });
+          const homeClub = team(homeId);
+          entries.push({ key, competitionId: competition.id, competition: text(competition.name), stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: homeClub, away: team(awayId), stadium: text(homeClub && homeClub.stadium), city: text(homeClub && homeClub.city), status: 'pending', startAt, score: [0, 0] });
         }));
       }
       return entries.filter(entry => entry.home && entry.away);
@@ -206,6 +209,7 @@
     putTeam(`#nextHome${index}`, entry, 'home');
     putTeam(`#nextAway${index}`, entry, 'away');
     put(`#nextWhen${index}`, entry ? whenShort(entry.startAt) || 'Data a definir' : '');
+    if ($(`#nextPlace${index}`)) put(`#nextPlace${index}`, entry ? [entry.stadium, entry.city].filter(Boolean).join(', ') : '');
     if (entry && !$('#nextTitle').value.trim()) $('#nextTitle').value = shortName(entry.competition);
   }
   const activeFixture = entry => entry.status === 'pending' || (!entry.matchId && entry.status === 'live');
@@ -225,7 +229,7 @@
       const row = document.createElement('div');
       row.className = 'form-grid next-row';
       row.dataset.nextExtra = String(index);
-      row.innerHTML = `<label>Jogo ${index}<select data-next-pick="${index}" aria-label="Partida real do jogo ${index}"><option value="">Partida real…</option></select></label><label>Casa<input id="nextHome${index}" data-team-field placeholder="Buscar time"></label><label>Visitante<input id="nextAway${index}" data-team-field placeholder="Buscar time"></label><label>Dia e hora<input id="nextWhen${index}" maxlength="30" placeholder="Ex.: Domingo 16:00"></label>`;
+      row.innerHTML = `<label>Jogo ${index}<select data-next-pick="${index}" aria-label="Partida real do jogo ${index}"><option value="">Partida real…</option></select></label><label>Casa<input id="nextHome${index}" data-team-field placeholder="Buscar time"></label><label>Visitante<input id="nextAway${index}" data-team-field placeholder="Buscar time"></label><label>Dia e hora<input id="nextWhen${index}" maxlength="30" placeholder="Ex.: Domingo 16:00"></label><label>Local (opcional)<input id="nextPlace${index}" maxlength="40" placeholder="Ex.: Maracanã"></label>`;
       extra.appendChild(row);
       bindNextPick(row.querySelector('[data-next-pick]'));
       if (window.PlacarTeamField && typeof window.PlacarTeamField.bindAll === 'function') window.PlacarTeamField.bindAll(row);
@@ -261,7 +265,7 @@
   function clearCenter() {
     putTeam('#muHome', null, 'home');
     putTeam('#muAway', null, 'away');
-    for (const id of ['#muHomeName', '#muAwayName', '#muTop', '#muWhen']) put(id, '');
+    for (const id of ['#muHomeName', '#muAwayName', '#muTop', '#muStadium', '#muCity', '#muWhen']) if ($(id)) put(id, '');
   }
   $('#muCompetition').addEventListener('change', () => {
     fill($('#muRound'), 'Escolher uma partida…', centerFilter);
@@ -289,6 +293,8 @@
     putTeam('#muHome', entry, 'home');
     putTeam('#muAway', entry, 'away');
     $('#muTop').value = [entry.competition, entry.stage].filter(Boolean).join(' - ');
+    if ($('#muStadium')) $('#muStadium').value = entry.stadium || '';
+    if ($('#muCity')) $('#muCity').value = entry.city || '';
     $('#muWhen').value = entry.status === 'finished' ? (entry.score.includes(null) ? 'Encerrado' : `Encerrado: ${entry.score[0]} x ${entry.score[1]}`) : whenLong(entry.startAt) || 'Data a definir';
     put('#muBottomMode', 'when');
   }, clearCenter);

@@ -50,8 +50,8 @@
     const snap = window.PlacarTvTextsRules.matchupSnapshot(request, catalog);
     if (!snap) return null;
     const match = (game && game.match) || {};
-    if (snap.mode === 'now') return { kind: 'now', home: { abbr: snap.home.abbr, crest: snap.home.crest }, away: { abbr: snap.away.abbr, crest: snap.away.crest }, top: [shortName(match.competition), upper(match.round)].filter(Boolean).join(' - '), body: snap.top || `${snap.home.name} x ${snap.away.name}` };
-    return { kind: 'duel', title: [snap.top].filter(Boolean), home: { name: snap.home.name, crest: snap.home.crest }, away: { name: snap.away.name, crest: snap.away.crest }, score: null, bottom: [snap.tag, snap.bottom].filter(Boolean).join(' - ') };
+    if (snap.mode === 'now') return { kind: 'now', home: { abbr: snap.home.abbr, crest: snap.home.crest }, away: { abbr: snap.away.abbr, crest: snap.away.crest }, top: [shortName(match.competition), upper(match.round)].filter(Boolean).join(' - '), body: [snap.top || `${snap.home.name} x ${snap.away.name}`, snap.place].filter(Boolean).join(' · ') };
+    return { kind: 'duel', title: [snap.top, snap.place].filter(Boolean), home: { name: snap.home.name, crest: snap.home.crest }, away: { name: snap.away.name, crest: snap.away.crest }, score: null, bottom: [snap.tag, snap.bottom].filter(Boolean).join(' - ') };
   }
   function resultView(request, game, catalog) {
     const snap = window.PlacarTvTextsRules.resultSnapshot(request, game, catalog);

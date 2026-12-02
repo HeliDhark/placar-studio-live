@@ -819,6 +819,8 @@
           target.lineups[side] = { ...blankLineupTeam(), source: 'sofascore' };
         }
       }
+      if (entry.stadium) target.match.stadium = entry.stadium;
+      if (entry.city) target.match.city = entry.city;
     });
     toast(entry.home.name + ' × ' + entry.away.name + ' disponível no Preparar jogo.');
   }

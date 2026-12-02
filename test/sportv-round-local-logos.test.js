@@ -213,3 +213,56 @@ test('Sequência de períodos respeita tiebreakMode (none, penalties, extra_pena
   assert.equal(regClock.text, 'FIM 2ºT');
   assert.equal(extClock.text, 'FIM PRORR.');
 });
+
+test('Local da partida: Banco › Jogos, Próximo no centro e Próximos jogos propagam estádio e cidade até as artes', () => {
+  const window = {};
+  const ctx = vm.createContext({ window, Math, Date, Number, String, Object, Array, Set, Map, JSON, parseInt, parseFloat, RegExp, encodeURIComponent, Infinity });
+  for (const file of ['common', 'real-games', 'tv-texts', 'tv-next', 'sportv-texts', 'sportv-more', 'soma-views']) {
+    vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', `${file}.js`), 'utf8'), ctx, { filename: `${file}.js` });
+  }
+  window.PlacarSomaRules = { teamGradient: c => c };
+
+  const catalog = {
+    teams: [
+      { id: 't1', name: 'São Paulo', abbr: 'SAO', stadium: 'Morumbis', city: 'São Paulo' },
+      { id: 't2', name: 'Vasco da Gama', abbr: 'VAS', stadium: 'São Januário', city: 'Rio de Janeiro' },
+      { id: 't3', name: 'Flamengo', abbr: 'FLA', stadium: 'Maracanã', city: 'Rio de Janeiro' }
+    ],
+    competitions: [{
+      id: 'c1', name: 'Copa Doe Gols', participantIds: ['t1', 't2', 't3'],
+      matches: [
+        { id: 'm1', groupId: 'main', round: 1, homeId: 't1', awayId: 't2', status: 'pending', startAt: 1800000000, stadium: 'Brinco de Ouro', city: 'Campinas', source: 'manual', eventId: '' },
+        { id: 'm2', groupId: 'main', round: 1, homeId: 't3', awayId: 't2', status: 'pending', startAt: 1800003600, source: 'manual', eventId: '' }
+      ]
+    }]
+  };
+
+  const entries = JSON.parse(JSON.stringify(window.PlacarRealGames.list({ catalog, visual: {} })));
+  assert.equal(entries.length, 2);
+  // Partida com estádio próprio mantém o estádio digitado; sem estádio puxa do mandante.
+  assert.equal(entries[0].stadium, 'Brinco de Ouro');
+  assert.equal(entries[0].city, 'Campinas');
+  assert.equal(entries[1].stadium, 'Maracanã');
+  assert.equal(entries[1].city, 'Rio de Janeiro');
+
+  const muReq = { homeId: 't1', awayId: 't2', top: 'Copa Doe Gols - 1ª rodada', stadium: entries[0].stadium, city: entries[0].city, bottomMode: 'when', when: 'Domingo · 16:00' };
+  const sptvMu = JSON.parse(JSON.stringify(window.PlacarSportvTextRules.matchupView(muReq, { match: {} }, catalog)));
+  assert.deepEqual(sptvMu.title, ['COPA DOE GOLS - 1ª RODADA', 'BRINCO DE OURO, CAMPINAS']);
+  assert.equal(sptvMu.bottom, 'DOMINGO · 16:00');
+  const somaMu = JSON.parse(JSON.stringify(window.PlacarSomaViews.matchupView(muReq, catalog)));
+  assert.match(somaMu.note, /BRINCO DE OURO, CAMPINAS/);
+
+  const nextReq = {
+    title: 'Copa Doe Gols',
+    perPage: 3,
+    games: [
+      { homeId: 't1', awayId: 't2', when: 'Dom 16:00', place: 'Brinco de Ouro, Campinas' },
+      { homeId: 't3', awayId: 't2', when: 'Dom 18:30', place: 'Maracanã, Rio de Janeiro' }
+    ]
+  };
+  const nextPiece = JSON.parse(JSON.stringify(window.PlacarSportvMoreRules.nextPiece(nextReq, catalog, 0)));
+  assert.equal(nextPiece.games[0].place, 'BRINCO DE OURO, CAMPINAS');
+  assert.equal(nextPiece.games[1].place, 'MARACANÃ, RIO DE JANEIRO');
+  const somaNext = JSON.parse(JSON.stringify(window.PlacarSomaViews.nextView(nextReq, catalog)));
+  assert.match(somaNext.games[0].when, /BRINCO DE OURO, CAMPINAS/);
+});

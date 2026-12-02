@@ -301,13 +301,9 @@
   let roundToken = '';
   function roundGames(competitionId) { return (((state().visual.liveRounds || {})[competitionId] || {}).games || []); }
   function patchRound(competitionId, games, extra = {}) {
-    if (!state().visual.liveRounds) state().visual.liveRounds = {};
-    const current = state().visual.liveRounds[competitionId] || {};
-    const next = { ...current, games, closedGameId: current.closedGameId || '', ...extra };
-    state().visual.liveRounds[competitionId] = next;
+    const current = ((state().visual || {}).liveRounds || {})[competitionId] || {};
     roundToken = '';
     control.queuePatch({ visual: { liveRounds: { [competitionId]: { games, closedGameId: current.closedGameId || '', ...extra } } } });
-    renderRoundCard();
   }
   // Times que faltam no Banco: os dos jogos da rodada e os da tabela oficial (com as chaves ligadas), sem repetir.
   function missingTeams(live) {
@@ -644,6 +640,7 @@
         homeScore: m.status === 'finished' ? (Number(m.homeScore) || 0) : 0,
         awayScore: m.status === 'finished' ? (Number(m.awayScore) || 0) : 0,
         status: m.status === 'finished' ? 'finished' : 'pending',
+        fromBroadcast: false,
         ...(m.startAt ? { startAt: m.startAt } : {}),
         ...(m.whenLabel ? { whenLabel: m.whenLabel } : {}),
         ...(m.stadium || homeTeam.stadium ? { stadium: m.stadium || homeTeam.stadium } : {}),
@@ -666,7 +663,7 @@
     const saveGroup = rawGroup === '__all__' ? ((groups[0] && groups[0].id) || 'main') : rawGroup;
     const homeTeam = ((state().catalog || {}).teams || []).find(team => team.id === teams[0]) || {};
     patchRound(competition.id, [...roundGames(competition.id), {
-      id: `jogo_${Date.now()}`, groupId: saveGroup, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live',
+      id: `jogo_${Date.now()}`, groupId: saveGroup, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live', fromBroadcast: false,
       ...(homeTeam.stadium ? { stadium: homeTeam.stadium } : {}),
       ...(homeTeam.city ? { city: homeTeam.city } : {})
     }]);
@@ -1891,7 +1888,9 @@
       const home = window.PlacarRealGames.teamForField($('#muHome'), 'home');
       const away = window.PlacarRealGames.teamForField($('#muAway'), 'away');
       if (!home || !away) return control.toast('Escolha os dois times da lista do Banco.', true);
-      control.queuePatch({ visual: { matchupShow: { id: Date.now(), action: 'show', seconds: textSeconds('#muSeconds'), fixed: $('#muFixed').checked, homeId: home.id, awayId: away.id, homeName: $('#muHomeName').value.trim() || (home.id ? '' : home.name), awayName: $('#muAwayName').value.trim() || (away.id ? '' : away.name), top: $('#muTop').value.trim(), bottomMode: $('#muBottomMode').value, when: $('#muWhen').value.trim(), tag: $('#muTag').value.trim(), free: $('#muFree').value.trim() } } });
+      const stadium = ($('#muStadium') && $('#muStadium').value.trim()) || '';
+      const city = ($('#muCity') && $('#muCity').value.trim()) || '';
+      control.queuePatch({ visual: { matchupShow: { id: Date.now(), action: 'show', seconds: textSeconds('#muSeconds'), fixed: $('#muFixed').checked, homeId: home.id, awayId: away.id, homeName: $('#muHomeName').value.trim() || (home.id ? '' : home.name), awayName: $('#muAwayName').value.trim() || (away.id ? '' : away.name), top: $('#muTop').value.trim(), ...(stadium ? { stadium } : {}), ...(city ? { city } : {}), bottomMode: $('#muBottomMode').value, when: $('#muWhen').value.trim(), tag: $('#muTag').value.trim(), free: $('#muFree').value.trim() } } });
     });
     $('#muHideButton').addEventListener('click', () => control.queuePatch({ visual: { matchupShow: { id: Date.now(), action: 'hide' } } }));
     // Enquete (Modelo TV): resultado digitado; o QR code fica guardado neste navegador até trocar.
@@ -1936,7 +1935,8 @@
         const home = window.PlacarRealGames.teamForField(homeNode, 'home');
         const away = window.PlacarRealGames.teamForField(awayNode, 'away');
         if (!home || !away) return control.toast('Jogo ' + index + ': escolha os dois times da lista do Banco.', true);
-        games.push({ homeId: home.id, awayId: away.id, homeName: home.id ? '' : home.name, awayName: away.id ? '' : away.name, when: ($('#nextWhen' + index) && $('#nextWhen' + index).value.trim()) || '' });
+        const place = ($('#nextPlace' + index) && $('#nextPlace' + index).value.trim()) || '';
+        games.push({ homeId: home.id, awayId: away.id, homeName: home.id ? '' : home.name, awayName: away.id ? '' : away.name, when: ($('#nextWhen' + index) && $('#nextWhen' + index).value.trim()) || '', ...(place ? { place } : {}) });
       }
       if (!games.length) return control.toast('Escolha os times de pelo menos um jogo.', true);
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#nextSeconds').value) || 10)));

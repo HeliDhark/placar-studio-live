@@ -161,7 +161,7 @@
     const snap = window.PlacarTvTextsRules.matchupSnapshot(request, catalog);
     if (!snap) return null;
     const team = item => ({ name: item.name, crest: item.crest, color: hex(item.color) || colorOf({ crest: item.crest }, null, catalog) });
-    return { kind: 'duel', home: team(snap.home), away: team(snap.away), score: null, top: snap.top, note: [snap.tag, snap.bottom].filter(Boolean).join(' · ') };
+    return { kind: 'duel', home: team(snap.home), away: team(snap.away), score: null, top: snap.top, note: [snap.tag, snap.bottom, snap.place].filter(Boolean).join(' · ') };
   }
   function resultView(request, game, catalog) {
     const snap = window.PlacarTvTextsRules.resultSnapshot(request, game, catalog);
@@ -190,7 +190,7 @@
   }
   function nextView(request, catalog) {
     const snap = window.PlacarTvNextRules.nextSnapshot(request, catalog, 4);
-    return snap.games.length ? { kind: 'corner-next', title: snap.title || 'PRÓXIMOS JOGOS', games: snap.games.map(item => ({ home: item.home, away: item.away, when: item.when || snap.when })) } : null;
+    return snap.games.length ? { kind: 'corner-next', title: snap.title || 'PRÓXIMOS JOGOS', games: snap.games.map(item => ({ home: item.home, away: item.away, when: [item.when || snap.when, item.place].filter(Boolean).join(' · ') })) } : null;
   }
   function promoView(request) {
     const snap = window.PlacarTvPromoRules.promoSnapshot(request);

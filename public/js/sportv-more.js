@@ -53,7 +53,7 @@
   const promoPiece = request => { const snap = window.PlacarTvPromoRules.promoSnapshot(request); return snap.title || snap.logo ? { kind: 'promo', ...snap } : null; };
   function nextPiece(request, catalog, page = 0) {
     const snap = window.PlacarTvNextRules.nextSnapshot(request, catalog, 16);
-    const allGames = snap.games.map(item => ({ home: item.home, away: item.away, when: item.when || snap.when }));
+    const allGames = snap.games.map(item => ({ home: item.home, away: item.away, when: item.when || snap.when, ...(item.place ? { place: item.place } : {}) }));
     if (!allGames.length) return null;
     const perPage = Number(request && request.perPage) === 3 ? 3 : Number(request && request.perPage) === 4 ? 4 : (allGames.length > 4 ? 3 : 4);
     const pages = Math.max(1, Math.ceil(allGames.length / perPage));
@@ -154,19 +154,23 @@
       label(main, 'sptv-mo-fine is-cyan', v.line, 24, 70, 510, 46, 40);
     },
     next(el, v) {
+      const hasPlace = v.games.some(item => item.place);
+      const cardTop = hasPlace ? 889 : 903;
+      const cardH = hasPlace ? 146 : 118;
       box(make('sptv-mo-foot', block(el, '', 0, 822, 1920, 258, 0, 'bottom')), 0, 0, 1920, 258);
-      const head = block(el, 'sptv-mo-white is-round', 120, 903, 308, 118, 160);
+      const head = block(el, 'sptv-mo-white is-round', 120, cardTop, 308, cardH, 160);
       label(box(make('sptv-mo-blue', head), 0, 0, 308, 50), 'sptv-mo-it is-center', v.pages > 1 ? `PRÓXIMOS JOGOS · ${v.page + 1}/${v.pages}` : 'PRÓXIMOS JOGOS', 6, 0, 296, 50, 34);
-      label(head, 'sptv-mo-pop is-ink is-center', v.title, 10, 50, 288, 64, 28);
+      label(head, 'sptv-mo-pop is-ink is-center', v.title, 10, 50, 288, cardH - 54, 28);
       const width = Math.min(418, (1800 - 324 - 14 * (v.games.length - 1)) / v.games.length);
       v.games.forEach((item, i) => {
-        const card = block(el, 'sptv-mo-white is-round', 444 + i * (width + 14), 903, width, 118, 230 + i * 70);
+        const card = block(el, 'sptv-mo-white is-round', 444 + i * (width + 14), cardTop, width, cardH, 230 + i * 70);
         picture(card, item.home.crest, 14, 6, 50, 50);
         label(card, 'sptv-mo-pop is-ink', item.home.name, 76, 4, width - 86, 56, 26);
         const tag = item.when ? 138 : 0;
         if (tag) label(box(make('sptv-mo-blue is-round', card), 8, 66, 138, 46), 'sptv-mo-it is-center', item.when, 4, 0, 130, 46, 28);
         picture(card, item.away.crest, tag + 20, 62, 48, 48);
         label(card, 'sptv-mo-pop is-ink', item.away.name, tag + 78, 58, width - tag - 86, 56, 24);
+        if (hasPlace) label(box(make('sptv-mo-light', card), 0, 118, width, 28), 'sptv-mo-it is-ink is-center', item.place || '', 10, 0, width - 20, 28, 20);
       });
     },
     corner(el, v) {

@@ -124,8 +124,8 @@
 
   const $ = id => document.getElementById(id);
   const field = key => $('catalogMatch' + key);
-  const fields = ['Group', 'Round', 'Home', 'Away', 'Start', 'Status', 'HomeScore', 'AwayScore'];
-  const emptyForm = () => ({ Group: '', Round: '1', Home: '', Away: '', Start: '', Status: 'pending', HomeScore: '', AwayScore: '' });
+  const fields = ['Group', 'Round', 'Home', 'Away', 'Start', 'Status', 'Stadium', 'City', 'HomeScore', 'AwayScore'];
+  const emptyForm = () => ({ Group: '', Round: '1', Home: '', Away: '', Start: '', Status: 'pending', Stadium: '', City: '', HomeScore: '', AwayScore: '' });
   const fullDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
   function localDate(seconds) {
@@ -180,14 +180,27 @@
       field('ModeHint').textContent = tableMode === 'matches' ? 'Somente partidas encerradas entram no cálculo da tabela.' : 'Informe vitórias, empates e derrotas na aba Classificação.';
     }
 
-    function readForm() { return Object.fromEntries(fields.map(key => [key, field(key).value])); }
     function updateScores() {
-      for (const side of ['HomeScore', 'AwayScore']) field(side).disabled = field('Status').value !== 'finished';
+      for (const side of ['HomeScore', 'AwayScore']) {
+        const node = field(side);
+        if (node) node.disabled = field('Status').value !== 'finished';
+      }
     }
+
+    function syncVenueHints() {
+      const catalog = participantCatalog();
+      const homeName = (field('Home')?.value || '').trim().toLocaleLowerCase('pt-BR');
+      const home = homeName ? catalog.teams.find(team => teamLabel(catalog, team).toLocaleLowerCase('pt-BR') === homeName) : null;
+      if (field('Stadium')) field('Stadium').placeholder = home?.stadium ? 'Do mandante: ' + home.stadium : 'Puxa do mandante se vazio';
+      if (field('City')) field('City').placeholder = home?.city ? 'Do mandante: ' + home.city : 'Puxa do mandante se vazio';
+    }
+
     function writeForm(values) {
-      fields.forEach(key => { field(key).value = values[key]; });
+      fields.forEach(key => { const node = field(key); if (node) node.value = values[key] ?? ''; });
       updateScores();
+      syncVenueHints();
     }
+    function readForm() { return Object.fromEntries(fields.map(key => [key, field(key) ? field(key).value : ''])); }
 
     function setGroupOptions(select, list) {
       const current = select.value;
@@ -225,7 +238,8 @@
         row.className = 'catalog-match-row';
         const time = document.createElement('span');
         time.className = 'hint';
-        time.textContent = game.startAt ? fullDate.format(new Date(game.startAt * 1000)) : 'Data a definir';
+        const placeText = [game.stadium, game.city].filter(Boolean).join(', ');
+        time.textContent = [game.startAt ? fullDate.format(new Date(game.startAt * 1000)) : 'Data a definir', placeText].filter(Boolean).join(' · ');
         const pairing = document.createElement('strong');
         const score = game.status === 'finished' ? '  ' + game.homeScore + ' × ' + game.awayScore + '  ' : ' × ';
         pairing.textContent = (names.get(game.homeId) || game.homeId) + score + (names.get(game.awayId) || game.awayId);
@@ -268,7 +282,7 @@
       feedback();
       render();
       const values = game ? { Group: game.groupId, Round: String(game.round), Home: name(game.homeId), Away: name(game.awayId),
-        Start: localDate(game.startAt), Status: game.status, HomeScore: game.homeScore ?? '', AwayScore: game.awayScore ?? '' } : { ...emptyForm(), Group: groups()[0].id };
+        Start: localDate(game.startAt), Status: game.status, Stadium: game.stadium || '', City: game.city || '', HomeScore: game.homeScore ?? '', AwayScore: game.awayScore ?? '' } : { ...emptyForm(), Group: groups()[0].id };
       if (![...field('Group').options].some(option => option.value === values.Group)) field('Group').add(new Option('Grupo removido (' + values.Group + ')', values.Group));
       writeForm(values);
       field('Round').focus();
@@ -288,10 +302,15 @@
       };
       const previous = matches.find(item => item.id === editingId);
       if (!previous && matches.length >= 1000) throw Error('A competição comporta até 1.000 partidas.');
+      const stadium = String(values.Stadium || '').trim().slice(0, 60);
+      const city = String(values.City || '').trim().slice(0, 40);
       const game = { ...previous, id: previous?.id || options.makeId(), groupId: values.Group, round: Number(values.Round), homeId: resolve(values.Home), awayId: resolve(values.Away),
         startAt: field('Start').validity.badInput ? NaN : values.Start ? Math.floor(new Date(values.Start).getTime() / 1000) : 0, status: values.Status,
+        ...(stadium ? { stadium } : {}), ...(city ? { city } : {}),
         homeScore: values.Status === 'finished' ? field('HomeScore').valueAsNumber : null, awayScore: values.Status === 'finished' ? field('AwayScore').valueAsNumber : null,
         source: 'manual', eventId: previous?.eventId || '' };
+      if (!stadium) delete game.stadium;
+      if (!city) delete game.city;
       validateMatch(game, matches, options.getParticipants(), groups().map(group => group.id));
       if (previous) matches[matches.indexOf(previous)] = game;
       else matches.push(game);
@@ -367,6 +386,8 @@
       });
       document.querySelectorAll('[data-competition-tab]').forEach(button => button.addEventListener('click', () => selectTab(button.dataset.competitionTab)));
       for (const side of ['Home', 'Away']) window.PlacarTeamField.attach(field(side), participantCatalog);
+      field('Home')?.addEventListener('change', syncVenueHints);
+      field('Home')?.addEventListener('input', syncVenueHints);
       $('catalogCompetitionTableMode').addEventListener('change', event => { tableMode = event.target.value; updateMode(); });
       field('New').addEventListener('click', () => edit(''));
       field('Cancel').addEventListener('click', () => closeForm());

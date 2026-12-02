@@ -1876,11 +1876,15 @@ function migrateState(value) {
   // Próximo jogo no centro: times do Banco (nomes podem ser trocados), linha de cima e a de baixo (dia e hora,
   // agora ou texto livre com etiqueta).
   const matchupRaw = safeObject(value.visual.matchupShow) ? value.visual.matchupShow : {};
+  const matchupStadium = cleanText(matchupRaw.stadium, 60);
+  const matchupCity = cleanText(matchupRaw.city, 40);
   value.visual.matchupShow = {
     ...textRequest(matchupRaw, { homeName: 40, awayName: 40, top: 60, when: 50, tag: 20, free: 60 }),
     homeId: cleanId(matchupRaw.homeId),
     awayId: cleanId(matchupRaw.awayId),
-    bottomMode: ['when', 'now', 'free'].includes(matchupRaw.bottomMode) ? matchupRaw.bottomMode : 'when'
+    bottomMode: ['when', 'now', 'free'].includes(matchupRaw.bottomMode) ? matchupRaw.bottomMode : 'when',
+    ...(matchupStadium ? { stadium: matchupStadium } : {}),
+    ...(matchupCity ? { city: matchupCity } : {})
   };
   // Enquete: pergunta, até 4 opções (rótulo + porcentagem digitada), QR code (imagem, até 1 MB) e a chamada.
   const pollRaw = safeObject(value.visual.pollShow) ? value.visual.pollShow : {};
@@ -1918,7 +1922,7 @@ function migrateState(value) {
     ...(Number(nextShow.perPage) === 3 || Number(nextShow.perPage) === 4 ? { perPage: Number(nextShow.perPage) } : {}),
     // Até 16 jogos (paginados de 3 em 3 ou 4 em 4 no SporTV; Geométrico usa 4; Modelo TV usa 2).
     games: (Array.isArray(nextShow.games) ? nextShow.games : []).filter(safeObject).slice(0, 16)
-      .map(game => ({ homeId: cleanId(game.homeId), awayId: cleanId(game.awayId), ...teamNames(game), when: cleanText(game.when, 30) })),
+      .map(game => ({ homeId: cleanId(game.homeId), awayId: cleanId(game.awayId), ...teamNames(game), when: cleanText(game.when, 30), ...(cleanText(game.place, 40) ? { place: cleanText(game.place, 40) } : {}) })),
     title: cleanText(nextShow.title, 40),
     when: cleanText(nextShow.when, 40)
   };

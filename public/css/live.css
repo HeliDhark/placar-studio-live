@@ -392,7 +392,7 @@ body[data-active-page="live"] .page-heading p{display:none}
 .period-row .period-pick span{min-width:110px}
 .period-pick:hover span{text-decoration:none}
 .next-fill{display:flex;gap:10px;align-items:end;margin-bottom:10px}.next-fill label{flex:1}
-.next-row{grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));margin-bottom:8px}
+.next-row{grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr));margin-bottom:8px}
 .live-round-card .table-feed,.live-round-card .table-round{margin-top:10px}
 @media(min-width:1101px){
   .page.active[data-page="live"]{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto auto auto auto minmax(0,1fr);column-gap:10px;align-items:start}
@@ -410,6 +410,7 @@ body[data-active-page="live"] .page-heading p{display:none}
   .page.active[data-page="live"]{grid-template-columns:minmax(0,1fr) 330px}
   .live-score-grid{grid-template-columns:minmax(0,1fr) minmax(240px,280px) minmax(0,1fr)}
 }
+@media(max-width:980px){.next-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.next-row{grid-template-columns:1fr}}
 .period-pick{flex-direction:row}
 .live-bottom > .card{margin-top:0}

@@ -114,7 +114,8 @@
     if (!home || !away) return null;
     const mode = ['when', 'now', 'free'].includes(req.bottomMode) ? req.bottomMode : 'when';
     const bottom = mode === 'now' ? 'AGORA' : mode === 'free' ? upper(req.free) : upper(req.when);
-    return { home, away, top: upper(req.top), mode, bottom, tag: mode === 'free' ? upper(req.tag) : '' };
+    const place = [upper(req.stadium), upper(req.city)].filter(Boolean).join(', ');
+    return { home, away, top: upper(req.top), mode, bottom, tag: mode === 'free' ? upper(req.tag) : '', ...(place ? { place } : {}) };
   }
 
   // Enquete: a pergunta, até 4 opções com a porcentagem digitada (vírgula ou ponto) e o QR code opcional.
@@ -578,9 +579,10 @@
     const line = make('tg-res-line', mid, 'i');
     const top = snap.top ? place(make('tg-mu-top', root), 960, GM.y - 40) : null;
     if (top) { make('tvt-label', top, 'span').textContent = snap.top; squeeze(top.firstChild, 1100); }
-    const bottom = snap.bottom || snap.tag ? place(make(`tg-mu-bottom${snap.mode === 'now' ? ' is-now' : ''}`, root), 960, GM.y + GM.h + 12) : null; // embaixo da faixa de cor (12 px), sem cobri-la
+    const bottomText = [snap.bottom, snap.place].filter(Boolean).join(' · ');
+    const bottom = bottomText || snap.tag ? place(make(`tg-mu-bottom${snap.mode === 'now' ? ' is-now' : ''}`, root), 960, GM.y + GM.h + 12) : null; // embaixo da faixa de cor (12 px), sem cobri-la
     if (bottom) {
-      if (snap.bottom) make('tg-mu-when', bottom, 'span').textContent = snap.bottom;
+      if (bottomText) make('tg-mu-when', bottom, 'span').textContent = bottomText;
       if (snap.tag) make('tg-mu-tag', bottom, 'span').textContent = snap.tag;
     }
     return ms => {
@@ -741,10 +743,11 @@
     [crestHome, crestAway].forEach(node => { node.style.top = '930px'; });
     const top = snap.top ? make('tvt-mu-box is-top', root) : null;
     if (top) top.textContent = snap.top;
-    const bottom = snap.bottom || snap.tag ? make(`tvt-mu-box is-bottom${snap.mode === 'now' ? ' is-now' : ''}`, root) : null;
+    const bottomText = [snap.bottom, snap.place].filter(Boolean).join(' · ');
+    const bottom = bottomText || snap.tag ? make(`tvt-mu-box is-bottom${snap.mode === 'now' ? ' is-now' : ''}`, root) : null;
     if (bottom) {
       if (snap.tag) make('tvt-mu-tag', bottom, 'span').textContent = snap.tag;
-      bottom.appendChild(document.createTextNode(snap.bottom));
+      bottom.appendChild(document.createTextNode(bottomText));
     }
     return ms => {
       const open = span(ms, 0, 500);

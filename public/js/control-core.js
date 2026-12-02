@@ -87,9 +87,14 @@
     const wire = queue.competitionRequest(state, patch);
     const guarded = wire !== patch;
     const last = pending.at(-1);
+    const roundOnly = item => Boolean(item && item.roundGuard && !item.competitionChanges && !item.catalogTeamIds);
     if (!guarded && last && !last.guarded) {
       last.patch = queue.combine(last.patch, patch);
       last.wire = last.patch;
+    } else if (roundOnly(wire) && last && roundOnly(last.wire)) {
+      const mergedGuard = { ...wire.roundGuard, ...last.wire.roundGuard };
+      last.patch = queue.combine(last.patch, patch);
+      last.wire = { ...clone(last.patch), roundGuard: clone(mergedGuard) };
     } else {
       const local = clone(patch);
       pending.push({ patch: local, wire: guarded ? wire : local, guarded });

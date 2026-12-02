@@ -19,7 +19,10 @@
       return { abbr, name: upper(found.name) || abbr, crest: text(found.crest), color: validHex(found.primary) || '#333333' };
     };
     const games = ((request && request.games) || []).slice(0, max)
-      .map(game => ({ home: team(game && game.homeId, game && game.homeName, 'CAS'), away: team(game && game.awayId, game && game.awayName, 'FOR'), when: upper(game && game.when) }))
+      .map(game => {
+        const place = upper(game && game.place);
+        return { home: team(game && game.homeId, game && game.homeName, 'CAS'), away: team(game && game.awayId, game && game.awayName, 'FOR'), when: upper(game && game.when), ...(place ? { place } : {}) };
+      })
       .filter(game => game.home && game.away);
     return { games, title: upper(request && request.title), when: upper(request && request.when) };
   }
@@ -183,7 +186,8 @@
       const when = parts(game.when || snap.when);
       const hour = make('tvn-geo-hour', time);
       hour.textContent = when.time;
-      if (when.day) make('tvn-geo-day', time).textContent = when.day;
+      const dayLine = [when.day, game.place].filter(Boolean).join(' · ');
+      if (dayLine) make('tvn-geo-day', time).textContent = dayLine;
       else time.classList.add('is-single');
       const band = make('tvn-geo-band', box);
       Object.assign(band.style, { left: `${bandLeft}px`, top: `${top}px` });
@@ -231,14 +235,16 @@
       return { home, away, crests };
     });
     info = null;
-    if (snap.title || snap.when) {
+    const singlePlace = snap.games.length === 1 ? snap.games[0].place : '';
+    const tvWhen = [snap.when, singlePlace].filter(Boolean).join(' · ');
+    if (snap.title || tvWhen) {
       info = make('tvn-info', box);
       info.style.cssText = `left:${LEFT}px;top:${TOP + (snap.games.length - 1) * ROW + CREST + 28}px;width:${WIDTH}px`;
       // "LIBERTADORES (SEMIFINAL)": a fase vai numa linha própria, mais leve (como na Globo).
       const phase = snap.title.match(/^(.*\S)\s*(\([^()]+\))$/);
       if (snap.title) make('tvn-title', info).textContent = phase ? phase[1] : snap.title;
       if (phase) make('tvn-phase', info).textContent = phase[2];
-      if (snap.when) make('tvn-when', info).textContent = snap.when;
+      if (tvWhen) make('tvn-when', info).textContent = tvWhen;
     }
     // Um jogo só: tudo maior, preso no canto (escudos de ~140 como na Globo).
     if (snap.games.length === 1) {
