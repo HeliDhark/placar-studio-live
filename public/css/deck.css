@@ -81,6 +81,8 @@ html,body{margin:0;height:100%;background:#090d14;color:#f3f6fb;font-family:Inte
 .dk-dialog{width:min(460px,100%);background:#111827;border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
 .dk-dialog h2{margin:0;font-size:18px}
 .dk-dialog label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#cbd5e1}
+.dk-dialog label.dk-check{flex-direction:row;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(79,227,236,.08);border:1px solid rgba(79,227,236,.35);color:#fff;cursor:pointer}
+.dk-dialog label.dk-check input{width:18px;height:18px;accent-color:#4fe3ec;margin:0}
 .dk-dialog input[type="text"],.dk-dialog select{background:#090d14;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:9px 10px;font:600 13px inherit}
 .dk-color-row{display:flex;align-items:center;gap:10px}
 .dk-color-row input[type="color"]{width:48px;height:36px;border:0;background:none;cursor:pointer}

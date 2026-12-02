@@ -302,8 +302,9 @@
   function roundGames(competitionId) { return (((state().visual.liveRounds || {})[competitionId] || {}).games || []); }
   function patchRound(competitionId, games, extra = {}) {
     const current = ((state().visual || {}).liveRounds || {})[competitionId] || {};
+    const keepRound = extra.selectedRound !== undefined ? extra.selectedRound : current.selectedRound;
     roundToken = '';
-    control.queuePatch({ visual: { liveRounds: { [competitionId]: { games, closedGameId: current.closedGameId || '', ...extra } } } });
+    control.queuePatch({ visual: { liveRounds: { [competitionId]: { games, closedGameId: current.closedGameId || '', ...(keepRound ? { selectedRound: keepRound } : {}), ...extra } } } });
   }
   // Times que faltam no Banco: os dos jogos da rodada e os da tabela oficial (com as chaves ligadas), sem repetir.
   function missingTeams(live) {
@@ -453,6 +454,10 @@
     const tableTeams = competition ? roundTeams(competition, groupId).filter(id => teams.has(id)) : [];
     const games = competition ? roundGames(competition.id) : [];
     const live = competition ? (state().visual.liveRounds || {})[competition.id] || {} : {};
+    const manual = competition && !competition.sofaSeason && window.Placar.resolveManualRound
+      ? window.Placar.resolveManualRound(competition, live, 0, groupId)
+      : null;
+    if ($('#tableSaveRoundBank')) $('#tableSaveRoundBank').hidden = !(competition && !competition.sofaSeason && Array.isArray(competition.matches) && competition.matches.length);
     // Jogos da rodada pelo SofaScore: chave, rodada, quando atualizou e os times que faltam no Banco.
     const feed = !competition || !competition.sofaSeason || window.PlacarRealGames.sameSeason(competition.sofaSeason, live.feed) ? live.feed || null : null;
     const byMatches = competition && competition.tableMode === 'matches';
@@ -468,7 +473,7 @@
     const sameBroadcast = item => byMatches ? Boolean(broadcast && broadcast.eventId && String(item.eventId) === broadcast.eventId) : [item.homeId, item.awayId].sort().join('|') === broadcastPair;
     const feedGames = feed && feed.enabled !== false ? (feed.games || []).filter(item => (groupId === '__all__' || item.unknown || (item.groupId || 'main') === groupId) && !sameBroadcast(item)) : [];
     const closedEvents = new Set(live.closedEventIds || []);
-    const token = JSON.stringify([competition && competition.id, byMatches, groupId, tableTeams, games, broadcast, feedGames, [...closedEvents]]);
+    const token = JSON.stringify([competition && competition.id, byMatches, groupId, tableTeams, games, manual && manual.games, live.selectedRound, broadcast, feedGames, [...closedEvents]]);
     if (token === roundToken) return;
     roundToken = token;
     box.textContent = '';
@@ -513,21 +518,52 @@
     appendRoundRows(box, competition, pick.value, ids, id => names.get(id) || '?');
   }
 
+  function cleanRoundEntry(entry) {
+    return {
+      id: entry.id,
+      groupId: entry.groupId || 'main',
+      ...(Number.isInteger(Number(entry.round)) && Number(entry.round) >= 1 ? { round: Number(entry.round) } : {}),
+      homeId: entry.homeId,
+      awayId: entry.awayId,
+      ...(Number(entry.startAt) > 0 ? { startAt: Number(entry.startAt) } : {}),
+      ...(entry.stadium ? { stadium: entry.stadium } : {}),
+      ...(entry.city ? { city: entry.city } : {}),
+      ...(entry.whenLabel ? { whenLabel: entry.whenLabel } : {}),
+      homeScore: Math.max(0, Math.min(99, Math.floor(Number(entry.homeScore) || 0))),
+      awayScore: Math.max(0, Math.min(99, Math.floor(Number(entry.awayScore) || 0))),
+      status: ['pending', 'live', 'finished'].includes(entry.status) ? entry.status : 'pending'
+    };
+  }
+
   function appendRoundRows(box, competition, groupId, tableTeams, name) {
     const byMatches = competition.tableMode === 'matches';
-    const all = roundGames(competition.id);
+    const rawAll = roundGames(competition.id);
+    const live = (state().visual.liveRounds || {})[competition.id] || {};
+    const manual = !competition.sofaSeason && box === $('#tableRoundGames') && window.Placar.resolveManualRound
+      ? window.Placar.resolveManualRound(competition, live, 0, groupId)
+      : null;
+    const shown = manual ? manual.games : rawAll.filter(item => groupId === '__all__' || (item.groupId || 'main') === groupId);
     const catalogTeams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
-    all.forEach((item, index) => {
-      if (groupId !== '__all__' && (item.groupId || 'main') !== groupId) return;
-      const update = changes => patchRound(competition.id, all.map((entry, at) => at === index ? { ...entry, ...changes } : entry));
+    const findInRaw = item => rawAll.findIndex(entry => entry.id === item.id || ((entry.groupId || 'main') === (item.groupId || 'main') && entry.homeId === item.homeId && entry.awayId === item.awayId && (!entry.round || !item.round || Number(entry.round) === Number(item.round))));
+    shown.forEach(item => {
+      const update = changes => {
+        const nextStatus = changes.status !== undefined ? changes.status
+          : ((changes.homeScore !== undefined || changes.awayScore !== undefined) && item.status === 'pending' && ((changes.homeScore ?? item.homeScore) > 0 || (changes.awayScore ?? item.awayScore) > 0) ? 'live' : item.status);
+        const merged = cleanRoundEntry({ ...item, ...changes, status: nextStatus });
+        const at = findInRaw(item);
+        const nextList = at >= 0 ? rawAll.map((entry, idx) => idx === at ? merged : entry) : [...rawAll, merged];
+        patchRound(competition.id, nextList);
+      };
       const row = document.createElement('div');
       row.className = 'round-row';
       const top = document.createElement('div');
       top.className = 'round-row-main';
       const teamSelect = (value, key) => {
         const select = document.createElement('select');
-        tableTeams.forEach(id => select.appendChild(new Option(name(id), id)));
+        const options = tableTeams.includes(value) || !value ? tableTeams : [...tableTeams, value];
+        options.forEach(id => select.appendChild(new Option(name(id), id)));
         select.value = value;
+        if (item.fromBank) select.disabled = true;
         select.addEventListener('change', () => {
           const next = { [key]: select.value };
           if (key === 'homeId') {
@@ -545,11 +581,20 @@
       Object.entries(STATUS_LABELS).forEach(([key, label]) => status.appendChild(new Option(label, key)));
       status.value = item.status || 'pending';
       status.addEventListener('change', () => update({ status: status.value }));
-      const remove = Object.assign(document.createElement('button'), { className: 'chip small', textContent: '×', title: 'Tirar jogo', onclick: () => patchRound(competition.id, all.filter((entry, at) => at !== index)) });
+      const rawIdx = findInRaw(item);
+      const remove = Object.assign(document.createElement('button'), {
+        className: 'chip small',
+        textContent: item.fromBank ? '↺' : '×',
+        title: item.fromBank ? 'Desfazer alteração ao vivo deste jogo (voltar ao salvo no Banco)' : 'Tirar jogo',
+        disabled: Boolean(item.fromBank && rawIdx < 0),
+        onclick: () => {
+          if (rawIdx >= 0) patchRound(competition.id, rawAll.filter((_, idx) => idx !== rawIdx));
+        }
+      });
       top.append(teamSelect(item.homeId, 'homeId'), step('homeScore', -1), score('homeScore'), step('homeScore', 1), document.createTextNode('×'), step('awayScore', -1), score('awayScore'), step('awayScore', 1), teamSelect(item.awayId, 'awayId'), status, remove);
       if (byMatches) {
         const label = Object.assign(document.createElement('label'), { textContent: 'Rodada ' });
-        const input = Object.assign(document.createElement('input'), { type: 'number', min: '1', max: '1000', step: '1', value: item.round || '', placeholder: 'Auto' });
+        const input = Object.assign(document.createElement('input'), { type: 'number', min: '1', max: '1000', step: '1', value: item.round || '', placeholder: 'Auto', disabled: Boolean(item.fromBank) });
         input.addEventListener('change', () => { if (input.reportValidity()) update({ round: Number(input.value) || undefined }); });
         label.appendChild(input);
         top.appendChild(label);
@@ -575,14 +620,31 @@
   function renderRoundBankPicker(competition, groupId) {
     const wrap = $('#roundBankPicker');
     const select = $('#roundBankMatch');
+    const numSelect = $('#roundManualNumber');
     if (!wrap || !select) return;
-    const allMatches = (competition && Array.isArray(competition.matches)) ? competition.matches : [];
+    const allMatches = (competition && !competition.sofaSeason && Array.isArray(competition.matches)) ? competition.matches : [];
     const matches = allMatches.filter(m => groupId === '__all__' || (m.groupId || 'main') === groupId);
     wrap.hidden = !matches.length;
     if (!matches.length) return;
+    const live = (state().visual.liveRounds || {})[competition.id] || {};
+    const manual = window.Placar.resolveManualRound(competition, live, 0, groupId);
     const teams = new Map(((state().catalog || {}).teams || []).map(team => [team.id, team]));
     const labelOf = id => (teams.get(id) || {}).abbr || (teams.get(id) || {}).name || '?';
     const rounds = [...new Set(matches.map(m => Number(m.round) || 1))].sort((a, b) => a - b);
+    if (numSelect) {
+      const numToken = JSON.stringify([competition.id, groupId, rounds, manual.selectedRound]);
+      if (numSelect.dataset.token !== numToken && document.activeElement !== numSelect) {
+        numSelect.dataset.token = numToken;
+        numSelect.replaceChildren(
+          ...rounds.map(r => {
+            const count = matches.filter(m => (Number(m.round) || 1) === r).length;
+            return new Option(`${r}ª rodada (${count} ${count === 1 ? 'jogo' : 'jogos'})`, String(r));
+          }),
+          new Option(`Todas as rodadas (${matches.length})`, '-1')
+        );
+        numSelect.value = String(manual.selectedRound || rounds[0] || 1);
+      }
+    }
     const token = JSON.stringify([competition.id, groupId, matches.map(m => [m.id, m.round, m.homeId, m.awayId, m.status, m.homeScore, m.awayScore])]);
     if (select.dataset.token === token) return;
     select.dataset.token = token;
@@ -604,6 +666,47 @@
     opts.push(ogGames);
     select.replaceChildren(...opts);
     if (prev && [...select.options].some(o => o.value === prev)) select.value = prev;
+  }
+
+  function saveRoundToBankNow(id = roundCompetitionId()) {
+    const catalogData = state().catalog || {};
+    const original = (catalogData.competitions || []).find(item => item.id === id);
+    if (!original || !Array.isArray(original.matches) || !original.matches.length) return;
+    const live = (state().visual.liveRounds || {})[id] || {};
+    const manual = window.Placar.resolveManualRound(original, live, 0, '__all__');
+    const byId = new Map(manual.games.filter(g => g.fromBank).map(g => [g.id, g]));
+    let changed = 0;
+    const nextMatches = original.matches.map(m => {
+      const g = byId.get(m.id);
+      if (!g) return m;
+      const finished = g.status === 'finished';
+      const next = {
+        ...m,
+        status: finished ? 'finished' : 'pending',
+        homeScore: finished ? (Number(g.homeScore) || 0) : null,
+        awayScore: finished ? (Number(g.awayScore) || 0) : null,
+        ...(g.stadium ? { stadium: g.stadium } : {}),
+        ...(g.city ? { city: g.city } : {}),
+        ...(g.whenLabel ? { whenLabel: g.whenLabel } : {})
+      };
+      if (!g.stadium) delete next.stadium;
+      if (!g.city) delete next.city;
+      if (!g.whenLabel) delete next.whenLabel;
+      if (JSON.stringify(next) !== JSON.stringify(m)) changed += 1;
+      return next;
+    });
+    // Mantém apenas jogos que estão "Em andamento" ou extras avulsos em live.games; a rodada continua aberta!
+    const keepLive = (live.games || []).filter(g => {
+      const saved = nextMatches.find(m => m.id === g.id);
+      return !saved || g.status === 'live';
+    });
+    const nextComp = { ...JSON.parse(JSON.stringify(original)), matches: nextMatches };
+    const nextCatalog = { ...catalogData, competitions: catalogData.competitions.map(item => item.id === id ? nextComp : item) };
+    control.queuePatch({
+      catalog: nextCatalog,
+      visual: { liveRounds: { [id]: { games: keepLive, closedGameId: live.closedGameId || '', closedEventIds: live.closedEventIds || [], ...(live.selectedRound ? { selectedRound: live.selectedRound } : {}) } } }
+    });
+    control.toast(changed ? `${changed} ${changed === 1 ? 'jogo salvo' : 'jogos salvos'} no Banco (rodada continua aberta).` : 'Resultados já estão sincronizados com o Banco.');
   }
 
   function addBankMatchesToRound() {
@@ -640,7 +743,6 @@
         homeScore: m.status === 'finished' ? (Number(m.homeScore) || 0) : 0,
         awayScore: m.status === 'finished' ? (Number(m.awayScore) || 0) : 0,
         status: m.status === 'finished' ? 'finished' : 'pending',
-        fromBroadcast: false,
         ...(m.startAt ? { startAt: m.startAt } : {}),
         ...(m.whenLabel ? { whenLabel: m.whenLabel } : {}),
         ...(m.stadium || homeTeam.stadium ? { stadium: m.stadium || homeTeam.stadium } : {}),
@@ -663,7 +765,7 @@
     const saveGroup = rawGroup === '__all__' ? ((groups[0] && groups[0].id) || 'main') : rawGroup;
     const homeTeam = ((state().catalog || {}).teams || []).find(team => team.id === teams[0]) || {};
     patchRound(competition.id, [...roundGames(competition.id), {
-      id: `jogo_${Date.now()}`, groupId: saveGroup, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live', fromBroadcast: false,
+      id: `jogo_${Date.now()}`, groupId: saveGroup, homeId: teams[0], awayId: teams[1], homeScore: 0, awayScore: 0, status: 'live',
       ...(homeTeam.stadium ? { stadium: homeTeam.stadium } : {}),
       ...(homeTeam.city ? { city: homeTeam.city } : {})
     }]);
@@ -1263,15 +1365,16 @@
     renderRedCards($('#liveHomeRedCards'), teams.home.redCards);
     renderRedCards($('#liveAwayRedCards'), teams.away.redCards);
     const period = $('#livePeriod');
-    period.textContent = periods[match.period] || match.period;
+    const labelForPeriod = key => (window.Placar.periodLabelFor ? window.Placar.periodLabelFor(key, match) : (periods[key] || key));
+    period.textContent = labelForPeriod(match.period);
     const periodSelect = $('#livePeriodSelect');
     if (periodSelect && document.activeElement !== periodSelect) {
       const order = rules.periodOrderFor ? rules.periodOrderFor(match) : rules.PERIOD_ORDER;
       const list = order.includes(match.period) ? order : [...order, match.period].filter(Boolean);
-      const pToken = list.join('|');
+      const pToken = `${Number(match.halves) === 1 ? '1' : '2'}:${list.join('|')}`;
       if (periodSelect.dataset.order !== pToken) {
         periodSelect.dataset.order = pToken;
-        periodSelect.replaceChildren(...list.map(key => new Option(periods[key] || key, key)));
+        periodSelect.replaceChildren(...list.map(key => new Option(labelForPeriod(key), key)));
       }
       periodSelect.value = match.period || 'PRE_GAME';
     }
@@ -1441,6 +1544,12 @@
     $('#tableShowButton').addEventListener('click', showTable);
     $('#tableAddGame').addEventListener('click', () => addRoundGame());
     if ($('#roundBankAdd')) $('#roundBankAdd').addEventListener('click', () => addBankMatchesToRound());
+    if ($('#tableSaveRoundBank')) $('#tableSaveRoundBank').addEventListener('click', () => saveRoundToBankNow());
+    if ($('#roundManualNumber')) $('#roundManualNumber').addEventListener('change', event => {
+      const id = roundCompetitionId();
+      if (!id) return;
+      patchRound(id, roundGames(id), { selectedRound: Number(event.target.value) || 0 });
+    });
     $('#tableEditGroup').addEventListener('change', renderTableCard);
     $('#tableGroupEditor').addEventListener('toggle', renderTableCard);
     $('#tableEditAdd').addEventListener('click', () => addRoundGame($('#tableCompetition').value || game().match.catalogCompetitionId, $('#tableEditGroup').value));
@@ -1502,8 +1611,11 @@
       const competition = ((state().catalog || {}).competitions || []).find(item => item.id === competitionId);
       const calendarRound = competition && competition.sofaSeason ? pickedCalendarRound() : null;
       const feed = live.feed && live.feed.enabled !== false && (!competition || !competition.sofaSeason || window.PlacarRealGames.sameSeason(competition.sofaSeason, live.feed)) ? live.feed : null;
-      const games = calendarRound ? window.PlacarRealGames.selectedRound(state().catalog, competition, live, calendarRound).games : feed && feed.games && feed.games.length ? feed.games : live.games || [];
-      if (!games.length) return control.toast('Essa competição ainda não tem jogos da rodada (ligue "Jogos da rodada pelo SofaScore" ou digite os jogos).', true);
+      const manual = !calendarRound && !(feed && feed.games && feed.games.length) && competition && !competition.sofaSeason && window.Placar.resolveManualRound
+        ? window.Placar.resolveManualRound(competition, live, 0, roundGroupId(competition))
+        : null;
+      const games = calendarRound ? window.PlacarRealGames.selectedRound(state().catalog, competition, live, calendarRound).games : feed && feed.games && feed.games.length ? feed.games : manual ? manual.games : live.games || [];
+      if (!games.length) return control.toast('Essa competição ainda não tem jogos da rodada (ligue "Jogos da rodada pelo SofaScore" ou cadastre/digite os jogos).', true);
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 10)));
       const logos = ($('#roundLogos') && $('#roundLogos').value) || 'inherit';
       control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, calendarRound, logos, seconds, fixed: $('#tableFixed').checked } } });
@@ -2166,10 +2278,13 @@
     }
     if (document.activeElement !== toggle) toggle.checked = Boolean(ticker.enabled);
     const id = ticker.competitionId || roundCompetitionId();
+    const comp = competitions.find(c => c.id === id) || null;
     const live = (state().visual.liveRounds || {})[id] || {};
     const feedGames = live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed.games : null;
-    const manualGames = Array.isArray(live.games) ? live.games : [];
-    const list = feedGames || manualGames;
+    const resolvedManual = !feedGames && comp && !comp.sofaSeason && window.Placar.resolveManualRound
+      ? window.Placar.resolveManualRound(comp, live).games
+      : (Array.isArray(live.games) ? live.games : []);
+    const list = feedGames || resolvedManual;
     const sourceLabel = feedGames ? 'SofaScore' : 'manuais';
     $('#tickerInfo').textContent = !id
       ? 'Escolha uma competição.'

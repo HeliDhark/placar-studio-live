@@ -25,7 +25,8 @@
     const live = (liveRounds || {})[competitionId] || {};
     const feed = selection ? window.PlacarRealGames.selectedRound(catalog, competition, live, selection)
       : live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
-    const list = feed ? feed.games : (Array.isArray(live.games) ? live.games : []);
+    const manual = !feed && window.Placar && window.Placar.resolveManualRound ? window.Placar.resolveManualRound(competition, live) : null;
+    const list = feed ? feed.games : (manual ? manual.games : (Array.isArray(live.games) ? live.games : []));
     if (!competition || !list.length) return null;
     const teams = (catalog && catalog.teams) || [];
     const teamOf = (id, name, abbr) => { const found = id && teams.find(team => team.id === id); return { name: upper((found && found.name) || name || abbr), crest: (found && found.crest) || '', city: upper(found && found.city), stadium: upper(found && found.stadium) }; };
@@ -59,7 +60,8 @@
     });
     // Ordem do dia e hora; sem horário fica no fim, na ordem em que veio.
     cards.sort((a, b) => (a.startAt || Infinity) - (b.startAt || Infinity) || a.order - b.order);
-    return { title: upper(competition.name).replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), round: [feed && feed.round ? `${feed.round}ª RODADA` : '', upper(feed && feed.stage)].filter(Boolean).join(' · '), cards };
+    const roundNum = (feed && feed.round) || (manual && manual.round) || 0;
+    return { title: upper(competition.name).replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), round: [roundNum ? `${roundNum}ª RODADA` : '', upper(feed && feed.stage)].filter(Boolean).join(' · '), cards };
   }
 
   // ---- Movimentos (ms; medidos) ----

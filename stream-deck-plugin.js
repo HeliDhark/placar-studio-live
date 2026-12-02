@@ -186,12 +186,19 @@ function commandFor(entry) {
   return (entry.settings && entry.settings.commandId) || DEFAULT_BY_ACTION[entry.action] || 'gol-casa';
 }
 
+function isPinnedArt(entry, cmdId) {
+  if (!String(cmdId || '').startsWith('arte-')) return false;
+  if (entry.settings && entry.settings.pinToggle !== undefined) return Boolean(entry.settings.pinToggle);
+  return String(entry.action || '').endsWith('.art');
+}
+
 async function refreshContext(context) {
   const entry = contexts.get(context);
   if (!entry || !client) return;
   const cmdId = commandFor(entry);
+  const pin = isPinnedArt(entry, cmdId) ? '&fixar=1' : '';
   try {
-    const res = await httpGetBuffer('/api/botoes/icone/' + encodeURIComponent(cmdId) + '?chave=' + encodeURIComponent(CONFIG.key));
+    const res = await httpGetBuffer('/api/botoes/icone/' + encodeURIComponent(cmdId) + '?chave=' + encodeURIComponent(CONFIG.key) + pin);
     if (res.status === 200 && res.body.length > 100) {
       client.sendJson({
         event: 'setImage',
@@ -206,8 +213,9 @@ async function triggerContext(context) {
   const entry = contexts.get(context);
   if (!entry || !client) return;
   const cmdId = commandFor(entry);
+  const pin = isPinnedArt(entry, cmdId) ? '&fixar=1' : '';
   try {
-    const res = await httpGetBuffer('/botao/' + encodeURIComponent(cmdId) + '?chave=' + encodeURIComponent(CONFIG.key));
+    const res = await httpGetBuffer('/botao/' + encodeURIComponent(cmdId) + '?chave=' + encodeURIComponent(CONFIG.key) + pin);
     if (res.status >= 200 && res.status < 300) client.sendJson({ event: 'showOk', context });
     else client.sendJson({ event: 'showAlert', context });
   } catch {
@@ -267,21 +275,37 @@ function buildPropertyInspectorHtml(commands) {
   <label>Comando desta tecla
     <select id="cmd">${options}</select>
   </label>
+  <label id="pinWrap" style="flex-direction:row;align-items:center;gap:8px;margin-top:10px">
+    <input id="pin" type="checkbox">
+    <span>Fixar na tela e retirar no mesmo botão</span>
+  </label>
   <p>O ícone da tecla atualiza sozinho no tema SporTV com placar, relógio e status NO AR.</p>
   <script>
-    let ws = null, ctx = '', current = {};
+    let ws = null, ctx = '', current = {}, actionUuid = '';
+    function syncPinUi() {
+      const cmd = document.getElementById('cmd').value;
+      document.getElementById('pinWrap').style.display = cmd.startsWith('arte-') ? 'flex' : 'none';
+    }
     function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
       const parsed = JSON.parse(actionInfo || '{}');
       ctx = uuid;
+      actionUuid = parsed.action || '';
       current = (parsed.payload && parsed.payload.settings) || {};
       const sel = document.getElementById('cmd');
+      const pin = document.getElementById('pin');
       if (current.commandId) sel.value = current.commandId;
+      pin.checked = current.pinToggle !== undefined ? Boolean(current.pinToggle) : actionUuid.endsWith('.art');
+      syncPinUi();
       ws = new WebSocket('ws://127.0.0.1:' + port);
       ws.onopen = () => ws.send(JSON.stringify({ event: registerEvent, uuid }));
-      sel.addEventListener('change', () => {
+      const save = () => {
         current.commandId = sel.value;
+        current.pinToggle = pin.checked;
+        syncPinUi();
         if (ws && ws.readyState === 1) ws.send(JSON.stringify({ event: 'setSettings', context: ctx, payload: current }));
-      });
+      };
+      sel.addEventListener('change', save);
+      pin.addEventListener('change', save);
     }
     window.connectElgatoStreamDeckSocket = connectElgatoStreamDeckSocket;
   </script>

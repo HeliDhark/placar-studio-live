@@ -31,6 +31,7 @@ const COMMANDS = [
   { id: 'vinheta-melhores', label: 'Vinheta Melhores Momentos', group: 'Artes', where: 'both', hold: 1000 },
   { id: 'vinheta-intervalo', label: 'Vinheta Intervalo', group: 'Artes', where: 'both', hold: 1000 },
   { id: 'vinheta-institucional', label: 'Vinheta Institucional', group: 'Artes', where: 'both', hold: 1000 },
+  { id: 'letreiro', label: 'Letreiro mostrar ou esconder', group: 'Artes', where: 'server', hold: 400 },
   { id: 'limpar-artes', label: 'Limpar artes', group: 'Artes', where: 'server', hold: 400 },
   ...ARTS.map(([key, label]) => ({ id: `arte-${key.replace(/Show$/, '').toLowerCase()}`, key, label: `Arte ${label}`, group: 'Artes', where: 'server', hold: 600 })),
   { id: 'ar', label: 'Mesa levar ao ar', group: 'Mesa e OBS', where: 'panel', hold: 600 },
@@ -88,12 +89,16 @@ function liveSnapshot(state, onAir = [], loaded = null, now = Date.now()) {
       running: clock.running === true
     },
     scoreboardVisible: visual.scoreboardVisible !== false,
+    tickerEnabled: Boolean((visual.tickerShow || {}).enabled),
+    pinned: ARTS.map(([key]) => key).filter(key => (visual[key] || {}).action === 'show' && (visual[key] || {}).fixed === true),
     onAir: Array.isArray(onAir) ? onAir : []
   };
 }
 
+const SELF_READY_ARTS = new Set(['introShow', 'officialsShow', 'venueShow', 'halfStatsShow', 'lowScoreShow', 'tableShow', 'roundShow', 'scorersShow', 'cupShow', 'h2hShow', 'motmShow']);
+
 // Pedido de cada comando (como o painel mandaria). onAir: artes que as telas dizem estar desenhando.
-function patchFor(command, state, { rules, queue, clockSeconds, onAir = [], now = Date.now() }) {
+function patchFor(command, state, { rules, queue, clockSeconds, onAir = [], now = Date.now(), pinToggle = false }) {
   const games = state.games.items;
   const game = games.find(item => item.id === state.games.activeId) || games[0];
   const inGame = (group, match) => {
@@ -123,6 +128,14 @@ function patchFor(command, state, { rules, queue, clockSeconds, onAir = [], now 
     case 'trilha-casa': case 'trilha-fora': return { patch: { visual: { trackShow: { id: now, action: 'play', side: command.id === 'trilha-fora' ? 'away' : 'home' } } } };
     case 'trilha-parar': return { patch: { visual: { trackShow: { id: now, action: 'stop', side: 'home' } } } };
     case 'vinheta-melhores': case 'vinheta-intervalo': case 'vinheta-institucional': return { patch: { visual: { vinhetaShow: { ...(visual.vinhetaShow || {}), id: now, action: 'show', kind: { 'vinheta-intervalo': 'halftime', 'vinheta-institucional': 'institutional' }[command.id] || 'highlights', text: '' } } } };
+    case 'letreiro': {
+      const cur = visual.tickerShow || {};
+      const nextOn = !cur.enabled;
+      return {
+        patch: { visual: { tickerShow: { ...cur, competitionId: cur.competitionId || (game && game.match && game.match.catalogCompetitionId) || '', enabled: nextOn } } },
+        message: nextOn ? 'Letreiro: fixado no ar.' : 'Letreiro: retirado.'
+      };
+    }
     case 'limpar-artes': {
       const keys = [...new Set([...onAir, ...ARTS.map(([key]) => key).filter(key => (visual[key] || {}).action === 'show')])].filter(key => key && key !== 'scoreboard');
       const out = {};
@@ -133,7 +146,20 @@ function patchFor(command, state, { rules, queue, clockSeconds, onAir = [], now 
   }
   if (command.key) {
     const last = visual[command.key] || {};
-    if (onAir.includes(command.key)) return { patch: { visual: { [command.key]: { id: now, action: 'hide' } } }, message: `${command.label}: retirada.` };
+    const isPinnedOn = Boolean(last.action === 'show' && last.fixed === true);
+    if (onAir.includes(command.key) || (pinToggle && isPinnedOn)) {
+      return { patch: { visual: { [command.key]: { id: now, action: 'hide' } } }, message: `${command.label}: retirada.` };
+    }
+    if (pinToggle) {
+      if (!last.id && !SELF_READY_ARTS.has(command.key)) {
+        return { error: `${command.label}: preencha e mostre uma vez pelo painel primeiro.` };
+      }
+      const fallback = !last.id && game && game.match && game.match.catalogCompetitionId ? { competitionId: game.match.catalogCompetitionId } : {};
+      return {
+        patch: { visual: { [command.key]: { ...fallback, ...last, id: now, action: 'show', fixed: true } } },
+        message: `${command.label}: fixada no ar (aperte de novo para retirar).`
+      };
+    }
     if (!last.id) return { error: `${command.label}: use uma vez pelo painel primeiro (o botão repete o último conteúdo).` };
     return { patch: { visual: { [command.key]: { ...last, id: now, action: 'show' } } }, message: `${command.label}: no ar.` };
   }
@@ -174,6 +200,11 @@ function create({ folder, root, port, getState, send, onAir, obsBridge = null })
       const place = path.join(files, command.group);
       fs.mkdirSync(place, { recursive: true });
       fs.writeFileSync(path.join(place, `${command.label}.vbs`), scriptFor(address(command.id)));
+      if (command.key) {
+        const pinPlace = path.join(files, 'Artes - Fixar e Retirar');
+        fs.mkdirSync(pinPlace, { recursive: true });
+        fs.writeFileSync(path.join(pinPlace, `${command.label} (Fixar e Retirar).vbs`), scriptFor(`${address(command.id)}&fixar=1`));
+      }
     }
     return { folder: files, count: COMMANDS.length };
   }
@@ -285,13 +316,17 @@ function create({ folder, root, port, getState, send, onAir, obsBridge = null })
     };
   }
 
-  function iconFor(id) {
+  function iconFor(id, opts = {}) {
     const command = COMMANDS.find(item => item.id === id);
     if (!command) return null;
-    return deckIcons.renderIconForCommand(command, snapshot());
+    const snap = snapshot();
+    if (opts && opts.pinToggle && command.key && Array.isArray(snap.pinned) && snap.pinned.includes(command.key) && !snap.onAir.includes(command.key)) {
+      snap.onAir = [...snap.onAir, command.key];
+    }
+    return deckIcons.renderIconForCommand(command, snap);
   }
 
-  async function run(id) {
+  async function run(id, opts = {}) {
     const command = COMMANDS.find(item => item.id === id);
     if (!command) return { status: 404, ok: false, message: 'Comando desconhecido.' };
     // Toque duplo conta um só.
@@ -308,7 +343,7 @@ function create({ folder, root, port, getState, send, onAir, obsBridge = null })
       }
     }
     loaded = loaded || panelRules(root);
-    const result = patchFor(command, getState(), { ...loaded, onAir: onAir(), now });
+    const result = patchFor(command, getState(), { ...loaded, onAir: onAir(), now, pinToggle: Boolean(opts && opts.pinToggle) });
     if (result.error) return { status: 409, ok: false, message: result.error };
     await send(result.patch);
     return { status: 200, ok: true, message: result.message || `${command.label}: feito.` };

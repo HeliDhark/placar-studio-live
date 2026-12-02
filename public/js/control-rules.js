@@ -14,9 +14,17 @@
     extra: ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'REG_END', 'EXTRA_FIRST', 'EXTRA_INTERVAL', 'EXTRA_SECOND', 'FINISHED'],
     extra_penalties: ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'REG_END', 'EXTRA_FIRST', 'EXTRA_INTERVAL', 'EXTRA_SECOND', 'EXTRA_END', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED']
   };
+  const PERIOD_FLOWS_SINGLE = {
+    '': ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'EXTRA_FIRST', 'EXTRA_INTERVAL', 'EXTRA_SECOND', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED'],
+    none: ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'FINISHED'],
+    penalties: ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'REG_END', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED'],
+    extra: ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'REG_END', 'EXTRA_FIRST', 'EXTRA_INTERVAL', 'EXTRA_SECOND', 'FINISHED'],
+    extra_penalties: ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'REG_END', 'EXTRA_FIRST', 'EXTRA_INTERVAL', 'EXTRA_SECOND', 'EXTRA_END', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED']
+  };
   const ALL_PERIODS = [...new Set([...PERIOD_ORDER, 'REG_END', 'EXTRA_END'])];
   function periodOrderFor(match) {
-    const mode = match && match.tiebreakMode;
+    const mode = (match && match.tiebreakMode) || '';
+    if (Number(match && match.halves) === 1) return PERIOD_FLOWS_SINGLE[mode] || PERIOD_FLOWS_SINGLE[''];
     return PERIOD_FLOWS[mode] || PERIOD_ORDER;
   }
   const SYNC_GROUPS = ['score', 'redCards', 'clock', 'period', 'additionalTime', 'homeTeam', 'awayTeam', 'competition'];

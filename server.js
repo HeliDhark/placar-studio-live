@@ -446,9 +446,16 @@ function normalizeKnockout(source) {
   const legs = safeObject(value.legs) ? value.legs : {};
   const startPhase = KNOCKOUT_START.includes(value.startPhase) ? value.startPhase : 'r16';
   const thirdPlace = Boolean(value.thirdPlace);
+  const rawTiebreaks = safeObject(value.tiebreaks) ? value.tiebreaks : {};
+  const tiebreaks = Object.fromEntries(
+    ['r64', 'r32', 'r16', 'qf', 'sf', 'third', 'final']
+      .filter(k => ['none', 'penalties', 'extra_penalties', 'extra'].includes(rawTiebreaks[k]))
+      .map(k => [k, rawTiebreaks[k]])
+  );
   const knockout = {
     enabled: Boolean(value.enabled), startPhase,
     legs: Object.fromEntries(Object.entries(KNOCKOUT_LEGS).map(([key, fallback]) => [key, [1, 2].includes(Number(legs[key])) ? Number(legs[key]) : fallback])),
+    ...(Object.keys(tiebreaks).length ? { tiebreaks } : {}),
     thirdPlace, seeding: value.seeding === 'groups' ? 'groups' : 'manual', groupsFinished: value.groupsFinished === true, slots: {}, ties: {}
   };
   const slot = raw => {
@@ -592,10 +599,12 @@ function normalizeLiveRounds(source, competitions = []) {
       const official = normalizeOfficialFeed(round.official);
       const cup = normalizeOfficialFeed(round.cup);
       const calendar = normalizeSeasonCalendar(round.calendar);
+      const selectedRound = Number(round.selectedRound);
       return [cleanId(id), {
         games: normalizeRound(round).games.map(({ fromBroadcast, ...game }) => game),
         closedGameId: cleanId(round.closedGameId),
         closedEventIds: [...new Set((Array.isArray(round.closedEventIds) ? round.closedEventIds : []).map(item => cleanText(item, 20)).filter(Boolean))].slice(-60),
+        ...(Number.isInteger(selectedRound) && (selectedRound === -1 || (selectedRound >= 1 && selectedRound <= 1000)) ? { selectedRound } : {}),
         ...(feed ? { feed } : {}),
         ...(official ? { official } : {}),
         ...(cup ? { cup } : {}), ...(calendar ? { calendar } : {})
@@ -847,6 +856,10 @@ function normalizeCatalog(source) {
     placeId: placeIds.has(cleanId(item.placeId)) ? cleanId(item.placeId) : 'other',
     participantType: ['club', 'national', 'both'].includes(item.participantType) ? item.participantType : 'club',
     category: category(item.category), playersPerSide: playersPerSide(item.playersPerSide),
+    ...(Number(item.halves) === 1 ? { halves: 1 } : {}),
+    ...(Number.isInteger(Number(item.halfMinutes)) && Number(item.halfMinutes) >= 1 && Number(item.halfMinutes) <= 60 && Number(item.halfMinutes) !== 45 ? { halfMinutes: Number(item.halfMinutes) } : {}),
+    ...(Number.isInteger(Number(item.extraMinutes)) && Number(item.extraMinutes) >= 1 && Number(item.extraMinutes) <= 60 && Number(item.extraMinutes) !== 15 ? { extraMinutes: Number(item.extraMinutes) } : {}),
+    ...(['none', 'penalties', 'extra_penalties', 'extra'].includes(item.tiebreakMode) ? { tiebreakMode: item.tiebreakMode } : {}),
     participantIds: uniqueIds(item.participantIds, 500),
     tableMode: item.tableMode === 'matches' ? 'matches' : 'manual', matches: item.matches,
     // Tabela: formato (modelo, pontos, desempate, faixas, grupos), classificação oficial, ordem manual e rodada.
@@ -1072,6 +1085,7 @@ function normalizeMatchTimes(match) {
   match.halt = HALTS.includes(match.halt) ? match.halt : '';
   match.haltSource = match.halt && ['feed', 'manual'].includes(match.haltSource) ? match.haltSource : '';
   match.playersPerSide = playersPerSide(match.playersPerSide);
+  match.halves = Number(match.halves) === 1 ? 1 : 2;
   match.halfMinutes = durationMinutes(match.halfMinutes, 45);
   match.extraMinutes = durationMinutes(match.extraMinutes, 15);
   match.tiebreakMode = ['none', 'penalties', 'extra_penalties', 'extra'].includes(match.tiebreakMode) ? match.tiebreakMode : '';
@@ -1526,7 +1540,8 @@ function normalizeDeck(source) {
       id: cleanId(key.id) || `k_${index + 1}_${kIndex + 1}`,
       command: cleanId(key.command),
       label: cleanText(key.label, 32),
-      accent: /^#[0-9a-f]{6}$/i.test(String(key.accent || '').trim()) ? String(key.accent).trim() : ''
+      accent: /^#[0-9a-f]{6}$/i.test(String(key.accent || '').trim()) ? String(key.accent).trim() : '',
+      ...(key.pinToggle === true ? { pinToggle: true } : {})
     })).filter(key => key.command)
   }));
   return { layout, pages };
@@ -4469,7 +4484,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/botao/')) {
       if (!isLoopback(req) || !localAccess(req, url.pathname) || !['GET', 'POST'].includes(req.method)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
       if (!buttons.allowed(url.searchParams.get('chave'))) return sendJson(res, 403, { ok: false, message: 'Chave errada.' });
-      const { status, ...result } = await buttons.run(cleanId(url.pathname.slice('/botao/'.length)));
+      const { status, ...result } = await buttons.run(cleanId(url.pathname.slice('/botao/'.length)), { pinToggle: url.searchParams.get('fixar') === '1' });
       return sendJson(res, status, result);
     }
     // Estado e ícones dinâmicos para o plugin do Elgato Stream Deck (só deste computador, com chave).
@@ -4481,7 +4496,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/botoes/icone/') && req.method === 'GET') {
       if (!isLoopback(req) || !localAccess(req, url.pathname)) return sendJson(res, 403, { ok: false, message: 'Só no computador do placar.' });
       if (!buttons.allowed(url.searchParams.get('chave'))) return sendJson(res, 403, { ok: false, message: 'Chave errada.' });
-      const png = buttons.iconFor(cleanId(url.pathname.slice('/api/botoes/icone/'.length)));
+      const png = buttons.iconFor(cleanId(url.pathname.slice('/api/botoes/icone/'.length)), { pinToggle: url.searchParams.get('fixar') === '1' });
       if (!png) return sendJson(res, 404, { ok: false, message: 'Comando desconhecido.' });
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
       return res.end(png);
@@ -4496,7 +4511,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/deck/run' && req.method === 'POST') {
       const body = JSON.parse(await readBody(req, 2048) || '{}');
-      const { status, ...result } = await buttons.run(cleanId(body.id));
+      const { status, ...result } = await buttons.run(cleanId(body.id), { pinToggle: body.pinToggle === true });
       return sendJson(res, status, result);
     }
     // Ponte do OBS: ligar, desligar e a senha, só no computador do placar; de fora, só saber se está ligada.

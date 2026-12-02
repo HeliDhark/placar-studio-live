@@ -821,6 +821,13 @@
       }
       if (entry.stadium) target.match.stadium = entry.stadium;
       if (entry.city) target.match.city = entry.city;
+      if (entry.phaseKey) {
+        if (entry.legs === 2 && !entry.isSecondLeg) target.match.tiebreakMode = 'none';
+        else {
+          const stageRule = competition.knockout && competition.knockout.tiebreaks && competition.knockout.tiebreaks[entry.phaseKey];
+          if (stageRule) target.match.tiebreakMode = stageRule;
+        }
+      }
     });
     toast(entry.home.name + ' × ' + entry.away.name + ' disponível no Preparar jogo.');
   }

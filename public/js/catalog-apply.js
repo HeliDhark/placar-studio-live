@@ -336,8 +336,13 @@
 
   function applyCompetitionToGame(competition, game) {
     const perSide = playersPerSide(competition.playersPerSide);
+    const halves = Number(competition.halves) === 1 ? 1 : 2;
+    const halfMinutes = Number(competition.halfMinutes) >= 1 && Number(competition.halfMinutes) <= 60 ? Math.floor(Number(competition.halfMinutes)) : 45;
+    const extraMinutes = Number(competition.extraMinutes) >= 1 && Number(competition.extraMinutes) <= 60 ? Math.floor(Number(competition.extraMinutes)) : 15;
+    const tiebreakMode = ['none', 'penalties', 'extra_penalties', 'extra'].includes(competition.tiebreakMode) ? competition.tiebreakMode : '';
     Object.assign(game.match, {
-      competition: competition.name, competitionLogo: competition.logo, catalogCompetitionId: competition.id, competitionSource: 'catalog', playersPerSide: perSide
+      competition: competition.name, competitionLogo: competition.logo, catalogCompetitionId: competition.id, competitionSource: 'catalog', playersPerSide: perSide,
+      halves, halfMinutes, extraMinutes, tiebreakMode
     });
     if (game.lineups) game.lineups = resizeLineups(game.lineups, perSide);
     if (game.sofascore && game.sofascore.sync) game.sofascore.sync.competition = false;

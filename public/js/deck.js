@@ -19,8 +19,8 @@
         { id: 'k8', command: 'cena-3', label: 'Cena 3', accent: '#4fe3ec' },
         { id: 'k9', command: 'vinheta-melhores', label: 'Melhores Momentos', accent: '#5a17d6' },
         { id: 'k10', command: 'replay', label: 'Salvar Replay', accent: '#d97706' },
-        { id: 'k11', command: 'arte-table', label: 'Tabela', accent: '' },
-        { id: 'k12', command: 'arte-halfstats', label: 'Estatísticas', accent: '' },
+        { id: 'k11', command: 'arte-table', label: 'Tabela', accent: '', pinToggle: true },
+        { id: 'k12', command: 'arte-halfstats', label: 'Estatísticas', accent: '', pinToggle: true },
         { id: 'k13', command: 'trilha-casa', label: 'Trilha Casa', accent: '#5a17d6' },
         { id: 'k14', command: 'trilha-parar', label: 'Parar Trilha', accent: '#e6233f' },
         { id: 'k15', command: 'limpar-artes', label: 'Limpar artes', accent: '#e6233f' }
@@ -30,18 +30,18 @@
       id: 'arts',
       name: 'Artes',
       keys: [
-        { id: 'a1', command: 'arte-intro', label: 'Apresentação', accent: '' },
-        { id: 'a2', command: 'arte-table', label: 'Tabela', accent: '' },
-        { id: 'a3', command: 'arte-round', label: 'Jogos da rodada', accent: '' },
-        { id: 'a4', command: 'arte-halfstats', label: 'Estatísticas', accent: '' },
-        { id: 'a5', command: 'arte-scorers', label: 'Artilharia', accent: '' },
-        { id: 'a6', command: 'arte-h2h', label: 'Confronto direto', accent: '' },
-        { id: 'a7', command: 'arte-cup', label: 'Copa', accent: '' },
-        { id: 'a8', command: 'arte-motm', label: 'Melhor em campo', accent: '' },
-        { id: 'a9', command: 'arte-result', label: 'Resultado', accent: '' },
-        { id: 'a10', command: 'arte-lowscore', label: 'Placar embaixo', accent: '' },
-        { id: 'a11', command: 'arte-next', label: 'Próximos jogos', accent: '' },
-        { id: 'a12', command: 'arte-split', label: 'Tela dividida', accent: '' },
+        { id: 'a1', command: 'arte-intro', label: 'Apresentação', accent: '', pinToggle: true },
+        { id: 'a2', command: 'arte-table', label: 'Tabela', accent: '', pinToggle: true },
+        { id: 'a3', command: 'arte-round', label: 'Jogos da rodada', accent: '', pinToggle: true },
+        { id: 'a4', command: 'arte-halfstats', label: 'Estatísticas', accent: '', pinToggle: true },
+        { id: 'a5', command: 'arte-scorers', label: 'Artilharia', accent: '', pinToggle: true },
+        { id: 'a6', command: 'arte-h2h', label: 'Confronto direto', accent: '', pinToggle: true },
+        { id: 'a7', command: 'arte-cup', label: 'Copa', accent: '', pinToggle: true },
+        { id: 'a8', command: 'arte-motm', label: 'Melhor em campo', accent: '', pinToggle: true },
+        { id: 'a9', command: 'arte-result', label: 'Resultado', accent: '', pinToggle: true },
+        { id: 'a10', command: 'arte-lowscore', label: 'Placar embaixo', accent: '', pinToggle: true },
+        { id: 'a11', command: 'arte-next', label: 'Próximos jogos', accent: '', pinToggle: true },
+        { id: 'a12', command: 'arte-split', label: 'Tela dividida', accent: '', pinToggle: true },
         { id: 'a13', command: 'vinheta-intervalo', label: 'Intervalo', accent: '#5a17d6' },
         { id: 'a14', command: 'vinheta-institucional', label: 'Institucional', accent: '#5a17d6' },
         { id: 'a15', command: 'limpar-artes', label: 'Limpar artes', accent: '#e6233f' }
@@ -85,7 +85,8 @@
         id: String(k.id || `k_${idx}_${kIdx}`),
         command: String(k.command || 'gol-casa'),
         label: String(k.label || ''),
-        accent: String(k.accent || '')
+        accent: String(k.accent || ''),
+        ...(k.pinToggle === true ? { pinToggle: true } : {})
       })) : base.pages[idx % base.pages.length].keys
     })) : base.pages;
     return { layout, pages };
@@ -158,12 +159,19 @@
     if (id.startsWith('trilha-')) {
       return { ...base, head: 'SOM', badge: 'TRILHA', val: id === 'trilha-parar' ? '■' : '♪', label: customLabel, sub: id === 'trilha-parar' ? 'Parar som' : 'Tocar trilha', cls: id === 'trilha-parar' ? 'is-air' : 'is-purple', accent: slot.accent || (id === 'trilha-parar' ? '#e6233f' : '#5a17d6') };
     }
+    if (id === 'letreiro') {
+      const active = Boolean(snapshot && snapshot.tickerEnabled);
+      return { ...base, head: 'ARTE', badge: active ? 'NO AR' : 'FIXAR', val: '⇄', label: slot.label || 'Letreiro', sub: active ? 'Toque para retirar' : 'Fixar · mesmo botão retira', cls: active ? 'is-air' : '', accent: slot.accent || (active ? '#e6233f' : '#4fe3ec') };
+    }
     if (id === 'limpar-artes') {
       return { ...base, head: 'ARTES', badge: 'LIMPAR', val: '✕', label: customLabel, sub: 'Mantém só o placar', accent: slot.accent || '#e6233f' };
     }
     if (id.startsWith('arte-')) {
-      const active = Boolean(command && command.key && onAir.includes(command.key));
-      return { ...base, head: 'ARTE', badge: active ? 'NO AR' : 'PRONTA', val: '▤', label: customLabel.replace(/^Arte\s+/i, ''), sub: active ? 'Toque para retirar' : 'Mostrar no ar', cls: active ? 'is-air' : '', accent: slot.accent || (active ? '#e6233f' : '#4fe3ec') };
+      const pinned = (snapshot && Array.isArray(snapshot.pinned)) ? snapshot.pinned : [];
+      const active = Boolean(command && command.key && (onAir.includes(command.key) || (slot.pinToggle && pinned.includes(command.key))));
+      const badge = active ? 'NO AR' : (slot.pinToggle ? 'FIXAR' : 'PRONTA');
+      const sub = active ? 'Toque para retirar' : (slot.pinToggle ? 'Fixar · mesmo botão retira' : 'Mostrar no ar');
+      return { ...base, head: 'ARTE', badge, val: slot.pinToggle ? '📌' : '▤', label: customLabel.replace(/^Arte\s+/i, ''), sub, cls: active ? 'is-air' : '', accent: slot.accent || (active ? '#e6233f' : '#4fe3ec') };
     }
     return { ...base, val: '◆', sub: 'Executar comando' };
   }
@@ -234,6 +242,15 @@
     }));
   }
 
+  function syncPinField(cmdId, defaultPin) {
+    const wrap = $('#dkEditPinField');
+    const chk = $('#dkEditPin');
+    if (!wrap || !chk) return;
+    const isArt = String(cmdId || '').startsWith('arte-');
+    wrap.hidden = !isArt;
+    if (isArt && defaultPin !== undefined) chk.checked = Boolean(defaultPin);
+  }
+
   function openEditor(index) {
     const page = currentPage();
     const list = visibleKeys(page, deck.layout, commands);
@@ -249,6 +266,7 @@
       return og;
     }));
     select.value = slot.command;
+    syncPinField(slot.command, slot.pinToggle);
     $('#dkEditLabel').value = slot.label || '';
     $('#dkEditAccent').value = slot.accent || '#4fe3ec';
     $('#dkEditAccent').dataset.cleared = slot.accent ? '' : '1';
@@ -261,7 +279,7 @@
       const reply = await fetch('/api/deck/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: slot.command })
+        body: JSON.stringify({ id: slot.command, ...(slot.pinToggle ? { pinToggle: true } : {}) })
       });
       const data = await reply.json().catch(() => ({ ok: false, message: 'Erro na resposta.' }));
       toast(data.message || (data.ok ? 'Feito.' : 'Não foi possível.'), !data.ok);
@@ -355,6 +373,10 @@
     if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
     else document.exitFullscreen().catch(() => {});
   });
+  $('#dkEditCommand').addEventListener('change', event => {
+    const val = event.target.value;
+    syncPinField(val, val.startsWith('arte-'));
+  });
   $('#dkEditAccent').addEventListener('input', event => { event.target.dataset.cleared = ''; });
   $('#dkEditAccentClear').addEventListener('click', () => { $('#dkEditAccent').dataset.cleared = '1'; toast('Cor automática selecionada.'); });
   $('#dkEditCancel').addEventListener('click', () => { $('#dkModal').hidden = true; });
@@ -362,12 +384,17 @@
     const page = currentPage();
     const list = visibleKeys(page, deck.layout, commands);
     if (list[editingIndex]) {
-      list[editingIndex] = {
+      const cmdId = $('#dkEditCommand').value;
+      const pinToggle = cmdId.startsWith('arte-') && Boolean($('#dkEditPin') && $('#dkEditPin').checked);
+      const nextSlot = {
         ...list[editingIndex],
-        command: $('#dkEditCommand').value,
+        command: cmdId,
         label: $('#dkEditLabel').value.trim(),
-        accent: $('#dkEditAccent').dataset.cleared === '1' ? '' : $('#dkEditAccent').value
+        accent: $('#dkEditAccent').dataset.cleared === '1' ? '' : $('#dkEditAccent').value,
+        ...(pinToggle ? { pinToggle: true } : {})
       };
+      if (!pinToggle) delete nextSlot.pinToggle;
+      list[editingIndex] = nextSlot;
       page.keys = list;
       $('#dkModal').hidden = true;
       render();

@@ -7,7 +7,7 @@
 
   // ---- Regras puras (testadas) ----
   const PERIODS = { FIRST_HALF: '1T', SECOND_HALF: '2T', EXTRA_FIRST: '1P', EXTRA_SECOND: '2P' };
-  const CONTEXT = { PRE_GAME: 'PRÉ-JOGO', WARMUP: 'PRÉ-JOGO', HALF_TIME: 'INTERVALO', EXTRA_INTERVAL: 'INT. PRORROGAÇÃO', PENALTY_WAIT: 'PÊNALTIS', PENALTIES: 'PÊNALTIS', FINISHED: 'FINAL' };
+  const CONTEXT = { PRE_GAME: 'PRÉ-JOGO', WARMUP: 'PRÉ-JOGO', HALF_TIME: 'INTERVALO', REG_END: 'FIM 2T', EXTRA_INTERVAL: 'INT. PRORROGAÇÃO', EXTRA_END: 'FIM PR', PENALTY_WAIT: 'PÊNALTIS', PENALTIES: 'PÊNALTIS', FINISHED: 'FINAL' };
   const upper = value => String(value || '').trim().toLocaleUpperCase('pt-BR');
   const hex = value => (/^#[0-9a-f]{6}$/i.test(value || '') ? String(value).toLowerCase() : '');
 
@@ -24,10 +24,11 @@
     const continuous = P.clockDisplayMode(clock) !== 'period';
     // Jogo paralisado/suspenso/adiado/cancelado: a palavra na caixa do relógio, sem acréscimo.
     if (match.halt) return { text: match.halt, added: '', continuous };
-    if (!PERIODS[match.period]) return { text: CONTEXT[match.period] || 'PRÉ-JOGO', added: '', continuous };
+    const singleHalf = Number(match.halves) === 1;
+    if (!PERIODS[match.period]) return { text: (singleHalf && match.period === 'REG_END') ? 'FIM TEMPO' : (CONTEXT[match.period] || 'PRÉ-JOGO'), added: '', continuous };
     const added = Math.max(0, Math.floor(Number(match.additionalTime) || 0));
     const time = P.formatClock(P.displayClockSeconds(match.period, clock, now, P.matchDurations(match)), clock);
-    return { text: continuous ? time : `${PERIODS[match.period]} ${time}`, added: added ? `+${added}` : '', continuous };
+    return { text: (continuous || (singleHalf && match.period === 'FIRST_HALF')) ? time : `${PERIODS[match.period]} ${time}`, added: added ? `+${added}` : '', continuous: continuous || (singleHalf && match.period === 'FIRST_HALF') };
   }
 
   function geoSnapshot(game, now = Date.now()) {

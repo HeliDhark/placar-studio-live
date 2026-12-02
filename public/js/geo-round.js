@@ -18,7 +18,8 @@
     const live = (liveRounds || {})[competitionId] || {};
     const feed = selection ? window.PlacarRealGames.selectedRound(catalog, competition, live, selection)
       : live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
-    const list = feed ? feed.games : (Array.isArray(live.games) ? live.games : []);
+    const manual = !feed && window.Placar && window.Placar.resolveManualRound ? window.Placar.resolveManualRound(competition, live) : null;
+    const list = feed ? feed.games : (manual ? manual.games : (Array.isArray(live.games) ? live.games : []));
     if (!competition || !list.length) return null;
     const teams = (catalog && catalog.teams) || [];
     const teamOf = (id, abbr, name) => {
@@ -49,7 +50,8 @@
     });
     const pages = [];
     for (let index = 0; index < rows.length; index += PAGE) pages.push(rows.slice(index, index + PAGE));
-    const round = feed && feed.round ? `RODADA ${feed.round}` : '';
+    const roundNum = (feed && feed.round) || (manual && manual.round) || 0;
+    const round = roundNum ? `RODADA ${roundNum}` : '';
     return { head: [upper(competition.name), round, upper(feed && feed.stage)].filter(Boolean).join(' · '), pages };
   }
 

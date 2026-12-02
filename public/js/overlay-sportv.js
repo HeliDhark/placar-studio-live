@@ -24,16 +24,16 @@
   // ---- Regras puras (testadas) ----
   const hex = value => (/^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value).toLowerCase() : '');
   // Relógio: "1T 20:53" vira "1º 20:53" (prorrogação: "1ºP"); contexto em palavras (intervalo, fim, pênaltis…).
-  const WORDS = { 'PRÉ-JOGO': 'PRÉ-JOGO', INTERVALO: 'INTERVALO', 'FIM 2T': 'FIM 2ºT', 'FIM REGULAMENTAR': 'FIM 2ºT', 'INT PRORROGAÇÃO': 'INTERVALO', 'INT. PRORROGAÇÃO': 'INTERVALO', 'FIM PR': 'FIM PRORR.', 'FIM DA PRORROGAÇÃO': 'FIM PRORR.', PENALIDADES: 'PÊNALTIS', PÊNALTIS: 'PÊNALTIS', FINAL: 'FIM DE JOGO' };
-  // A fase aparece sempre, também no relógio corrido de 90 minutos ("2º 52:10"); prorrogação: "1ºP" e "2ºP".
+  const WORDS = { 'PRÉ-JOGO': 'PRÉ-JOGO', INTERVALO: 'INTERVALO', 'FIM 2T': 'FIM 2ºT', 'FIM TEMPO': 'FIM TEMPO', 'FIM REGULAMENTAR': 'FIM 2ºT', 'INT PRORROGAÇÃO': 'INTERVALO', 'INT. PRORROGAÇÃO': 'INTERVALO', 'FIM PR': 'FIM PRORR.', 'FIM DA PRORROGAÇÃO': 'FIM PRORR.', PENALIDADES: 'PÊNALTIS', PÊNALTIS: 'PÊNALTIS', FINAL: 'FIM DE JOGO' };
+  // A fase aparece sempre, também no relógio corrido de 90 minutos ("2º 52:10"); prorrogação: "1ºP" e "2ºP". Em 1 tempo único, sem "1º".
   const PHASES = { FIRST_HALF: ['1º', ''], SECOND_HALF: ['2º', ''], EXTRA_FIRST: ['1º', 'P'], EXTRA_SECOND: ['2º', 'P'] };
-  function clockView(clock, period = '') {
+  function clockView(clock, period = '', singleHalf = false) {
     const text = String((clock && clock.text) || '');
     const added = String((clock && clock.added) || '');
     const parts = /^([12])([TP]) (.+)$/.exec(text);
     const time = parts ? parts[3] : text;
     if (/^-?\d+:\d\d(\.\d+)?$/.test(time)) {
-      const [phase, extra] = PHASES[period] || (parts ? [`${parts[1]}º`, parts[2] === 'P' ? 'P' : ''] : ['', '']);
+      const [phase, extra] = (singleHalf && period === 'FIRST_HALF') ? ['', ''] : (PHASES[period] || (parts ? [`${parts[1]}º`, parts[2] === 'P' ? 'P' : ''] : ['', '']));
       return { text: [phase + extra, time].filter(Boolean).join(' '), phase, extra, time, added, word: false };
     }
     const word = /^PÊN\./.test(text) ? text.replace(/^PÊN\./, 'PÊN') : WORDS[text] || text || 'PRÉ-JOGO';
@@ -70,7 +70,7 @@
     const teams = (game && game.teams) || {};
     const P = window.Placar;
     ['home', 'away'].forEach(side => { base[side] = { ...base[side], colors: teamColors(teams[side], side) }; });
-    let clock = clockView(base.clock, match.period);
+    let clock = clockView(base.clock, match.period, Number(match.halves) === 1);
     if (match.period === 'PENALTY_WAIT' || match.period === 'PENALTIES') clock = { text: shootText(game), phase: '', extra: '', time: '', added: '', word: true };
     const aggregate = match.aggregateEnabled && P.model3Aggregate ? P.model3Aggregate(game) : null;
     const empty = match.period === 'PRE_GAME' || match.period === 'WARMUP';

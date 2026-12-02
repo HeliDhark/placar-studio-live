@@ -83,22 +83,24 @@
     return ['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST', 'EXTRA_SECOND'].includes(period);
   }
 
-  // Duração do tempo e da prorrogação do jogo (minutos de 1 a 60, padrão 45 e 15), em segundos.
-  const DEFAULT_DURATIONS = { half: 45 * 60, extra: 15 * 60 };
+  // Duração do tempo, prorrogação (1 a 60 min, padrão 45 e 15) e número de tempos (2 ou 1 tempo único).
+  const DEFAULT_DURATIONS = { half: 45 * 60, extra: 15 * 60, halves: 2 };
   function matchDurations(match) {
     const minutes = (value, fallback) => {
       const number = Math.floor(Number(value));
       return number >= 1 ? Math.min(60, number) * 60 : fallback;
     };
-    return { half: minutes(match && match.halfMinutes, DEFAULT_DURATIONS.half), extra: minutes(match && match.extraMinutes, DEFAULT_DURATIONS.extra) };
+    const halves = Number(match && match.halves) === 1 ? 1 : 2;
+    return { half: minutes(match && match.halfMinutes, DEFAULT_DURATIONS.half), extra: minutes(match && match.extraMinutes, DEFAULT_DURATIONS.extra), halves };
   }
 
   // Começo e fim regulamentar de cada tempo para a duração do jogo.
   function periodBounds(durations = DEFAULT_DURATIONS) {
     const { half, extra } = durations;
+    const reg = Number(durations.halves) === 1 ? half : 2 * half;
     return {
-      starts: { FIRST_HALF: 0, SECOND_HALF: half, EXTRA_FIRST: 2 * half, EXTRA_SECOND: 2 * half + extra },
-      ends: { FIRST_HALF: half, SECOND_HALF: 2 * half, EXTRA_FIRST: 2 * half + extra, EXTRA_SECOND: 2 * half + 2 * extra }
+      starts: { FIRST_HALF: 0, SECOND_HALF: half, EXTRA_FIRST: reg, EXTRA_SECOND: reg + extra },
+      ends: { FIRST_HALF: half, SECOND_HALF: reg, EXTRA_FIRST: reg + extra, EXTRA_SECOND: reg + 2 * extra }
     };
   }
 
@@ -107,6 +109,8 @@
     if (clock && clock.mode === 'countdown') return total;
     const mode = clockDisplayMode(clock);
     const { half, extra } = durations;
+    const single = Number(durations.halves) === 1;
+    const reg = single ? half : 2 * half;
     const { starts } = periodBounds(durations);
     if (isTimedPeriod(period)) {
       if (mode !== 'period') return total;
@@ -124,11 +128,12 @@
     if (period === 'FINISHED') {
       if (mode === 'period') {
         if (total >= starts.EXTRA_SECOND) return Math.max(total - starts.EXTRA_SECOND, extra);
+        if (single && total > 0) return Math.max(total, half);
         if (total >= half) return Math.max(total - half, half);
         return total;
       }
       if (total >= starts.EXTRA_SECOND) return Math.max(total, starts.EXTRA_SECOND + extra);
-      if (total >= half) return Math.max(total, 2 * half);
+      if (single ? total > 0 : total >= half) return Math.max(total, reg);
       return total;
     }
     return total;
@@ -149,6 +154,13 @@
     SECOND_HALF: '2º TEMPO', REG_END: 'FIM REGULAMENTAR', EXTRA_FIRST: '1º TEMPO DA PRORROGAÇÃO', EXTRA_INTERVAL: 'INT PRORROGAÇÃO',
     EXTRA_SECOND: '2º TEMPO DA PRORROGAÇÃO', EXTRA_END: 'FIM DA PRORROGAÇÃO', PENALTY_WAIT: 'PENALIDADES', PENALTIES: 'PÊNALTIS', FINISHED: 'FINAL'
   };
+  function periodLabelFor(period, match) {
+    if (Number(match && match.halves) === 1) {
+      if (period === 'FIRST_HALF') return 'TEMPO ÚNICO';
+      if (period === 'REG_END') return 'FIM TEMPO NORMAL';
+    }
+    return periods[period] || period;
+  }
 
   function gameItems(state) {
     if (state && state.games && Array.isArray(state.games.items) && state.games.items.length) return state.games.items;
@@ -220,7 +232,11 @@
     FIRST_HALF: '1T', SECOND_HALF: '2T', HALF_TIME: 'INTERVALO', REG_END: 'FIM 2T', EXTRA_FIRST: '1P', EXTRA_INTERVAL: 'INT PRORROGAÇÃO', EXTRA_SECOND: '2P',
     EXTRA_END: 'FIM PR', PENALTY_WAIT: 'PEN', PENALTIES: 'PEN', FINISHED: 'FINAL'
   };
-  function model3PeriodLabel(period) {
+  function model3PeriodLabel(period, match) {
+    if (Number(match && match.halves) === 1) {
+      if (period === 'FIRST_HALF') return 'ÚN';
+      if (period === 'REG_END') return 'FIM TN';
+    }
     return model3Periods[period] || 'PRÉ';
   }
 
@@ -794,14 +810,50 @@
     return { home, away, lose: home > away ? 'away' : 'home' };
   }
 
+  // Rodada manual: combina partidas salvas em competition.matches (da rodada escolhida) com edições ao vivo em live.games.
+  function resolveManualRound(competition, live, requestedRound = 0, groupId = '__all__') {
+    const liveGames = Array.isArray(live && live.games) ? live.games : [];
+    const filterGroup = list => (!groupId || groupId === '__all__' ? list : list.filter(g => (g.groupId || 'main') === groupId));
+    if (!competition || competition.sofaSeason || !Array.isArray(competition.matches) || !competition.matches.length) {
+      return { games: filterGroup(liveGames), round: 0, rounds: [] };
+    }
+    const allMatches = competition.matches.filter(m => m && m.homeId && m.awayId && m.status !== 'notPlayed');
+    const scoped = filterGroup(allMatches);
+    if (!scoped.length) return { games: filterGroup(liveGames), round: 0, rounds: [] };
+    const rounds = [...new Set(scoped.map(m => Number(m.round) || 1))].sort((a, b) => a - b);
+    const wanted = Number(requestedRound) || Number(live && live.selectedRound) || 0;
+    const activeRound = wanted === -1 ? -1 : (wanted > 0 && rounds.includes(wanted) ? wanted : (rounds.find(r => scoped.some(m => (Number(m.round) || 1) === r && m.status !== 'finished')) || rounds[rounds.length - 1] || 0));
+    const roundMatches = activeRound === -1 ? scoped : scoped.filter(m => (Number(m.round) || 1) === activeRound);
+    const usedLive = new Set();
+    const merged = roundMatches.map(m => {
+      const idx = liveGames.findIndex((g, i) => !usedLive.has(i) && (g.id === m.id || ((g.groupId || 'main') === (m.groupId || 'main') && g.homeId === m.homeId && g.awayId === m.awayId && (!g.round || Number(g.round) === (Number(m.round) || 1)))));
+      const over = idx >= 0 ? (usedLive.add(idx), liveGames[idx]) : null;
+      const status = over ? (over.status || 'pending') : (m.status === 'finished' ? 'finished' : 'pending');
+      return {
+        ...m,
+        ...(over || {}),
+        id: (over && over.id) || m.id,
+        groupId: m.groupId || 'main',
+        round: Number(m.round) || 1,
+        homeScore: over ? (Number(over.homeScore) || 0) : (m.status === 'finished' ? (Number(m.homeScore) || 0) : 0),
+        awayScore: over ? (Number(over.awayScore) || 0) : (m.status === 'finished' ? (Number(m.awayScore) || 0) : 0),
+        status,
+        fromBank: true
+      };
+    });
+    const extras = filterGroup(liveGames.filter((g, i) => !usedLive.has(i) && (activeRound === -1 || !g.round || Number(g.round) === activeRound)));
+    return { games: [...merged, ...extras], round: activeRound > 0 ? activeRound : 0, rounds, selectedRound: activeRound };
+  }
+
   window.Placar = {
+    resolveManualRound,
     shootoutOutcome, geoStripColors, geoStripPaint,
     resolveGoalTrack,
     CARD_LABELS, CARD_PROJECTS, VAR_KINDS, VAR_MOTIVES, VAR_DECISIONS,
     STAT_KEYS, STAT_LABELS, STAT_PERCENT_KEYS, STAT_DECIMAL_KEYS, STAT_GROUPS, formatStatValue, possessionPair, model3StatSnapshot,
     lineupLines, lineupPitch, benchLayout, fitBenchName, model3LineupSnapshot, shortPlayerName,
     api, assignPath, readPath, fileToDataUrl, clockSeconds, formatClock, clockDisplayMode,
-    isTimedPeriod, displayClockSeconds, matchDurations, periodBounds, showPeriodLabel, parseClock, periods,
+    isTimedPeriod, displayClockSeconds, matchDurations, periodBounds, showPeriodLabel, parseClock, periods, periodLabelFor,
     gameItems, resolveGame, visualItems, resolveVisual, goalEvents, nameRevealStep,
     model3PeriodLabel, model3TeamColors, model3Clock, model3Snapshot, scorerOptions, scorerPhoto, substitutionOptions, model3IntroSnapshot, model3Aggregate,
     colorLuminance, colorContrast, teamContrastColor, setTeamTextRule,

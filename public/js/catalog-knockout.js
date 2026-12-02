@@ -46,6 +46,11 @@
       const knockout = copy(draft || K().defaultKnockout());
       const keep = K().phaseList(knockout).map(phase => [phase.key, Array.from({ length: phase.ties }, (_, index) => ((knockout.ties || {})[phase.key] || [])[index] || K().emptyTie(phase.key, index))]);
       knockout.ties = Object.fromEntries(keep);
+      if (knockout.tiebreaks) {
+        const cleanTb = Object.fromEntries(Object.entries(knockout.tiebreaks).filter(([, v]) => ['none', 'penalties', 'extra_penalties', 'extra'].includes(v)));
+        if (Object.keys(cleanTb).length) knockout.tiebreaks = cleanTb;
+        else delete knockout.tiebreaks;
+      }
       return { knockout };
     }
 
@@ -80,11 +85,34 @@
       legs.textContent = '';
       phases().forEach(phase => legs.appendChild(el('label', {}, [
         document.createTextNode(phase.name),
-        el('select', { onchange: event => { draft.legs[phase.key] = Number(event.target.value); render(); } }, [
+        el('select', { disabled: feed, onchange: event => { draft.legs[phase.key] = Number(event.target.value); render(); } }, [
           el('option', { value: '2', text: 'Ida e volta', selected: draft.legs[phase.key] === 2 }),
           el('option', { value: '1', text: 'Jogo único', selected: draft.legs[phase.key] !== 2 })
         ])
       ])));
+      const tbWrap = $('#catalogKnockoutTiebreaks');
+      if (tbWrap) {
+        tbWrap.textContent = '';
+        const tbMap = draft.tiebreaks || {};
+        const tbOpts = [
+          ['', 'Padrão da competição'],
+          ['penalties', 'Direto para pênaltis'],
+          ['extra_penalties', 'Prorrogação e pênaltis'],
+          ['extra', 'Somente prorrogação'],
+          ['none', 'Sem desempate']
+        ];
+        phases().forEach(phase => tbWrap.appendChild(el('label', {}, [
+          document.createTextNode(phase.name),
+          el('select', {
+            disabled: feed,
+            onchange: event => {
+              draft.tiebreaks = draft.tiebreaks || {};
+              if (event.target.value) draft.tiebreaks[phase.key] = event.target.value;
+              else delete draft.tiebreaks[phase.key];
+            }
+          }, tbOpts.map(([val, text]) => el('option', { value: val, text, selected: (tbMap[phase.key] || '') === val })))
+        ])));
+      }
       const tabs = $('#catalogKnockoutTabs');
       tabs.textContent = '';
       phases().forEach(phase => tabs.appendChild(el('button', { type: 'button', class: `chip${phase.key === currentPhase() ? ' active' : ''}`, text: phase.name, onclick: () => { phaseKey = phase.key; render(); } })));

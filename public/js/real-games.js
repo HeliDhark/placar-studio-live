@@ -159,7 +159,7 @@
             (!entry.matchId || (startAt && entry.startAt === startAt)));
           if (alreadyListed) return;
           const homeClub = team(homeId);
-          entries.push({ key, competitionId: competition.id, competition: text(competition.name), stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: homeClub, away: team(awayId), stadium: text(homeClub && homeClub.stadium), city: text(homeClub && homeClub.city), status: 'pending', startAt, score: [0, 0] });
+          entries.push({ key, competitionId: competition.id, competition: text(competition.name), phaseKey: phase.key, legs: phase.legs, isSecondLeg: Boolean(back), stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: homeClub, away: team(awayId), stadium: text(homeClub && homeClub.stadium), city: text(homeClub && homeClub.city), status: 'pending', startAt, score: [0, 0] });
         }));
       }
       return entries.filter(entry => entry.home && entry.away);

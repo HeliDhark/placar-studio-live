@@ -266,3 +266,92 @@ test('Local da partida: Banco › Jogos, Próximo no centro e Próximos jogos pr
   const somaNext = JSON.parse(JSON.stringify(window.PlacarSomaViews.nextView(nextReq, catalog)));
   assert.match(somaNext.games[0].when, /BRINCO DE OURO, CAMPINAS/);
 });
+
+test('Rodada manual do Banco aparece sozinha nos overlays e aceita edição ao vivo sem fechar a rodada', () => {
+  const window = {};
+  const ctx = vm.createContext({ window, Math, Date, Number, String, Object, Array, Set, Map, JSON });
+  for (const file of ['common', 'real-games', 'sportv-round', 'geo-round', 'tv-round', 'geo-ticker']) {
+    vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', `${file}.js`), 'utf8'), ctx, { filename: `${file}.js` });
+  }
+  const catalog = {
+    teams: [
+      { id: 't1', name: 'São Paulo', abbr: 'SAO', stadium: 'Morumbis', city: 'São Paulo' },
+      { id: 't2', name: 'Vasco', abbr: 'VAS', stadium: 'São Januário', city: 'Rio' },
+      { id: 't3', name: 'Flamengo', abbr: 'FLA', stadium: 'Maracanã', city: 'Rio' },
+      { id: 't4', name: 'Palmeiras', abbr: 'PAL', stadium: 'Allianz', city: 'São Paulo' }
+    ],
+    competitions: [{
+      id: 'c_man',
+      name: 'Copa Doe Gols',
+      participantIds: ['t1', 't2', 't3', 't4'],
+      tableMode: 'matches',
+      matches: [
+        { id: 'm1', groupId: 'main', round: 1, homeId: 't1', awayId: 't2', status: 'finished', homeScore: 2, awayScore: 1, startAt: 1800000000, source: 'manual', eventId: '' },
+        { id: 'm2', groupId: 'main', round: 1, homeId: 't3', awayId: 't4', status: 'pending', homeScore: null, awayScore: null, startAt: 1800003600, source: 'manual', eventId: '' },
+        { id: 'm3', groupId: 'main', round: 2, homeId: 't2', awayId: 't3', status: 'pending', homeScore: null, awayScore: null, startAt: 1800086400, source: 'manual', eventId: '' }
+      ]
+    }]
+  };
+
+  // Mesmo com liveRounds vazio, a 1ª rodada (que ainda tem jogo pendente) aparece inteira (encerrado + agendado)!
+  const sptv1 = JSON.parse(JSON.stringify(window.PlacarSportvRoundRules.sportvRoundView(catalog, {}, 'c_man', {}, 1800000000 * 1000)));
+  assert.equal(sptv1.round, '1ª RODADA');
+  assert.equal(sptv1.cards.length, 2);
+  assert.deepEqual(sptv1.cards[0].score, [2, 1]);
+  assert.equal(sptv1.cards[1].score, null);
+
+  // Selecionando a 2ª rodada em liveRounds[id].selectedRound, muda para a 2ª rodada:
+  const geo2 = JSON.parse(JSON.stringify(window.PlacarGeoRoundRules.geoRoundView(catalog, { c_man: { games: [], selectedRound: 2 } }, 'c_man', {})));
+  assert.match(geo2.head, /RODADA 2/);
+  assert.equal(geo2.pages[0].length, 1);
+
+  // Editando m2 ao vivo em live.games sem fechar a rodada: ambos m1 e m2 continuam visíveis com o placar atualizado!
+  const tvLive = JSON.parse(JSON.stringify(window.PlacarTvRoundRules.tvRoundView(catalog, {
+    c_man: { games: [{ id: 'm2', groupId: 'main', round: 1, homeId: 't3', awayId: 't4', homeScore: 3, awayScore: 2, status: 'live' }] }
+  }, 'c_man', {}, 1800000000 * 1000)));
+  assert.equal(tvLive.pages[0].length, 2);
+  assert.equal(tvLive.pages[0][1].homeScore, 3);
+  assert.equal(tvLive.pages[0][1].state, 'live');
+});
+
+test('Jogo de 1 tempo único, regras na competição/mata-mata e botão único Fixar/Retirar no Stream Deck', () => {
+  const window = {};
+  const ctx = vm.createContext({ window, Math, Date, Number, String, Object, Array, Set, Map, JSON, URL });
+  for (const file of ['common', 'control-rules', 'catalog-apply', 'overlay-linha', 'overlay-geometrico', 'overlay-sportv']) {
+    vm.runInContext(fs.readFileSync(path.join(root, 'public', 'js', `${file}.js`), 'utf8'), ctx, { filename: `${file}.js` });
+  }
+
+  // 1) Jogo de 1 tempo único + desempate por pênaltis
+  const comp = { id: 'c_fut7', name: 'Copa 1 Tempo', logo: '', playersPerSide: 7, halves: 1, halfMinutes: 25, extraMinutes: 10, tiebreakMode: 'penalties' };
+  const game = { id: 'g1', match: { period: 'PRE_GAME', clock: { seconds: 754, running: false, mode: 'countup' } }, teams: { home: {}, away: {} }, lineups: { home: { starters: [], bench: [] }, away: { starters: [], bench: [] } } };
+  window.PlacarCatalogApply.applyCompetitionToGame(comp, game);
+  assert.equal(game.match.halves, 1);
+  assert.equal(game.match.halfMinutes, 25);
+  assert.equal(game.match.tiebreakMode, 'penalties');
+  assert.deepEqual(JSON.parse(JSON.stringify(window.PlacarRules.periodOrderFor(game.match))), ['PRE_GAME', 'WARMUP', 'FIRST_HALF', 'REG_END', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED']);
+  assert.equal(window.Placar.periodLabelFor('FIRST_HALF', game.match), 'TEMPO ÚNICO');
+
+  game.match.period = 'FIRST_HALF';
+  const snapPlay = JSON.parse(JSON.stringify(window.PlacarSportvRules.sportvSnapshot(game, 0)));
+  assert.equal(snapPlay.clock.text, '12:34');
+  game.match.period = 'REG_END';
+  const snapEnd = JSON.parse(JSON.stringify(window.PlacarSportvRules.sportvSnapshot(game, 0)));
+  assert.equal(snapEnd.clock.text, 'FIM TEMPO');
+
+  // 2) Stream Deck: mesmo botão fixa no 1º toque e retira no 2º toque
+  const botoes = require(path.join(root, 'botoes'));
+  const loaded = botoes.panelRules(root);
+  const cmd = botoes.COMMANDS.find(c => c.id === 'arte-table');
+  const st = {
+    games: { activeId: 'g1', items: [{ id: 'g1', match: { catalogCompetitionId: 'c_fut7', clock: {} } }] },
+    visual: { scoreboardVisible: true, tableShow: { id: 0, action: 'hide' } }
+  };
+  const press1 = botoes.patchFor(cmd, st, { ...loaded, onAir: [], now: 1000, pinToggle: true });
+  assert.equal(press1.patch.visual.tableShow.action, 'show');
+  assert.equal(press1.patch.visual.tableShow.fixed, true);
+  assert.equal(press1.patch.visual.tableShow.competitionId, 'c_fut7');
+
+  st.visual.tableShow = press1.patch.visual.tableShow;
+  const press2 = botoes.patchFor(cmd, st, { ...loaded, onAir: [], now: 2000, pinToggle: true });
+  assert.deepEqual(press2.patch.visual.tableShow, { id: 2000, action: 'hide' });
+});

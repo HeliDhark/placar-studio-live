@@ -246,7 +246,7 @@
         if (fixture === null || !game.homeId || !game.awayId || game.homeId === game.awayId) continue;
         if (fixture) {
           if (fixture.status === 'notPlayed') continue;
-          if (fixture.status === 'pending') Object.assign(fixture, { status: 'finished', homeScore: number(game.homeScore), awayScore: number(game.awayScore) });
+          Object.assign(fixture, { status: 'finished', homeScore: number(game.homeScore), awayScore: number(game.awayScore) });
           if (!fixture.eventId && game.eventId) fixture.eventId = String(game.eventId);
           if (!fixture.startAt && game.startAt) fixture.startAt = number(game.startAt);
         } else {

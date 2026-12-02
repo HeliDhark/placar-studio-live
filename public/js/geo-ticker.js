@@ -14,7 +14,8 @@
     const competition = ((catalog && catalog.competitions) || []).find(item => item.id === competitionId);
     const live = (liveRounds || {})[competitionId] || {};
     const feed = live.feed && live.feed.enabled !== false && Array.isArray(live.feed.games) && live.feed.games.length ? live.feed : null;
-    const sourceGames = feed ? feed.games : (Array.isArray(live.games) ? live.games : []);
+    const manual = !feed && window.Placar && window.Placar.resolveManualRound ? window.Placar.resolveManualRound(competition, live) : null;
+    const sourceGames = feed ? feed.games : (manual ? manual.games : (Array.isArray(live.games) ? live.games : []));
     if (!competition || !sourceGames.length) return null;
     const teams = (catalog && catalog.teams) || [];
     const teamOf = (id, abbr, name) => {

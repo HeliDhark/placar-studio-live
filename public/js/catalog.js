@@ -514,6 +514,10 @@
     fillCategorySelects();
     $('#catalogCompetitionCategory').value = competition.category || '';
     $('#catalogCompetitionPerSide').value = String(window.PlacarCatalogApply.playersPerSide(competition.playersPerSide));
+    if ($('#catalogCompetitionHalves')) $('#catalogCompetitionHalves').value = Number(competition.halves) === 1 ? '1' : '2';
+    if ($('#catalogCompetitionHalfMinutes')) $('#catalogCompetitionHalfMinutes').value = competition.halfMinutes && Number(competition.halfMinutes) !== 45 ? String(competition.halfMinutes) : '';
+    if ($('#catalogCompetitionExtraMinutes')) $('#catalogCompetitionExtraMinutes').value = competition.extraMinutes && Number(competition.extraMinutes) !== 15 ? String(competition.extraMinutes) : '';
+    if ($('#catalogCompetitionTiebreak')) $('#catalogCompetitionTiebreak').value = competition.tiebreakMode || '';
     $('#catalogCompetitionVariant').checked = false;
     $('#catalogCompetitionOutside').checked = false;
     $('#catalogCompetitionTeamSearch').value = '';
@@ -1319,6 +1323,10 @@
           id: currentFormId(name), name: requireValue($('#catalogCompetitionName').value, 'o nome da competição'), logo: images.competitionLogo || '',
           placeId: entity('competitions')?.placeId || editing.competitionPlace,
           participantType: $('#catalogCompetitionParticipantType').value, category: $('#catalogCompetitionCategory').value, playersPerSide: Number($('#catalogCompetitionPerSide').value),
+          ...(Number($('#catalogCompetitionHalves')?.value) === 1 ? { halves: 1 } : {}),
+          ...((() => { const hm = Math.floor(Number($('#catalogCompetitionHalfMinutes')?.value)); return hm >= 1 && hm <= 60 && hm !== 45 ? { halfMinutes: hm } : {}; })()),
+          ...((() => { const em = Math.floor(Number($('#catalogCompetitionExtraMinutes')?.value)); return em >= 1 && em <= 60 && em !== 15 ? { extraMinutes: em } : {}; })()),
+          ...(['none', 'penalties', 'extra_penalties', 'extra'].includes($('#catalogCompetitionTiebreak')?.value) ? { tiebreakMode: $('#catalogCompetitionTiebreak').value } : {}),
           participantIds: checkedValues('#catalogCompetitionParticipants input'),
           sourceUrl: entity('competitions')?.sourceUrl || '',
           ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor && !entity('competitions')?.sofaCupEnabled ? knockoutEditor.value() : {}),
