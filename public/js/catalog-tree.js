@@ -12,6 +12,7 @@
     let current = 'world';
     let editor = null; // { mode: 'new' | 'edit', parentId }
     let flag = '';
+    let teamFilter = 'all'; // all | missing | ready
 
     const catalog = () => options.getCatalog();
     const place = () => apply().findPlace(catalog(), current) || apply().findPlace(catalog(), 'world');
@@ -41,11 +42,44 @@
       $('#catalogTree').innerHTML = rows.join('');
     }
 
-    function chips(list, attribute, empty) {
+    // Desenho do formato da competição (o mesmo da aba Formato) e o que falta para ela funcionar sozinha.
+    const DRAW = {
+      league: 'repeating-linear-gradient(#0f1115 0 7px,#4c8dff 7px 10px)',
+      groups: 'conic-gradient(#4c8dff 25%,#0f1115 0 50%,#4c8dff 0 75%,#0f1115 0) 0 0/50% 50%,#0f1115',
+      cup: 'linear-gradient(90deg,#0f1115 20%,#4c8dff 20% 24%,#0f1115 24% 46%,#4c8dff 46% 50%,#0f1115 50% 72%,#4c8dff 72% 76%,#0f1115 76%)',
+      league_cup: 'linear-gradient(#4c8dff 0 0) 10px 8px/45% 70% no-repeat,linear-gradient(#38c789 0 0) right 10px top 30%/30% 40% no-repeat,#0f1115'
+    };
+    const KIND = { league: 'Pontos corridos', groups: 'Grupos + mata-mata', cup: 'Só mata-mata', league_cup: 'Liga + mata-mata' };
+    function competitionKind(item) {
+      const plan = item.format && item.format.plan;
+      if (plan && KIND[plan.kind]) return plan.kind;
+      const groups = (item.format && item.format.groups || []).length;
+      const phases = Object.values(item.knockout && item.knockout.slots || {}).some(list => Array.isArray(list) && list.length);
+      return groups > 1 ? 'groups' : phases ? 'cup' : '';
+    }
+    function competitionCards(list) {
+      const cards = list.map(item => {
+        const kind = competitionKind(item);
+        const teams = (item.participantIds || []).length;
+        const games = (item.matches || []).length;
+        const tags = [];
+        if (!kind) tags.push('<span class="tv-tag mis">Falta o formato</span>');
+        if (!teams) tags.push('<span class="tv-tag mis">Sem times</span>');
+        if (!games) tags.push(item.tableMode === 'manual' ? '<span class="tv-tag info">Tabela digitada</span>' : '<span class="tv-tag mis">Sem jogos</span>');
+        if (!tags.length) tags.push('<span class="tv-tag ok">Pronta</span>');
+        const image = item.logo ? `<img src="${esc(item.logo)}" alt="">` : '';
+        return `<button type="button" class="catalog-comp-card" data-open-competition="${esc(item.id)}"><i style="background:${kind ? DRAW[kind] : '#0f1115'}">${kind ? '' : '<em>formato a escolher</em>'}</i><b>${image}${esc(item.name)}</b><small>${esc(KIND[kind] || 'Formato ainda não escolhido')} · ${teams} times · ${games} jogos</small><span class="tv-tags">${tags.join('')}</span></button>`;
+      });
+      return cards.length ? cards.join('') : '<span class="catalog-empty">Nenhuma competição aqui.</span>';
+    }
+    function teamCards(list, empty) {
       if (!list.length) return `<span class="catalog-empty">${esc(empty)}</span>`;
-      return list.map(item => {
-        const image = item.crest || item.logo;
-        return `<button type="button" class="catalog-chip" ${attribute}="${esc(item.id)}">${image ? `<img src="${esc(image)}" alt="">` : ''}<span>${esc(item.playerIds ? apply().teamLabel(catalog(), item) : item.name)}</span></button>`;
+      return list.map(({ team, state }) => {
+        const primary = team.primary || '#e33b2f';
+        const abbr = team.abbr || String(team.name || '').slice(0, 3).toUpperCase();
+        const crest = team.crest ? `<img src="${esc(team.crest)}" alt="">` : `<span class="tv-crest" style="background:${esc(primary)};color:${esc(state.text)};border-color:${esc(team.secondary || primary)}">${esc(abbr)}</span>`;
+        const tags = [...(state.ready ? ['<span class="tv-tag ok">Pronto</span>'] : []), ...state.missing.map(text => `<span class="tv-tag mis">${esc(text)}</span>`), ...state.info.map(text => `<span class="tv-tag info" title="A cor do texto cadastrada não dá leitura; o placar usa a do quadradinho.">${esc(text)}</span>`)];
+        return `<button type="button" class="catalog-chip catalog-team-card${state.ready ? '' : ' missing'}" data-open-team="${esc(team.id)}">${crest}<span class="tv-team-body"><b>${esc(apply().teamLabel(catalog(), team))}</b><span><span class="tv-mini" style="background:${esc(primary)};color:${esc(state.text)}">${esc(abbr)}</span><small>${state.roster} jogadores</small></span><span class="tv-tags">${tags.join('')}</span></span></button>`;
       }).join('');
     }
 
@@ -65,11 +99,31 @@
       add.textContent = kind === 'world' ? '+ continente' : '+ país';
       $('#catalogPlaceEdit').hidden = !['continent', 'country'].includes(kind);
       $('#catalogPlaceDelete').hidden = !['continent', 'country'].includes(kind);
-      $('#catalogPlaceCompetitions').innerHTML = chips(apply().competitionsForPlace(data, item.id), 'data-open-competition', 'Nenhuma competição aqui.');
+      const competitions = apply().competitionsForPlace(data, item.id);
+      $('#catalogPlaceCompetitions').innerHTML = competitionCards(competitions);
       $('#catalogPlaceNationalsBlock').hidden = kind !== 'country';
       $('#catalogPlaceClubsBlock').hidden = !['country', 'other'].includes(kind);
-      $('#catalogPlaceNationals').innerHTML = chips(teams.filter(team => team.type === 'national').sort(byName), 'data-open-team', 'Nenhuma seleção cadastrada.');
-      $('#catalogPlaceClubs').innerHTML = chips(teams.filter(team => team.type !== 'national').sort(byName), 'data-open-team', 'Nenhum time cadastrado.');
+      // Selos de cada time (Pronto / Sem escudo / Sem elenco / Sem técnico / Texto ajustado sozinho) e o filtro.
+      const status = window.PlacarTeamView ? window.PlacarTeamView.status : () => ({ ready: true, missing: [], info: [], roster: 0, text: '#ffffff' });
+      const rated = teams.slice().sort(byName).map(team => ({ team, state: status(data, team) }));
+      const ready = rated.filter(entry => entry.state.ready).length;
+      const pass = entry => teamFilter === 'all' || (teamFilter === 'ready') === entry.state.ready;
+      const nationals = rated.filter(entry => entry.team.type === 'national');
+      const clubs = rated.filter(entry => entry.team.type !== 'national');
+      const emptyText = filterEmpty => teamFilter === 'all' ? filterEmpty : teamFilter === 'ready' ? 'Nenhum pronto ainda.' : 'Nenhum com algo faltando.';
+      $('#catalogPlaceNationals').innerHTML = teamCards(nationals.filter(pass), emptyText('Nenhuma seleção cadastrada.'));
+      $('#catalogPlaceClubs').innerHTML = teamCards(clubs.filter(pass), emptyText('Nenhum time cadastrado.'));
+      const filter = $('#catalogPlaceTeamFilter');
+      filter.hidden = !rated.length;
+      filter.innerHTML = [['all', `Todos (${rated.length})`], ['missing', `Faltando algo (${rated.length - ready})`], ['ready', `Prontos (${ready})`]]
+        .map(([value, label]) => `<button type="button" class="${teamFilter === value ? 'on' : ''}" data-team-filter="${value}">${label}</button>`).join('');
+      const summary = $('#catalogPlaceSummary');
+      const missingSome = rated.length - ready;
+      summary.hidden = !rated.length && !competitions.length;
+      summary.className = `tv-banner ${missingSome ? 'warn' : 'ok'}`;
+      const noFormat = competitions.filter(entry => !competitionKind(entry)).length;
+      const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+      summary.innerHTML = `${missingSome ? '!' : '✓'} <span><b>${esc(item.name)}:</b> ${plural(competitions.length, 'competição', 'competições')} e ${plural(rated.length, 'time', 'times')} · <b>${plural(ready, 'pronto', 'prontos')} para o jogo</b>${missingSome ? ` · ${missingSome} com algo faltando (dá para jogar, mas falta escudo, elenco ou técnico)` : ''}${noFormat ? ` · ${plural(noFormat, 'competição sem formato', 'competições sem formato')}` : ''}.</span>`;
       $('#catalogPlaceHint').textContent = kind === 'world' ? 'Competições mundiais (Copa do Mundo, Mundial de Clubes). Os continentes ficam aqui embaixo.'
         : kind === 'continent' ? 'Competições do continente (Libertadores, Champions) e os países dele.'
           : kind === 'other' ? 'Competições extraoficiais e times de fora da árvore. Aqui dá para usar times de qualquer lugar.'
@@ -150,6 +204,10 @@
       $('#catalogTree').addEventListener('click', event => {
         const button = event.target.closest('[data-place]');
         if (button) { select(button.dataset.place); options.onPlaceChange(current); }
+      });
+      $('#catalogPlaceTeamFilter').addEventListener('click', event => {
+        const button = event.target.closest('[data-team-filter]');
+        if (button) { teamFilter = button.dataset.teamFilter; renderCard(); }
       });
       $('#catalogPlaceAddChild').addEventListener('click', () => openEditor('new'));
       $('#catalogPlaceEdit').addEventListener('click', () => openEditor('edit'));

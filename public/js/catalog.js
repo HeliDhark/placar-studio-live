@@ -21,6 +21,7 @@
   // em qual competição o time novo entra.
   const editing = { competition: false, competitionPlace: 'world', team: false, teamPlace: 'other', teamType: 'club', addToCompetition: '' };
   let tree = null;
+  let teamView = null;
   const formImages = {
     competitions: [['competitionLogo', '#catalogCompetitionLogoPreview']],
     teams: [['teamCrest', '#catalogTeamCrestPreview']],
@@ -575,10 +576,14 @@
   function createRosterRow(player, teamId, isStarter) {
     const row = document.createElement('div');
     row.className = 'catalog-roster-row';
+    // Dados para o Resumo e o campo da ficha (catalog-team-view.js).
+    row.dataset.name = player.name || '';
     const membership = (player.memberships || []).find(m => m.teamId === teamId) || {};
     const pos = membership.position || player.position || '';
     const num = membership.number || player.number || '';
     const numLabel = num ? ` #${num}` : '';
+    row.dataset.number = String(num || '');
+    row.dataset.pos = String(pos || '').toUpperCase();
     row.innerHTML = `
       <input class="roster-member" type="checkbox" value="${esc(player.id)}" checked style="display:none;">
       <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><strong>${esc(player.name)}</strong>${esc(numLabel)} <small style="opacity:0.75;">${esc(pos)}</small></span>
@@ -835,6 +840,7 @@
     if (saveBtn) {
       saveBtn.textContent = selected.teams ? 'Atualizar time' : 'Salvar time';
     }
+    if (teamView) teamView.refresh(team);
     markLoaded('teams');
   }
 
@@ -1426,6 +1432,9 @@
       onNewTeam: (placeId, type) => { editing.addToCompetition = ''; openTeam('', placeId, type); }
     });
     tree.bind();
+    // Resumo e campo da ficha do time (catalog-team-view.js); páginas sem o módulo seguem como antes.
+    teamView = window.PlacarTeamView ? window.PlacarTeamView.create({ toast: (message, error) => control.toast(message, error) }) : null;
+    if (teamView) teamView.bind();
     // Jogadores e técnicos: árvore e busca à esquerda; clicar abre a ficha.
     peopleTree = window.PlacarPeopleTree.create({
       getCatalog: () => catalog(),
