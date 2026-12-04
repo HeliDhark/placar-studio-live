@@ -449,6 +449,77 @@
     return { ...competition, standings: { ...(competition.standings || {}), main: competition.participantIds.map(teamId => ({ teamId, w: 0, d: 0, l: 0, gf: 0, ga: 0 })) } };
   }
 
+  // Faixa de posições que cada time ainda pode terminar no grupo (melhor e pior), com todos os resultados possíveis.
+  // Empate em pontos conta contra (o saldo ainda pode virar). Jogos por resultado: força bruta até 8 jogos restantes;
+  // acima disso, ou na tabela digitada, só a conta de pontos máximos (mais segura, menos precisa).
+  function groupStatus(competition, catalog, groupId, options = {}) {
+    const table = standingsTable(competition, catalog, groupId);
+    const teams = new Map();
+    if (!table.length) return { done: false, teams };
+    const format = competition.format || {};
+    const win = number((format.points || {}).win ?? 3), draw = number((format.points || {}).draw ?? 1);
+    const byMatches = competition.tableMode === 'matches';
+    // Tabela digitada sem o Formato novo: não dá para saber quantos jogos faltam.
+    if (!byMatches && !format.plan && options.finished !== true) return { done: false, teams };
+    const remaining = byMatches ? (competition.matches || []).filter(game => groupOf(game) === groupId && game.status === 'pending'
+      && table.some(row => row.teamId === game.homeId) && table.some(row => row.teamId === game.awayId)) : null;
+    const legs = Number(options.groupLegs ?? format.plan?.groupLegs) === 2 ? 2 : 1;
+    const expected = (table.length - 1) * legs;
+    const left = row => byMatches ? remaining.filter(game => game.homeId === row.teamId || game.awayId === row.teamId).length : Math.max(0, expected - row.j);
+    const done = byMatches ? remaining.length === 0 && table.every(row => row.j > 0) : (options.finished === true || table.every(row => left(row) === 0 && row.j > 0));
+    if (done) {
+      table.forEach(row => teams.set(row.teamId, { best: row.position, worst: row.position }));
+      return { done: true, teams };
+    }
+    const points = new Map(table.map(row => [row.teamId, row.p]));
+    const range = new Map(table.map(row => [row.teamId, { best: Infinity, worst: 0 }]));
+    const account = pts => table.forEach(row => {
+      const mine = pts.get(row.teamId);
+      let above = 0, level = 0;
+      pts.forEach((value, id) => { if (id === row.teamId) return; if (value > mine) above++; else if (value === mine) level++; });
+      const entry = range.get(row.teamId);
+      entry.best = Math.min(entry.best, above + 1);
+      entry.worst = Math.max(entry.worst, above + level + 1);
+    });
+    if (byMatches && remaining.length <= 8) {
+      const total = 3 ** remaining.length;
+      for (let code = 0; code < total; code++) {
+        const pts = new Map(points);
+        let rest = code;
+        remaining.forEach(game => {
+          const outcome = rest % 3; rest = Math.floor(rest / 3);
+          if (outcome === 0) pts.set(game.homeId, pts.get(game.homeId) + win);
+          else if (outcome === 1) pts.set(game.awayId, pts.get(game.awayId) + win);
+          else { pts.set(game.homeId, pts.get(game.homeId) + draw); pts.set(game.awayId, pts.get(game.awayId) + draw); }
+        });
+        account(pts);
+      }
+    } else {
+      const max = new Map(table.map(row => [row.teamId, row.p + left(row) * Math.max(win, draw)]));
+      table.forEach(row => {
+        let above = 0, threat = 0;
+        table.forEach(other => {
+          if (other.teamId === row.teamId) return;
+          if (other.p > max.get(row.teamId)) above++;
+          if (max.get(other.teamId) >= row.p) threat++;
+        });
+        range.set(row.teamId, { best: above + 1, worst: threat + 1 });
+      });
+    }
+    range.forEach((value, id) => teams.set(id, value));
+    return { done: false, teams };
+  }
+
+  // Selo do grupo: first (1º garantido), in (classificado), third (só pode passar como terceiro), out (fora), open.
+  function groupBadge(entry, direct, thirds) {
+    if (!entry || !Number.isFinite(entry.best)) return 'open';
+    if (entry.worst === 1 && direct >= 1) return 'first';
+    if (entry.worst <= direct) return 'in';
+    if (entry.best > direct + (thirds > 0 ? 1 : 0)) return 'out';
+    if (thirds > 0 && entry.best === direct + 1 && entry.worst === direct + 1) return 'third';
+    return 'open';
+  }
+
   window.PlacarStandings = {
-    emptyTable, rowsFromMatches, tableRows, generalGroupId, order, TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged };
+    emptyTable, rowsFromMatches, tableRows, generalGroupId, order, TEMPLATES, TIEBREAKERS, applyTemplate, standingsTable, liveStandingsTable, tableSlice, aroundSlice, closeRound, tableSnapshot, broadcastGame, liveRound, positionsChanged, groupStatus, groupBadge };
 })();

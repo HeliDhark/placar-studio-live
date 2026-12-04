@@ -335,7 +335,22 @@ function normalizeStandingsFormat(source) {
     usedGroups.add(id);
     return { id, name: cleanText(group.name, 40) || `Grupo ${String.fromCharCode(65 + index)}` };
   });
-  return { template: STANDINGS_TEMPLATES.includes(value.template) ? value.template : 'blank', points: { win: pointValue(points.win, 3), draw: pointValue(points.draw, 1) }, tiebreakers, zones, groups };
+  const plan = normalizeFormatPlan(value.plan);
+  return { template: STANDINGS_TEMPLATES.includes(value.template) ? value.template : 'blank', points: { win: pointValue(points.win, 3), draw: pointValue(points.draw, 1) }, tiebreakers, zones, groups, ...(plan ? { plan } : {}) };
+}
+// Formato didático (aba Formato): desenho, times por grupo, quem passa direto, terceiros e o que acontece com eles.
+// Competição antiga não tem "plan" e continua igual.
+function normalizeFormatPlan(source) {
+  if (!safeObject(source)) return null;
+  const int = (raw, min, max, fallback) => Number.isInteger(Number(raw)) && raw !== '' && raw !== null ? Math.max(min, Math.min(max, Number(raw))) : fallback;
+  return {
+    kind: ['league', 'groups', 'cup', 'league_cup'].includes(source.kind) ? source.kind : 'groups',
+    teamsPerGroup: int(source.teamsPerGroup, 2, 40, 4),
+    direct: int(source.direct, 0, 40, 2),
+    thirds: int(source.thirds, 0, 32, 0),
+    thirdsMode: ['direct', 'playoff', 'none'].includes(source.thirdsMode) ? source.thirdsMode : 'direct',
+    groupLegs: Number(source.groupLegs) === 2 ? 2 : 1
+  };
 }
 function optionalPoints(value, min, max) {
   if ((typeof value !== 'number' && typeof value !== 'string') || String(value).trim() === '' || !Number.isFinite(Number(value))) return null;
@@ -456,10 +471,15 @@ function normalizeKnockout(source) {
     enabled: Boolean(value.enabled), startPhase,
     legs: Object.fromEntries(Object.entries(KNOCKOUT_LEGS).map(([key, fallback]) => [key, [1, 2].includes(Number(legs[key])) ? Number(legs[key]) : fallback])),
     ...(Object.keys(tiebreaks).length ? { tiebreaks } : {}),
-    thirdPlace, seeding: value.seeding === 'groups' ? 'groups' : 'manual', groupsFinished: value.groupsFinished === true, slots: {}, ties: {}
+    thirdPlace, ...(value.thirdPlaceMode === 'shared' && !thirdPlace ? { thirdPlaceMode: 'shared' } : {}),
+    seeding: value.seeding === 'groups' ? 'groups' : 'manual', groupsFinished: value.groupsFinished === true, slots: {}, ties: {}
   };
   const slot = raw => {
-    if (Number.isInteger(raw?.thirdRank) && raw.thirdRank >= 1 && raw.thirdRank <= 4) return { thirdRank: raw.thirdRank };
+    if (Number.isInteger(raw?.thirdRank) && raw.thirdRank >= 1 && raw.thirdRank <= 32) return { thirdRank: raw.thirdRank };
+    if (Array.isArray(raw?.thirdFrom)) {
+      const from = [...new Set(raw.thirdFrom.map(cleanId).filter(Boolean))].slice(0, 16);
+      if (from.length) return { thirdFrom: from };
+    }
     if (cleanId(raw?.group) && Number.isInteger(raw?.position) && raw.position >= 1 && raw.position <= 64) return { group: cleanId(raw.group), position: raw.position };
     return null;
   };
@@ -477,8 +497,24 @@ function normalizeKnockout(source) {
     const list = Array.isArray(ties[key]) ? ties[key] : [];
     knockout.ties[key] = Array.from({ length: count }, (_, index) => {
       const tie = safeObject(list[index]) ? list[index] : {};
-      return { id: `${key}_${index + 1}`, homeId: cleanId(tie.homeId), awayId: cleanId(tie.awayId), leg1: score(tie.leg1), leg2: score(tie.leg2), penalties: score(tie.penalties), winnerId: cleanId(tie.winnerId),
+      const result = { id: `${key}_${index + 1}`, homeId: cleanId(tie.homeId), awayId: cleanId(tie.awayId), leg1: score(tie.leg1), leg2: score(tie.leg2), penalties: score(tie.penalties), winnerId: cleanId(tie.winnerId),
         startAt: Math.max(0, Math.floor(Number(tie.startAt) || 0)), nextLeg: [1, 2].includes(Number(tie.nextLeg)) ? Number(tie.nextLeg) : 0 };
+      // Data e local de cada jogo do confronto (aba Chave). startAt/nextLeg seguem o próximo jogo sem placar.
+      const when = raw => { const t = Math.floor(Number(raw) || 0); return t > 0 && t <= 253402300799 ? t : 0; };
+      const twoLegs = (Number(knockout.legs[key]) || 1) === 2;
+      const legs = [1, 2].filter(n => n === 1 || twoLegs);
+      let detailed = false;
+      legs.forEach(n => {
+        const at = when(tie[`leg${n}At`]), venue = cleanText(tie[`leg${n}Venue`], 60);
+        if (at) { result[`leg${n}At`] = at; detailed = true; }
+        if (venue) { result[`leg${n}Venue`] = venue; detailed = true; }
+      });
+      if (detailed) {
+        const next = legs.find(n => !result[`leg${n}`]);
+        result.startAt = next ? (result[`leg${next}At`] || 0) : 0;
+        result.nextLeg = next && result[`leg${next}At`] ? next : 0;
+      }
+      return result;
     });
   });
   return knockout;

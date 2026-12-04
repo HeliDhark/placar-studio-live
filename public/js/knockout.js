@@ -81,25 +81,138 @@
     return { phase: count === 2 ? 'sf' : count === 4 ? 'qf' : 'r16', slots };
   }
 
-  function groupFeed(competition, catalog, phase) {
+  // Terceiros (posição "diretos + 1") de todos os grupos, numa tabela só, com os desempates da competição.
+  function rankThirds(competition, catalog) {
+    const S = window.PlacarStandings;
+    const groups = competition?.format?.groups || [];
+    const position = Math.max(1, Number(competition?.format?.plan?.direct) || 2) + 1;
+    const rows = groups.map(group => {
+      const row = S.standingsTable(competition, catalog, group.id)[position - 1];
+      return row ? { ...row, groupId: group.id } : null;
+    });
+    if (!rows.length || !rows.every(Boolean)) return [];
+    return S.order(rows, competition, S.generalGroupId(groups)).map(row => ({ ...row, groupId: rows.find(item => item.teamId === row.teamId).groupId }));
+  }
+
+  // "3º de A, B ou C": distribui os terceiros que passaram (na ordem do ranking) pelas vagas, tentando todas as
+  // combinações. Sem combinação possível devolve null (o painel avisa, não chuta).
+  function assignThirds(slotGroups, qualified) {
+    const used = new Set(), result = new Array(slotGroups.length).fill('');
+    const step = at => {
+      if (at === slotGroups.length) return true;
+      for (const third of qualified) {
+        if (used.has(third.teamId) || !slotGroups[at].includes(third.groupId)) continue;
+        used.add(third.teamId); result[at] = third.teamId;
+        if (step(at + 1)) return true;
+        used.delete(third.teamId); result[at] = '';
+      }
+      return false;
+    };
+    return step(0) ? result : null;
+  }
+
+  // Vagas da primeira fase vindas dos grupos. Um time entra quando a posição dele é certa (grupo encerrado,
+  // "fase de grupos terminou" marcado ou conta garantida). Terceiros só com todos os grupos encerrados.
+  // now: "Como está agora" (só no painel) usa a tabela do momento, sem esperar.
+  function groupFeed(competition, catalog, phase, now = false) {
     const k = competition?.knockout;
     if (!k) return null;
     const slots = k.slots?.[phase];
     if (k.seeding !== 'groups' || competition.sofaCupEnabled || !slots) return null;
+    const S = window.PlacarStandings;
     const groups = competition.format?.groups || [];
-    const tables = new Map();
+    const tables = new Map(), status = new Map();
     const pending = new Set(competition.tableMode === 'matches' ? (competition.matches || []).filter(match => match.status === 'pending').map(match => match.groupId) : []);
-    if (k.groupsFinished && catalog) {
+    if (catalog) {
       for (const group of groups) {
-        if (!pending.has(group.id)) tables.set(group.id, window.PlacarStandings.standingsTable(competition, catalog, group.id));
+        const finished = k.groupsFinished && !pending.has(group.id);
+        const table = S.standingsTable(competition, catalog, group.id);
+        if (finished || now) { tables.set(group.id, table); continue; }
+        const info = S.groupStatus ? S.groupStatus(competition, catalog, group.id) : { done: false, teams: new Map() };
+        if (info.done) tables.set(group.id, table);
+        else status.set(group.id, table.filter(row => { const e = info.teams.get(row.teamId); return e && e.best === row.position && e.worst === row.position; }));
       }
     }
-    const thirds = groups.map(group => tables.get(group.id)?.[2]);
-    const ranked = thirds.length && thirds.every(Boolean)
-      ? window.PlacarStandings.order(thirds, competition, window.PlacarStandings.generalGroupId(groups)) : [];
-    const team = slot => slot?.thirdRank ? ranked[slot.thirdRank - 1]?.teamId || ''
-      : tables.get(slot?.group)?.[slot.position - 1]?.teamId || '';
-    return index => ['home', 'away'].map(side => team(slots[index]?.[side]));
+    const allDone = groups.length > 0 && groups.every(group => tables.has(group.id));
+    const ranked = allDone ? rankThirds(competition, catalog) : [];
+    const thirdSlots = [];
+    slots.forEach((pair, index) => ['home', 'away'].forEach(side => { if (pair?.[side]?.thirdFrom) thirdSlots.push({ index, side, from: pair[side].thirdFrom }); }));
+    const count = Number(competition.format?.plan?.thirds) || thirdSlots.length;
+    const spread = ranked.length && thirdSlots.length ? assignThirds(thirdSlots.map(item => item.from), ranked.slice(0, count)) : null;
+    const team = (slot, index, side) => {
+      if (!slot) return '';
+      if (slot.thirdRank) return ranked[slot.thirdRank - 1]?.teamId || '';
+      if (slot.thirdFrom) { const at = thirdSlots.findIndex(item => item.index === index && item.side === side); return spread ? spread[at] || '' : ''; }
+      const table = tables.get(slot.group);
+      if (table) return table[slot.position - 1]?.teamId || '';
+      return (status.get(slot.group) || []).find(row => row.position === slot.position)?.teamId || '';
+    };
+    return index => ['home', 'away'].map(side => team(slots[index]?.[side], index, side));
+  }
+
+  // Vagas da primeira fase montadas pelos números do Formato: N grupos × diretos (+ terceiros que entram direto).
+  // style 'rank' = "3º melhor N"; 'group' = "3º de A, B ou C". Devolve { phase, slots } ou { warning }.
+  function planSlots(plan, groups, style = 'rank') {
+    const direct = Math.max(0, Number(plan?.direct) || 0);
+    const thirds = plan?.thirdsMode === 'direct' ? Math.max(0, Number(plan?.thirds) || 0) : 0;
+    const total = groups.length * direct + thirds;
+    const phase = { 64: 'r64', 32: 'r32', 16: 'r16', 8: 'qf', 4: 'sf' }[total];
+    if (!phase) return { total, warning: `${total} times não fecham uma chave (precisa de 4, 8, 16, 32 ou 64).` };
+    const seeds = [];
+    for (let position = 1; position <= direct; position++) groups.forEach(group => seeds.push({ group: group.id, position }));
+    for (let rank = 1; rank <= thirds; rank++) seeds.push({ thirdRank: rank });
+    const half = total / 2;
+    const pairs = [];
+    const lower = seeds.slice(half).reverse();
+    for (let i = 0; i < half; i++) {
+      const home = seeds[i];
+      let at = lower.findIndex(item => !item.group || item.group !== home.group);
+      if (at < 0) at = 0;
+      pairs.push({ home, away: lower.splice(at, 1)[0] });
+    }
+    if (style === 'group') {
+      const ids = groups.map(group => group.id);
+      pairs.forEach(pair => { if (pair.away.thirdRank) pair.away = { thirdFrom: ids.filter(id => id !== pair.home.group) }; });
+    }
+    const spread = n => (n === 1 ? [0] : spread(n / 2).flatMap(x => [x, n - 1 - x]));
+    return { phase, slots: spread(half).map(index => pairs[index]) };
+  }
+
+  // "Como está agora" (só no painel): mesma chave, mas com a tabela do momento e quem está passando no confronto
+  // em andamento marcado como provisório. Nunca vai para o ar.
+  function provisionalKnockout(competition, catalog) {
+    const knockout = (competition && competition.knockout) || defaultKnockout();
+    const stored = knockout.ties || {};
+    const phases = phaseList(knockout);
+    const order = phases.filter(phase => phase.key !== 'third');
+    const resolved = {};
+    const build = (phase, feed) => {
+      const legs = legsOf(knockout, phase.key);
+      resolved[phase.key] = { key: phase.key, name: phase.name, title: phase.title, legs, ties: Array.from({ length: phase.ties }, (_, index) => {
+        const tie = { ...emptyTie(phase.key, index), ...((stored[phase.key] || [])[index] || {}), id: `${phase.key}_${index + 1}` };
+        const [autoHome, autoAway] = feed ? feed(index) : [{ id: '' }, { id: '' }];
+        const homeId = tie.homeId || autoHome.id, awayId = tie.awayId || autoAway.id;
+        const result = tieResult(tie, legs, homeId, awayId);
+        let leader = result.winnerId, provisional = false;
+        if (!leader && result.aggregate && homeId && awayId && result.aggregate.home !== result.aggregate.away) {
+          leader = result.aggregate.home > result.aggregate.away ? homeId : awayId; provisional = true;
+        }
+        return { ...tie, homeId, awayId, provisionalHome: !tie.homeId && autoHome.provisional, provisionalAway: !tie.awayId && autoAway.provisional, result, leader, provisional };
+      }) };
+    };
+    const firstFeed = groupFeed(competition, catalog, order[0].key, true);
+    const sureFeed = groupFeed(competition, catalog, order[0].key);
+    const seeds = firstFeed ? index => {
+      const now = firstFeed(index), sure = sureFeed(index);
+      return now.map((id, side) => ({ id, provisional: Boolean(id) && id !== sure[side] }));
+    } : null;
+    order.forEach((phase, at) => {
+      const previous = at ? resolved[order[at - 1].key].ties : null;
+      build(phase, previous ? index => [previous[index * 2], previous[index * 2 + 1]].map(tie => ({ id: tie.leader, provisional: tie.provisional || (!tie.result.winnerId && Boolean(tie.leader)) || tie.provisionalHome || tie.provisionalAway }))
+        : seeds);
+    });
+    if (resolved.sf && phases.some(phase => phase.key === 'third')) build(THIRD, () => resolved.sf.ties.map(tie => ({ id: tie.result.winnerId ? loserOf(tie) : '', provisional: false })));
+    return { phases: phases.map(phase => resolved[phase.key]) };
   }
 
   function resolveKnockout(competition, catalog) {
@@ -298,5 +411,5 @@
     return { tieId: found.tieId, home: found.flipped ? tie.leg1.away : tie.leg1.home, away: found.flipped ? tie.leg1.home : tie.leg1.away };
   }
 
-  window.PlacarKnockout = { PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, groupTemplate, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout, slotView, bracketSnapshot, fullBracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
+  window.PlacarKnockout = { rankThirds, assignThirds, planSlots, provisionalKnockout, groupFeed, PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, groupTemplate, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout, slotView, bracketSnapshot, fullBracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
 })();
