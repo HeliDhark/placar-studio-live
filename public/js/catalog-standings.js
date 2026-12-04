@@ -223,7 +223,10 @@
       $('#catalogStandingsGroup').addEventListener('change', event => { groupId = event.target.value; render(); });
     }
 
-    return { load, value, restore, render, bind };
+    // Abas Formato e Grupos mexem neste mesmo rascunho.
+    function mutate(fn) { if (!draft) draft = blank(); fn(draft); render(); }
+
+    return { load, value, restore, render, bind, mutate };
   }
 
   window.PlacarCatalogStandings = { create };

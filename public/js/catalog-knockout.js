@@ -21,6 +21,7 @@
     let phaseKey = '';
     let competition = {};
     let picked = null;
+    let view = 'sure';
     const groupDraft = () => ({ ...competition, ...options.getGroupDraft?.(), knockout: draft, participantIds: options.getParticipants?.() || competition.participantIds || [] });
 
     const phases = () => K().phaseList(draft);
@@ -172,7 +173,7 @@
           const position = side === 'homeId' ? 'home' : 'away';
           const seed = slots?.[index]?.[position];
           const group = data.format?.groups?.find(item => item.id === seed?.group);
-          const source = seed?.thirdRank ? `${seed.thirdRank}º melhor terceiro` : group ? `${seed.position}º · ${group.name}` : 'Vaga pendente';
+          const source = seedLabel(seed, data) || (group ? `${seed.position}º · ${group.name}` : 'Vaga pendente');
           const blank = first && draft.seeding === 'groups' && !competition.sofaCupEnabled ? [source, label(auto)].filter(Boolean).join(' · ')
             : first ? '— escolher —' : `${label(auto) || 'A definir'} · automático`;
           const select = el('select', { onchange: event => set({ [side]: event.target.value }) }, [
@@ -215,15 +216,103 @@
           ]),
           el('span', { class: 'knockout-result', text: summary })
         ]));
+        box.appendChild(datesRow(raw, tie, twoLegs, label));
       });
       if (twoLegs) box.appendChild(el('p', { class: 'hint', text: 'Na volta os times trocam de mando, mas os gols são digitados na mesma ordem: mandante da ida à esquerda.' }));
       if (first && !participants.length) box.appendChild(el('p', { class: 'hint', text: 'Marque os participantes da competição acima para escolher os times.' }));
+    }
+
+    // "1º A", "3º melhor 2", "3º de A, B ou C": de onde vem o time da vaga (letra pela ordem dos grupos).
+    function seedLabel(seed, data) {
+      if (!seed) return '';
+      const groups = data.format?.groups || [];
+      const letter = id => { const index = groups.findIndex(item => item.id === id); return index < 0 ? '?' : String.fromCharCode(65 + index); };
+      if (seed.thirdRank) return `${(Number(data.format?.plan?.direct) || 2) + 1}º melhor ${seed.thirdRank}`;
+      if (seed.thirdFrom) { const list = seed.thirdFrom.map(letter); return `${(Number(data.format?.plan?.direct) || 2) + 1}º de ${list.length > 1 ? list.slice(0, -1).join(', ') + ' ou ' + list[list.length - 1] : list[0]}`; }
+      if (seed.group) return groups.length === 1 ? `${seed.position}º` : `${seed.position}º ${letter(seed.group)}`;
+      return '';
+    }
+
+    const localDate = seconds => {
+      if (!seconds) return '';
+      const d = new Date(seconds * 1000), pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+    const shortDate = seconds => (seconds ? new Date(seconds * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '');
+
+    // Data, hora e local de cada jogo do confronto (vão para Próximos jogos, letreiro e Preparar jogo).
+    function datesRow(raw, tie, twoLegs, label) {
+      const legs = twoLegs ? [[1, 'Ida', tie.homeId], [2, 'Volta', tie.awayId]] : [[1, 'Jogo', tie.homeId]];
+      return el('div', { class: 'knockout-dates' }, legs.map(([n, name, homeId]) => el('span', { class: 'knockout-leg' }, [
+        el('b', { text: name }),
+        el('input', { type: 'datetime-local', value: localDate(raw[`leg${n}At`]), 'aria-label': `${name}: data e hora`, onchange: event => {
+          const at = event.target.value ? Math.floor(new Date(event.target.value).getTime() / 1000) : 0;
+          if (at) raw[`leg${n}At`] = at; else delete raw[`leg${n}At`];
+          render();
+        } }),
+        el('input', { type: 'text', maxlength: 60, placeholder: 'Local (opcional)', value: raw[`leg${n}Venue`] || '', 'aria-label': `${name}: local`, onchange: event => {
+          const venue = event.target.value.trim().slice(0, 60);
+          if (venue) raw[`leg${n}Venue`] = venue; else delete raw[`leg${n}Venue`];
+        } }),
+        homeId ? el('small', { text: `mando: ${label(homeId)}` }) : null
+      ])));
+    }
+
+    // Chave desenhada: "Só o que já é certo" (o que vai ao ar) ou "Como está agora" (quem vai passando, em itálico).
+    function renderBracket() {
+      const box = $('#catalogKnockoutBracket');
+      if (!box) return;
+      box.textContent = '';
+      const data = groupDraft();
+      const catalog = options.getCatalog?.();
+      const resolved = view === 'now' ? K().provisionalKnockout(data, catalog) : K().resolveKnockout(data, catalog);
+      const teams = teamsById();
+      const name = id => (teams.get(id) ? teams.get(id).name : '');
+      const first = phases()[0].key;
+      box.appendChild(el('div', { class: 'kb-head' }, [
+        el('span', { class: 'hint', text: 'Mostrar' }),
+        el('div', { class: 'kb-seg' }, [['sure', 'Só o que já é certo'], ['now', 'Como está agora']].map(([key, text]) => el('button', {
+          type: 'button', class: view === key ? 'active' : '', 'aria-pressed': String(view === key), 'data-bracket-view': key, text, onclick: () => { view = key; render(); }
+        })))
+      ]));
+      box.appendChild(el('p', { class: 'kb-lock', text: view === 'now'
+        ? '🔒 Ninguém sobe de fase no meio do confronto. Em itálico: quem está passando agora; só aqui no painel. Entra de verdade quando o confronto termina.'
+        : '🔒 Ninguém sobe de fase no meio do confronto: o time só aparece na fase seguinte quando o confronto termina.' }));
+      const grid = el('div', { class: 'kb-grid' });
+      resolved.phases.filter(phase => phase.key !== 'third').forEach(phase => {
+        const column = el('div', { class: 'kb-col' }, [el('b', { class: 'kb-title', text: phase.name })]);
+        phase.ties.forEach((tie, index) => {
+          const seed = phase.key === first ? draft.slots?.[first]?.[index] : null;
+          const agg = tie.result?.aggregate;
+          const side = (id, which, tag) => {
+            const provisional = view === 'now' && (which === 'home' ? tie.provisionalHome : tie.provisionalAway);
+            const prev = phase.key !== first ? `Venc. jogo ${index * 2 + (which === 'home' ? 1 : 2)}` : '';
+            return el('div', { class: `kb-side${provisional ? ' provisional' : ''}${!id ? ' empty' : ''}${tie.result?.winnerId && tie.result.winnerId === id ? ' winner' : ''}` }, [
+              tag ? el('span', { class: 'kb-tag', text: tag }) : null,
+              el('span', { class: 'kb-name', text: name(id) || prev || 'A definir' }),
+              agg && id ? el('span', { class: 'kb-score', text: String(agg[which]) }) : null
+            ]);
+          };
+          const ties = draft.ties[phase.key] || [];
+          const raw = ties[index] || {};
+          const dates = [raw.leg1At ? `${phase.legs === 2 ? 'Ida ' : ''}${shortDate(raw.leg1At)}` : '', phase.legs === 2 && raw.leg2At ? `Volta ${shortDate(raw.leg2At)}` : ''].filter(Boolean).join(' · ');
+          column.appendChild(el('button', { type: 'button', class: 'kb-tie', title: 'Abrir este confronto na lista abaixo', onclick: () => { phaseKey = phase.key; render(); $('#catalogKnockoutTies')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, [
+            side(tie.homeId, 'home', seedLabel(seed?.home, data)),
+            side(tie.awayId, 'away', seedLabel(seed?.away, data)),
+            el('small', { text: dates || 'Data a definir' })
+          ]));
+        });
+        grid.appendChild(column);
+      });
+      box.appendChild(grid);
+      if (data.knockout?.thirdPlaceMode === 'shared') box.appendChild(el('p', { class: 'hint', text: 'Terceiro lugar: os dois que perderem na semifinal ficam em 3º, sem jogo.' }));
     }
 
     function render() {
       if (!draft || !$('#catalogKnockoutTies')) return;
       ensureTies();
       renderFormat();
+      renderBracket();
       renderTies();
       if (competition.sofaCupEnabled) {
         $('#catalogKnockoutBody').querySelectorAll('input, select').forEach(field => { field.disabled = true; });
@@ -256,7 +345,10 @@
       $('#catalogKnockoutThird').addEventListener('change', event => { draft.thirdPlace = event.target.checked; render(); });
     }
 
-    return { load, value, restore, render, bind };
+    // Aba Formato mexe neste mesmo rascunho.
+    function mutate(fn) { if (!draft) draft = copy(K().defaultKnockout()); fn(draft); render(); }
+
+    return { load, value, restore, render, bind, mutate };
   }
 
   window.PlacarCatalogKnockout = { create };

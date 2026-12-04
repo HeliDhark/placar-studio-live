@@ -79,8 +79,8 @@ test('Banco resolve e troca vagas da copa nos dois temas', { skip: !browser && '
   const result = JSON.parse(match[1]);
   assert.equal(result.manualHidden,true);
   assert.equal(result.before.length,4);
-  assert.equal(result.before[0],'1º · Grupo A');
-  assert.equal(result.confirmed[0],'1º · Grupo A · A');
+  assert.equal(result.before[0],'1º A');
+  assert.equal(result.confirmed[0],'1º A · A');
   for (const theme of result.themes) assert.equal(theme.visible,true);
   assert.equal(result.themes[0].labels[0],result.confirmed[3]);
   assert.deepEqual(result.themes[1].labels,result.confirmed);

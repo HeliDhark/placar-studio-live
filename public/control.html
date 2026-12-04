@@ -763,9 +763,11 @@
             <div class="card-head"><div><span class="eyebrow" id="catalogCompetitionPlace">Competição</span><h2 id="catalogCompetitionHeading">Nova competição</h2></div><button class="button ghost" id="catalogCompetitionClose">Fechar</button></div>
             <div class="catalog-tabs competition-tabs" role="group" aria-label="Ficha da competição">
               <button type="button" data-competition-tab="details" aria-controls="catalogCompetitionDetails" aria-pressed="true" class="active">Cadastro</button>
+              <button type="button" data-competition-tab="format" aria-controls="catalogFormat" aria-pressed="false">Formato</button>
+              <button type="button" data-competition-tab="groups" aria-controls="catalogGroups" aria-pressed="false">Grupos</button>
               <button type="button" data-competition-tab="matches" aria-controls="catalogMatches" aria-pressed="false">Jogos</button>
               <button type="button" data-competition-tab="standings" aria-controls="catalogCompetitionClassification" aria-pressed="false">Classificação</button>
-              <button type="button" data-competition-tab="knockout" aria-controls="catalogKnockout" aria-pressed="false">Mata-mata</button>
+              <button type="button" data-competition-tab="knockout" aria-controls="catalogKnockout" aria-pressed="false">Chave</button>
             </div>
             <div id="catalogCompetitionDetails" data-competition-pane="details">
             <section class="sofa-import">
@@ -795,6 +797,8 @@
             </fieldset>
             <details class="catalog-standings sofa-ids-hidden" open><summary>IDs nas plataformas</summary><div class="form-grid three platform-ids"><label>ID no SofaScore<input id="catalogCompetitionIdSofascore" maxlength="100" placeholder="Ex.: 5981"></label></div></details>
             </div>
+            <section id="catalogFormat" class="catalog-format" data-competition-pane="format" hidden><div id="catalogFormatBody"></div></section>
+            <section id="catalogGroups" class="catalog-format" data-competition-pane="groups" hidden><div id="catalogGroupsBody"></div></section>
             <section id="catalogMatches" data-competition-pane="matches" hidden>
               <div class="catalog-match-head"><div><h3>Jogos da competição</h3><p class="hint">Calendário e resultados por rodada</p></div><button type="button" id="catalogMatchNew" class="button primary">+ Adicionar partida</button></div>
               <div class="catalog-match-mode"><label>Origem da classificação<select id="catalogCompetitionTableMode"><option value="manual">Tabela digitada</option><option value="matches">Resultados dos jogos</option></select></label><p id="catalogMatchModeHint" class="hint"></p></div>
@@ -849,6 +853,7 @@
                   <label class="switch"><input id="catalogKnockoutGroupsFinished" type="checkbox"><span></span>Confirmo que a fase de grupos terminou</label>
                 </div>
                 <p class="hint" id="catalogKnockoutSeedInfo" role="status"></p>
+                <div id="catalogKnockoutBracket" class="knockout-bracket"></div>
                 <div id="catalogKnockoutTabs" class="standings-line knockout-tabs"></div>
                 <div id="catalogKnockoutTies" class="knockout-table"></div>
               </div>
@@ -1227,6 +1232,7 @@
   <script src="js/catalog-matches.js?v=1.0.175"></script>
   <script src="js/knockout.js?v=1.0.175"></script>
   <script src="js/catalog-knockout.js?v=1.0.175"></script>
+  <script src="js/catalog-format.js?v=1.0.175"></script>
   <script src="js/sofascore-import.js?v=1.0.175"></script>
   <script src="js/catalog-tree.js?v=1.0.175"></script>
   <script src="js/tracks-player.js?v=1.0.175"></script>

@@ -529,6 +529,7 @@
     if (standingsEditor) standingsEditor.load(competition);
     if (matchesEditor) matchesEditor.load(competition, resetSource);
     if (knockoutEditor) knockoutEditor.load(competition);
+    if (formatEditor) formatEditor.render();
     markLoaded('competitions');
   }
 
@@ -1128,6 +1129,12 @@
     refreshStandings: () => standingsEditor?.render(),
     makeId: () => 'match_' + [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('')
   }) : null;
+  // Abas Formato e Grupos (editor didático sobre os rascunhos da Classificação e do Mata-mata).
+  const formatEditor = window.PlacarCatalogFormat && standingsEditor && knockoutEditor ? window.PlacarCatalogFormat.create({
+    standings: standingsEditor, knockout: knockoutEditor, matches: matchesEditor,
+    getCatalog: () => catalog(), getCompetition: () => entity('competitions'),
+    getParticipants: () => checkedValues('#catalogCompetitionParticipants input')
+  }) : null;
   const platformIds = prefix => ({ sofascore: clean($(`#${prefix}Sofascore`).value) });
   const fillPlatformIds = (prefix, ids = {}) => { $(`#${prefix}Sofascore`).value = ids.sofascore || ''; };
 
@@ -1658,6 +1665,10 @@
       standingsEditor.bind();
       // Participantes marcados mudam a lista de times que podem entrar na tabela.
       $('#catalogCompetitionParticipants').addEventListener('change', () => standingsEditor.render());
+    }
+    if (formatEditor) {
+      formatEditor.bind();
+      $('#catalogCompetitionParticipants').addEventListener('change', () => formatEditor.render());
     }
     if (knockoutEditor) {
       knockoutEditor.bind();

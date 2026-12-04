@@ -231,6 +231,19 @@
           section.className = 'catalog-match-round';
           const heading = document.createElement('h5');
           heading.textContent = game.round + 'ª rodada' + (game.groupId !== 'main' ? ' · ' + (groupNames.get(game.groupId) || game.groupId) : '');
+          // Mesma data e hora para todos os jogos agendados da rodada (depois dá para acertar um a um).
+          const apply = document.createElement('span');
+          apply.className = 'catalog-round-apply';
+          const when = document.createElement('input');
+          when.type = 'datetime-local';
+          when.setAttribute('aria-label', 'Data e hora da ' + game.round + 'ª rodada');
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'button small ghost';
+          button.dataset.roundApply = key;
+          button.textContent = 'Aplicar à rodada';
+          apply.append(when, button);
+          heading.append(apply);
           section.append(heading);
           list.append(section);
         }
@@ -399,6 +412,17 @@
       field('Status').addEventListener('change', updateScores);
       field('Filter').addEventListener('change', render);
       field('List').addEventListener('click', event => {
+        const round = event.target.closest('[data-round-apply]');
+        if (round) {
+          const input = round.previousElementSibling;
+          const at = input.value ? Math.floor(new Date(input.value).getTime() / 1000) : 0;
+          if (!at) return feedback('Escolha a data e a hora antes de aplicar à rodada.', true);
+          const [number, groupId] = round.dataset.roundApply.split('/');
+          let count = 0;
+          matches = matches.map(game => (String(game.round) === number && game.groupId === groupId && game.status === 'pending' ? (count++, { ...game, startAt: at }) : game));
+          render();
+          return feedback(count + ' jogo(s) agendado(s) da ' + number + 'ª rodada com a mesma data. Salve a competição para guardar.');
+        }
         const button = event.target.closest('[data-match-edit]');
         if (button) edit(button.dataset.matchEdit);
       });
