@@ -156,3 +156,29 @@ test('vagas dos grupos entram sozinhas quando a posição é certa', () => {
   assert.equal(tie.homeId, 'a'); // grupo g terminou: entra sem marcar "fase de grupos terminou"
   assert.equal(tie.awayId, ''); // grupo h não tem times
 });
+
+test('tabela digitada: ninguém entra sozinho na chave no meio dos grupos (Formato com 1 turno errado)', () => {
+  const rows = ['a', 'b', 'c', 'd'].map((teamId, i) => ({ teamId, w: 3 - i, d: 0, l: i, gf: 3, ga: i }));
+  const comp = { format: { groups: [{ id: 'g', name: 'A' }], plan: { direct: 2, thirds: 0, groupLegs: 1 } }, standings: { g: rows },
+    knockout: { enabled: true, startPhase: 'sf', seeding: 'groups', slots: { sf: [{ home: { group: 'g', position: 1 }, away: { group: 'g', position: 2 } }] }, ties: {} } };
+  assert.equal(K.resolveKnockout(comp, catalog).phases[0].ties[0].homeId, '');
+  // Com 6 jogos digitados e o Formato dizendo 3, os selos não calculam.
+  rows.forEach(row => { row.w += 3; });
+  assert.equal(S.groupStatus(comp, catalog, 'g').teams.size, 0);
+  // A confirmação manual continua valendo.
+  comp.knockout.groupsFinished = true;
+  assert.equal(K.resolveKnockout(comp, catalog).phases[0].ties[0].homeId, 'a');
+});
+
+test('liga + mata-mata: vagas lidas da tabela única, sem criar grupo', () => {
+  const plan = K.planSlots({ direct: 4, thirds: 0 }, []);
+  assert.equal(plan.phase, 'sf');
+  assert.deepEqual(plain(plan.slots[0]), { home: { group: 'main', position: 1 }, away: { group: 'main', position: 4 } });
+  const game = (id, homeId, awayId) => ({ id, round: 1, groupId: 'main', homeId, awayId, status: 'finished', homeScore: 1, awayScore: 0 });
+  const comp = { tableMode: 'matches', format: { groups: [], points: { win: 3, draw: 1 } }, standings: { main: ['a', 'b', 'c', 'd'].map(teamId => ({ teamId, w: 0, d: 0, l: 0, gf: 0, ga: 0 })) },
+    matches: [game('1', 'a', 'b'), game('2', 'c', 'd'), { ...game('3', 'a', 'c'), round: 2 }, { ...game('4', 'b', 'd'), round: 2 }, { ...game('5', 'a', 'd'), round: 3 }, { ...game('6', 'b', 'c'), round: 3 }],
+    knockout: { enabled: true, startPhase: 'sf', seeding: 'groups', slots: { sf: plan.slots }, ties: {} } };
+  const ties = K.resolveKnockout(comp, catalog).phases[0].ties;
+  assert.equal(ties[0].homeId, 'a');
+  assert.equal(ties[0].awayId, 'd');
+});

@@ -151,7 +151,7 @@
       // Copa: o próximo jogo de cada confronto ainda aberto (na volta, o mando inverte).
       if (!season && K && competition.knockout && competition.knockout.enabled) {
         K.resolveKnockout(competition, catalog).phases.forEach(phase => phase.ties.filter(tie => !(tie.result || {}).winnerId && tie.homeId && tie.awayId).forEach(tie => {
-          const back = Number(tie.nextLeg) === 2 && phase.legs === 2;
+          const back = phase.legs === 2 && (Number(tie.nextLeg) === 2 || (Boolean(tie.leg1) && !tie.leg2));
           const [homeId, awayId] = back ? [tie.awayId, tie.homeId] : [tie.homeId, tie.awayId];
           const key = preparedCompetition ? JSON.stringify([competition.id, phase.key, tie.id, back ? 2 : 1]) : `${competition.id}|${homeId}|${awayId}`;
           const startAt = Number(tie.startAt) || 0;
@@ -159,7 +159,7 @@
             (!entry.matchId || (startAt && entry.startAt === startAt)));
           if (alreadyListed) return;
           const homeClub = team(homeId);
-          entries.push({ key, competitionId: competition.id, competition: text(competition.name), phaseKey: phase.key, legs: phase.legs, isSecondLeg: Boolean(back), stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: homeClub, away: team(awayId), stadium: text(homeClub && homeClub.stadium), city: text(homeClub && homeClub.city), status: 'pending', startAt, score: [0, 0] });
+          entries.push({ key, competitionId: competition.id, competition: text(competition.name), phaseKey: phase.key, legs: phase.legs, isSecondLeg: Boolean(back), stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: homeClub, away: team(awayId), stadium: text(tie[back ? 'leg2Venue' : 'leg1Venue'] || (homeClub && homeClub.stadium)), city: text(homeClub && homeClub.city), status: 'pending', startAt, score: [0, 0] });
         }));
       }
       return entries.filter(entry => entry.home && entry.away);

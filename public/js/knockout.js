@@ -120,7 +120,8 @@
     const slots = k.slots?.[phase];
     if (k.seeding !== 'groups' || competition.sofaCupEnabled || !slots) return null;
     const S = window.PlacarStandings;
-    const groups = competition.format?.groups || [];
+    // Sem grupos (liga + mata-mata): a tabela única é o "grupo" main.
+    const groups = (competition.format?.groups || []).length ? competition.format.groups : [{ id: 'main', name: '' }];
     const tables = new Map(), status = new Map();
     const pending = new Set(competition.tableMode === 'matches' ? (competition.matches || []).filter(match => match.status === 'pending').map(match => match.groupId) : []);
     if (catalog) {
@@ -128,6 +129,9 @@
         const finished = k.groupsFinished && !pending.has(group.id);
         const table = S.standingsTable(competition, catalog, group.id);
         if (finished || now) { tables.set(group.id, table); continue; }
+        // Entrada sozinha só com "Resultados dos jogos" (aí se sabe quantos jogos faltam). Tabela digitada:
+        // continua valendo o "Confirmo que a fase de grupos terminou".
+        if (competition.tableMode !== 'matches') continue;
         const info = S.groupStatus ? S.groupStatus(competition, catalog, group.id) : { done: false, teams: new Map() };
         if (info.done) tables.set(group.id, table);
         else status.set(group.id, table.filter(row => { const e = info.teams.get(row.teamId); return e && e.best === row.position && e.worst === row.position; }));
@@ -152,7 +156,8 @@
 
   // Vagas da primeira fase montadas pelos números do Formato: N grupos × diretos (+ terceiros que entram direto).
   // style 'rank' = "3º melhor N"; 'group' = "3º de A, B ou C". Devolve { phase, slots } ou { warning }.
-  function planSlots(plan, groups, style = 'rank') {
+  function planSlots(plan, groupList, style = 'rank') {
+    const groups = groupList.length ? groupList : [{ id: 'main' }];
     const direct = Math.max(0, Number(plan?.direct) || 0);
     const thirds = plan?.thirdsMode === 'direct' ? Math.max(0, Number(plan?.thirds) || 0) : 0;
     const total = groups.length * direct + thirds;

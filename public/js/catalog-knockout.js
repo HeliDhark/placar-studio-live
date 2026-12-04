@@ -233,7 +233,7 @@
         return `${(Number(data.format?.plan?.direct) || 2) + 1}º (não do ${letter(out.id)})`;
       }
       if (seed.thirdFrom) { const list = seed.thirdFrom.map(letter); return `${(Number(data.format?.plan?.direct) || 2) + 1}º de ${list.length > 1 ? list.slice(0, -1).join(', ') + ' ou ' + list[list.length - 1] : list[0]}`; }
-      if (seed.group) return groups.length === 1 ? `${seed.position}º` : `${seed.position}º ${letter(seed.group)}`;
+      if (seed.group) return seed.group === 'main' || groups.length === 1 ? `${seed.position}º` : `${seed.position}º ${letter(seed.group)}`;
       return '';
     }
 

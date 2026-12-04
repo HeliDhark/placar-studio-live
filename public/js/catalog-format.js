@@ -31,6 +31,7 @@
     let picked = '';
     let openTeam = '';
     let thirdStyle = 'rank';
+    let note = null;
     const standings = () => options.standings;
     const knockout = () => options.knockout;
     const catalog = () => (options.getCatalog ? options.getCatalog() : { teams: [] });
@@ -41,12 +42,16 @@
     const name = id => teams().get(id)?.name || id;
 
     // Mudanças sempre pelos editores donos do rascunho; depois redesenha as duas abas.
-    const editFormat = fn => { standings().mutate(draft => { draft.format.plan = planOf(draft.format); fn(draft, draft.format.plan); }); render(); };
-    const editKnockout = fn => { knockout().mutate(fn); render(); };
+    const editFormat = fn => { note = null; standings().mutate(draft => { draft.format.plan = planOf(draft.format); fn(draft, draft.format.plan); }); render(); };
+    const editKnockout = fn => { note = null; knockout().mutate(fn); render(); };
 
     function setGroupCount(count) {
       editFormat(draft => {
         const groups = draft.format.groups;
+        if (!groups.length && count > 0 && (draft.standings.main || []).length) {
+          message('Esta competição tem uma tabela única com times. Criar grupos deixaria essa tabela vazia no ar. Se for mesmo virar grupos, crie-os na aba Classificação.');
+          return;
+        }
         while (groups.length < count) {
           const used = new Set(groups.map(group => group.id));
           let next = groups.length + 1;
@@ -63,6 +68,7 @@
     }
 
     function message(text, warn = true) {
+      note = { text, warn };
       const box = $('#catalogFormatMessage');
       if (box) { box.textContent = text; box.classList.toggle('warn', warn); }
     }
@@ -96,6 +102,7 @@
       if (plan.kind === 'league') return { ok: true, text: `${participants().length} times em pontos corridos${plan.groupLegs === 2 ? ', turno e returno' : ', turno único'}.` };
       if (plan.kind === 'cup') return { ok: true, text: `${participants().length} times direto no mata-mata. Monte os confrontos na aba Chave.` };
       const count = plan.kind === 'league_cup' ? 1 : groups.length;
+      if (plan.kind === 'groups' && !groups.length) return { ok: false, text: 'Sem grupos ainda: use o + em "Grupos".' };
       const thirds = plan.kind === 'groups' ? plan.thirds : 0;
       const winners = plan.thirdsMode === 'playoff' ? Math.ceil(thirds / 2) : plan.thirdsMode === 'none' ? 0 : thirds;
       const total = count * plan.direct + winners;
@@ -124,10 +131,7 @@
         el('div', { class: 'cf-kinds' }, KINDS.map(([kind, title, note]) => el('button', {
           type: 'button', class: `cf-kind${plan.kind === kind ? ' active' : ''}`, 'aria-pressed': String(plan.kind === kind), 'data-format-kind': kind,
           onclick: () => {
-            editFormat((d, p) => {
-              p.kind = kind;
-              if (kind === 'league_cup' && !d.format.groups.length) d.format.groups.push({ id: 'grupo_1', name: 'Liga' });
-            });
+            editFormat((d, p) => { p.kind = kind; });
             if (kind === 'cup' || kind === 'league_cup' || kind === 'groups') editKnockout(k => { k.enabled = true; });
           }
         }, [drawing(kind), el('b', { text: title }), el('small', { text: note })]))),
@@ -196,12 +200,12 @@
           el('button', { type: 'button', class: 'button primary', id: 'catalogFormatBuild', disabled: !line.ok || sofa || (plan.kind === 'groups' && plan.thirds > 0 && plan.thirdsMode === 'playoff'), text: 'Montar a chave pelo formato', onclick: () => build(plan, groups) })
         ]));
       }
-      box.appendChild(el('p', { class: 'hint', id: 'catalogFormatMessage', role: 'status' }));
+      box.appendChild(el('p', { class: `hint${note?.warn ? ' warn' : ''}`, id: 'catalogFormatMessage', role: 'status', text: note?.text || '' }));
     }
 
     function build(plan, groups) {
       const effective = plan.kind === 'league_cup' ? { ...plan, thirds: 0 } : plan;
-      const model = K().planSlots(effective, plan.kind === 'league_cup' ? groups.slice(0, 1) : groups, thirdStyle);
+      const model = K().planSlots(effective, plan.kind === 'league_cup' ? [] : groups, thirdStyle);
       if (!model.slots) return message(model.warning);
       const ko = knockout().value().knockout;
       const lost = K().phaseList(ko).filter(phase => !K().phaseList({ ...ko, startPhase: model.phase }).some(next => next.key === phase.key))
@@ -284,9 +288,11 @@
       box.appendChild(el('p', { class: 'hint', id: 'catalogGroupsMessage', role: 'status' }));
       const zones = format.zones || [];
       const grid = el('div', { class: 'cf-groups' });
+      let tooMany = false;
       groups.forEach((group, index) => {
         const table = S().standingsTable(competition, catalog(), group.id);
         const info = S().groupStatus(competition, catalog(), group.id);
+        if (competition.tableMode !== 'matches' && table.some(row => row.j > (table.length - 1) * plan.groupLegs)) tooMany = true;
         const full = table.length >= plan.teamsPerGroup;
         const card = dropZone(el('section', { class: `cf-group${picked ? ' can-drop' : ''}`, 'data-group': group.id }, [
           el('header', {}, [
@@ -318,7 +324,9 @@
         grid.appendChild(card);
       });
       box.appendChild(grid);
-      box.appendChild(el('p', { class: 'hint', text: format.plan || competition.tableMode === 'matches'
+      box.appendChild(el('p', { class: 'hint', text: tooMany
+        ? `A tabela tem mais jogos do que o Formato diz ("${plan.groupLegs === 2 ? 'Ida e volta' : 'Uma vez'}"). Acerte em Formato › Jogos da fase de grupos para ver os selos.`
+        : format.plan || competition.tableMode === 'matches'
         ? 'Selos: "1º garantido" e "Classificado" já contam todos os resultados possíveis dos jogos que faltam; empate em pontos conta como risco.'
         : 'Para ver os selos (1º garantido, Classificado, Fora), confira os números na aba Formato: com eles o programa sabe quantos jogos faltam.' }));
       // Ranking dos terceiros.

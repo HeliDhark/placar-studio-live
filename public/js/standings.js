@@ -452,6 +452,7 @@
   // Faixa de posições que cada time ainda pode terminar no grupo (melhor e pior), com todos os resultados possíveis.
   // Empate em pontos conta contra (o saldo ainda pode virar). Jogos por resultado: força bruta até 8 jogos restantes;
   // acima disso, ou na tabela digitada, só a conta de pontos máximos (mais segura, menos precisa).
+  const statusCache = new Map();
   function groupStatus(competition, catalog, groupId, options = {}) {
     const table = standingsTable(competition, catalog, groupId);
     const teams = new Map();
@@ -466,34 +467,40 @@
     const legs = Number(options.groupLegs ?? format.plan?.groupLegs) === 2 ? 2 : 1;
     const expected = (table.length - 1) * legs;
     const left = row => byMatches ? remaining.filter(game => game.homeId === row.teamId || game.awayId === row.teamId).length : Math.max(0, expected - row.j);
+    // Tabela digitada com mais jogos que o Formato diz: o número de jogos do Formato está errado, não calcula.
+    if (!byMatches && options.finished !== true && table.some(row => row.j > expected)) return { done: false, teams };
     const done = byMatches ? remaining.length === 0 && table.every(row => row.j > 0) : (options.finished === true || table.every(row => left(row) === 0 && row.j > 0));
     if (done) {
       table.forEach(row => teams.set(row.teamId, { best: row.position, worst: row.position }));
       return { done: true, teams };
     }
-    const points = new Map(table.map(row => [row.teamId, row.p]));
     const range = new Map(table.map(row => [row.teamId, { best: Infinity, worst: 0 }]));
-    const account = pts => table.forEach(row => {
-      const mine = pts.get(row.teamId);
-      let above = 0, level = 0;
-      pts.forEach((value, id) => { if (id === row.teamId) return; if (value > mine) above++; else if (value === mine) level++; });
-      const entry = range.get(row.teamId);
-      entry.best = Math.min(entry.best, above + 1);
-      entry.worst = Math.max(entry.worst, above + level + 1);
-    });
     if (byMatches && remaining.length <= 8) {
-      const total = 3 ** remaining.length;
+      // Resultado guardado por assinatura (pontos + jogos que faltam): as telas recalculam a chave muitas vezes.
+      const signature = JSON.stringify([win, draw, table.map(row => [row.teamId, row.p]), remaining.map(game => [game.homeId, game.awayId])]);
+      const cached = statusCache.get(signature);
+      if (cached) { cached.forEach((value, id) => teams.set(id, value)); return { done: false, teams }; }
+      const n = table.length, index = new Map(table.map((row, i) => [row.teamId, i]));
+      const base = table.map(row => row.p), pts = new Array(n), best = new Array(n).fill(Infinity), worst = new Array(n).fill(0);
+      const pairs = remaining.map(game => [index.get(game.homeId), index.get(game.awayId)]);
+      const total = 3 ** pairs.length;
       for (let code = 0; code < total; code++) {
-        const pts = new Map(points);
+        for (let i = 0; i < n; i++) pts[i] = base[i];
         let rest = code;
-        remaining.forEach(game => {
-          const outcome = rest % 3; rest = Math.floor(rest / 3);
-          if (outcome === 0) pts.set(game.homeId, pts.get(game.homeId) + win);
-          else if (outcome === 1) pts.set(game.awayId, pts.get(game.awayId) + win);
-          else { pts.set(game.homeId, pts.get(game.homeId) + draw); pts.set(game.awayId, pts.get(game.awayId) + draw); }
-        });
-        account(pts);
+        for (const [h, a] of pairs) {
+          const outcome = rest % 3; rest = (rest - outcome) / 3;
+          if (outcome === 0) pts[h] += win; else if (outcome === 1) pts[a] += win; else { pts[h] += draw; pts[a] += draw; }
+        }
+        for (let i = 0; i < n; i++) {
+          let above = 0, level = 0;
+          for (let j = 0; j < n; j++) { if (j === i) continue; if (pts[j] > pts[i]) above++; else if (pts[j] === pts[i]) level++; }
+          if (above + 1 < best[i]) best[i] = above + 1;
+          if (above + level + 1 > worst[i]) worst[i] = above + level + 1;
+        }
       }
+      table.forEach((row, i) => range.set(row.teamId, { best: best[i], worst: worst[i] }));
+      if (statusCache.size > 300) statusCache.clear();
+      statusCache.set(signature, new Map(range));
     } else {
       const max = new Map(table.map(row => [row.teamId, row.p + left(row) * Math.max(win, draw)]));
       table.forEach(row => {
