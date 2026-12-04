@@ -228,6 +228,10 @@
       const groups = data.format?.groups || [];
       const letter = id => { const index = groups.findIndex(item => item.id === id); return index < 0 ? '?' : String.fromCharCode(65 + index); };
       if (seed.thirdRank) return `${(Number(data.format?.plan?.direct) || 2) + 1}º melhor ${seed.thirdRank}`;
+      if (seed.thirdFrom && groups.length > 3 && seed.thirdFrom.length === groups.length - 1) {
+        const out = groups.find(item => !seed.thirdFrom.includes(item.id));
+        return `${(Number(data.format?.plan?.direct) || 2) + 1}º (não do ${letter(out.id)})`;
+      }
       if (seed.thirdFrom) { const list = seed.thirdFrom.map(letter); return `${(Number(data.format?.plan?.direct) || 2) + 1}º de ${list.length > 1 ? list.slice(0, -1).join(', ') + ' ou ' + list[list.length - 1] : list[0]}`; }
       if (seed.group) return groups.length === 1 ? `${seed.position}º` : `${seed.position}º ${letter(seed.group)}`;
       return '';
