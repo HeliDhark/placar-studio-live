@@ -350,3 +350,6 @@
 .catalog-roster-row[draggable="true"]{cursor:grab}
 @media (max-width:900px){.tv-grid{grid-template-columns:1fr}.tv-check{grid-template-columns:24px minmax(0,1fr) auto}.tv-check>.hint{grid-column:2/4}.tv-pitch{height:340px}.tv-player{width:84px}}
 [data-competition-tab][hidden]{display:none!important}
+.cf-hidden-points{display:none!important}
+.cf-warn{display:block;margin-top:6px;color:#ffc56a;font-size:12.5px;line-height:1.4}
+.catalog-format-rules{margin-top:14px}

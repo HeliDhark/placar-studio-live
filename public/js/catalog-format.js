@@ -49,7 +49,7 @@
       editFormat(draft => {
         const groups = draft.format.groups;
         if (!groups.length && count > 0 && (draft.standings.main || []).length) {
-          message('Esta competição tem uma tabela única com times. Criar grupos deixaria essa tabela vazia no ar. Se for mesmo virar grupos, crie-os na aba Classificação.');
+          message('Esta competição tem uma tabela única com times. Criar grupos deixaria essa tabela vazia no ar. Para dividir em grupos, primeiro tire esses times da tabela (aba Classificação).');
           return;
         }
         while (groups.length < count) {
@@ -86,6 +86,19 @@
       ]);
     }
 
+    // Grupos: proteção da tabela única. Se a competição já tem uma tabela com times (ex.: veio do SofaScore), o + fica
+    // travado e o aviso aparece ao lado, dizendo o que fazer; criar grupos ali esvaziaria a tabela no ar.
+    function groupStepper(draft, groups) {
+      const mainRows = (draft.standings.main || []).length;
+      const box = stepper('Grupos', groups.length, 1, 16, setGroupCount);
+      if (!groups.length && mainRows) {
+        const plus = box.querySelector('[aria-label="Grupos: mais"]');
+        if (plus) plus.disabled = true;
+        box.appendChild(el('small', { class: 'cf-warn', text: `Esta competição já tem uma tabela única com ${mainRows} times. Para dividir em grupos, primeiro tire esses times da tabela (aba Classificação, botão × em cada linha).` }));
+      }
+      return box;
+    }
+
     function segmented(choices, current, onchange) {
       return el('div', { class: 'cf-seg' }, choices.map(([value, text]) => el('button', {
         type: 'button', class: value === current ? 'active' : '', 'aria-pressed': String(value === current), text, onclick: () => onchange(value)
@@ -102,7 +115,7 @@
       if (plan.kind === 'league') return { ok: true, text: `${participants().length} times em pontos corridos${plan.groupLegs === 2 ? ', turno e returno' : ', turno único'}.` };
       if (plan.kind === 'cup') return { ok: true, text: `${participants().length} times direto no mata-mata. Monte os confrontos na aba Chave.` };
       const count = plan.kind === 'league_cup' ? 1 : groups.length;
-      if (plan.kind === 'groups' && !groups.length) return { ok: false, text: 'Sem grupos ainda: use o + em "Grupos".' };
+      if (plan.kind === 'groups' && !groups.length) return { ok: false, text: (standings().value().standings.main || []).length ? 'Sem grupos: a tabela única ainda tem times (veja o aviso em "Grupos").' : 'Sem grupos ainda: use o + em "Grupos".' };
       const thirds = plan.kind === 'groups' ? plan.thirds : 0;
       const winners = plan.thirdsMode === 'playoff' ? Math.ceil(thirds / 2) : plan.thirdsMode === 'none' ? 0 : thirds;
       const total = count * plan.direct + winners;
@@ -137,7 +150,7 @@
         }, [drawing(kind), el('b', { text: title }), el('small', { text: note })]))),
         // 2. Números.
         plan.kind === 'groups' ? el('div', { class: 'cf-steps' }, [
-          stepper('Grupos', groups.length, 1, 16, setGroupCount),
+          groupStepper(draft, groups),
           stepper('Times por grupo', plan.teamsPerGroup, 2, 40, value => editFormat((d, p) => { p.teamsPerGroup = value; p.direct = Math.min(p.direct, value); })),
           stepper('Passam direto de cada grupo', plan.direct, 1, plan.teamsPerGroup, value => editFormat((d, p) => { p.direct = value; })),
           stepper('Terceiros que também passam', plan.thirds, 0, groups.length, value => editFormat((d, p) => { p.thirds = value; }), plan.thirds ? `dos ${groups.length} terceiros, os ${plan.thirds} melhores` : 'nenhum')
@@ -168,12 +181,12 @@
       box.appendChild(el('div', { class: 'cf-two' }, [
         plan.kind === 'cup' ? null : el('section', { class: 'cf-card' }, [
           el('h3', { text: plan.kind === 'league' ? 'Jogos da tabela' : 'Jogos da fase de grupos' }),
-          segmented([[1, 'Uma vez'], [2, 'Ida e volta']], plan.groupLegs, value => editFormat((d, p) => { p.groupLegs = value; })),
+          segmented(plan.kind === 'league' ? [[1, 'Turno único'], [2, 'Turno e returno']] : [[1, 'Uma vez'], [2, 'Ida e volta']], plan.groupLegs, value => editFormat((d, p) => { p.groupLegs = value; })),
           el('div', { class: 'cf-steps two' }, [
             stepper('Pontos por vitória', format.points.win, 0, 10, value => editFormat(d => { d.format.points.win = value; })),
             stepper('Pontos por empate', format.points.draw, 0, 10, value => editFormat(d => { d.format.points.draw = value; }))
           ]),
-          el('p', { class: 'hint', text: 'Os critérios de desempate e as faixas coloridas ficam na aba Classificação.' })
+          el('p', { class: 'hint', text: 'Os critérios de desempate ficam logo abaixo; as faixas coloridas, na aba Classificação.' })
         ]),
         plan.kind === 'league' ? null : el('section', { class: 'cf-card' }, [
           el('h3', { text: 'Mata-mata' }),

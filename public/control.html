@@ -798,7 +798,12 @@
             </fieldset>
             <details class="catalog-standings sofa-ids-hidden" open><summary>IDs nas plataformas</summary><div class="form-grid three platform-ids"><label>ID no SofaScore<input id="catalogCompetitionIdSofascore" maxlength="100" placeholder="Ex.: 5981"></label></div></details>
             </div>
-            <section id="catalogFormat" class="catalog-format" data-competition-pane="format" hidden><div id="catalogFormatBody"></div></section>
+            <section id="catalogFormat" class="catalog-format" data-competition-pane="format" hidden><div id="catalogFormatBody"></div>
+              <div class="cf-card catalog-format-rules"><h3>Modelo e critérios de desempate</h3>
+                <div class="standings-line"><label>Modelo<select id="catalogCompetitionTemplate"><option value="brasileirao">Brasileirão</option><option value="champions">Champions (liga)</option><option value="libertadores">Libertadores (grupos)</option><option value="liga">Liga simples</option><option value="blank">Em branco</option></select></label><button id="catalogCompetitionTemplateApply" class="button ghost">Aplicar modelo</button><span class="cf-hidden-points"><label>Pontos por vitória<input id="catalogCompetitionPointsWin" type="number" min="0" max="10"></label><label>Pontos por empate<input id="catalogCompetitionPointsDraw" type="number" min="0" max="10"></label></span></div>
+                <p class="hint">Aplicar um modelo troca pontos, desempate, faixas e grupos; a classificação digitada fica.</p>
+                <div class="standings-block"><b>Critérios de desempate</b><span class="hint">1. Pontos (sempre o primeiro)</span><div id="catalogCompetitionTiebreakers"></div></div>
+              </div></section>
             <section id="catalogGroups" class="catalog-format" data-competition-pane="groups" hidden><div id="catalogGroupsBody"></div></section>
             <section id="catalogMatches" data-competition-pane="matches" hidden>
               <div class="catalog-match-head"><div><h3>Jogos da competição</h3><p class="hint">Calendário e resultados por rodada</p></div><button type="button" id="catalogMatchNew" class="button primary">+ Adicionar partida</button></div>
@@ -828,12 +833,9 @@
               </div>
             </section>
             <div id="catalogCompetitionClassification" data-competition-pane="standings" hidden>
-            <details class="catalog-standings" open><summary>Formato da tabela</summary>
-              <div class="standings-line"><label>Modelo<select id="catalogCompetitionTemplate"><option value="brasileirao">Brasileirão</option><option value="champions">Champions (liga)</option><option value="libertadores">Libertadores (grupos)</option><option value="liga">Liga simples</option><option value="blank">Em branco</option></select></label><button id="catalogCompetitionTemplateApply" class="button ghost">Aplicar modelo</button><label>Pontos por vitória<input id="catalogCompetitionPointsWin" type="number" min="0" max="10"></label><label>Pontos por empate<input id="catalogCompetitionPointsDraw" type="number" min="0" max="10"></label></div>
-              <p class="hint">Aplicar um modelo troca pontos, desempate, faixas e grupos; a classificação digitada fica.</p>
-              <div class="standings-block"><b>Critérios de desempate</b><span class="hint">1. Pontos (sempre o primeiro)</span><div id="catalogCompetitionTiebreakers"></div></div>
-              <div class="standings-block"><b>Faixas coloridas por posição</b><div id="catalogCompetitionZones"></div></div>
-              <div class="standings-block"><b>Grupos</b><div id="catalogCompetitionGroups"></div></div>
+            <details class="catalog-standings" open><summary>Faixas coloridas por posição</summary>
+              <div class="standings-block"><div id="catalogCompetitionZones"></div></div>
+              <div class="standings-block cf-hidden-points"><b>Grupos</b><div id="catalogCompetitionGroups"></div></div>
             </details>
             <details class="catalog-standings" open><summary>Classificação (tabela oficial)</summary>
               <p class="hint">Digite V, E, D, GP e GC; P, J e SG são calculados e a ordem é automática. Empate em tudo: use as setas.</p>
