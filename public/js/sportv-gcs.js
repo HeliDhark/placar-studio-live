@@ -49,7 +49,7 @@
     const n = goalsInMatch(context.events, event, scorer);
     return n >= 2 ? `${n} GOLS` : '';
   }
-  const author = (game, side, scorer, extra = '') => (playerLine(scorer) ? [gc('author', side, { key: 'goal', name: playerLine(scorer), label: scorer.ownGoal ? 'GOL CONTRA' : extra })] : []);
+  const author = (game, side, scorer, extra = '') => (playerLine(scorer) ? [gc('author', side, { key: 'goal', name: playerLine(scorer), label: scorer.ownGoal ? 'GOL CONTRA' : extra, ...(extra && !scorer.ownGoal ? { labelSize: 30 } : {}) })] : []);
   const CARD_LABELS = { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' };
   function card(game, side, data) {
     const type = CARD_LABELS[data && data.type] ? data.type : 'yellow';
@@ -302,7 +302,7 @@
     if (item.kind === 'author') {
       if (item.label) {
         label(el.text, 'sptv-gc-name', item.name, shape.text, shape.y + 4, room, 52, 39);
-        label(el.text, 'sptv-gc-label', item.label, shape.text, shape.y + 50, room, 32, 25);
+        label(el.text, 'sptv-gc-label', item.label, shape.text, shape.y + 48, room, 34, item.labelSize || 25);
       } else label(el.text, 'sptv-gc-name', item.name, shape.text, shape.y, room, shape.h, 40);
     } else if (item.kind === 'var') {
       label(el.text, 'sptv-gc-label is-cyan', item.label, shape.text + 6, shape.y + 6, room, 40, 30);
