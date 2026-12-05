@@ -1728,7 +1728,7 @@ test('acréscimo livre: servidor guarda de 0 a 99 e o painel tem o campo', async
 
 test('pedido de cartão é normalizado', async () => {
   const saved = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { cardShow: { id: 5, side: 'x', type: 'xx', number: '123456', name: 'Arrascaeta', catalogPlayerId: 'player_1' } } }) });
-  assert.deepEqual(saved.visual.cardShow, { id: 5, side: 'home', type: 'yellow', catalogPlayerId: 'player_1', number: '1234', name: 'Arrascaeta', role: '' });
+  assert.deepEqual(saved.visual.cardShow, { id: 5, side: 'home', type: 'yellow', catalogPlayerId: 'player_1', number: '1234', name: 'Arrascaeta', role: '', suspended: false });
   const red = await json('/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visual: { cardShow: { id: 6, side: 'away', type: 'secondYellow' } } }) });
   assert.equal(red.visual.cardShow.type, 'secondYellow');
   assert.equal(red.visual.cardShow.side, 'away');
