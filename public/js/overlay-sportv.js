@@ -403,7 +403,14 @@
       fitClock();
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitClock);
     }
-    if (clock.added) el.added.textContent = clock.added;
+    // "+5" como no ar (01/12, 24:21): número branco grande, "+" menor.
+    if (clock.added && el.added.dataset.value !== String(clock.added)) {
+      el.added.dataset.value = String(clock.added);
+      const raw = String(clock.added);
+      const plus = document.createElement('small');
+      plus.textContent = raw.startsWith('+') ? '+' : '';
+      el.added.replaceChildren(plus, document.createTextNode(raw.replace(/^\+/, '')));
+    }
     el.added.classList.toggle('is-shown', Boolean(clock.added && entry.extras > 0.05));
     el.added.style.opacity = clock.added ? String(entry.extras) : '0';
     const seam = ROW_H + GAP / 2;
