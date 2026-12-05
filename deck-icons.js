@@ -439,6 +439,10 @@ function specForCommand(command, liveState = null) {
     const short = id === 'vinheta-melhores' ? 'MELHORES' : id === 'vinheta-intervalo' ? 'INTERVALO' : 'INSTITUC.';
     return { accent: SPORTV_PALETTE.purple, badge: 'VINHETA', glyph: 'vinheta', label: short };
   }
+  if (id.startsWith('escalacao-')) {
+    const short = { 'escalacao-casa': 'CASA', 'escalacao-fora': 'VISITANTE', 'escalacao-dois': 'DOIS TIMES', 'escalacao-retirar': 'RETIRAR' }[id];
+    return { accent: id === 'escalacao-retirar' ? SPORTV_PALETTE.red : SPORTV_PALETTE.cyan, badge: 'ESCALACAO', glyph: id === 'escalacao-retirar' ? 'clear' : 'board', label: short };
+  }
   if (id === 'limpar-artes') return { accent: SPORTV_PALETTE.red, badge: 'ARTES', glyph: 'clear', label: 'LIMPAR' };
   if (id.startsWith('arte-')) {
     const active = Boolean(command && command.key && onAir.includes(command.key));

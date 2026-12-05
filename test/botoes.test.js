@@ -111,3 +111,20 @@ test('servidor: só o computador do placar, com chave; o programa compartilhado 
   assert.match(route, /buttons\.allowed/);
   assert.doesNotMatch(server, /addFolder\([^)]*botoes/);
 });
+
+test('botões: escalação casa, visitante, dois times e retirar na cena principal', () => {
+  const base = build();
+  base.visuals = { mainId: 'visual_1', activeId: 'visual_1', items: [{ id: 'visual_1', name: 'Cena 1', modules: { lineup: { showBench: false } } }] };
+  const casa = ask('escalacao-casa', base);
+  const lineup = casa.patch.visuals.items[0].modules.lineup;
+  assert.equal(lineup.enabled, true);
+  assert.equal(lineup.mode, 'home');
+  assert.equal(lineup.presentation, 'sequence');
+  assert.equal(lineup.showBench, false);
+  assert.equal(ask('escalacao-fora', base).patch.visuals.items[0].modules.lineup.mode, 'away');
+  const dois = ask('escalacao-dois', base).patch.visuals.items[0].modules.lineup;
+  assert.deepEqual([dois.mode, dois.presentation], ['both', 'board']);
+  const fora = ask('escalacao-retirar', base);
+  assert.equal(fora.patch.visuals.items[0].modules.lineup.enabled, false);
+  assert.equal(fora.patch.visual.lineupBarShow.action, 'hide');
+});

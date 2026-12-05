@@ -33,6 +33,10 @@ const COMMANDS = [
   { id: 'vinheta-institucional', label: 'Vinheta Institucional', group: 'Artes', where: 'both', hold: 1000 },
   { id: 'letreiro', label: 'Letreiro mostrar ou esconder', group: 'Artes', where: 'server', hold: 400 },
   { id: 'limpar-artes', label: 'Limpar artes', group: 'Artes', where: 'server', hold: 400 },
+  { id: 'escalacao-casa', label: 'Escalação casa', group: 'Escalação', where: 'server', hold: 600 },
+  { id: 'escalacao-fora', label: 'Escalação visitante', group: 'Escalação', where: 'server', hold: 600 },
+  { id: 'escalacao-dois', label: 'Escalação dois times', group: 'Escalação', where: 'server', hold: 600 },
+  { id: 'escalacao-retirar', label: 'Escalação retirar', group: 'Escalação', where: 'server', hold: 400 },
   ...ARTS.map(([key, label]) => ({ id: `arte-${key.replace(/Show$/, '').toLowerCase()}`, key, label: `Arte ${label}`, group: 'Artes', where: 'server', hold: 600 })),
   { id: 'ar', label: 'Mesa levar ao ar', group: 'Mesa e OBS', where: 'panel', hold: 600 },
   { id: 'corte', label: 'Mesa corte seco', group: 'Mesa e OBS', where: 'panel', hold: 600 },
@@ -135,6 +139,23 @@ function patchFor(command, state, { rules, queue, clockSeconds, onAir = [], now 
         patch: { visual: { tickerShow: { ...cur, competitionId: cur.competitionId || (game && game.match && game.match.catalogCompetitionId) || '', enabled: nextOn } } },
         message: nextOn ? 'Letreiro: fixado no ar.' : 'Letreiro: retirado.'
       };
+    }
+    // Escalação: o mesmo que Completa (casa ou visitante), Dois times e Retirar no Ao vivo, na cena principal.
+    case 'escalacao-casa': case 'escalacao-fora': case 'escalacao-dois': case 'escalacao-retirar': {
+      const items = JSON.parse(JSON.stringify((state.visuals && state.visuals.items) || []));
+      const main = rules.mainVisual(state);
+      const target = items.find(item => main && item.id === main.id) || items[0];
+      if (!target) return { error: 'Escalação: nenhuma cena do placar.' };
+      if (!target.modules) target.modules = {};
+      const lineup = target.modules.lineup || (target.modules.lineup = {});
+      if (command.id === 'escalacao-retirar') {
+        lineup.enabled = false;
+        return { patch: { visuals: { items }, visual: { lineupBarShow: { id: now, action: 'hide' } } }, message: 'Escalação: retirada.' };
+      }
+      const both = command.id === 'escalacao-dois';
+      const mode = both ? 'both' : command.id === 'escalacao-fora' ? 'away' : 'home';
+      Object.assign(lineup, { enabled: true, gameId: game.id, mode, presentation: both ? 'board' : 'sequence', playId: now, showBench: lineup.showBench !== false, showCoach: lineup.showCoach !== false, auto: lineup.auto !== false });
+      return { patch: { visuals: { items } }, message: `${command.label}: no ar.` };
     }
     case 'limpar-artes': {
       const keys = [...new Set([...onAir, ...ARTS.map(([key]) => key).filter(key => (visual[key] || {}).action === 'show')])].filter(key => key && key !== 'scoreboard');
