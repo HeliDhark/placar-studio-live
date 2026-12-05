@@ -59,7 +59,10 @@
     const names = ['home', 'away'].map(side => request.mode === 'other'
       ? ((catalog && catalog.teams) || []).find(team => team.id === request[side + 'Id']) || { name: request[side + 'Name'] }
       : teamOf(game, side));
-    return { kind: 'duel', title: [upper(request.title) || snap.title.replace(' · ', ' - ').replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), snap.body].filter(Boolean).slice(0, 2), home: { name: upper(names[0].name) || snap.home.abbr, crest: snap.home.crest }, away: { name: upper(names[1].name) || snap.away.abbr, crest: snap.away.crest }, score: [snap.home.score, snap.away.score], bottom: '' };
+    // Como no ar (Premiere, 01/12): título e texto como foram digitados ("Brasileirão - 35ª Rodada - Encerrado"); o autor do
+    // gol vem numa linha cinza com a bola embaixo do título.
+    const scorer = text(request.scorer);
+    return { kind: 'duel', title: [text(request.title) || snap.title.replace(' · ', ' - ').replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), scorer ? '' : text(request.body)].filter(Boolean).slice(0, 2), scorer, home: { name: upper(names[0].name) || snap.home.abbr, crest: snap.home.crest }, away: { name: upper(names[1].name) || snap.away.abbr, crest: snap.away.crest }, score: [snap.home.score, snap.away.score], bottom: '' };
   }
   // Temperatura: só o número ganha "°C" ou "°F"; com texto junto ("24 nublado"), o grau entra depois do número.
   function weatherText(value, unit = 'C') {
@@ -285,15 +288,23 @@
     duel() {
       el.top = make('sptv-tx-navy', el.node);
       const count = view.title.length;
-      el.topH = count > 1 ? 88 : count ? 56 : 0;
+      el.topH = view.scorer ? 92 : count > 1 ? 88 : count ? 56 : 0;
       el.topIn = box(make('', el.top), 0, 0, 814, el.topH);
-      view.title.forEach((value, i) => label(el.topIn, `sptv-tx-it is-center ${count > 1 && i === 0 ? 'is-cyan' : 'is-white'}`, value, 12, count > 1 ? 4 + i * 40 : 4, 790, count > 1 ? 40 : 48, 34));
+      if (view.scorer) {
+        // Título na faixa azul e o autor do gol na linha cinza, com a bola (medido em 9:28).
+        label(el.topIn, 'sptv-tx-it is-center is-white', view.title[0] || '', 12, 2, 790, 44, 30);
+        const row = box(make('sptv-tx-scorer', el.topIn), 0, 46, 814, 46);
+        const line = box(make('sptv-tx-scorer-in', row), 0, 0, 814, 46);
+        make('', line, 'span').textContent = view.scorer;
+        make('sptv-tx-ball', line, 'i');
+      } else view.title.forEach((value, i) => label(el.topIn, `sptv-tx-it is-center ${count > 1 && i === 0 ? 'is-cyan' : 'is-white'}`, value, 12, count > 1 ? 4 + i * 40 : 4, 790, count > 1 ? 40 : 48, 34));
       el.bottom = make('sptv-tx-tag is-flat', el.node);
       el.bottomIn = label(el.bottom, 'sptv-tx-it is-white is-center', view.bottom, 10, 0, 908, 51, 35);
       el.plate = make('sptv-tx-plate', el.node);
       const x = view.score ? [90, 406, 650, 400] : [100, 340, 496, 340];
       el.names = [label(el.plate, 'sptv-tx-pop is-ink is-right', view.home.name, x[0], 0, x[1], 80, 37), label(el.plate, 'sptv-tx-pop is-ink', view.away.name, x[2], 0, x[3], 80, 37)];
-      if (view.score) el.scores = [label(el.plate, 'sptv-tx-medium is-ink is-center', view.score[0], 504, 0, 50, 80, 40), label(el.plate, 'sptv-tx-medium is-ink is-center', view.score[1], 584, 0, 50, 80, 40)];
+      // Placar em quadradinhos brancos dos dois lados do x (no ar: 42 px cada, a altura toda da faixa).
+      if (view.score) el.scores = [label(el.plate, 'sptv-tx-pop is-ink is-center sptv-tx-score', view.score[0], 510, 0, 42, 80, 38), label(el.plate, 'sptv-tx-pop is-ink is-center sptv-tx-score', view.score[1], 586, 0, 42, 80, 38)];
       el.cross = box(make('sptv-tx-x', el.plate), 0, 0, 34, 80);
       label(el.cross, 'sptv-tx-pop is-cyan is-center', 'x', 0, 0, 34, 78, 35);
       el.edge = make('sptv-tx-edge', el.node);

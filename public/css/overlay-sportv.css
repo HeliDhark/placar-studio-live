@@ -457,3 +457,10 @@
 .sptv-mini2-pts{background:#2dfcff;color:#0b0534;text-align:center}
 .sptv-mini2-row.is-playing{background:#5b3cf6}
 .sptv-mini2-row.is-playing .sptv-mini2-pos,.sptv-mini2-row.is-playing .sptv-mini2-abbr,.sptv-mini2-row.is-playing .sptv-mini2-pts{background:#5b3cf6;color:#fff}
+
+/* Resultado como no ar (01/12): placar em quadrados brancos e linha cinza do autor do gol com a bola. */
+.sptv-tx-score{background:#ffffff}
+.sptv-tx-scorer{background:#2b2d3c;overflow:hidden}
+.sptv-tx-scorer-in{display:flex;align-items:center;justify-content:center;gap:12px;color:#e9e9ee;font-family:'SporTV Pop',Arial,sans-serif;font-weight:500;font-size:28px;white-space:nowrap}
+.sptv-tx-ball{display:inline-block;width:40px;height:40px;background:#16143a radial-gradient(circle,#2dfcff 0 13px,transparent 14px);border-radius:4px;position:relative}
+.sptv-tx-ball::after{content:'';position:absolute;inset:8px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#16143a 0 4px,transparent 5px),radial-gradient(circle at 50% 12%,#16143a 0 3px,transparent 4px),radial-gradient(circle at 12% 60%,#16143a 0 3px,transparent 4px),radial-gradient(circle at 88% 60%,#16143a 0 3px,transparent 4px),radial-gradient(circle at 30% 92%,#16143a 0 3px,transparent 4px),radial-gradient(circle at 70% 92%,#16143a 0 3px,transparent 4px)}

@@ -1978,7 +1978,9 @@ function migrateState(value) {
     awayId: cleanId(resultRaw.awayId),
     ...teamNames(resultRaw),
     homeScore: resultScore(resultRaw.homeScore),
-    awayScore: resultScore(resultRaw.awayScore)
+    awayScore: resultScore(resultRaw.awayScore),
+    // Autor do gol (SporTV): linha cinza com a bola embaixo do título.
+    scorer: cleanText(resultRaw.scorer, 60)
   };
   // Próximos jogos (Modelo TV): até dois jogos com times do Banco, campeonato e dia/hora.
   const nextShow = safeObject(value.visual.nextShow) ? value.visual.nextShow : {};

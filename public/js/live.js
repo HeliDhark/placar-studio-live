@@ -1990,7 +1990,7 @@
     $('#resultMode').addEventListener('change', event => { $$('.result-other').forEach(row => { row.hidden = event.target.value !== 'other'; }); });
     $('#resultShowButton').addEventListener('click', () => {
       const mode = $('#resultMode').value;
-      const request = { id: Date.now(), action: 'show', seconds: textSeconds('#resultSeconds'), fixed: $('#resultFixed').checked, mode, body: $('#resultBody').value.trim(), title: $('#resultTitle').value.trim() };
+      const request = { id: Date.now(), action: 'show', seconds: textSeconds('#resultSeconds'), fixed: $('#resultFixed').checked, mode, body: $('#resultBody').value.trim(), title: $('#resultTitle').value.trim(), scorer: ($('#resultScorer') ? $('#resultScorer').value.trim() : '') };
       if (mode === 'other') {
         const home = window.PlacarRealGames.teamForField($('#resultHome'), 'home');
         const away = window.PlacarRealGames.teamForField($('#resultAway'), 'away');
