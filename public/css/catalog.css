@@ -349,3 +349,4 @@
 .tv-player.empty{cursor:default;opacity:.55}.tv-player.empty i{background:none;border-style:dashed}
 .catalog-roster-row[draggable="true"]{cursor:grab}
 @media (max-width:900px){.tv-grid{grid-template-columns:1fr}.tv-check{grid-template-columns:24px minmax(0,1fr) auto}.tv-check>.hint{grid-column:2/4}.tv-pitch{height:340px}.tv-player{width:84px}}
+[data-competition-tab][hidden]{display:none!important}

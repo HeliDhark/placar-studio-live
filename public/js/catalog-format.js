@@ -347,10 +347,33 @@
       }
     }
 
+    // Abas que fazem sentido para o formato escolhido: pontos corridos não tem Grupos nem Chave; liga + mata-mata
+    // não tem Grupos; só mata-mata não tem Grupos nem Classificação. Competição antiga (sem formato escolhido) mostra
+    // tudo, e uma aba nunca some se já tiver dados nela (grupos criados ou confrontos na chave).
+    function syncTabs() {
+      const format = standings().value().format;
+      const plan = planOf(format);
+      const known = Boolean(format.plan);
+      const slots = (knockout().value().knockout || {}).slots || {};
+      const hasKnockout = Object.values(slots).some(list => Array.isArray(list) && list.length);
+      const show = {
+        groups: !known || plan.kind === 'groups' || (format.groups || []).length > 0,
+        standings: !known || plan.kind !== 'cup',
+        knockout: !known || plan.kind !== 'league' || hasKnockout
+      };
+      Object.entries(show).forEach(([tab, visible]) => {
+        const button = document.querySelector(`[data-competition-tab="${tab}"]`);
+        if (!button) return;
+        button.hidden = !visible;
+        if (!visible && button.classList.contains('active')) document.querySelector('[data-competition-tab="format"]')?.click();
+      });
+    }
+
     function render() {
       if (!standings() || !knockout()) return;
       renderFormat();
       renderGroups();
+      syncTabs();
     }
 
     function bind() {

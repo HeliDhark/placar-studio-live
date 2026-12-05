@@ -177,6 +177,18 @@ function closeOrphanEdges() {
   } catch {}
 }
 
+// Edge mais leve (04/12/2026: o alimentador chegava a ~1,9 GB): sem extensões, sem baixar imagens (escudos e fotos
+// vêm por link, montado pelo ID) e sem os servidores de anúncio e rastreio da página. O desafio do Cloudflare e o
+// reCAPTCHA continuam liberados, senão o SofaScore não abre.
+const AD_HOSTS = ['doubleclick.net', 'googlesyndication.com', 'googletagservices.com', 'google-analytics.com', 'googletagmanager.com',
+  'adservice.google.com', 'amazon-adsystem.com', 'criteo.com', 'criteo.net', 'taboola.com', 'outbrain.com', 'adnxs.com',
+  'rubiconproject.com', 'pubmatic.com', 'casalemedia.com', 'openx.net', 'scorecardresearch.com', 'quantserve.com', 'moatads.com'];
+const LIGHT_FLAGS = [
+  '--disable-extensions', '--disable-component-extensions-with-background-pages',
+  '--blink-settings=imagesEnabled=false',
+  `--host-resolver-rules=${AD_HOSTS.map(host => `MAP ${host} ~NOTFOUND, MAP *.${host} ~NOTFOUND`).join(', ')}`
+];
+
 async function ensureEdge() {
   if (edgeProcess && edgeProcess.exitCode === null) return;
   const executable = findEdgeExecutable();
@@ -191,7 +203,7 @@ async function ensureEdge() {
     '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows', '--disable-blink-features=AutomationControlled',
     '--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling',
-    '--mute-audio', '--window-size=1280,900', 'about:blank'
+    '--mute-audio', '--window-size=1280,900', ...LIGHT_FLAGS, 'about:blank'
   ], { windowsHide: true, stdio: 'ignore' });
   edgeProcess.once('exit', () => { edgeProcess = null; });
   await waitForEdge();
@@ -777,6 +789,6 @@ if (require.main === module) {
 
 module.exports = {
   CdpClient, edgeCandidates, findEdgeExecutable, freePort, jsonRequest, wait,
-  isSofaScore, assignmentKey, browserVersion, desktopUserAgent, recoverSofaScoreChallenge, closeTab, orphanEdgePids,
+  LIGHT_FLAGS, isSofaScore, assignmentKey, browserVersion, desktopUserAgent, recoverSofaScoreChallenge, closeTab, orphanEdgePids,
   READ_INTERVAL_MS, SYNC_INTERVAL_MS, REPORT_INTERVAL_MS, readCompetition, runImportJob, dueCompetition
 };
