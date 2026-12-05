@@ -1919,6 +1919,8 @@ function migrateState(value) {
   value.visual.lowScoreAuto = value.visual.lowScoreAuto !== false;
   // Autor do gol (SporTV): segunda linha com os gols no jogo, na competição ou nada.
   value.visual.scorerCount = ['match', 'competition', 'off'].includes(value.visual.scorerCount) ? value.visual.scorerCount : 'match';
+  // Substituição (SporTV): uma troca por vez (2026) ou a lista antiga.
+  value.visual.subStyle = value.visual.subStyle === 'list' ? 'list' : 'pair';
   // Textos (Modelo TV): GC de nome (nome + segunda linha) e lower third de uso geral (assunto + texto).
   const textRequest = (source, fields) => {
     const request = safeObject(source) ? source : {};

@@ -468,3 +468,8 @@
 .sptv-tx-scorer-in{color:#dcdde6;font-family:'SporTV Reg','SporTV Pop',Arial,sans-serif;font-size:33px;line-height:46px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sptv-tx-scorer-in.is-right{text-align:right}
 .sptv-tx-ball{position:absolute;display:block;background:#16143a radial-gradient(circle,#2dfcff 0 14px,transparent 15px);border-radius:3px}
 .sptv-tx-ball::after{content:'';position:absolute;inset:8px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#16143a 0 4px,transparent 5px),radial-gradient(circle at 50% 12%,#16143a 0 3px,transparent 4px),radial-gradient(circle at 12% 60%,#16143a 0 3px,transparent 4px),radial-gradient(circle at 88% 60%,#16143a 0 3px,transparent 4px),radial-gradient(circle at 30% 92%,#16143a 0 3px,transparent 4px),radial-gradient(circle at 70% 92%,#16143a 0 3px,transparent 4px)}
+
+/* Substituição de 2026 (sportv-gcs.js, kind swap): quem sai em cinza, setas. */
+.sptv-gc-swap{position:absolute;inset:0}
+.sptv-gc-name.is-out{color:#a7a9c8}
+.sptv-gc-arrow svg{display:block}

@@ -59,9 +59,18 @@
     return gc('card', side, { card: type, label: CARD_LABELS[type], name: coach ? upper(data.name) || 'TÉCNICO' : playerLine(data) || teamName(game, side), hold: next ? 7000 : 6000, ...(next ? { next } : {}) });
   }
   // Até cinco trocas por GC (o pacote vai até cinco).
-  function subs(game, item) {
+  function subs(game, item, style = 'pair') {
     const pairs = (item && item.pairs) || [];
     const list = [];
+    // Desenho de 2026 (01/12, 23:01): uma caixa por troca, quem sai e depois quem entra em destaque.
+    if (style !== 'list') {
+      pairs.forEach(pair => {
+        const inName = playerLine({ name: pair.inName, number: pair.inNumber });
+        const outName = playerLine({ name: pair.outName, number: pair.outNumber });
+        if (inName && outName) list.push(gc('swap', item.side, { key: 'sub', inName, outName, hold: 5200 }));
+      });
+      if (list.length) return list;
+    }
     for (let i = 0; i < pairs.length; i += 5) {
       const part = pairs.slice(i, i + 5);
       const ins = part.map(pair => playerLine({ name: pair.inName, number: pair.inNumber })).filter(Boolean);
@@ -94,7 +103,7 @@
       case 'goal': return data.scorer ? author(game, data.side, data.scorer, goalsLabel(data.scorer, event, game, context)) : [];
       case 'scorer': return author(game, data.side, data, goalsLabel(data, event, game, context));
       case 'card': return [card(game, data.side, data)];
-      case 'sub': return (data.events || []).flatMap(item => subs(game, item));
+      case 'sub': return (data.events || []).flatMap(item => subs(game, item, (context && context.subStyle) || 'pair'));
       case 'var': return varItems(game, data);
       default: return [];
     }
@@ -265,7 +274,10 @@
 
   const STRETCH_END = 1350;
   const BASE = { top: 920, bottom: 1004, right: 571, text: 217 };
-  const SHAPES = { author: { x: 95, y: 920, w: 476, h: 84, text: 217 }, card: { x: 93, y: 943, w: 415, h: 83, text: 234 }, var: { x: 94, y: 888, w: 780, h: 112, text: 235 } };
+  const SHAPES = { author: { x: 95, y: 920, w: 476, h: 84, text: 217 }, card: { x: 93, y: 943, w: 415, h: 83, text: 234 }, var: { x: 94, y: 888, w: 780, h: 112, text: 235 }, swap: { x: 95, y: 942, w: 580, h: 89, text: 222 } };
+  // Setas da substituição (01/12, 23:01): vermelha ▼ de quem sai; depois branca ▲ de quem entra e ▼ cinza pequena.
+  const arrow = (up, color) => `<svg viewBox="0 0 48 44" width="100%" height="100%" preserveAspectRatio="none"><path d="${up ? 'M24 0L48 44H0Z' : 'M0 0H48L24 44Z'}" fill="${color}"/></svg>`;
+  const SWAP_AT = 3200;
 
   let root = null;
   let game = null;
@@ -318,6 +330,20 @@
       const x = item.card === 'secondYellow' ? 283 : 271;
       el.cardLabel = label(el.text, 'sptv-gc-label', item.label, x, 989, right - x, 36, 26);
       if (item.next) { el.cardNext = label(el.text, 'sptv-gc-label', item.next, x, 989, right - x, 36, 26); el.cardNext.style.opacity = '0'; }
+    } else if (item.kind === 'swap') {
+      // Primeiro quem sai em destaque (grande, cinza, seta vermelha); depois quem entra (grande, branco, seta branca).
+      const room2 = 600 - shape.text;
+      el.swapA = make('sptv-gc-swap', el.text);
+      label(el.swapA, 'sptv-gc-name', item.inName, shape.text, shape.y + 8, room2, 34, 27);
+      label(el.swapA, 'sptv-gc-name is-out', item.outName, shape.text, shape.y + 34, room2, 54, 46);
+      const mark = (parent, x, y, w, h, html) => { const node = make('sptv-gc-arrow', parent); box(node, x, y, w, h); node.innerHTML = html; };
+      mark(el.swapA, 607, shape.y + 22, 48, 44, arrow(false, '#f81414'));
+      el.swapB = make('sptv-gc-swap', el.text);
+      label(el.swapB, 'sptv-gc-name', item.inName, shape.text, shape.y + 2, room2, 56, 46);
+      label(el.swapB, 'sptv-gc-name is-out', item.outName, shape.text, shape.y + 54, room2, 32, 26);
+      mark(el.swapB, 607, shape.y + 6, 44, 40, arrow(true, '#e4e4ea'));
+      mark(el.swapB, 616, shape.y + 58, 26, 22, arrow(false, '#8f91ad'));
+      el.swapB.style.opacity = '0';
     } else {
       label(el.text, 'sptv-gc-team', item.team, shape.text, shape.y + 4, room, 48, 32);
       el.page = label(el.text, 'sptv-gc-label', '', shape.text, shape.y + 48, room, 32, 25);
@@ -400,6 +426,12 @@
     el.text.style.clipPath = t >= 1520 ? '' : `inset(0 ${(1920 - reveal).toFixed(1)}px 0 0)`;
     el.text.style.transform = a.textX ? `translateX(${a.textX.toFixed(2)}px)` : '';
     if (item.kind === 'sub') paintPage(el, item, t);
+    // Substituição: a ênfase passa de quem sai para quem entra em ~150 ms (medido: 1386,5 → 1386,65).
+    if (el.swapB) {
+      const k = Math.max(0, Math.min(1, (t - SWAP_AT) / 150));
+      el.swapA.style.opacity = String(1 - k);
+      el.swapB.style.opacity = String(k);
+    }
     // Troca da segunda linha do cartão: fusão com desfoque, 1 s depois do texto (medido: 557,87 → 558,13).
     if (el.cardNext) {
       const k = Math.max(0, Math.min(1, (t - 2200) / 260));
