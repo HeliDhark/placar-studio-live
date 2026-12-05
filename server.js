@@ -2070,7 +2070,9 @@ function migrateState(value) {
     catalogPlayerId: cleanId(card.catalogPlayerId),
     number: cleanText(card.number, 4),
     name: cleanText(card.name, 80),
-    role: card.role === 'coach' ? 'coach' : ''
+    role: card.role === 'coach' ? 'coach' : '',
+    // Terceiro amarelo: a segunda linha troca para "FORA DO PRÓXIMO JOGO".
+    suspended: card.suspended === true && card.type !== 'red'
   };
   // Autor do gol (Modelo 3): pedido do painel com o lado e o jogador; a foto o overlay busca na escalação/Banco.
   const scorer = safeObject(value.visual.scorerShow) ? value.visual.scorerShow : {};

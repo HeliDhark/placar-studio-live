@@ -1158,12 +1158,14 @@
   function showCard(type) {
     const choice = cardChoices.get($('#cardPlayer').value);
     if (!choice) return control.toast('Escolha o jogador.', true);
-    const patch = { visual: { cardShow: { id: Date.now(), side: cardSide, type, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name } } };
+    const suspended = Boolean($('#cardSuspended') && $('#cardSuspended').checked) && type !== 'red';
+    const patch = { visual: { cardShow: { id: Date.now(), side: cardSide, type, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name, suspended } } };
     const redCards = rules.cardRedCards(game().teams[cardSide], type);
     if (redCards !== null) control.deepMerge(patch, manualPatch('redCards', { teams: { [cardSide]: { redCards } } }));
     control.queuePatch(patch);
     const labels = { yellow: 'Cartão amarelo', red: 'Cartão vermelho', secondYellow: 'Segundo amarelo' };
-    control.toast(`${labels[type]}: ${[choice.number, choice.name].filter(Boolean).join(' ')}.`);
+    if ($('#cardSuspended')) $('#cardSuspended').checked = false;
+    control.toast(`${labels[type]}: ${[choice.number, choice.name].filter(Boolean).join(' ')}${suspended ? ' (fora do próximo jogo)' : ''}.`);
   }
 
   // Autor do gol (Modelo 3): escolhe o lado e o jogador (escalação + elenco do Banco) e pede a faixa.

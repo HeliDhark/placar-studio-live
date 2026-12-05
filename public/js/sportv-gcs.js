@@ -25,7 +25,9 @@
   function card(game, side, data) {
     const type = CARD_LABELS[data && data.type] ? data.type : 'yellow';
     const coach = data && data.role === 'coach';
-    return gc('card', side, { card: type, label: CARD_LABELS[type], name: coach ? upper(data.name) || 'TÉCNICO' : playerLine(data) || teamName(game, side), hold: 6000 });
+    // Pendurado (3º amarelo): depois do "CARTÃO AMARELO" a linha troca para "FORA DO PRÓXIMO JOGO" (vídeo de 01/12, 9:15).
+    const next = data && data.suspended === true && type !== 'red' ? 'FORA DO PRÓXIMO JOGO' : '';
+    return gc('card', side, { card: type, label: CARD_LABELS[type], name: coach ? upper(data.name) || 'TÉCNICO' : playerLine(data) || teamName(game, side), hold: next ? 7000 : 6000, ...(next ? { next } : {}) });
   }
   // Até cinco trocas por GC (o pacote vai até cinco).
   function subs(game, item) {
@@ -212,7 +214,8 @@
     const team = teamOf(game, item.side);
     const shape = item.kind === 'sub'
       ? { x: 94, y: 978 - 90 - 58 * Math.max(item.ins.length, item.outs.length) + 2, w: 478, h: 88, text: 219 }
-      : SHAPES[item.kind];
+      // Cartão com "FORA DO PRÓXIMO JOGO": a caixa vai até x 530, como no ar (01/12, 9:19).
+      : item.kind === 'card' && item.next ? { ...SHAPES.card, w: 437 } : SHAPES[item.kind];
     const el = { node, shape };
     el.flashViolet = make('sptv-gc-violet', node);
     el.flashCyan = make('sptv-gc-cyan', node);
@@ -240,7 +243,8 @@
       box(square, 234, 993, item.card === 'secondYellow' ? 36 : 24, 33);
       square.style.background = item.card === 'secondYellow' ? 'linear-gradient(90deg,#f9ff09 50%,#f81414 50%)' : item.card === 'red' ? '#f81414' : '#f9ff09';
       const x = item.card === 'secondYellow' ? 283 : 271;
-      label(el.text, 'sptv-gc-label', item.label, x, 989, right - x, 36, 26);
+      el.cardLabel = label(el.text, 'sptv-gc-label', item.label, x, 989, right - x, 36, 26);
+      if (item.next) { el.cardNext = label(el.text, 'sptv-gc-label', item.next, x, 989, right - x, 36, 26); el.cardNext.style.opacity = '0'; }
     } else {
       label(el.text, 'sptv-gc-team', item.team, shape.text, shape.y + 4, room, 48, 32);
       el.page = label(el.text, 'sptv-gc-label', '', shape.text, shape.y + 48, room, 32, 25);
@@ -323,6 +327,12 @@
     el.text.style.clipPath = t >= 1520 ? '' : `inset(0 ${(1920 - reveal).toFixed(1)}px 0 0)`;
     el.text.style.transform = a.textX ? `translateX(${a.textX.toFixed(2)}px)` : '';
     if (item.kind === 'sub') paintPage(el, item, t);
+    // Troca da segunda linha do cartão: fusão com desfoque, 1 s depois do texto (medido: 557,87 → 558,13).
+    if (el.cardNext) {
+      const k = Math.max(0, Math.min(1, (t - 2200) / 260));
+      Object.assign(el.cardLabel.style, { opacity: String(1 - k), filter: k > 0 && k < 1 ? `blur(${(k * 3).toFixed(1)}px)` : '' });
+      Object.assign(el.cardNext.style, { opacity: String(k), filter: k > 0 && k < 1 ? `blur(${((1 - k) * 3).toFixed(1)}px)` : '' });
+    }
     // Fora: desce um pouco e some, rápido.
     if (current.leaveAt === undefined && frozen === null && t >= leaveTime(item)) current.leaveAt = at;
     if (current.leaveAt !== undefined) {

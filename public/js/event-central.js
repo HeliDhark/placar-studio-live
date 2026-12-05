@@ -65,7 +65,7 @@
     }
     if (isNew('card')) {
       const value = request(state, 'card');
-      add('card', contextGame, { side: value.side === 'away' ? 'away' : 'home', role: value.role === 'coach' ? 'coach' : '', type: value.type, catalogPlayerId: value.catalogPlayerId || '', number: value.number || '', name: value.name || '' });
+      add('card', contextGame, { side: value.side === 'away' ? 'away' : 'home', role: value.role === 'coach' ? 'coach' : '', type: value.type, catalogPlayerId: value.catalogPlayerId || '', number: value.number || '', name: value.name || '', ...(value.suspended === true ? { suspended: true } : {}) });
     }
     if (isNew('sub')) {
       const value = request(state, 'sub');
