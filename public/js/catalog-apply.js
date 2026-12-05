@@ -668,6 +668,7 @@
       if (!team.abbr && data.abbr) team.abbr = data.abbr;
       team.importedAt = Date.now();
     }
+    applyVenue(team, data.venue);
     const roster = rosterForTeam(catalog, team);
     (data.players || []).forEach(item => {
       let player = catalog.players.find(value => item.externalId && String(value.externalId || '') === item.externalId)
@@ -924,6 +925,72 @@
     return { catalog: next, count };
   }
 
+  // Estádio e cidade do clube vindos do SofaScore. No Brasil a cidade ganha o estado ("São Paulo - SP"), como no
+  // exemplo do campo Cidade do Banco. Não troca o que já foi preenchido à mão (a não ser com overwrite).
+  const BR_CITY_UF = new Map([
+    ['Rio Branco', 'AC'], ['Maceió', 'AL'], ['Arapiraca', 'AL'], ['Macapá', 'AP'], ['Manaus', 'AM'], ['Salvador', 'BA'],
+    ['Feira de Santana', 'BA'], ['Vitória da Conquista', 'BA'], ['Juazeiro', 'BA'], ['Jacuípe', 'BA'], ['Fortaleza', 'CE'], ['Juazeiro do Norte', 'CE'],
+    ['Sobral', 'CE'], ['Crato', 'CE'], ['Horizonte', 'CE'], ['Maracanaú', 'CE'], ['Brasília', 'DF'], ['Gama', 'DF'],
+    ['Taguatinga', 'DF'], ['Vitória', 'ES'], ['Cariacica', 'ES'], ['Serra', 'ES'], ['Vila Velha', 'ES'], ['Linhares', 'ES'],
+    ['Goiânia', 'GO'], ['Anápolis', 'GO'], ['Aparecida de Goiânia', 'GO'], ['Itumbiara', 'GO'], ['São Luís', 'MA'], ['Imperatriz', 'MA'],
+    ['Cuiabá', 'MT'], ['Rondonópolis', 'MT'], ['Sinop', 'MT'], ['Várzea Grande', 'MT'], ['Campo Grande', 'MS'], ['Dourados', 'MS'],
+    ['Belo Horizonte', 'MG'], ['Uberlândia', 'MG'], ['Juiz de Fora', 'MG'], ['Ipatinga', 'MG'], ['Sete Lagoas', 'MG'], ['Varginha', 'MG'],
+    ['Patos de Minas', 'MG'], ['Uberaba', 'MG'], ['Montes Claros', 'MG'], ['Pouso Alegre', 'MG'], ['Itabirito', 'MG'], ['Betim', 'MG'],
+    ['Contagem', 'MG'], ['Nova Lima', 'MG'], ['Tombos', 'MG'], ['Governador Valadares', 'MG'], ['Teófilo Otoni', 'MG'], ['Pará de Minas', 'MG'],
+    ['Divinópolis', 'MG'], ['Belém', 'PA'], ['Castanhal', 'PA'], ['Paragominas', 'PA'], ['Santarém', 'PA'], ['Marabá', 'PA'],
+    ['João Pessoa', 'PB'], ['Campina Grande', 'PB'], ['Sousa', 'PB'], ['Patos', 'PB'], ['Curitiba', 'PR'], ['Londrina', 'PR'],
+    ['Maringá', 'PR'], ['Cascavel', 'PR'], ['Ponta Grossa', 'PR'], ['Foz do Iguaçu', 'PR'], ['Toledo', 'PR'], ['Paranaguá', 'PR'],
+    ['Cianorte', 'PR'], ['Recife', 'PE'], ['Caruaru', 'PE'], ['Petrolina', 'PE'], ['Jaboatão dos Guararapes', 'PE'], ['Olinda', 'PE'],
+    ['Salgueiro', 'PE'], ['Afogados da Ingazeira', 'PE'], ['Teresina', 'PI'], ['Parnaíba', 'PI'], ['Altos', 'PI'], ['Piripiri', 'PI'],
+    ['Rio de Janeiro', 'RJ'], ['Volta Redonda', 'RJ'], ['Macaé', 'RJ'], ['Niterói', 'RJ'], ['Nova Iguaçu', 'RJ'], ['Campos dos Goytacazes', 'RJ'],
+    ['Bangu', 'RJ'], ['Duque de Caxias', 'RJ'], ['São Gonçalo', 'RJ'], ['Resende', 'RJ'], ['Saquarema', 'RJ'], ['Cabo Frio', 'RJ'],
+    ['Petrópolis', 'RJ'], ['Itaboraí', 'RJ'], ['Mesquita', 'RJ'], ['Natal', 'RN'], ['Mossoró', 'RN'], ['Porto Alegre', 'RS'],
+    ['Caxias do Sul', 'RS'], ['Pelotas', 'RS'], ['Novo Hamburgo', 'RS'], ['Passo Fundo', 'RS'], ['Erechim', 'RS'], ['Bento Gonçalves', 'RS'],
+    ['Lajeado', 'RS'], ['Santa Cruz do Sul', 'RS'], ['Santa Maria', 'RS'], ['Ijuí', 'RS'], ['Rio Grande', 'RS'], ['São Leopoldo', 'RS'],
+    ['Canoas', 'RS'], ['Guaíba', 'RS'], ['Santo Ângelo', 'RS'], ['Porto Velho', 'RO'], ['Ji-Paraná', 'RO'], ['Vilhena', 'RO'],
+    ['Boa Vista', 'RR'], ['Florianópolis', 'SC'], ['Chapecó', 'SC'], ['Criciúma', 'SC'], ['Joinville', 'SC'], ['Blumenau', 'SC'],
+    ['Itajaí', 'SC'], ['Brusque', 'SC'], ['Tubarão', 'SC'], ['Lages', 'SC'], ['Concórdia', 'SC'], ['Jaraguá do Sul', 'SC'],
+    ['Camboriú', 'SC'], ['Balneário Camboriú', 'SC'], ['São José', 'SC'], ['São Paulo', 'SP'], ['Santos', 'SP'], ['Campinas', 'SP'],
+    ['Bragança Paulista', 'SP'], ['Ribeirão Preto', 'SP'], ['Mirassol', 'SP'], ['Novo Horizonte', 'SP'], ['Araraquara', 'SP'], ['Sorocaba', 'SP'],
+    ['Itu', 'SP'], ['Barueri', 'SP'], ['Jundiaí', 'SP'], ['Osasco', 'SP'], ['Guarulhos', 'SP'], ['Santo André', 'SP'],
+    ['São Bernardo do Campo', 'SP'], ['São Caetano do Sul', 'SP'], ['Presidente Prudente', 'SP'], ['Bauru', 'SP'], ['São José dos Campos', 'SP'], ['Piracicaba', 'SP'],
+    ['Limeira', 'SP'], ['Americana', 'SP'], ['Botucatu', 'SP'], ['Franca', 'SP'], ['Rio Claro', 'SP'], ['Taubaté', 'SP'],
+    ['São José do Rio Preto', 'SP'], ['Votuporanga', 'SP'], ['Itaquaquecetuba', 'SP'], ['Mogi Mirim', 'SP'], ['Mogi das Cruzes', 'SP'], ['Capivari', 'SP'],
+    ['Ituano', 'SP'], ['Lençóis Paulista', 'SP'], ['Marília', 'SP'], ['Araçatuba', 'SP'], ['Catanduva', 'SP'], ['Penápolis', 'SP'],
+    ['Olímpia', 'SP'], ['Sertãozinho', 'SP'], ['Ferraz de Vasconcelos', 'SP'], ['Santana de Parnaíba', 'SP'], ['Cotia', 'SP'], ['Tanabi', 'SP'],
+    ['Itapira', 'SP'], ['Santa Bárbara d\'Oeste', 'SP'], ['Monte Azul Paulista', 'SP'], ['Paulínia', 'SP'], ['Diadema', 'SP'], ['Leme', 'SP'],
+    ['São Carlos', 'SP'], ['Jaú', 'SP'], ['Assis', 'SP'], ['Ourinhos', 'SP'], ['Aracaju', 'SE'], ['Itabaiana', 'SE'],
+    ['Lagarto', 'SE'], ['Palmas', 'TO'], ['Araguaína', 'TO'], ['Gurupi', 'TO']
+  ].map(([city, uf]) => [normalizeName(city), [city, uf]]));
+  function cityWithState(city, country) {
+    const name = String(city || '').replace(/\s+/g, ' ').trim();
+    if (!name || /\s-\s[A-Z]{2}$/.test(name)) return name;
+    const brazil = !country || /^(brazil|brasil)$/i.test(String(country).trim());
+    // O SofaScore às vezes manda sem acento ("Sao Paulo"): vale o nome da tabela.
+    const known = brazil ? BR_CITY_UF.get(normalizeName(name)) : null;
+    return known ? `${known[0]} - ${known[1]}` : name;
+  }
+  function applyVenue(team, venue, overwrite = false) {
+    if (!team || !venue) return false;
+    let changed = false;
+    const stadium = String(venue.stadium || '').trim().slice(0, 60);
+    const city = cityWithState(venue.city, venue.country).slice(0, 60);
+    if (stadium && (overwrite || !team.stadium) && team.stadium !== stadium) { team.stadium = stadium; changed = true; }
+    if (city && (overwrite || !team.city) && team.city !== city) { team.city = city; changed = true; }
+    return changed;
+  }
+  // Resultado do pedido "venues" do alimentador: [{ id (SofaScore), stadium, city, country }].
+  function applyVenues(catalog, venues, overwrite = false) {
+    const next = JSON.parse(JSON.stringify(catalog || {}));
+    const byId = new Map((venues || []).map(item => [String(item.id), item]));
+    let changed = 0;
+    list(next, 'teams').forEach(team => {
+      const venue = byId.get(String((team.externalIds || {}).sofascore || team.externalId || ''));
+      if (venue && applyVenue(team, venue, overwrite)) changed += 1;
+    });
+    return { catalog: next, changed };
+  }
+
   window.PlacarCatalogApply = {
     isRoblox, matchesPerson, upsertRoblox, playerByName, linkLineupPlayer, refreshLineup, swapLineup, sameSlot, BASE_CATEGORIES, categories, categoryName, isVariant, teamLabel, teamFamily, variantOf, createVariant, refreshVariant, typedTeam, useCategoryTeams, playersPerSide, sideFormation, resizeLineupTeam, resizeLineups,
     sofaPhoto, fillSofaPhotos, benchMaxOf, catalogBench,
@@ -931,6 +998,6 @@
     rosterForTeam, coachesForTeam, setPlayerLink, transferPlayer, setCoachLink, linkCounts, unlinkTeam,
     findPlace, placeChildren, placePath, countriesUnder, teamsForPlace, competitionsForPlace, placeUsage, importTeam, importCompetition,
     playerSnapshot, applyTeamToGame, applyCompetitionToGame, searchTeams, findUniqueTeamByName,
-    findTeamMatch, saveTeamFromGame, teamsFromRoundFeed, addCupTeams
+    findTeamMatch, saveTeamFromGame, teamsFromRoundFeed, addCupTeams, cityWithState, applyVenue, applyVenues
   };
 })();

@@ -24,6 +24,16 @@
     return age ? `sub-${age[1]}` : 'principal';
   }
 
+  // Estádio e cidade do clube (team.venue no SofaScore); o estado não vem, sai da cidade no Banco.
+  function venueOf(team) {
+    const venue = (team && team.venue) || {};
+    return {
+      stadium: clean((venue.stadium && venue.stadium.name) || venue.name),
+      city: clean(venue.city && venue.city.name),
+      country: clean((venue.country && venue.country.name) || (team && team.country && team.country.name))
+    };
+  }
+
   function normalizeTeam(teamJson, playersJson) {
     const team = (teamJson && teamJson.team) || {};
     const colors = team.teamColors || {};
@@ -41,6 +51,7 @@
       colors: { primary: color(colors.primary), secondary: color(colors.secondary), text: color(colors.text) },
       country: country(team.country || (team.category && team.category.country) || team.category),
       coach: manager && manager.id && manager.name ? { externalId: String(manager.id), name: clean(manager.name) } : null,
+      venue: venueOf(team),
       players
     };
   }

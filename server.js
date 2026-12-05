@@ -911,7 +911,7 @@ function normalizeCatalog(source) {
   }));
   catalog.teams = normalizeList('teams', 3000, (item, id) => ({
     id, type: item.type === 'national' ? 'national' : 'club', name: cleanText(item.name, 120),
-    abbr: cleanText(item.abbr, 8).toUpperCase(), city: cleanText(item.city, 60), placeId: countryIds.has(cleanId(item.placeId)) ? cleanId(item.placeId) : 'other',
+    abbr: cleanText(item.abbr, 8).toUpperCase(), city: cleanText(item.city, 60), ...(cleanText(item.stadium, 60) ? { stadium: cleanText(item.stadium, 60) } : {}), placeId: countryIds.has(cleanId(item.placeId)) ? cleanId(item.placeId) : 'other',
     category: category(item.category) || 'principal', baseTeamId: cleanId(item.baseTeamId), crest: cleanImage(item.crest),
     sourceProvider: item.sourceProvider === 'sofascore' ? 'sofascore' : '', sourceUrl: cleanText(item.sourceUrl, 2000),
     externalId: cleanText(item.externalId, 100), importedAt: Math.max(0, Math.floor(Number(item.importedAt) || 0)),
@@ -4391,11 +4391,12 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/catalog/import') {
       const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
-      const kind = ['team', 'competition', 'cuptree', 'search', 'h2h', 'scorers', 'seasons'].includes(body.kind) ? body.kind : '';
+      const kind = ['team', 'competition', 'cuptree', 'search', 'h2h', 'scorers', 'seasons', 'venues'].includes(body.kind) ? body.kind : '';
       const sofascoreId = /^\d{1,12}$/.test(String(body.id || '').trim()) ? String(body.id).trim() : '';
       // Busca por nome (competições do SofaScore): o texto vai no lugar do ID. Confronto direto: o código do jogo (fim do link).
-      const query = kind === 'search' ? cleanText(body.query, 60) : kind === 'h2h' && /^[A-Za-z0-9]{3,20}$/.test(String(body.query || '')) ? String(body.query) : '';
-      if (!kind || (kind === 'search' ? query.length < 2 : kind === 'h2h' ? !query : !sofascoreId)) return sendJson(res, 400, { ok: false, message: 'Cole o link (ou o ID) do time ou da competição no SofaScore.' });
+      // Estádios: até 400 IDs de times do SofaScore separados por vírgula.
+      const query = kind === 'venues' && /^\d{1,12}(,\d{1,12}){0,399}$/.test(String(body.query || '')) ? String(body.query) : kind === 'search' ? cleanText(body.query, 60) : kind === 'h2h' && /^[A-Za-z0-9]{3,20}$/.test(String(body.query || '')) ? String(body.query) : '';
+      if (!kind || (kind === 'search' ? query.length < 2 : kind === 'h2h' || kind === 'venues' ? !query : !sofascoreId)) return sendJson(res, 400, { ok: false, message: 'Cole o link (ou o ID) do time ou da competição no SofaScore.' });
       if (!(state.windowsFeeder && state.windowsFeeder.enabled)) {
         return sendJson(res, 409, { ok: false, message: 'A importação usa o alimentador do Windows: ligue “Executar jogos em segundo plano” em Ajustes.' });
       }

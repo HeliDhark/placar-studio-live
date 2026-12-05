@@ -412,7 +412,7 @@
 
   function invalidateSeasonRequests() {
     seasonContext += 1;
-    ['#catalogCompetitionSeasonSearch', '#catalogCompetitionImport', '#catalogCompetitionSofaImport', '#catalogKnockoutImport'].forEach(selector => { $(selector).disabled = false; });
+    ['#catalogCompetitionSeasonSearch', '#catalogCompetitionImport', '#catalogCompetitionVenues', '#catalogCompetitionSofaImport', '#catalogKnockoutImport'].forEach(selector => { $(selector).disabled = false; });
     ['#catalogCompetitionSeasonStatus', '#catalogCompetitionImportStatus', '#catalogKnockoutImportStatus'].forEach(selector => { $(selector).textContent = ''; });
   }
 
@@ -813,6 +813,7 @@
     fillPlatformIds('catalogTeamId', team.externalIds);
     $('#catalogTeamAbbr').value = team.abbr || '';
     $('#catalogTeamCity').value = team.city || '';
+    $('#catalogTeamStadium').value = team.stadium || '';
     $('#catalogTeamType').value = (team.type || editing.teamType) === 'national' ? 'national' : 'club';
     fillCategorySelects();
     $('#catalogTeamCategory').value = team.category || 'principal';
@@ -1063,7 +1064,7 @@
     const wasExistingTeam = Boolean(previous.id);
     const team = {
       id, name: nameVal,
-      abbr: requireValue($('#catalogTeamAbbr').value, 'a sigla').slice(0, 8).toUpperCase(), city: clean($('#catalogTeamCity').value), type: $('#catalogTeamType').value,
+      abbr: requireValue($('#catalogTeamAbbr').value, 'a sigla').slice(0, 8).toUpperCase(), city: clean($('#catalogTeamCity').value), stadium: clean($('#catalogTeamStadium').value), type: $('#catalogTeamType').value,
       placeId: previous.placeId || editing.teamPlace || 'other', category: $('#catalogTeamCategory').value || 'principal',
       crest: images.teamCrest || '', primary: $('#catalogTeamPrimary').value, secondary: $('#catalogTeamSecondary').value,
       textColor: $('#catalogTeamTextColor').value, formation: clean($('#catalogTeamFormation').value) || '4-3-3',
@@ -1497,6 +1498,29 @@
       if (knockoutEditor) knockoutEditor.render();
       event.target.value = '';
       control.toast(`Times de ${source.name} marcados. Tire ou acrescente à mão e salve.`);
+    });
+    // Estádio e cidade dos participantes que vieram do SofaScore (só preenche o que está vazio).
+    $('#catalogCompetitionVenues').addEventListener('click', async () => {
+      const button = $('#catalogCompetitionVenues');
+      const status = $('#catalogCompetitionImportStatus');
+      const competition = (catalog().competitions || []).find(item => item.id === selected.competitions);
+      if (!competition) return control.toast('Salve a competição primeiro.', true);
+      const teams = (catalog().teams || []).filter(team => (competition.participantIds || []).includes(team.id));
+      const ids = [...new Set(teams.filter(team => !team.stadium || !team.city).map(team => String((team.externalIds || {}).sofascore || '')).filter(id => /^\d{1,12}$/.test(id)))].slice(0, 400);
+      if (!ids.length) { status.textContent = teams.length ? 'Todos os times já têm estádio e cidade (ou não vieram do SofaScore).' : 'A competição ainda não tem times.'; return; }
+      button.disabled = true;
+      status.textContent = 'Pedindo ao alimentador do Windows…';
+      try {
+        const data = await runImport('venues', '', job => { status.textContent = job.total ? `Buscando estádios… ${job.done} de ${job.total}` : job.message || 'Buscando no SofaScore…'; }, ids.join(','));
+        const { catalog: next, changed } = window.PlacarCatalogApply.applyVenues(catalog(), data.venues);
+        status.textContent = `${changed} time(s) com estádio e cidade preenchidos.`;
+        if (changed) persist(next, `${changed} time(s) com estádio e cidade.`);
+      } catch (error) {
+        status.textContent = error.message;
+        control.toast(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
     });
     $('#catalogCompetitionImport').addEventListener('click', async () => {
       const button = $('#catalogCompetitionImport');

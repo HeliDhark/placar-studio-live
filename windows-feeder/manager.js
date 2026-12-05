@@ -686,6 +686,23 @@ async function runImportJob(job, openTab = withImportTab) {
       if (!goals.length) return finish({ ok: false, message: 'O SofaScore ainda não tem artilharia dessa competição.' });
       return finish({ ok: true, data: { seasonId: String(season.id), season: String(season.year || season.name || ''), goals } });
     }
+    if (job.kind === 'venues') {
+      // Estádio e cidade de cada time (a página do clube traz; sem ela, a API).
+      const ids = String(job.query || '').split(',').filter(id => /^\d{1,12}$/.test(id));
+      const venues = [];
+      for (const [index, id] of ids.entries()) {
+        await progress(index, ids.length, 'Lendo os estádios');
+        const page = await pagePropsInTab(client, `/team/football/time/${id}`).catch(() => null);
+        let team = page && page.teamDetails && page.teamDetails.id ? page.teamDetails : null;
+        if (!team) team = ((await fetchInTab(client, `/api/v1/team/${id}`).catch(() => null)) || {}).team || null;
+        const venue = team ? SofaScoreImport.normalizeTeam({ team }).venue : null;
+        if (venue && (venue.stadium || venue.city)) venues.push({ id, ...venue });
+        await wait(IMPORT_TEAM_PAUSE_MS);
+      }
+      await progress(ids.length, ids.length, 'Pronto');
+      if (!venues.length) return finish({ ok: false, message: 'O SofaScore não devolveu o estádio desses times.' });
+      return finish({ ok: true, data: { venues } });
+    }
     if (job.kind === 'team') {
       const team = await importTeam(client, job.sofascoreId);
       if (!team || !team.externalId) return finish({ ok: false, message: 'O SofaScore não devolveu esse time. Confira o link e tente de novo em alguns minutos.' });
