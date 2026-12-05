@@ -1917,6 +1917,8 @@ function migrateState(value) {
     fixed: Boolean(lowScoreShow.fixed)
   };
   value.visual.lowScoreAuto = value.visual.lowScoreAuto !== false;
+  // Autor do gol (SporTV): segunda linha com os gols no jogo, na competição ou nada.
+  value.visual.scorerCount = ['match', 'competition', 'off'].includes(value.visual.scorerCount) ? value.visual.scorerCount : 'match';
   // Textos (Modelo TV): GC de nome (nome + segunda linha) e lower third de uso geral (assunto + texto).
   const textRequest = (source, fields) => {
     const request = safeObject(source) ? source : {};

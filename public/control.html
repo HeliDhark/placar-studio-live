@@ -117,6 +117,7 @@
                 <button class="chip is-current" data-scorer-side="home">Casa</button><button class="chip" data-scorer-side="away">Visitante</button><button id="scorerOwn" class="chip" title="Gol do time escolhido feito por um jogador do outro time">Gol contra</button>
                 <select id="scorerPlayer" class="scorer-player" aria-label="Jogador que fez o gol"></select>
                 <button id="scorerShow" class="chip">Mostrar autor</button><button id="scorerGoal" class="chip">Gol com autor</button>
+                <label class="scorer-count" title="Segunda linha do autor do gol no SporTV">Gols<select data-bind="visual.scorerCount" aria-label="Quantos gols o autor tem"><option value="match">No jogo (2 GOLS)</option><option value="competition">Na competição</option><option value="off">Não mostrar</option></select></label>
                 <label class="switch"><input id="scorerAuto" data-bind="sofascore.sync.scorerAuto" type="checkbox" checked><span></span>Automático</label>
               </div>
               <div id="cardRow" class="added-row scorer-row card-row">

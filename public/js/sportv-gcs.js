@@ -20,7 +20,36 @@
     return name ? [num, name].filter(Boolean).join(' ') : num ? `Nº ${num}` : '';
   }
   const gc = (kind, side, extra) => ({ key: kind, kind, side: sideOf(side), name: '', label: '', card: '', hold: 4000, ...extra });
-  const author = (game, side, scorer) => (playerLine(scorer) ? [gc('author', side, { key: 'goal', name: playerLine(scorer), label: scorer.ownGoal ? 'GOL CONTRA' : '' })] : []);
+  // Quantos gols (segunda linha do autor, como no ar em 01/12 43:22: "2 GOLS"). count: 'match' (gols dele neste jogo,
+  // a partir do 2º), 'competition' (artilharia da competição no Banco) ou 'off'.
+  const norm = value => upper(value).normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const known = player => Boolean(player && (player.catalogPlayerId || player.number || text(player.name)));
+  const samePlayer = (a, b) => known(a) && known(b) && (a.catalogPlayerId && b.catalogPlayerId ? a.catalogPlayerId === b.catalogPlayerId
+    : String(a.number || '') === String(b.number || '') && norm(a.name) === norm(b.name));
+  function goalsInMatch(events, event, scorer) {
+    const list = (events || []).filter(item => item && item.gameId === event.gameId && Number(item.id) <= Number(event.id));
+    const undone = goal => list.some(item => item.type === 'goalCancel' && Number(item.id) > Number(goal.id) && (item.data || {}).side === (goal.data || {}).side && Number((item.data || {}).to) < Number((goal.data || {}).to));
+    return list.reduce((count, item) => {
+      const player = item.type === 'goal' && !undone(item) ? (item.data || {}).scorer : item.type === 'scorer' ? item.data : null;
+      return player && !player.ownGoal && samePlayer(player, scorer) ? count + 1 : count;
+    }, 0);
+  }
+  function goalsInCompetition(game, catalog, scorer) {
+    const id = game && game.match && game.match.catalogCompetitionId;
+    const competition = ((catalog && catalog.competitions) || []).find(item => item.id === id);
+    if (!competition) return 0;
+    const list = Array.isArray(competition.manualScorers) && competition.manualScorers.length ? competition.manualScorers : competition.scorers || [];
+    const found = list.find(item => norm(item.name) === norm(scorer.name));
+    return found ? Number(found.goals) || 0 : 0;
+  }
+  function goalsLabel(scorer, event, game, context) {
+    if (!scorer || scorer.ownGoal || !context) return '';
+    if (context.count === 'competition') { const n = goalsInCompetition(game, context.catalog, scorer); return n > 0 ? `${n} ${n === 1 ? 'GOL' : 'GOLS'} NO CAMPEONATO` : ''; }
+    if (context.count === 'off') return '';
+    const n = goalsInMatch(context.events, event, scorer);
+    return n >= 2 ? `${n} GOLS` : '';
+  }
+  const author = (game, side, scorer, extra = '') => (playerLine(scorer) ? [gc('author', side, { key: 'goal', name: playerLine(scorer), label: scorer.ownGoal ? 'GOL CONTRA' : extra })] : []);
   const CARD_LABELS = { yellow: 'CARTÃO AMARELO', red: 'CARTÃO VERMELHO', secondYellow: 'SEGUNDO AMARELO' };
   function card(game, side, data) {
     const type = CARD_LABELS[data && data.type] ? data.type : 'yellow';
@@ -59,11 +88,11 @@
     if (chained && (data.side === 'home' || data.side === 'away') && data.name) list.push(card(game, data.side, { type: chained, number: data.number, name: data.name }));
     return list;
   }
-  function fromEvent(event, game) {
+  function fromEvent(event, game, context = null) {
     const data = (event && event.data) || {};
     switch (event && event.type) {
-      case 'goal': return data.scorer ? author(game, data.side, data.scorer) : [];
-      case 'scorer': return author(game, data.side, data);
+      case 'goal': return data.scorer ? author(game, data.side, data.scorer, goalsLabel(data.scorer, event, game, context)) : [];
+      case 'scorer': return author(game, data.side, data, goalsLabel(data, event, game, context));
       case 'card': return [card(game, data.side, data)];
       case 'sub': return (data.events || []).flatMap(item => subs(game, item));
       case 'var': return varItems(game, data);

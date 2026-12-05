@@ -134,7 +134,7 @@ test('GCs do SporTV: ligados no overlay, na mesma fila da estatística', () => {
   const page = fs.readFileSync(path.join(root, 'public/overlay.html'), 'utf8');
   for (const piece of ['js/sportv-gcs.js', 'id="sportvGcRoot"']) assert.ok(page.includes(piece), piece);
   const overlay = fs.readFileSync(path.join(root, 'public/js/overlay.js'), 'utf8');
-  for (const piece of ['sportvGcRules.fromEvent(event, game)', 'sportvGcs.stat(', 'sportvGcs.resultBusy()']) assert.ok(overlay.includes(piece), piece);
+  for (const piece of ['sportvGcRules.fromEvent(event, game, ', 'sportvGcs.stat(', 'sportvGcs.resultBusy()']) assert.ok(overlay.includes(piece), piece);
   const css = fs.readFileSync(path.join(root, 'public/css/overlay-sportv.css'), 'utf8');
   (css.match(/fonts\/[\w.-]+/g) || []).forEach(font => assert.ok(fs.existsSync(path.join(root, 'public', font)), font));
 });
@@ -577,4 +577,21 @@ test('Página OBS: lugares das fontes, endereço do placar, modelos de recorte e
   assert.match(css, /#111111 50%,#222222 50%/);
   assert.equal(css.includes('@font-face'), false);
   assert.equal(css.split('{').length, css.split('}').length);
+});
+
+test('Autor do gol do SporTV: "2 GOLS" no jogo a partir do segundo, ou os gols na competição', () => {
+  const R = loadGcs();
+  const game = { ...gcGame, match: { ...gcGame.match, catalogCompetitionId: 'br' } };
+  const memphis = { name: 'Memphis Depay', number: '10' };
+  const events = [
+    { id: 1, gameId: 'game_1', type: 'goal', data: { side: 'home', scorer: memphis } },
+    { id: 2, gameId: 'game_1', type: 'goal', data: { side: 'home', scorer: { name: 'Outro', number: '9' } } },
+    { id: 3, gameId: 'game_1', type: 'goal', data: { side: 'home', scorer: memphis } }
+  ];
+  const label = (event, count, catalog = {}) => R.fromEvent(event, game, { events, catalog, count })[0].label;
+  assert.equal(label(events[0], 'match'), '');
+  assert.equal(label(events[2], 'match'), '2 GOLS');
+  assert.equal(label(events[2], 'off'), '');
+  const catalog = { competitions: [{ id: 'br', scorers: [{ name: 'Memphis Depay', goals: 12 }] }] };
+  assert.equal(label(events[2], 'competition', catalog), '12 GOLS NO CAMPEONATO');
 });
