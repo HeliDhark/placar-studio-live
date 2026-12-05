@@ -239,9 +239,9 @@
     return { competition: next, created, changed: map.size };
   }
 
-  // ---- Jogadores em campo (5 a 11) ----
-  const SIDE_FORMATIONS = { 5: '2-2', 6: '2-2-1', 7: '3-2-1', 8: '3-3-1', 9: '3-3-2', 10: '4-3-2', 11: '4-3-3' };
-  const playersPerSide = value => { const number = Math.round(Number(value)); return Number.isFinite(number) && number >= 5 && number <= 11 ? number : 11; };
+  // ---- Jogadores em campo (3 a 11) ----
+  const SIDE_FORMATIONS = { 3: '1-1', 4: '2-1', 5: '2-2', 6: '2-2-1', 7: '3-2-1', 8: '3-3-1', 9: '3-3-2', 10: '4-3-2', 11: '4-3-3' };
+  const playersPerSide = value => { const number = Math.round(Number(value)); return Number.isFinite(number) && number >= 3 && number <= 11 ? number : 11; };
   function sideFormation(formation, count) {
     const numbers = /^\d(-\d){1,4}$/.test(String(formation || '').trim()) ? String(formation).trim().split('-').map(Number) : [];
     return numbers.reduce((sum, item) => sum + item, 0) === count - 1 ? String(formation).trim() : SIDE_FORMATIONS[count];

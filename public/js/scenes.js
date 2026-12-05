@@ -176,7 +176,7 @@
       ? 'Placar geométrico (Modelo Geométrico). Posição 0/0 e escala 1 = como na arte, no canto superior esquerdo. Nome no placar mostra os nomes completos, os escudos e o campeonato.'
       : linha
         ? 'Placar em barra única (Modelo Linha). Posição 0/0 e escala 1 = como na arte, no canto superior esquerdo. Nome no placar mostra os nomes completos dos times.'
-        : 'Placar de TV (Modelo 3). Posição 0/0 e escala 1 = canto superior esquerdo, como na TV.';
+        : 'Placar TV Globo. Posição 0/0 e escala 1 = canto superior esquerdo, como na TV.';
     $('#visualGeoStrips').hidden = !geo;
     if (!linha && !geo) renderTvOptions(module);
     $$('[data-visual-field]').forEach(input => {

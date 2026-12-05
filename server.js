@@ -260,7 +260,7 @@ function normalizeLineups(source) {
 // Banco em árvore: Mundo (fixo) → continentes → países, mais Outros (fixo). Times e seleções moram no país;
 // competições, no lugar a que pertencem. O Banco novo nasce com os continentes.
 const PLACE_ROOTS = ['world', 'other'];
-const playersPerSide = value => { const number = Math.round(Number(value)); return Number.isFinite(number) && number >= 5 && number <= 11 ? number : 11; };
+const playersPerSide = value => { const number = Math.round(Number(value)); return Number.isFinite(number) && number >= 3 && number <= 11 ? number : 11; };
 const TEAM_CATEGORIES = ['principal', 'feminino', 'sub-23', 'sub-20', 'sub-17', 'sub-15'];
 const DEFAULT_CONTINENTS = [
   ['continent_africa', 'África'], ['continent_america_norte', 'América do Norte e Central'], ['continent_america_sul', 'América do Sul'],

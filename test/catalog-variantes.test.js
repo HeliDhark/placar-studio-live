@@ -69,7 +69,7 @@ test('competição da categoria: participantes, grupos e chave passam para as va
 });
 
 test('menos de 11 em campo: formação, titulares e linhas da escalação', () => {
-  assert.deepEqual([5, 7, 11, 4, 12, 'x'].map(A.playersPerSide), [5, 7, 11, 11, 11, 11]);
+  assert.deepEqual([5, 7, 11, 4, 3, 2, 12, 'x'].map(A.playersPerSide), [5, 7, 11, 4, 3, 11, 11, 11]);
   assert.deepEqual([A.sideFormation('4-3-3', 7), A.sideFormation('2-3-1', 7), A.sideFormation('', 5)], ['3-2-1', '2-3-1', '2-2']);
   const c = bank();
   c.players = Array.from({ length: 14 }, (_, i) => ({ id: `j${i}`, name: `Jogador ${i}`, position: i ? 'MF' : 'GK', memberships: [{ teamId: 'fla' }] }));
