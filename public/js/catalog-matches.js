@@ -166,7 +166,12 @@
         button.setAttribute('aria-pressed', String(active));
       });
       document.querySelectorAll('[data-competition-pane]').forEach(pane => { pane.hidden = pane.dataset.competitionPane !== tab; });
-      if (tab === 'matches') render();
+      if (tab === 'matches') {
+        // "Gerar calendário" já vem com o turno escolhido no Formato (turno único / turno e returno).
+        const plan = options.getStandings && options.getStandings()?.format?.plan;
+        if (plan && plan.groupLegs) field('Legs').value = plan.groupLegs === 2 ? 'double' : 'single';
+        render();
+      }
       if (tab === 'standings') options.refreshStandings();
     }
 
