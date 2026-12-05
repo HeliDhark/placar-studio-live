@@ -436,7 +436,7 @@ function specForCommand(command, liveState = null) {
     };
   }
   if (id.startsWith('vinheta-')) {
-    const short = id === 'vinheta-melhores' ? 'MELHORES' : id === 'vinheta-intervalo' ? 'INTERVALO' : 'INSTITUC.';
+    const short = id === 'vinheta-melhores' ? 'MELHORES' : id === 'vinheta-intervalo' ? 'INTERVALO' : id === 'vinheta-premiere' ? 'PREMIERE' : 'INSTITUC.';
     return { accent: SPORTV_PALETTE.purple, badge: 'VINHETA', glyph: 'vinheta', label: short };
   }
   if (id.startsWith('escalacao-')) {

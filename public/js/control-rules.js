@@ -257,6 +257,8 @@
     const lag = now - Number(startedAt || 0);
     const late = lag >= 0 && lag < 2500 ? lag : 400;
     if (kind === 'institutional') return hold ? { cut: Math.max(0, INSTITUTIONAL.COVER - late), release: Math.max(0, INSTITUTIONAL.TOTAL - late) } : { cut: INSTITUTIONAL.EARLY, release: 0 };
+    // Institucional Premiere 2026: cobre a tela toda do começo ao fim (3,75 s); a cena troca escondida no cartão final.
+    if (kind === 'premiere') return hold ? { cut: Math.max(0, 3000 - late), release: Math.max(0, 3750 - late) } : { cut: 300, release: 0 };
     const extra = VINHETA.HOLD[kind] || 0;
     if (!hold) return { cut: VINHETA.EARLY, release: 0 };
     return { cut: Math.max(0, VINHETA.FADE - 550 + extra - late), release: Math.max(0, VINHETA.TOTAL + extra - late) };
