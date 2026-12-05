@@ -602,7 +602,9 @@
       // Melhor em campo, público, enquete, promo, próximos, artilharia no canto, contagem, pênaltis e letreiro.
       if (window.PlacarSportvMore) window.PlacarSportvMore.update(sportvMoreRequests(visual), game, { active: true, shown, covered: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy() || sportvTableBusy() || sportvRoundBusy() || sportvScreenBusy(), textsBusy: Boolean(window.PlacarSportvTexts && window.PlacarSportvTexts.busy()) || Boolean(sportvGcs.debug().showing), catalog: state.catalog || {}, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
       // Fonte só de artes (placar noutra fonte): as faixas do pé não esperam o placar, só as telas cheias.
-      sportvGcs.setLive(sportvShown || (artView.boardOff && !covered && !fullBusy()), artView.boardOff);
+      // Placar oculto pelo operador: autor, cartão e substituição entram sozinhos, sem esperar o placar voltar.
+      const sportvAlone = artView.boardOff || !shown;
+      sportvGcs.setLive(sportvShown || (sportvAlone && !covered && !fullBusy()), sportvAlone);
       // Estatística do Ao vivo: faixa no pé da tela (pacote: GC Estatísiticas v.2), na mesma fila.
       const sportvStat = visual.statShow || {};
       if (lastSportvStatId === null) lastSportvStatId = sportvStat.id || 0;
