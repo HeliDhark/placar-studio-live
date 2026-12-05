@@ -472,3 +472,6 @@ body[data-active-page="live"] .page-heading p{display:none}
   body[data-live-tab="lineup"] .live-actions,
   body[data-live-tab="lineup"] .live-side-card{display:none}
 }
+
+/* Artes salvas: cada uma vai ao ar sozinha (saved-arts.js). */
+.saved-arts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.saved-arts-list{display:contents}.saved-art{display:inline-flex}.saved-art .saved-art-play{border-radius:999px 0 0 999px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.saved-art .saved-art-remove{border-radius:0 999px 999px 0;padding-inline:8px;margin-left:-1px}

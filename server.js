@@ -1884,6 +1884,15 @@ function migrateState(value) {
   // Letreiro de outros jogos (Geométrico): ligado ou não, e de qual competição (vazio = a do jogo).
   const ticker = safeObject(value.visual.tickerShow) ? value.visual.tickerShow : {};
   value.visual.tickerShow = { enabled: ticker.enabled === true, competitionId: cleanId(ticker.competitionId) };
+  // Artes salvas do Ao vivo (saved-arts.js): por cartão, até 30, cada uma com os campos e as pessoas extras.
+  const savedRaw = safeObject(value.visual.savedArts) ? value.visual.savedArts : {};
+  value.visual.savedArts = Object.fromEntries(Object.entries(savedRaw).filter(([art, list]) => /^[a-z][a-z0-9]{0,23}$/i.test(art) && Array.isArray(list)).slice(0, 60).map(([art, list]) => [art,
+    list.filter(safeObject).slice(-30).map(item => ({
+      id: cleanText(item.id, 24) || 's0', label: cleanText(item.label, 40) || 'Arte',
+      fields: Object.fromEntries(Object.entries(safeObject(item.fields) ? item.fields : {}).filter(([key, val]) => /^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(key) && (typeof val === 'boolean' || typeof val === 'string' || typeof val === 'number')).slice(0, 60)
+        .map(([key, val]) => [key, typeof val === 'string' ? String(val).slice(0, 2000) : val])),
+      extras: (Array.isArray(item.extras) ? item.extras : []).filter(safeObject).slice(0, 4).map(person => Object.fromEntries(Object.entries(person).filter(([key]) => /^[a-z]{1,12}$/i.test(key)).slice(0, 8).map(([key, val]) => [key, cleanText(val, 120)])))
+    }))]));
   // Estatísticas do intervalo (Geométrico): até 8 chaves de estatística na ordem escolhida.
   const halfStats = safeObject(value.visual.halfStatsShow) ? value.visual.halfStatsShow : {};
   const halfStatsSeconds = Math.round(Number(halfStats.seconds) || 0);
