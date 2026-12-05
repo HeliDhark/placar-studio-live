@@ -14,6 +14,7 @@ const RoundFeed = require('./public/js/round-feed');
 const { registerCalendar } = require('./public/js/catalog-matches');
 const CupFeed = require('./public/js/cup-feed');
 const EventCentral = require('./public/js/event-central');
+const Suspension = require('./public/js/suspension-rules');
 const YoutubeTracks = require('./youtube-tracks');
 const EVENTS_LIMIT = 200;
 
@@ -896,6 +897,8 @@ function normalizeCatalog(source) {
     ...(Number.isInteger(Number(item.halfMinutes)) && Number(item.halfMinutes) >= 1 && Number(item.halfMinutes) <= 60 && Number(item.halfMinutes) !== 45 ? { halfMinutes: Number(item.halfMinutes) } : {}),
     ...(Number.isInteger(Number(item.extraMinutes)) && Number(item.extraMinutes) >= 1 && Number(item.extraMinutes) <= 60 && Number(item.extraMinutes) !== 15 ? { extraMinutes: Number(item.extraMinutes) } : {}),
     ...(['none', 'penalties', 'extra_penalties', 'extra'].includes(item.tiebreakMode) ? { tiebreakMode: item.tiebreakMode } : {}),
+    // Regras de suspensão: só para o aviso "fora do próximo jogo" (nunca travam a escalação).
+    ...(safeObject(item.suspension) ? { suspension: Suspension.normalizeSuspension(item.suspension) } : {}),
     participantIds: uniqueIds(item.participantIds, 500),
     tableMode: item.tableMode === 'matches' ? 'matches' : 'manual', matches: item.matches,
     // Tabela: formato (modelo, pontos, desempate, faixas, grupos), classificação oficial, ordem manual e rodada.
@@ -3742,6 +3745,8 @@ function applyAutomaticCards(game, payload, isFirstReading) {
         || findBestPlayerMatch(card.playerName, extId, '', roster)
         || findBestPlayerMatch(card.playerName, extId, '', allPlayers);
 
+      // Amarelos que ele tinha antes deste cartão: decidem o "fora do próximo jogo" pela regra da competição.
+      const yellowsBefore = matched ? Suspension.yellowsOf(matched) : 0;
       if (matched && cardType === 'yellow') {
         matched.yellowCards = Math.min(3, (Number(matched.yellowCards) || 0) + 1);
       }
@@ -3764,7 +3769,8 @@ function applyAutomaticCards(game, payload, isFirstReading) {
         type: cardType,
         catalogPlayerId: resolvedPlayer.catalogPlayerId || resolvedPlayer.id || '',
         number: cleanText(resolvedPlayer.number || card.number || card.jerseyNumber, 4),
-        name: cleanText(resolvedPlayer.name || card.playerName, 80)
+        name: cleanText(resolvedPlayer.name || card.playerName, 80),
+        ...(!isCoach && (matched || cardType === 'secondYellow') && Suspension.outNextGame(cardType, yellowsBefore, Suspension.ruleForGame(game, catalog)) ? { suspended: true } : {})
       };
       anyChanged = true;
     }

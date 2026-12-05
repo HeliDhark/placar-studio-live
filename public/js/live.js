@@ -1154,17 +1154,29 @@
     }
     $$('[data-card-type]').forEach(button => { button.disabled = !cardChoices.has(select.value); });
   }
+  // Jogador pendurado (regra de suspensão da competição no Banco): já deixa marcado "Fora do próximo jogo".
+  function cardRule() { return window.PlacarSuspension ? window.PlacarSuspension.ruleForGame(game(), state().catalog) : null; }
+  function cardHangingCheck() {
+    const choice = cardChoices.get($('#cardPlayer').value);
+    const rule = cardRule();
+    const hanging = Boolean(choice && rule && window.PlacarSuspension.isHanging(choice.yellowCards, rule));
+    if ($('#cardSuspended')) $('#cardSuspended').checked = hanging;
+    if ($('#cardHanging')) { $('#cardHanging').hidden = !hanging; $('#cardHanging').textContent = hanging ? `Pendurado (${choice.yellowCards} amarelo${choice.yellowCards > 1 ? 's' : ''})` : ''; }
+  }
 
   function showCard(type) {
     const choice = cardChoices.get($('#cardPlayer').value);
     if (!choice) return control.toast('Escolha o jogador.', true);
-    const suspended = Boolean($('#cardSuspended') && $('#cardSuspended').checked) && type !== 'red';
+    const rule = cardRule();
+    const byRule = Boolean(rule && type === 'secondYellow' && window.PlacarSuspension.outNextGame(type, choice.yellowCards, rule));
+    const suspended = (Boolean($('#cardSuspended') && $('#cardSuspended').checked) || byRule) && type !== 'red';
     const patch = { visual: { cardShow: { id: Date.now(), side: cardSide, type, catalogPlayerId: choice.catalogPlayerId, number: choice.number, name: choice.name, suspended } } };
     const redCards = rules.cardRedCards(game().teams[cardSide], type);
     if (redCards !== null) control.deepMerge(patch, manualPatch('redCards', { teams: { [cardSide]: { redCards } } }));
     control.queuePatch(patch);
     const labels = { yellow: 'Cartão amarelo', red: 'Cartão vermelho', secondYellow: 'Segundo amarelo' };
     if ($('#cardSuspended')) $('#cardSuspended').checked = false;
+    if ($('#cardHanging')) $('#cardHanging').hidden = true;
     control.toast(`${labels[type]}: ${[choice.number, choice.name].filter(Boolean).join(' ')}${suspended ? ' (fora do próximo jogo)' : ''}.`);
   }
 
@@ -2681,7 +2693,7 @@
       cardToken = '';
       renderCardRow();
     }));
-    $('#cardPlayer').addEventListener('change', renderCardRow);
+    $('#cardPlayer').addEventListener('change', () => { renderCardRow(); cardHangingCheck(); });
     $$('[data-card-type]').forEach(button => button.addEventListener('click', () => showCard(button.dataset.cardType)));
     $$('[data-scorer-side]').forEach(button => button.addEventListener('click', () => {
       scorerSide = button.dataset.scorerSide === 'away' ? 'away' : 'home';

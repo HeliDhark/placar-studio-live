@@ -519,6 +519,7 @@
     if ($('#catalogCompetitionHalfMinutes')) $('#catalogCompetitionHalfMinutes').value = competition.halfMinutes && Number(competition.halfMinutes) !== 45 ? String(competition.halfMinutes) : '';
     if ($('#catalogCompetitionExtraMinutes')) $('#catalogCompetitionExtraMinutes').value = competition.extraMinutes && Number(competition.extraMinutes) !== 15 ? String(competition.extraMinutes) : '';
     if ($('#catalogCompetitionTiebreak')) $('#catalogCompetitionTiebreak').value = competition.tiebreakMode || '';
+    fillSuspension(competition.suspension);
     $('#catalogCompetitionVariant').checked = false;
     $('#catalogCompetitionOutside').checked = false;
     $('#catalogCompetitionTeamSearch').value = '';
@@ -1206,6 +1207,42 @@
   }
 
   // ---- Categorias e variantes ----
+  // Suspensões por cartão (regras em suspension-rules.js): regra pronta preenche os campos; mexer num campo vira "Do meu jeito".
+  function suspensionValue() {
+    const S = window.PlacarSuspension;
+    if (!S || !$('#catalogSuspensionPreset')) return null;
+    return S.normalizeSuspension({ preset: $('#catalogSuspensionPreset').value, limit: Number($('#catalogSuspensionLimit').value), red: $('#catalogSuspensionRed').checked, reset: $('#catalogSuspensionReset').value });
+  }
+  function explainSuspension() {
+    const S = window.PlacarSuspension;
+    const value = suspensionValue();
+    if (!S || !value) return;
+    const off = value.preset === 'off';
+    ['#catalogSuspensionLimit', '#catalogSuspensionReset', '#catalogSuspensionRed'].forEach(id => { $(id).disabled = off; });
+    $('#catalogSuspensionExplain').textContent = S.explain(value);
+  }
+  function fillSuspension(raw) {
+    const S = window.PlacarSuspension;
+    if (!S || !$('#catalogSuspensionPreset')) return;
+    const preset = $('#catalogSuspensionPreset');
+    if (!preset.options.length) {
+      Object.entries(S.PRESETS).forEach(([key, item]) => preset.appendChild(new Option(item.label, key)));
+      Object.entries(S.RESETS).forEach(([key, label]) => $('#catalogSuspensionReset').appendChild(new Option(label[0].toUpperCase() + label.slice(1).replace(/^Zeram /, 'Zeram '), key)));
+      preset.addEventListener('change', () => {
+        const item = S.PRESETS[preset.value];
+        if (item && preset.value !== 'custom') { $('#catalogSuspensionLimit').value = String(item.limit); $('#catalogSuspensionRed').checked = item.red; $('#catalogSuspensionReset').value = item.reset; }
+        explainSuspension();
+      });
+      ['#catalogSuspensionLimit', '#catalogSuspensionReset', '#catalogSuspensionRed'].forEach(id => $(id).addEventListener('change', () => { preset.value = 'custom'; explainSuspension(); }));
+    }
+    const value = S.normalizeSuspension(raw);
+    preset.value = value.preset;
+    $('#catalogSuspensionLimit').value = String(value.limit);
+    $('#catalogSuspensionRed').checked = value.red;
+    $('#catalogSuspensionReset').value = value.reset;
+    explainSuspension();
+  }
+
   function fillCategorySelects() {
     const list = window.PlacarCatalogApply.categories(catalog());
     const token = JSON.stringify(list);
@@ -1341,6 +1378,7 @@
           ...((() => { const hm = Math.floor(Number($('#catalogCompetitionHalfMinutes')?.value)); return hm >= 1 && hm <= 60 && hm !== 45 ? { halfMinutes: hm } : {}; })()),
           ...((() => { const em = Math.floor(Number($('#catalogCompetitionExtraMinutes')?.value)); return em >= 1 && em <= 60 && em !== 15 ? { extraMinutes: em } : {}; })()),
           ...(['none', 'penalties', 'extra_penalties', 'extra'].includes($('#catalogCompetitionTiebreak')?.value) ? { tiebreakMode: $('#catalogCompetitionTiebreak').value } : {}),
+          ...(suspensionValue() ? { suspension: suspensionValue() } : {}),
           participantIds: checkedValues('#catalogCompetitionParticipants input'),
           sourceUrl: entity('competitions')?.sourceUrl || '',
           ...(standingsEditor ? standingsEditor.value() : {}), ...(knockoutEditor && !entity('competitions')?.sofaCupEnabled ? knockoutEditor.value() : {}),

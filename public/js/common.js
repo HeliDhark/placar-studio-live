@@ -376,7 +376,7 @@
   function scorerOptions(game, catalog, side) {
     const lineup = game && game.lineups && game.lineups[side] || {};
     const fromList = list => (lineup[list] || [])
-      .map((player, index) => ({ key: `l:${list}:${index}`, catalogPlayerId: player.catalogPlayerId || '', number: String(player.number || ''), name: String(player.name || '').trim() }))
+      .map((player, index) => ({ key: `l:${list}:${index}`, catalogPlayerId: player.catalogPlayerId || '', number: String(player.number || ''), name: String(player.name || '').trim(), yellowCards: Math.max(0, Math.floor(Number(player.yellowCards) || 0)) }))
       .filter(option => option.name);
     const starters = fromList('starters');
     const bench = fromList('bench');
