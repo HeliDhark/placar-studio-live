@@ -446,7 +446,7 @@
 .sptv-tk-strip b{font-family:'SporTV Pop',Arial,sans-serif;font-size:32px}
 .sptv-tk-strip b.is-goal{background:#fff;color:#100a3c;padding:2px 10px}
 .sptv-tk-sep{font-style:normal;color:#2dfcff;margin:0 26px}
-.sptv-lu-yellows{z-index:2}.sptv-lu-yellows div{background:#ffd400;border-radius:2px}
+.sptv-lu-yellows{z-index:2}.sptv-lu-yellows div{background:#f4f00c;border-radius:1px}
 /* Jogo de tempo único: só o tempo, sem "1º" — centralizado na caixa. */
 .sptv-clock:not(.has-phase):not(.is-word){padding-left:0;text-align:center}
 

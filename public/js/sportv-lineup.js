@@ -230,9 +230,11 @@
     big.style.display = 'none';
     image(photo, player.photo, noPhoto);
     const bar = box(make('sptv-lu-bar', card), 0, 294, 308, 50);
-    label(bar, 'sptv-lu-name', player.card, player.captain ? 46 : 8, 0, player.captain ? 216 : 292, 50, 32);
-    if (player.captain) captain(card, 264, 302, 34, false);
-    yellows(card, player.cards, 298, 254, 34);
+    // Amarelos dentro da faixa do nome, à direita (como no ar em 01/12, 30:46); o nome centra no que sobra.
+    const room = player.cards ? player.cards * 20 + 8 : 0;
+    label(bar, 'sptv-lu-name', player.card, player.captain ? 46 : 8, 0, (player.captain ? 216 : 292) - room, 50, 32);
+    if (player.captain) captain(card, 264 - room, 302, 34, false);
+    yellows(bar, player.cards, 298, 13, 24);
     return card;
   }
 
