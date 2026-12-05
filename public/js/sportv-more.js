@@ -309,7 +309,10 @@
     ['home', 'away'].forEach(side => {
       const marks = view[side].marks;
       const step = Math.min(97, 485 / marks.length);
-      marks.forEach((mark, i) => { box(make(`sptv-pen-dot${mark === true ? ' is-in' : mark === false ? ' is-out' : ''}`, low), (side === 'home' ? 33 : 671) + i * step, 17, 45, 45).textContent = mark === false ? '×' : ''; });
+      // Visitante espelha o mandante: as bolinhas terminam na borda direita (com 1 só, nas alternadas, ela fica na
+      // direita; antes ia para o começo da metade, colada no placar). Com 5, dá o mesmo lugar de antes.
+      const at = i => (side === 'home' ? 33 + i * step : 1060 - (marks.length - 1 - i) * step);
+      marks.forEach((mark, i) => { box(make(`sptv-pen-dot${mark === true ? ' is-in' : mark === false ? ' is-out' : ''}`, low), at(i), 17, 45, 45).textContent = mark === false ? '×' : ''; });
       if (view.winner === side) box(make('sptv-mo-bright', low), side === 'home' ? 0 : 622, 72, 516, 6);
     });
     return node;
