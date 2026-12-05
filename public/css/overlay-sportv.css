@@ -162,8 +162,12 @@
 .sptv-gc-arrow.is-out{background:#c8000f;clip-path:polygon(0 0,100% 0,50% 100%)}
 .sptv-res-title{background:#130b44;color:#e7e6ed;font-family:'SporTV Italic','SporTV Pop',Arial,sans-serif;font-weight:700;font-size:34px;text-align:center}
 .sptv-res-title span,.sptv-res-score span,.sptv-res-x span{transform-origin:50% 50%}
-.sptv-res-row{background:rgba(4,0,30,.7)}
-.sptv-res-goal{color:#e7e6ed;font-family:'SporTV Galeana','SporTV Pop',Arial,sans-serif;font-weight:700;font-size:28px}
+.sptv-res-row{background:transparent}
+.sptv-res-band{background:rgba(4,0,30,.7)}
+.sptv-res-minute{color:#2dfcff;font-family:'SporTV Galeana','SporTV Pop',Arial,sans-serif;font-weight:700;font-size:28px;text-align:center}
+.sptv-res-tag{background:#2dfcff;color:#130b44;font-family:'SporTV Pop',Arial,sans-serif;font-weight:700;font-size:28px;text-align:center}
+.sptv-res-line{background:#2dfcff}
+.sptv-res-goal{color:#e7e6ed;font-family:'SporTV Reg','SporTV Pop',Arial,sans-serif;font-size:31px}
 .sptv-res-goal.is-home,.sptv-res-name.is-home{text-align:right}
 .sptv-res .is-home>span{transform-origin:100% 50%}
 .sptv-res-ball{left:384px;top:0;width:47px;height:46px;background:#130b44;display:flex;align-items:center;justify-content:center}

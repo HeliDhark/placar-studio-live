@@ -53,7 +53,8 @@
     const contextGame = games(state).find(game => game.id === context.gameId) || games(state)[0] || null;
     const contextGameId = contextGame ? contextGame.id : '';
     const events = [];
-    const add = (type, gameItem, data) => events.push({ type, gameId: gameItem ? gameItem.id : '', origin, minute: minuteOf(gameItem, now), data });
+    // period: o tempo do jogo no lance (o "47'" do acréscimo do 1º tempo não se confunde com o 47' do 2º).
+    const add = (type, gameItem, data) => events.push({ type, gameId: gameItem ? gameItem.id : '', origin, minute: minuteOf(gameItem, now), period: ((gameItem && gameItem.match) || {}).period || '', data });
     // Jogos em leitura silenciosa (primeira leitura do link, troca de link): placar, período e pênaltis só viram referência.
     const quiet = new Set(context.quietGameIds || []);
     const watched = game => (memory.games || {})[game.id] && !quiet.has(game.id) ? memory.games[game.id] : null;

@@ -95,7 +95,7 @@ test('GCs do SporTV: substituição junta até cinco trocas, entra e depois sai;
   assert.equal(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: [{ inName: 'A' }] }] } }, gcGame)[0].hold, 3600);
 });
 
-test('GCs do SporTV: placar do intervalo sem autores; fim com os gols (anulado sai, autor depois, SofaScore manda) e pênaltis', () => {
+test('GCs do SporTV: placar do intervalo e do fim com os gols por tempo (anulado sai, autor depois, SofaScore manda) e pênaltis', () => {
   const R = loadGcs();
   const events = [
     { gameId: 'game_1', type: 'goal', minute: "10'", data: { side: 'home' } },
@@ -106,11 +106,17 @@ test('GCs do SporTV: placar do intervalo sem autores; fim com os gols (anulado s
     { gameId: 'game_1', type: 'goal', minute: '45+2', data: { side: 'away', scorer: { name: 'Lyanco', ownGoal: true } } }
   ];
   const half = plain(R.resultView(gcGame, events));
-  assert.deepEqual([half.title, half.rows, half.home.score], ['COPA DO BRASIL - INTERVALO', [], 1]);
+  // Intervalo: os gols do 1º tempo; o 45+2 vira 47' e o mais recente fica em cima.
+  assert.deepEqual([half.title, half.sections.map(s => [s.tag, s.rows.map(r => [r.side, r.name, r.minute])]), half.home.score],
+    ['COPA DO BRASIL - INTERVALO', [['1T', [['away', 'Lyanco (contra)', "47'"], ['home', '95 Carlos', "10'"]]]], 1]);
   const ended = { ...gcGame, match: { ...gcGame.match, period: 'FINISHED' } };
-  assert.deepEqual(plain(R.resultView(ended, events).rows), [["95 CARLOS 10'", "LYANCO (CONTRA) 45+2'"]]);
-  const feed = { ...ended, sofascore: { goalList: [{ side: 'away', number: '14', name: 'Vitor Hugo', minute: '51' }] } };
-  assert.deepEqual(plain(R.resultView(feed, events).rows), [['', "14 VITOR HUGO 51'"]]);
+  assert.equal(R.resultView(ended, events).title, 'ENCERRADO');
+  // SofaScore: 2º tempo em cima do 1º; prorrogação ganha 1P e 2P.
+  const feed = { ...ended, sofascore: { goalList: [{ side: 'away', number: '14', name: 'Vitor Hugo', minute: '51' }, { side: 'home', number: '9', name: 'Pedro', minute: '45+2' }, { side: 'home', number: '7', name: 'Luiz', minute: '98' }, { side: 'away', number: '11', name: 'Ana', minute: '118' }] } };
+  assert.deepEqual(plain(R.resultView(feed, events).sections).map(s => [s.tag, s.rows.map(r => r.minute)]), [['2P', ["118'"]], ['1P', ["98'"]], ['2T', ["51'"]], ['1T', ["47'"]]]);
+  // O tempo do lance decide: 47' com o jogo no 2º tempo fica no 2T.
+  const second = [{ gameId: 'game_1', type: 'goal', minute: "47'", period: 'SECOND_HALF', data: { side: 'home', scorer: { name: 'B' } } }];
+  assert.equal(plain(R.resultView(ended, second).sections)[0].tag, '2T');
   assert.equal(loadGcs({ shootoutOutcome: () => ({ home: 4, away: 3 }) }).resultView(ended, []).title, 'FIM DE JOGO - PÊNALTIS 4 X 3');
 });
 
@@ -472,7 +478,7 @@ test('VAR do SporTV: checagem fica, decisão puxa o cartão; fim de jogo só lev
   assert.deepEqual(decision.map(item => [item.kind, item.name]), [['var', 'CARTÃO VERMELHO'], ['card', '6 AYRTON LUCAS']]);
   assert.deepEqual(plain(R.fromEvent({ type: 'var', data: { phase: 'clear' } }, {})), []);
   const game = kicks => ({ match: { period: 'FINISHED', scoreHome: 2, scoreAway: 2 }, teams: {}, penalties: { rounds: [{ id: 'r', home: kicks[0], away: kicks[1] }], activeRoundId: 'r' } });
-  assert.equal(R.resultView(game([[true], []]), []).title, 'FIM DE JOGO');
+  assert.equal(R.resultView(game([[true], []]), []).title, 'ENCERRADO');
   assert.match(R.resultView(game([[true, true, true, true], [false, false, true]]), []).title, /PÊNALTIS 4 X 1/);
 });
 

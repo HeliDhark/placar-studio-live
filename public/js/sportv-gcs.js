@@ -73,6 +73,47 @@
 
   // Gols com autor de cada lado: a lista do SofaScore manda; sem ela, os acontecimentos (gol anulado tira o último).
   const minuteText = value => { const clean = text(value); return /^\d+(\+\d+)?$/.test(clean) ? `${clean}'` : clean; };
+  // Gols por tempo (placar do intervalo/fim, como no ar em 01/12): 1T, 2T e, na prorrogação, 1P e 2P. O minuto do
+  // SofaScore "45+2" vira 47' e fica no 1º tempo; sem o tempo do lance, vale o minuto (até 45, 90, 105, 120).
+  const PERIOD_TAG = { FIRST_HALF: '1T', SECOND_HALF: '2T', EXTRA_FIRST: '1P', EXTRA_SECOND: '2P' };
+  const TAG_ORDER = ['1T', '2T', '1P', '2P'];
+  function goalMinute(raw) {
+    const clean = text(raw).replace(/['’]/g, '');
+    const m = clean.match(/^(\d+)(?:\+(\d+))?$/);
+    if (!m) return { base: 0, total: 0, label: clean };
+    const total = Number(m[1]) + Number(m[2] || 0);
+    return { base: Number(m[1]), total, label: `${total}'` };
+  }
+  function tagOf(period, base) {
+    if (PERIOD_TAG[period]) return PERIOD_TAG[period];
+    if (!base) return '';
+    return base <= 45 ? '1T' : base <= 90 ? '2T' : base <= 105 ? '1P' : '2P';
+  }
+  function goalSections(game, events) {
+    const goals = [];
+    const feed = game && game.sofascore && Array.isArray(game.sofascore.goalList) ? game.sofascore.goalList : [];
+    if (feed.length) feed.forEach((goal, order) => { const m = goalMinute(goal.minute); goals.push({ side: sideOf(goal.side), player: goal, minute: m, tag: tagOf('', m.base), order }); });
+    else {
+      const open = { home: [], away: [] };
+      (Array.isArray(events) ? events : []).filter(event => event && game && event.gameId === game.id).forEach((event, order) => {
+        const data = event.data || {};
+        const side = sideOf(data.side);
+        if (event.type === 'goal') { const m = goalMinute(event.minute); const goal = { side, player: data.scorer || null, minute: m, tag: tagOf(event.period, m.base), order }; goals.push(goal); open[side].push(goal); }
+        else if (event.type === 'goalCancel') { const gone = open[side].pop(); if (gone) goals.splice(goals.indexOf(gone), 1); }
+        else if (event.type === 'scorer') { const target = [...open[side]].reverse().find(goal => !goal.player); if (target) target.player = data; }
+      });
+    }
+    // Nome como no cadastro ("2 Tinga", "10 Josué"), como no ar.
+    const name = goal => { const p = goal.player || {}; const line = text(p.name) ? [text(p.number), text(p.name)].filter(Boolean).join(' ') : ''; return line ? `${line}${p.ownGoal ? ' (contra)' : ''}` : ''; };
+    const sections = TAG_ORDER.map(tag => ({ tag, rows: goals.filter(goal => goal.tag === tag && name(goal))
+      .sort((a, b) => b.minute.total - a.minute.total || b.order - a.order)
+      .map(goal => ({ side: goal.side, name: name(goal), minute: goal.minute.label })) })).filter(section => section.rows.length);
+    // Sem minuto nenhum (gol digitado sem relógio): um bloco só, sem etiqueta.
+    const loose = goals.filter(goal => !goal.tag && name(goal)).map(goal => ({ side: goal.side, name: name(goal), minute: goal.minute.label }));
+    if (loose.length) sections.unshift({ tag: '', rows: loose.reverse() });
+    // O tempo mais recente em cima.
+    return sections.reverse();
+  }
   function scorerLists(game, events) {
     const sides = { home: [], away: [] };
     const feed = game && game.sofascore && Array.isArray(game.sofascore.goalList) ? game.sofascore.goalList : [];
@@ -89,7 +130,7 @@
     const line = goal => (playerLine(goal.player) ? `${playerLine(goal.player)}${goal.player.ownGoal ? ' (CONTRA)' : ''}${minuteText(goal.minute) ? ` ${minuteText(goal.minute)}` : ''}` : '');
     return { home: sides.home.map(line).filter(Boolean), away: sides.away.map(line).filter(Boolean) };
   }
-  const MOMENTS = { FIRST_HALF: '1º TEMPO', HALF_TIME: 'INTERVALO', SECOND_HALF: '2º TEMPO', REG_END: 'FIM DO TEMPO REGULAMENTAR', EXTRA_FIRST: 'PRORROGAÇÃO', EXTRA_INTERVAL: 'INTERVALO DA PRORROGAÇÃO', EXTRA_SECOND: 'PRORROGAÇÃO', EXTRA_END: 'FIM DA PRORROGAÇÃO', PENALTY_WAIT: 'PÊNALTIS', PENALTIES: 'PÊNALTIS', FINISHED: 'FIM DE JOGO' };
+  const MOMENTS = { FIRST_HALF: '1º TEMPO', HALF_TIME: 'INTERVALO', SECOND_HALF: '2º TEMPO', REG_END: 'FIM DO TEMPO REGULAMENTAR', EXTRA_FIRST: 'PRORROGAÇÃO', EXTRA_INTERVAL: 'INTERVALO DA PRORROGAÇÃO', EXTRA_SECOND: 'PRORROGAÇÃO', EXTRA_END: 'FIM DA PRORROGAÇÃO', PENALTY_WAIT: 'PÊNALTIS', PENALTIES: 'PÊNALTIS', FINISHED: 'ENCERRADO' };
   function resultView(game, events) {
     const match = (game && game.match) || {};
     const P = (typeof window !== 'undefined' && window.Placar) || {};
@@ -101,11 +142,14 @@
     // Jogo de tempo único: sem a faixa "1º TEMPO" (não existe 2º).
     const single = Number(match.halves) === 1;
     const moment = shootout && done ? `FIM DE JOGO - PÊNALTIS ${shootout.home} X ${shootout.away}` : (single && match.period === 'FIRST_HALF') ? '' : MOMENTS[match.period] || '';
-    const goals = done ? scorerLists(game, events) : { home: [], away: [] };
-    const rows = Array.from({ length: Math.min(16, Math.max(goals.home.length, goals.away.length)) }, (_, i) => [goals.home[i] || '', goals.away[i] || '']);
+    // Gols por tempo no intervalo, nos fins de tempo e no fim de jogo (até 14 linhas).
+    const pause = ['HALF_TIME', 'REG_END', 'EXTRA_INTERVAL', 'EXTRA_END', 'PENALTY_WAIT', 'PENALTIES', 'FINISHED'].includes(match.period);
+    let left = 14;
+    const sections = pause ? goalSections(game, events).map(section => { const rows = section.rows.slice(0, Math.max(0, left)); left -= rows.length; return { ...section, rows }; }).filter(section => section.rows.length) : [];
+    const rows = sections.flatMap(section => section.rows);
     const score = value => Math.max(0, Math.floor(Number(value) || 0));
     const side = key => ({ name: teamName(game, key), crest: text(teamOf(game, key).crest) });
-    return { title: done ? moment : [upper(match.competition), moment].filter(Boolean).join(' - '), rows, home: { ...side('home'), score: score(match.scoreHome) }, away: { ...side('away'), score: score(match.scoreAway) } };
+    return { title: done ? moment : [upper(match.competition), moment].filter(Boolean).join(' - '), rows, sections, home: { ...side('home'), score: score(match.scoreHome) }, away: { ...side('away'), score: score(match.scoreAway) } };
   }
   // Pedido do "Placar embaixo": 'show' (com fixed/seconds), 'hide' ou '' — o primeiro pedido visto só marca a referência
   // (menos o fixo, que volta ao reabrir). Automático no intervalo e no fim.
@@ -347,19 +391,34 @@
   // Placar do intervalo/fim (pacote: 390–1528): linha dos times, filete ciano, faixa navy; gols e título em cima.
   function buildResult(view) {
     const node = make('sptv-res', root);
+    // Um gol por linha, agrupados por tempo (o mais recente em cima); minuto em ciano no meio (em cima do x), casa à
+    // esquerda, visitante à direita; etiqueta do tempo na última linha do bloco, à esquerda, e filete ciano embaixo.
+    const sections = view.sections || [];
     const n = view.rows.length;
-    const rowH = n > 5 ? Math.max(28, Math.floor(270 / n) - 4) : 46;
-    const rowStep = rowH + (n > 5 ? 4 : 5);
-    const titleTop = 830 - (n ? 1 + n * rowStep : 0);
+    const rowH = n > 6 ? Math.max(28, Math.floor(300 / n) - 2) : 48;
+    const rowStep = rowH + 2;
+    const LINE = 4;
+    const height = n * rowStep + sections.length * LINE;
+    const titleTop = 830 - (n ? height + 4 : 0);
     const el = { node, title: label(node, 'sptv-res-title', view.title, 551, titleTop, 815, 57), rows: [] };
-    view.rows.forEach((row, i) => {
-      const line = make('sptv-res-row', node);
-      box(line, 551, titleTop + 62 + i * rowStep, 815, rowH);
-      if (n > 5) line.style.fontSize = `${Math.max(20, Math.round(rowH * 0.62))}px`;
-      label(line, 'sptv-res-goal is-home', row[0], 12, 0, 360, rowH);
-      label(line, 'sptv-res-goal is-away', row[1], 443, 0, 360, rowH);
-      make('sptv-res-ball', line).innerHTML = `<svg width="${Math.min(24, rowH - 8)}" height="${Math.min(24, rowH - 8)}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#2dfcff" stroke-width="2"/><path d="M12 7l4.6 3.4-1.8 5.4H9.2L7.4 10.4z" fill="#2dfcff"/></svg>`;
-      el.rows.push(line);
+    let y = titleTop + 61;
+    sections.forEach(section => {
+      section.rows.forEach((row, i) => {
+        const last = i === section.rows.length - 1;
+        const line = make('sptv-res-row', node);
+        box(line, 496, y, 870, rowH + (last ? LINE + 2 : 0));
+        if (n > 6) line.style.fontSize = `${Math.max(20, Math.round(rowH * 0.62))}px`;
+        const band = make('sptv-res-band', line);
+        box(band, 55, 0, 815, rowH);
+        if (n > 6) band.style.fontSize = line.style.fontSize;
+        const home = row.side === 'home';
+        label(band, `sptv-res-goal is-${home ? 'home' : 'away'}`, row.name, home ? 12 : 461, 0, home ? 357 : 342, rowH);
+        label(band, 'sptv-res-minute', row.minute, home ? 386 : 389, 0, 52, rowH);
+        if (last && section.tag) label(line, 'sptv-res-tag', section.tag, 0, 0, 55, rowH);
+        if (last) box(make('sptv-res-line', line), 0, rowH + 1, 870, LINE);
+        el.rows.push(line);
+        y += rowStep + (last ? LINE : 0);
+      });
     });
     el.main = make('sptv-res-main', node);
     box(el.main, 390, 891, 1139, 100);
