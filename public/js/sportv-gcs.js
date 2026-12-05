@@ -389,11 +389,15 @@
   const leaveTime = item => (item.kind === 'author' ? AUTHOR_END : STRETCH_END + item.hold);
   function finishGc(target) { if (current !== target) return; if (target.el) target.el.node.remove(); current = null; next(); }
   let frozen = null;
+  // Autor do gol como no ar em 01/12 (37:06): o quadrado do escudo fica menos tempo parado que na medida de 01/11
+  // (bordas somem em 470 ms, achata em 860, completo em 1230): o relógio da animação corre mais nesse trecho.
+  const AUTHOR_WARP = [[0, 0], [300, 300], [470, 790], [860, 1050], [100000, 100190]];
   function frameGc(at) {
     if (!current || !current.el) return;
     const { item, el } = current;
     const s = el.shape;
-    const t = frozen === null ? at - current.start : frozen;
+    const raw = frozen === null ? at - current.start : frozen;
+    const t = item.kind === 'author' ? track(AUTHOR_WARP, raw) : raw;
     const a = gcAt(t);
     // Peças de outra altura (cartão, substituição): mesma entrada, encaixada no lugar delas.
     const shift = s.y + s.h - BASE.bottom;
