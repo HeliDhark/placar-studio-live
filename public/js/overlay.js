@@ -569,7 +569,9 @@
       const sportvReached = fresh.filter(event => event.type === 'period' && event.gameId === game.id).map(event => (event.data || {}).to).pop();
       sportvGcs.result(visual.lowScoreShow || {}, game, list, { active: true, autoPeriod: visual.lowScoreAuto !== false ? sportvReached : '', onChange: () => renderScoreboard() });
       // Pré-jogo (botão Apresentação): o placar e os GCs esperam; escalação e placar embaixo têm a vez.
-      if (window.PlacarSportvIntro) window.PlacarSportvIntro.update(visual.introShow || {}, visual.sportvIntro || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy(), onChange: () => renderScoreboard() });
+      // Desenho "grande" (Premiere 2026): a Apresentação vai para as faixas (sportv-texts) e esta fica quieta.
+      const introBig = (visual.sportvIntro || {}).style === 'big';
+      if (window.PlacarSportvIntro) window.PlacarSportvIntro.update(introBig ? { ...(visual.introShow || {}), action: 'hide' } : visual.introShow || {}, visual.sportvIntro || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy(), onChange: () => renderScoreboard() });
       sportvFullTurn(visual);
       // Tabela: completa no meio ou mini no canto do placar; o placar sai e volta depois.
       if (window.PlacarSportvTable) window.PlacarSportvTable.update(((visual.tableShow || {}).style === 'columns' || (visual.tableShow || {}).style === 'mini2' || (visual.tableShow || {}).groupId === 'grid') && visual.tableShow.action === 'show' ? { ...visual.tableShow, action: 'hide' } : visual.tableShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy(), defer: sportvRoundBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
@@ -743,7 +745,7 @@
     if (request.mode === 'weather') match.attendance = '';
     return { ...game, match };
   };
-  const sportvTextRequests = visual => ({ name: visual.nameShow, interview: visual.interviewShow, text: visual.textShow, matchup: visual.matchupShow, result: visual.resultShow, venue: visual.venueShow, officials: visual.officialsShow, lineup: visual.lineupBarShow });
+  const sportvTextRequests = visual => ({ name: visual.nameShow, interview: visual.interviewShow, text: visual.textShow, matchup: visual.matchupShow, result: visual.resultShow, presentation: (visual.sportvIntro || {}).style === 'big' ? visual.introShow : {}, venue: visual.venueShow, officials: visual.officialsShow, lineup: visual.lineupBarShow });
   const sportvMoreRequests = visual => ({ motm: visual.motmShow, crowd: visual.crowdShow, poll: visual.pollShow, promo: visual.promoShow, next: visual.nextShow, scorers: visual.scorersShow, countdown: visual.countdownShow, ticker: visual.tickerShow });
   // Tela cheia nova com outra no ar: a que está sai e a nova entra em seguida (o pedido não se perde).
   let sportvFullIds = null;

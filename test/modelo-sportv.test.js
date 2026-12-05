@@ -604,3 +604,13 @@ test('Autor do gol do SporTV: "2 GOLS" no jogo a partir do segundo, ou os gols n
   const catalog = { competitions: [{ id: 'br', scorers: [{ name: 'Memphis Depay', goals: 12 }] }] };
   assert.equal(label(events[2], 'competition', catalog), '12 GOLS NO CAMPEONATO');
 });
+
+test('Apresentação grande (Premiere 2026): competição - rodada, os times e o estádio com a cidade', () => {
+  const window = { Placar: {} };
+  const ctx = require('vm').createContext({ window, console });
+  require('vm').runInContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'js', 'sportv-texts.js'), 'utf8'), ctx);
+  const R = window.PlacarSportvTextRules;
+  const game = { match: { competition: 'Campeonato Brasileiro', round: '35ª Rodada', stadium: 'Neo Química Arena', city: 'São Paulo' }, teams: { home: { name: 'Corinthians' }, away: { name: 'Botafogo' } } };
+  const view = R.presentationView(game, { teams: [] });
+  assert.deepEqual(JSON.parse(JSON.stringify([view.big, view.title, view.home.name, view.away.name, view.bottom])), [true, ['BRASILEIRÃO - 35ª RODADA'], 'CORINTHIANS', 'BOTAFOGO', 'NEO QUÍMICA ARENA, SÃO PAULO']);
+});

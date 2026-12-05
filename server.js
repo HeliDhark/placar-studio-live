@@ -1818,6 +1818,8 @@ function migrateState(value) {
   value.visual.sportvIntro = {
     line: sportvIntro.line === undefined ? 'AGORA' : cleanText(sportvIntro.line, 30),
     logos: ['both', 'sportv', 'premiere', 'none', 'custom'].includes(sportvIntro.logos) ? sportvIntro.logos : 'both',
+    // Desenho da Apresentação: no pé da tela (2025) ou grande no alto (Premiere 2026).
+    style: sportvIntro.style === 'big' ? 'big' : 'foot',
     // Até duas logos próprias (imagem, até 700 KB cada).
     custom: (Array.isArray(sportvIntro.custom) ? sportvIntro.custom : []).map(cleanImage).filter(image => image && image.length <= 700 * 1024).slice(0, 2)
   };

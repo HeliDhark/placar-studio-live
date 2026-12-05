@@ -66,6 +66,22 @@
     const scorer = scorers.home || scorers.away ? scorers : null;
     return { kind: 'duel', title: [text(request.title) || snap.title.replace(' · ', ' - ').replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), scorer ? '' : snap.body].filter(Boolean).slice(0, 2), scorer, home: { name: upper(names[0].name) || snap.home.abbr, crest: snap.home.crest }, away: { name: upper(names[1].name) || snap.away.abbr, crest: snap.away.crest }, score: [snap.home.score, snap.away.score], bottom: '' };
   }
+  // Apresentação grande (Premiere 2026, 01/12 29:56): "BRASILEIRÃO - 35ª RODADA", os dois times e o estádio/cidade.
+  function presentationView(game, catalog) {
+    const match = (game && game.match) || {};
+    const teams = (catalog && catalog.teams) || [];
+    const side = key => {
+      const team = (game && game.teams && game.teams[key]) || {};
+      const banco = teams.find(item => item.id === team.catalogTeamId) || {};
+      return { name: upper(team.name) || upper(banco.name), crest: text(team.crest) || text(banco.crest), stadium: text(banco.stadium), city: text(team.city) || text(banco.city) };
+    };
+    const home = side('home');
+    const away = side('away');
+    if (!home.name || !away.name) return null;
+    const title = [shortName(match.competition), upper(match.round)].filter(Boolean).join(' - ');
+    const bottom = upper([text(match.stadium) || home.stadium, text(match.city) || home.city].filter(Boolean).join(', '));
+    return { kind: 'duel', big: true, title: [title].filter(Boolean), home: { name: home.name, crest: home.crest }, away: { name: away.name, crest: away.crest }, score: null, bottom };
+  }
   // Temperatura: só o número ganha "°C" ou "°F"; com texto junto ("24 nublado"), o grau entra depois do número.
   function weatherText(value, unit = 'C') {
     const clean = upper(value).replace(/º/g, '°');
@@ -152,7 +168,7 @@
   const LINE_MS = 3200;
   const LINE_SWAP = 500;
 
-  window.PlacarSportvTextRules = { slots, nameView, interviewView, newsView, matchupView, resultView, weatherView, weatherText, officialsView, lineupView, lineName, track, M, OUT_MS, enterMs };
+  window.PlacarSportvTextRules = { slots, nameView, interviewView, newsView, matchupView, resultView, presentationView, weatherView, weatherText, officialsView, lineupView, lineName, track, M, OUT_MS, enterMs };
   if (typeof document === 'undefined') return;
 
   // ---- Desenho ----
@@ -288,6 +304,25 @@
       el.img = [crest(el.imgClip, view.home.crest), crest(el.imgClip, view.away.crest)];
     },
     duel() {
+      if (view.big) {
+        // Apresentação Premiere 2026 (01/12, 29:56): faixa de 1378 × 190 no alto, título azul em cima, local em ciano embaixo.
+        el.top = make('sptv-tx-navy', el.node);
+        el.topH = 80;
+        el.topIn = box(make('', el.top), 0, 0, 1378, 80);
+        label(el.topIn, 'sptv-tx-it is-center is-white', view.title[0] || '', 12, 4, 1354, 72, 47);
+        el.bottom = make('sptv-tx-navy', el.node);
+        el.bottomIn = label(el.bottom, 'sptv-tx-it is-cyan is-center', view.bottom, 10, 0, 1358, 65, 38);
+        el.plate = make('sptv-tx-plate', el.node);
+        el.names = [label(el.plate, 'sptv-tx-pop is-ink is-right', view.home.name, 150, 0, 459, 190, 52), label(el.plate, 'sptv-tx-pop is-ink', view.away.name, 759, 0, 470, 190, 52)];
+        el.cross = box(make('sptv-tx-x', el.plate), 0, 0, 64, 190);
+        label(el.cross, 'sptv-tx-pop is-cyan is-center', 'X', 0, 0, 64, 186, 62);
+        el.edge = make('sptv-tx-edge', el.node);
+        el.foot = make('sptv-tx-navy is-deep', el.node);
+        el.open = [openBox(el.node, 'light'), openBox(el.node, 'light')];
+        el.imgClip = make('sptv-tx-clip', el.node);
+        el.img = [crest(el.imgClip, view.home.crest), crest(el.imgClip, view.away.crest)];
+        return;
+      }
       el.top = make('sptv-tx-navy', el.node);
       const count = view.title.length;
       el.topH = view.scorer ? 92 : count > 1 ? 88 : count ? 56 : 0;
@@ -499,37 +534,40 @@
     duel(t) {
       const u = t - 960;
       const squash = track(M.squash, u);
-      const wide = view.score ? 1138 : 928;
-      const left = view.score ? 390 : 496;
-      const bandH = view.score ? 84 : 78;
-      const bandTop = view.score ? 890 : 892;
-      const half = mix(156, wide / 2, track(M.duelW, u) * squash);
-      const size = mix(156, bandH, squash);
-      const top = mix(820, bandTop, squash);
+      // Apresentação grande (Premiere 2026): mesmas etapas, caixas ~2,2× maiores e a faixa no alto (370–560).
+      const big = Boolean(view.big);
+      const wide = big ? 1378 : view.score ? 1138 : 928;
+      const left = big ? 276 : view.score ? 390 : 496;
+      const bandH = big ? 190 : view.score ? 84 : 78;
+      const bandTop = big ? 370 : view.score ? 890 : 892;
+      const openHalf = big ? 337 : 156;
+      const half = mix(openHalf, wide / 2, track(M.duelW, u) * squash);
+      const size = mix(big ? 352 : 156, bandH, squash);
+      const top = mix(big ? 290 : 820, bandTop, squash);
       el.open.forEach(b => { b.node.style.display = u < 75 ? '' : 'none'; });
       paintPair(t, 960 - (view.score ? 1 : 0), top, half, size);
       const w = wide * (u >= 50 ? track(M.duelW, u) : 0);
       box(el.plate, 959.5 - w / 2, bandTop, w, bandH);
       el.plate.style.setProperty('--shift', `${((w - wide) / 2).toFixed(1)}px`);
-      box(el.cross, wide / 2 - 17, 0, 34, bandH);
+      box(el.cross, wide / 2 - (big ? 32 : 17), 0, big ? 64 : 34, bandH);
       el.names.forEach(node => { node.style.opacity = track(M.duelName, u).toFixed(3); });
       if (el.scores) el.scores.forEach((node, i) => { const k = track(M.score, u); node.style.opacity = k.toFixed(3); node.style.transform = `translateX(${((1 - k) * (i ? -26 : 26)).toFixed(1)}px)`; });
       const topK = track(M.duelTop, u);
-      const topBase = bandTop - (view.score ? 4 : 0);
-      box(el.top, 959 - 407, topBase - el.topH * topK, 814, el.topH * topK);
+      const topBase = bandTop - (view.score ? 4 : big ? 5 : 0);
+      box(el.top, big ? left : 959 - 407, topBase - el.topH * topK, big ? wide : 814, el.topH * topK);
       el.topIn.style.transform = `translateY(${((topK - 1) * 10).toFixed(1)}px)`;
       const low = track(M.duelBottom, u);
-      box(el.edge, left, bandTop + bandH, u >= 230 ? wide : 0, view.score ? 8 : 5);
-      box(el.bottom, left, bandTop + bandH + 5, view.bottom ? wide : 0, 51 * low);
+      box(el.edge, left, bandTop + bandH, u >= 230 ? wide : 0, view.score || big ? 8 : 5);
+      box(el.bottom, left, bandTop + bandH + (big ? 8 : 5), view.bottom ? wide : 0, (big ? 65 : 51) * low);
       el.bottomIn.style.transform = `translateY(${((low - 1) * 20).toFixed(1)}px)`;
       box(el.foot, left, bandTop + bandH + 8, view.score && u >= 230 ? wide : 0, 12);
       const enter = track(M.crest, t);
       const clipLeft = 960 - half;
       box(el.imgClip, clipLeft, top, half * 2, size);
-      const s = mix(118, view.score ? 94 : 96, squash);
+      const s = mix(big ? 260 : 118, big ? 196 : view.score ? 94 : 96, squash);
       const from = half - s / 2;
       const rest = [half / 2 - s / 2, half * 1.5 - s / 2];
-      const final = view.score ? [-18, half * 2 - 74] : [-10, half * 2 - 80];
+      const final = big ? [-26, half * 2 - s + 24] : view.score ? [-18, half * 2 - 74] : [-10, half * 2 - 80];
       el.img.forEach((img, i) => { const x = u > 0 ? mix(rest[i], final[i], squash) : mix(from, rest[i], enter); Object.assign(img.style, { left: `${x.toFixed(1)}px`, top: `${((size - s) / 2).toFixed(1)}px`, width: `${s.toFixed(1)}px`, height: `${s.toFixed(1)}px`, opacity: enter > 0 ? '1' : '0', clipPath: u > 0 || enter >= 1 ? '' : i ? `inset(0 0 0 ${Math.max(0, half - x).toFixed(0)}px)` : `inset(0 ${Math.max(0, x + s - half).toFixed(0)}px 0 0)` }); });
     },
     officials(t) {
@@ -647,6 +685,7 @@
     text: (request, game) => newsView(request, game),
     matchup: (request, game, state) => matchupView(request, game, state.catalog),
     result: (request, game, state) => resultView(request, game, state.catalog),
+    presentation: (request, game, state) => presentationView(game, state.catalog),
     venue: (request, game) => weatherView(game, request),
     officials: (request, game) => officialsView(game),
     lineup: (request, game) => lineupView((request.mode === 'both' ? ['home', 'away'] : [request.mode === 'away' ? 'away' : 'home']).map(side => window.Placar.model3LineupSnapshot(game, side)))
