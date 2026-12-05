@@ -188,6 +188,9 @@
     const squeeze = () => { inner.style.transform = ''; inner.style.transformOrigin = ''; if (inner.scrollWidth > w) { inner.style.transformOrigin = '0 50%'; inner.style.transform = `scaleX(${(w / inner.scrollWidth).toFixed(3)})`; } };
     squeeze();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(squeeze);
+    // Montado escondido (o campinho só aparece depois), a largura medida era 0 e o nome comprido vazava:
+    // mede de novo quando a faixa ganha tamanho na tela.
+    if (window.ResizeObserver) new ResizeObserver(squeeze).observe(node);
     return node;
   }
   function captain(parent, x, y, size, dark) {
