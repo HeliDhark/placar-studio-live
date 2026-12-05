@@ -59,10 +59,10 @@
     const names = ['home', 'away'].map(side => request.mode === 'other'
       ? ((catalog && catalog.teams) || []).find(team => team.id === request[side + 'Id']) || { name: request[side + 'Name'] }
       : teamOf(game, side));
-    // Como no ar (Premiere, 01/12): título e texto como foram digitados ("Brasileirão - 35ª Rodada - Encerrado"); o autor do
-    // gol vem numa linha cinza com a bola embaixo do título.
+    // Como no ar (Premiere, 01/12): o título como foi digitado ("Brasileirão - 35ª Rodada - Encerrado"), o texto em
+    // maiúsculas ("ENCERRADO"); o autor do gol vem numa linha cinza com a bola embaixo do título.
     const scorer = text(request.scorer);
-    return { kind: 'duel', title: [text(request.title) || snap.title.replace(' · ', ' - ').replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), scorer ? '' : text(request.body)].filter(Boolean).slice(0, 2), scorer, home: { name: upper(names[0].name) || snap.home.abbr, crest: snap.home.crest }, away: { name: upper(names[1].name) || snap.away.abbr, crest: snap.away.crest }, score: [snap.home.score, snap.away.score], bottom: '' };
+    return { kind: 'duel', title: [text(request.title) || snap.title.replace(' · ', ' - ').replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), scorer ? '' : snap.body].filter(Boolean).slice(0, 2), scorer, home: { name: upper(names[0].name) || snap.home.abbr, crest: snap.home.crest }, away: { name: upper(names[1].name) || snap.away.abbr, crest: snap.away.crest }, score: [snap.home.score, snap.away.score], bottom: '' };
   }
   // Temperatura: só o número ganha "°C" ou "°F"; com texto junto ("24 nublado"), o grau entra depois do número.
   function weatherText(value, unit = 'C') {
