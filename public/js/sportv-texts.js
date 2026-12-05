@@ -61,7 +61,9 @@
       : teamOf(game, side));
     // Como no ar (Premiere, 01/12): o título como foi digitado ("Brasileirão - 35ª Rodada - Encerrado"), o texto em
     // maiúsculas ("ENCERRADO"); o autor do gol vem numa linha cinza com a bola embaixo do título.
-    const scorer = text(request.scorer);
+    // Bola no centro (em cima do x): autor da casa à esquerda dela, do visitante à direita.
+    const scorers = { home: text(request.scorerHome) || text(request.scorer), away: text(request.scorerAway) };
+    const scorer = scorers.home || scorers.away ? scorers : null;
     return { kind: 'duel', title: [text(request.title) || snap.title.replace(' · ', ' - ').replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), scorer ? '' : snap.body].filter(Boolean).slice(0, 2), scorer, home: { name: upper(names[0].name) || snap.home.abbr, crest: snap.home.crest }, away: { name: upper(names[1].name) || snap.away.abbr, crest: snap.away.crest }, score: [snap.home.score, snap.away.score], bottom: '' };
   }
   // Temperatura: só o número ganha "°C" ou "°F"; com texto junto ("24 nublado"), o grau entra depois do número.
@@ -294,9 +296,12 @@
         // Título na faixa azul e o autor do gol na linha cinza, com a bola (medido em 9:28).
         label(el.topIn, 'sptv-tx-it is-center is-white', view.title[0] || '', 12, 2, 790, 44, 30);
         const row = box(make('sptv-tx-scorer', el.topIn), 0, 46, 814, 46);
-        const line = box(make('sptv-tx-scorer-in', row), 0, 0, 814, 46);
-        make('', line, 'span').textContent = view.scorer;
-        make('sptv-tx-ball', line, 'i');
+        // O centro da tela (960) cai em 408 dentro da faixa de 814 que começa em 552.
+        box(make('sptv-tx-ball', row, 'i'), 408 - 21, 2, 42, 42);
+        const home = box(make('sptv-tx-scorer-in is-right', row), 0, 0, 408 - 21 - 14, 46);
+        home.textContent = view.scorer.home;
+        const away = box(make('sptv-tx-scorer-in', row), 408 + 21 + 14, 0, 814 - (408 + 21 + 14), 46);
+        away.textContent = view.scorer.away;
       } else view.title.forEach((value, i) => label(el.topIn, `sptv-tx-it is-center ${count > 1 && i === 0 ? 'is-cyan' : 'is-white'}`, value, 12, count > 1 ? 4 + i * 40 : 4, 790, count > 1 ? 40 : 48, 34));
       el.bottom = make('sptv-tx-tag is-flat', el.node);
       el.bottomIn = label(el.bottom, 'sptv-tx-it is-white is-center', view.bottom, 10, 0, 908, 51, 35);
