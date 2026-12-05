@@ -312,7 +312,7 @@
       // Visitante espelha o mandante: as bolinhas terminam na borda direita (com 1 só, nas alternadas, ela fica na
       // direita; antes ia para o começo da metade, colada no placar). Com 5, dá o mesmo lugar de antes.
       const at = i => (side === 'home' ? 33 + i * step : 1060 - (marks.length - 1 - i) * step);
-      marks.forEach((mark, i) => { box(make(`sptv-pen-dot${mark === true ? ' is-in' : mark === false ? ' is-out' : ''}`, low), at(i), 17, 45, 45).textContent = mark === false ? '×' : ''; });
+      marks.forEach((mark, i) => { box(make(`sptv-pen-dot${mark === true ? ' is-in' : mark === false ? ' is-out' : ''}`, low), at(i), 17, 45, 45); });
       if (view.winner === side) box(make('sptv-mo-bright', low), side === 'home' ? 0 : 622, 72, 516, 6);
     });
     return node;
