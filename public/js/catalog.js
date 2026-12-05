@@ -1499,29 +1499,32 @@
       event.target.value = '';
       control.toast(`Times de ${source.name} marcados. Tire ou acrescente à mão e salve.`);
     });
-    // Estádio e cidade dos participantes que vieram do SofaScore (só preenche o que está vazio).
-    $('#catalogCompetitionVenues').addEventListener('click', async () => {
+    // Estádio e cidade dos participantes que vieram do SofaScore (só preenche o que está vazio). Roda pelo botão e
+    // sozinho depois de cada importação da competição (edição antiga e chave não abrem a página de cada time).
+    async function fillVenues(competitionId, after = '') {
       const button = $('#catalogCompetitionVenues');
       const status = $('#catalogCompetitionImportStatus');
-      const competition = (catalog().competitions || []).find(item => item.id === selected.competitions);
-      if (!competition) return control.toast('Salve a competição primeiro.', true);
+      const say = text => { if (selected.competitions === competitionId) status.textContent = [after, text].filter(Boolean).join(' · '); };
+      const competition = (catalog().competitions || []).find(item => item.id === competitionId);
+      if (!competition) { if (!after) control.toast('Salve a competição primeiro.', true); return; }
       const teams = (catalog().teams || []).filter(team => (competition.participantIds || []).includes(team.id));
       const ids = [...new Set(teams.filter(team => !team.stadium || !team.city).map(team => String((team.externalIds || {}).sofascore || '')).filter(id => /^\d{1,12}$/.test(id)))].slice(0, 400);
-      if (!ids.length) { status.textContent = teams.length ? 'Todos os times já têm estádio e cidade (ou não vieram do SofaScore).' : 'A competição ainda não tem times.'; return; }
+      if (!ids.length) { if (!after) say(teams.length ? 'Todos os times já têm estádio e cidade (ou não vieram do SofaScore).' : 'A competição ainda não tem times.'); return; }
       button.disabled = true;
-      status.textContent = 'Pedindo ao alimentador do Windows…';
+      say('Buscando estádios e cidades…');
       try {
-        const data = await runImport('venues', '', job => { status.textContent = job.total ? `Buscando estádios… ${job.done} de ${job.total}` : job.message || 'Buscando no SofaScore…'; }, ids.join(','));
+        const data = await runImport('venues', '', job => say(job.total ? `Buscando estádios… ${job.done} de ${job.total}` : 'Buscando estádios e cidades…'), ids.join(','));
         const { catalog: next, changed } = window.PlacarCatalogApply.applyVenues(catalog(), data.venues);
-        status.textContent = `${changed} time(s) com estádio e cidade preenchidos.`;
-        if (changed) persist(next, `${changed} time(s) com estádio e cidade.`);
+        say(`${changed} time(s) com estádio e cidade.`);
+        if (changed) persist(next, after ? '' : `${changed} time(s) com estádio e cidade.`);
       } catch (error) {
-        status.textContent = error.message;
-        control.toast(error.message, true);
+        say(`Estádios: ${error.message}`);
+        if (!after) control.toast(error.message, true);
       } finally {
         button.disabled = false;
       }
-    });
+    }
+    $('#catalogCompetitionVenues').addEventListener('click', () => fillVenues(selected.competitions));
     $('#catalogCompetitionImport').addEventListener('click', async () => {
       const button = $('#catalogCompetitionImport');
       const status = $('#catalogCompetitionImportStatus');
@@ -1540,6 +1543,7 @@
         const { catalog: next, summary } = window.PlacarCatalogApply.importCompetition(catalog(), target.competitionId, data);
         status.textContent = `${summary.teams} time(s) importado(s): ${summary.created} novo(s), ${summary.players} jogador(es).`;
         persist(next, `${data.name}: ${summary.teams} times importados.`);
+        fillVenues(target.competitionId, status.textContent);
       } catch (error) {
         if (!target.current()) return;
         status.textContent = error.message;
@@ -1640,6 +1644,8 @@
           if (item && basics) { item.name = data.name || item.name; item.logo = item.logo || sofaLogo(id); }
           persist(next, `${data.name}: ${summary.teams} times importados.`);
           parts.push(`${summary.teams} times (${summary.created} novos, ${summary.players} jogadores)`);
+          // Com a chave junto, a busca dos estádios vem depois dela (uma vez só).
+          if (!wantCup) setTimeout(() => fillVenues(target.competitionId, 'Times importados'), 0);
         }
         if (wantCup) {
           sofaStatus('Importando a chave…');
@@ -1678,6 +1684,7 @@
         status.textContent = `Chave importada: ${cup.phases.map(phase => names[phase.key]).join(', ')} · ${ties} confronto(s) · ${created} time(s) novo(s).`;
         if (knockoutEditor) knockoutEditor.load(competition);
         persist(next, `${competition.name}: chave importada do SofaScore.`);
+        fillVenues(target.competitionId, 'Chave importada');
       } catch (error) {
         if (!target.current()) return;
         status.textContent = error.message;
