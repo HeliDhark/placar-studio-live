@@ -18,9 +18,9 @@ const H = window.PlacarGeoH2hRules;
 const S = window.PlacarGeoScorersRules;
 const plain = value => JSON.parse(JSON.stringify(value));
 
-test('artilharia manual ordena jogadores sem competição vinculada nem importação', () => {
+test('artilharia manual sem competição vinculada nem importação: vale a ordem montada no painel', () => {
   const view = S.scorersView({ match: {} }, {}, { manual: true, rows: [{ name: 'Bia', goals: 2 }, { name: 'Lia', goals: 7 }] });
-  assert.deepEqual(plain(view.players.map(p => [p.name, p.goals])), [['LIA', 7], ['BIA', 2]]);
+  assert.deepEqual(plain(view.players.map(p => [p.name, p.goals])), [['BIA', 2], ['LIA', 7]]);
 });
 
 const VIT = { id: '1962', name: 'Vitória', code: 'VIT' };

@@ -1713,12 +1713,25 @@
     const scorerRow = (item = {}) => {
       const row = document.createElement('div');
       row.className = 'scorer-row';
-      row.innerHTML = '<b></b><input data-scorer="name" maxlength="60" placeholder="Jogador"><input data-scorer="team" maxlength="60" placeholder="Time"><input data-scorer="goals" type="number" min="0" max="999" placeholder="Gols"><button type="button" title="Tirar">✕</button>';
+      // Alça para arrastar (e ↑ ↓ no celular): no modo manual a arte usa esta ordem.
+      row.draggable = true;
+      row.innerHTML = '<span class="scorer-grip" title="Arraste para mudar a ordem">⠿</span><b></b><input data-scorer="name" maxlength="60" placeholder="Jogador"><input data-scorer="team" maxlength="60" placeholder="Time"><input data-scorer="goals" type="number" min="0" max="999" placeholder="Gols"><span class="scorer-move"><button type="button" data-move="-1" title="Subir">↑</button><button type="button" data-move="1" title="Descer">↓</button></span><button type="button" data-remove title="Tirar">✕</button>';
       row.querySelector('[data-scorer="name"]').value = item.name || '';
       row.querySelector('[data-scorer="team"]').value = item.team || '';
       row.querySelector('[data-scorer="goals"]').value = item.goals ?? '';
       row.dataset.extra = JSON.stringify({ teamId: item.teamId || '', crest: item.crest || '', photo: item.photo || '' });
-      row.querySelector('button').addEventListener('click', () => { row.remove(); numberScorers(); });
+      row.querySelector('[data-remove]').addEventListener('click', () => { row.remove(); numberScorers(); });
+      row.querySelectorAll('[data-move]').forEach(button => button.addEventListener('click', () => {
+        const up = Number(button.dataset.move) < 0;
+        const other = up ? row.previousElementSibling : row.nextElementSibling;
+        if (!other) return;
+        if (up) other.before(row); else other.after(row);
+        numberScorers();
+      }));
+      // Só arrasta pela alça (os campos continuam editáveis).
+      row.addEventListener('pointerdown', event => { row.draggable = Boolean(event.target.closest('.scorer-grip')); });
+      row.addEventListener('dragstart', event => { row.classList.add('is-dragging'); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', ''); });
+      row.addEventListener('dragend', () => { row.classList.remove('is-dragging'); numberScorers(); });
       return row;
     };
     const numberScorers = () => $$('#scorersList .scorer-row').forEach((row, index) => { row.querySelector('b').textContent = String(index + 1); });
@@ -1732,7 +1745,20 @@
       if (message) control.toast(message);
     };
     $('#scorersList').addEventListener('scorers-fill', event => fillScorers(event.detail));
+    $('#scorersList').addEventListener('dragover', event => {
+      const dragging = $('#scorersList .scorer-row.is-dragging');
+      if (!dragging) return;
+      event.preventDefault();
+      const after = $$('#scorersList .scorer-row:not(.is-dragging)').find(row => { const rect = row.getBoundingClientRect(); return event.clientY < rect.top + rect.height / 2; });
+      if (after) after.before(dragging); else $('#scorersList').appendChild(dragging);
+      numberScorers();
+    });
     $('#scorersAdd').addEventListener('click', () => { $('#scorersList').appendChild(scorerRow()); numberScorers(); });
+    $('#scorersSort').addEventListener('click', () => {
+      const goalsOf = row => Number(row.querySelector('[data-scorer="goals"]').value) || 0;
+      $$('#scorersList .scorer-row').sort((a, b) => goalsOf(b) - goalsOf(a)).forEach(row => $('#scorersList').appendChild(row));
+      numberScorers();
+    });
     $('#scorersSave').addEventListener('click', () => {
       const rows = readScorers();
       if (game().match.scorersMode !== 'manual') return saveScorers(rows, 'Artilharia salva na competição.');

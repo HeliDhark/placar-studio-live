@@ -373,7 +373,11 @@ body[data-active-page="live"] .page-heading p{display:none}
 
 /* Artilharia editável (Ao vivo → Apresentação). */
 .scorers-edit{display:grid;gap:6px;margin:8px 0}
-.scorers-edit .scorer-row{display:grid;grid-template-columns:28px 1fr 1fr 80px 32px;gap:8px;align-items:center}
+.scorers-edit .scorer-row{display:grid;grid-template-columns:18px 28px 1fr 1fr 80px 52px 32px;gap:8px;align-items:center}
+.scorers-edit .scorer-grip{cursor:grab;color:var(--muted);font-size:18px;text-align:center;user-select:none}
+.scorers-edit .scorer-row.is-dragging{opacity:.45}
+.scorers-edit .scorer-move{display:flex;gap:2px}
+.scorers-edit .scorer-move button{color:var(--muted);font-size:15px;padding:0 4px}
 .scorers-edit .scorer-row b{color:var(--muted);text-align:center}
 .scorers-edit .scorer-row button{border:0;background:transparent;color:#ff7a7a;font-weight:800;cursor:pointer;font-size:16px}
 

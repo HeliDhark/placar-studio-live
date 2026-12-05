@@ -12,7 +12,9 @@
     const competitions = (catalog && catalog.competitions) || [];
     const id = request.competitionId || (game && game.match && game.match.catalogCompetitionId) || '';
     const competition = competitions.find(item => item.id === id);
-    const list = ((request.manual ? request.rows : competition?.scorers) || []).filter(item => item && item.name).slice().sort((a, b) => b.goals - a.goals);
+    // Manual: vale a ordem montada no painel (arrastar); da competição/SofaScore, por gols.
+    const base = ((request.manual ? request.rows : competition?.scorers) || []).filter(item => item && item.name).slice();
+    const list = request.manual ? base : base.sort((a, b) => b.goals - a.goals);
     if (!list.length) return null;
     const teams = (catalog && catalog.teams) || [];
     const count = request.kind === 'corner' ? 5 : 10;
