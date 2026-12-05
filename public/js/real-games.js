@@ -56,6 +56,8 @@
     });
   }
   function selectedRound(catalog, competition, live, selection) {
+    // "Próximos jogos" (Jogos da rodada): a lista já vem montada pelo painel, de uma ou mais competições.
+    if (selection && selection.upcoming === true) return { round: 0, stage: selection.stage || 'Próximos jogos', games: Array.isArray(selection.games) ? selection.games : [] };
     const calendar = calendarOf(competition, live);
     if (!calendar || !sameSeason(competition.sofaSeason, selection)) return { games: [] };
     return { ...selection, games: calendarGames(catalog, calendar, selection) };
@@ -173,9 +175,20 @@
   }
   // Próximos de uma competição: ao vivo não entra; primeiro os de data mais perto.
   const upcoming = (state, competitionId, max = 4) => list(state).filter(entry => entry.competitionId === competitionId && entry.status === 'pending').slice(0, max);
+  // Próximos jogos de uma ou mais competições, do mais cedo ao mais tarde (sem data no fim), no formato da rodada.
+  function upcomingRound(state, competitionIds, max = 10) {
+    const ids = new Set((competitionIds || []).filter(Boolean));
+    const rows = list(state).filter(entry => ids.has(entry.competitionId) && entry.status === 'pending' && entry.home && entry.away);
+    rows.sort((a, b) => (a.startAt || Infinity) - (b.startAt || Infinity));
+    return rows.slice(0, Math.max(1, Math.min(16, Number(max) || 10))).map(entry => ({
+      homeId: entry.home.id || '', awayId: entry.away.id || '', homeName: entry.home.name || '', awayName: entry.away.name || '',
+      startAt: entry.startAt || 0, status: 'pending', eventId: entry.eventId || '', stadium: entry.stadium || '', city: entry.city || '',
+      ...(ids.size > 1 ? { competition: entry.competition } : {})
+    }));
+  }
 
   const prepareFixtures = (state, competition) => competition ? list(state, competition) : [];
-  window.PlacarRealGames = { list, prepareFixtures, label, upcoming, whenShort, whenLong, sameSeason, calendarOf, calendarRounds, selectedRound, roundLabel, broadcastEvent, fetchScorers };
+  window.PlacarRealGames = { list, prepareFixtures, label, upcoming, upcomingRound, whenShort, whenLong, sameSeason, calendarOf, calendarRounds, selectedRound, roundLabel, broadcastEvent, fetchScorers };
   if (typeof document === 'undefined' || !document.getElementById('nextFill')) return;
 
   // ---- Painel (Ao vivo › Jogos e Textos › Resultado) ----

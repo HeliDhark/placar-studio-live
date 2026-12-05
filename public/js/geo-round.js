@@ -144,7 +144,7 @@
     const go = instant => {
       if (!game || !window.PlacarGeoCup) return;
       const competitionId = request.competitionId || (game.match && game.match.catalogCompetitionId) || '';
-      if (start(geoRoundView(state.catalog, state.liveRounds, competitionId, game, request.calendarRound), { seconds: request.seconds, fixed: Boolean(request.fixed), instant }, onDone)) gameId = game.id;
+      if (start(geoRoundView(state.catalog, state.liveRounds, competitionId, game, request.upcoming || request.calendarRound), { seconds: request.seconds, fixed: Boolean(request.fixed), instant }, onDone)) gameId = game.id;
     };
     if (!seeded) {
       seeded = true;

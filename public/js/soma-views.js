@@ -68,7 +68,7 @@
   }
   function roundView(request, game, catalog, liveRounds) {
     const id = request.competitionId || (game.match && game.match.catalogCompetitionId) || '';
-    const view = window.PlacarGeoRoundRules.geoRoundView(catalog, liveRounds, id, game, request.calendarRound);
+    const view = window.PlacarGeoRoundRules.geoRoundView(catalog, liveRounds, id, game, request.upcoming || request.calendarRound);
     if (!view) return null;
     const rows = view.pages.flat().map(row => {
       const score = /^(\d+) × (\d+)$/.exec(row.center);

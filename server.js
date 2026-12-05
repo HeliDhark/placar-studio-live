@@ -1840,6 +1840,15 @@ function migrateState(value) {
     ...(safeObject(roundShow.calendarRound) && providerId(roundShow.calendarRound.tournamentId) && providerId(roundShow.calendarRound.seasonId)
       ? { calendarRound: { tournamentId: providerId(roundShow.calendarRound.tournamentId), seasonId: providerId(roundShow.calendarRound.seasonId),
         round: Math.max(0, Math.floor(Number(roundShow.calendarRound.round) || 0)), stage: cleanText(roundShow.calendarRound.stage, 100) } } : {}),
+    // Próximos jogos (uma ou mais competições): a lista montada pelo painel, até 16.
+    ...(safeObject(roundShow.upcoming) && Array.isArray(roundShow.upcoming.games) && roundShow.upcoming.games.length ? { upcoming: {
+      upcoming: true, stage: cleanText(roundShow.upcoming.stage, 60) || 'Próximos jogos',
+      games: roundShow.upcoming.games.filter(safeObject).slice(0, 16).map(game => ({
+        homeId: cleanId(game.homeId), awayId: cleanId(game.awayId), homeName: cleanText(game.homeName, 120), awayName: cleanText(game.awayName, 120),
+        startAt: Math.max(0, Math.floor(Number(game.startAt) || 0)), status: 'pending', eventId: cleanText(game.eventId, 20),
+        stadium: cleanText(game.stadium, 60), city: cleanText(game.city, 60), ...(cleanText(game.competition, 120) ? { competition: cleanText(game.competition, 120) } : {})
+      })).filter(game => (game.homeId || game.homeName) && (game.awayId || game.awayName))
+    } } : {}),
     logos: ['inherit', 'both', 'sportv', 'premiere', 'custom', 'none'].includes(roundShow.logos) ? roundShow.logos : 'inherit',
     seconds: roundSeconds ? Math.max(1, Math.min(120, roundSeconds)) : 10,
     fixed: Boolean(roundShow.fixed)

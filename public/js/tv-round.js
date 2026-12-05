@@ -180,7 +180,7 @@
     const go = instant => {
       if (!game) return;
       const competitionId = request.competitionId || (game.match && game.match.catalogCompetitionId) || '';
-      if (start(tvRoundView(state.catalog, state.liveRounds, competitionId, game, Date.now(), request.calendarRound), { seconds: request.seconds, fixed: Boolean(request.fixed), instant }, onDone)) gameId = game.id;
+      if (start(tvRoundView(state.catalog, state.liveRounds, competitionId, game, Date.now(), request.upcoming || request.calendarRound), { seconds: request.seconds, fixed: Boolean(request.fixed), instant }, onDone)) gameId = game.id;
     };
     if (!seeded) {
       seeded = true;

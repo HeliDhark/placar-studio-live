@@ -1604,9 +1604,33 @@
     $('#tableAutoSeconds').addEventListener('change', saveAuto);
     $('#tableHide').addEventListener('click', () => control.queuePatch({ visual: { tableShow: { id: Date.now(), action: 'hide', competitionId: '', groupId: '', kind: tableKind, mode: 'page', page: 1, top: 4, teamIds: [], seconds: 8, fixed: false } } }));
     // Jogos da rodada (Modelo Geométrico): a rodada do SofaScore ou os jogos digitados da competição escolhida.
+    // Mostrar: a rodada (como sempre) ou os próximos jogos, com a opção de juntar outra competição.
+    const syncRoundMode = () => {
+      const upcoming = $('#roundMode').value === 'upcoming';
+      ['#roundExtraField', '#roundCountField', '#roundModeHint'].forEach(selector => { $(selector).hidden = !upcoming; });
+    };
+    $('#roundMode').addEventListener('change', syncRoundMode);
+    ['focus', 'pointerdown'].forEach(type => $('#roundExtra').addEventListener(type, () => {
+      const select = $('#roundExtra');
+      const previous = select.value;
+      const main = roundCompetitionId();
+      const others = ((state().catalog || {}).competitions || []).filter(item => item.id !== main);
+      select.replaceChildren(new Option('Nenhuma', ''), ...others.map(item => new Option(item.name, item.id)));
+      select.value = others.some(item => item.id === previous) ? previous : '';
+    }));
+    syncRoundMode();
     $('#roundShowButton').addEventListener('click', () => {
       const competitionId = roundCompetitionId();
       if (!competitionId) return control.toast('Escolha a competição (ou ligue o jogo a uma competição em Preparar jogo).', true);
+      if ($('#roundMode').value === 'upcoming') {
+        const ids = [competitionId, $('#roundExtra').value].filter(Boolean);
+        const games = window.PlacarRealGames.upcomingRound(state(), ids, Number($('#roundCount').value) || 10);
+        if (!games.length) return control.toast('Não achei jogos futuros nessa competição (cadastre os jogos no Banco ou ligue o calendário do SofaScore).', true);
+        const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 10)));
+        const logos = ($('#roundLogos') && $('#roundLogos').value) || 'inherit';
+        control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, calendarRound: null, upcoming: { upcoming: true, stage: 'Próximos jogos', games }, logos, seconds, fixed: $('#tableFixed').checked } } });
+        return control.toast(`${games.length} próximo(s) jogo(s) no ar.`);
+      }
       const live = ((state().visual || {}).liveRounds || {})[competitionId] || {};
       const competition = ((state().catalog || {}).competitions || []).find(item => item.id === competitionId);
       const calendarRound = competition && competition.sofaSeason ? pickedCalendarRound() : null;
@@ -1618,7 +1642,7 @@
       if (!games.length) return control.toast('Essa competição ainda não tem jogos da rodada (ligue "Jogos da rodada pelo SofaScore" ou cadastre/digite os jogos).', true);
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 10)));
       const logos = ($('#roundLogos') && $('#roundLogos').value) || 'inherit';
-      control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, calendarRound, logos, seconds, fixed: $('#tableFixed').checked } } });
+      control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, calendarRound, upcoming: null, logos, seconds, fixed: $('#tableFixed').checked } } });
     });
     $('#roundHideButton').addEventListener('click', () => control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'hide' } } }));
     $('#motmShowButton').addEventListener('click', () => {
