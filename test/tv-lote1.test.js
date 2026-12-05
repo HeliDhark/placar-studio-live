@@ -59,8 +59,8 @@ test('painel e overlay: telas do lote 1 do Modelo TV carregadas e o painel avisa
   const overlay = fs.readFileSync(path.join(__dirname, '../public/overlay.html'), 'utf8');
   for (const file of ['tv-round.js', 'tv-halfstats.js', 'tv-ticker.js']) assert.match(overlay, new RegExp(file.replace('.', '\.')));
   const control = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
-  assert.match(control, /Os jogos da rodada da competição \(Modelo Geométrico e Modelo TV\)/);
-  assert.match(control, /Modelo Geométrico e Modelo TV<\/span><h2>Estatísticas do intervalo/);
+  assert.match(control, /Os jogos da rodada da competição \(Modelo Geométrico e Modelo TV Globo\)/);
+  assert.match(control, /Modelo Geométrico e Modelo TV Globo<\/span><h2>Estatísticas do intervalo/);
 });
 
 test('lote 2 do Modelo TV: estádio com cidade e público na faixa e o clima à parte; script e painel', () => {
@@ -72,7 +72,7 @@ test('lote 2 do Modelo TV: estádio com cidade e público na faixa e o clima à 
   assert.match(fs.readFileSync(path.join(__dirname, '../public/overlay.html'), 'utf8'), /tv-lote2\.js/);
   const control = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
   assert.ok(control.includes('SporTV</span><h2>Estádio, clima e público'));
-  for (const title of ['Contagem regressiva', 'Melhor em campo']) assert.match(control, new RegExp(`Modelo Geométrico e Modelo TV</span><h2>${title}`));
+  for (const title of ['Contagem regressiva', 'Melhor em campo']) assert.match(control, new RegExp(`Modelo Geométrico e Modelo TV Globo</span><h2>${title}`));
 });
 
 test('lote 3 do Modelo TV: células do confronto, grade dos grupos e nome curto da competição', () => {
@@ -88,5 +88,5 @@ test('lote 3 do Modelo TV: células do confronto, grade dos grupos e nome curto 
   assert.equal(R.shortTitle('CAMPEONATO PAULISTA · FASE DE GRUPOS'), 'PAULISTA · FASE DE GRUPOS');
   assert.match(fs.readFileSync(path.join(__dirname, '../public/overlay.html'), 'utf8'), /tv-lote3\.js/);
   const control = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
-  for (const title of ['Confronto direto', 'Artilharia']) assert.match(control, new RegExp(`Modelo Geométrico e Modelo TV</span><h2>${title}`));
+  for (const title of ['Confronto direto', 'Artilharia']) assert.match(control, new RegExp(`Modelo Geométrico e Modelo TV Globo</span><h2>${title}`));
 });

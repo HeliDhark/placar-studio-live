@@ -96,7 +96,9 @@
     const done = match.period === 'FINISHED';
     // "Fim de jogo" só leva os pênaltis quando a disputa já tem vencedor.
     const shootout = P.shootoutOutcome && (!played || played.winner) ? P.shootoutOutcome(game) : null;
-    const moment = shootout && done ? `FIM DE JOGO - PÊNALTIS ${shootout.home} X ${shootout.away}` : MOMENTS[match.period] || '';
+    // Jogo de tempo único: sem a faixa "1º TEMPO" (não existe 2º).
+    const single = Number(match.halves) === 1;
+    const moment = shootout && done ? `FIM DE JOGO - PÊNALTIS ${shootout.home} X ${shootout.away}` : (single && match.period === 'FIRST_HALF') ? '' : MOMENTS[match.period] || '';
     const goals = done ? scorerLists(game, events) : { home: [], away: [] };
     const rows = Array.from({ length: Math.min(16, Math.max(goals.home.length, goals.away.length)) }, (_, i) => [goals.home[i] || '', goals.away[i] || '']);
     const score = value => Math.max(0, Math.floor(Number(value) || 0));

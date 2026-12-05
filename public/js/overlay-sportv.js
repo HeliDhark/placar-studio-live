@@ -310,7 +310,9 @@
     const width = el.clockIn.offsetWidth;
     // Palavra centralizada: aperta pelo meio; maior que a caixa, ela começa na esquerda.
     const word = el.clock.classList.contains('is-word');
-    el.clockIn.style.transformOrigin = word && width <= 155 ? '50% 50%' : '0 50%';
+    // Só o tempo (jogo de tempo único, sem "1º"): centralizado na caixa, como a palavra.
+    const centered = word || !el.clock.classList.contains('has-phase');
+    el.clockIn.style.transformOrigin = centered && width <= 155 ? '50% 50%' : '0 50%';
     if (width > 139) el.clockIn.style.transform = `${word && width > 155 ? 'translateX(8px) ' : ''}scaleX(${(139 / width).toFixed(3)})`;
   }
   // Abre e fecha cada linha no ritmo da transmissão (o visitante um pouco atrás).
