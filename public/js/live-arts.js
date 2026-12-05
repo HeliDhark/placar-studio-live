@@ -6,8 +6,8 @@
   // ---- Regras puras (testadas) ----
   const text = value => String(value === undefined || value === null ? '' : value).trim();
   // Formato escolhido pelos desenhos ↔ os campos do pedido (tipo, desenho e grupo).
-  const FORMATS = { mini: { kind: 'mini', style: 'table' }, full: { kind: 'full', style: 'table' }, columns: { kind: 'full', style: 'columns' }, groups: { kind: 'full', style: 'table', group: 'grid' } };
-  const formatOf = (kind, style, group) => (group === 'grid' ? 'groups' : style === 'columns' ? 'columns' : kind === 'full' ? 'full' : 'mini');
+  const FORMATS = { mini: { kind: 'mini', style: 'table' }, mini2: { kind: 'mini', style: 'mini2' }, full: { kind: 'full', style: 'table' }, columns: { kind: 'full', style: 'columns' }, groups: { kind: 'full', style: 'table', group: 'grid' } };
+  const formatOf = (kind, style, group) => (group === 'grid' ? 'groups' : style === 'columns' ? 'columns' : style === 'mini2' ? 'mini2' : kind === 'full' ? 'full' : 'mini');
   // Valor do ranking: só o número digitado vira "57%", "57" ou o texto como está.
   function rankValue(value, unit) {
     const raw = text(value);

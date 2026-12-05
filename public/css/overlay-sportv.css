@@ -444,3 +444,16 @@
 .sptv-lu-yellows{z-index:2}.sptv-lu-yellows div{background:#ffd400;border-radius:2px}
 /* Jogo de tempo único: só o tempo, sem "1º" — centralizado na caixa. */
 .sptv-clock:not(.has-phase):not(.is-word){padding-left:0;text-align:center}
+
+/* Tabela mini 2v (sportv-mini2.js): embaixo do relógio, medidas em 1080p do vídeo de 01/12. */
+.sptv-mini2-layer{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none;z-index:5}
+.sptv-mini2{position:absolute;transform-origin:50% 0;background:#0b0534;font-family:'SporTV Pop',Arial,sans-serif;font-weight:700;overflow:hidden}
+.sptv-mini2-head{position:relative;height:31px;display:flex;align-items:center;color:#2dfcff;font-style:italic;font-size:17px;letter-spacing:.3px}
+.sptv-mini2-title{padding-left:10px;flex:1;white-space:nowrap;overflow:hidden}
+.sptv-mini2-p{width:60px;text-align:center;font-style:normal}
+.sptv-mini2-row{display:grid;grid-template-columns:57px 81px 60px;height:40.5px;box-sizing:border-box;border-top:2px solid #0b0534;font-size:27px;line-height:38px}
+.sptv-mini2-pos{text-align:center;color:#fff}
+.sptv-mini2-abbr{background:#e9e9ee;color:#0b0534;text-align:center}
+.sptv-mini2-pts{background:#2dfcff;color:#0b0534;text-align:center}
+.sptv-mini2-row.is-playing{background:#5b3cf6}
+.sptv-mini2-row.is-playing .sptv-mini2-pos,.sptv-mini2-row.is-playing .sptv-mini2-abbr,.sptv-mini2-row.is-playing .sptv-mini2-pts{background:#5b3cf6;color:#fff}

@@ -457,6 +457,7 @@
     if (window.PlacarSportvVinheta) window.PlacarSportvVinheta.update((visual.vinhetaShow || {}).via === 'fonte' ? { id: visual.vinhetaShow.id, action: 'hide' } : visual.vinhetaShow || {}, { institutional: visual.institutional, active: scoreboardModule.template === 'sportv', onStart: vinhetaStarted });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvScreens) window.PlacarSportvScreens.update(sportvScreenRequests(visual), null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvTexts) window.PlacarSportvTexts.update(sportvTextRequests(visual), null, { active: false });
+    if (scoreboardModule.template !== 'sportv' && window.PlacarSportvMini2) window.PlacarSportvMini2.update(visual.tableShow || {}, null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvRound) window.PlacarSportvRound.update(visual.roundShow || {}, {}, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvTable) window.PlacarSportvTable.update(visual.tableShow || {}, {}, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvGcs) {
@@ -571,7 +572,7 @@
       if (window.PlacarSportvIntro) window.PlacarSportvIntro.update(visual.introShow || {}, visual.sportvIntro || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy(), onChange: () => renderScoreboard() });
       sportvFullTurn(visual);
       // Tabela: completa no meio ou mini no canto do placar; o placar sai e volta depois.
-      if (window.PlacarSportvTable) window.PlacarSportvTable.update(((visual.tableShow || {}).style === 'columns' || (visual.tableShow || {}).groupId === 'grid') && visual.tableShow.action === 'show' ? { ...visual.tableShow, action: 'hide' } : visual.tableShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy(), defer: sportvRoundBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
+      if (window.PlacarSportvTable) window.PlacarSportvTable.update(((visual.tableShow || {}).style === 'columns' || (visual.tableShow || {}).style === 'mini2' || (visual.tableShow || {}).groupId === 'grid') && visual.tableShow.action === 'show' ? { ...visual.tableShow, action: 'hide' } : visual.tableShow || {}, game, { active: true, blocked: sportvLineupBusy() || sportvGcs.resultBusy() || sharedFullBusy() || sportvIntroBusy(), defer: sportvRoundBusy() || sportvScreenBusy(), covered: shown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, onChange: () => renderScoreboard() });
       // Jogos da rodada: um por vez, com o som na troca.
       const roundLogosMode = (visual.roundShow || {}).logos;
       const roundLogos = roundLogosMode && roundLogosMode !== 'inherit'
@@ -588,6 +589,8 @@
         else if ((event.type === 'goal' || event.type === 'goalTest') && sportvShown && (side === 'home' || side === 'away')) sportv.goal(side);
       });
       renderSportv(game, scoreboardPlacement(scoreboardModule), sportvShown);
+      // Tabela mini 2v: pendurada embaixo do placar, que continua no ar.
+      if (window.PlacarSportvMini2) window.PlacarSportvMini2.update(visual.tableShow || {}, game, { active: true, shown: sportvShown, catalog: state.catalog, liveRounds: visual.liveRounds || {}, module: scoreboardPlacement(scoreboardModule), after: $('#sportvRoot') });
       // GCs do pé: autor, cartão e substituição, em fila (esperam o gol do placar terminar).
       fresh.forEach(event => {
         if (event.type === 'goalCancel') { sportvGcs.drop('goal'); return; }
@@ -747,7 +750,7 @@
   function sportvFullTurn(visual) {
     const table = visual.tableShow || {};
     const screens = [visual.halfStatsShow, visual.rankingShow, visual.splitShow, visual.h2hShow, visual.cupShow, (visual.scorersShow || {}).kind === 'corner' ? null : visual.scorersShow];
-    const owners = { round: [visual.roundShow], screens: [...screens, table.style === 'columns' || table.groupId === 'grid' ? table : null], table: [table.style === 'columns' || table.groupId === 'grid' ? null : table] };
+    const owners = { round: [visual.roundShow], screens: [...screens, table.style === 'columns' || table.groupId === 'grid' ? table : null], table: [table.style === 'columns' || table.style === 'mini2' || table.groupId === 'grid' ? null : table] };
     const ids = Object.fromEntries(Object.entries(owners).map(([key, list]) => [key, Math.max(0, ...list.filter(request => request && request.action === 'show').map(request => Number(request.id) || 0))]));
     const before = sportvFullIds;
     sportvFullIds = ids;

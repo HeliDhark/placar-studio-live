@@ -1750,7 +1750,7 @@ function migrateState(value) {
     live: Boolean(table.live),
     ...(table.highlightTeams === false ? { highlightTeams: false } : {}),
     // SporTV: tabela normal ou classificação em duas colunas.
-    style: table.style === 'columns' ? 'columns' : 'table',
+    style: ['columns', 'mini2'].includes(table.style) ? table.style : 'table',
     season: cleanText(table.season, 40),
     heading: cleanText(table.heading, 40)
   };
