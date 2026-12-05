@@ -70,7 +70,8 @@
       home: side('home'),
       away: side('away'),
       comp: [upper(match.competition), upper(match.round)].filter(Boolean),
-      moment: shootout ? `PÊNALTIS ${shootout.home} × ${shootout.away}` : MOMENTS[match.period] || '',
+      // Jogo de tempo único: não há "1º tempo" para mostrar.
+      moment: shootout ? `PÊNALTIS ${shootout.home} × ${shootout.away}` : (Number(match.halves) === 1 && match.period === 'FIRST_HALF' ? '' : MOMENTS[match.period] || ''),
       lose: shootout ? shootout.lose : ''
     };
   }
