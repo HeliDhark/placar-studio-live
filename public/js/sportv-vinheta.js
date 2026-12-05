@@ -26,6 +26,8 @@
   const GIANT = 8.28;
   function vinhetaView(request, year) {
     if (request && request.kind === 'institutional') return { institutional: true, hold: 0, total: INSTITUTIONAL_MS };
+    // Institucional Premiere 2026 (sportv-premiere.js): 3,75 s, sem trilha própria.
+    if (request && request.kind === 'premiere') return window.PlacarPremiereVinhetaRules ? { ...window.PlacarPremiereVinhetaRules.premiereView(request, year), hold: 0 } : null;
     const preset = KINDS[request && request.kind];
     const words = text(request && request.text).split(/\s+/).filter(Boolean);
     const cut = Math.ceil(words.length / 2);
@@ -101,6 +103,10 @@
     if (!root) return false;
     if (el) el.node.remove();
     el = { node: make('sptv-vn', root) };
+    if (view.premiere) {
+      el.paint = window.PlacarPremiereVinheta.build(el.node, view);
+      return true;
+    }
     if (view.institutional) {
       const canvas = make('', el.node, 'canvas');
       Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '1920px', height: '1080px' });
@@ -161,6 +167,7 @@
     return true;
   }
   function paint(t) {
+    if (view.premiere) { el.paint.paint(t); return; }
     if (view.institutional) { el.paint.paint((t / 1000) * 30); return; }
     const at = key => track(M[key], t);
     el.a.style.display = t < 1070 ? '' : 'none';
@@ -275,7 +282,7 @@
     const mine = turn;
     const asked = now();
     const sound = window.PlacarSportvSound;
-    const withSound = Boolean(sound && sound.vinhetaReady && request.sound !== false);
+    const withSound = Boolean(sound && sound.vinhetaReady && request.sound !== false && !view.premiere);
     el.node.style.visibility = 'hidden';
     setTimeout(() => { if (mine === turn && el && el.node.style.visibility === 'hidden') end(); }, WAIT_MS + LOAD_MS);
     const go = async () => {

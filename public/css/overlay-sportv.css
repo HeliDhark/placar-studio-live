@@ -474,3 +474,13 @@
 .sptv-gc-swap{position:absolute;inset:0}
 .sptv-gc-name.is-out{color:#a7a9c8}
 .sptv-gc-arrow svg{display:block}
+
+/* Vinheta Institucional Premiere 2026 (sportv-premiere.js). */
+.sptv-pm{overflow:hidden}
+.sptv-pm-scene{position:absolute;inset:0;overflow:hidden}
+.sptv-pm-badge{display:flex;align-items:center;justify-content:center;background:#ffffff;color:#1a0af0;border-radius:9px;font-family:'SporTV Larga','SporTV Pop',Arial,sans-serif;font-weight:700;letter-spacing:2px;white-space:nowrap}
+.sptv-pm-word{width:auto!important;font-family:'SporTV Gol','SporTV Pop',Arial,sans-serif;font-size:700px;line-height:760px;color:#14e3ee;white-space:nowrap}
+.sptv-pm-word.is-outline{color:transparent;-webkit-text-stroke:3px #14e3ee}
+.sptv-pm-giant{position:absolute;left:0;top:-200px;font-family:'SporTV Gol','SporTV Pop',Arial,sans-serif;font-size:1700px;line-height:1700px;color:#090538;white-space:nowrap}
+.sptv-pm-card{position:absolute;background:#14e3ee;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.sptv-pm-title{font-family:'SporTV Gol','SporTV Pop',Arial,sans-serif;font-size:310px;line-height:340px;color:#090538;white-space:nowrap;transform-origin:50% 50%}

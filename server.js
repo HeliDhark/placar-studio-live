@@ -1765,7 +1765,7 @@ function migrateState(value) {
   };
   const vinheta = safeObject(value.visual.vinhetaShow) ? value.visual.vinhetaShow : {};
   value.visual.vinhetaStarted = Math.max(0, Math.floor(Number(value.visual.vinhetaStarted) || 0));
-  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', via: vinheta.via === 'fonte' ? 'fonte' : '', kind: ['highlights', 'halftime', 'institutional', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40), sound: vinheta.sound !== false };
+  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', via: vinheta.via === 'fonte' ? 'fonte' : '', kind: ['highlights', 'halftime', 'institutional', 'premiere', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40), sound: vinheta.sound !== false };
   // Vinheta Institucional: imagens, nome, textos e cores (vazio = padrão do SporTV).
   const institutional = safeObject(value.visual.institutional) ? value.visual.institutional : {};
   const institutionalColors = safeObject(institutional.colors) ? institutional.colors : {};
