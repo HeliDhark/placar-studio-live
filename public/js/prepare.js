@@ -657,6 +657,52 @@
       renderLineups(true);
       toast(`${apply.teamLabel(catalog(), team)}: elenco atualizado${result.added ? `, ${result.added} novo(s) nos reservas` : ', ninguém novo para entrar'}${result.left ? ` (${result.left} não couberam: o máximo é 24)` : ''}.`);
     });
+    // Amarelos de cada jogador na competição (SofaScore) → pendurados pela regra de suspensão da competição no Banco.
+    // Só serve para o aviso "fora do próximo jogo"; não troca a escalação para manual nem trava ninguém.
+    let yellowsBusy = false;
+    $('#pullLineupYellows').addEventListener('click', async () => {
+      if (yellowsBusy) return;
+      const S = window.PlacarSuspension;
+      const game = activeGame();
+      const competition = (catalog().competitions || []).find(item => item.id === (game.match && game.match.catalogCompetitionId));
+      const tournamentId = String((competition && competition.externalIds && competition.externalIds.sofascore) || '');
+      if (!/^\d{1,12}$/.test(tournamentId)) { toast('A competição deste jogo precisa estar no Banco ligada ao SofaScore.', true); return; }
+      const rule = S.ruleForGame(game, catalog());
+      if (rule.preset === 'off') { toast('As suspensões desta competição estão em "Não usar" (Banco esportivo).', true); return; }
+      const lineups = editableLineups();
+      const ids = [...new Set(['home', 'away'].flatMap(side => ['starters', 'bench'].flatMap(list => ((lineups[side] || {})[list] || [])
+        .filter(player => player && String(player.name || '').trim()).map(player => S.playerSofaId(player, catalog())))).filter(Boolean))].slice(0, 80);
+      if (!ids.length) { toast('Os jogadores da escalação não têm o ID do SofaScore (puxe a escalação ou o elenco pelo SofaScore).', true); return; }
+      const button = $('#pullLineupYellows');
+      const status = $('#pullLineupYellowsStatus');
+      yellowsBusy = true; button.disabled = true;
+      try {
+        const seasonId = String((competition.sofaSeason && competition.sofaSeason.id) || '');
+        const created = await fetch('/api/catalog/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'yellows', id: tournamentId, query: ids.join(','), ...(seasonId ? { seasonId } : {}) }) });
+        const answer = await created.json().catch(() => ({}));
+        if (!created.ok) throw new Error(answer.message || 'Não foi possível pedir os cartões.');
+        let job = null;
+        for (const started = Date.now(); Date.now() - started < 4 * 60 * 1000;) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          job = (await (await fetch(`/api/catalog/import/${answer.job.id}`)).json()).job;
+          if (!job) throw new Error('A busca se perdeu. Tente de novo.');
+          if (job.status === 'done' || job.status === 'error') break;
+          status.textContent = job.total ? `Lendo os cartões… ${job.done} de ${job.total}` : 'Pedindo ao SofaScore…';
+        }
+        if (!job || job.status !== 'done') throw new Error((job && job.message) || 'O alimentador não respondeu a tempo.');
+        const fresh = editableLineups();
+        const report = S.applyYellows(fresh, job.result.players, rule, catalog());
+        lastLineupRender = '';
+        queuePatch({ lineups: fresh });
+        renderLineups(true);
+        const text = `${report.updated} jogador(es) com os amarelos de ${competition.name}${job.result.season ? ` ${job.result.season}` : ''}. Pendurados: ${report.hanging.length ? report.hanging.join(', ') : 'ninguém'}.${report.missing ? ` ${report.missing} sem dado no SofaScore ficaram como estavam.` : ''}`;
+        status.textContent = text;
+        toast(text);
+      } catch (error) {
+        status.textContent = error.message;
+        toast(error.message, true);
+      } finally { yellowsBusy = false; button.disabled = false; }
+    });
     $('#lineupStarterList').addEventListener('input', editLineupPlayer);
     $('#lineupStarterList').addEventListener('change', editLineupPlayer);
     $('#lineupStarterList').addEventListener('click', handleLineupBadgeClick);

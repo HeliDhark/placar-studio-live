@@ -4427,12 +4427,14 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/catalog/import') {
       const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
-      const kind = ['team', 'competition', 'cuptree', 'search', 'h2h', 'scorers', 'seasons', 'venues'].includes(body.kind) ? body.kind : '';
+      const kind = ['team', 'competition', 'cuptree', 'search', 'h2h', 'scorers', 'seasons', 'venues', 'yellows'].includes(body.kind) ? body.kind : '';
       const sofascoreId = /^\d{1,12}$/.test(String(body.id || '').trim()) ? String(body.id).trim() : '';
       // Busca por nome (competições do SofaScore): o texto vai no lugar do ID. Confronto direto: o código do jogo (fim do link).
       // Estádios: até 400 IDs de times do SofaScore separados por vírgula.
-      const query = kind === 'venues' && /^\d{1,12}(,\d{1,12}){0,399}$/.test(String(body.query || '')) ? String(body.query) : kind === 'search' ? cleanText(body.query, 60) : kind === 'h2h' && /^[A-Za-z0-9]{3,20}$/.test(String(body.query || '')) ? String(body.query) : '';
-      if (!kind || (kind === 'search' ? query.length < 2 : kind === 'h2h' || kind === 'venues' ? !query : !sofascoreId)) return sendJson(res, 400, { ok: false, message: 'Cole o link (ou o ID) do time ou da competição no SofaScore.' });
+      // Amarelos: até 80 IDs de jogadores do SofaScore (o id é o da competição).
+      const query = kind === 'yellows' && /^\d{1,12}(,\d{1,12}){0,79}$/.test(String(body.query || '')) ? String(body.query)
+        : kind === 'venues' && /^\d{1,12}(,\d{1,12}){0,399}$/.test(String(body.query || '')) ? String(body.query) : kind === 'search' ? cleanText(body.query, 60) : kind === 'h2h' && /^[A-Za-z0-9]{3,20}$/.test(String(body.query || '')) ? String(body.query) : '';
+      if (!kind || (kind === 'search' ? query.length < 2 : kind === 'h2h' || kind === 'venues' ? !query : kind === 'yellows' ? !query || !sofascoreId : !sofascoreId)) return sendJson(res, 400, { ok: false, message: 'Cole o link (ou o ID) do time ou da competição no SofaScore.' });
       if (!(state.windowsFeeder && state.windowsFeeder.enabled)) {
         return sendJson(res, 409, { ok: false, message: 'A importação usa o alimentador do Windows: ligue “Executar jogos em segundo plano” em Ajustes.' });
       }

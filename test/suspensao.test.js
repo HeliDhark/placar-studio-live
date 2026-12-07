@@ -56,3 +56,32 @@ test('Suspensão: ligada no servidor (competição e cartão automático), no ca
   for (const id of ['catalogSuspensionPreset', 'catalogSuspensionLimit', 'catalogSuspensionReset', 'catalogSuspensionRed', 'catalogSuspensionExplain', 'cardHanging']) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(read('public/js/catalog.js'), /suspension: suspensionValue\(\)/);
 });
+
+test('Amarelos do SofaScore: total da competição vira amarelos desde a última suspensão e marca os pendurados', () => {
+  assert.equal(S.cycleYellows(2, {}), 2);
+  assert.equal(S.cycleYellows(3, {}), 0);
+  assert.equal(S.cycleYellows(5, {}), 2);
+  assert.equal(S.cycleYellows(3, { preset: 'copa2q' }), 1);
+  assert.equal(S.cycleYellows(5, { preset: 'off' }), 0);
+  const catalog = { players: [{ id: 'p2', externalId: '222' }] };
+  assert.equal(S.playerSofaId({ externalId: '111' }, catalog), '111');
+  assert.equal(S.playerSofaId({ catalogPlayerId: 'p2' }, catalog), '222');
+  assert.equal(S.playerSofaId({ photo: '/api/image-proxy?url=https%3A%2F%2Fimg.sofascore.com%2Fapi%2Fv1%2Fplayer%2F333%2Fimage' }, catalog), '333');
+  assert.equal(S.playerSofaId({ name: 'Sem id' }, catalog), '');
+  const lineups = {
+    home: { starters: [{ name: 'A', externalId: '111', yellowCards: 0 }, { name: 'B', catalogPlayerId: 'p2', yellowCards: 1 }], bench: [{ name: 'C', yellowCards: 1 }] },
+    away: { starters: [{ name: 'D', externalId: '444', yellowCards: 0 }], bench: [] }
+  };
+  const report = S.applyYellows(lineups, [{ id: '111', yellow: 5 }, { id: '222', yellow: 3 }, { id: '444', yellow: 1 }], {}, catalog);
+  assert.deepEqual([lineups.home.starters[0].yellowCards, lineups.home.starters[1].yellowCards, lineups.home.bench[0].yellowCards, lineups.away.starters[0].yellowCards], [2, 0, 1, 1]);
+  assert.deepEqual(report, { updated: 3, hanging: ['A'], missing: 1 });
+});
+
+test('Amarelos do SofaScore: tarefa do alimentador, pedido no servidor e botão no Preparar', () => {
+  const manager = read('windows-feeder/manager.js');
+  assert.match(manager, /job\.kind === 'yellows'/);
+  assert.match(manager, /\/statistics\/overall/);
+  assert.match(read('server.js'), /'venues', 'yellows'\]/);
+  assert.match(read('public/control.html'), /id="pullLineupYellows"/);
+  assert.match(read('public/js/prepare.js'), /kind: 'yellows'/);
+});

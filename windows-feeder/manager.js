@@ -686,6 +686,26 @@ async function runImportJob(job, openTab = withImportTab) {
       if (!goals.length) return finish({ ok: false, message: 'O SofaScore ainda não tem artilharia dessa competição.' });
       return finish({ ok: true, data: { seasonId: String(season.id), season: String(season.year || season.name || ''), goals } });
     }
+    if (job.kind === 'yellows') {
+      // Amarelos de cada jogador na edição da competição (para pendurados / "fora do próximo jogo"; nunca trava nada).
+      // A primeira leitura às vezes volta vazia: tenta mais uma vez.
+      let season = selectImportSeason(await fetchInTab(client, `/api/v1/unique-tournament/${job.sofascoreId}/seasons`), job.seasonId);
+      if (!season) { await wait(1500); season = selectImportSeason(await fetchInTab(client, `/api/v1/unique-tournament/${job.sofascoreId}/seasons`), job.seasonId); }
+      if (!season) return finish({ ok: false, message: 'O SofaScore não devolveu a temporada dessa competição. Tente de novo em alguns segundos.' });
+      const ids = String(job.query || '').split(',').filter(id => /^\d{1,12}$/.test(id));
+      const players = [];
+      for (const [index, id] of ids.entries()) {
+        await progress(index, ids.length, 'Lendo os cartões dos jogadores');
+        const answer = await fetchInTab(client, `/api/v1/player/${id}/unique-tournament/${job.sofascoreId}/season/${season.id}/statistics/overall`).catch(() => null);
+        const stats = answer && answer.statistics;
+        // Sem estatística na competição = nenhum jogo nela ainda (0 amarelos).
+        players.push({ id, yellow: Number(stats && stats.yellowCards) || 0, yellowRed: Number(stats && stats.yellowRedCards) || 0, red: Number(stats && stats.redCards) || 0, found: Boolean(stats) });
+        await wait(250);
+      }
+      await progress(ids.length, ids.length, 'Pronto');
+      if (!players.some(item => item.found)) return finish({ ok: false, message: 'O SofaScore não tem os cartões desses jogadores nessa competição.' });
+      return finish({ ok: true, data: { seasonId: String(season.id), season: String(season.year || season.name || ''), players } });
+    }
     if (job.kind === 'venues') {
       // Estádio e cidade de cada time (a página do clube traz; sem ela, a API).
       const ids = String(job.query || '').split(',').filter(id => /^\d{1,12}$/.test(id));
