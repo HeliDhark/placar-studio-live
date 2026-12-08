@@ -1708,6 +1708,17 @@
       control.queuePatch({ visual: { motmShow: { id: Date.now(), action: 'show', seconds: Math.max(1, Math.min(120, Math.round(Number($('#motmSeconds').value) || 12))), fixed: $('#motmFixed').checked, manual, grade: manual ? match.motmGrade : '', side: manual ? match.motmSide : chosen.side || '', externalId: manual ? '' : chosen.externalId || '', name: manual ? match.motmName : chosen.name || '' } } });
       control.toast('Melhor em campo no ar (Modelo Geométrico).');
     });
+    $('#motmLineup').addEventListener('change', event => {
+      if (!event.target.value) return;
+      const chosen = JSON.parse(event.target.value);
+      [['match.motmSide', chosen.side], ['match.motmName', chosen.name]].forEach(([bind, value]) => {
+        const field = document.querySelector(`#motmManual [data-bind="${bind}"]`);
+        if (!field) return;
+        field.value = value;
+        ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true })));
+      });
+      event.target.value = '';
+    });
     $('#motmHideButton').addEventListener('click', () => control.queuePatch({ visual: { motmShow: { id: Date.now(), action: 'hide' } } }));
     $('#venueShowButton').addEventListener('click', () => {
       if (!String(game().match.stadium || '').trim()) return control.toast('Preencha o estádio.', true);
@@ -2344,6 +2355,26 @@
     $$('[data-team-field]').forEach(input => window.PlacarTeamField && window.PlacarTeamField.attach(input, () => state().catalog));
   }
 
+  // Melhor em campo manual: os jogadores das duas escalações; escolher preenche o time e o nome.
+  let motmLineupKey = '';
+  function renderMotmLineup() {
+    const select = $('#motmLineup');
+    if (!select || document.activeElement === select) return;
+    const teams = game().teams || {};
+    const sides = ['home', 'away'].map(side => {
+      const options = window.Placar.scorerOptions(game(), state().catalog, side);
+      return { side, label: (teams[side] || {}).name || (side === 'home' ? 'Casa' : 'Visitante'), players: [...options.starters, ...options.bench] };
+    });
+    const key = JSON.stringify(sides.map(item => [item.label, item.players.map(player => [player.number, player.name])]));
+    if (key === motmLineupKey) return;
+    motmLineupKey = key;
+    select.replaceChildren(new Option(sides.some(item => item.players.length) ? 'Escolher da escalação…' : 'Sem escalação neste jogo', ''), ...sides.filter(item => item.players.length).map(item => {
+      const group = document.createElement('optgroup');
+      group.label = item.label;
+      item.players.forEach(player => group.appendChild(new Option([player.number, player.name].filter(Boolean).join(' '), JSON.stringify({ side: item.side, name: player.name }))));
+      return group;
+    }));
+  }
   // Melhor em campo: lista dos jogadores com nota (maior primeiro).
   let motmKey = '';
   function renderMotm() {
@@ -2352,6 +2383,7 @@
     const manual = game()?.match?.motmMode === 'manual';
     $('#motmManual').hidden = !manual;
     select.parentElement.hidden = manual;
+    if (manual) renderMotmLineup();
     const ratings = ((game() && game().ratings) || []).slice().sort((a, b) => b.rating - a.rating);
     const key = JSON.stringify(ratings.map(item => [item.side, item.externalId, item.name, item.rating]));
     if (key === motmKey || document.activeElement === select) return;

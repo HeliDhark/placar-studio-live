@@ -323,7 +323,8 @@
         el.bottom = make('sptv-tx-navy', el.node);
         el.bottomIn = label(el.bottom, 'sptv-tx-it is-cyan is-center', view.bottom, 10, 0, 1358, 65, 38);
         el.plate = make('sptv-tx-plate', el.node);
-        el.names = [label(el.plate, 'sptv-tx-pop is-ink is-right', view.home.name, 150, 0, 459, 190, 52), label(el.plate, 'sptv-tx-pop is-ink', view.away.name, 759, 0, 470, 190, 52)];
+        // Nomes entre os escudos (196 px nas pontas): nome comprido aperta em vez de entrar por baixo do escudo.
+        el.names = [label(el.plate, 'sptv-tx-pop is-ink is-right', view.home.name, 196, 0, 413, 190, 52), label(el.plate, 'sptv-tx-pop is-ink', view.away.name, 759, 0, 425, 190, 52)];
         el.cross = box(make('sptv-tx-x', el.plate), 0, 0, 64, 190);
         label(el.cross, 'sptv-tx-pop is-cyan is-center', 'X', 0, 0, 64, 186, 62);
         el.edge = make('sptv-tx-edge', el.node);

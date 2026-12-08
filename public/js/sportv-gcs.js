@@ -151,6 +151,12 @@
     // Sem minuto nenhum (gol digitado sem relógio): um bloco só, sem etiqueta.
     const loose = goals.filter(goal => !goal.tag && name(goal)).map(goal => ({ side: goal.side, name: name(goal), minute: goal.minute.label }));
     if (loose.length) sections.unshift({ tag: '', rows: loose.reverse() });
+    // Jogo de tempo único: todos os gols num bloco só, sem a etiqueta do tempo (o mais recente em cima).
+    if (Number(game && game.match && game.match.halves) === 1) {
+      const all = goals.filter(goal => name(goal)).sort((a, b) => (b.minute.total || 0) - (a.minute.total || 0) || b.order - a.order)
+        .map(goal => ({ side: goal.side, name: name(goal), minute: goal.minute.label }));
+      return all.length ? [{ tag: '', rows: all }] : [];
+    }
     // O tempo mais recente em cima.
     return sections.reverse();
   }

@@ -57,3 +57,19 @@ test('Resultado: "Jogo encerrado" põe Encerrado no título; Jogos da rodada fil
   assert.match(read('public/js/live.js'), /function calendarRoundInGroup/);
   assert.match(read('public/control.html'), /js\/round-names\.js/);
 });
+
+test('Placar do fim (SporTV): jogo de tempo único junta os gols num bloco só, sem a etiqueta 1T; Melhor em campo tem os jogadores da partida', () => {
+  const vm = require('node:vm');
+  const ctx = { window: {}, Math, Date, Number, String, Object, Array, Set, Map, JSON };
+  vm.createContext(ctx);
+  for (const file of ['public/js/common.js', 'public/js/sportv-gcs.js']) vm.runInContext(read(file), ctx, { filename: file });
+  const goalList = [{ side: 'home', number: '10', name: 'Biel', minute: '6' }, { side: 'away', number: '10', name: 'Gregox', minute: '4' }, { side: 'away', number: '9', name: 'Tom', minute: '2' }];
+  const game = halves => ({ id: 'g', teams: { home: { name: 'A' }, away: { name: 'B' } }, match: { period: 'FINISHED', scoreHome: 1, scoreAway: 2, halves }, sofascore: { goalList } });
+  const one = JSON.parse(JSON.stringify(ctx.window.PlacarSportvGcRules.resultView(game(1), [])));
+  assert.deepEqual(one.sections.map(s => s.tag), ['']);
+  assert.deepEqual(one.rows.map(r => r.minute), ["6'", "4'", "2'"]);
+  const two = JSON.parse(JSON.stringify(ctx.window.PlacarSportvGcRules.resultView(game(2), [])));
+  assert.deepEqual(two.sections.map(s => s.tag), ['1T']);
+  assert.match(read('public/control.html'), /id="motmLineup"/);
+  assert.match(read('public/js/live.js'), /function renderMotmLineup/);
+});
