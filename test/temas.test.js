@@ -72,6 +72,7 @@ test('tema TV Globo: CSS carregado no painel, só com data-panel-theme=globo e a
   // Toda regra vale só no tema TV Globo (o Padrão e o SporTV não mudam).
   const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map(match => match[1].trim()).filter(selector => !selector.startsWith('@media'));
   assert.ok(selectors.length > 20);
-  selectors.forEach(selector => selector.replace(/\([^()]*\)/g, '()').split(',').forEach(part => assert.match(part, /data-panel-theme=globo/, part)));
+  const flat = selector => { let text = selector; while (/\([^()]*\)/.test(text)) text = text.replace(/\([^()]*\)/g, ''); return text; };
+  selectors.forEach(selector => flat(selector).split(',').forEach(part => assert.match(part, /data-panel-theme=globo/, part)));
   for (const color of ['#1b2a6b', '#cdfe92', '#2f59c4']) assert.ok(css.includes(color), color);
 });
