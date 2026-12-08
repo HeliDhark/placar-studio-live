@@ -87,6 +87,8 @@
       title = title || [upper(match.competition), upper(match.round)].filter(Boolean).join(' · ');
     }
     const score =value => (value === '' || value === null || value === undefined || !Number.isFinite(Number(value)) ? '' : String(Math.max(0, Math.floor(Number(value)))));
+    // "Jogo encerrado" marcado no painel: o título leva ENCERRADO, sem esperar o fim de verdade.
+    if (req.finished === true && !/ENCERRAD/.test(title)) title = [title, 'ENCERRADO'].filter(Boolean).join(' · ');
     return { home: { ...home, score: score(scores[0]) }, away: { ...away, score: score(scores[1]) }, body: upper(req.body), title };
   }
 

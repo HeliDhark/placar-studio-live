@@ -1856,8 +1856,8 @@ function migrateState(value) {
         homeId: cleanId(game.homeId), awayId: cleanId(game.awayId), homeName: cleanText(game.homeName, 120), awayName: cleanText(game.awayName, 120),
         // Fase da Copa: jogo já jogado vem encerrado, com o placar.
         startAt: Math.max(0, Math.floor(Number(game.startAt) || 0)), eventId: cleanText(game.eventId, 20),
-        ...(game.status === 'finished' && Number.isFinite(Number(game.homeScore)) && Number.isFinite(Number(game.awayScore)) && game.homeScore !== null && game.awayScore !== null
-          ? { status: 'finished', homeScore: Math.max(0, Math.min(99, Math.floor(Number(game.homeScore)))), awayScore: Math.max(0, Math.min(99, Math.floor(Number(game.awayScore)))) }
+        ...((game.status === 'finished' || game.status === 'live') && Number.isFinite(Number(game.homeScore)) && Number.isFinite(Number(game.awayScore)) && game.homeScore !== null && game.awayScore !== null
+          ? { status: game.status, homeScore: Math.max(0, Math.min(99, Math.floor(Number(game.homeScore)))), awayScore: Math.max(0, Math.min(99, Math.floor(Number(game.awayScore)))) }
           : { status: 'pending' }),
         stadium: cleanText(game.stadium, 60), city: cleanText(game.city, 60), ...(cleanText(game.competition, 120) ? { competition: cleanText(game.competition, 120) } : {})
       })).filter(game => (game.homeId || game.homeName) && (game.awayId || game.awayName))
@@ -2000,7 +2000,9 @@ function migrateState(value) {
     // Autor do gol (SporTV): linha cinza com a bola embaixo do título.
     scorer: cleanText(resultRaw.scorer, 60),
     scorerHome: cleanText(resultRaw.scorerHome, 80),
-    scorerAway: cleanText(resultRaw.scorerAway, 80)
+    scorerAway: cleanText(resultRaw.scorerAway, 80),
+    // "Jogo encerrado" marcado no painel: o título leva Encerrado (outro jogo também).
+    finished: resultRaw.finished === true
   };
   // Próximos jogos (Modelo TV): até dois jogos com times do Banco, campeonato e dia/hora.
   const nextShow = safeObject(value.visual.nextShow) ? value.visual.nextShow : {};

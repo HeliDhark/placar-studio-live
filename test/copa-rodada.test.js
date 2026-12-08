@@ -47,3 +47,13 @@ test('Nome da fase do SofaScore em português e Apresentação grande não entra
   // O pedido da Apresentação vai sempre para a arte grande (escondido quando o desenho é o outro): o id não muda ao trocar.
   assert.match(read('public/js/overlay.js'), /presentation: \(visual\.sportvIntro \|\| \{\}\)\.style === 'big' \? visual\.introShow \|\| \{\} : \{ \.\.\.\(visual\.introShow \|\| \{\}\), action: 'hide' \}/);
 });
+
+test('Resultado: "Jogo encerrado" põe Encerrado no título; Jogos da rodada filtra a rodada do calendário pelo grupo', () => {
+  assert.match(read('public/control.html'), /id="resultFinished"/);
+  assert.match(read('public/js/live.js'), /finished: Boolean\(\$\('#resultFinished'\)/);
+  assert.match(read('server.js'), /finished: resultRaw\.finished === true/);
+  assert.match(read('public/js/tv-texts.js'), /req\.finished === true && !\/ENCERRAD\/\.test\(title\)/);
+  assert.match(read('public/js/sportv-texts.js'), /request\.finished === true && !\/encerrad\/i\.test\(title\)/);
+  assert.match(read('public/js/live.js'), /function calendarRoundInGroup/);
+  assert.match(read('public/control.html'), /js\/round-names\.js/);
+});

@@ -332,6 +332,15 @@
     const rows = window.PlacarStandings.tableRows(competition, groupId).map(row => row.teamId);
     return rows.length || competition?.format?.groups?.length ? rows : (competition && competition.participantIds) || [];
   };
+  // Rodada do calendário só com os jogos do grupo escolhido (sem grupo ou "Todos": como veio).
+  function calendarRoundInGroup(competition, selected) {
+    const groups = ((competition || {}).format || {}).groups || [];
+    const groupId = roundGroupId(competition);
+    if (!groups.length || groupId === '__all__' || groupId === 'main') return selected;
+    const ids = new Set(roundTeams(competition, groupId));
+    const group = groups.find(item => item.id === groupId);
+    return { ...selected, group: group ? group.name : '', games: (selected.games || []).filter(item => ids.has(item.homeId) || ids.has(item.awayId)) };
+  }
   let roundPickToken = '';
   // Consulta local do operador. Só o botão Mostrar envia a rodada escolhida para a arte.
   const pickedCalendarRound = () => {
@@ -401,13 +410,14 @@
     }
     const live = (competition && rounds[competition.id]) || {};
     const browsing = renderCalendarPicker(competition, live);
-    $('#roundGroupField').style.display = groups.length && !browsing ? '' : 'none';
+    // Com grupos, o filtro vale também para a rodada do calendário do SofaScore (fase de grupos da Libertadores etc.).
+    $('#roundGroupField').style.display = groups.length ? '' : 'none';
     $('#roundFeedField').style.display = browsing ? 'none' : '';
     $('#roundManualActions').style.display = browsing ? 'none' : '';
     $('#roundShowButton').textContent = browsing ? 'Mostrar rodada selecionada' : 'Mostrar jogos da rodada';
     if (browsing) {
       const R = window.PlacarRealGames;
-      const selected = R.selectedRound(state().catalog, competition, live, pickedCalendarRound());
+      const selected = calendarRoundInGroup(competition, R.selectedRound(state().catalog, competition, live, pickedCalendarRound()));
       $('#tableFeedRegister').hidden = true;
       $('#tableFeedInfo').textContent = '';
       const gameToken = JSON.stringify([competition.id, selected]);
@@ -1673,10 +1683,18 @@
       const manual = !calendarRound && !(feed && feed.games && feed.games.length) && competition && !competition.sofaSeason && window.Placar.resolveManualRound
         ? window.Placar.resolveManualRound(competition, live, 0, roundGroupId(competition))
         : null;
-      const games = calendarRound ? window.PlacarRealGames.selectedRound(state().catalog, competition, live, calendarRound).games : feed && feed.games && feed.games.length ? feed.games : manual ? manual.games : live.games || [];
-      if (!games.length) return control.toast('Essa competição ainda não tem jogos da rodada (ligue "Jogos da rodada pelo SofaScore" ou cadastre/digite os jogos).', true);
+      const picked = calendarRound ? calendarRoundInGroup(competition, window.PlacarRealGames.selectedRound(state().catalog, competition, live, calendarRound)) : null;
+      const games = picked ? picked.games : feed && feed.games && feed.games.length ? feed.games : manual ? manual.games : live.games || [];
+      if (!games.length) return control.toast(picked && picked.group ? `Nenhum jogo do ${picked.group} nessa rodada.` : 'Essa competição ainda não tem jogos da rodada (ligue "Jogos da rodada pelo SofaScore" ou cadastre/digite os jogos).', true);
       const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 10)));
       const logos = ($('#roundLogos') && $('#roundLogos').value) || 'inherit';
+      // Rodada do calendário filtrada por grupo: vai a lista pronta, com "1ª rodada · Grupo A".
+      if (picked && picked.group) {
+        const stage = [picked.round ? `${picked.round}ª rodada` : '', window.PlacarRoundNames ? window.PlacarRoundNames.roundNamePt(picked.stage) : picked.stage, picked.group].filter(Boolean).join(' · ');
+        const list = picked.games.slice(0, 16).map(item => ({ homeId: item.homeId || '', awayId: item.awayId || '', homeName: item.homeName || '', awayName: item.awayName || '', startAt: item.startAt || 0, status: item.status, homeScore: item.homeScore, awayScore: item.awayScore, eventId: item.eventId || '', stadium: item.stadium || '', city: item.city || '' }));
+        control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, calendarRound: null, upcoming: { upcoming: true, stage, games: list }, logos, seconds, fixed: $('#tableFixed').checked } } });
+        return control.toast(`${stage}: ${list.length} jogo(s) no ar.`);
+      }
       control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, calendarRound, upcoming: null, logos, seconds, fixed: $('#tableFixed').checked } } });
     });
     $('#roundHideButton').addEventListener('click', () => control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'hide' } } }));
@@ -2049,7 +2067,7 @@
     $('#resultMode').addEventListener('change', event => { $$('.result-other').forEach(row => { row.hidden = event.target.value !== 'other'; }); });
     $('#resultShowButton').addEventListener('click', () => {
       const mode = $('#resultMode').value;
-      const request = { id: Date.now(), action: 'show', seconds: textSeconds('#resultSeconds'), fixed: $('#resultFixed').checked, mode, body: $('#resultBody').value.trim(), title: $('#resultTitle').value.trim(), scorerHome: ($('#resultScorerHome') ? $('#resultScorerHome').value.trim() : ''), scorerAway: ($('#resultScorerAway') ? $('#resultScorerAway').value.trim() : '') };
+      const request = { id: Date.now(), action: 'show', seconds: textSeconds('#resultSeconds'), fixed: $('#resultFixed').checked, mode, body: $('#resultBody').value.trim(), title: $('#resultTitle').value.trim(), finished: Boolean($('#resultFinished') && $('#resultFinished').checked), scorerHome: ($('#resultScorerHome') ? $('#resultScorerHome').value.trim() : ''), scorerAway: ($('#resultScorerAway') ? $('#resultScorerAway').value.trim() : '') };
       if (mode === 'other') {
         const home = window.PlacarRealGames.teamForField($('#resultHome'), 'home');
         const away = window.PlacarRealGames.teamForField($('#resultAway'), 'away');

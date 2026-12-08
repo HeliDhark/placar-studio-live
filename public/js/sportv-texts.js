@@ -64,7 +64,12 @@
     // Bola no centro (em cima do x): autor da casa à esquerda dela, do visitante à direita.
     const scorers = { home: text(request.scorerHome) || text(request.scorer), away: text(request.scorerAway) };
     const scorer = scorers.home || scorers.away ? scorers : null;
-    return { kind: 'duel', title: [text(request.title) || snap.title.replace(' · ', ' - ').replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), scorer ? '' : snap.body].filter(Boolean).slice(0, 2), scorer, home: { name: upper(names[0].name) || snap.home.abbr, crest: snap.home.crest }, away: { name: upper(names[1].name) || snap.away.abbr, crest: snap.away.crest }, score: [snap.home.score, snap.away.score], bottom: '' };
+    // "Jogo encerrado" marcado: "Brasileirão - 35ª Rodada - Encerrado" (como no ar, 01/12 24:10).
+    let title = text(request.title) || snap.title.replace(/ · ENCERRADO$/, '').replace(' · ', ' - ').replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO');
+    if (request.finished === true && !/encerrad/i.test(title)) title = [title, 'Encerrado'].filter(Boolean).join(' - ');
+    // No SporTV o título é separado por traço ("Brasileirão - 1ª rodada"), mesmo vindo da partida real com "·".
+    title = title.replace(/\s+·\s+/g, ' - ');
+    return { kind: 'duel', title: [title, scorer ? '' : snap.body].filter(Boolean).slice(0, 2), scorer, home: { name: upper(names[0].name) || snap.home.abbr, crest: snap.home.crest }, away: { name: upper(names[1].name) || snap.away.abbr, crest: snap.away.crest }, score: [snap.home.score, snap.away.score], bottom: '' };
   }
   // Apresentação grande (Premiere 2026, 01/12 29:56): "BRASILEIRÃO - 35ª RODADA", os dois times e o estádio/cidade.
   function presentationView(game, catalog) {

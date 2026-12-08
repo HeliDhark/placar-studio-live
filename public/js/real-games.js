@@ -24,7 +24,9 @@
     text(season.id) === text(source.seasonId) && text(season.tournamentId) === text(source.tournamentId));
   const calendarOf = (competition, live) => sameSeason(competition && competition.sofaSeason, live.calendar) ? live.calendar : null;
   const roundKey = item => JSON.stringify([Number(item.round) || 0, text(item.stage)]);
-  const roundLabel = item => [item.round ? `${item.round}ª rodada` : '', text(item.stage)].filter(Boolean).join(' · ') || 'Sem rodada';
+  // Fase do SofaScore em inglês ("Round of 16") vira português quando round-names.js está carregado.
+  const stagePt = value => (typeof window !== 'undefined' && window.PlacarRoundNames ? window.PlacarRoundNames.roundNamePt(text(value)) : text(value));
+  const roundLabel = item => [item.round ? `${item.round}ª rodada` : '', stagePt(item.stage)].filter(Boolean).join(' · ') || 'Sem rodada';
   function calendarRounds(calendar) {
     const rounds = new Map();
     for (const item of (calendar && calendar.games) || []) {
@@ -357,6 +359,7 @@
     put('#resultHomeScore', entry.score[0] ?? '');
     put('#resultAwayScore', entry.score[1] ?? '');
     $('#resultTitle').value = [shortName(entry.competition), entry.stage].filter(Boolean).join(' · ');
+    if ($('#resultFinished')) $('#resultFinished').checked = entry.status === 'finished';
   });
 
 })();

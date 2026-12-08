@@ -157,10 +157,11 @@ test('SporTV Fim de Jogo mantém um gol por linha (um em cima do outro) sem cort
     }
   };
   const view = JSON.parse(JSON.stringify(window.PlacarSportvGcRules.resultView(game, [])));
+  // Gols por tempo (1.0.182): um gol por linha, o mais recente em cima, minuto à parte.
   assert.equal(view.rows.length, 8);
-  assert.equal(view.rows[0][0], "23 BRANDON THOMAS-ASANTE 12'");
-  assert.equal(view.rows[1][0], "23 BRANDON THOMAS-ASANTE 42'");
-  assert.equal(view.rows[7][0], "14 JOGADOR 7 88'");
+  assert.deepEqual([view.rows[0].name, view.rows[0].minute], ['14 Jogador 7', "88'"]);
+  assert.deepEqual([view.rows[6].name, view.rows[6].minute], ['23 Brandon Thomas-Asante', "42'"]);
+  assert.deepEqual([view.rows[7].name, view.rows[7].minute], ['23 Brandon Thomas-Asante', "12'"]);
 });
 
 test('Tabelas: highlightTeams=false desliga o destaque dos times do jogo no snapshot e nas colunas SporTV', () => {

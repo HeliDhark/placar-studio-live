@@ -61,7 +61,7 @@
     // Ordem do dia e hora; sem horário fica no fim, na ordem em que veio.
     cards.sort((a, b) => (a.startAt || Infinity) - (b.startAt || Infinity) || a.order - b.order);
     const roundNum = (feed && feed.round) || (manual && manual.round) || 0;
-    return { title: upper(competition.name).replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), round: [roundNum ? `${roundNum}ª RODADA` : '', upper(feed && feed.stage)].filter(Boolean).join(' · '), cards };
+    return { title: upper(competition.name).replace(/^CAMPEONATO BRASILEIRO/, 'BRASILEIRÃO'), round: [roundNum ? `${roundNum}ª RODADA` : '', upper(window.PlacarRoundNames ? window.PlacarRoundNames.roundNamePt(feed && feed.stage) : feed && feed.stage)].filter(Boolean).join(' · '), cards };
   }
 
   // ---- Movimentos (ms; medidos) ----
