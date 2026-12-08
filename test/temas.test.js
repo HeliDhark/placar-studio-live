@@ -116,7 +116,7 @@ test('vinheta Futebol em código: momentos, bola encolhendo, letras se apertando
   assert.equal(R.letterLeft(fx, 3), fx, 'assenta no lugar');
   assert.equal(R.logoOffset(3), 0);
   assert.deepEqual(R.FINAL.map(([ch]) => ch).join(''), 'FUTEBOL', 'só FUTEBOL, sem o ano');
-  for (const ch of 'FUTEBOL') assert.match(R.GLYPHS[ch], /^M[\d.\s L]+Z/);
+  for (const ch of 'FUTEBOL') assert.match(R.GLYPHS[ch], /^M[-\d.\s LMZ]+Z$/);
   assert.equal((R.GLYPHS.B.match(/M/g) || []).length, 3, 'B com os dois furos');
   const html = read('public/control.html');
   assert.ok(html.indexOf('js/vinheta-futebol.js') < html.indexOf('js/theme-intro-globo.js'));
