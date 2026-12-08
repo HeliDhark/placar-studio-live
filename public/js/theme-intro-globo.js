@@ -7,7 +7,9 @@
   //   2. os números sobem de baixo e as siglas crescem de pequenas para o tamanho certo (≈ 300 ms);
   //   3. a aba cinza do relógio nasce de um quadradinho no meio, abre um pouco além e volta; o texto aparece depois.
   // Sem os escudos (o usuário não quis essa parte). Toca a cada vez que o tema é escolhido (não ao recarregar a página).
-  // Clique ou Esc pula.
+  // Antes, a vinheta "Boletim Futebol Globo" (pedido de 08/12, vídeo do YouTube NxIF1T9lOKE) em tela cheia, com som, e
+  // só "FUTEBOL": o ano embaixo do BOL é apagado quadro a quadro, pintando o pedaço com as cores das bordas (o fundo ali
+  // é um degradê liso). Clique ou Esc pula.
 
   const EASE = 'cubic-bezier(.42,0,0,1)';
   const STRIP = '#3a50f5';
@@ -28,13 +30,50 @@
     ];
   }
   const TOTAL = 1900;
+  // Caixa do ano (px do vídeo 1280×720), medida quadro a quadro: entra deslizando entre 1,35 s e 2 s e fica parada.
+  const YEAR_KEYS = [[1.35, 788, 1153], [1.5, 700, 1066], [1.6, 662, 1020], [1.7, 646, 998], [1.8, 639, 986], [1.9, 638, 980], [2, 638, 977]];
+  const YEAR_TOP = 545;
+  const YEAR_BOTTOM = 636;
+  function yearBox(t) {
+    if (t < YEAR_KEYS[0][0] - 0.1) return null;
+    const pad = 12;
+    let x0 = YEAR_KEYS[0][1];
+    let x1 = YEAR_KEYS[0][2];
+    for (let i = 0; i < YEAR_KEYS.length; i += 1) {
+      const [time, a, b] = YEAR_KEYS[i];
+      const next = YEAR_KEYS[i + 1];
+      if (t >= time && next && t < next[0]) {
+        const k = (t - time) / (next[0] - time);
+        x0 = a + (next[1] - a) * k;
+        x1 = b + (next[2] - b) * k;
+        break;
+      }
+      if (t >= time) { x0 = a; x1 = b; }
+    }
+    return { x0: Math.max(0, Math.floor(x0 - pad)), x1: Math.min(1279, Math.ceil(x1 + pad)), y0: YEAR_TOP, y1: YEAR_BOTTOM };
+  }
 
-  window.PlacarThemeIntroGloboRules = { stairTimes, tabFrames, TOTAL };
+  window.PlacarThemeIntroGloboRules = { stairTimes, tabFrames, TOTAL, yearBox };
   if (typeof document === 'undefined') return;
 
   let running = null;
+  let film = null;
+  const VIDEO = 'assets/globo-futebol-abertura.mp4';
+
+  function stopFilm() {
+    if (!film) return;
+    const own = film;
+    film = null;
+    cancelAnimationFrame(own.raf);
+    own.timers.forEach(clearTimeout);
+    try { own.video.pause(); } catch {}
+    own.layer.remove();
+    document.removeEventListener('keydown', own.key, true);
+    document.removeEventListener('pointerdown', own.skip, true);
+  }
 
   function stop() {
+    stopFilm();
     if (!running) return;
     const own = running;
     running = null;
@@ -53,10 +92,76 @@
   };
   const all = (selector, limit = 60) => [...document.querySelectorAll(selector)].map(node => ({ node, rect: visible(node) })).filter(item => item.rect).slice(0, limit);
 
-  function play({ covered } = {}) {
+  // Vinheta em tela cheia; no fim (ou ao pular) o painel monta.
+  function play({ covered, volume = 0.8 } = {}) {
     stop();
-    // O tema entra já (o painel monta por cima dele); as animações começam escondendo cada peça.
+    const layer = document.createElement('div');
+    layer.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:#118a1f;cursor:pointer';
+    layer.setAttribute('aria-hidden', 'true');
+    const canvas = document.createElement('canvas');
+    canvas.width = 1280;
+    canvas.height = 720;
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+    layer.appendChild(canvas);
+    const video = document.createElement('video');
+    video.src = VIDEO;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.volume = Math.max(0, Math.min(1, Number(volume) || 0));
+    video.muted = video.volume === 0;
+    document.body.appendChild(layer);
+    const own = { layer, video, raf: 0, timers: [], key: null, skip: null, done: false };
+    film = own;
+    // A tela já está coberta: o tema troca por baixo.
     if (covered) covered();
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    const draw = () => {
+      if (film !== own) return;
+      if (video.readyState >= 2) {
+        g.drawImage(video, 0, 0, 1280, 720);
+        const box = yearBox(video.currentTime);
+        if (box) {
+          // Cada linha do pedaço vira um degradê entre a cor da borda esquerda e a da direita.
+          const rows = box.y1 - box.y0;
+          const left = g.getImageData(Math.max(0, box.x0 - 2), box.y0, 1, rows).data;
+          const right = g.getImageData(Math.min(1279, box.x1 + 2), box.y0, 1, rows).data;
+          for (let row = 0; row < rows; row += 1) {
+            const i = row * 4;
+            const fill = g.createLinearGradient(box.x0, 0, box.x1, 0);
+            fill.addColorStop(0, `rgb(${left[i]},${left[i + 1]},${left[i + 2]})`);
+            fill.addColorStop(1, `rgb(${right[i]},${right[i + 1]},${right[i + 2]})`);
+            g.fillStyle = fill;
+            g.fillRect(box.x0, box.y0 + row, box.x1 - box.x0, 1);
+          }
+        }
+      }
+      own.raf = requestAnimationFrame(draw);
+    };
+    const finish = () => {
+      if (film !== own || own.done) return;
+      own.done = true;
+      // O painel começa a montar por baixo e a vinheta some num instante.
+      assemble();
+      own.timers.push(setTimeout(() => {
+        if (film !== own) return;
+        const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: EASE, fill: 'forwards' });
+        fade.onfinish = () => { if (film === own) stopFilm(); };
+      }, 60));
+    };
+    video.addEventListener('ended', finish);
+    video.addEventListener('error', finish);
+    own.timers.push(setTimeout(finish, 9000));
+    video.play().catch(() => { video.muted = true; video.play().catch(finish); });
+    own.raf = requestAnimationFrame(draw);
+    own.key = event => { if (event.key === 'Escape' && film === own) { event.stopPropagation(); finish(); } };
+    own.skip = () => { if (film === own) finish(); };
+    document.addEventListener('keydown', own.key, true);
+    document.addEventListener('pointerdown', own.skip, true);
+  }
+
+  // O painel monta com os movimentos do placar TV Globo.
+  function assemble() {
+    if (running) { const old = film; film = null; stop(); film = old; }
     const layer = document.createElement('div');
     layer.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden';
     layer.setAttribute('aria-hidden', 'true');
@@ -131,5 +236,5 @@
     document.addEventListener('pointerdown', own.skip, true);
   }
 
-  window.PlacarThemeIntroGlobo = { play, stop, busy: () => Boolean(running) };
+  window.PlacarThemeIntroGlobo = { play, stop, assemble, busy: () => Boolean(running || film) };
 })();

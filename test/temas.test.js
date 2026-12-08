@@ -91,3 +91,16 @@ test('abertura do TV Globo: degrau de 3 faixas, aba que nasce do quadradinho e p
   assert.ok(read('public/control.html').includes('js/theme-intro-globo.js'));
   assert.match(read('public/js/themes.js'), /theme\.intro === 'globo' \? window\.PlacarThemeIntroGlobo/);
 });
+
+test('abertura do TV Globo: vinheta só com FUTEBOL (o ano é apagado onde ele está em cada momento) e o vídeo servido', () => {
+  const window = {};
+  vm.runInContext(read('public/js/theme-intro-globo.js'), vm.createContext({ window, Math }));
+  const R = window.PlacarThemeIntroGloboRules;
+  assert.equal(R.yearBox(0.8), null, 'com a bola ainda não tem ano');
+  const fixed = R.yearBox(3);
+  assert.ok(fixed.x0 <= 638 - 10 && fixed.x1 >= 977 + 10 && fixed.y0 <= 548 && fixed.y1 >= 632, 'cobre o "2025" parado');
+  const sliding = R.yearBox(1.55);
+  assert.ok(sliding.x0 > fixed.x0 && sliding.x1 > fixed.x1, 'entrando: mais à direita');
+  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../public/assets/globo-futebol-abertura.mp4')));
+  assert.match(read('server.js'), /'\.mp4': 'video\/mp4'/);
+});
