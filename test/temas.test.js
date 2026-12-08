@@ -121,4 +121,8 @@ test('vinheta Futebol em código: momentos, bola encolhendo, letras se apertando
   const html = read('public/control.html');
   assert.ok(html.indexOf('js/vinheta-futebol.js') < html.indexOf('js/theme-intro-globo.js'));
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../public/assets/globo-logo.svg')));
+  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../public/assets/globo-futebol-2026.mp4')), 'vídeo original da vinheta');
+  const src = read('public/js/vinheta-futebol.js');
+  assert.ok(src.includes('globo-futebol-2026.mp4'));
+  assert.ok(!src.includes("getContext('webgl'"), 'a bola é a do vídeo, não mais em código');
 });

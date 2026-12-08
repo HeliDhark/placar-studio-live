@@ -111,15 +111,8 @@
     film = own;
     // A tela já está coberta: o tema troca por baixo.
     if (covered) covered();
-    const start = performance.now();
-    const END = window.PlacarVinhetaFutebol ? window.PlacarVinhetaFutebol.END : 5.4;
-    const draw = () => {
-      if (film !== own) return;
-      const t = (performance.now() - start) / 1000;
-      if (film2) film2.frame(Math.min(t, END));
-      if (t >= END) { finish(); return; }
-      own.raf = requestAnimationFrame(draw);
-    };
+    // O vídeo da vinheta (com o texto trocado) manda no tempo; no fim, o painel monta.
+    if (film2) film2.start(() => finish(), () => { video.play().catch(() => {}); }); else own.timers.push(setTimeout(() => finish(), 50));
     const finish = () => {
       if (film !== own || own.done) return;
       own.done = true;
@@ -132,8 +125,6 @@
       }, 60));
     };
     own.timers.push(setTimeout(finish, 9000));
-    video.play().catch(() => {});
-    own.raf = requestAnimationFrame(draw);
     own.key = event => { if (event.key === 'Escape' && film === own) { event.stopPropagation(); finish(); } };
     own.skip = () => { if (film === own) finish(); };
     document.addEventListener('keydown', own.key, true);

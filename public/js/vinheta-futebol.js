@@ -1,12 +1,13 @@
 (function () {
   'use strict';
 
-  // Vinheta "Futebol" em código (tema TV Globo do painel; pedido de 08/12): refeita a partir da vinheta "Boletim Futebol
-  // Globo 2026" em 4K (YouTube _9uUU8q8SyM), medida quadro a quadro, só com FUTEBOL (sem o ano).
-  //   0–0,05 s preto · bola 3D (WebGL: 12 pentágonos + 20 hexágonos estufados, costura, trama) encolhendo e girando ·
-  //   1,35 s corte seco · logo (assets/globo-logo.svg) e F-U-T-E-B-O-L em vetor chegando da direita e se apertando
-  //   até ~1,9 s · parado até 5,4 s.
-  // Medidas em px de um quadro 1280×720 (o palco é 1920×1080 e cobre a tela).
+  // Vinheta "Futebol" do tema TV Globo do painel (pedido de 08/12): o VÍDEO ORIGINAL ("Boletim Futebol Globo 2026", 1080p60,
+  // YouTube _9uUU8q8SyM) com o texto trocado. A partir do corte para a logo (1,35 s), a área do texto (FU TE BOL e o ano)
+  // é coberta com o fundo verde medido no próprio vídeo; o pedaço da logo embaixo do texto é redesenhado com a logo
+  // vetorial; e o texto novo entra por cima com o movimento medido quadro a quadro (chega da direita e se aperta até
+  // ~1,9 s). "FU,TE,BOL" usa as letras contornadas do original; outro texto usa a League Spartan.
+  // (A versão toda em código, com a bola em WebGL, foi recusada: "travada, a bola não está igual".)
+  // Medidas em px de um quadro 1280×720.
 
   // ---- Regras puras (testadas) ----
   const CUT = 1.35;
@@ -35,177 +36,84 @@
   window.PlacarVinhetaFutebolRules = { CUT, END, FINAL, GLYPHS, LOGO, lerpKeys, letterLeft, logoOffset, ballRadius, scene };
   if (typeof document === 'undefined') return;
 
-  const BG = 'data:image/png;base64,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';
-  const SVGNS = 'http://www.w3.org/2000/svg';
+  const VIDEO = 'assets/globo-futebol-2026.mp4';
+  const CAP = 123;
+  const TOPS = [108.67, 253.67, 398.67];
+  const LEFT = 634;
+  const WIDTH = { F: 82, U: 110, T: 103, E: 80, B: 98, O: 128, L: 78 };
 
-  // ---- Bola (WebGL): gomos do icosaedro truncado, orientação e giro medidos no vídeo ----
-  function makeBall(canvas) {
-  // Bola da vinheta em WebGL: esfera com os gomos da bola clássica (12 pentágonos + 20 hexágonos), estufados, com a
-  // costura, textura fina de tecido e a luz medida no vídeo (brilho no alto à direita, verde na borda de baixo à esquerda).
-    
-    const gl = canvas.getContext('webgl', { premultipliedAlpha: false, alpha: true, antialias: true });
-    if (!gl) return () => {};
-    const PHI = (1 + Math.sqrt(5)) / 2;
-    const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
-    const perms = (list, signsIdx) => list;
-    // Centros dos pentágonos (vértices do icosaedro) e dos hexágonos (vértices do dodecaedro).
-    const penta = [];
-    for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) { penta.push([0, s1, s2 * PHI], [s1, s2 * PHI, 0], [s2 * PHI, 0, s1]); }
-    const hexa = [];
-    for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) hexa.push([a, b, c]);
-    for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) { hexa.push([0, s1 * PHI, s2 / PHI], [s1 * PHI, s2 / PHI, 0], [s2 / PHI, 0, s1 * PHI]); }
-    // Vértices da bola (icosaedro truncado) para medir o tamanho de cada gomo.
-    const verts = [];
-    const cyc = v => [v, [v[1], v[2], v[0]], [v[2], v[0], v[1]]];
-    const signs = v => { const out = []; for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) out.push([v[0] * a, v[1] * b, v[2] * c]); return out; };
-    for (const base of [[0, 1, 3 * PHI], [1, 2 + PHI, 2 * PHI], [PHI, 2, 2 * PHI + 1]]) cyc(base).forEach(v => signs(v).forEach(s => verts.push(norm(s))));
-    const centers = [...penta, ...hexa].map(norm);
-    const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
-    // Cada gomo é um plano: o ponto da esfera pertence ao gomo cujo plano o raio do centro atravessa primeiro (maior dot/cos R).
-    const radii = centers.map(c => 1 / Math.cos(Math.min(...verts.map(v => angle(c, v)))));
-    const inner = centers.map((c, i) => { const R = Math.min(...verts.map(v => angle(c, v))); return Math.tan(R) * Math.cos(Math.PI / (i < 12 ? 5 : 6)); });
-  
-    const vs = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
-    const fs = `precision highp float;
-    uniform vec2 uC; uniform float uR; uniform mat3 uRot; uniform mat3 uRotT; uniform vec3 uDbg;
-    uniform vec3 uCenters[32]; uniform float uRad[32]; uniform float uIn[32];
-    void main(){
-      vec2 p = (gl_FragCoord.xy - uC) / uR;
-      float r = length(p);
-      float aa = 9.0 / uR;
-      float alpha = 1.0 - smoothstep(1.0 - aa, 1.0, r);
-      if (alpha <= 0.0) discard;
-      float z = sqrt(max(0.0, 1.0 - r * r));
-      vec3 n = vec3(p, z);
-      vec3 q = uRot * n;
-      float best = -1e9; float second = -1e9; vec3 bc = vec3(0.0); float bin = 1.0;
-      for (int i = 0; i < 32; i++) {
-        float a = dot(q, uCenters[i]) * uRad[i];
-        if (a > best) { second = best; best = a; bc = uCenters[i]; bin = uIn[i]; } else if (a > second) { second = a; }
-      }
-      float seam = (best - second) * 6.0;
-      // Gomo estufado: no plano do gomo, a distância ao centro (0 no meio, 1 na borda) tomba a normal para fora.
-      vec3 onPlane = q / dot(q, bc) - bc;
-      float dist = length(onPlane) / bin;
-      vec3 tdir = length(onPlane) > 1e-5 ? normalize(onPlane) : vec3(0.0);
-      vec3 qn = normalize(q + tdir * 0.42 * pow(min(dist, 1.0), 2.6));
-      vec3 nv = normalize(uRotT * qn);
-      // Luz: principal no alto à direita, de frente; ambiente; verde na borda de baixo à esquerda.
-      vec3 L = normalize(vec3(0.35, 0.45, 0.82));
-      float dif = max(dot(nv, L), 0.0);
-      vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
-      float spec = pow(max(dot(nv, H), 0.0), 26.0);
-      vec3 albedo = vec3(0.87, 0.93, 0.85);
-      // Luz de preenchimento pela esquerda (o lado esquerdo também fica claro).
-      float fill = max(dot(nv, normalize(vec3(-0.7, 0.2, 0.6))), 0.0);
-      vec3 col = albedo * (0.66 + 0.34 * dif + 0.16 * fill);
-      // Embaixo fica mais escuro e esverdeado (o chão verde rebatendo).
-      col *= mix(vec3(0.70, 0.84, 0.64), vec3(1.0), smoothstep(-0.95, 0.1, nv.y));
-      float rim = pow(1.0 - max(nv.z, 0.0), 2.6) * smoothstep(0.0, -0.8, nv.y + nv.x * 0.3);
-      col += vec3(0.20, 0.55, 0.12) * rim * 0.6;
-      col += vec3(1.0) * spec * 0.16;
-      // Brilho especular concentrado (reflexo da luz principal) e o brilho de borda à direita (fresnel).
-      float hot = pow(max(dot(nv, H), 0.0), 140.0);
-      col += vec3(1.0, 1.0, 0.98) * hot * 0.38;
-      float fres = pow(1.0 - max(nv.z, 0.0), 3.0);
-      col += vec3(0.92, 1.0, 0.9) * fres * smoothstep(-0.2, 0.7, nv.x + nv.y * 0.3) * 0.22;
-      // Tecido: trama bem fina.
-      // Trama fina do tecido (some perto da borda, onde ficaria serrilhada).
-      float fq = uR * 1.25;
-      float weave = sin(dot(qn, vec3(fq, fq * 0.55, 0.0))) * sin(dot(qn, vec3(-fq * 0.5, fq, fq * 0.3)));
-      col *= 1.0 + weave * 0.012 * smoothstep(0.45, 0.85, n.z);
-      // Costura: vinco escuro com o fio claro no meio.
-      float groove = 1.0 - smoothstep(0.0, 0.1, seam);
-      float thread = 1.0 - smoothstep(0.0, 0.022, seam);
-      col *= 1.0 - groove * groove * 0.2;
-      // Fio da costura: claro, em pontinhos.
-      float stitch = 0.6 + 0.4 * sin((q.x * 37.0 + q.y * 53.0 + q.z * 41.0) * 9.0);
-      col = mix(col, vec3(0.97, 1.0, 0.96), thread * 0.9 * stitch);
-      if (uDbg.x > -5.0 && dot(q, normalize(uDbg)) > 0.985) col = vec3(1.0, 0.0, 0.0);
-      gl_FragColor = vec4(col, alpha);
-    }`;
-    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-    const prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog);
-    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = name => gl.getUniformLocation(prog, name);
-    gl.uniform3fv(U('uCenters'), new Float32Array(centers.flat()));
-    gl.uniform1fv(U('uRad'), new Float32Array(radii));
-    gl.uniform1fv(U('uIn'), new Float32Array(inner));
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  
-    // Rotação: matriz de um eixo e um ângulo (Rodrigues), depois uma orientação inicial.
-    const rot = (axis, a) => { const [x, y, z] = norm(axis); const c = Math.cos(a), s = Math.sin(a), k = 1 - c; return [c + x * x * k, x * y * k - z * s, x * z * k + y * s, y * x * k + z * s, c + y * y * k, y * z * k - x * s, z * x * k - y * s, z * y * k + x * s, c + z * z * k]; };
-    const mul = (a, b) => { const o = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o.push(a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]); return o; };
-    const tr = m => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
-    const BASE = mul(rot([1, 0.2, 0], 0.55), rot([0, 1, 0.3], 0.35));
-    // Raio medido pelo contorno inteiro (720p).
-    const BALL_KEYS = [[0.05, 266], [0.3, 264], [0.5, 259.5], [0.7, 254], [0.9, 247], [1.03, 236.5], [1.13, 227], [1.23, 217], [1.33, 200.5], [1.35, 196.5]];
-    const lerp = (keys, t) => { if (t <= keys[0][0]) return keys[0][1]; for (let i = 0; i < keys.length - 1; i++) if (t < keys[i + 1][0]) { const k = (t - keys[i][0]) / (keys[i + 1][0] - keys[i][0]); return keys[i][1] + (keys[i + 1][1] - keys[i][1]) * k; } return keys[keys.length - 1][1]; };
-    // Rotação medida no vídeo: quaternions em alguns tempos, interpolados (slerp).
-    const slerp = (a, b, k) => { let d = a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3]; if (d < 0) { b = b.map(x => -x); d = -d; } if (d > 0.9995) return norm(a.map((x, i) => x + (b[i] - x) * k)); const th = Math.acos(d), s0 = Math.sin((1 - k) * th) / Math.sin(th), s1 = Math.sin(k * th) / Math.sin(th); return a.map((x, i) => x * s0 + b[i] * s1); };
-    const qmat = q => { const [w, x, y, z] = q; return [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]; };
-    const qAt = (keys, t) => { if (t <= keys[0][0]) { const k = (t - keys[0][0]) / (keys[1][0] - keys[0][0]); return qmat(slerp(keys[0][1], keys[1][1], k)); } for (let i = 0; i < keys.length - 1; i++) if (t <= keys[i + 1][0]) return qmat(slerp(keys[i][1], keys[i + 1][1], (t - keys[i][0]) / (keys[i + 1][0] - keys[i][0]))); const n = keys.length; return qmat(slerp(keys[n - 2][1], keys[n - 1][1], (t - keys[n - 2][0]) / (keys[n - 1][0] - keys[n - 2][0]))); };
-    // Giro medido (rad, em volta do eixo vertical da tela): mais rápido no começo, quase para no fim.
-    const SPIN = [[0.1, 0], [0.9, 0.448], [1.3, 0.5], [1.35, 0.505]];
-    const spinAt = t => (t < 0.1 ? 0.56 * (t - 0.1) : lerp(SPIN, t));
-    const BALL = { Q0: [0.23552, 0.15008, 0.77398, -0.5683], SPEED: 0.56, AXIS: [0, 1, 0] };
-    return (t, show) => {
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      if (!show) return;
-      const S = canvas.width / 1280;
-      const k = Math.max(0, Math.min(1, (t - 0.05) / 1.3));
-      const cx = (642 - 3 * k) * S;
-      const cy = (355 + 2 * k) * S;
-      gl.uniform2f(U('uC'), cx, canvas.height - cy);
-      gl.uniform1f(U('uR'), lerp(BALL_KEYS, t) * S);
-      // A matriz leva da vista para o corpo da bola (gira com o tempo).
-      // Orientação medida (gomos marcados no quadro de 0,1 s) e o giro medido (≈ 32°/s em volta do eixo vertical da tela).
-      const M = mul(qmat(BALL.Q0), rot(BALL.AXIS, spinAt(t)));
-      gl.uniformMatrix3fv(U('uRot'), false, new Float32Array(tr(M)));
-      gl.uniformMatrix3fv(U('uRotT'), false, new Float32Array(M));
-      gl.uniform3fv(U('uDbg'), new Float32Array(null || [-9, 0, 0]));
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    };
-  
+  // Fundo da vinheta medido no próprio vídeo 1080p (3 s), fora do texto e da logo: grade 64×36, ampliada e suavizada.
+  const FIELD = 'data:image/png;base64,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';
+  function paintBackground(out) {
+    return new Promise(r => { const im = new Image(); im.onload = () => { const bx = out.getContext('2d'); bx.filter = 'blur(26px)'; bx.drawImage(im, -60, -60, 2040, 1200); r(); }; im.onerror = r; im.src = FIELD; });
   }
 
-  // Monta o palco 1920×1080 dentro de host (cobrindo a tela) e devolve frame(t).
-  function create(host) {
-    const stage = document.createElement('div');
-    stage.style.cssText = 'position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;background:#000;transform-origin:50% 50%';
-    const fit = () => { const s = Math.max(host.clientWidth / 1920, host.clientHeight / 1080); stage.style.transform = `translate(-50%,-50%) scale(${s})`; };
-    const bg = new Image(); bg.src = BG; bg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;filter:blur(18px);transform:scale(1.06);image-rendering:auto';
-    const canvas = document.createElement('canvas'); canvas.width = 1920; canvas.height = 1080; canvas.style.cssText = 'position:absolute;inset:0;width:1920px;height:1080px;filter:blur(0.8px) drop-shadow(0 0 8px rgba(225,255,215,.28)) drop-shadow(0 0 22px rgba(170,240,150,.16))';
-    const logo = new Image(); logo.src = 'assets/globo-logo.svg'; logo.style.cssText = 'position:absolute;display:block';
-    const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('viewBox', '0 0 1920 1080'); svg.style.cssText = 'position:absolute;inset:0;width:1920px;height:1080px;overflow:visible';
-    svg.innerHTML = '<g fill="#f6f6f4" fill-rule="evenodd"></g>';
-    const group = svg.querySelector('g');
-    const glyphs = FINAL.map(([ch]) => { const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', GLYPHS[ch]); group.appendChild(p); return p; });
-    stage.append(bg, canvas, logo, svg);
-    host.appendChild(stage);
-    fit();
-    window.addEventListener('resize', fit);
-    const ball = makeBall(canvas);
+  // Vídeo original da vinheta com o texto trocado. text: linhas separadas por vírgula (padrão FU,TE,BOL = letras do original).
+  function create(host, { text = 'FU,TE,BOL' } = {}) {
+    const lines = String(text).split(',').map(x => x.trim().toLocaleUpperCase('pt-BR')).filter(Boolean).slice(0, 3);
+    const original = lines.join(',') === 'FU,TE,BOL';
+    const canvas = document.createElement('canvas'); canvas.width = 1920; canvas.height = 1080;
+    canvas.style.cssText = 'position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:50% 50%;background:#000';
+    const fit = () => { const sc = Math.max(host.clientWidth / 1920, host.clientHeight / 1080); canvas.style.transform = `translate(-50%,-50%) scale(${sc})`; };
+    host.appendChild(canvas); fit(); window.addEventListener('resize', fit);
+    const g = canvas.getContext('2d');
+    const v = document.createElement('video'); v.src = VIDEO; v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.style.cssText = 'position:absolute;width:2px;height:2px;opacity:0;pointer-events:none'; host.appendChild(v);
+    const bg = document.createElement('canvas'); bg.width = 1920; bg.height = 1080;
     const S = 1.5;
-    function frame(t) {
-      const now = scene(t);
-      bg.style.opacity = now === 'black' ? 0 : 1;
-      ball(t, now === 'ball');
-      const showLogo = now === 'logo';
-      logo.style.display = svg.style.display = showLogo ? '' : 'none';
-      if (!showLogo) return;
-      const size = LOGO.r / 465 * 1000 * S;
-      logo.style.width = logo.style.height = size + 'px';
-      logo.style.left = ((LOGO.cx + logoOffset(t)) * S - size / 2) + 'px';
-      logo.style.top = (LOGO.cy * S - size / 2) + 'px';
-      FINAL.forEach(([, x, y], i) => glyphs[i].setAttribute('transform', 'translate(' + (letterLeft(x, t) * S).toFixed(2) + ' ' + (y * S).toFixed(2) + ') scale(' + S / 3 + ')'));
+    // Logo vetorial em bitmap (desenhar SVG a cada quadro pesa).
+    const logoSize = Math.round(LOGO.r / 465 * 1000 * S);
+    const logo = document.createElement('canvas'); logo.width = logo.height = logoSize;
+    const logoImg = new Image(); logoImg.src = 'assets/globo-logo.svg';
+    const glyphs = {}; for (const [ch, d] of Object.entries(GLYPHS)) glyphs[ch] = new Path2D(d);
+    let letters = null;
+    if (typeof FontFace !== 'undefined' && !document.fonts.check("700 20px 'League Spartan'")) { try { const face = new FontFace('League Spartan', 'url(fonts/league-spartan-latin-700-normal.woff2)', { weight: '700' }); document.fonts.add(face); face.load().catch(() => {}); } catch {} }
+    const font = `700 ${CAP / 0.7 * S}px 'League Spartan', 'Segoe UI', Arial, sans-serif`;
+    function layout() {
+      if (original) return FINAL.map(([ch, x, y]) => ({ ch, x, y, w: null }));
+      g.font = font; const out = [];
+      lines.forEach((line, i) => { let x = LEFT; for (const ch of line) { const w = g.measureText(ch).width / S; out.push({ ch, x, y: TOPS[i], w }); x += w + 2; } });
+      return out;
     }
-    frame(0);
-    return { frame, destroy: () => { window.removeEventListener('resize', fit); stage.remove(); } };
+    function frame(t) {
+      if (v.readyState >= 2) g.drawImage(v, 0, 0, 1920, 1080);
+      if (t < CUT) return;
+      if (!letters) letters = layout();
+      const lcx = (LOGO.cx + logoOffset(t)) * S, lcy = LOGO.cy * S, lr = (LOGO.r + 2) * S;
+      const left = Math.min(...FINAL.map(([, x]) => letterLeft(x, t))) - 20;
+      const right = Math.max(...FINAL.map(([ch, x]) => letterLeft(x, t) + WIDTH[ch])) + 24;
+      const box = [left * S, 98 * S, (Math.max(right, 1000) - left) * S, (650 - 98) * S];
+      g.save(); g.beginPath(); g.rect(...box); g.clip(); g.beginPath(); g.rect(0, 0, 1920, 1080); g.arc(lcx, lcy, lr, 0, Math.PI * 2); g.clip('evenodd'); g.drawImage(bg, 0, 0); g.restore();
+      g.save(); g.beginPath(); g.rect(...box); g.clip(); g.beginPath(); g.arc(lcx, lcy, lr, 0, Math.PI * 2); g.clip(); g.drawImage(logo, lcx - logoSize / 2, lcy - logoSize / 2); g.restore();
+      g.fillStyle = '#f6f6f4'; g.font = font; g.textBaseline = 'alphabetic';
+      for (const L of letters) {
+        const x = letterLeft(L.x, t) * S, y = L.y * S;
+        if (L.w === null) { g.save(); g.translate(x, y); g.scale(S / 3, S / 3); g.fill(glyphs[L.ch], 'evenodd'); g.restore(); }
+        else g.fillText(L.ch, x, y + CAP * S);
+      }
+    }
+    const ready = Promise.all([
+      new Promise(r => { logoImg.onload = () => { logo.getContext('2d').drawImage(logoImg, 0, 0, logoSize, logoSize); r(); }; logoImg.onerror = r; }),
+      new Promise(r => { if (v.readyState >= 3) r(); else { v.addEventListener('canplay', r, { once: true }); v.addEventListener('error', r, { once: true }); } }),
+      paintBackground(bg),
+      document.fonts && document.fonts.load ? document.fonts.load(font).catch(() => {}) : null
+    ]);
+    let raf = 0;
+    return {
+      ready,
+      // Toca do começo; onEnd no fim do vídeo.
+      start(onEnd, onStart) {
+        ready.then(() => {
+          v.currentTime = 0;
+          v.play().catch(() => {});
+          if (onStart) onStart();
+          const loop = () => { frame(v.currentTime); if (v.ended || v.currentTime >= END) { if (onEnd) onEnd(); return; } raf = requestAnimationFrame(loop); };
+          raf = requestAnimationFrame(loop);
+        });
+      },
+      frame,
+      destroy: () => { cancelAnimationFrame(raf); try { v.pause(); } catch {} window.removeEventListener('resize', fit); canvas.remove(); v.remove(); }
+    };
   }
 
   window.PlacarVinhetaFutebol = { create, END };
