@@ -67,6 +67,7 @@
     cancelAnimationFrame(own.raf);
     own.timers.forEach(clearTimeout);
     try { own.video.pause(); } catch {}
+    if (own.film) own.film.destroy();
     own.layer.remove();
     document.removeEventListener('keydown', own.key, true);
     document.removeEventListener('pointerdown', own.skip, true);
@@ -96,45 +97,27 @@
   function play({ covered, volume = 0.8 } = {}) {
     stop();
     const layer = document.createElement('div');
-    layer.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:#118a1f;cursor:pointer';
+    layer.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:#000;cursor:pointer;overflow:hidden';
     layer.setAttribute('aria-hidden', 'true');
-    const canvas = document.createElement('canvas');
-    canvas.width = 1280;
-    canvas.height = 720;
-    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
-    layer.appendChild(canvas);
-    const video = document.createElement('video');
+    document.body.appendChild(layer);
+    // A vinheta é desenhada em código (js/vinheta-futebol.js); o som vem do arquivo da vinheta.
+    const film2 = window.PlacarVinhetaFutebol ? window.PlacarVinhetaFutebol.create(layer) : null;
+    const video = document.createElement('audio');
     video.src = VIDEO;
-    video.playsInline = true;
     video.preload = 'auto';
     video.volume = Math.max(0, Math.min(1, Number(volume) || 0));
     video.muted = video.volume === 0;
-    document.body.appendChild(layer);
-    const own = { layer, video, raf: 0, timers: [], key: null, skip: null, done: false };
+    const own = { layer, video, film: film2, raf: 0, timers: [], key: null, skip: null, done: false };
     film = own;
     // A tela já está coberta: o tema troca por baixo.
     if (covered) covered();
-    const g = canvas.getContext('2d', { willReadFrequently: true });
+    const start = performance.now();
+    const END = window.PlacarVinhetaFutebol ? window.PlacarVinhetaFutebol.END : 5.4;
     const draw = () => {
       if (film !== own) return;
-      if (video.readyState >= 2) {
-        g.drawImage(video, 0, 0, 1280, 720);
-        const box = yearBox(video.currentTime);
-        if (box) {
-          // Cada linha do pedaço vira um degradê entre a cor da borda esquerda e a da direita.
-          const rows = box.y1 - box.y0;
-          const left = g.getImageData(Math.max(0, box.x0 - 2), box.y0, 1, rows).data;
-          const right = g.getImageData(Math.min(1279, box.x1 + 2), box.y0, 1, rows).data;
-          for (let row = 0; row < rows; row += 1) {
-            const i = row * 4;
-            const fill = g.createLinearGradient(box.x0, 0, box.x1, 0);
-            fill.addColorStop(0, `rgb(${left[i]},${left[i + 1]},${left[i + 2]})`);
-            fill.addColorStop(1, `rgb(${right[i]},${right[i + 1]},${right[i + 2]})`);
-            g.fillStyle = fill;
-            g.fillRect(box.x0, box.y0 + row, box.x1 - box.x0, 1);
-          }
-        }
-      }
+      const t = (performance.now() - start) / 1000;
+      if (film2) film2.frame(Math.min(t, END));
+      if (t >= END) { finish(); return; }
       own.raf = requestAnimationFrame(draw);
     };
     const finish = () => {
@@ -148,10 +131,8 @@
         fade.onfinish = () => { if (film === own) stopFilm(); };
       }, 60));
     };
-    video.addEventListener('ended', finish);
-    video.addEventListener('error', finish);
     own.timers.push(setTimeout(finish, 9000));
-    video.play().catch(() => { video.muted = true; video.play().catch(finish); });
+    video.play().catch(() => {});
     own.raf = requestAnimationFrame(draw);
     own.key = event => { if (event.key === 'Escape' && film === own) { event.stopPropagation(); finish(); } };
     own.skip = () => { if (film === own) finish(); };

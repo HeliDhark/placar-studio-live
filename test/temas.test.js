@@ -104,3 +104,21 @@ test('abertura do TV Globo: vinheta só com FUTEBOL (o ano é apagado onde ele e
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../public/assets/globo-futebol-abertura.mp4')));
   assert.match(read('server.js'), /'\.mp4': 'video\/mp4'/);
 });
+
+test('vinheta Futebol em código: momentos, bola encolhendo, letras se apertando, logo assentando e carregada no painel', () => {
+  const window = {};
+  vm.runInContext(read('public/js/vinheta-futebol.js'), vm.createContext({ window, Math, JSON }));
+  const R = window.PlacarVinhetaFutebolRules;
+  assert.deepEqual([0.02, 0.5, 1.4, 5].map(R.scene), ['black', 'ball', 'logo', 'logo']);
+  assert.ok(R.ballRadius(0.1) > R.ballRadius(1.0) && R.ballRadius(1.0) > R.ballRadius(1.33), 'a bola se afasta');
+  const [, fx] = R.FINAL.find(([ch]) => ch === 'F');
+  assert.ok(R.letterLeft(fx, 1.37) > fx + 100, 'chega afastada');
+  assert.equal(R.letterLeft(fx, 3), fx, 'assenta no lugar');
+  assert.equal(R.logoOffset(3), 0);
+  assert.deepEqual(R.FINAL.map(([ch]) => ch).join(''), 'FUTEBOL', 'só FUTEBOL, sem o ano');
+  for (const ch of 'FUTEBOL') assert.match(R.GLYPHS[ch], /^M[\d.\s L]+Z/);
+  assert.equal((R.GLYPHS.B.match(/M/g) || []).length, 3, 'B com os dois furos');
+  const html = read('public/control.html');
+  assert.ok(html.indexOf('js/vinheta-futebol.js') < html.indexOf('js/theme-intro-globo.js'));
+  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../public/assets/globo-logo.svg')));
+});
