@@ -8,7 +8,7 @@
   const THEMES = [
     { id: 'padrao', label: 'Padrão', colors: ['#171a20', '#4c8dff'] },
     { id: 'sportv', label: 'SporTV', colors: ['#4fe3ec', '#5a10be', '#0a0430'], intro: true },
-    { id: 'globo', label: 'TV Globo', colors: ['#1b2a6b', '#2f59c4', '#cdfe92'], intro: 'globo' }
+    { id: 'globo', label: 'TV Globo', colors: ['#08174d', '#304adf', '#40eaf0'], intro: 'globo' }
   ];
   const cleanTheme = id => (THEMES.some(theme => theme.id === id) ? id : 'padrao');
   // Mini placar da guia em pé.

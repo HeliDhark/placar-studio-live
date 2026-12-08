@@ -65,7 +65,7 @@ test('vinheta Institucional: vazio volta ao padrão, cor só #rrggbb, textos cur
   assert.ok(I.chunks('Institucional').length <= 4);
 });
 
-test('tema TV Globo: CSS carregado no painel, só com data-panel-theme=globo e as cores das artes do TV Globo', () => {
+test('tema TV Globo: CSS carregado no painel, só com data-panel-theme=globo, nas cores da Institucional e na Globotipo', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
   assert.ok(html.includes('css/panel-theme-globo.css'));
   const css = fs.readFileSync(path.join(__dirname, '../public/css/panel-theme-globo.css'), 'utf8');
@@ -74,7 +74,10 @@ test('tema TV Globo: CSS carregado no painel, só com data-panel-theme=globo e a
   assert.ok(selectors.length > 20);
   const flat = selector => { let text = selector; while (/\([^()]*\)/.test(text)) text = text.replace(/\([^()]*\)/g, ''); return text; };
   selectors.forEach(selector => flat(selector).split(',').forEach(part => assert.match(part, /data-panel-theme=globo/, part)));
-  for (const color of ['#1b2a6b', '#cdfe92', '#2f59c4']) assert.ok(css.includes(color), color);
+  for (const color of ['#08174d', '#304adf', '#40eaf0', '#eee819']) assert.ok(css.includes(color), color);
+  assert.match(css, /Globotipo Web Light/);
+  assert.doesNotMatch(css, /backdrop-filter:blur/, 'blocos chapados, sem vidro');
+  assert.deepEqual([...[...T.THEMES].find(theme => theme.id === 'globo').colors], ['#08174d', '#304adf', '#40eaf0']);
 });
 
 test('abertura do TV Globo: degrau de 3 faixas, aba que nasce do quadradinho e passa do tamanho; carregada no painel', () => {

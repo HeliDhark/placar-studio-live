@@ -12,7 +12,9 @@
   // é um degradê liso). Clique ou Esc pula.
 
   const EASE = 'cubic-bezier(.42,0,0,1)';
-  const STRIP = '#3a50f5';
+  // Cores da Institucional "duas cores" (tema Globotipo, 08/12): faixas ciano nas peças e azul nos títulos.
+  const STRIP = '#40eaf0';
+  const STRIP_TITLE = '#304adf';
   // ---- Regras puras (testadas) ----
   // Degrau: cada uma das 3 faixas entra (da esquerda) e sai (para a direita) um pouco depois da de cima.
   function stairTimes(start, row) {
@@ -181,9 +183,9 @@
     // Espera o tema novo assentar (o layout muda com ele) para medir as peças.
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (running !== own) return;
-      // Menu (mini tabela) e faixa de cima.
+      // Menu e faixa de cima.
       all('.sidebar nav .nav-item', 12).forEach((item, index) => stair(item, index * 55));
-      all('.main>.topbar', 1).forEach(item => stair(item, 0, '#24357f'));
+      all('.main>.topbar', 1).forEach(item => stair(item, 0, STRIP_TITLE));
       // Mini placar do seletor de jogo: a entrada inteira do placar.
       all('.vgame div', 2).forEach(item => stair(item, 120));
       all('.vgame div i', 2).forEach(item => rise(item, 420));
@@ -197,7 +199,7 @@
       all('.page.active #liveClock', 1).forEach(item => tab(item, 760));
       all('.page.active .live-side-card .added-value', 1).forEach(item => tab(item, 860));
       // Faixas dos títulos (cabeçalho da tabela e GCs) em degrau, uma depois da outra.
-      all('.page.active .live-board-head, .page.active .added-row>b, .page.active .card>h2, .page.active .card-head', 40).forEach((item, index) => stair(item, 240 + index * 35, '#24357f'));
+      all('.page.active .live-board-head, .page.active .added-row>b, .page.active .card>h2, .page.active .card-head', 40).forEach((item, index) => stair(item, 240 + index * 35, STRIP_TITLE));
       // O resto das caixas aparece junto, sem pular.
       all('.page.active .card', 40).forEach((item, index) => run(item.node, [{ opacity: 0 }, { opacity: 1 }], { delay: 60 + index * 20, duration: 260 }));
     }));

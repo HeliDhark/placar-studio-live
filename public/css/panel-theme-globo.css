@@ -1,128 +1,103 @@
-/* Tema TV Globo do painel: feito com as artes que o Modelo TV Globo já tem (faixas azul-marinho #1b2a6b, linhas
-   escuras, verde-limão #cdfe92 de destaque, azul do placar #2f59c4, cantos retos, Segoe UI em negrito).
-   Só muda o painel, nada do que vai ao ar. A estrutura continua a do Padrão (guia em cima). */
-:root[data-panel-theme=globo]{--primary:#2f59c4;--secondary:#cdfe92;--bg:#0d100d;--surface:#161a16;--surface-2:#1f241e;--surface-3:#2a3029;--text:#fff;--muted:#a9b1a7;--line:#2b3229;--radius:0px;--panel-font:'Segoe UI',Arial,sans-serif;--navy:#1b2a6b;--lime:#cdfe92;--tile:#1f241e;--tile-line:#323a30;--shadow:0 18px 60px rgba(0,0,0,.5)}
-[data-panel-theme=globo] body{background:#0d100d}
-[data-panel-theme=globo] *{border-radius:0!important}
-[data-panel-theme=globo] :is(.server-dot,.sidebar-foot i,.switch span,.switch span:after,.mesa-dot,.mesa-pill i,.feed-status i,.live-air-row i,.art-pick.is-air::before){border-radius:50px!important}
-[data-panel-theme=globo] :is(input:not([type=range]),select,textarea){background:#0a0c0a;border-color:#323a30}
-[data-panel-theme=globo] :is(input,select,textarea):focus{border-color:var(--lime);box-shadow:0 0 0 2px #cdfe9233}
-[data-panel-theme=globo] input[type=range]{accent-color:var(--lime)}
-[data-panel-theme=globo] .switch span{background:#3a4238}[data-panel-theme=globo] .switch input:checked+span{background:var(--lime)}[data-panel-theme=globo] .switch input:checked+span:after{background:var(--navy)}
-/* menu: faixa azul-marinho, a página aberta como o GC (azul do placar com o filete verde-limão) */
-[data-panel-theme=globo] .sidebar{background:var(--navy);border-right:0}
-[data-panel-theme=globo] .brand{border-bottom:3px solid var(--lime)}
-[data-panel-theme=globo] .brand-mark{background:#2f59c4;color:#fff;font-weight:800}
-[data-panel-theme=globo] .brand strong{font-weight:800;letter-spacing:.3px;text-transform:uppercase;font-size:15px}
-[data-panel-theme=globo] .brand small{color:var(--lime)}
-[data-panel-theme=globo] .nav-item{color:#d9def2;font-weight:700;letter-spacing:.2px}
-[data-panel-theme=globo] .nav-item span{color:var(--lime)}
-[data-panel-theme=globo] .nav-item:hover{background:#24357f}
-[data-panel-theme=globo] .nav-item.active{background:#2f59c4;color:#fff;box-shadow:inset -5px 0 0 var(--lime)}
-[data-panel-theme=globo] .nav-item.active span{color:#fff}
-[data-panel-theme=globo] .theme-box>button,[data-panel-theme=globo] .theme-list{background:#14205a;border-color:#2b3c88}
-/* guia de cima: faixa como o cabeçalho dos Jogos da rodada */
-[data-panel-theme=globo] .topbar{background:var(--navy);border-bottom:3px solid var(--lime)}
-[data-panel-theme=globo] .topbar h1{font-weight:800;text-transform:uppercase;letter-spacing:.5px}
-[data-panel-theme=globo] .topbar p{color:#b9c2e6}
-/* mini placar no seletor de jogo, no desenho do placar TV Globo */
-[data-panel-theme=globo] .game-picker{position:relative;align-self:center;gap:0;font-size:0}
-[data-panel-theme=globo] .game-picker select{position:absolute;inset:auto 0 0 0;height:100%;opacity:0;cursor:pointer}
-[data-panel-theme=globo] .vgame{display:grid;grid-template-columns:auto auto auto;grid-template-rows:auto auto;align-items:stretch;justify-content:start;pointer-events:none;font-style:normal}
-[data-panel-theme=globo] .vgame u{display:none}
-[data-panel-theme=globo] .vgame em{grid-row:1;grid-column:1/4;justify-self:start;padding:1px 6px;background:#737373;color:#fff;font:600 13px/1.3 'Segoe UI';font-style:normal}
-[data-panel-theme=globo] .vgame div{grid-row:2;display:flex;align-items:center;background:#2f59c4;color:#fff;height:30px}
-[data-panel-theme=globo] .vgame div:nth-of-type(1){grid-column:1;border-right:3px solid #fff}
-[data-panel-theme=globo] .vgame div:nth-of-type(2){grid-column:2;flex-direction:row-reverse}
-[data-panel-theme=globo] .vgame div b{padding:0 8px;font:700 15px 'Segoe UI'}
-[data-panel-theme=globo] .vgame div i{padding:0 5px;font:800 22px/1 'Segoe UI';font-style:normal}
-[data-panel-theme=globo] .vgame small{grid-row:2;grid-column:3;align-self:center;padding-left:10px;color:#b9c2e6;font:600 11px 'Segoe UI';white-space:nowrap}
-/* cartões: corpo como as linhas escuras das artes, título numa faixa */
-[data-panel-theme=globo] .card{border:0;border-top:4px solid var(--navy);background:linear-gradient(90deg,#121612,#1d211c)}
-[data-panel-theme=globo] .card :is(h2,h3),[data-panel-theme=globo] .director-head>b:first-child{font-weight:800;text-transform:uppercase;letter-spacing:.4px}
-[data-panel-theme=globo] .eyebrow{color:var(--lime);font-weight:700;letter-spacing:1px}
-[data-panel-theme=globo] .hint{color:var(--muted)}
-/* botões */
-[data-panel-theme=globo] .button{border-color:transparent;background:#263043;font-weight:700}
-[data-panel-theme=globo] .button:hover{filter:none;background:#2f3b52}
-[data-panel-theme=globo] .button.ghost{background:transparent;border-color:#3a4458}
-[data-panel-theme=globo] .button.primary{background:#2f59c4;color:#fff}
-[data-panel-theme=globo] .button.primary:hover{background:#3a66d6}
-[data-panel-theme=globo] .button.success{background:var(--lime);color:#0d100d}
-[data-panel-theme=globo] .button.danger:not(.ghost){background:#e10600}
-[data-panel-theme=globo] .button.danger.ghost{color:#ff5453;border-color:#ff545366}
-/* abas: a ativa é a etiqueta azul-marinho com o filete verde-limão embaixo */
-[data-panel-theme=globo] :is(.live-tabbar,.mesa-tabs){border:0;background:#161a16}
-[data-panel-theme=globo] :is(.live-tabbar>button,.mesa-tabs button){font-weight:700;color:#c9d0c6}
-[data-panel-theme=globo] :is(.live-tabbar>button.active,.mesa-tabs button.active){background:var(--navy)!important;color:#fff!important;box-shadow:inset 0 -4px 0 var(--lime)}
-[data-panel-theme=globo] .art-pick{border:0;background:#1f241e}
-[data-panel-theme=globo] .art-pick.active{background:var(--navy);color:#fff;box-shadow:inset 0 -3px 0 var(--lime)}
-[data-panel-theme=globo] .scene-module-tabs button.active{background:var(--navy);color:#fff;box-shadow:inset 0 -3px 0 var(--lime)}
-/* Ao vivo: faixa de cima como a aba do relógio do placar (cinza) com o "no ar" em vermelho */
-[data-panel-theme=globo] .page[data-page="live"] .live-topbar.card{border-top:0;background:#1b1f1a}
-[data-panel-theme=globo] .live-topbar .air-badge{background:#737373;color:#fff;font-weight:800;text-transform:uppercase}
-[data-panel-theme=globo] .live-topbar .air-badge.on{background:#e10600}
-[data-panel-theme=globo] .feed-status[data-state=ok] i{background:var(--lime)}
-[data-panel-theme=globo] .mesa-take{background:#e10600!important;border-color:#e10600!important;font-weight:800!important;text-transform:uppercase}
-[data-panel-theme=globo] .mesa-monitor.is-next{border-color:var(--lime)}[data-panel-theme=globo] .mesa-monitor.is-next b{color:var(--lime)}
-[data-panel-theme=globo] .director-box{border:0!important;border-top:4px solid var(--navy)!important}
-@media(max-width:780px){[data-panel-theme=globo] .vgame{display:none}}
+/* Tema TV Globo do painel (aprovado em 08/12/2026): linha da Globotipo (Behance da Plau) com as cores da Institucional
+   "duas cores". Blocos de cor chapada e retos, contraste de peso (rótulo negrito pequeno + título fino grande), caixa alta,
+   filetes finos, rótulos em pílula de contorno. Só vale com data-panel-theme=globo; nada daqui vai ao ar. */
+:root[data-panel-theme=globo]{--primary:#009deb;--secondary:#40eaf0;--bg:#08174d;--surface:#0f2470;--surface-2:#0c1d5e;--surface-3:#163088;--text:#fff;--muted:#a9b8ec;--line:rgba(255,255,255,.16);--radius:2px;--tile:#0c1d5e;--tile-line:rgba(255,255,255,.12);
+  --navy:#08174d;--royal:#304adf;--azure:#156de5;--sky:#009deb;--cyan:#40eaf0;--violet:#701cff;--pearl:#f6f1f7;--gold:#eee819;
+  --gl:'Globotipo Web Light','Segoe UI',sans-serif;--gr:'Globotipo Web Regular','Segoe UI',sans-serif;--gs:'Globotipo Web Semibold','Segoe UI',sans-serif;--gb:'Globotipo Web Bold','Segoe UI',sans-serif;font-family:var(--gr)}
+[data-panel-theme=globo] body{font-family:var(--gr);background:
+  repeating-linear-gradient(62deg,transparent 0 219px,rgba(64,234,240,.07) 219px 220px),
+  repeating-linear-gradient(-28deg,transparent 0 339px,rgba(238,232,25,.05) 339px 340px),
+  radial-gradient(ellipse at 100% 0%,rgba(48,74,223,.55),transparent 55%),
+  linear-gradient(160deg,#0a1b5a,#08174d 60%,#060f36) fixed}
+[data-panel-theme=globo] :is(button,input,select,textarea){font-family:inherit}
+[data-panel-theme=globo] :is(input:not([type=range]):not([type=checkbox]),select,textarea){background:#08174d;border:0;border-bottom:1px solid rgba(255,255,255,.28);border-radius:0;color:#fff;font-family:var(--gr)}
+[data-panel-theme=globo] :is(input,select,textarea):focus{border-bottom-color:var(--cyan);box-shadow:none;outline:0}
+[data-panel-theme=globo] .switch span{background:rgba(255,255,255,.22);border-radius:999px}
+[data-panel-theme=globo] .switch input:checked+span{background:var(--cyan)}
 
-/* ===== Formas das artes (2ª versão, 08/12): cada peça do painel tem a forma de uma arte do TV Globo; nada muda de lugar ===== */
-/* Menu = mini tabela de classificação: posição num quadrado verde, linha escura, a página aberta em azul com filete limão */
-[data-panel-theme=globo] .sidebar nav{counter-reset:pos;gap:4px}
-[data-panel-theme=globo] .nav-item{counter-increment:pos;position:relative;padding:0 12px 0 54px;min-height:44px;background:linear-gradient(90deg,#121612,#22261f);color:#fff;text-transform:uppercase;font-size:14px;letter-spacing:.4px}
-[data-panel-theme=globo] .nav-item::before{content:counter(pos);position:absolute;left:0;top:0;bottom:0;width:42px;display:grid;place-items:center;background:#1f9d4a;color:#fff;font:800 16px 'Segoe UI'}
-[data-panel-theme=globo] .nav-item span{display:none}
-[data-panel-theme=globo] .nav-item:hover{background:#2a3029}
-[data-panel-theme=globo] .nav-item.active{background:#2f59c4;box-shadow:inset -6px 0 0 var(--lime)}
-[data-panel-theme=globo] .nav-item.active::before{background:var(--lime);color:var(--navy)}
-[data-panel-theme=globo] .sidebar nav::before{content:'PÁGINAS';display:flex;align-items:center;height:30px;padding:0 12px;background:var(--navy);font:800 12px 'Segoe UI';letter-spacing:1px;color:var(--lime)}
-/* Títulos das caixas = cabeçalho da tabela/rodada: faixa azul-marinho em cima, de ponta a ponta */
-[data-panel-theme=globo] .card:has(>.live-board-head){border-top:0;padding-top:0}
-[data-panel-theme=globo] .live-board-head{margin:0 -18px 14px;padding:0 18px;min-height:38px;background:var(--navy);align-items:center}
-[data-panel-theme=globo] .live-board-head .eyebrow{color:#fff;font:800 15px 'Segoe UI';letter-spacing:.8px}
-[data-panel-theme=globo] .live-board-head .eyebrow::after{content:' ●';color:var(--lime)}
-/* Ao vivo · os times = blocos do placar (degradê azul, sigla grande) com o escudo pulando pra fora, como no cabeçalho da escalação */
-[data-panel-theme=globo] .live-team .team-bar{position:relative;min-height:56px;padding:0 16px 0 74px;background:linear-gradient(180deg,#5a7cf0,#2f59c4 60%,#2448a8);border:0!important;box-shadow:none}
-[data-panel-theme=globo] .live-team.away .team-bar{padding:0 74px 0 16px;justify-content:flex-end}
-[data-panel-theme=globo] .live-team .team-bar img{position:absolute;left:6px;top:50%;width:58px;height:58px;transform:translateY(-50%);filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
-[data-panel-theme=globo] .live-team.away .team-bar img{left:auto;right:6px}
-[data-panel-theme=globo] .live-team .team-name{font:800 20px 'Segoe UI';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:uppercase;letter-spacing:.3px}
-[data-panel-theme=globo] .live-team .score-row{gap:0;background:none}
-[data-panel-theme=globo] .live-team .score-row b{background:linear-gradient(180deg,#5a7cf0,#2f59c4 60%,#2448a8);color:#fff;font-weight:800;border-left:6px solid #fff;border-right:6px solid #fff}
-[data-panel-theme=globo] .live-team .score-row .step{background:#737373;color:#fff;border:0;font-weight:800}
-[data-panel-theme=globo] .live-team .score-row .step:hover{background:#858585}
-/* expulsões = a faixinha vermelha embaixo do bloco */
-[data-panel-theme=globo] .red-card-row{background:#000;border-bottom:4px solid #e10600}
-[data-panel-theme=globo] .red-card-row .step{background:#2a2a2a;border:0}
-/* relógio = a aba cinza do placar; período numa etiqueta azul-marinho com o texto em limão */
-[data-panel-theme=globo] #liveClock{display:inline-block;background:#737373;color:#fff;padding:0 22px;font-weight:600}
-[data-panel-theme=globo] .clock-pad{background:none;border:0}
-[data-panel-theme=globo] .period-row{background:var(--navy)}
-[data-panel-theme=globo] .period-pick,[data-panel-theme=globo] #livePeriod{color:var(--lime)!important;font-weight:800;letter-spacing:.8px}
-[data-panel-theme=globo] .period-row .step{background:#14205a;border:0;color:#fff}
-[data-panel-theme=globo] .clock-row .button{background:#737373;border:0;color:#fff;text-transform:uppercase;font-size:13px;letter-spacing:.4px}
-[data-panel-theme=globo] .clock-row .button.primary{background:var(--lime);color:#111}
-[data-panel-theme=globo] .clock-row.halt-row .button{background:#3a3a3a}
-/* acréscimo = o bloco verde-limão do placar */
-[data-panel-theme=globo] .live-side-card .added-value{background:var(--lime)!important;color:#111!important;border:0!important;font-weight:700}
-[data-panel-theme=globo] .live-side-card .added-shortcuts .chip{background:#1c211b;color:var(--lime);border:1px solid #2d342b;font-weight:800}
-/* títulos dos lances e da coluna da direita = GC de nome (bloco azul-marinho com o filete limão) */
-[data-panel-theme=globo] .added-row>b{display:inline-flex;align-items:center;width:100%;min-height:36px;margin-bottom:4px;padding:0 14px;background:var(--navy);border-right:6px solid var(--lime);color:#fff;font:800 15px 'Segoe UI';text-transform:uppercase;letter-spacing:.5px}
-[data-panel-theme=globo] .added-row{background:linear-gradient(90deg,#121612,#22261f)}
-/* escolha do time nos lances = sigla no bloco azul do placar */
-[data-panel-theme=globo] .scorer-row>.chip[title]{background:#1c211b;border:0;font-weight:800;letter-spacing:.6px}
-[data-panel-theme=globo] .scorer-row>.chip.is-current{background:linear-gradient(180deg,#5a7cf0,#2f59c4 60%,#2448a8);color:#fff}
-[data-panel-theme=globo] .scorer-row .chip:not([title]):not(.card-chip){background:#000;border:0;border-left:4px solid var(--lime);text-transform:uppercase;font-size:12px;letter-spacing:.4px}
-[data-panel-theme=globo] .card-chip.card-yellow{border-left:10px solid #ffd200!important}
-[data-panel-theme=globo] .card-chip.card-red,[data-panel-theme=globo] .card-chip.card-second{border-left:10px solid #e10600!important}
-/* faixa de cima do Ao vivo = etiquetas de horário da rodada: NO AR vermelho, status cinza */
-[data-panel-theme=globo] .live-topbar .air-badge{padding:6px 16px;letter-spacing:.8px}
-[data-panel-theme=globo] .live-air-buttons .button.success{background:var(--lime);color:var(--navy);text-transform:uppercase;font-weight:800}
-[data-panel-theme=globo] .live-air-buttons .button.danger{background:#e10600;text-transform:uppercase;font-weight:800}
-/* abas das artes = etiquetas da faixa de escalação (etiqueta branca com texto azul quando aberta) */
-[data-panel-theme=globo] .live-tabbar>button{text-transform:uppercase;font-size:13px;letter-spacing:.6px}
-[data-panel-theme=globo] .live-tabbar>button.active{background:#fff!important;color:var(--navy)!important;box-shadow:inset 0 -4px 0 var(--lime)}
-[data-panel-theme=globo] .art-pick{text-transform:uppercase;font-size:12px;letter-spacing:.5px;border-left:4px solid transparent}
-[data-panel-theme=globo] .art-pick.active{background:var(--navy);border-left-color:var(--lime);box-shadow:none}
+/* menu: bloco azul chapado; página aberta em bloco perolado com filete dourado */
+[data-panel-theme=globo] .sidebar{background:var(--royal);border-right:0;box-shadow:none}
+[data-panel-theme=globo] .brand{border-bottom:1px solid rgba(255,255,255,.22)}
+[data-panel-theme=globo] .brand-mark{width:44px;height:44px;font-size:0;border-radius:50%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46.5' fill='%23f6f1f7'/%3E%3Cpath d='M17.8 27Q50 23.2 82.2 27Q87 27.6 87.4 31.5Q89.6 50 87.4 68.5Q87 72.5 82.2 73Q50 76.5 17.8 73Q13 72.5 12.6 68.5Q10.4 50 12.6 31.5Q13 27.6 17.8 27Z' fill='%23304adf'/%3E%3Ccircle cx='50' cy='50' r='19.7' fill='%23f6f1f7'/%3E%3C/svg%3E") center/contain no-repeat}
+[data-panel-theme=globo] .brand strong{font-family:var(--gb);font-size:18px;letter-spacing:.5px;text-transform:uppercase}
+[data-panel-theme=globo] .brand small{color:#dfe6ff;font-family:var(--gl);letter-spacing:2px;text-transform:uppercase}
+[data-panel-theme=globo] .nav-item{border-radius:0;color:#eef2ff;font-family:var(--gs);font-size:14px;letter-spacing:.6px;text-transform:uppercase;border-left:4px solid transparent}
+[data-panel-theme=globo] .nav-item span{color:#bfe9ff}
+[data-panel-theme=globo] .nav-item:hover{background:rgba(255,255,255,.10)}
+[data-panel-theme=globo] .nav-item.active{background:var(--pearl);color:var(--royal);border-left-color:var(--gold);box-shadow:none}
+[data-panel-theme=globo] .nav-item.active span{color:var(--royal)}
+[data-panel-theme=globo] .theme-box>button,[data-panel-theme=globo] .theme-list{background:#08174d;border:0;border-radius:0}
+[data-panel-theme=globo] .sidebar-foot{border-top:1px solid rgba(255,255,255,.22)}
+
+/* guia de cima: rótulo pesado pequeno em cima + nome da página fino e grande (como "PREVISÃO DE CHUVA") */
+[data-panel-theme=globo] .topbar{background:transparent;border-bottom:1px solid rgba(255,255,255,.16)}
+[data-panel-theme=globo] .topbar h1{font-family:var(--gl);font-weight:300;font-size:42px;letter-spacing:1px;line-height:1;text-transform:uppercase;color:#fff;position:relative;padding-top:15px}
+[data-panel-theme=globo] .topbar h1::before{content:'PLACAR STUDIO';position:absolute;left:1px;top:0;font:13px/1 var(--gb);letter-spacing:2px;color:var(--cyan)}
+[data-panel-theme=globo] .topbar p{display:none}
+[data-panel-theme=globo] .topbar .button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:999px;font-family:var(--gs);text-transform:uppercase;letter-spacing:.6px}
+
+/* mini placar: "3 AFE · 0 SAO" em bloco perolado, relógio em bloco azul */
+[data-panel-theme=globo] .game-picker{position:relative;align-self:center;gap:0;font-size:0}
+[data-panel-theme=globo] .game-picker select{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+[data-panel-theme=globo] .vgame{display:flex;align-items:stretch;gap:0;pointer-events:none;background:var(--pearl);border-radius:0;padding:0;box-shadow:none}
+[data-panel-theme=globo] .vgame u,[data-panel-theme=globo] .vgame small{display:none}
+[data-panel-theme=globo] .vgame div{display:flex;align-items:center;gap:8px;color:var(--navy);padding:6px 12px}
+[data-panel-theme=globo] .vgame div:nth-of-type(2){border-left:1px solid rgba(8,23,77,.2)}
+[data-panel-theme=globo] .vgame div b{font:15px var(--gb);letter-spacing:.5px}
+[data-panel-theme=globo] .vgame div i{font:26px/1 var(--gb);font-style:normal;color:var(--royal)}
+[data-panel-theme=globo] .vgame div:nth-of-type(2) i{order:-1}
+[data-panel-theme=globo] .vgame em{order:3;display:flex;align-items:center;padding:0 14px;background:var(--royal);color:#fff;font:18px var(--gl);font-style:normal;letter-spacing:1px}
+
+/* cartões: blocos chapados retos, sem vidro nem sombra; título em pílula de contorno */
+[data-panel-theme=globo] .card{background:var(--surface);border:0;border-radius:0;backdrop-filter:none;box-shadow:none}
+[data-panel-theme=globo] .card :is(h2,h3){font-family:var(--gb);font-size:13px;letter-spacing:1.2px;text-transform:uppercase;display:inline-block;padding:4px 12px;border:1px solid var(--cyan);border-radius:999px;color:var(--cyan)}
+[data-panel-theme=globo] .eyebrow{font:12px var(--gb);letter-spacing:1.5px;text-transform:uppercase;color:var(--cyan);padding:4px 12px;border:1px solid var(--cyan);border-radius:999px}
+[data-panel-theme=globo] .card-head{border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:10px}
+[data-panel-theme=globo] .hint{color:var(--muted)}
+
+/* botões: retângulos chapados, caixa alta; principal azul-céu, "exibir" ciano, "retirar" rosa */
+[data-panel-theme=globo] .button{border-radius:2px;border:0;background:rgba(255,255,255,.09);color:#fff;font-family:var(--gs);text-transform:uppercase;letter-spacing:.6px;font-size:13px}
+[data-panel-theme=globo] .button:hover{background:rgba(255,255,255,.18);filter:none}
+[data-panel-theme=globo] .button.ghost{background:transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+[data-panel-theme=globo] .button.primary{background:var(--sky);color:#fff}
+[data-panel-theme=globo] .button.success{background:var(--cyan);color:var(--navy)}
+[data-panel-theme=globo] .button.danger:not(.ghost){background:#ff3d6e;color:#fff}
+[data-panel-theme=globo] .button.is-purple{background:var(--violet)}
+[data-panel-theme=globo] :is(.chip,.sync-badge){border-radius:999px;background:transparent;border:1px solid rgba(255,255,255,.3);font-family:var(--gs);text-transform:uppercase;letter-spacing:.5px;font-size:11px}
+[data-panel-theme=globo] .step{border-radius:0;background:var(--surface-3);border:0;font-family:var(--gl);font-size:26px}
+
+/* abas: só texto em caixa alta, a escolhida sublinhada em dourado */
+[data-panel-theme=globo] :is(.live-tabbar,.mesa-tabs){background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.18);border-radius:0;padding:0}
+[data-panel-theme=globo] :is(.live-tabbar>button,.mesa-tabs button){border-radius:0;background:transparent!important;color:#c9d4ff;font-family:var(--gs);text-transform:uppercase;letter-spacing:.8px;font-size:13px;border-bottom:3px solid transparent}
+[data-panel-theme=globo] :is(.live-tabbar>button.active,.mesa-tabs button.active){color:#fff!important;border-bottom-color:var(--gold)}
+[data-panel-theme=globo] .art-pick{border-radius:999px;background:transparent;border:1px solid rgba(255,255,255,.3);font-family:var(--gs);text-transform:uppercase;font-size:12px;letter-spacing:.5px}
+[data-panel-theme=globo] .art-pick.active{background:var(--pearl);color:var(--royal);border-color:var(--pearl)}
+
+/* Ao vivo: nome do time em bloco azul (negrito, caixa alta), gol grande, relógio fino e enorme */
+[data-panel-theme=globo] .team-bar{background:var(--royal);border-radius:0}
+[data-panel-theme=globo] .live-team .team-name{font-family:var(--gb);text-transform:uppercase;letter-spacing:.5px}
+[data-panel-theme=globo] .score-row b{font-family:var(--gb);font-weight:400;color:#fff;background:var(--navy);border-radius:0}
+[data-panel-theme=globo] #liveClock{font-family:var(--gl);font-weight:300;color:#fff;letter-spacing:2px;background:var(--navy);border-radius:0}
+[data-panel-theme=globo] .period-row{border-radius:0;background:var(--pearl);color:var(--royal);font-family:var(--gb);letter-spacing:1px}
+[data-panel-theme=globo] .period-row :is(span,i){color:var(--royal)}
+[data-panel-theme=globo] .period-row .step{background:var(--royal);color:#fff;font-size:14px}
+[data-panel-theme=globo] .live-topbar .air-badge{border-radius:999px;background:transparent;border:1px solid rgba(255,255,255,.4);font-family:var(--gb);letter-spacing:1px}
+[data-panel-theme=globo] .live-topbar .air-badge.on{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+[data-panel-theme=globo] .live-side-card .added-value{background:var(--pearl)!important;color:var(--royal)!important;border:0!important;border-radius:0;font-family:var(--gb)}
+[data-panel-theme=globo] .mesa-take{background:#ff3d6e!important;border:0!important;border-radius:2px;font-family:var(--gb)!important;letter-spacing:2px;text-transform:uppercase}
+[data-panel-theme=globo] .mesa-monitor{border-radius:0;border:1px solid rgba(255,255,255,.2)}
+[data-panel-theme=globo] .mesa-monitor.is-next{border-color:var(--gold)}
+/* ajustes da 1ª foto: botões dos módulos retos como os outros; títulos dos módulos em pílula de contorno */
+[data-panel-theme=globo] .chip:not(.sync-badge){border-radius:2px;border:0;background:rgba(255,255,255,.09);color:#fff;font-size:12px}
+[data-panel-theme=globo] .chip:not(.sync-badge):hover{background:rgba(255,255,255,.18)}
+[data-panel-theme=globo] .chip.active,[data-panel-theme=globo] .chip[aria-pressed=true]{background:var(--sky);color:#fff}
+[data-panel-theme=globo] .added-row>b{font:12px var(--gb);letter-spacing:1.2px;text-transform:uppercase;color:var(--cyan);display:inline-block;width:auto;justify-self:start;align-self:start;padding:4px 12px;border:1px solid var(--cyan);border-radius:999px;background:transparent}
+[data-panel-theme=globo] .live-actions>.added-row{border-radius:0;background:var(--surface-2);border:0}
+[data-panel-theme=globo] .live-side-card .added-row{border-top:1px solid rgba(255,255,255,.12)}
+[data-panel-theme=globo] .topbar h1{font-size:36px;margin:0}
+[data-panel-theme=globo] .period-pick{background:var(--pearl)!important;border-radius:0}
+[data-panel-theme=globo] #livePeriod{color:var(--royal);font-family:var(--gb);letter-spacing:1.5px}
+/* rótulo + título = contraste de peso (como "RIO DE JANEIRO / PREVISÃO DE CHUVA"): rótulo negrito pequeno, título fino grande */
+[data-panel-theme=globo] .eyebrow{display:block;width:auto;padding:0;border:0;border-radius:0;font:12px var(--gb);letter-spacing:2px;color:var(--cyan)}
+[data-panel-theme=globo] .card :is(h2){display:block;padding:0;border:0;border-radius:0;background:none;font:300 21px/1.1 var(--gl);letter-spacing:1px;text-transform:uppercase;color:#fff}
+[data-panel-theme=globo] .card :is(h3){padding:3px 11px;font-size:12px}
