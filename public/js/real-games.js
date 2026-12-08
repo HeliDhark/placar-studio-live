@@ -187,8 +187,47 @@
     }));
   }
 
+  // Copa no "Jogos da rodada": fases da chave que já têm confronto montado, cada uma em ida e volta quando houver.
+  function cupPhases(state, competitionId) {
+    const catalog = (state && state.catalog) || {};
+    const competition = (catalog.competitions || []).find(item => item.id === competitionId);
+    const K = window.PlacarKnockout;
+    if (!competition || !K || !competition.knockout || !competition.knockout.enabled) return [];
+    return K.resolveKnockout(competition, catalog).phases.filter(phase => phase.ties.some(tie => tie.homeId && tie.awayId)).flatMap(phase => {
+      const name = PHASES[phase.key] || text(phase.name || phase.title) || phase.key;
+      const open = phase.ties.some(tie => tie.homeId && tie.awayId && !(tie.result || {}).winnerId);
+      return (phase.legs === 2 ? [1, 2] : [1]).map(leg => ({ key: `${phase.key}|${leg}`, phase: phase.key, leg, legs: phase.legs, open, label: phase.legs === 2 ? `${name} · ${leg === 1 ? 'ida' : 'volta'}` : name }));
+    });
+  }
+  // Os jogos de uma fase (e perna): na volta o mando inverte; jogado = placar, senão dia e hora (quando a chave tem).
+  function cupPhaseRound(state, competitionId, phaseKey, leg = 1) {
+    const catalog = (state && state.catalog) || {};
+    const competition = (catalog.competitions || []).find(item => item.id === competitionId);
+    const K = window.PlacarKnockout;
+    if (!competition || !K || !competition.knockout || !competition.knockout.enabled) return null;
+    const phase = K.resolveKnockout(competition, catalog).phases.find(item => item.key === phaseKey);
+    if (!phase) return null;
+    const second = phase.legs === 2 && Number(leg) === 2;
+    const teams = new Map((catalog.teams || []).map(team => [team.id, team]));
+    const games = phase.ties.filter(tie => tie.homeId && tie.awayId).map(tie => {
+      const [homeId, awayId] = second ? [tie.awayId, tie.homeId] : [tie.homeId, tie.awayId];
+      const played = second ? tie.leg2 : tie.leg1;
+      const home = teams.get(homeId) || {};
+      const next = Number(tie.nextLeg) || 1;
+      return {
+        homeId, awayId, homeName: home.name || '', awayName: (teams.get(awayId) || {}).name || '',
+        status: played ? 'finished' : 'pending',
+        ...(played ? { homeScore: second ? played.away : played.home, awayScore: second ? played.home : played.away } : {}),
+        startAt: !played && next === (second ? 2 : 1) ? Number(tie.startAt) || 0 : 0,
+        stadium: text(home.stadium), city: text(home.city)
+      };
+    });
+    const name = PHASES[phase.key] || text(phase.name || phase.title) || phase.key;
+    return { upcoming: true, stage: phase.legs === 2 ? `${name} · ${second ? 'volta' : 'ida'}` : name, games };
+  }
+
   const prepareFixtures = (state, competition) => competition ? list(state, competition) : [];
-  window.PlacarRealGames = { list, prepareFixtures, label, upcoming, upcomingRound, whenShort, whenLong, sameSeason, calendarOf, calendarRounds, selectedRound, roundLabel, broadcastEvent, fetchScorers };
+  window.PlacarRealGames = { list, prepareFixtures, label, upcoming, upcomingRound, cupPhases, cupPhaseRound, whenShort, whenLong, sameSeason, calendarOf, calendarRounds, selectedRound, roundLabel, broadcastEvent, fetchScorers };
   if (typeof document === 'undefined' || !document.getElementById('nextFill')) return;
 
   // ---- Painel (Ao vivo › Jogos e Textos › Resultado) ----

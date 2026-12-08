@@ -1619,10 +1619,22 @@
     $('#tableHide').addEventListener('click', () => control.queuePatch({ visual: { tableShow: { id: Date.now(), action: 'hide', competitionId: '', groupId: '', kind: tableKind, mode: 'page', page: 1, top: 4, teamIds: [], seconds: 8, fixed: false } } }));
     // Jogos da rodada (Modelo Geométrico): a rodada do SofaScore ou os jogos digitados da competição escolhida.
     // Mostrar: a rodada (como sempre) ou os próximos jogos, com a opção de juntar outra competição.
+    // Fase da Copa: as fases da chave com confronto montado (ida e volta separadas); começa na que ainda está aberta.
+    const fillRoundPhases = () => {
+      const select = $('#roundPhase');
+      const previous = select.value;
+      const phases = window.PlacarRealGames.cupPhases(state(), roundCompetitionId());
+      select.replaceChildren(...(phases.length ? phases.map(item => new Option(item.label, item.key)) : [new Option('Esta competição não tem chave de mata-mata', '')]));
+      const open = phases.find(item => item.open);
+      select.value = phases.some(item => item.key === previous) ? previous : open ? open.key : (phases.at(-1) || {}).key || '';
+    };
     const syncRoundMode = () => {
       const upcoming = $('#roundMode').value === 'upcoming';
       ['#roundExtraField', '#roundCountField', '#roundModeHint'].forEach(selector => { $(selector).hidden = !upcoming; });
+      $('#roundPhaseField').hidden = $('#roundMode').value !== 'cup';
+      if ($('#roundMode').value === 'cup') fillRoundPhases();
     };
+    ['focus', 'pointerdown'].forEach(type => $('#roundPhase').addEventListener(type, () => fillRoundPhases()));
     $('#roundMode').addEventListener('change', syncRoundMode);
     ['focus', 'pointerdown'].forEach(type => $('#roundExtra').addEventListener(type, () => {
       const select = $('#roundExtra');
@@ -1636,6 +1648,15 @@
     $('#roundShowButton').addEventListener('click', () => {
       const competitionId = roundCompetitionId();
       if (!competitionId) return control.toast('Escolha a competição (ou ligue o jogo a uma competição em Preparar jogo).', true);
+      if ($('#roundMode').value === 'cup') {
+        const [phase, leg] = String($('#roundPhase').value || '').split('|');
+        const round = phase ? window.PlacarRealGames.cupPhaseRound(state(), competitionId, phase, Number(leg) || 1) : null;
+        if (!round || !round.games.length) return control.toast('Essa competição não tem confrontos nessa fase (monte a chave no Banco ou importe a chave do SofaScore).', true);
+        const seconds = Math.max(1, Math.min(120, Math.round(Number($('#tableSeconds').value) || 10)));
+        const logos = ($('#roundLogos') && $('#roundLogos').value) || 'inherit';
+        control.queuePatch({ visual: { roundShow: { id: Date.now(), action: 'show', competitionId, calendarRound: null, upcoming: round, logos, seconds, fixed: $('#tableFixed').checked } } });
+        return control.toast(`${round.stage}: ${round.games.length} jogo(s) no ar.`);
+      }
       if ($('#roundMode').value === 'upcoming') {
         const ids = [competitionId, $('#roundExtra').value].filter(Boolean);
         const games = window.PlacarRealGames.upcomingRound(state(), ids, Number($('#roundCount').value) || 10);

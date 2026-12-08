@@ -283,7 +283,8 @@
     if (leaveStart) return;
     clearTimeout(next);
     leaveStart = now();
-    if (window.PlacarSportvSound) window.PlacarSportvSound.play(0.35);
+    // Saída com o mesmo som da troca, no volume cheio (pedido do operador).
+    if (window.PlacarSportvSound) window.PlacarSportvSound.play();
     loop();
   }
   const read = (game, state) => sportvRoundView(state.catalog, state.liveRounds, request.competitionId || (game.match && game.match.catalogCompetitionId) || '', game, Date.now(), state.logos || [], request.upcoming || request.calendarRound);

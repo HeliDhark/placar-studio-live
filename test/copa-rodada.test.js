@@ -1,0 +1,40 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+function load() {
+  const context = { window: {}, console };
+  context.window.window = context.window;
+  vm.createContext(context);
+  for (const file of ['public/js/knockout.js', 'public/js/real-games.js']) vm.runInContext(read(file), context, { filename: file });
+  return context.window;
+}
+
+test('Jogos da rodada · Fase da Copa: fases da chave (ida e volta), mando invertido na volta, placar de quem já jogou', () => {
+  const w = load();
+  const R = w.PlacarRealGames;
+  const teams = ['a', 'b', 'c', 'd'].map(id => ({ id, name: id.toUpperCase(), stadium: `Estádio ${id}`, city: 'Cidade' }));
+  const competition = { id: 'copa', name: 'Copa', knockout: { enabled: true, startPhase: 'sf', legs: { sf: 2, final: 1 }, thirdPlace: false, ties: {
+    sf: [{ id: 'sf_1', homeId: 'a', awayId: 'b', leg1: { home: 2, away: 1 }, leg2: null, startAt: 1800000000, nextLeg: 2 }, { id: 'sf_2', homeId: 'c', awayId: 'd', leg1: null, leg2: null, startAt: 1800001000, nextLeg: 1 }]
+  } } };
+  const state = { catalog: { teams, competitions: [competition] } };
+  const phases = JSON.parse(JSON.stringify(R.cupPhases(state, 'copa')));
+  assert.deepEqual(phases.map(item => [item.key, item.label, item.open]), [['sf|1', 'Semifinal · ida', true], ['sf|2', 'Semifinal · volta', true]]);
+  const ida = JSON.parse(JSON.stringify(R.cupPhaseRound(state, 'copa', 'sf', 1)));
+  assert.equal(ida.stage, 'Semifinal · ida');
+  assert.deepEqual(ida.games.map(g => [g.homeId, g.awayId, g.status, g.homeScore, g.startAt]), [['a', 'b', 'finished', 2, 0], ['c', 'd', 'pending', undefined, 1800001000]]);
+  const volta = JSON.parse(JSON.stringify(R.cupPhaseRound(state, 'copa', 'sf', 2)));
+  assert.deepEqual(volta.games.map(g => [g.homeId, g.awayId, g.status, g.startAt, g.stadium]), [['b', 'a', 'pending', 1800000000, 'Estádio b'], ['d', 'c', 'pending', 0, 'Estádio d']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(R.cupPhases({ catalog: { teams, competitions: [{ id: 'liga' }] } }, 'liga'))), []);
+});
+
+test('Jogos da rodada · Fase da Copa: opção no painel e jogo encerrado aceito pelo servidor', () => {
+  assert.match(read('public/control.html'), /<option value="cup">Fase da Copa/);
+  assert.match(read('public/js/live.js'), /cupPhaseRound\(state\(\), competitionId, phase/);
+  assert.match(read('server.js'), /Fase da Copa: jogo já jogado vem encerrado/);
+});

@@ -528,6 +528,8 @@
     if (closing) return;
     closing = kind;
     leaveAt = now();
+    // O som da troca também na saída (para o outro time e no fim), como no ar.
+    if (window.PlacarSportvSound) window.PlacarSportvSound.play();
   }
   let afterLeave = null;
   function finishLeave() {
