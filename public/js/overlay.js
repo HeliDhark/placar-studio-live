@@ -454,7 +454,7 @@
     if (window.PlacarSportvSound) window.PlacarSportvSound.set(!isPreviewFrame && selectedVisual.playTracks === true, (Number(visual.trackVolume) || 0) / 100);
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvMore) window.PlacarSportvMore.update(sportvMoreRequests(visual), null, { active: false });
     // Vinheta em tela cheia por cima de tudo.
-    if (window.PlacarSportvVinheta) window.PlacarSportvVinheta.update((visual.vinhetaShow || {}).via === 'fonte' ? { id: visual.vinhetaShow.id, action: 'hide' } : visual.vinhetaShow || {}, { institutional: visual.institutional, active: scoreboardModule.template === 'sportv', onStart: vinhetaStarted });
+    if (window.PlacarSportvVinheta) window.PlacarSportvVinheta.update((visual.vinhetaShow || {}).via === 'fonte' ? { id: visual.vinhetaShow.id, action: 'hide' } : visual.vinhetaShow || {}, { institutional: visual.institutional, back: visual.vinhetaBack || '', active: scoreboardModule.template === 'sportv', onStart: vinhetaStarted });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvScreens) window.PlacarSportvScreens.update(sportvScreenRequests(visual), null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvTexts) window.PlacarSportvTexts.update(sportvTextRequests(visual), null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvMini2) window.PlacarSportvMini2.update(visual.tableShow || {}, null, { active: false });

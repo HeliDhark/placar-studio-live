@@ -24,7 +24,8 @@
   // Institucional: 242 quadros a 30 por segundo; cobre a tela inteira até a faixa final (quadro 232).
   const INSTITUTIONAL_MS = 8067;
   const GIANT = 8.28;
-  function vinhetaView(request, year) {
+  // back: texto de fundo escolhido no painel (vazio = "Futebol <ano>").
+  function vinhetaView(request, year, back = '') {
     if (request && request.kind === 'institutional') return { institutional: true, hold: 0, total: INSTITUTIONAL_MS };
     // Institucional Premiere 2026 (sportv-premiere.js): 3,75 s, sem trilha própria.
     if (request && request.kind === 'premiere') return window.PlacarPremiereVinhetaRules ? { ...window.PlacarPremiereVinhetaRules.premiereView(request, year), hold: 0 } : null;
@@ -33,7 +34,7 @@
     const cut = Math.ceil(words.length / 2);
     const lines = preset ? preset.lines : [words.slice(0, cut).join(' '), words.slice(cut).join(' ')];
     if (!lines[0]) return null;
-    return { ...(preset || KINDS.highlights), lines, sport: `Futebol ${year}` };
+    return { ...(preset || KINDS.highlights), lines, sport: text(back) || `Futebol ${year}` };
   }
   function track(points, t) {
     if (t <= points[0][0]) return points[0][1];
@@ -142,6 +143,14 @@
     el.sport = make('sptv-vn-sport', el.c);
     el.sport.textContent = view.sport;
     el.sport.style.color = view.dark;
+    // Texto de fundo comprido (painel): aperta para caber na metade direita (cerca de 960 px).
+    const fitSport = () => [el.sport, ...el.outlines].forEach(node => {
+      Object.assign(node.style, { transform: '', whiteSpace: 'nowrap' });
+      const k = Math.min(1, 960 / Math.max(1, node.scrollWidth));
+      if (k < 1) Object.assign(node.style, { transformOrigin: '0 50%', transform: `scaleX(${k.toFixed(3)})` });
+    });
+    fitSport();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSport);
     el.d = make('sptv-vn-scene', el.node);
     el.d.style.background = view.color;
     el.boxD = make('sptv-vn-navy', el.d);
@@ -249,7 +258,7 @@
     if (!id || id === memory) return;
     memory = id;
     if (request.action !== 'show') { end(); return; }
-    const fresh = vinhetaView(request, new Date().getFullYear());
+    const fresh = vinhetaView(request, new Date().getFullYear(), state.back);
     if (!fresh) return;
     if (fresh.institutional) {
       if (!window.PlacarInstitucional) return;

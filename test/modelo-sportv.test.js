@@ -472,6 +472,9 @@ test('Vinhetas e transição do SporTV: textos, movimentos, painel e vídeos do 
   assert.match(source('server.js'), /\/api\/vinheta\/started/);
   assert.deepEqual(plain(R.vinhetaView({ kind: 'custom', text: 'Show do Intervalo' }, 2026)).lines, ['Show do', 'Intervalo']);
   assert.equal(R.vinhetaView({ kind: 'custom', text: ' ' }, 2026), null);
+  // Texto de fundo escolhido no painel (vazio = Futebol e o ano).
+  assert.equal(R.vinhetaView({ kind: 'highlights' }, 2026).sport, 'Futebol 2026');
+  assert.equal(R.vinhetaView({ kind: 'highlights' }, 2026, 'Copa do Brasil').sport, 'Copa do Brasil');
   Object.entries(plain(R.M)).forEach(([key, points]) => points.forEach((point, i) => { if (i) assert.ok(point[0] > points[i - 1][0], `${key} ${point[0]}`); }));
   assert.equal(R.track(R.M.out, R.TOTAL_MS), 0);
   const read = file => fs.readFileSync(path.join(root, file), 'utf8');
