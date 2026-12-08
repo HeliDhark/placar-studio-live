@@ -1,0 +1,69 @@
+/* Tema TV Globo do painel: feito com as artes que o Modelo TV Globo já tem (faixas azul-marinho #1b2a6b, linhas
+   escuras, verde-limão #cdfe92 de destaque, azul do placar #2f59c4, cantos retos, Segoe UI em negrito).
+   Só muda o painel, nada do que vai ao ar. A estrutura continua a do Padrão (guia em cima). */
+:root[data-panel-theme=globo]{--primary:#2f59c4;--secondary:#cdfe92;--bg:#0d100d;--surface:#161a16;--surface-2:#1f241e;--surface-3:#2a3029;--text:#fff;--muted:#a9b1a7;--line:#2b3229;--radius:0px;--panel-font:'Segoe UI',Arial,sans-serif;--navy:#1b2a6b;--lime:#cdfe92;--tile:#1f241e;--tile-line:#323a30;--shadow:0 18px 60px rgba(0,0,0,.5)}
+[data-panel-theme=globo] body{background:#0d100d}
+[data-panel-theme=globo] *{border-radius:0!important}
+[data-panel-theme=globo] :is(.server-dot,.sidebar-foot i,.switch span,.switch span:after,.mesa-dot,.mesa-pill i,.feed-status i,.live-air-row i,.art-pick.is-air::before){border-radius:50px!important}
+[data-panel-theme=globo] :is(input:not([type=range]),select,textarea){background:#0a0c0a;border-color:#323a30}
+[data-panel-theme=globo] :is(input,select,textarea):focus{border-color:var(--lime);box-shadow:0 0 0 2px #cdfe9233}
+[data-panel-theme=globo] input[type=range]{accent-color:var(--lime)}
+[data-panel-theme=globo] .switch span{background:#3a4238}[data-panel-theme=globo] .switch input:checked+span{background:var(--lime)}[data-panel-theme=globo] .switch input:checked+span:after{background:var(--navy)}
+/* menu: faixa azul-marinho, a página aberta como o GC (azul do placar com o filete verde-limão) */
+[data-panel-theme=globo] .sidebar{background:var(--navy);border-right:0}
+[data-panel-theme=globo] .brand{border-bottom:3px solid var(--lime)}
+[data-panel-theme=globo] .brand-mark{background:#2f59c4;color:#fff;font-weight:800}
+[data-panel-theme=globo] .brand strong{font-weight:800;letter-spacing:.3px;text-transform:uppercase;font-size:15px}
+[data-panel-theme=globo] .brand small{color:var(--lime)}
+[data-panel-theme=globo] .nav-item{color:#d9def2;font-weight:700;letter-spacing:.2px}
+[data-panel-theme=globo] .nav-item span{color:var(--lime)}
+[data-panel-theme=globo] .nav-item:hover{background:#24357f}
+[data-panel-theme=globo] .nav-item.active{background:#2f59c4;color:#fff;box-shadow:inset -5px 0 0 var(--lime)}
+[data-panel-theme=globo] .nav-item.active span{color:#fff}
+[data-panel-theme=globo] .theme-box>button,[data-panel-theme=globo] .theme-list{background:#14205a;border-color:#2b3c88}
+/* guia de cima: faixa como o cabeçalho dos Jogos da rodada */
+[data-panel-theme=globo] .topbar{background:var(--navy);border-bottom:3px solid var(--lime)}
+[data-panel-theme=globo] .topbar h1{font-weight:800;text-transform:uppercase;letter-spacing:.5px}
+[data-panel-theme=globo] .topbar p{color:#b9c2e6}
+/* mini placar no seletor de jogo, no desenho do placar TV Globo */
+[data-panel-theme=globo] .game-picker{position:relative;align-self:center;gap:0;font-size:0}
+[data-panel-theme=globo] .game-picker select{position:absolute;inset:auto 0 0 0;height:100%;opacity:0;cursor:pointer}
+[data-panel-theme=globo] .vgame{display:grid;grid-template-columns:auto auto auto;grid-template-rows:auto auto;align-items:stretch;justify-content:start;pointer-events:none;font-style:normal}
+[data-panel-theme=globo] .vgame u{display:none}
+[data-panel-theme=globo] .vgame em{grid-row:1;grid-column:1/4;justify-self:start;padding:1px 6px;background:#737373;color:#fff;font:600 13px/1.3 'Segoe UI';font-style:normal}
+[data-panel-theme=globo] .vgame div{grid-row:2;display:flex;align-items:center;background:#2f59c4;color:#fff;height:30px}
+[data-panel-theme=globo] .vgame div:nth-of-type(1){grid-column:1;border-right:3px solid #fff}
+[data-panel-theme=globo] .vgame div:nth-of-type(2){grid-column:2;flex-direction:row-reverse}
+[data-panel-theme=globo] .vgame div b{padding:0 8px;font:700 15px 'Segoe UI'}
+[data-panel-theme=globo] .vgame div i{padding:0 5px;font:800 22px/1 'Segoe UI';font-style:normal}
+[data-panel-theme=globo] .vgame small{grid-row:2;grid-column:3;align-self:center;padding-left:10px;color:#b9c2e6;font:600 11px 'Segoe UI';white-space:nowrap}
+/* cartões: corpo como as linhas escuras das artes, título numa faixa */
+[data-panel-theme=globo] .card{border:0;border-top:4px solid var(--navy);background:linear-gradient(90deg,#121612,#1d211c)}
+[data-panel-theme=globo] .card :is(h2,h3),[data-panel-theme=globo] .director-head>b:first-child{font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+[data-panel-theme=globo] .eyebrow{color:var(--lime);font-weight:700;letter-spacing:1px}
+[data-panel-theme=globo] .hint{color:var(--muted)}
+/* botões */
+[data-panel-theme=globo] .button{border-color:transparent;background:#263043;font-weight:700}
+[data-panel-theme=globo] .button:hover{filter:none;background:#2f3b52}
+[data-panel-theme=globo] .button.ghost{background:transparent;border-color:#3a4458}
+[data-panel-theme=globo] .button.primary{background:#2f59c4;color:#fff}
+[data-panel-theme=globo] .button.primary:hover{background:#3a66d6}
+[data-panel-theme=globo] .button.success{background:var(--lime);color:#0d100d}
+[data-panel-theme=globo] .button.danger:not(.ghost){background:#e10600}
+[data-panel-theme=globo] .button.danger.ghost{color:#ff5453;border-color:#ff545366}
+/* abas: a ativa é a etiqueta azul-marinho com o filete verde-limão embaixo */
+[data-panel-theme=globo] :is(.live-tabbar,.mesa-tabs){border:0;background:#161a16}
+[data-panel-theme=globo] :is(.live-tabbar>button,.mesa-tabs button){font-weight:700;color:#c9d0c6}
+[data-panel-theme=globo] :is(.live-tabbar>button.active,.mesa-tabs button.active){background:var(--navy)!important;color:#fff!important;box-shadow:inset 0 -4px 0 var(--lime)}
+[data-panel-theme=globo] .art-pick{border:0;background:#1f241e}
+[data-panel-theme=globo] .art-pick.active{background:var(--navy);color:#fff;box-shadow:inset 0 -3px 0 var(--lime)}
+[data-panel-theme=globo] .scene-module-tabs button.active{background:var(--navy);color:#fff;box-shadow:inset 0 -3px 0 var(--lime)}
+/* Ao vivo: faixa de cima como a aba do relógio do placar (cinza) com o "no ar" em vermelho */
+[data-panel-theme=globo] .page[data-page="live"] .live-topbar.card{border-top:0;background:#1b1f1a}
+[data-panel-theme=globo] .live-topbar .air-badge{background:#737373;color:#fff;font-weight:800;text-transform:uppercase}
+[data-panel-theme=globo] .live-topbar .air-badge.on{background:#e10600}
+[data-panel-theme=globo] .feed-status[data-state=ok] i{background:var(--lime)}
+[data-panel-theme=globo] .mesa-take{background:#e10600!important;border-color:#e10600!important;font-weight:800!important;text-transform:uppercase}
+[data-panel-theme=globo] .mesa-monitor.is-next{border-color:var(--lime)}[data-panel-theme=globo] .mesa-monitor.is-next b{color:var(--lime)}
+[data-panel-theme=globo] .director-box{border:0!important;border-top:4px solid var(--navy)!important}
+@media(max-width:780px){[data-panel-theme=globo] .vgame{display:none}}

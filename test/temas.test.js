@@ -12,9 +12,9 @@ const window = {};
 vm.runInNewContext(read('public/js/themes.js'), { window });
 const T = window.PlacarThemes;
 
-test('lista: Padrão e SporTV; escolha estranha volta ao Padrão', () => {
-  assert.deepEqual([...T.THEMES].map(theme => theme.id), ['padrao', 'sportv']);
-  assert.deepEqual(['sportv', 'padrao', 'x', null].map(T.cleanTheme), ['sportv', 'padrao', 'padrao', 'padrao']);
+test('lista: Padrão, SporTV e TV Globo; escolha estranha volta ao Padrão', () => {
+  assert.deepEqual([...T.THEMES].map(theme => theme.id), ['padrao', 'sportv', 'globo']);
+  assert.deepEqual(['sportv', 'globo', 'padrao', 'x', null].map(T.cleanTheme), ['sportv', 'globo', 'padrao', 'padrao', 'padrao']);
 });
 
 test('mini placar: siglas, gols, relógio e onde está', () => {
@@ -43,7 +43,7 @@ test('abertura do SporTV: partes na ordem do vídeo, letras uma a uma e só no p
   assert.equal(I.track([[0, 0], [10, 100]], 5), 50);
   assert.ok(I.END < I.TOTAL && I.TOTAL / I.FPS < 8.5);
   assert.ok(fs.existsSync(path.resolve(__dirname, '..', 'public/assets/sportv-abertura.wav')));
-  assert.deepEqual([...T.THEMES].map(theme => Boolean(theme.intro)), [false, true]);
+  assert.deepEqual([...T.THEMES].map(theme => Boolean(theme.intro)), [false, true, false]);
   ['overlay.html', 'vinheta.html'].forEach(file => assert.doesNotMatch(read(`public/${file}`), /theme-intro/));
 });
 
@@ -63,4 +63,15 @@ test('vinheta Institucional: vazio volta ao padrão, cor só #rrggbb, textos cur
   assert.deepEqual([...I.chunks('sportv')], ['sp', 'or', 't', 'v']);
   assert.equal(I.chunks('Institucional').join(''), 'Institucional');
   assert.ok(I.chunks('Institucional').length <= 4);
+});
+
+test('tema TV Globo: CSS carregado no painel, só com data-panel-theme=globo e as cores das artes do TV Globo', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/control.html'), 'utf8');
+  assert.ok(html.includes('css/panel-theme-globo.css'));
+  const css = fs.readFileSync(path.join(__dirname, '../public/css/panel-theme-globo.css'), 'utf8');
+  // Toda regra vale só no tema TV Globo (o Padrão e o SporTV não mudam).
+  const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map(match => match[1].trim()).filter(selector => !selector.startsWith('@media'));
+  assert.ok(selectors.length > 20);
+  selectors.forEach(selector => selector.replace(/\([^()]*\)/g, '()').split(',').forEach(part => assert.match(part, /data-panel-theme=globo/, part)));
+  for (const color of ['#1b2a6b', '#cdfe92', '#2f59c4']) assert.ok(css.includes(color), color);
 });
