@@ -43,7 +43,7 @@
         { id: 'a11', command: 'arte-next', label: 'Próximos jogos', accent: '', pinToggle: true },
         { id: 'a12', command: 'arte-split', label: 'Tela dividida', accent: '', pinToggle: true },
         { id: 'a13', command: 'vinheta-intervalo', label: 'Intervalo', accent: '#5a17d6' },
-        { id: 'a14', command: 'vinheta-institucional', label: 'Institucional', accent: '#5a17d6' },
+        { id: 'a14', command: 'vinheta-institucional', label: 'Institucional 1 cor', accent: '#5a17d6' },
         { id: 'a15', command: 'limpar-artes', label: 'Limpar artes', accent: '#e6233f' }
       ]
     },
