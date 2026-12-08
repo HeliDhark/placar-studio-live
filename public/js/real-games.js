@@ -152,18 +152,29 @@
           status: statusOf(item), startAt: Number(item.startAt) || 0, score: (calendar || bank) ? [item.homeScore ?? null, item.awayScore ?? null] : [Number(item.homeScore) || 0, Number(item.awayScore) || 0]
         };
       });
-      // Copa: o próximo jogo de cada confronto ainda aberto (na volta, o mando inverte).
+      // Copa: cada jogo dos confrontos montados (na volta, o mando inverte). O jogo com placar, ou de um confronto já
+      // decidido (vencedor escolhido à mão), entra como encerrado; o próximo jogo do confronto aberto, como pendente.
       if (!season && K && competition.knockout && competition.knockout.enabled) {
-        K.resolveKnockout(competition, catalog).phases.forEach(phase => phase.ties.filter(tie => !(tie.result || {}).winnerId && tie.homeId && tie.awayId).forEach(tie => {
-          const back = phase.legs === 2 && (Number(tie.nextLeg) === 2 || (Boolean(tie.leg1) && !tie.leg2));
-          const [homeId, awayId] = back ? [tie.awayId, tie.homeId] : [tie.homeId, tie.awayId];
-          const key = preparedCompetition ? JSON.stringify([competition.id, phase.key, tie.id, back ? 2 : 1]) : `${competition.id}|${homeId}|${awayId}`;
-          const startAt = Number(tie.startAt) || 0;
-          const alreadyListed = entries.some(entry => entry.home && entry.away && entry.home.id === homeId && entry.away.id === awayId &&
-            (!entry.matchId || (startAt && entry.startAt === startAt)));
-          if (alreadyListed) return;
-          const homeClub = team(homeId);
-          entries.push({ key, competitionId: competition.id, competition: text(competition.name), phaseKey: phase.key, legs: phase.legs, isSecondLeg: Boolean(back), stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: homeClub, away: team(awayId), stadium: text(tie[back ? 'leg2Venue' : 'leg1Venue'] || (homeClub && homeClub.stadium)), city: text(homeClub && homeClub.city), status: 'pending', startAt, score: [0, 0] });
+        K.resolveKnockout(competition, catalog).phases.forEach(phase => phase.ties.filter(tie => tie.homeId && tie.awayId).forEach(tie => {
+          const decided = Boolean((tie.result || {}).winnerId);
+          const legs = phase.legs === 2 ? [1, 2] : [1];
+          const open = decided ? 0 : phase.legs === 2 && (Number(tie.nextLeg) === 2 || (Boolean(tie.leg1) && !tie.leg2)) ? 2 : 1;
+          legs.forEach(n => {
+            const played = tie[`leg${n}`];
+            const finished = Boolean(played) || (decided && (legs.length === 1 || Boolean(tie[`leg${n}At`])));
+            if (!finished && n !== open) return;
+            const back = n === 2;
+            const [homeId, awayId] = back ? [tie.awayId, tie.homeId] : [tie.homeId, tie.awayId];
+            const key = preparedCompetition ? JSON.stringify([competition.id, phase.key, tie.id, n]) : `${competition.id}|${homeId}|${awayId}`;
+            const startAt = Number(finished ? tie[`leg${n}At`] : tie.startAt || tie[`leg${n}At`]) || 0;
+            const alreadyListed = entries.some(entry => entry.home && entry.away && entry.home.id === homeId && entry.away.id === awayId &&
+              (!entry.matchId || (startAt && entry.startAt === startAt)));
+            if (alreadyListed) return;
+            // Na volta os gols ficam guardados na ordem da ida (mandante da ida primeiro).
+            const score = !finished ? [0, 0] : played ? (back ? [played.away, played.home] : [played.home, played.away]) : [null, null];
+            const homeClub = team(homeId);
+            entries.push({ key, competitionId: competition.id, competition: text(competition.name), phaseKey: phase.key, legs: phase.legs, isSecondLeg: back, stage: [PHASES[phase.key] || text(phase.label), phase.legs === 2 ? (back ? 'volta' : 'ida') : ''].filter(Boolean).join(' · '), home: homeClub, away: team(awayId), stadium: text(tie[back ? 'leg2Venue' : 'leg1Venue'] || (homeClub && homeClub.stadium)), city: text(homeClub && homeClub.city), status: finished ? 'finished' : 'pending', startAt, score });
+          });
         }));
       }
       return entries.filter(entry => entry.home && entry.away);

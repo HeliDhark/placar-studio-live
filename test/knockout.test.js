@@ -200,3 +200,12 @@ test('modelos de copa usam as vagas dos grupos, sem gravar os times derivados', 
     assert.equal(first()[0].homeId,'manual');
   }
 });
+
+test('placar da chave: com um número só, espera o outro (não apaga o que foi digitado)', () => {
+  assert.equal(K.scoreDraft('2', ''), undefined, 'mandante digitado, visitante ainda vazio: espera');
+  assert.equal(K.scoreDraft('', '1'), undefined);
+  assert.equal(K.scoreDraft('', ''), null, 'os dois vazios: tira o placar');
+  assert.deepEqual(plain(K.scoreDraft('2', '1')), { home: 2, away: 1 });
+  const source = fs.readFileSync(path.join(projectRoot, 'public/js/catalog-knockout.js'), 'utf8');
+  assert.match(source, /K\(\)\.scoreDraft\(home\.value, away\.value\)/, 'o editor da chave usa a regra');
+});

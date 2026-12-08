@@ -41,6 +41,13 @@
     const away = read(awayText);
     return home === null || away === null ? null : { home, away };
   }
+  // Campo do placar no editor da chave: undefined = só um número digitado (espera o outro, sem apagar);
+  // null = os dois vazios (tira o placar); { home, away } = completo.
+  function scoreDraft(homeText, awayText) {
+    const filled = [homeText, awayText].filter(text => String(text == null ? '' : text).trim() !== '').length;
+    if (filled === 1) return undefined;
+    return parseScore(homeText, awayText);
+  }
 
   const legsOf = (knockout, key) => ((knockout && knockout.legs && [1, 2].includes(knockout.legs[key])) ? knockout.legs[key] : DEFAULT_LEGS[key] || 1);
 
@@ -416,5 +423,5 @@
     return { tieId: found.tieId, home: found.flipped ? tie.leg1.away : tie.leg1.home, away: found.flipped ? tie.leg1.home : tie.leg1.away };
   }
 
-  window.PlacarKnockout = { rankThirds, assignThirds, planSlots, provisionalKnockout, groupFeed, PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, groupTemplate, defaultKnockout, phaseList, emptyTie, parseScore, tieResult, resolveKnockout, slotView, bracketSnapshot, fullBracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
+  window.PlacarKnockout = { rankThirds, assignThirds, planSlots, provisionalKnockout, groupFeed, PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, groupTemplate, defaultKnockout, phaseList, emptyTie, parseScore, scoreDraft, tieResult, resolveKnockout, slotView, bracketSnapshot, fullBracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
 })();

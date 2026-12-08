@@ -124,7 +124,8 @@
       const field = value => el('input', { type: 'number', min: 0, max: 99, class: 'standings-number', value: score ? String(value) : '' });
       const home = field(score && score.home);
       const away = field(score && score.away);
-      const changed = () => onchange(K().parseScore(home.value, away.value));
+      // Só um número digitado: espera o outro (redesenhar agora apagaria o que foi digitado).
+      const changed = () => { const score = K().scoreDraft(home.value, away.value); if (score !== undefined) onchange(score); };
       home.addEventListener('change', changed);
       away.addEventListener('change', changed);
       return el('span', { class: 'knockout-score' }, [home, el('span', { text: '×' }), away]);
