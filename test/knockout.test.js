@@ -209,3 +209,32 @@ test('placar da chave: com um número só, espera o outro (não apaga o que foi 
   const source = fs.readFileSync(path.join(projectRoot, 'public/js/catalog-knockout.js'), 'utf8');
   assert.match(source, /K\(\)\.scoreDraft\(home\.value, away\.value\)/, 'o editor da chave usa a regra');
 });
+
+test('cruzamento dos grupos: pares prontos, vagas de cada par, vagas livres, soltar posição e avisos', () => {
+  const groups = ['a', 'b', 'c', 'd'].map(id => ({ id, name: 'Grupo ' + id.toUpperCase() }));
+  const options = plain(K.crossPairings(4));
+  assert.deepEqual(options.map(item => item.label), ['A×B e C×D', 'A×C e B×D', 'A×D e B×C']);
+  assert.deepEqual(plain(K.crossPairings(3)), [], 'número ímpar de grupos: sem cruzamento pronto');
+  const model = plain(K.crossSlots(groups, 2, options[0].pairs));
+  assert.equal(model.phase, 'qf');
+  assert.deepEqual(model.slots[0], { home: { group: 'a', position: 1 }, away: { group: 'b', position: 2 } });
+  assert.deepEqual(model.slots[1], { home: { group: 'c', position: 1 }, away: { group: 'd', position: 2 } });
+  assert.deepEqual(model.slots[2], { home: { group: 'b', position: 1 }, away: { group: 'a', position: 2 } }, 'o 1º do outro grupo na outra metade');
+  const third = plain(K.crossSlots(groups, 2, options[1].pairs));
+  assert.deepEqual(third.slots[0], { home: { group: 'a', position: 1 }, away: { group: 'c', position: 2 } });
+  assert.ok(K.crossSlots(groups.slice(0, 2), 1, [[0, 1]]).warning, '2 times não fecham chave');
+  const free = plain(K.freeSlots(8));
+  assert.equal(free.phase, 'qf');
+  assert.deepEqual(free.slots, Array.from({ length: 4 }, () => ({ home: {}, away: {} })));
+  // Soltar "3º do Grupo C" numa vaga: o time escolhido à mão sai; confronto com placar fica travado.
+  const ko = { slots: { qf: plain(model.slots) }, ties: { qf: [{ homeId: 'x', awayId: '' }, { leg1: { home: 1, away: 0 } }, {}, {}] } };
+  assert.equal(K.placeSeed(ko, 'qf', 0, 'away', { group: 'c', position: 3 }).ok, true);
+  assert.deepEqual(plain(ko.slots.qf[0].away), { group: 'c', position: 3 });
+  assert.equal(ko.ties.qf[0].awayId, '');
+  const locked = K.placeSeed(ko, 'qf', 1, 'home', { group: 'a', position: 3 });
+  assert.equal(locked.ok, false);
+  assert.match(locked.reason, /placar/);
+  assert.deepEqual(plain(ko.slots.qf[1].home), { group: 'c', position: 1 }, 'travado não muda');
+  ko.slots.qf[2].home = { group: 'c', position: 3 }; ko.slots.qf[3].away = {};
+  assert.deepEqual(plain(K.slotWarnings(ko.slots.qf)), { repeated: ['c:3'], empty: 1 });
+});

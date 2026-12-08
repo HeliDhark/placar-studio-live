@@ -190,6 +190,79 @@
     return { phase, slots: spread(half).map(index => pairs[index]) };
   }
 
+  // ---- Cruzamento dos grupos (pedido de 08/12): pares prontos, vagas livres e posição solta numa vaga ----
+  const PHASE_OF_TOTAL = { 64: 'r64', 32: 'r32', 16: 'r16', 8: 'qf', 4: 'sf' };
+  const groupLetter = index => String.fromCharCode(65 + index);
+  // Pares de grupos para "Grupo 1 × Grupo k" (k = 2..count): o primeiro livre pega o livre k−1 casas depois
+  // (ou o próximo livre). Só com número par de grupos.
+  function crossPairings(count) {
+    const n = Number(count) || 0;
+    if (n < 2 || n % 2) return [];
+    const seen = new Set();
+    const options = [];
+    for (let k = 2; k <= n; k++) {
+      const free = Array.from({ length: n }, (_, i) => i);
+      const pairs = [];
+      while (free.length) {
+        const first = free.shift();
+        let at = free.indexOf(first + k - 1);
+        if (at < 0) at = 0;
+        pairs.push([first, free.splice(at, 1)[0]]);
+      }
+      const key = pairs.map(pair => pair.join('-')).join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      options.push({ key, label: pairs.map(([a, b]) => groupLetter(a) + '×' + groupLetter(b)).join(' e '), pairs });
+    }
+    return options;
+  }
+  // Vagas de um cruzamento: em cada par (X, Y), metade de cima com Xp × Y(D+1−p) (e o do meio, se D for ímpar), metade
+  // de baixo com Yp × X(D+1−p). Assim o 1º de X e o 1º de Y só se encontram na final daquele lado da chave.
+  function crossSlots(groups, direct, pairs) {
+    const d = Math.max(1, Number(direct) || 1);
+    const total = (pairs || []).length * 2 * d;
+    const phase = PHASE_OF_TOTAL[total];
+    if (!phase) return { total, warning: `${total} times não fecham uma chave (precisa de 4, 8, 16, 32 ou 64).` };
+    const seat = (index, position) => ({ group: groups[index].id, position });
+    const top = [], bottom = [];
+    for (let p = 1; p <= Math.floor(d / 2); p++) {
+      pairs.forEach(([x, y]) => top.push({ home: seat(x, p), away: seat(y, d + 1 - p) }));
+      pairs.forEach(([x, y]) => bottom.push({ home: seat(y, p), away: seat(x, d + 1 - p) }));
+    }
+    if (d % 2) { const m = (d + 1) / 2; pairs.forEach(([x, y]) => top.push({ home: seat(x, m), away: seat(y, m) })); }
+    return { phase, slots: [...top, ...bottom] };
+  }
+  // Vagas vazias para montar tudo arrastando.
+  function freeSlots(total) {
+    const phase = PHASE_OF_TOTAL[Number(total)];
+    if (!phase) return { total, warning: `${total} times não fecham uma chave (precisa de 4, 8, 16, 32 ou 64).` };
+    return { phase, slots: Array.from({ length: Number(total) / 2 }, () => ({ home: {}, away: {} })) };
+  }
+  // Põe uma posição de grupo numa vaga (muda o rascunho). O time escolhido à mão naquele lado sai, para a posição valer.
+  // Confronto que já tem placar, pênaltis ou vencedor fica travado.
+  function placeSeed(knockout, phaseKey, index, side, seed) {
+    const tie = ((knockout.ties ||= {})[phaseKey] ||= [])[index] || {};
+    if (tie.leg1 || tie.leg2 || tie.penalties || tie.winnerId) return { ok: false, reason: `O jogo ${index + 1} já tem placar ou vencedor: tire o resultado antes de mudar a vaga.` };
+    const slots = ((knockout.slots ||= {})[phaseKey] ||= []);
+    const slot = slots[index] || (slots[index] = { home: {}, away: {} });
+    slot[side] = { ...seed };
+    knockout.ties[phaseKey][index] = { ...tie, [side + 'Id']: '' };
+    return { ok: true };
+  }
+  // Avisos das vagas: posição usada em mais de uma vaga e vagas vazias.
+  function slotWarnings(slots) {
+    const count = new Map();
+    let empty = 0;
+    (slots || []).forEach(pair => ['home', 'away'].forEach(side => {
+      const seed = pair && pair[side];
+      if (!seed || (!seed.group && !seed.thirdRank && !seed.thirdFrom)) { empty += 1; return; }
+      if (!seed.group) return;
+      const key = seed.group + ':' + seed.position;
+      count.set(key, (count.get(key) || 0) + 1);
+    }));
+    return { repeated: [...count].filter(([, n]) => n > 1).map(([key]) => key), empty };
+  }
+
   // "Como está agora" (só no painel): mesma chave, mas com a tabela do momento e quem está passando no confronto
   // em andamento marcado como provisório. Nunca vai para o ar.
   function provisionalKnockout(competition, catalog) {
@@ -423,5 +496,5 @@
     return { tieId: found.tieId, home: found.flipped ? tie.leg1.away : tie.leg1.home, away: found.flipped ? tie.leg1.home : tie.leg1.away };
   }
 
-  window.PlacarKnockout = { rankThirds, assignThirds, planSlots, provisionalKnockout, groupFeed, PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, groupTemplate, defaultKnockout, phaseList, emptyTie, parseScore, scoreDraft, tieResult, resolveKnockout, slotView, bracketSnapshot, fullBracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
+  window.PlacarKnockout = { crossPairings, crossSlots, freeSlots, placeSeed, slotWarnings, rankThirds, assignThirds, planSlots, provisionalKnockout, groupFeed, PHASES, THIRD, START_PHASES, DEFAULT_LEGS, PAGE_SIZE, groupTemplate, defaultKnockout, phaseList, emptyTie, parseScore, scoreDraft, tieResult, resolveKnockout, slotView, bracketSnapshot, fullBracketSnapshot, phaseSnapshot, broadcastTie, liveKnockout, recordBroadcast, tieStripRows, aggregateBase };
 })();
