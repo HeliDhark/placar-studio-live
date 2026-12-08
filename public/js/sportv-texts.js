@@ -552,9 +552,11 @@
       el.open.forEach(b => { b.node.style.display = u < 75 ? '' : 'none'; });
       paintPair(t, 960 - (view.score ? 1 : 0), top, half, size);
       const w = wide * (u >= 50 ? track(M.duelW, u) : 0);
-      box(el.plate, 959.5 - w / 2, bandTop, w, bandH);
+      // Grande (01/12, 29:56): a faixa vai de 276 a 1654, igual à barra de cima (centro 965); o X fica no centro da tela.
+      const plateX = big ? 965 - w / 2 : 959.5 - w / 2;
+      box(el.plate, plateX, bandTop, w, bandH);
       el.plate.style.setProperty('--shift', `${((w - wide) / 2).toFixed(1)}px`);
-      box(el.cross, wide / 2 - (big ? 32 : 17), 0, big ? 64 : 34, bandH);
+      box(el.cross, big ? 960 - 32 - plateX - (w - wide) / 2 : wide / 2 - 17, 0, big ? 64 : 34, bandH);
       el.names.forEach(node => { node.style.opacity = track(M.duelName, u).toFixed(3); });
       if (el.scores) el.scores.forEach((node, i) => { const k = track(M.score, u); node.style.opacity = k.toFixed(3); node.style.transform = `translateX(${((1 - k) * (i ? -26 : 26)).toFixed(1)}px)`; });
       const topK = track(M.duelTop, u);
@@ -567,7 +569,8 @@
       el.bottomIn.style.transform = `translateY(${((low - 1) * 20).toFixed(1)}px)`;
       box(el.foot, left, bandTop + bandH + 8, view.score && u >= 230 ? wide : 0, 12);
       const enter = track(M.crest, t);
-      const clipLeft = 960 - half;
+      // Grande: ao achatar, os escudos acompanham a faixa (276–1654, centro 965).
+      const clipLeft = (big ? 960 + 5 * squash : 960) - half;
       box(el.imgClip, clipLeft, top, half * 2, size);
       const s = mix(big ? 260 : 118, big ? 196 : view.score ? 94 : 96, squash);
       const from = half - s / 2;
