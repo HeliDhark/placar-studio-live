@@ -8,7 +8,7 @@
   const THEMES = [
     { id: 'padrao', label: 'Padrão', colors: ['#171a20', '#4c8dff'] },
     { id: 'sportv', label: 'SporTV', colors: ['#4fe3ec', '#5a10be', '#0a0430'], intro: true },
-    { id: 'globo', label: 'TV Globo', colors: ['#1b2a6b', '#2f59c4', '#cdfe92'] }
+    { id: 'globo', label: 'TV Globo', colors: ['#1b2a6b', '#2f59c4', '#cdfe92'], intro: 'globo' }
   ];
   const cleanTheme = id => (THEMES.some(theme => theme.id === id) ? id : 'padrao');
   // Mini placar da guia em pé.
@@ -43,16 +43,18 @@
     function pick(id) {
       const next = cleanTheme(id);
       const theme = THEMES.find(item => item.id === next);
-      const intro = next !== current && theme.intro && window.PlacarThemeIntro;
+      // Cada tema com a sua abertura: SporTV (vinheta com som) e TV Globo (o placar chegando e o painel montando).
+      const player = theme.intro === 'globo' ? window.PlacarThemeIntroGlobo : window.PlacarThemeIntro;
+      const intro = next !== current && theme.intro && player;
       current = next;
       try { localStorage.setItem(STORE, current); } catch {}
       render();
       open(false);
       const apply = () => { put(); card(); control.resizePreview(); };
-      if (!intro) { if (window.PlacarThemeIntro) window.PlacarThemeIntro.stop(); apply(); return; }
+      if (!intro) { [window.PlacarThemeIntro, window.PlacarThemeIntroGlobo].forEach(item => { if (item) item.stop(); }); apply(); return; }
       // Tema com abertura: troca por baixo, com a tela coberta. O som segue o volume e o mudo das trilhas no painel.
       const sound = window.PlacarTrackPanel;
-      intro.play({ covered: apply, volume: !sound || sound.isMuted() ? 0 : sound.getVolume() / 100 });
+      intro.play({ covered: apply, volume: !sound || sound.isMuted() ? 0 : sound.getVolume() / 100, card: cardData() });
     }
     function render() {
       $('#themeName').textContent = `${THEMES.find(theme => theme.id === current).label} ▴`;
@@ -69,6 +71,17 @@
         node.addEventListener('click', () => pick(theme.id));
         return node;
       }));
+    }
+    // Retrato do jogo aberto (mini placar e abertura do TV Globo).
+    function cardData() {
+      const state = control.getState();
+      if (!state) return null;
+      const P = window.Placar;
+      const game = control.activeGame();
+      if (!game) return null;
+      const scenes = window.PlacarRules.onAirScenes(state, game.id).map(visual => visual.name);
+      const added = Math.max(0, Math.floor(Number(game.match.additionalTime) || 0));
+      return { ...gameCard(game, P.formatClock(P.displayClockSeconds(game.match.period, game.match.clock, Date.now(), P.matchDurations(game.match)), game.match.clock), scenes), added: added ? `+${added}` : '' };
     }
     // O mini placar só trabalha no tema que o mostra.
     let token = '';

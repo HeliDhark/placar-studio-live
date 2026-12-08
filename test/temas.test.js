@@ -43,7 +43,7 @@ test('abertura do SporTV: partes na ordem do vídeo, letras uma a uma e só no p
   assert.equal(I.track([[0, 0], [10, 100]], 5), 50);
   assert.ok(I.END < I.TOTAL && I.TOTAL / I.FPS < 8.5);
   assert.ok(fs.existsSync(path.resolve(__dirname, '..', 'public/assets/sportv-abertura.wav')));
-  assert.deepEqual([...T.THEMES].map(theme => Boolean(theme.intro)), [false, true, false]);
+  assert.deepEqual([...T.THEMES].map(theme => Boolean(theme.intro)), [false, true, true]);
   ['overlay.html', 'vinheta.html'].forEach(file => assert.doesNotMatch(read(`public/${file}`), /theme-intro/));
 });
 
@@ -75,4 +75,19 @@ test('tema TV Globo: CSS carregado no painel, só com data-panel-theme=globo e a
   const flat = selector => { let text = selector; while (/\([^()]*\)/.test(text)) text = text.replace(/\([^()]*\)/g, ''); return text; };
   selectors.forEach(selector => flat(selector).split(',').forEach(part => assert.match(part, /data-panel-theme=globo/, part)));
   for (const color of ['#1b2a6b', '#cdfe92', '#2f59c4']) assert.ok(css.includes(color), color);
+});
+
+test('abertura do TV Globo: degrau de 3 faixas, aba que nasce do quadradinho e passa do tamanho; carregada no painel', () => {
+  const window = {};
+  vm.runInContext(read('public/js/theme-intro-globo.js'), vm.createContext({ window, Math }));
+  const R = window.PlacarThemeIntroGloboRules;
+  const rows = [0, 1, 2].map(row => R.stairTimes(100, row));
+  assert.deepEqual(rows.map(row => row.enter), [100, 145, 190], 'cada faixa entra um pouco depois da de cima');
+  rows.forEach(row => assert.ok(row.enter < row.enterEnd && row.enterEnd < row.leave && row.leave < row.leaveEnd));
+  const frames = R.tabFrames(200, 40);
+  assert.equal(frames[0].transform, 'scaleX(0.200) scaleY(0)', 'começa num quadradinho');
+  assert.ok(frames.some(frame => frame.transform.startsWith('scaleX(1.12)')), 'passa do tamanho');
+  assert.equal(frames[frames.length - 1].transform, 'scaleX(1) scaleY(1)');
+  assert.ok(read('public/control.html').includes('js/theme-intro-globo.js'));
+  assert.match(read('public/js/themes.js'), /theme\.intro === 'globo' \? window\.PlacarThemeIntroGlobo/);
 });
