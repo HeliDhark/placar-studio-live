@@ -715,8 +715,39 @@
     });
   }
 
+  // Abertura das duas caixas com os escudos (a mesma do Resultado com placar), para o placar do intervalo/fim
+  // (01/12, 21-37-15, 1:01:05): as caixas abrem no meio, achatam na faixa e os escudos vão para as pontas.
+  // paint(t) devolve u (t − 960): a faixa de quem chamou acompanha por ele.
+  function opener(parent, crests) {
+    const node = make('sptv-tx', parent);
+    const o = { open: [openBox(node, 'light'), openBox(node, 'light')], clip: make('sptv-tx-clip', node) };
+    o.img = crests.map(src => crest(o.clip, src));
+    const wide = 1138; const bandH = 84; const bandTop = 890;
+    return {
+      node,
+      paint(t) {
+        const u = t - 960;
+        const squash = track(M.squash, u);
+        // Caixas medidas no ar: 240 × 240 cada, topo em 813; escudo de ~165 px.
+        const half = mix(240, wide / 2, track(M.duelW, u) * squash);
+        const size = mix(240, bandH, squash);
+        const top = mix(813, bandTop, squash);
+        o.open.forEach((b, i) => { b.node.style.display = u < 75 ? '' : 'none'; paintBox(b, i ? 960 : 959 - half - 1, top, half, size, t, i ? 'left' : 'right'); });
+        const enter = track(M.crest, t);
+        box(o.clip, 960 - half, top, half * 2, size);
+        const s = mix(165, 94, squash);
+        const from = half - s / 2;
+        const rest = [half / 2 - s / 2, half * 1.5 - s / 2];
+        const final = [-18, half * 2 - 74];
+        o.img.forEach((img, i) => { const x = u > 0 ? mix(rest[i], final[i], squash) : mix(from, rest[i], enter); Object.assign(img.style, { left: `${x.toFixed(1)}px`, top: `${((size - s) / 2).toFixed(1)}px`, width: `${s.toFixed(1)}px`, height: `${s.toFixed(1)}px`, opacity: enter > 0 ? '1' : '0', clipPath: u > 0 || enter >= 1 ? '' : i ? `inset(0 0 0 ${Math.max(0, half - x).toFixed(0)}px)` : `inset(0 ${Math.max(0, x + s - half).toFixed(0)}px 0 0)` }); });
+        return u;
+      }
+    };
+  }
+
   window.PlacarSportvTexts = {
     update,
+    opener,
     busy: () => Boolean(el),
     dismiss: () => leave(null),
     freeze: (t, out = -1, swap = 99999) => { frozen = t === null ? null : { t, out, swap }; frame(); if (t === null) loop(); },

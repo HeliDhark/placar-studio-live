@@ -408,6 +408,7 @@
   const leaveTime = item => (item.kind === 'author' ? AUTHOR_END : STRETCH_END + item.hold);
   function finishGc(target) { if (current !== target) return; if (target.el) target.el.node.remove(); current = null; next(); }
   let frozen = null;
+  let resultFrozen = null;
   // Autor do gol como no ar em 01/12 (37:06): o quadrado do escudo fica menos tempo parado que na medida de 01/11
   // (bordas somem em 470 ms, achata em 860, completo em 1230): o relógio da animação corre mais nesse trecho.
   const AUTHOR_WARP = [[0, 0], [300, 300], [470, 790], [860, 1050], [100000, 100190]];
@@ -486,6 +487,8 @@
     const titleTop = 830 - (n ? height + 4 : 0);
     const el = { node, title: label(node, 'sptv-res-title', view.title, 551, titleTop, 815, 57), rows: [] };
     let y = titleTop + 61;
+    const tags = [];
+    el.tags = tags;
     sections.forEach(section => {
       section.rows.forEach((row, i) => {
         const last = i === section.rows.length - 1;
@@ -498,7 +501,7 @@
         const home = row.side === 'home';
         label(band, `sptv-res-goal is-${home ? 'home' : 'away'}`, row.name, home ? 12 : 461, 0, home ? 357 : 342, rowH);
         label(band, 'sptv-res-minute', row.minute, home ? 386 : 389, 0, 52, rowH);
-        if (last && section.tag) label(line, 'sptv-res-tag', section.tag, 0, 0, 55, rowH);
+        if (last && section.tag) tags.push(label(line, 'sptv-res-tag', section.tag, 0, 0, 55, rowH));
         if (last) box(make('sptv-res-line', line), 0, rowH + 1, 870, LINE);
         el.rows.push(line);
         y += rowStep + (last ? LINE : 0);
@@ -513,15 +516,53 @@
       el[side] = label(el.main, `sptv-res-score is-${side}`, String(view[side].score), side === 'home' ? 508 : 585, 0, side === 'home' ? 43 : 44, 78);
     });
     label(el.main, 'sptv-res-x', 'X', 551, 0, 34, 78);
-    make('sptv-res-cyan', el.main);
-    make('sptv-res-navy', el.main);
+    el.cyan = make('sptv-res-cyan', el.main);
+    el.navy = make('sptv-res-navy', el.main);
+    el.crests = [...el.main.querySelectorAll('.sptv-res-crest')];
+    el.names = [...el.main.querySelectorAll('.sptv-res-name')];
+    el.scores = [el.home, el.away];
+    // Abertura do ar (01/12, 21-37-15, 1:01:05): as duas caixas dos escudos no meio (a do Resultado).
+    const texts = window.PlacarSportvTexts;
+    el.opener = texts && texts.opener ? texts.opener(node, [view.home.crest, view.away.crest]) : null;
     return el;
+  }
+  // Faixa do placar acompanhando as caixas: abre do meio (largura da faixa do Resultado), nomes e números depois;
+  // título e gols abrem do meio da linha para cima e para baixo; a etiqueta do tempo por último. Sai descendo e sumindo.
+  const RES = {
+    width: [[0, 0.5], [33, 0.55], [50, 0.86], [100, 0.88], [150, 0.95], [200, 0.97], [250, 0.985], [300, 1]],
+    name: [[60, 0], [150, 0.15], [250, 0.45], [350, 0.75], [420, 1]],
+    score: [[350, 0], [366, 0.5], [416, 0.9], [480, 1]],
+    rows: [[230, 0], [260, 0.12], [300, 0.4], [340, 0.75], [380, 1]],
+    tag: [[440, 0], [480, 0.6], [510, 1]]
+  };
+  function paintResultOpen(el, t) {
+    const u = el.opener.paint(t);
+    el.opener.node.style.display = u >= 300 ? 'none' : '';
+    const w = 1139 * (u >= 50 ? track(RES.width, u) : 0);
+    el.main.style.visibility = u >= 50 ? '' : 'hidden';
+    el.main.style.clipPath = `inset(0 ${((1139 - w) / 2).toFixed(1)}px 0 ${((1139 - w) / 2).toFixed(1)}px)`;
+    el.crests.forEach(node => { node.style.visibility = u >= 300 ? '' : 'hidden'; });
+    el.names.forEach(node => { node.style.opacity = track(RES.name, u).toFixed(3); });
+    el.scores.forEach((node, i) => { const k = track(RES.score, u); node.style.opacity = k.toFixed(3); node.style.transform = `translateX(${((1 - k) * (i ? -26 : 26)).toFixed(1)}px)`; });
+    [el.cyan, el.navy].forEach(node => { node.style.visibility = u >= 230 ? '' : 'hidden'; });
+    const k = track(RES.rows, u);
+    const cut = ((1 - k) * 50).toFixed(2);
+    [el.title, ...el.rows].forEach(node => { node.style.clipPath = k >= 1 ? '' : `inset(${cut}% 0 ${cut}% 0)`; });
+    el.tags.forEach(node => { node.style.opacity = track(RES.tag, u).toFixed(3); });
+  }
+  function leaveResult(at) {
+    const out = at - result.leaveAt;
+    const o = gcOut(out);
+    result.el.node.style.transform = `translateY(${o.y.toFixed(2)}px)`;
+    result.el.node.style.opacity = o.alpha.toFixed(3);
+    if (out >= GC_OUT) { result.el.node.remove(); result = null; if (changed) changed(); next(); }
   }
   function frameResult(at) {
     if (!result) return;
-    const t = at - result.start;
+    const t = resultFrozen !== null ? resultFrozen : at - result.start;
     const { el } = result;
     if (result.until && at >= result.until && result.leaveAt === undefined) result.leaveAt = at;
+    if (el.opener) { paintResultOpen(el, t); if (result.leaveAt !== undefined) leaveResult(at); return; }
     const out = result.leaveAt === undefined ? 0 : span(at - result.leaveAt, 0, 380);
     // Abre do meio para os lados; título e gols sobem depois. Sai fechando.
     const side = ((1 - Math.min(span(t, 0, 500), 1 - out)) * 50).toFixed(2);
@@ -633,6 +674,7 @@
     },
     // Quadro fixo (testes e comparação com o vídeo).
     freeze(t) { frozen = t; if (current) frameGc(now()); if (t === null) loop(); },
+    freezeResult(t) { resultFrozen = t; if (result) frameResult(now()); },
     debug: () => ({ showing: current ? current.item.key : null, queue: queue.length, live, result: Boolean(result) })
   };
 })();
