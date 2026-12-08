@@ -115,3 +115,23 @@ test('Institucional da Globo: padrão só FUTEBOL, ajustes limpos, tipos da Mesa
   assert.ok(times.cut > 0 && times.cut < times.release && times.release <= 4521, 'a cena troca escondida, antes do fim');
   assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../public/assets/globo-vinheta.m4a')));
 });
+
+test('editor da Institucional: janela com prévia, uma cor/duas cores, cenas e cores da cena escolhida', () => {
+  const html = read('public/control.html');
+  for (const piece of ['id="globoEditorOpen"', 'id="globoPreview"', 'data-gv-mode="unica"', 'data-gv-mode="troca"', 'id="globoPlay"', 'id="globoTime"', 'data-gv-scene="ball"', 'data-gv-scene="symbol"', 'data-gv-scene="title"', 'id="globoColors"', 'id="globoColorsReset"']) assert.ok(html.includes(piece), piece);
+  assert.ok(!html.includes('<details id="globoEditor"'), 'não é mais um bloco pequeno dentro do cartão');
+  const window = { PlacarGloboVinhetaRules: require('../public/js/globo-vinheta'), PlacarControl: { registerArea() {}, getState: () => null } };
+  const el = () => ({ addEventListener() {}, querySelector: () => el(), querySelectorAll: () => [] });
+  const document = { getElementById: () => el() };
+  vm.runInContext(read('public/js/mesa-globo-vinheta.js'), vm.createContext({ window, document, Object, JSON }));
+  const E = window.PlacarGloboEditorRules;
+  const keys = (mode, scene) => [...E.colorGroups(mode, scene)].map(([name, fields]) => name + ':' + [...fields].map(field => field[0]).join(','));
+  assert.deepEqual(keys('troca', 'ball'), ['Fundo:bTL,bTR,bBL,bBR,bMid', 'Bola:ballLight,ballShadow,ballRim,ballHalo']);
+  assert.deepEqual(keys('troca', 'symbol'), ['Fundo:sTL,sTR,sBL,sBR,sMid', 'Símbolo:sMetal,sBevel,sWindowLeft,sWindowRight,sShadow']);
+  assert.deepEqual(keys('troca', 'title')[2], 'Letreiro:titleColor,subtitleColor,yearColor');
+  assert.deepEqual(keys('unica', 'ball')[0], 'Fundo:tTL,tTR,tBL,tBR,tMid', 'na uma cor o fundo da bola é o da cartela');
+  const C = window.PlacarGloboVinhetaRules.COLORS;
+  ['ball', 'symbol', 'title'].forEach(scene => E.colorGroups('troca', scene).forEach(([, fields]) => fields.forEach(([key]) => assert.ok(Object.hasOwn(C, key), key))));
+  assert.deepEqual([0.86, 1.73, 2.74].map(t => E.sceneAt('troca', t)), ['ball', 'symbol', 'title']);
+  assert.deepEqual([0.86, 1.73].map(t => E.sceneAt('unica', t)), ['ball', 'title']);
+});

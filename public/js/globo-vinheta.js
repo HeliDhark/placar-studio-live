@@ -116,8 +116,9 @@
   function create(host, config = {}, { animation = 'troca', fit = 'cover' } = {}) {
     const ballApi = window.PlacarVinhetaFutebolBall;
     const football = window.PlacarVinhetaFutebolRules;
-    const settings = cleanConfig(config);
-    const colors = { ...COLORS, ...settings.colors };
+    let settings = cleanConfig(config);
+    let colors = { ...COLORS, ...settings.colors };
+    let lastTime = 0;
     const mode = TIMING[animation] ? animation : 'troca';
     const single = mode === 'unica';
     const timing = single
@@ -154,6 +155,9 @@
     };
     fitStage();
     window.addEventListener('resize', fitStage);
+    // A prévia do editor muda de tamanho sem a janela mudar.
+    const watcher = typeof ResizeObserver === 'function' ? new ResizeObserver(fitStage) : null;
+    if (watcher) watcher.observe(host);
     let renderer = null;
     try { renderer = ballApi.create(canvas, Math.min(1.5, Math.max(1, window.devicePixelRatio || 1))); } catch { renderer = null; }
     if (!renderer) canvas.style.cssText = 'position:absolute;left:378px;top:93px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle at 66% 30%,' + colors.ballLight + ',' + colors.ballShadow + ' 75%,' + colors.ballRim + ')';
@@ -267,6 +271,7 @@
 
     function frame(t) {
       const time = Math.max(0, Math.min(timing.duration, t));
+      lastTime = time;
       const black = single && football.scene(time) === 'black';
       const cue = black ? 'black' : time < timing.cut ? 'ball' : time < timing.titleStart ? 'symbol' : 'title';
       if (cue !== scene) {
@@ -304,8 +309,8 @@
     }
 
     setText();
-    const fontsUsed = [['headlineFont', true], ['captionFont', false], ['editionFont', false]].map(([key, bold]) => { const font = FONTS[settings[key]]; return document.fonts ? document.fonts.load((bold ? font.black : 300) + ' 48px ' + font.family).catch(() => {}) : null; });
-    const ready = Promise.all(fontsUsed).then(() => { if (renderer) renderer.draw(0.86); setText(); scene = undefined; frame(0); return true; });
+    const loadFonts = () => Promise.all([['headlineFont', true], ['captionFont', false], ['editionFont', false]].map(([key, bold]) => { const font = FONTS[settings[key]]; return document.fonts ? document.fonts.load((bold ? font.black : 300) + ' 48px ' + font.family).catch(() => {}) : null; }));
+    const ready = loadFonts().then(() => { if (renderer) renderer.draw(0.86); setText(); scene = undefined; frame(0); return true; });
     let raf = 0;
     let stopped = false;
     return {
@@ -313,14 +318,15 @@
       duration: timing.duration,
       frame,
       // Toca do começo. onStart no primeiro quadro; onEnd no fim.
-      start(onEnd, onStart) {
+      start(onEnd, onStart, from = 0) {
         ready.then(() => {
           if (stopped) return;
+          cancelAnimationFrame(raf);
           let began = null;
           const tick = now => {
             if (stopped) return;
             if (began === null) { began = now; if (onStart) onStart(); }
-            const t = (now - began) / 1000;
+            const t = from + (now - began) / 1000;
             frame(t);
             if (t >= timing.duration) { if (onEnd) onEnd(); return; }
             raf = requestAnimationFrame(tick);
@@ -328,7 +334,24 @@
           raf = requestAnimationFrame(tick);
         });
       },
-      destroy() { stopped = true; cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); stage.remove(); }
+      // Parar de tocar (fica no quadro atual).
+      stop() { cancelAnimationFrame(raf); raf = 0; },
+      // Troca os ajustes sem recriar (prévia do editor).
+      set(next) {
+        settings = cleanConfig(next);
+        colors = { ...COLORS, ...settings.colors };
+        setText();
+        painted = null; scene = undefined; titleTime = undefined;
+        frame(lastTime);
+        // Fonte nova: mede de novo quando ela chegar.
+        loadFonts().then(() => { if (stopped) return; setText(); painted = null; scene = undefined; titleTime = undefined; frame(lastTime); });
+      },
+      time: () => lastTime,
+      destroy() {
+        stopped = true; cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); if (watcher) watcher.disconnect();
+        try { const gl = canvas.getContext('webgl'); const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); } catch {}
+        stage.remove();
+      }
     };
   }
 
