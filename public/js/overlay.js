@@ -745,7 +745,8 @@
     if (request.mode === 'weather') match.attendance = '';
     return { ...game, match };
   };
-  const sportvTextRequests = visual => ({ name: visual.nameShow, interview: visual.interviewShow, text: visual.textShow, matchup: visual.matchupShow, result: visual.resultShow, presentation: (visual.sportvIntro || {}).style === 'big' ? visual.introShow : {}, venue: visual.venueShow, officials: visual.officialsShow, lineup: visual.lineupBarShow });
+  const sportvTextRequests = visual => ({ name: visual.nameShow, interview: visual.interviewShow, text: visual.textShow, matchup: visual.matchupShow, result: visual.resultShow, // Sempre o mesmo pedido (com o id): trocar o desenho não pode parecer um pedido novo e pôr a arte no ar.
+    presentation: (visual.sportvIntro || {}).style === 'big' ? visual.introShow || {} : { ...(visual.introShow || {}), action: 'hide' }, venue: visual.venueShow, officials: visual.officialsShow, lineup: visual.lineupBarShow });
   const sportvMoreRequests = visual => ({ motm: visual.motmShow, crowd: visual.crowdShow, poll: visual.pollShow, promo: visual.promoShow, next: visual.nextShow, scorers: visual.scorersShow, countdown: visual.countdownShow, ticker: visual.tickerShow });
   // Tela cheia nova com outra no ar: a que está sai e a nova entra em seguida (o pedido não se perde).
   let sportvFullIds = null;

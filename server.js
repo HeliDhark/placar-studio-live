@@ -15,6 +15,7 @@ const { registerCalendar } = require('./public/js/catalog-matches');
 const CupFeed = require('./public/js/cup-feed');
 const EventCentral = require('./public/js/event-central');
 const Suspension = require('./public/js/suspension-rules');
+const { roundNamePt } = require('./public/js/round-names');
 const YoutubeTracks = require('./youtube-tracks');
 const EVENTS_LIMIT = 200;
 
@@ -1144,7 +1145,8 @@ function normalizeMatchTimes(match) {
   // Estádio e clima (Geométrico): público e clima digitados.
   match.attendance = cleanText(match.attendance, 12);
   match.weather = cleanText(match.weather, 40);
-  match.round = cleanText(match.round, 60);
+  // Fase em inglês do SofaScore ("Quarterfinals") vira português, também no que já está gravado.
+  match.round = cleanText(roundNamePt(match.round), 60);
   // Rodapé da apresentação (Modelo Linha): data e hora digitadas por jogo.
   match.date = cleanText(match.date, 30);
   match.time = cleanText(match.time, 30);
@@ -4039,7 +4041,7 @@ function applySofaScore(payload, requestedGameId = '', source = feederSource('br
     if (payload.stadium) match.stadium = cleanText(payload.stadium, 60);
     if (Number(payload.startTimestamp) > 0) match.startAt = Math.floor(Number(payload.startTimestamp));
     if (payload.city) match.city = cleanText(payload.city, 60);
-    if (payload.roundName || payload.round) match.round = cleanText(payload.roundName || (payload.round ? `${payload.round}ª rodada` : ''), 60);
+    if (payload.roundName || payload.round) match.round = cleanText(roundNamePt(payload.roundName) || (payload.round ? `${payload.round}ª rodada` : ''), 60);
     applyOfficials(game, payload);
   }
 

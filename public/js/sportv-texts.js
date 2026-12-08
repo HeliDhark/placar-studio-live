@@ -79,7 +79,12 @@
     const away = side('away');
     if (!home.name || !away.name) return null;
     const title = [shortName(match.competition), upper(match.round)].filter(Boolean).join(' - ');
-    const bottom = upper([text(match.stadium) || home.stadium, text(match.city) || home.city].filter(Boolean).join(', '));
+    // Cidade do SofaScore sem acento ("Sao Paulo"): se algum time do Banco é dessa cidade, vale a grafia do Banco.
+    const bare = value => text(value).replace(/\s-\s[A-Z]{2}$/, '');
+    const plain = value => bare(value).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const known = text(match.city) ? teams.map(item => item && item.city).find(value => value && plain(value) === plain(match.city)) : '';
+    const city = known ? bare(known) : text(match.city) || home.city;
+    const bottom = upper([text(match.stadium) || home.stadium, city].filter(Boolean).join(', '));
     return { kind: 'duel', big: true, title: [title].filter(Boolean), home: { name: home.name, crest: home.crest }, away: { name: away.name, crest: away.crest }, score: null, bottom };
   }
   // Temperatura: só o número ganha "°C" ou "°F"; com texto junto ("24 nublado"), o grau entra depois do número.

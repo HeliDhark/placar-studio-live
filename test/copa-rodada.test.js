@@ -38,3 +38,12 @@ test('Jogos da rodada · Fase da Copa: opção no painel e jogo encerrado aceito
   assert.match(read('public/js/live.js'), /cupPhaseRound\(state\(\), competitionId, phase/);
   assert.match(read('server.js'), /Fase da Copa: jogo já jogado vem encerrado/);
 });
+
+test('Nome da fase do SofaScore em português e Apresentação grande não entra no ar ao trocar o desenho', () => {
+  const { roundNamePt } = require('../public/js/round-names');
+  assert.deepEqual(['Quarterfinals', 'Semifinals', 'Round of 16', 'Round 35', 'Group B', '35ª rodada', 'Final'].map(roundNamePt),
+    ['Quartas de final', 'Semifinal', 'Oitavas de final', '35ª rodada', 'Grupo B', '35ª rodada', 'Final']);
+  assert.match(read('server.js'), /match\.round = cleanText\(roundNamePt\(match\.round\), 60\)/);
+  // O pedido da Apresentação vai sempre para a arte grande (escondido quando o desenho é o outro): o id não muda ao trocar.
+  assert.match(read('public/js/overlay.js'), /presentation: \(visual\.sportvIntro \|\| \{\}\)\.style === 'big' \? visual\.introShow \|\| \{\} : \{ \.\.\.\(visual\.introShow \|\| \{\}\), action: 'hide' \}/);
+});
