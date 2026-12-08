@@ -22,6 +22,9 @@
     let competition = {};
     let picked = null;
     let view = 'sure';
+    // Posição de grupo escolhida (clique) ou arrastada para pôr numa vaga: { group, position }.
+    let pickedSeed = null;
+    let dragSeed = null;
     const groupDraft = () => ({ ...competition, ...options.getGroupDraft?.(), knockout: draft, participantIds: options.getParticipants?.() || competition.participantIds || [] });
 
     const phases = () => K().phaseList(draft);
@@ -157,11 +160,21 @@
         picked = null;
         render();
       }
+      // Põe uma posição de grupo numa vaga (confronto com resultado fica travado).
+      function place(target, seed) {
+        if (!editable || !seed) return;
+        const result = K().placeSeed(draft, key, target.index, target.side, seed);
+        pickedSeed = null; dragSeed = null; picked = null;
+        render();
+        // Depois do redesenho (que reescreve a frase de ajuda).
+        if (!result.ok) $('#catalogKnockoutSeedInfo').textContent = result.reason;
+      }
       const participants = (options.getParticipants ? options.getParticipants() : []).filter(id => teams.has(id));
       const twoLegs = resolved.legs === 2;
       const box = $('#catalogKnockoutTies');
       box.textContent = '';
       box.classList.toggle('single-leg', !twoLegs);
+      if (editable && draft.seeding === 'groups') positionsBox(box, data, stored.length, slots);
       box.appendChild(el('div', { class: 'knockout-row knockout-head' }, ['Jogo', 'Mandante', 'Visitante', twoLegs ? 'Ida' : 'Placar', twoLegs ? 'Volta' : null, 'Pênaltis', 'Quem passa', 'Resultado']
         .filter(text => text !== null).map(text => el('span', { text }))));
       resolved.ties.forEach((tie, index) => {
@@ -188,14 +201,15 @@
             'aria-label': `Trocar vaga do ${position === 'home' ? 'mandante' : 'visitante'} no jogo ${index + 1}`,
             'aria-pressed': String(picked?.key === key && picked.index === index && picked.side === position),
             onclick: () => {
+              if (pickedSeed) { place(target, pickedSeed); return; }
               if (picked && (picked.index !== index || picked.side !== position)) swap(picked, target);
               else { picked = picked ? null : target; render(); }
             },
             ondragstart: event => { picked = target; event.dataTransfer.setData('text/plain', 'placar-vaga'); },
             ondragend: () => { picked = null; }
           });
-          return el('div', { class: 'knockout-slot', ondragover: event => { if (picked) event.preventDefault(); },
-            ondrop: event => { event.preventDefault(); swap(picked, target); } }, [handle, select]);
+          return el('div', { class: `knockout-slot${pickedSeed ? ' can-drop' : ''}`, ondragover: event => { if (picked || dragSeed) event.preventDefault(); },
+            ondrop: event => { event.preventDefault(); if (dragSeed) place(target, dragSeed); else swap(picked, target); } }, [handle, select]);
         };
         const autoHome = tie.autoHome ? tie.homeId : '';
         const autoAway = tie.autoAway ? tie.awayId : '';
@@ -221,6 +235,36 @@
       });
       if (twoLegs) box.appendChild(el('p', { class: 'hint', text: 'Na volta os times trocam de mando, mas os gols são digitados na mesma ordem: mandante da ida à esquerda.' }));
       if (first && !participants.length) box.appendChild(el('p', { class: 'hint', text: 'Marque os participantes da competição acima para escolher os times.' }));
+    }
+
+    // Lista de todas as posições de cada grupo (1º…Nº) para arrastar (ou clicar e depois clicar na vaga) para qualquer vaga.
+    function positionsBox(box, data, count, slots) {
+      const groups = (data.format?.groups || []).length ? data.format.groups : [{ id: 'main', name: 'Tabela' }];
+      const size = Math.max(2, Number(data.format?.plan?.teamsPerGroup) || 4);
+      const list = Array.from({ length: count }, (_, index) => slots?.[index]);
+      const used = new Set(list.flatMap(pair => ['home', 'away'].map(side => pair?.[side]?.group ? pair[side].group + ':' + pair[side].position : '')));
+      const wrap = el('div', { class: 'knockout-positions', id: 'catalogKnockoutPositions' }, [
+        el('p', { class: 'hint', text: pickedSeed ? `Agora clique no ↔ da vaga onde entra o ${seedLabel(pickedSeed, data)}.` : 'Arraste uma posição até a vaga (ou clique nela e depois no ↔ da vaga). Jogo com resultado fica travado.' })
+      ]);
+      groups.forEach(group => wrap.appendChild(el('div', { class: 'kp-group' }, [
+        el('b', { text: group.name || 'Tabela' }),
+        ...Array.from({ length: size }, (_, i) => {
+          const seed = { group: group.id, position: i + 1 };
+          const chosen = pickedSeed && pickedSeed.group === seed.group && pickedSeed.position === seed.position;
+          return el('button', { type: 'button', draggable: 'true', class: `chip small kp-chip${used.has(seed.group + ':' + seed.position) ? ' used' : ''}${chosen ? ' picked' : ''}`,
+            text: seedLabel(seed, data), title: 'Arraste para uma vaga da chave', 'aria-pressed': String(Boolean(chosen)),
+            onclick: () => { pickedSeed = chosen ? null : seed; picked = null; render(); },
+            ondragstart: event => { dragSeed = seed; event.dataTransfer.setData('text/plain', 'placar-posicao'); },
+            ondragend: () => { dragSeed = null; } });
+        })
+      ])));
+      const warn = K().slotWarnings(list);
+      const lines = [
+        warn.repeated.length ? 'Posição em duas vagas: ' + warn.repeated.map(item => { const [g, p] = item.split(':'); return seedLabel({ group: g, position: Number(p) }, data); }).join(', ') + '.' : '',
+        warn.empty ? (warn.empty === 1 ? '1 vaga vazia.' : warn.empty + ' vagas vazias.') : ''
+      ].filter(Boolean);
+      if (lines.length) wrap.appendChild(el('p', { class: 'knockout-warn', role: 'status', text: lines.join(' ') }));
+      box.appendChild(wrap);
     }
 
     // "1º A", "3º melhor 2", "3º de A, B ou C": de onde vem o time da vaga (letra pela ordem dos grupos).

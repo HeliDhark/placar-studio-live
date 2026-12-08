@@ -353,3 +353,13 @@
 .cf-hidden-points{display:none!important}
 .cf-warn{display:block;margin-top:6px;color:#ffc56a;font-size:12.5px;line-height:1.4}
 .catalog-format-rules{margin-top:14px}
+/* Chave › posições de cada grupo para arrastar até as vagas (08/12) */
+.knockout-positions { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2,#151a22); }
+.knockout-positions .hint { margin: 0 0 2px; }
+.kp-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kp-group > b { min-width: 74px; font-size: 12px; }
+.kp-chip { cursor: grab; }
+.kp-chip.used { opacity: .45; }
+.kp-chip.picked { outline: 2px solid var(--primary,#3b82f6); opacity: 1; }
+.knockout-slot.can-drop .chip { outline: 2px dashed var(--primary,#3b82f6); }
+.knockout-warn { margin: 4px 0 0; padding: 6px 10px; border-radius: 6px; background: rgba(234,179,8,.12); border: 1px solid rgba(234,179,8,.5); color: #fde68a; font-size: 12px; }

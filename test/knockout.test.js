@@ -238,3 +238,11 @@ test('cruzamento dos grupos: pares prontos, vagas de cada par, vagas livres, sol
   ko.slots.qf[2].home = { group: 'c', position: 3 }; ko.slots.qf[3].away = {};
   assert.deepEqual(plain(K.slotWarnings(ko.slots.qf)), { repeated: ['c:3'], empty: 1 });
 });
+
+test('telas: Formato escolhe o cruzamento e a Chave tem as posições para arrastar', () => {
+  const format = fs.readFileSync(path.join(projectRoot, 'public/js/catalog-format.js'), 'utf8');
+  for (const piece of ['catalogFormatCross', 'K().crossSlots(', 'K().freeSlots(', 'K().crossPairings(']) assert.ok(format.includes(piece), piece);
+  assert.match(format, /já tem jogo com resultado/, 'competição em andamento: não refaz as vagas pelo Formato');
+  const chave = fs.readFileSync(path.join(projectRoot, 'public/js/catalog-knockout.js'), 'utf8');
+  for (const piece of ['catalogKnockoutPositions', 'K().placeSeed(', 'K().slotWarnings(']) assert.ok(chave.includes(piece), piece);
+});

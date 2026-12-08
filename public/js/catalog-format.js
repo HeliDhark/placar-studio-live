@@ -31,6 +31,8 @@
     let picked = '';
     let openTeam = '';
     let thirdStyle = 'rank';
+    // Cruzamento escolhido em Montar a chave: 'auto' (melhores × piores), a chave de um par pronto (crossPairings) ou 'free'.
+    let cross = 'auto';
     let note = null;
     const standings = () => options.standings;
     const knockout = () => options.knockout;
@@ -205,7 +207,8 @@
       if (plan.kind === 'groups' || plan.kind === 'league_cup') {
         const line = summary(plan, groups);
         box.appendChild(el('section', { class: 'cf-card cf-build' }, [
-          el('div', {}, [el('h3', { text: 'Montar a chave' }), el('p', { class: 'hint', text: 'Cria as vagas da primeira fase (1º A × 2º B…). Depois você arrasta as vagas na aba Chave. Os times entram sozinhos quando a posição deles estiver garantida.' })]),
+          el('div', {}, [el('h3', { text: 'Montar a chave' }), el('p', { class: 'hint', text: 'Cria as vagas da primeira fase (1º A × 2º B…). Escolha quem cruza com quem; depois, na aba Chave, dá para arrastar qualquer posição de grupo para qualquer vaga. Os times entram sozinhos quando a posição deles estiver garantida.' })]),
+          crossChoice(plan, groups),
           plan.kind === 'groups' && plan.thirds > 0 && plan.thirdsMode === 'direct' ? el('label', {}, ['Terceiros na chave ', el('select', { id: 'catalogFormatThirdStyle', onchange: event => { thirdStyle = event.target.value; } }, [
             el('option', { value: 'rank', text: 'Pela ordem do ranking (3º melhor 1, 2…)', selected: thirdStyle === 'rank' }),
             el('option', { value: 'group', text: 'Pelo grupo de onde vem (3º de A, B ou C)', selected: thirdStyle === 'group' })
@@ -216,14 +219,38 @@
       box.appendChild(el('p', { class: `hint${note?.warn ? ' warn' : ''}`, id: 'catalogFormatMessage', role: 'status', text: note?.text || '' }));
     }
 
+    // Cruzamentos prontos: só com grupos em número par e sem terceiros entrando direto (aí segue o automático).
+    function crossOptions(plan, groups) {
+      if (plan.kind !== 'groups' || (plan.thirds > 0 && plan.thirdsMode !== 'none')) return [];
+      const short = group => String(group.name || '').replace(/^grupo\s+/i, '') || '?';
+      return K().crossPairings(groups.length).map(item => ({ ...item, label: item.pairs.map(([a, b]) => 'Grupo ' + short(groups[a]) + ' × Grupo ' + short(groups[b])).join(' · ') }));
+    }
+    function crossChoice(plan, groups) {
+      if (plan.kind !== 'groups') return null;
+      const options = crossOptions(plan, groups);
+      if (cross !== 'auto' && cross !== 'free' && !options.some(item => item.key === cross)) cross = 'auto';
+      return el('label', { class: 'cf-cross' }, ['Quem cruza com quem ', el('select', { id: 'catalogFormatCross', onchange: event => { cross = event.target.value; } }, [
+        el('option', { value: 'auto', text: 'Automático (melhores × piores de outro grupo)', selected: cross === 'auto' }),
+        ...options.map(item => el('option', { value: item.key, text: item.label, selected: cross === item.key })),
+        el('option', { value: 'free', text: 'Livre: monto arrastando na aba Chave', selected: cross === 'free' })
+      ])]);
+    }
+
     function build(plan, groups) {
       const effective = plan.kind === 'league_cup' ? { ...plan, thirds: 0 } : plan;
-      const model = K().planSlots(effective, plan.kind === 'league_cup' ? [] : groups, thirdStyle);
+      const option = crossOptions(plan, groups).find(item => item.key === cross);
+      const model = cross === 'free' && plan.kind === 'groups' ? K().freeSlots(groups.length * plan.direct + (plan.thirdsMode === 'direct' ? plan.thirds : 0))
+        : option ? K().crossSlots(groups, plan.direct, option.pairs)
+          : K().planSlots(effective, plan.kind === 'league_cup' ? [] : groups, thirdStyle);
       if (!model.slots) return message(model.warning);
       const ko = knockout().value().knockout;
       const lost = K().phaseList(ko).filter(phase => !K().phaseList({ ...ko, startPhase: model.phase }).some(next => next.key === phase.key))
         .some(phase => (ko.ties[phase.key] || []).some(tie => tie.homeId || tie.awayId || tie.leg1 || tie.leg2 || tie.winnerId || tie.penalties));
       if (lost) return message('Montar agora apagaria uma fase com confrontos preenchidos. Limpe esses confrontos na aba Chave antes.');
+      // Competição em andamento: refazer as vagas trocaria times de jogos já disputados.
+      if ((ko.ties[model.phase] || []).some(tie => tie.leg1 || tie.leg2 || tie.winnerId || tie.penalties)) {
+        return message('A primeira fase já tem jogo com resultado. Para mudar as vagas que ainda não jogaram, arraste as posições na aba Chave.');
+      }
       editKnockout(k => { k.enabled = true; k.seeding = 'groups'; k.startPhase = model.phase; (k.slots ||= {})[model.phase] = model.slots; });
       message('Chave montada. Veja e arraste as vagas na aba Chave.', false);
     }
