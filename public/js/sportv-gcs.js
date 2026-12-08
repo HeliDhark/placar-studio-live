@@ -63,7 +63,8 @@
     const pairs = (item && item.pairs) || [];
     const list = [];
     // Desenho de 2026 (01/12, 23:01): uma caixa por troca, quem sai e depois quem entra em destaque.
-    if (style !== 'list') {
+    // Automático, como no ar: uma troca = essa caixa; duas ou mais juntas = a lista (01/12, 21-37-15, 50:05).
+    if (style === 'pairs' || (style !== 'list' && pairs.length < 2)) {
       pairs.forEach(pair => {
         const inName = playerLine({ name: pair.inName, number: pair.inNumber });
         const outName = playerLine({ name: pair.outName, number: pair.outNumber });
@@ -75,7 +76,8 @@
       const part = pairs.slice(i, i + 5);
       const ins = part.map(pair => playerLine({ name: pair.inName, number: pair.inNumber })).filter(Boolean);
       const outs = part.map(pair => playerLine({ name: pair.outName, number: pair.outNumber })).filter(Boolean);
-      if (ins.length || outs.length) list.push(gc('sub', item.side, { team: teamName(game, item.side), ins, outs, hold: (ins.length && outs.length ? 2 : 1) * 3600 }));
+      // No ar: sai aos 3,18 s, entra até 3,8 s e a caixa começa a sair aos 6,02 s.
+      if (ins.length || outs.length) list.push(gc('sub', item.side, { team: teamName(game, item.side), ins, outs, hold: ins.length && outs.length ? 4670 : 3300 }));
     }
     return list;
   }
@@ -103,7 +105,7 @@
       case 'goal': return data.scorer ? author(game, data.side, data.scorer, goalsLabel(data.scorer, event, game, context)) : [];
       case 'scorer': return author(game, data.side, data, goalsLabel(data, event, game, context));
       case 'card': return [card(game, data.side, data)];
-      case 'sub': return (data.events || []).flatMap(item => subs(game, item, (context && context.subStyle) || 'pair'));
+      case 'sub': return (data.events || []).flatMap(item => subs(game, item, (context && context.subStyle) || 'auto'));
       case 'var': return varItems(game, data);
       default: return [];
     }
@@ -345,44 +347,61 @@
       mark(el.swapB, 616, shape.y + 58, 26, 22, arrow(false, '#8f91ad'));
       el.swapB.style.opacity = '0';
     } else {
-      label(el.text, 'sptv-gc-team', item.team, shape.text, shape.y + 4, room, 48, 32);
-      el.page = label(el.text, 'sptv-gc-label', '', shape.text, shape.y + 48, room, 32, 25);
+      // Lista (2026): só o nome do time no cabeçalho; nas linhas, quem sai (▼ vermelha) e depois quem entra (▲ ciano).
+      label(el.text, 'sptv-gc-team', item.team, shape.text, shape.y + 2, room, shape.h, 50);
+      const pages = [item.outs, item.ins].filter(list => list.length);
       el.rows = Array.from({ length: Math.max(item.ins.length, item.outs.length) }, (_, i) => {
         const row = make('sptv-gc-row', node);
         box(row, shape.x, shape.y + 90 + i * 58, shape.w, 56);
         const name = make('sptv-gc-name', row);
         box(name, 26, 0, 380, 56);
-        name.style.lineHeight = '56px';
-        name.style.fontSize = '35px';
-        const inner = make('', name, 'span');
-        const arrow = make('sptv-gc-arrow', row);
-        box(arrow, 423, 11, 40, 34);
-        return { row, inner, arrow };
+        Object.assign(name.style, { lineHeight: '58px', fontSize: '37px', overflow: 'hidden' });
+        const texts = pages.map(list => { const inner = make('', name, 'span'); inner.textContent = list[i] || ''; Object.assign(inner.style, { position: 'absolute', left: '0', top: '0', whiteSpace: 'nowrap' }); squeeze(inner, 380); return inner; });
+        const arrows = pages.map(list => { const mark = make(`sptv-gc-arrow is-${list === item.ins ? 'in' : 'out'}`, row); box(mark, 423, 11, 40, 34); return mark; });
+        return { row, texts, arrows, has: pages.map(list => Boolean(list[i])) };
       });
-      el.pageNow = '';
     }
     return el;
   }
 
-  // Substituição: página "entra" e depois "sai" (as linhas varrem de novo na troca).
+  // Substituição em lista, medida no ar (01/12, 21-37-15, 50:13): enquanto o escudo ainda está no quadrado, as linhas
+  // abrem dele (400–1000 ms), os nomes entram da esquerda e as setas crescem; o cabeçalho estica depois (entrada comum).
+  // Na troca as linhas ficam: quem sai some (3180–3380) e quem entra desliza da esquerda (3420–3820).
+  const SUB = {
+    left: [[400, -46], [470, -26], [530, -16], [600, -10], [670, -6], [730, 0]],
+    right: [[400, 124], [470, 310], [530, 410], [600, 466], [670, 502], [730, 526], [800, 544], [870, 558], [930, 562], [1000, 574]],
+    text: [[730, -90], [800, -45], [870, -20], [930, -8], [1000, 0]],
+    arrow: [[760, 0], [800, 0.25], [870, 0.6], [930, 0.85], [1000, 1]],
+    swap: 3180,
+    textIn: [[0, -250], [30, -170], [100, -130], [130, -110], [180, -75], [230, -50], [260, -24], [300, -14], [330, -6], [400, 0]]
+  };
   function paintPage(el, item, t) {
-    const both = item.ins.length && item.outs.length;
-    const swapAt = STRETCH_END + item.hold / 2;
-    const page = !item.ins.length || (both && t >= swapAt) ? 'out' : 'in';
-    if (el.pageNow !== page) {
-      el.pageNow = page;
-      el.page.firstChild.textContent = page === 'in' ? 'ENTRA' : 'SAI';
-      el.page.style.color = page === 'in' ? '#2dfcff' : '#ff4b57';
-      const list = page === 'in' ? item.ins : item.outs;
-      el.rows.forEach((row, i) => {
-        row.row.style.display = list[i] ? '' : 'none';
-        row.inner.textContent = list[i] || '';
-        row.arrow.className = `sptv-gc-arrow is-${page}`;
-        squeeze(row.inner, 380);
+    const second = el.rows.length && el.rows[0].texts.length > 1 && t >= SUB.swap;
+    const fade = second ? Math.max(0, Math.min(1, (t - SUB.swap) / 200)) : 0;
+    const enter = t - SUB.swap - 240;
+    el.rows.forEach((row, i) => {
+      // Linha em x 94–574: começa encostada à esquerda (x 48) e estreita, abre até a direita (r em px da tela).
+      const l = track(SUB.left, t);
+      const r = track(SUB.right, t);
+      row.row.style.display = t < 400 ? 'none' : '';
+      row.row.style.clipPath = `inset(0 ${Math.max(0, 574 + l - r).toFixed(1)}px 0 0)`;
+      row.row.style.transform = l < 0 ? `translateX(${l.toFixed(1)}px)` : '';
+      row.texts.forEach((node, k) => {
+        if (k === 0) {
+          node.style.visibility = t < 730 || !row.has[0] ? 'hidden' : '';
+          node.style.transform = `translateX(${track(SUB.text, t).toFixed(1)}px)`;
+          node.style.opacity = String(1 - fade);
+        } else {
+          node.style.visibility = enter < 0 || !row.has[1] ? 'hidden' : '';
+          node.style.transform = `translateX(${track(SUB.textIn, enter).toFixed(1)}px)`;
+        }
       });
-    }
-    const from = both && page === 'out' ? swapAt : STRETCH_END - 150;
-    el.rows.forEach((row, i) => wipe(row.row, span(t, from + i * 90, from + 380 + i * 90)));
+      row.arrows.forEach((node, k) => {
+        const size = k === 0 ? track(SUB.arrow, t) * (1 - fade) : track([[50, 0], [130, 1]], enter);
+        node.style.display = size > 0 && row.has[k] ? '' : 'none';
+        node.style.transform = `scale(${size.toFixed(3)})`;
+      });
+    });
   }
 
   // Instante em que a peça começa a sair (o autor sai no tempo do ar; as outras, depois do tempo delas).

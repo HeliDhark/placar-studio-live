@@ -91,15 +91,20 @@ test('GCs do SporTV: substituição junta até cinco trocas, entra e depois sai;
   const pairs = n => Array.from({ length: n }, (_, i) => ({ inName: `E${i}`, inNumber: i + 1, outName: `S${i}` }));
   const list = { subStyle: 'list' };
   const [sub] = plain(R.fromEvent({ type: 'sub', data: { events: [{ side: 'away', pairs: pairs(2) }] } }, gcGame, list));
-  assert.deepEqual([sub.team, sub.ins, sub.outs, sub.hold], ['ATLÉTICO-MG', ['1 E0', '2 E1'], ['S0', 'S1'], 7200]);
+  assert.deepEqual([sub.team, sub.ins, sub.outs, sub.hold], ['ATLÉTICO-MG', ['1 E0', '2 E1'], ['S0', 'S1'], 4670]);
   assert.deepEqual(plain(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: pairs(6) }] } }, gcGame, list)).map(item => item.ins.length), [5, 1]);
-  assert.equal(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: [{ inName: 'A' }] }] } }, gcGame, list)[0].hold, 3600);
+  assert.equal(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: [{ inName: 'A' }] }] } }, gcGame, list)[0].hold, 3300);
 });
 
 test('GCs do SporTV: substituição de 2026 é uma caixa por troca (sai e entra)', () => {
   const R = loadGcs();
-  const items = plain(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: [{ inName: 'Román Gómez', inNumber: '31', outName: 'Marcos Victor', outNumber: '44' }, { inName: 'B', outName: 'C' }] }] } }, gcGame));
+  const items = plain(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: [{ inName: 'Román Gómez', inNumber: '31', outName: 'Marcos Victor', outNumber: '44' }, { inName: 'B', outName: 'C' }] }] } }, gcGame, { subStyle: 'pairs' }));
   assert.deepEqual(items.map(item => [item.kind, item.inName, item.outName]), [['swap', '31 ROMÁN GÓMEZ', '44 MARCOS VICTOR'], ['swap', 'B', 'C']]);
+  // Automático (padrão), como no ar: uma troca = caixa; duas ou mais juntas = lista (01/12, 21-37-15, 50:13).
+  const one = plain(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: [{ inName: 'Román Gómez', outName: 'Marcos Victor' }] }] } }, gcGame));
+  assert.deepEqual(one.map(item => item.kind), ['swap']);
+  const two = plain(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: [{ inName: 'Román Gómez', outName: 'Marcos Victor' }, { inName: 'B', outName: 'C' }] }] } }, gcGame));
+  assert.deepEqual(two.map(item => [item.kind, item.outs, item.hold]), [['sub', ['MARCOS VICTOR', 'C'], 4670]]);
   // Troca só com quem entra: cai na lista antiga.
   assert.equal(R.fromEvent({ type: 'sub', data: { events: [{ side: 'home', pairs: [{ inName: 'A' }] }] } }, gcGame)[0].kind, 'sub');
 });

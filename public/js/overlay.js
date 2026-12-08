@@ -597,7 +597,7 @@
       fresh.forEach(event => {
         if (event.type === 'goalCancel') { sportvGcs.drop('goal'); return; }
         if (event.type === 'var' && (event.data || {}).phase === 'clear') { sportvGcs.drop('varCheck'); return; }
-        sportvGcRules.fromEvent(event, game, { events: list, catalog: state.catalog, count: visual.scorerCount || 'match', subStyle: visual.subStyle || 'pair' }).forEach(sportvGcs.play);
+        sportvGcRules.fromEvent(event, game, { events: list, catalog: state.catalog, count: visual.scorerCount || 'match', subStyle: visual.subStyle || 'auto' }).forEach(sportvGcs.play);
       });
       // Ao abrir com uma checagem de VAR em andamento, ela volta.
       const sportvVar = visual.varShow || {};

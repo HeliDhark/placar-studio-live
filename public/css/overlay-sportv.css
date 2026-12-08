@@ -484,3 +484,6 @@
 .sptv-pm-giant{position:absolute;left:0;top:-200px;font-family:'SporTV Gol','SporTV Pop',Arial,sans-serif;font-size:1700px;line-height:1700px;color:#090538;white-space:nowrap}
 .sptv-pm-card{position:absolute;background:#14e3ee;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .sptv-pm-title{font-family:'SporTV Gol','SporTV Pop',Arial,sans-serif;font-size:310px;line-height:340px;color:#090538;white-space:nowrap;transform-origin:50% 50%}
+/* Substituição em lista (2026, 01/12 21-37-15 50:13): time em condensada pesada, nomes em condensada regular. */
+.sptv-gc.is-sub .sptv-gc-team{font-family:'SporTV Galeana',Arial,sans-serif;color:#fff;letter-spacing:.5px}
+.sptv-gc.is-sub .sptv-gc-row .sptv-gc-name{font-family:'SporTV Reg',Arial,sans-serif;color:#f2f2f6;letter-spacing:.5px}

@@ -132,7 +132,7 @@
                 <button class="chip is-current" data-sub-side="home">Casa</button><button class="chip" data-sub-side="away">Visitante</button>
                 <div id="subPairs" class="sub-pairs"></div>
                 <button id="subAddPair" class="chip">+ par</button><button id="subShow" class="chip">Mostrar</button><button id="subUndo" class="chip" title="Desfaz a última substituição">Desfazer</button>
-                <label class="scorer-count" title="Desenho da substituição no SporTV">Desenho<select data-bind="visual.subStyle" aria-label="Desenho da substituição"><option value="pair">Uma troca por vez (2026)</option><option value="list">Lista (antigo)</option></select></label><label class="switch"><input id="subAuto" data-bind="sofascore.sync.subAuto" type="checkbox" checked><span></span>Automático</label>
+                <label class="scorer-count" title="Desenho da substituição no SporTV">Desenho<select data-bind="visual.subStyle" aria-label="Desenho da substituição"><option value="auto">Automático (1 troca: caixa; 2 ou mais: lista)</option><option value="pairs">Sempre uma caixa por troca</option><option value="list">Sempre lista</option></select></label><label class="switch"><input id="subAuto" data-bind="sofascore.sync.subAuto" type="checkbox" checked><span></span>Automático</label>
               </div>
             </div>
           </article>
