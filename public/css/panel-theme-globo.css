@@ -67,3 +67,62 @@
 [data-panel-theme=globo] .mesa-monitor.is-next{border-color:var(--lime)}[data-panel-theme=globo] .mesa-monitor.is-next b{color:var(--lime)}
 [data-panel-theme=globo] .director-box{border:0!important;border-top:4px solid var(--navy)!important}
 @media(max-width:780px){[data-panel-theme=globo] .vgame{display:none}}
+
+/* ===== Formas das artes (2ª versão, 08/12): cada peça do painel tem a forma de uma arte do TV Globo; nada muda de lugar ===== */
+/* Menu = mini tabela de classificação: posição num quadrado verde, linha escura, a página aberta em azul com filete limão */
+[data-panel-theme=globo] .sidebar nav{counter-reset:pos;gap:4px}
+[data-panel-theme=globo] .nav-item{counter-increment:pos;position:relative;padding:0 12px 0 54px;min-height:44px;background:linear-gradient(90deg,#121612,#22261f);color:#fff;text-transform:uppercase;font-size:14px;letter-spacing:.4px}
+[data-panel-theme=globo] .nav-item::before{content:counter(pos);position:absolute;left:0;top:0;bottom:0;width:42px;display:grid;place-items:center;background:#1f9d4a;color:#fff;font:800 16px 'Segoe UI'}
+[data-panel-theme=globo] .nav-item span{display:none}
+[data-panel-theme=globo] .nav-item:hover{background:#2a3029}
+[data-panel-theme=globo] .nav-item.active{background:#2f59c4;box-shadow:inset -6px 0 0 var(--lime)}
+[data-panel-theme=globo] .nav-item.active::before{background:var(--lime);color:var(--navy)}
+[data-panel-theme=globo] .sidebar nav::before{content:'PÁGINAS';display:flex;align-items:center;height:30px;padding:0 12px;background:var(--navy);font:800 12px 'Segoe UI';letter-spacing:1px;color:var(--lime)}
+/* Títulos das caixas = cabeçalho da tabela/rodada: faixa azul-marinho em cima, de ponta a ponta */
+[data-panel-theme=globo] .card:has(>.live-board-head){border-top:0;padding-top:0}
+[data-panel-theme=globo] .live-board-head{margin:0 -18px 14px;padding:0 18px;min-height:38px;background:var(--navy);align-items:center}
+[data-panel-theme=globo] .live-board-head .eyebrow{color:#fff;font:800 15px 'Segoe UI';letter-spacing:.8px}
+[data-panel-theme=globo] .live-board-head .eyebrow::after{content:' ●';color:var(--lime)}
+/* Ao vivo · os times = blocos do placar (degradê azul, sigla grande) com o escudo pulando pra fora, como no cabeçalho da escalação */
+[data-panel-theme=globo] .live-team .team-bar{position:relative;min-height:56px;padding:0 16px 0 74px;background:linear-gradient(180deg,#5a7cf0,#2f59c4 60%,#2448a8);border:0!important;box-shadow:none}
+[data-panel-theme=globo] .live-team.away .team-bar{padding:0 74px 0 16px;justify-content:flex-end}
+[data-panel-theme=globo] .live-team .team-bar img{position:absolute;left:6px;top:50%;width:58px;height:58px;transform:translateY(-50%);filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+[data-panel-theme=globo] .live-team.away .team-bar img{left:auto;right:6px}
+[data-panel-theme=globo] .live-team .team-name{font:800 20px 'Segoe UI';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:uppercase;letter-spacing:.3px}
+[data-panel-theme=globo] .live-team .score-row{gap:0;background:none}
+[data-panel-theme=globo] .live-team .score-row b{background:linear-gradient(180deg,#5a7cf0,#2f59c4 60%,#2448a8);color:#fff;font-weight:800;border-left:6px solid #fff;border-right:6px solid #fff}
+[data-panel-theme=globo] .live-team .score-row .step{background:#737373;color:#fff;border:0;font-weight:800}
+[data-panel-theme=globo] .live-team .score-row .step:hover{background:#858585}
+/* expulsões = a faixinha vermelha embaixo do bloco */
+[data-panel-theme=globo] .red-card-row{background:#000;border-bottom:4px solid #e10600}
+[data-panel-theme=globo] .red-card-row .step{background:#2a2a2a;border:0}
+/* relógio = a aba cinza do placar; período numa etiqueta azul-marinho com o texto em limão */
+[data-panel-theme=globo] #liveClock{display:inline-block;background:#737373;color:#fff;padding:0 22px;font-weight:600}
+[data-panel-theme=globo] .clock-pad{background:none;border:0}
+[data-panel-theme=globo] .period-row{background:var(--navy)}
+[data-panel-theme=globo] .period-pick,[data-panel-theme=globo] #livePeriod{color:var(--lime)!important;font-weight:800;letter-spacing:.8px}
+[data-panel-theme=globo] .period-row .step{background:#14205a;border:0;color:#fff}
+[data-panel-theme=globo] .clock-row .button{background:#737373;border:0;color:#fff;text-transform:uppercase;font-size:13px;letter-spacing:.4px}
+[data-panel-theme=globo] .clock-row .button.primary{background:var(--lime);color:#111}
+[data-panel-theme=globo] .clock-row.halt-row .button{background:#3a3a3a}
+/* acréscimo = o bloco verde-limão do placar */
+[data-panel-theme=globo] .live-side-card .added-value{background:var(--lime)!important;color:#111!important;border:0!important;font-weight:700}
+[data-panel-theme=globo] .live-side-card .added-shortcuts .chip{background:#1c211b;color:var(--lime);border:1px solid #2d342b;font-weight:800}
+/* títulos dos lances e da coluna da direita = GC de nome (bloco azul-marinho com o filete limão) */
+[data-panel-theme=globo] .added-row>b{display:inline-flex;align-items:center;width:100%;min-height:36px;margin-bottom:4px;padding:0 14px;background:var(--navy);border-right:6px solid var(--lime);color:#fff;font:800 15px 'Segoe UI';text-transform:uppercase;letter-spacing:.5px}
+[data-panel-theme=globo] .added-row{background:linear-gradient(90deg,#121612,#22261f)}
+/* escolha do time nos lances = sigla no bloco azul do placar */
+[data-panel-theme=globo] .scorer-row>.chip[title]{background:#1c211b;border:0;font-weight:800;letter-spacing:.6px}
+[data-panel-theme=globo] .scorer-row>.chip.is-current{background:linear-gradient(180deg,#5a7cf0,#2f59c4 60%,#2448a8);color:#fff}
+[data-panel-theme=globo] .scorer-row .chip:not([title]):not(.card-chip){background:#000;border:0;border-left:4px solid var(--lime);text-transform:uppercase;font-size:12px;letter-spacing:.4px}
+[data-panel-theme=globo] .card-chip.card-yellow{border-left:10px solid #ffd200!important}
+[data-panel-theme=globo] .card-chip.card-red,[data-panel-theme=globo] .card-chip.card-second{border-left:10px solid #e10600!important}
+/* faixa de cima do Ao vivo = etiquetas de horário da rodada: NO AR vermelho, status cinza */
+[data-panel-theme=globo] .live-topbar .air-badge{padding:6px 16px;letter-spacing:.8px}
+[data-panel-theme=globo] .live-air-buttons .button.success{background:var(--lime);color:var(--navy);text-transform:uppercase;font-weight:800}
+[data-panel-theme=globo] .live-air-buttons .button.danger{background:#e10600;text-transform:uppercase;font-weight:800}
+/* abas das artes = etiquetas da faixa de escalação (etiqueta branca com texto azul quando aberta) */
+[data-panel-theme=globo] .live-tabbar>button{text-transform:uppercase;font-size:13px;letter-spacing:.6px}
+[data-panel-theme=globo] .live-tabbar>button.active{background:#fff!important;color:var(--navy)!important;box-shadow:inset 0 -4px 0 var(--lime)}
+[data-panel-theme=globo] .art-pick{text-transform:uppercase;font-size:12px;letter-spacing:.5px;border-left:4px solid transparent}
+[data-panel-theme=globo] .art-pick.active{background:var(--navy);border-left-color:var(--lime);box-shadow:none}
