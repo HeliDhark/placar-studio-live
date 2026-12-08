@@ -92,37 +92,26 @@ test('abertura do TV Globo: degrau de 3 faixas, aba que nasce do quadradinho e p
   assert.match(read('public/js/themes.js'), /theme\.intro === 'globo' \? window\.PlacarThemeIntroGlobo/);
 });
 
-test('abertura do TV Globo: vinheta só com FUTEBOL (o ano é apagado onde ele está em cada momento) e o vídeo servido', () => {
-  const window = {};
-  vm.runInContext(read('public/js/theme-intro-globo.js'), vm.createContext({ window, Math }));
-  const R = window.PlacarThemeIntroGloboRules;
-  assert.equal(R.yearBox(0.8), null, 'com a bola ainda não tem ano');
-  const fixed = R.yearBox(3);
-  assert.ok(fixed.x0 <= 638 - 10 && fixed.x1 >= 977 + 10 && fixed.y0 <= 548 && fixed.y1 >= 632, 'cobre o "2025" parado');
-  const sliding = R.yearBox(1.55);
-  assert.ok(sliding.x0 > fixed.x0 && sliding.x1 > fixed.x1, 'entrando: mais à direita');
-  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../public/assets/globo-futebol-abertura.mp4')));
-  assert.match(read('server.js'), /'\.mp4': 'video\/mp4'/);
-});
-
-test('vinheta Futebol em código: momentos, bola encolhendo, letras se apertando, logo assentando e carregada no painel', () => {
-  const window = {};
-  vm.runInContext(read('public/js/vinheta-futebol.js'), vm.createContext({ window, Math, JSON }));
-  const R = window.PlacarVinhetaFutebolRules;
-  assert.deepEqual([0.02, 0.5, 1.4, 5].map(R.scene), ['black', 'ball', 'logo', 'logo']);
-  assert.ok(R.ballRadius(0.1) > R.ballRadius(1.0) && R.ballRadius(1.0) > R.ballRadius(1.33), 'a bola se afasta');
-  const [, fx] = R.FINAL.find(([ch]) => ch === 'F');
-  assert.ok(R.letterLeft(fx, 1.37) > fx + 100, 'chega afastada');
-  assert.equal(R.letterLeft(fx, 3), fx, 'assenta no lugar');
-  assert.equal(R.logoOffset(3), 0);
-  assert.deepEqual(R.FINAL.map(([ch]) => ch).join(''), 'FUTEBOL', 'só FUTEBOL, sem o ano');
-  for (const ch of 'FUTEBOL') assert.match(R.GLYPHS[ch], /^M[-\d.\s LMZ]+Z$/);
-  assert.equal((R.GLYPHS.B.match(/M/g) || []).length, 3, 'B com os dois furos');
+test('Institucional da Globo: padrão só FUTEBOL, ajustes limpos, tipos da Mesa, tempos de troca e carregada no painel e no ar', () => {
+  const R = require('../public/js/globo-vinheta');
+  const d = R.cleanConfig(undefined);
+  assert.equal(d.lines, 'FU\nTE\nBOL');
+  assert.equal(d.caption, ''); assert.equal(d.edition, ''); assert.equal(d.showCaption, false);
+  const c = R.cleanConfig({ lines: 'SE\nLE\nÇÃO', showCaption: true, caption: 'MASCULINA', edition: '2026', headlineFont: 'globotipo-web-bold', alignment: 'centro', colors: { tTL: '#ABCDEF', tTR: 'vermelho', outra: '#000000' } });
+  assert.equal(c.headlineFont, 'globotipo-web-bold');
+  assert.deepEqual(JSON.parse(JSON.stringify(c.colors)), { tTL: '#abcdef' });
+  assert.equal(R.cleanConfig({ headlineFont: 'nada', alignment: 'torto' }).headlineFont, 'rubik');
+  assert.deepEqual([R.animationOf('globoOne'), R.animationOf('globoTwo'), R.animationOf('institutional')], ['unica', 'troca', '']);
   const html = read('public/control.html');
-  assert.ok(html.indexOf('js/vinheta-futebol.js') < html.indexOf('js/theme-intro-globo.js'));
-  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../public/assets/globo-logo.svg')));
-  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../public/assets/globo-futebol-2026.mp4')), 'vídeo original da vinheta');
-  const src = read('public/js/vinheta-futebol.js');
-  assert.ok(src.includes('globo-futebol-2026.mp4'));
-  assert.ok(!src.includes("getContext('webgl'"), 'a bola é a do vídeo, não mais em código');
+  for (const piece of ['data-mesa-vinheta="globoOne"', 'data-mesa-vinheta="globoTwo"', 'id="mesaVinhetaE"', '<option value="globoTwo">', 'id="globoEditor"', 'fonts/globo-vinheta/globotipo.css', 'js/globo-vinheta.js']) assert.ok(html.includes(piece), piece);
+  assert.ok(!html.includes('data-mesa-vinheta="institutional"'), 'a Institucional antiga saiu da Mesa');
+  for (const page of ['public/overlay.html', 'public/vinheta.html']) { const p = read(page); assert.ok(p.includes('js/globo-vinheta.js') && p.includes('js/globo-vinheta-ball.js'), page); }
+  assert.ok(read('public/js/theme-intro-globo.js').includes("PlacarGloboVinheta.create(layer, saved, { animation: 'troca' })"));
+  const ctx = { window: {}, Date, Math, JSON, Number, String, Object, Array, Set, Map };
+  vm.createContext(ctx);
+  for (const file of ['public/js/common.js', 'public/js/control-rules.js']) vm.runInContext(read(file), ctx);
+  const rules = ctx.window.PlacarRules;
+  const times = rules.vinhetaTimes('globoTwo', 1000, 1300, true);
+  assert.ok(times.cut > 0 && times.cut < times.release && times.release <= 4521, 'a cena troca escondida, antes do fim');
+  assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../public/assets/globo-vinheta.m4a')));
 });

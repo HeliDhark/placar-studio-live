@@ -73,7 +73,7 @@ test('Mesa em 3 abas: direção compacta, controles do Ao vivo embaixo e sem có
   assert.deepEqual(['direction', 'board', 'arts', 'x', undefined].map(R.cleanTab), ['direction', 'board', 'arts', 'direction', 'direction']);
   const html = fs.readFileSync(path.join(root, 'public/control.html'), 'utf8');
   ['mesaDirector', 'mesaTake', 'mesaScenes', 'mesaTabs', 'dirTakeNow', 'liveTabbar'].forEach(id => assert.equal(html.split(`id="${id}"`).length, 2, id));
-  assert.equal(html.split('data-mesa-vinheta=').length, 4);
+  assert.equal(html.split('data-mesa-vinheta=').length, 6, 'Melhores Momentos, Intervalo, Institucional uma cor, duas cores e Premiere');
   assert.ok(html.indexOf('id="mesaPage"') < html.indexOf('data-page="live"'));
   assert.doesNotMatch(html.slice(html.indexOf('data-page="live"'), html.indexOf('data-page="prepare"')), /director-box|data-mesa-take/);
 });

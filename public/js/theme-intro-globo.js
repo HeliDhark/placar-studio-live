@@ -58,7 +58,7 @@
 
   let running = null;
   let film = null;
-  const VIDEO = 'assets/globo-futebol-abertura.mp4';
+  const VIDEO = 'assets/globo-vinheta.m4a';
 
   function stopFilm() {
     if (!film) return;
@@ -100,8 +100,9 @@
     layer.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:#000;cursor:pointer;overflow:hidden';
     layer.setAttribute('aria-hidden', 'true');
     document.body.appendChild(layer);
-    // A vinheta é desenhada em código (js/vinheta-futebol.js); o som vem do arquivo da vinheta.
-    const film2 = window.PlacarVinhetaFutebol ? window.PlacarVinhetaFutebol.create(layer) : null;
+    // A Institucional da Globo de duas cores (js/globo-vinheta.js), com o texto guardado na Mesa (padrão: FUTEBOL).
+    const saved = window.PlacarControl && window.PlacarControl.getState() ? ((window.PlacarControl.getState().visual || {}).globoVinheta || {}) : {};
+    const film2 = window.PlacarGloboVinheta ? window.PlacarGloboVinheta.create(layer, saved, { animation: 'troca' }) : null;
     const video = document.createElement('audio');
     video.src = VIDEO;
     video.preload = 'auto';

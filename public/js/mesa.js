@@ -583,7 +583,7 @@
       $('#vinhetaShowButton').click();
       target.value = '';
     })));
-    [['#mesaVinhetaA', 'highlights'], ['#mesaVinhetaB', 'halftime'], ['#mesaVinhetaC', 'institutional'], ['#mesaVinhetaD', 'premiere']].forEach(([selector, kind]) => $(selector).addEventListener('click', () => { $('#obsSceneTarget').value = ''; $('#vinhetaKind').value = kind; $('#vinhetaShowButton').click(); }));
+    [['#mesaVinhetaA', 'highlights'], ['#mesaVinhetaB', 'halftime'], ['#mesaVinhetaC', 'globoOne'], ['#mesaVinhetaE', 'globoTwo'], ['#mesaVinhetaD', 'premiere']].forEach(([selector, kind]) => $(selector).addEventListener('click', () => { $('#obsSceneTarget').value = ''; $('#vinhetaKind').value = kind; $('#vinhetaShowButton').click(); }));
     $('#mesaVinhetaHide').addEventListener('click', () => $('#vinhetaHideButton').click());
     $('#mesaRecord').addEventListener('click', guard(async () => {
       if (obs.record && obs.record.outputActive) { if (!confirm('Parar a gravação do OBS?')) return; await request('StopRecord'); } else await request('StartRecord');

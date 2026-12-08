@@ -256,6 +256,8 @@
   function vinhetaTimes(kind, startedAt, now, hold) {
     const lag = now - Number(startedAt || 0);
     const late = lag >= 0 && lag < 2500 ? lag : 400;
+    // Institucional da Globo: cobre a tela do começo ao fim; a cena troca escondida no corte da bola (1,34 s / 1,42 s).
+    if (kind === 'globoOne' || kind === 'globoTwo') { const end = kind === 'globoOne' ? 5400 : 4521; const cut = kind === 'globoOne' ? 1335 : 1420; return hold ? { cut: Math.max(0, cut - late), release: Math.max(0, end - late) } : { cut: Math.max(0, 600 - Math.min(late, 600)), release: 0 }; }
     if (kind === 'institutional') return hold ? { cut: Math.max(0, INSTITUTIONAL.COVER - late), release: Math.max(0, INSTITUTIONAL.TOTAL - late) } : { cut: INSTITUTIONAL.EARLY, release: 0 };
     // Institucional Premiere 2026: cobre a tela toda do começo ao fim (3,75 s); a cena troca escondida no cartão final.
     if (kind === 'premiere') return hold ? { cut: Math.max(0, 3000 - late), release: Math.max(0, 3750 - late) } : { cut: 300, release: 0 };

@@ -16,6 +16,7 @@ const CupFeed = require('./public/js/cup-feed');
 const EventCentral = require('./public/js/event-central');
 const Suspension = require('./public/js/suspension-rules');
 const { roundNamePt } = require('./public/js/round-names');
+const GloboVinheta = require('./public/js/globo-vinheta');
 const YoutubeTracks = require('./youtube-tracks');
 const EVENTS_LIMIT = 200;
 
@@ -66,6 +67,7 @@ const mime = {
   '.svg': 'image/svg+xml',
   '.wav': 'audio/wav',
   '.webm': 'video/webm',
+  '.m4a': 'audio/mp4',
   '.mp4': 'video/mp4'
 };
 
@@ -1773,7 +1775,7 @@ function migrateState(value) {
   value.visual.vinhetaStarted = Math.max(0, Math.floor(Number(value.visual.vinhetaStarted) || 0));
   // Texto de fundo das vinhetas ("Futebol 2026"); vazio = Futebol e o ano.
   value.visual.vinhetaBack = cleanText(value.visual.vinhetaBack, 30);
-  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', via: vinheta.via === 'fonte' ? 'fonte' : '', kind: ['highlights', 'halftime', 'institutional', 'premiere', 'custom'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40), sound: vinheta.sound !== false };
+  value.visual.vinhetaShow = { id: Math.max(0, Math.floor(Number(vinheta.id) || 0)), action: vinheta.action === 'show' ? 'show' : 'hide', via: vinheta.via === 'fonte' ? 'fonte' : '', kind: ['highlights', 'halftime', 'institutional', 'premiere', 'custom', 'globoOne', 'globoTwo'].includes(vinheta.kind) ? vinheta.kind : 'highlights', text: cleanText(vinheta.text, 40), sound: vinheta.sound !== false };
   // Vinheta Institucional: imagens, nome, textos e cores (vazio = padrão do SporTV).
   const institutional = safeObject(value.visual.institutional) ? value.visual.institutional : {};
   const institutionalColors = safeObject(institutional.colors) ? institutional.colors : {};
@@ -1782,6 +1784,8 @@ function migrateState(value) {
     name: cleanText(institutional.name, 20), word: cleanText(institutional.word, 14), rows: cleanText(institutional.rows, 14), outline: cleanText(institutional.outline, 18),
     colors: Object.fromEntries(['white', 'navy', 'cyan', 'red', 'blue', 'purple'].map(key => [key, /^#[0-9a-f]{6}$/i.test(institutionalColors[key]) ? institutionalColors[key] : '']))
   };
+  // Institucional da Globo (uma cor / duas cores): texto, linha menor, ano, fontes, alinhamento e cores.
+  value.visual.globoVinheta = GloboVinheta.cleanConfig(value.visual.globoVinheta);
   const split = safeObject(value.visual.splitShow) ? value.visual.splitShow : {};
   const splitSeconds = Math.round(Number(split.seconds) || 0);
   value.visual.splitShow = {
@@ -4661,7 +4665,7 @@ const server = http.createServer(async (req, res) => {
     // Fonte só da vinheta: o pedido, o volume e o sinal de vida (o painel espera ela carregar).
     if (url.pathname === '/api/vinheta') {
       if (req.method === 'POST') vinhetaAlive = Date.now();
-      return sendJson(res, 200, { show: state.visual.vinhetaShow, institutional: (state.visual.vinhetaShow || {}).kind === 'institutional' ? state.visual.institutional : null, volume: state.visual.trackVolume, alive: Date.now() - vinhetaAlive < 1500 });
+      return sendJson(res, 200, { show: state.visual.vinhetaShow, institutional: (state.visual.vinhetaShow || {}).kind === 'institutional' ? state.visual.institutional : null, globo: state.visual.globoVinheta, volume: state.visual.trackVolume, alive: Date.now() - vinhetaAlive < 1500 });
     }
 
     // A tela do placar avisa que a vinheta pedida começou a aparecer.

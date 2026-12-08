@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  let globoVinhetaPlayer = null;
 
   // Saída do OBS: fundo/chat da cena e o Modelo 3 (TV), desenhado pelo overlay-model3.js e suas telas.
   const { api, visualItems, resolveGame, nameRevealStep, model3Snapshot, scorerPhoto, model3StatSnapshot } = window.Placar;
@@ -454,7 +455,14 @@
     if (window.PlacarSportvSound) window.PlacarSportvSound.set(!isPreviewFrame && selectedVisual.playTracks === true, (Number(visual.trackVolume) || 0) / 100);
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvMore) window.PlacarSportvMore.update(sportvMoreRequests(visual), null, { active: false });
     // Vinheta em tela cheia por cima de tudo.
-    if (window.PlacarSportvVinheta) window.PlacarSportvVinheta.update((visual.vinhetaShow || {}).via === 'fonte' ? { id: visual.vinhetaShow.id, action: 'hide' } : visual.vinhetaShow || {}, { institutional: visual.institutional, back: visual.vinhetaBack || '', active: scoreboardModule.template === 'sportv', onStart: vinhetaStarted });
+    // Institucional da Globo (uma cor / duas cores): toca aqui em qualquer modelo; a do SporTV não pega esses pedidos.
+    const vinhetaAsked = visual.vinhetaShow || {};
+    const globoAsked = vinhetaAsked.kind === 'globoOne' || vinhetaAsked.kind === 'globoTwo';
+    if (window.PlacarGloboVinheta) {
+      globoVinhetaPlayer = globoVinhetaPlayer || window.PlacarGloboVinheta.createPlayer();
+      globoVinhetaPlayer.update(vinhetaAsked.via === 'fonte' ? { id: vinhetaAsked.id, action: 'hide' } : vinhetaAsked, { active: true, config: visual.globoVinheta, volume: (Number(visual.trackVolume) || 0) / 100, onStart: vinhetaStarted });
+    }
+    if (window.PlacarSportvVinheta) window.PlacarSportvVinheta.update(vinhetaAsked.via === 'fonte' || globoAsked ? { id: vinhetaAsked.id, action: 'hide' } : vinhetaAsked, { institutional: visual.institutional, back: visual.vinhetaBack || '', active: scoreboardModule.template === 'sportv', onStart: vinhetaStarted });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvScreens) window.PlacarSportvScreens.update(sportvScreenRequests(visual), null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvTexts) window.PlacarSportvTexts.update(sportvTextRequests(visual), null, { active: false });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvMini2) window.PlacarSportvMini2.update(visual.tableShow || {}, null, { active: false });
