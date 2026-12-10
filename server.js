@@ -17,6 +17,7 @@ const EventCentral = require('./public/js/event-central');
 const Suspension = require('./public/js/suspension-rules');
 const { roundNamePt } = require('./public/js/round-names');
 const GloboVinheta = require('./public/js/globo-vinheta');
+const BoardModel = require('./public/js/board-model');
 const YoutubeTracks = require('./youtube-tracks');
 const EVENTS_LIMIT = 200;
 
@@ -1786,6 +1787,9 @@ function migrateState(value) {
   };
   // Institucional da Globo (uma cor / duas cores): texto, linha menor, ano, fontes, alinhamento e cores.
   value.visual.globoVinheta = GloboVinheta.cleanConfig(value.visual.globoVinheta);
+  // Modelo de placar único (barra lateral) e plano B.
+  value.visual.boardModel = BoardModel.cleanModel(value.visual.boardModel) || BoardModel.defaultModel(value);
+  value.visual.boardFallback = BoardModel.cleanFallback(value.visual.boardFallback, value.visual.boardModel);
   const split = safeObject(value.visual.splitShow) ? value.visual.splitShow : {};
   const splitSeconds = Math.round(Number(split.seconds) || 0);
   value.visual.splitShow = {
