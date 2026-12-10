@@ -67,5 +67,43 @@ test('toda cena desenha com o modelo no ar; o modelo antigo fica guardado; links
 test('servidor guarda o modelo e o plano B limpos', () => {
   const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
   assert.match(server, /value\.visual\.boardModel = BoardModel\.cleanModel\(value\.visual\.boardModel\) \|\| BoardModel\.defaultModel\(value\)/);
-  assert.match(server, /value\.visual\.boardFallback = BoardModel\.cleanFallback\(value\.visual\.boardFallback, value\.visual\.boardModel\)/);
+  // A lista fica como o operador deixou (pôr no ar um modelo da lista e voltar não apaga nada); o modelo no ar só é pulado na hora de usar.
+  assert.match(server, /value\.visual\.boardFallback = BoardModel\.cleanFallback\(value\.visual\.boardFallback, ''\)/);
+  assert.deepEqual(plain(B.fallbackPlan(state({ boardModel: 'sportv', boardFallback: ['sportv', 'tv'] }))), [{ model: 'tv', keys: ['vinhetaShow:globoOne', 'vinhetaShow:globoTwo'] }]);
+});
+
+const vm = require('node:vm');
+const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+function browser(files) {
+  const ctx = { window: {}, Date, Math, JSON, Number, String, Object, Array, Set, Map, URLSearchParams };
+  vm.createContext(ctx);
+  files.forEach(file => vm.runInContext(read(file), ctx, { filename: file }));
+  return ctx.window;
+}
+
+test('plano B na tela do OBS: a moldura só desenha os pedidos dela, sem placar', () => {
+  const w = browser(['public/js/board-model.js', 'public/js/arts.js']);
+  const raw = state({ boardModel: 'soma', boardFallback: ['sportv'], rankingShow: { id: 5, action: 'show' }, halfStatsShow: { id: 6, action: 'show' } });
+  const link = { id: 'plano-b', base: 'v1', theme: 'sportv', so: ['estatisticas'], sound: false };
+  const view = w.PlacarArts.view(w.PlacarBoardModel.withBoardModel(raw), { link, only: ['rankingShow'] });
+  assert.equal(view.state.visual.rankingShow.action, 'show');
+  assert.equal(view.state.visual.halfStatsShow.action, 'hide', 'o Soma já desenha a tela de estatísticas: o plano B não repete');
+  assert.equal(view.state.visual.scoreboardVisible, false);
+  const scene = view.state.visuals.items.find(item => item.id === 'v1');
+  assert.equal(scene.modules.scoreboard.template, 'sportv');
+  const overlay = read('public/js/overlay.js');
+  assert.match(overlay, /withBoardModel\(rawState\)/);
+  assert.match(overlay, /fallbackPlan\(boarded\)/);
+  for (const page of ['public/overlay.html', 'public/control.html']) assert.ok(read(page).indexOf('js/board-model.js') < read(page).indexOf('js/arts.js'), page);
+});
+
+test('aviso do painel segue o modelo no ar e o plano B', () => {
+  const w = browser(['public/js/common.js', 'public/js/board-model.js', 'public/js/control-rules.js']);
+  const rules = w.PlacarRules;
+  const ask = (key, extra = {}) => ({ visual: { [key]: { action: 'show', ...extra } } });
+  assert.match(rules.missingOutput(state({ boardModel: 'soma' }), ask('rankingShow')), /não existe no placar Soma/);
+  assert.equal(rules.missingOutput(state({ boardModel: 'soma', boardFallback: ['sportv'] }), ask('rankingShow')), '');
+  assert.equal(rules.missingOutput(state({ boardModel: 'tv' }), ask('vinhetaShow', { kind: 'globoTwo' })), '');
+  assert.match(rules.missingOutput(state({ boardModel: 'soma' }), ask('vinhetaShow', { kind: 'globoOne' })), /Soma/);
+  assert.deepEqual([...rules.templatesOn(state({ boardModel: 'linha' }))], ['linha', 'linha']);
 });

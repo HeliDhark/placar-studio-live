@@ -233,7 +233,7 @@
 
   // Artes que nem todo modelo tem: um pedido sem nenhuma cena ligada com um modelo dela não aparece em lugar nenhum.
   const SPORTV_ONLY = ['rankingShow', 'splitShow', 'vinhetaShow'];
-  const templatesOn = state => visualItems(state).map(visual => visual && visual.modules && visual.modules.scoreboard).filter(board => board && board.enabled !== false).map(board => board.template || 'tv');
+  const templatesOn = state => (window.PlacarBoardModel ? visualItems(window.PlacarBoardModel.withBoardModel(state)) : visualItems(state)).map(visual => visual && visual.modules && visual.modules.scoreboard).filter(board => board && board.enabled !== false).map(board => board.template || 'tv');
   function missingOutput(state, patch) {
     const asked = Object.entries((patch && patch.visual) || {}).filter(([, value]) => value && value.action === 'show').map(([key]) => key);
     if (!asked.length) return '';
@@ -241,6 +241,13 @@
     if (window.PlacarArts && window.PlacarArts.blockedEverywhere(state, asked)) return 'Essa arte está desligada em todas as cenas (Cenas do OBS › O que esta cena mostra).';
     // Vinheta pela fonte própria do OBS não depende do modelo das cenas.
     if (asked.length === 1 && asked[0] === 'vinhetaShow' && patch.visual.vinhetaShow.via === 'fonte') return '';
+    // Modelo único: a arte vem do modelo no ar ou do plano B; nenhum tem → avisa.
+    const B = window.PlacarBoardModel;
+    if (B) {
+      const viaSource = asked.length === 1 && asked[0] === 'vinhetaShow' && patch.visual.vinhetaShow.via === 'fonte';
+      const lacking = viaSource ? null : asked.find(key => !B.resolveArt(state, key, key === 'vinhetaShow' ? patch.visual.vinhetaShow.kind : undefined));
+      return lacking ? 'Essa arte não existe no placar ' + B.labelOf(B.boardModel(state)) + ' e nenhum modelo do plano B tem.' : '';
+    }
     // Institucional da Globo: só no placar da Globo (Modelo TV).
     const globo = patch.visual.vinhetaShow && ['globoOne', 'globoTwo'].includes(patch.visual.vinhetaShow.kind);
     if (globo) return templates.includes('tv') ? '' : 'A Institucional da Globo só toca no Modelo TV Globo, e nenhuma cena ligada usa ele.';

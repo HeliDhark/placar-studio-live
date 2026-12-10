@@ -113,6 +113,14 @@
     Object.keys(visual).filter(key => groupOf(key, template) && visual[key] && typeof visual[key] === 'object').forEach(key => {
       if (barred(memory, key, key === 'tickerShow' ? 0 : visual[key].id, off.includes(groupOf(key, template)))) visual[key] = hidden(key, visual[key]);
     });
+    // Plano B (modelo único): esta moldura desenha só os pedidos da lista (vinheta como "vinhetaShow:<tipo>").
+    if (Array.isArray(options.only)) {
+      const only = new Set(options.only);
+      Object.keys(visual).filter(key => groupOf(key, template) && visual[key] && typeof visual[key] === 'object').forEach(key => {
+        const id = key === 'vinhetaShow' ? 'vinhetaShow:' + (visual[key].kind || '') : key;
+        if (!only.has(id) && !only.has(key)) visual[key] = hidden(key, visual[key]);
+      });
+    }
     if (off.includes('tabelas')) visual.tableAuto = { ...(visual.tableAuto || {}), enabled: false };
     if (boardOff) { visual.scoreboardVisible = false; visual.lowScoreAuto = false; }
     if (off.includes('lances')) visual.varShow = {};

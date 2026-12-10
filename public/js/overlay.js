@@ -18,11 +18,38 @@
   // "Testar agora": a arte entra 1,5 s depois de abrir, só nesta prévia.
   let artTest = 0;
   if (artDraft && urlParams.get('test') === '1') setTimeout(() => { artTest = Date.now(); lastRevision = -1; }, 1500);
-  function applyArts(raw) {
-    const link = artDraft || (artLinkId ? (raw.artLinks || []).find(item => item.id === artLinkId) : null);
+  // Modelo de placar único (10/12): toda cena desenha com o modelo da barra lateral. Plano B: molduras internas
+  // (?fallback=<modelo>&only=<pedidos>) desenham, no modelo delas, só o que o modelo no ar não tem.
+  const fallbackModel = urlParams.get('fallback') || '';
+  const fallbackOnly = (urlParams.get('only') || '').split(',').filter(Boolean);
+  const fallbackFrames = new Map();
+  function syncFallbackFrames(boarded) {
+    if (artLinkId || fallbackModel || !window.PlacarBoardModel) return;
+    const wanted = new Map(window.PlacarBoardModel.fallbackPlan(boarded).map(item => {
+      const src = 'overlay.html?' + new URLSearchParams({ visual: requestedVisualId || '', fallback: item.model, only: item.keys.join(',') }).toString();
+      return [src, item];
+    }));
+    fallbackFrames.forEach((frame, src) => { if (!wanted.has(src)) { frame.remove(); fallbackFrames.delete(src); } });
+    wanted.forEach((item, src) => {
+      if (fallbackFrames.has(src)) return;
+      const frame = document.createElement('iframe');
+      frame.src = src;
+      frame.title = 'Plano B: ' + item.model;
+      frame.setAttribute('allowtransparency', 'true');
+      frame.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:transparent;pointer-events:none;z-index:2147483600';
+      document.body.appendChild(frame);
+      fallbackFrames.set(src, frame);
+    });
+  }
+  function applyArts(rawState) {
+    const raw = window.PlacarBoardModel ? window.PlacarBoardModel.withBoardModel(rawState) : rawState;
+    syncFallbackFrames(raw);
+    const planB = fallbackModel && window.PlacarArts ? { id: 'plano-b', base: urlParams.get('visual') || '', theme: fallbackModel, sound: false,
+      so: [...new Set(fallbackOnly.map(item => window.PlacarArts.groupOf(item.split(':')[0], fallbackModel)).filter(Boolean))] } : null;
+    const link = artDraft || (artLinkId ? (raw.artLinks || []).find(item => item.id === artLinkId) : null) || planB;
     document.body.style.visibility = artLinkId && !link ? 'hidden' : '';
     if (artLinkId && !link) return raw;
-    artView = window.PlacarArts.view(raw, { visualId: urlParams.get('visual') || '', link, covered, memory: artMemory, test: artTest });
+    artView = window.PlacarArts.view(raw, { visualId: urlParams.get('visual') || '', link, covered, memory: artMemory, test: artTest, only: planB ? fallbackOnly : null });
     if (link) {
       requestedVisualId = artView.visualId;
       const place = window.PlacarArts.placement(link);
