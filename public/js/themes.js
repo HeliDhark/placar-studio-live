@@ -56,6 +56,9 @@
       const sound = window.PlacarTrackPanel;
       intro.play({ covered: apply, volume: !sound || sound.isMuted() ? 0 : sound.getVolume() / 100, card: cardData() });
     }
+    // O bloco PLACAR da barra lateral troca o tema junto com o modelo (board-picker.js).
+    window.PlacarThemes.pick = pick;
+    window.PlacarThemes.current = () => current;
     function render() {
       $('#themeName').textContent = `${THEMES.find(theme => theme.id === current).label} ▴`;
       list.replaceChildren(...THEMES.map(theme => {

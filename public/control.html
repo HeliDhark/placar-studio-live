@@ -39,6 +39,7 @@
         <button class="nav-item" data-page-target="obsremove"><span aria-hidden="true">✂</span>OBS</button>
         <button class="nav-item" data-page-target="settings"><span aria-hidden="true">⚙</span>Ajustes</button>
       </nav>
+      <div id="boardPicker" class="board-picker" role="group" aria-label="Placar no ar"><small>Placar</small><div id="boardModels"></div><details id="boardFallback" class="board-fallback"><summary>Plano B</summary><p class="hint">Se o placar no ar não tiver a arte, usa o primeiro marcado desta lista que tiver (no desenho dele). Nenhum marcado: a arte não aparece.</p><div id="boardFallbackList"></div></details></div>
       <button type="button" id="sideObs" class="side-obs" title="Ligação com o OBS"><i></i><span>OBS desconectado</span><u>Conectar</u></button>
       <div class="theme-box"><div id="themeList" class="theme-list" role="listbox" aria-label="Temas do painel" hidden></div><button type="button" id="themeButton" aria-haspopup="listbox" aria-expanded="false">Temas<i id="themeName"></i></button></div>
       <div class="sidebar-foot"><i id="serverDot"></i><span id="serverText">Conectando…</span></div>
@@ -1292,5 +1293,6 @@
   <script src="js/mesa-scenes.js?v=1.0.187"></script>
   <script src="js/mesa-institucional.js?v=1.0.187"></script>
   <script src="js/mesa-globo-vinheta.js?v=1.0.187"></script>
+  <script src="js/board-picker.js?v=1.0.187"></script>
 </body>
 </html>

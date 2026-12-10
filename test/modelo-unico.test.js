@@ -107,3 +107,14 @@ test('aviso do painel segue o modelo no ar e o plano B', () => {
   assert.match(rules.missingOutput(state({ boardModel: 'soma' }), ask('vinhetaShow', { kind: 'globoOne' })), /Soma/);
   assert.deepEqual([...rules.templatesOn(state({ boardModel: 'linha' }))], ['linha', 'linha']);
 });
+
+test('barra lateral: bloco PLACAR com os cinco modelos e o plano B; o tema segue o modelo', () => {
+  const html = read('public/control.html');
+  for (const piece of ['id="boardPicker"', 'id="boardFallback"', 'js/board-picker.js']) assert.ok(html.includes(piece), piece);
+  assert.ok(html.indexOf('id="boardPicker"') > html.indexOf('aria-label="Áreas do painel"') && html.indexOf('id="boardPicker"') < html.indexOf('class="sidebar-foot"'), 'logo depois das páginas');
+  const picker = read('public/js/board-picker.js');
+  assert.match(picker, /queuePatch\(\{ visual: \{ boardModel/);
+  assert.match(picker, /queuePatch\(\{ visual: \{ boardFallback/);
+  assert.match(picker, /themeOf\(/);
+  assert.match(read('public/js/themes.js'), /window\.PlacarThemes\.pick = pick/);
+});
