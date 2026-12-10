@@ -241,6 +241,9 @@
     if (window.PlacarArts && window.PlacarArts.blockedEverywhere(state, asked)) return 'Essa arte está desligada em todas as cenas (Cenas do OBS › O que esta cena mostra).';
     // Vinheta pela fonte própria do OBS não depende do modelo das cenas.
     if (asked.length === 1 && asked[0] === 'vinhetaShow' && patch.visual.vinhetaShow.via === 'fonte') return '';
+    // Institucional da Globo: só no placar da Globo (Modelo TV).
+    const globo = patch.visual.vinhetaShow && ['globoOne', 'globoTwo'].includes(patch.visual.vinhetaShow.kind);
+    if (globo) return templates.includes('tv') ? '' : 'A Institucional da Globo só toca no Modelo TV Globo, e nenhuma cena ligada usa ele.';
     // Link de uma arte só no tema do SporTV (a moldura da tela dividida) também conta.
     const arts = window.PlacarArts;
     const byLink = key => Boolean(arts) && (state.artLinks || []).some(link => arts.templateOf(state, link) === 'sportv' && link.so.includes(arts.groupOf(key, 'sportv')));

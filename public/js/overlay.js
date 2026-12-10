@@ -455,12 +455,12 @@
     if (window.PlacarSportvSound) window.PlacarSportvSound.set(!isPreviewFrame && selectedVisual.playTracks === true, (Number(visual.trackVolume) || 0) / 100);
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvMore) window.PlacarSportvMore.update(sportvMoreRequests(visual), null, { active: false });
     // Vinheta em tela cheia por cima de tudo.
-    // Institucional da Globo (uma cor / duas cores): toca aqui em qualquer modelo; a do SporTV não pega esses pedidos.
+    // Institucional da Globo (uma cor / duas cores): só no placar da Globo (Modelo TV); a do SporTV não pega esses pedidos.
     const vinhetaAsked = visual.vinhetaShow || {};
     const globoAsked = vinhetaAsked.kind === 'globoOne' || vinhetaAsked.kind === 'globoTwo';
     if (window.PlacarGloboVinheta) {
       globoVinhetaPlayer = globoVinhetaPlayer || window.PlacarGloboVinheta.createPlayer();
-      globoVinhetaPlayer.update(vinhetaAsked.via === 'fonte' ? { id: vinhetaAsked.id, action: 'hide' } : vinhetaAsked, { active: true, config: visual.globoVinheta, volume: (Number(visual.trackVolume) || 0) / 100, onStart: vinhetaStarted });
+      globoVinhetaPlayer.update(vinhetaAsked.via === 'fonte' ? { id: vinhetaAsked.id, action: 'hide' } : vinhetaAsked, { active: scoreboardModule.template === 'tv', config: visual.globoVinheta, volume: (Number(visual.trackVolume) || 0) / 100, onStart: vinhetaStarted });
     }
     if (window.PlacarSportvVinheta) window.PlacarSportvVinheta.update(vinhetaAsked.via === 'fonte' || globoAsked ? { id: vinhetaAsked.id, action: 'hide' } : vinhetaAsked, { institutional: visual.institutional, back: visual.vinhetaBack || '', active: scoreboardModule.template === 'sportv', onStart: vinhetaStarted });
     if (scoreboardModule.template !== 'sportv' && window.PlacarSportvScreens) window.PlacarSportvScreens.update(sportvScreenRequests(visual), null, { active: false });

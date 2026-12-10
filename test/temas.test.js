@@ -138,3 +138,16 @@ test('editor da Institucional: janela com prévia, uma cor/duas cores, cenas e c
   assert.deepEqual([0.86, 1.73, 2.74].map(t => E.sceneAt('troca', t)), ['ball', 'symbol', 'title']);
   assert.deepEqual([0.86, 1.73].map(t => E.sceneAt('unica', t)), ['ball', 'title']);
 });
+
+test('Institucional da Globo só no placar da Globo (Modelo TV): o ar não toca nos outros e o painel avisa', () => {
+  assert.match(read('public/js/overlay.js'), /globoVinhetaPlayer\.update\([^;]*active: scoreboardModule\.template === 'tv'/);
+  const ctx = { window: {}, Date, Math, JSON, Number, String, Object, Array, Set, Map };
+  vm.createContext(ctx);
+  for (const file of ['public/js/common.js', 'public/js/control-rules.js']) vm.runInContext(read(file), ctx);
+  const rules = ctx.window.PlacarRules;
+  const scenes = template => ({ visuals: { items: [{ id: 'v1', modules: { scoreboard: { enabled: true, template } } }] } });
+  const ask = kind => ({ visual: { vinhetaShow: { action: 'show', kind } } });
+  assert.equal(rules.missingOutput(scenes('tv'), ask('globoTwo')), '');
+  assert.match(rules.missingOutput(scenes('soma'), ask('globoOne')), /Modelo TV Globo/);
+  assert.match(rules.missingOutput(scenes('tv'), ask('halftime')), /SporTV/, 'a do SporTV continua só no SporTV');
+});
