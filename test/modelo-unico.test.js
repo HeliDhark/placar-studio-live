@@ -118,3 +118,23 @@ test('barra lateral: bloco PLACAR com os cinco modelos e o plano B; o tema segue
   assert.match(picker, /themeOf\(/);
   assert.match(read('public/js/themes.js'), /window\.PlacarThemes\.pick = pick/);
 });
+
+test('Ao vivo: some a arte que o modelo não tem; a do plano B ganha "via"', () => {
+  const w = browser(['public/js/board-model.js', 'public/js/live-tabs.js']);
+  const L = w.PlacarLiveTabsRules;
+  const ranking = L.artById('ranking');
+  assert.deepEqual(plain(L.availability(state({ boardModel: 'soma' }), ranking)), { show: false, via: '' });
+  assert.deepEqual(plain(L.availability(state({ boardModel: 'soma', boardFallback: ['sportv'] }), ranking)), { show: true, via: 'SporTV' });
+  assert.deepEqual(plain(L.availability(state({ boardModel: 'sportv' }), ranking)), { show: true, via: '' });
+  assert.deepEqual(plain(L.availability(state({ boardModel: 'soma' }), L.artById('table'))), { show: true, via: '' });
+  assert.deepEqual(plain(L.availability(state({ boardModel: 'soma' }), L.artById('events'))), { show: true, via: '' }, 'arte sem pedido próprio sempre aparece');
+  assert.deepEqual([...L.visibleArts(state({ boardModel: 'geometrico' }))].map(art => art.id).filter(id => ['ranking', 'split'].includes(id)), []);
+});
+
+test('Mesa e Cenas seguem o modelo: vinhetas só do modelo; sem escolha de modelo na cena', () => {
+  const mesa = read('public/js/mesa.js');
+  assert.match(mesa, /const B = window\.PlacarBoardModel;[\s\S]*B\.resolveArt\(state, 'vinhetaShow', kind\)/);
+  const scenes = read('public/js/scenes.js');
+  assert.match(scenes, /PlacarBoardModel\.boardModel\(/);
+  assert.match(read('public/control.html'), /id="sceneBoardModelNote"/);
+});

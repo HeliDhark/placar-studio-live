@@ -585,6 +585,23 @@
     })));
     [['#mesaVinhetaA', 'highlights'], ['#mesaVinhetaB', 'halftime'], ['#mesaVinhetaC', 'globoOne'], ['#mesaVinhetaE', 'globoTwo'], ['#mesaVinhetaD', 'premiere']].forEach(([selector, kind]) => $(selector).addEventListener('click', () => { $('#obsSceneTarget').value = ''; $('#vinhetaKind').value = kind; $('#vinhetaShowButton').click(); }));
     $('#mesaVinhetaHide').addEventListener('click', () => $('#vinhetaHideButton').click());
+    // Modelo único (10/12): só as vinhetas do placar no ar (ou do plano B, com "via").
+    const vinhetaButtons = [['#mesaVinhetaA', 'highlights'], ['#mesaVinhetaB', 'halftime'], ['#mesaVinhetaC', 'globoOne'], ['#mesaVinhetaE', 'globoTwo'], ['#mesaVinhetaD', 'premiere']]
+      .map(([selector, kind]) => [$(selector), kind]).concat([...document.querySelectorAll('[data-mesa-vinheta]')].map(node => [node, node.dataset.mesaVinheta]));
+    function syncVinhetas() {
+      const B = window.PlacarBoardModel;
+      const state = control.getState();
+      if (!B || !state) return;
+      vinhetaButtons.forEach(([node, kind]) => {
+        if (!node) return;
+        const found = B.resolveArt(state, 'vinhetaShow', kind);
+        if (node.dataset.label === undefined) node.dataset.label = node.textContent;
+        node.hidden = !found;
+        node.textContent = node.dataset.label + (found && found.via ? ' · via ' + B.labelOf(found.model) : '');
+      });
+      [...$('#vinhetaKind').options].forEach(option => { option.hidden = !B.resolveArt(state, 'vinhetaShow', option.value); });
+    }
+    control.registerArea('mesaVinhetasModel', { render: syncVinhetas });
     $('#mesaRecord').addEventListener('click', guard(async () => {
       if (obs.record && obs.record.outputActive) { if (!confirm('Parar a gravação do OBS?')) return; await request('StopRecord'); } else await request('StartRecord');
     }));

@@ -372,7 +372,7 @@ ${card} p{position:absolute!important;left:24px;top:125px;width:582px!important;
   const followScene = () => {
     const live = ((visual() || {}).modules || {}).liveScene || {};
     if (liveRules().layoutOf(live)) $('#obsLayout').value = live.layout;
-    $('#obsSceneWarning').hidden = (((visual() || {}).modules || {}).scoreboard || {}).template === 'sportv';
+    $('#obsSceneWarning').hidden = (window.PlacarBoardModel ? window.PlacarBoardModel.boardModel(control.getState()) : (((visual() || {}).modules || {}).scoreboard || {}).template) === 'sportv';
   };
   document.querySelectorAll('[data-page-target="scenes"]').forEach(button => button.addEventListener('click', followScene));
   ['#liveSceneLayout', '#visualScoreboardTemplate'].forEach(selector => $(selector).addEventListener('change', () => setTimeout(followScene, 300)));

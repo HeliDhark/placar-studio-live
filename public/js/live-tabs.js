@@ -32,7 +32,18 @@
     return { tab: TABS.some(tab => tab.id === saved.tab) ? saved.tab : 'times', last };
   }
 
-  window.PlacarLiveTabsRules = { TABS, all, artById, search, cleanMemory };
+  // Modelo único (10/12): a arte aparece se o modelo no ar (ou o plano B) tem algum dos pedidos dela; vinda só do plano B,
+  // leva o nome do modelo ("via SporTV"). Arte sem pedido próprio (pênaltis, acontecimentos) sempre aparece.
+  function availability(state, art) {
+    const B = window.PlacarBoardModel;
+    if (!B || !state || !art || !art.keys.length) return { show: true, via: '' };
+    const found = art.keys.map(key => B.resolveArt(state, key)).filter(Boolean);
+    if (!found.length) return { show: false, via: '' };
+    return { show: true, via: found.some(item => !item.via) ? '' : B.labelOf(found[0].model) };
+  }
+  const visibleArts = state => all().filter(art => availability(state, art).show);
+
+  window.PlacarLiveTabsRules = { TABS, all, artById, search, cleanMemory, availability, visibleArts };
   if (typeof document === 'undefined' || !document.getElementById('liveTabbar')) return;
 
   const control = window.PlacarControl;
@@ -46,10 +57,14 @@
   const airKeys = () => new Set(onAir.map(item => item.key).filter(Boolean));
 
   $('#liveTabbar').prepend(...TABS.map(tab => { const node = el('button', '', tab.label); node.type = 'button'; node.dataset.liveTabset = tab.id; node.addEventListener('click', () => open(memory.last[tab.id])); return node; }));
+  const art3 = ([id, label, keys]) => ({ id, label, keys });
+  const shownArts = tab => tab.arts.filter(art => availability(control.getState(), art3(art)).show);
   function chips(tab) {
     const keys = airKeys();
-    $('#liveArtChips').replaceChildren(...tab.arts.map(([id, label, own]) => {
+    $('#liveArtChips').replaceChildren(...shownArts(tab).map(([id, label, own]) => {
+      const via = availability(control.getState(), art3([id, label, own])).via;
       const node = el('button', `art-pick${id === memory.last[tab.id] ? ' active' : ''}${own.some(key => keys.has(key)) ? ' is-air' : ''}`, label);
+      if (via) { const tag = el('small', 'art-via', 'via ' + via); node.append(' ', tag); node.title = 'Este placar não tem esta arte: ela vem do plano B (' + via + ').'; }
       node.type = 'button';
       node.dataset.liveArt = id;
       node.addEventListener('click', () => open(id));
@@ -68,19 +83,25 @@
   }
   function render() {
     const tab = TABS.find(item => item.id === memory.tab);
+    // A arte guardada desta aba sumiu com o modelo novo: abre a primeira que aparece.
+    const visible = shownArts(tab);
+    if (visible.length && !visible.some(art => art[0] === memory.last[tab.id])) memory.last[tab.id] = visible[0][0];
     const current = memory.last[tab.id];
     document.querySelectorAll('[data-live-tabset]').forEach(node => node.classList.toggle('active', node.dataset.liveTabset === tab.id));
     cards().forEach(card => card.classList.toggle('is-tab-hidden', card.dataset.liveArt !== current));
     chips(tab);
   }
   render();
+  // Trocou o modelo ou o plano B: redesenha as fileiras.
+  let modelKey = '';
+  control.registerArea('liveTabsModel', { render: () => { const v = (control.getState() || {}).visual || {}; const key = JSON.stringify([v.boardModel, v.boardFallback]); if (key !== modelKey) { modelKey = key; render(); } } });
   $('#livePenaltyPanel').addEventListener('toggle', () => { if ($('#livePenaltyPanel').open) open('penalties'); });
 
   // ---- Buscar arte ----
   const input = $('#liveArtSearch');
   const list = $('#liveArtFound');
   function showFound() {
-    const found = search(input.value);
+    const found = search(input.value).filter(art => availability(control.getState(), art).show);
     list.hidden = !found.length;
     list.replaceChildren(...found.map(art => { const node = el('button', '', art.label); node.type = 'button'; node.append(el('small', '', art.tabLabel)); node.addEventListener('mousedown', event => { event.preventDefault(); pick(art.id); }); return node; }));
     return found;

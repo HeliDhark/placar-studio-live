@@ -68,6 +68,8 @@
     const items = visualItems(state());
     const visual = activeVisual();
     const module = scoreboardModule(visual);
+    // Modelo único (10/12): o placar vem da barra lateral, igual para todas as cenas.
+    const boardTemplate = window.PlacarBoardModel ? window.PlacarBoardModel.boardModel(state()) : module.template;
     const lineup = lineupModule(visual);
     const background = backgroundModule(visual);
     const select = $('#visualSelect');
@@ -100,7 +102,7 @@
     $('#visualFixedScaleOut').textContent = `${Math.round((Number(fixed.scale) || 1) * 100)}%`;
     const liveScene = visual.modules && visual.modules.liveScene ? visual.modules.liveScene : {};
     $('#liveSceneLayout').value = liveScene.layout || '';
-    $('#liveSceneSportv').hidden = module.template !== 'sportv';
+    $('#liveSceneSportv').hidden = boardTemplate !== 'sportv';
     ['field', 'qr', 'alert', 'chat', 'stats'].forEach(part => { const box = document.querySelector(`[data-live-switch="${part}"]`); if (box) box.checked = part === 'stats' ? (liveScene.stats || {}).enabled !== false : Boolean((liveScene[part] || {}).enabled); });
     $$('[data-live-field]').forEach(input => {
       if (document.activeElement === input) return;
@@ -162,10 +164,10 @@
     $('#backgroundGameField').classList.toggle('field-hidden', background.followScoreboardGame !== false);
     $('#backgroundCustomColors').classList.toggle('field-hidden', background.useTeamColors !== false);
     $('#deleteVisual').disabled = items.length <= 1;
-    const linha = module.template === 'linha';
-    const geo = module.template === 'geometrico';
-    const soma = module.template === 'soma';
-    const sportv = module.template === 'sportv';
+    const linha = boardTemplate === 'linha';
+    const geo = boardTemplate === 'geometrico';
+    const soma = boardTemplate === 'soma';
+    const sportv = boardTemplate === 'sportv';
     if (document.activeElement !== $('#visualScoreboardTemplate')) $('#visualScoreboardTemplate').value = sportv ? 'sportv' : soma ? 'soma' : geo ? 'geometrico' : linha ? 'linha' : 'tv';
     $('#visualTvOptions').classList.toggle('field-hidden', linha || geo || soma || sportv);
     $('#visualTemplateHint').textContent = sportv
@@ -273,7 +275,7 @@
     })));
     $('#liveSceneLayout').addEventListener('change', event => patchLive(live => { live.layout = event.target.value; }));
     $('#liveSceneBuild').addEventListener('click', () => patchLive((live, visual) => {
-      if (((visual.modules.scoreboard || {}).template) === 'sportv') {
+      if ((window.PlacarBoardModel ? window.PlacarBoardModel.boardModel(state()) : (visual.modules.scoreboard || {}).template) === 'sportv') {
         live.layout = live.layout || 'C';
         ['field', 'qr', 'chat', 'stats'].forEach(part => { live[part].enabled = true; });
         visual.modules.fixedLineup = { x: 0, y: 0, scale: 1, ...(visual.modules.fixedLineup || {}), enabled: true, sides: 'both', centerScoreboard: true };
