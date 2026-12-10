@@ -66,7 +66,9 @@ test('toda cena desenha com o modelo no ar; o modelo antigo fica guardado; links
 
 test('servidor guarda o modelo e o plano B limpos', () => {
   const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
-  assert.match(server, /value\.visual\.boardModel = BoardModel\.cleanModel\(value\.visual\.boardModel\) \|\| BoardModel\.defaultModel\(value\)/);
+  // Sem escolha na barra, nada é gravado: o modelo acompanha a cena principal (como antes) até o operador escolher.
+  assert.match(server, /value\.visual\.boardModel = BoardModel\.cleanModel\(value\.visual\.boardModel\);/);
+  assert.equal(B.boardModel(state({ boardModel: '' }, [scene('v1', 'linha')])), 'linha');
   // A lista fica como o operador deixou (pôr no ar um modelo da lista e voltar não apaga nada); o modelo no ar só é pulado na hora de usar.
   assert.match(server, /value\.visual\.boardFallback = BoardModel\.cleanFallback\(value\.visual\.boardFallback, ''\)/);
   assert.deepEqual(plain(B.fallbackPlan(state({ boardModel: 'sportv', boardFallback: ['sportv', 'tv'] }))), [{ model: 'tv', keys: ['vinhetaShow:globoOne', 'vinhetaShow:globoTwo'] }]);
@@ -116,6 +118,7 @@ test('barra lateral: bloco PLACAR com os cinco modelos e o plano B; o tema segue
   assert.match(picker, /queuePatch\(\{ visual: \{ boardModel/);
   assert.match(picker, /queuePatch\(\{ visual: \{ boardFallback/);
   assert.match(picker, /themeOf\(/);
+  assert.match(picker, /model !== lastModel && B\.cleanModel\(\(state\.visual \|\| \{\}\)\.boardModel\)/, 'sem escolha na barra o tema não muda');
   assert.match(read('public/js/themes.js'), /window\.PlacarThemes\.pick = pick/);
 });
 

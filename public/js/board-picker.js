@@ -52,8 +52,8 @@
     }));
     const active = fallback.filter(id => id !== model);
     summary.textContent = active.length ? `Plano B: ${active.map(B.labelOf).join(' → ')}` : 'Plano B: nenhum';
-    // Tema do painel segue o modelo (quando o modelo muda, ou na primeira leitura se o tema guardado for outro).
-    if (model !== lastModel) {
+    // Tema do painel segue o modelo escolhido na barra (sem escolha ainda, o tema fica como o operador deixou).
+    if (model !== lastModel && B.cleanModel((state.visual || {}).boardModel)) {
       const themes = window.PlacarThemes;
       const theme = B.themeOf(model);
       if (themes && themes.pick && themes.current && themes.current() !== theme) themes.pick(theme);

@@ -1788,7 +1788,7 @@ function migrateState(value) {
   // Institucional da Globo (uma cor / duas cores): texto, linha menor, ano, fontes, alinhamento e cores.
   value.visual.globoVinheta = GloboVinheta.cleanConfig(value.visual.globoVinheta);
   // Modelo de placar único (barra lateral) e plano B.
-  value.visual.boardModel = BoardModel.cleanModel(value.visual.boardModel) || BoardModel.defaultModel(value);
+  value.visual.boardModel = BoardModel.cleanModel(value.visual.boardModel);
   value.visual.boardFallback = BoardModel.cleanFallback(value.visual.boardFallback, '');
   const split = safeObject(value.visual.splitShow) ? value.visual.splitShow : {};
   const splitSeconds = Math.round(Number(split.seconds) || 0);

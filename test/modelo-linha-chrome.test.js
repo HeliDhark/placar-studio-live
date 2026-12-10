@@ -38,7 +38,7 @@ const connect = async url => {
   return { ws, cdp, run: async expression => (await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value };
 };
 
-test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e acréscimo', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
+test('modelo único Linha nas duas cenas: as duas tocam o mesmo gol; a barra segue formato e acréscimo', { skip: !browserPath && 'sem Chrome/Edge' }, async () => {
   server = spawn(process.execPath, ['server.js'], {
     cwd: path.resolve(__dirname, '..'),
     env: { ...process.env, PORT: String(port), NO_OPEN: '1', NO_WINDOWS_FEEDER: '1', PLACAR_DATA_ROOT: dataRoot, PLACAR_DISCOVERY_PORT: String(port + 1) },
@@ -48,7 +48,7 @@ test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e a
   const state = await call('/api/state');
   const visuals = state.visuals.items.map((scene, index) => ({ ...scene, modules: { ...scene.modules, scoreboard: { ...scene.modules.scoreboard, template: index === 0 ? 'linha' : 'tv', gameId: 'game_1' } } }));
   const items = state.games.items.map(game => game.id === 'game_1' ? { ...game, match: { ...game.match, period: 'FIRST_HALF', additionalTime: 0, clock: { ...game.match.clock, seconds: 600, running: false, displayMode: 'continuous' } } } : game);
-  await call('/api/patch', { visuals: { ...state.visuals, items: visuals }, games: { ...state.games, items }, visual: { scoreboardVisible: true } });
+  await call('/api/patch', { visuals: { ...state.visuals, items: visuals }, games: { ...state.games, items }, visual: { scoreboardVisible: true, boardModel: 'linha' } });
 
   browser = spawn(browserPath, ['--headless=new', `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, '--no-first-run', '--window-size=1920,1080', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: 'ignore' });
   let first = null;
@@ -60,7 +60,6 @@ test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e a
   await wait(3500);
   const pieces = () => linha.run(`(() => { const on = sel => document.querySelector(sel).dataset.on === '1'; return { shown: window.PlacarLinha.debug().shown, period: on('.lp-period'), added: on('.lp-added'), clock: document.querySelector('.lp-clock .lp-text').textContent, model3: Boolean(window.PlacarModel3.debug().active) }; })()`);
   assert.deepEqual(await pieces(), { shown: true, period: false, added: false, clock: '10:00', model3: false });
-  await tv.run(`(() => { window.__calls = []; const m = window.PlacarModel3; const original = m.playGoal.bind(m); m.playGoal = (...args) => { window.__calls.push(args.join(',')); return original(...args); }; return true; })()`);
 
   // Formato 45 minutos com acréscimo: período e acréscimo aparecem.
   let now = await call('/api/state');
@@ -70,7 +69,7 @@ test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e a
   assert.deepEqual([withPeriod.period, withPeriod.added], [true, true]);
   assert.equal(await linha.run("document.querySelector('.lp-added .lp-text').textContent"), '+4');
 
-  // Gol: a barra do Linha toca as faixas e a cena do Modelo 3 toca o gol dela.
+  // Gol: as duas cenas (modelo único Linha) tocam o gol.
   now = await call('/api/state');
   await call('/api/patch', { games: { ...now.games, items: now.games.items.map(game => game.id === 'game_1' ? { ...game, match: { ...game.match, scoreHome: 1 } } : game) } });
   await wait(1200);
@@ -80,7 +79,7 @@ test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e a
   const word = await linha.run("(() => { const w = document.querySelector('.linha-goal .lg-word'); return w ? { text: w.textContent, transform: w.style.transform } : null; })()");
   assert.match(word.text, /^GO{3,}L$/, 'mais O até a ponta');
   assert.equal(word.transform, '', 'sem esticar a letra');
-  assert.deepEqual(await tv.run('window.__calls'), ['home,0,1']);
+  assert.equal(await tv.run('Boolean(window.PlacarLinha.debug().shown)'), true, 'a segunda cena também está no Linha');
   await wait(3600);
   assert.deepEqual(await linha.run('window.PlacarLinha.debug().displayed'), { home: 1, away: 0 }, 'placar novo depois do gol');
 
@@ -97,10 +96,10 @@ test('duas cenas (Linha e Modelo 3) tocam o mesmo gol; a barra segue formato e a
 
   // Ir para o Modelo Geométrico e voltar para o Modelo Linha: números e quadro do placar continuam visíveis.
   now = await call('/api/state');
-  await call('/api/patch', { visuals: { ...now.visuals, items: now.visuals.items.map((scene, index) => index === 0 ? { ...scene, modules: { ...scene.modules, scoreboard: { ...scene.modules.scoreboard, template: 'geometrico' } } } : scene) } });
+  await call('/api/patch', { visual: { boardModel: 'geometrico' } });
   await wait(1200);
   now = await call('/api/state');
-  await call('/api/patch', { visuals: { ...now.visuals, items: now.visuals.items.map((scene, index) => index === 0 ? { ...scene, modules: { ...scene.modules, scoreboard: { ...scene.modules.scoreboard, template: 'linha' } } } : scene) } });
+  await call('/api/patch', { visual: { boardModel: 'linha' } });
   await wait(1200);
   const backToLinha = await linha.run("(() => { const s = getComputedStyle(document.querySelector('.lp-score')); const h = getComputedStyle(document.querySelector('.lp-digit-home')); return { op: s.opacity, clip: s.clipPath, digitOp: h.opacity, text: document.querySelector('.lp-digit-home').textContent }; })()");
   assert.deepEqual(backToLinha, { op: '1', clip: 'none', digitOp: '1', text: '1' });
