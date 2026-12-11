@@ -13,7 +13,7 @@ test('alimentador: navegador invisível se identifica como Edge comum (sem Headl
   assert.doesNotMatch(desktopUserAgent('C:\\Google\\Chrome\\Application\\chrome.exe'), /Edg\//);
 });
 
-test('alimentador: página de verificação do SofaScore presa é reaberta depois de 15 s', async () => {
+test('alimentador: pede janela manual após 15 s, sem recarregar o desafio', async () => {
   const calls = [];
   const tab = {
     url: 'https://www.sofascore.com/pt/football/match/a-b/COsxZub#id:17127428',
@@ -29,9 +29,23 @@ test('alimentador: página de verificação do SofaScore presa é reaberta depoi
   assert.equal(await recoverSofaScoreChallenge(tab, 1000), false);
   assert.equal(await recoverSofaScoreChallenge(tab, 10000), false);
   assert.equal(await recoverSofaScoreChallenge(tab, 16001), true);
-  assert.ok(calls.includes('Page.navigate'));
+  assert.match(tab.message, /janela/i);
+  assert.equal(calls.includes('Page.navigate'), false);
+  assert.equal(await recoverSofaScoreChallenge(tab, 60000, true), false);
+  assert.match(tab.message, /conclua a verificação/i);
+  assert.equal(calls.includes('Page.navigate'), false);
 
   const okTab = { url: tab.url, challengeSince: 5, client: { call: async () => ({ result: { value: { href: tab.url, text: 'Montevideo City Torque' } } }) } };
   assert.equal(await recoverSofaScoreChallenge(okTab, 20000), false);
   assert.equal(okTab.challengeSince, 0);
+});
+
+test('a sessão visível usa o navegador padrão com o perfil próprio e mantém a leitura', () => {
+  const { edgeArguments } = require('../windows-feeder/manager.js');
+  const profile = 'C:/perfil-do-alimentador';
+  const visible = edgeArguments('msedge.exe', 4568, profile, true);
+  assert.ok(visible.includes('--remote-debugging-port=4568'));
+  assert.ok(visible.includes('--user-data-dir=' + profile));
+  assert.ok(visible.includes('--new-window'));
+  assert.ok(!visible.some(arg => /headless|--user-agent|AutomationControlled|imagesEnabled=false/.test(arg)));
 });

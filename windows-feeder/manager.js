@@ -28,6 +28,10 @@ const SYNC_INTERVAL_MS = 2000;
 const REPORT_INTERVAL_MS = 2000;
 const tabs = new Map();
 let edgeProcess = null;
+let edgeOpening = null;
+let visibleEdge = false;
+let verificationTab = '';
+let manualWindowClosed = false;
 let debugPort = 0;
 let stopping = false;
 let importBusy = false;
@@ -189,24 +193,80 @@ const LIGHT_FLAGS = [
   `--host-resolver-rules=${AD_HOSTS.map(host => `MAP ${host} ~NOTFOUND, MAP *.${host} ~NOTFOUND`).join(', ')}`
 ];
 
-async function ensureEdge() {
-  if (edgeProcess && edgeProcess.exitCode === null) return;
+function edgeArguments(executable, port, profile, visible) {
+  const base = [
+    `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
+    '--remote-debugging-address=127.0.0.1', '--no-first-run', '--mute-audio'
+  ];
+  if (visible) return [...base, '--new-window', 'about:blank'];
+  return [
+    ...base, '--headless=new', `--user-agent=${desktopUserAgent(executable)}`,
+    '--disk-cache-size=20971520', '--media-cache-size=1048576',
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows', '--disable-blink-features=AutomationControlled',
+    '--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling',
+    '--window-size=1280,900', ...LIGHT_FLAGS, 'about:blank'
+  ];
+}
+
+async function startEdge() {
   const executable = findEdgeExecutable();
   if (!executable) throw new Error('Microsoft Edge não encontrado neste Windows.');
   fs.mkdirSync(profilePath, { recursive: true });
   closeOrphanEdges();
   debugPort = await freePort();
-  edgeProcess = spawn(executable, [
-    '--headless=new', `--user-agent=${desktopUserAgent(executable)}`,
-    `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profilePath}`,
-    '--disk-cache-size=20971520', '--media-cache-size=1048576',
-    '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
-    '--disable-backgrounding-occluded-windows', '--disable-blink-features=AutomationControlled',
-    '--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling',
-    '--mute-audio', '--window-size=1280,900', ...LIGHT_FLAGS, 'about:blank'
-  ], { windowsHide: true, stdio: 'ignore' });
-  edgeProcess.once('exit', () => { edgeProcess = null; });
-  await waitForEdge();
+  const visible = visibleEdge;
+  const child = spawn(executable, edgeArguments(executable, debugPort, profilePath, visible), {
+    windowsHide: !visible, stdio: 'ignore'
+  });
+  edgeProcess = child;
+  child.once('exit', () => {
+    if (edgeProcess !== child) return;
+    edgeProcess = null;
+    if (visible) manualWindowClosed = true;
+  });
+  try {
+    await Promise.race([waitForEdge(), new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('exit', () => reject(new Error('O navegador do alimentador foi fechado antes de iniciar.')));
+    })]);
+  } catch (error) {
+    if (edgeProcess === child) {
+      edgeProcess = null;
+      child.kill();
+    }
+    throw error;
+  }
+}
+
+async function ensureEdge() {
+  if (edgeOpening) return edgeOpening;
+  if (edgeProcess && edgeProcess.exitCode === null) return;
+  if (manualWindowClosed) throw new Error('A janela do SofaScore foi fechada. Use Reiniciar alimentadores para abrir outra.');
+  edgeOpening = startEdge().finally(() => { edgeOpening = null; });
+  return edgeOpening;
+}
+
+async function openVerificationWindow() {
+  const child = edgeProcess;
+  const tab = tabs.get(verificationTab);
+  visibleEdge = true;
+  if (!child) return;
+  const exited = new Promise(resolve => child.once('exit', resolve));
+  if (tab?.client?.isOpen()) {
+    await Promise.race([tab.client.call('Browser.close').catch(() => {}), wait(1200)]);
+  }
+  await Promise.race([exited, wait(1200)]);
+  if (edgeProcess === child) {
+    child.kill();
+    await Promise.race([exited, wait(2000)]);
+  }
+  for (const item of tabs.values()) item.client?.close();
+  tabs.clear();
+  if (competitionTab) {
+    competitionTab.client?.close();
+    competitionTab = null;
+  }
 }
 
 function isSofaScore(assignmentOrTab) {
@@ -291,26 +351,26 @@ async function synchronizeTabs(allAssignments) {
   }
 }
 
-const CHALLENGE_RETRY_MS = 15000;
+const CHALLENGE_WAIT_MS = 15000;
 
-// Página de verificação do SofaScore ("Verifying you are human" / "Access denied"): se ficar presa,
-// abre o link do jogo de novo para passar pela verificação outra vez.
-async function recoverSofaScoreChallenge(tab, now = Date.now()) {
+async function recoverSofaScoreChallenge(tab, now = Date.now(), visible = false) {
   const probe = await tab.client.call('Runtime.evaluate', {
     expression: '({ href: location.href, text: (document.body && document.body.innerText || "").slice(0, 200) })',
     returnByValue: true
   });
-  const page = (probe.result && probe.result.value) || {};
-  if (!/\/captcha/i.test(page.href || '') && !/access denied|verification failed/i.test(page.text || '')) {
+  const page = probe.result?.value || {};
+  if (!/\/captcha/i.test(page.href || '') &&
+      !/access denied|verification failed|verifying you are human|verify you are human/i.test(page.text || '')) {
     tab.challengeSince = 0;
     return false;
   }
-  tab.message = 'Passando pela verificação do SofaScore';
-  if (!tab.challengeSince) { tab.challengeSince = now; return false; }
-  if (now - tab.challengeSince < CHALLENGE_RETRY_MS) return false;
-  tab.challengeSince = now;
-  await tab.client.call('Page.navigate', { url: tab.url });
-  return true;
+  if (visible) {
+    tab.message = 'Conclua a verificação na janela do SofaScore e deixe a janela aberta.';
+    return false;
+  }
+  if (!tab.challengeSince) tab.challengeSince = now;
+  tab.message = 'Preparando a janela para verificar o SofaScore.';
+  return now - tab.challengeSince >= CHALLENGE_WAIT_MS;
 }
 
 async function readTab(tab) {
@@ -324,7 +384,9 @@ async function readTab(tab) {
     if (!payload) {
       tab.status = 'loading';
       tab.message = 'Aguardando os dados do jogo';
-      await recoverSofaScoreChallenge(tab);
+      if (await recoverSofaScoreChallenge(tab, Date.now(), visibleEdge) && !verificationTab) {
+        verificationTab = tab.key;
+      }
       return;
     }
     tab.challengeSince = 0;
@@ -789,6 +851,11 @@ async function loop() {
         competitionTargets = response.enabled && Array.isArray(response.competitions) ? response.competitions : [];
         if (Number(response.competitionFeedMs) > 0) competitionFeedMs = Number(response.competitionFeedMs);
         await synchronizeTabs(assignments);
+        const manualTab = visibleEdge && tabs.get(verificationTab);
+        if (manualTab?.client) {
+          verificationTab = '';
+          await manualTab.client.call('Page.bringToFront').catch(() => {});
+        }
       } catch (error) {
         for (const tab of tabs.values()) {
           if (tab.status !== 'feeding') tab.status = 'error';
@@ -797,6 +864,11 @@ async function loop() {
       }
     }
     await Promise.all([...tabs.values()].map(readTab));
+    if (verificationTab && !visibleEdge && !importBusy && !competitionBusy) {
+      await openVerificationWindow();
+      lastSyncAt = 0;
+      continue;
+    }
     await checkImportJobs();
     checkCupFeeds();
     checkCompetitionFeeds();
@@ -826,6 +898,6 @@ if (require.main === module) {
 
 module.exports = {
   CdpClient, edgeCandidates, findEdgeExecutable, freePort, jsonRequest, wait,
-  LIGHT_FLAGS, isSofaScore, assignmentKey, browserVersion, desktopUserAgent, recoverSofaScoreChallenge, closeTab, orphanEdgePids,
+  LIGHT_FLAGS, edgeArguments, isSofaScore, assignmentKey, browserVersion, desktopUserAgent, recoverSofaScoreChallenge, closeTab, orphanEdgePids,
   READ_INTERVAL_MS, SYNC_INTERVAL_MS, REPORT_INTERVAL_MS, readCompetition, runImportJob, dueCompetition
 };
