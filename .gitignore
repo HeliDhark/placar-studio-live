@@ -27,3 +27,12 @@ data/shot-prof-*/
 
 # Programa gerado no PC por CRIAR-PROGRAMA.bat
 Placar Studio Live.exe
+
+# Dados e chaves de quem opera (nunca vão para o repositório)
+data/*
+!data/default-state.json
+.agents/
+.claude/
+.mcp.json
+CLAUDE.md
+EXEMPLOS/
